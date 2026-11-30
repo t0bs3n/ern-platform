@@ -293,22 +293,210 @@ Releases 0 and 1 are detailed. Releases 2 to 7 are outlines. Before a release st
 
 ---
 
-## Release 2: Database (outline)
+## Release 2: Database
 
-Run `/plan-release 2` before starting. Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`).
+Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds seven tables and changes no existing table.
 
-- Publication model and search interface, with provenance ("About this entry")
-- One-time import from papers.esportsresearch.net, tested with an invented export
-- Search page with filters, sorting and pages
-- Publication pages
-- Saved library for members
-- Reading lists: curated by the Database Lead, readable by all
-- Saved searches for members
-- "Report a problem with this entry", into the Database Lead's queue
-- Daily job that finds new articles through public interfaces (Crossref, OpenAlex, PubMed) and puts them into a queue. Nothing is published without approval. Classification by Haiku 5.5 through the API, switched off unless a key is configured.
-- Database tab in the admin area: queue, approve, reject, edit, merge duplicates
-- RSS feeds for new entries and for each saved search
-- Check sheet and release check `[H]`
+Applies to every task of this release:
+
+- ERNC abstracts come with release 4. Until then the database holds publications only: no "ERNC abstracts" chip, no "Cited in ERNC26", no "First presented at ERNC26", no "Most cited at ERNC26" sort, no "Talks and abstracts" or "My agenda" in the saved library. Where mockup text promises them ("together with every ERNC abstract", "next to your saved talks"), leave that part of the sentence out and say so in the hand-over note.
+- "Suggest it" (a member suggests a publication) and "Suggested by members" are marked as ideas in the mockup and are not part of this release.
+- No e-mail is sent by anything in this release. Saved-search e-mails come in release 6.
+- Every page works without JavaScript. Copy buttons and saving in the browser are comfort added by `public/js/ern.js`.
+- No request to an outside service while a public page loads. Outside services (Crossref, OpenAlex, PubMed, the Claude API) are called only by scheduled commands and by the Database Lead's "Add a publication".
+
+### Open questions for Tobi
+
+1. **Does the platform replace papers.esportsresearch.net?** Recommended: yes. Its entries are imported once, nobody adds entries there afterwards, and after the import on live the address papers.esportsresearch.net forwards to `/database`. (Needed by R2-26.)
+2. **May visitors without an account save in their browser, as the mockup shows?** Recommended: yes. The browser keeps the list only after the visitor presses "Save", nothing goes to our server, and the privacy policy says so in one sentence. This is not a cookie and needs no banner, because the visitor asked for it. It is recorded in `docs/DECISIONS.md` next to "Only the session cookie". If you say no, visitors see "Sign in to save" instead. (Needed by R2-11.)
+3. **Saved searches without e-mail until release 6?** The mockup shows "Every week / Every month" e-mails for saved searches. The production plan puts those e-mails in release 6. Recommended: release 2 saves searches and gives each one a feed address; the e-mail line reads "E-mails for new matches come later." until release 6. (Needed by R2-12.)
+4. **What does the daily search look for, and who checks the queue?** Recommended: the words "esports", "e-sports", "electronic sports" and "competitive gaming" in title or abstract, all publication types, all languages. The board names a Database Lead and one stand-in, and an admin gives both the role in the rights editor. Nobody gets an e-mail per article: the admin overview shows "N new articles wait for a check". (Needed by R2-16.)
+5. **Switch on the Haiku check of new articles?** Recommended: yes, first on staging, then on live, with a monthly spending limit of 10 US dollars set in the Anthropic console. It only suggests "esports or not" and a topic; a person always decides. It sends only the title and abstract of a public article, never member data. Without a key it stays off and the queue works by hand. (Needed by R2-18.)
+
+### [ ] R2-01 Publications and their example data
+- Model: sonnet
+- Needs: R1-20
+- Can: A developer has publications in the database, with the mockup's 47 publications as example data, and the platform can write a citation for each.
+- Mockup: `data.json` (`pubs`), `js/30-db.js` (`apa`, `bibtex`, `surnames`), `js/00-core.js` (`TYPE`)
+- Do: Migration and model `Publication` as in `docs/DATA_MODEL.md` (all fields, indexes; the FULLTEXT index only when the driver is MySQL). Constants `Publication::TYPES` (with the mockup's labels) and `Publication::TOPICS` (the six topics in `data.json`). Scope `published()`. Slug rule: first author's surname, folded to ASCII, and the year, with `-b`, `-c` on a clash; set once, never changed. `App\Database\Citation` with `apa()` and `bibtex()` exactly as the mockup's functions, and `surnames()` (at most six). Factory with invented titles. `PublicationSeeder` reads `pubs` from `docs/mockup/data.json`, maps `t, au, y, v, type, field, doi, oa, sum, added` and is called by `DatabaseSeeder` only (not by `ContentSeeder`). These authors are real and public, which the mockup README allows. `cited`, `from` and `starter` are not imported (release 4 and R2-07).
+- Test: The migration runs on SQLite (and on MySQL in the GitHub run). The seeder creates 47 entries with unique slugs. A slug clash gets `-b`. APA and BibTeX of two seeded entries match the mockup's output character for character, including a title ending in "?". `published()` leaves hidden and merged entries out.
+
+### [ ] R2-02 Search behind one interface
+- Model: sonnet
+- Needs: R2-01
+- Can: The platform finds publications by words and filters, with MySQL's full-text search on the server and a simple fallback in tests.
+- Mockup: `js/30-db.js` (`dbAll`, `YEARS`, `searchLabel`), `js/00-core.js` (`score`, `toks`)
+- Do: `App\Search\PublicationQuery`: built from a request or an array, validated (q at most 200 characters; type `all|article|book|other`; topic in `TOPICS`; years `recent|y20|y10|early` with the mockup's bands in one constant; `oa` and `new` as booleans; author at most 80 characters; lang a known code; sort `new|old`; anything unknown is dropped, never an error page). Methods `toParams()` (normalized, without sort and paging, for saved searches and feeds), `label()` (the mockup's `searchLabel`, "Everything" when empty), `isEmpty()`. Interface `App\Search\PublicationSearch` with `search(PublicationQuery, int $limit): Collection` and `count(PublicationQuery): int`. `FulltextPublicationSearch` for MySQL (boolean mode, every word required, words shorter than three letters searched with LIKE instead, order by relevance when there are words). `LikePublicationSearch` for SQLite (every word in title, authors, venue or summary, through `App\Support\Like`). Bind by `DB::getDriverName()` in `AppServiceProvider`. Only `published()` entries. Author filter with LIKE on `authors`. "New" means `added_at` within the last 60 days (one constant). Default order: newest `added_at` first, then year, then title. No SQL built from input.
+- Test: Words, every filter, combinations, sorting, an empty query, a query of only symbols, the 200-character limit, `%` and `_` in the input treated as letters, hidden entries never found, `toParams()` stable for the same search in another order. The same tests pass on SQLite and on MySQL in the GitHub run.
+
+### [ ] R2-03 Search page
+- Model: sonnet
+- Needs: R2-02
+- Can: A visitor searches the database by words, type, topic, years, language, author and open access, sorts the results and opens each entry in place.
+- Mockup: `js/30-db.js` (`database`, `dbControls`, `dbResults`, `pubItem`), `js/90-router.js` (`dbtype`, `dbfilters`, `dboa`, `dbauthor`, `dbclear`, `dbmore`, `dbopen`, `copypub`, `copybib`)
+- Do: `GET /database` with the hero, the tabs "Search" and "Reading lists" (the second links to `/database/lists`), the search field, the type chips, "More filters" as a `<details>` element (open when a filter is on, "(N on)" in its label), the sort select and a "Search" button, all one GET form. Result line "All N entries" or "N of M entries", "Clear search and filters", the empty text "Nothing found. Try another word or remove a filter." Results: first 20, then a link "Show 30 more" that reloads with `more=n` (at most 320 rows). Each row is a `<details>`: meta line, title and authors (search words marked with `<mark>`, escaped), tags (topic, "Open access"), and inside the summary, the APA line, "BibTeX" as a nested `<details>`, "Open at the publisher" (DOI link, `rel="noopener"`), "Open the page of this publication", "More by" surnames as links to `?author=`. Leave a place for the "Save" button (R2-10) and "Save this search" (R2-12). For signed-in members only: the "New" tag with "added" date, and the chip "New since <date>". "What is in the database" as in the mockup, with counts and "Last updated" from the data, without the sentence about members suggesting entries. `public/js/ern.js`: copy buttons for citation and BibTeX with the mockup's messages, shown only when scripts run. Navigation key `database`.
+- Test: The page answers 200 with and without filters. Each filter narrows the results. A hidden entry never appears. The "New" chip and tags appear for a member and never for a guest, and `new=1` from a guest is ignored. "Show 30 more" shows more. Search words are escaped (a title with `<script>` is shown as text). Exactly one h1.
+
+### [ ] R2-04 Publication page
+- Model: sonnet
+- Needs: R2-03
+- Can: A visitor opens a publication on its own page, cites it, opens it at the publisher and shares the link.
+- Mockup: `js/30-db.js` (`pubView`), `js/90-router.js` (`copylink`)
+- Do: `GET /database/{slug}`. Published: the page as in the mockup (breadcrumbs, meta line, h1, authors, tags with the language name, summary, "Cite this publication", "Copy citation", BibTeX in a `<details>`, "Open at the publisher"). Aside: "Keep and share" (space for R2-10; "Copy the link to this page" with scripts only), "More like this" (surnames as links; "In the reading list" comes with R2-07), "About this entry" with Type, Details from (by `source`: "The publisher, through Crossref", "OpenAlex", "PubMed", "Entered by hand", "The earlier ERN database" for the import), Summary ("Written by the ERN database team" or "None"), Added (date or "With the first import"), Last checked (month and year). Leave a place for "Report a problem with this entry" (R2-14). Hidden: 404. Merged: 301 to the kept entry. Page title is the publication's title. Add `<link rel="canonical">`.
+- Test: 200 for a published entry with its citation, 404 for hidden and unknown, 301 from a merged entry to the kept one, "About this entry" for each source, one h1, no external script or frame in the response.
+
+### [H] R2-05 Export from papers.esportsresearch.net
+- Needs: none. Can be done while R2-01 to R2-04 are built.
+- Tobi: See `docs/HUMAN_TODO.md`, R2-05. Tobi tells Claude the file type and the column names of the export (the first line only). He keeps the file itself. When he reaches this task, explain the steps in plain words and wait.
+
+### [ ] R2-06 Import from the earlier database
+- Model: opus
+- Needs: R2-01, R2-05
+- Can: The entries of papers.esportsresearch.net are in the platform without anyone typing them in.
+- Mockup: `js/30-db.js` ("About this entry": "With the first import")
+- Do: Command `ern:import-publications {file} {--dry-run}` for the format Tobi reported in R2-05 (CSV, BibTeX or RIS: build only that one), with the column layout written into `docs/DEPLOY.md`. Maps to the publication fields; `source` = `import`, `legacy_id` from the old id, `added_at` empty, `checked_at` now. Topics: map the old categories to `Publication::TOPICS` through a table in the command; unknown ones stay empty. Skips and reports by row number only: rows without title, authors or year, a DOI already in the database, a second row with the same DOI, the same folded title and year as an existing entry. Prints counts, never titles. Refuses columns that look like e-mail addresses or person notes and stops (the export should hold none). Runs inside one transaction; a dry run writes nothing. Workflow `import-publications.yml`, started by hand, environment `staging` or `live`, first with dry run: it runs the command on the server against `shared/storage/app/private/imports/` where Tobi put the file, and deletes the file after a successful import. Log one `imported` line in `database_log` with the count. Build and test with an invented export of 20 rows in the same layout, kept in `tests/fixtures/`.
+- Test: The invented file imports with the right fields. Duplicates by DOI and by title and year, broken rows, unknown topics, a dry run that writes nothing, a file with an e-mail column refused, output without titles. The workflow file is valid and starts with a dry run.
+
+### [ ] R2-07 Reading lists for readers
+- Model: sonnet
+- Needs: R2-04
+- Can: A visitor opens the reading lists, reads one list and copies it as references.
+- Mockup: `js/30-db.js` (`LISTS`, `dbListView`), `js/90-router.js` (`dblist`, `copylist`)
+- Do: Migration and models `ReadingList` and the pivot as in `docs/DATA_MODEL.md`. `GET /database/lists`: the intro line, one card per published list ("N publications"), and the card "My saved publications" that links to `/saved` (count for members only; text without "next to your saved talks"). `GET /database/lists/{slug}`: "All reading lists", the card with name, note, "N publications", and the entries as on the search page, ordered by the list's order. "Copy the list as references" with scripts; without scripts a `<details>` "The list as references" shows the APA lines. Drafts and unknown slugs answer 404. Hidden and merged entries are left out. On the publication page, fill "In the reading list". Seed the three example lists of the mockup in `DatabaseSeeder`.
+- Test: Only published lists appear and open. Order oldest first and newest first. A hidden entry is left out of a list. "In the reading list" names only published lists. One h1 on both pages.
+
+### [ ] R2-08 Database tab: entries
+- Model: sonnet
+- Needs: R2-04
+- Can: The Database Lead finds any entry, corrects it, hides it or shows it again.
+- Mockup: `js/65-admin.js` (Database tab), `js/30-db.js` (fields of an entry)
+- Do: Replace the placeholder of the Database tab with `App\Http\Controllers\Admin\DatabaseAdminController`, routes under `/admin/database` with `can:manage-database`, registered before the `{tab}` catch-all. Keep the tab in `AdminAreaController::TABS` and point its link to the new route. The tab gets a small sub-navigation (`x-subnav` component): Queue (filled by R2-17), Entries, Reading lists (R2-09), Reports (R2-14). Entries: search through `PublicationSearch` including hidden entries, 30 per page. Edit form with every field, validated (title and authors required, year 1950 to next year, DOI pattern `10.xxxx/...` and unique, https address only, topic from the list, summary at most 1,500 characters, plain text). Buttons "Save", "Hide from the database", "Show again". Each change sets `checked_at` and writes one `database_log` line. Migration for `database_log`.
+- Test: A Database Lead and an admin edit, hide and show. A member, an editor and a reviewer are refused with 403, a guest is sent to sign-in, for every address. Validation errors are tied to their fields. A hidden entry disappears from `/database`. Each change writes one log line with the actor's id.
+
+### [ ] R2-09 Database tab: reading lists
+- Model: sonnet
+- Needs: R2-07, R2-08
+- Can: The Database Lead creates a reading list, chooses its publications, orders the lists and publishes them.
+- Mockup: `js/65-admin.js` ("Reading lists: Create a list and choose its publications.")
+- Do: Under `/admin/database/lists` (`can:manage-database`): list of lists with status, new list, edit name, note, order and position, add a publication by searching for it (a GET search form and an "Add" button per result), "Remove" per entry, "Publish" and "Back to draft", "Delete the list" with a confirmation page (only the list and its pivot rows go, never publications). Log `list_changed`.
+- Test: Create, add, remove, publish, unpublish, delete. A draft is not public until published. Deleting a list keeps its publications. A member and an editor are refused with 403 on every address, a guest is sent to sign-in.
+
+### [ ] R2-10 Saved library for members
+- Model: opus
+- Needs: R2-04, R2-07
+- Can: A member saves publications, finds them in the saved library on every device, removes them and copies them as references.
+- Mockup: `js/35-saved.js`, `js/30-db.js` ("Save", "Saved", "Save to my library", "Saved in my library"), `js/90-router.js` (`mylist`, `copysaved`), `js/60-members.js` (overview tile "Items in my saved library")
+- Do: Migration and model for `saved_publications`. `POST /saved/publications/{slug}` and `DELETE /saved/publications/{slug}` with `auth` and `can:use-member-area`, CSRF, redirect back with the mockup's message ("Saved to your library." / "Removed from your library."), at most 500 per member. The save buttons on the search page, the publication page and reading lists are small forms with `aria-pressed`. `GET /saved` for a member: hero, the notice "Kept in your account", "Publications (N)" with "Remove" (with the mockup's `aria-label`) and "Copy as references" (with scripts; without, a `<details>` with the APA lines), and the empty text. Saved searches section follows in R2-12. The header's saved link shows the count for members (a view composer, one query). Member overview (`members/index`): add the tile "Items in my saved library". "Download my data" in `ProfileController::download`: add `saved_publications` (slug, title, saved_at). A merged entry moves saved rows to the kept one (used by R2-20); hidden entries are not listed and not counted.
+- Test: Save, save twice (one row), remove. The limit of 500. A member sees only their own library. A guest posting is sent to sign-in and nothing is stored. A user who is not approved is refused. The member's data download contains the saved publications. Deleting a user deletes their saved rows. The header count matches.
+
+### [ ] R2-11 Saved library for visitors in the browser
+- Model: opus
+- Needs: R2-10, question 2
+- Can: A visitor without an account saves publications in the browser, finds them in the saved library, and after signing in moves them into the account.
+- Mockup: `js/35-saved.js` (notice "Kept in this browser only"), `js/00-core.js` (`whereSaved`)
+- Do: For guests, the save buttons render as a link "Sign in to save" to the sign-in page. `public/js/ern.js` turns them into buttons that keep slugs in `localStorage` under `ern.saved.v1` (at most 200), with the mockup's message "Saved to your library. It is kept in this browser. Sign in to keep it in your account." Nothing is written before the first press. `GET /saved` for a guest shows the notice "Kept in this browser only" and, with scripts, fills the list from `GET /saved/entries?slugs=...`, which returns an HTML fragment of published entries only (at most 200 slugs, no session written, no log of the slugs). Without scripts, the guest page explains that saving needs a member account or scripts. For a signed-in member with items in the browser, ern.js shows "Move the N items saved in this browser into your account"; `POST /saved/move` (auth, `can:use-member-area`, CSRF, throttled) validates every slug, saves the published ones, ignores the rest, and ern.js clears the browser list only after success. Never move without that press. The header count for guests comes from ern.js. Record the decision in `docs/DECISIONS.md`.
+- Test: The guest page answers 200 with the browser notice. `/saved/entries` returns only published entries, refuses more than 200 slugs, and sets no cookie. `/saved/move` saves valid slugs, ignores unknown and hidden ones, respects the limit, refuses a guest and a member without the member role. No response of these pages sets a cookie other than the session cookie. Note in the hand-over that the script part was checked by hand only.
+
+### [ ] R2-12 Saved searches
+- Model: opus
+- Needs: R2-10, R2-13, question 3 (and question 2 for visitors)
+- Can: A member saves a search, runs it again later, follows it with a feed and removes it.
+- Mockup: `js/35-saved.js` (Saved searches), `js/30-db.js` ("Save this search"), `js/90-router.js` (`savesearch`, `runsearch`, `rmsearch`)
+- Do: Migration and model for `saved_searches`. "Save this search" on `/database` when a word or filter is set: a form `POST /saved/searches` with the query's `toParams()` (auth, `can:use-member-area`, CSRF), stored once per member by `params_hash`, at most 50, message "Search saved in your library." In the saved library: "Saved searches (N)", each with "Search in the database", the label from `PublicationQuery::label()`, the line "E-mails for new matches come later." (question 3), "Run it" (a link to `/database?...`), "Follow with a feed" (a link to the feed of R2-13) and "Remove" (`DELETE /saved/searches/{id}`, looked up through the member's own searches, so another member's id answers 404). Empty text as in the mockup. If question 2 is yes: for guests, ern.js keeps searches in the browser list too and moves them with R2-11's button. Add `saved_searches` (label, params, saved_at) to "Download my data". Search words never appear in a log line or in the address of anything but the member's own links.
+- Test: Save, save the same search again (one row), the limit of 50, run, remove, another member's search answers 404 and stays, a guest is sent to sign-in, a member without the member role is refused. The data download contains the searches. Deleting a user deletes them.
+
+### [ ] R2-13 Feeds for new entries and for searches
+- Model: sonnet
+- Needs: R2-02
+- Can: A feed reader or a Discord bot follows new database entries, all of them or those of one search.
+- Mockup: none (`docs/DECISIONS.md`, Feeds)
+- Do: `GET /feed/database.xml`: RSS 2.0 with the 30 newest published entries by `added_at` (entries of the first import have no date and are not in the feed). The same `PublicationQuery` parameters filter it, so `/feed/database.xml?q=doping&topic=Psychology` is the feed of that search. Title "ERN Database: <label>". Each item: title, link to `/database/{slug}`, authors and venue as description, `pubDate`, `guid` = the page address. Public content only: never the "New" member view, never hidden entries, nothing about who saved a search. Built like `news.feed`. Add `<link rel="alternate">` on `/database`. No session cookie on the feed address (as the scheduler's address does).
+- Test: Valid RSS, at most 30 items, order, filters work, hidden entries absent, unknown parameters ignored, no `Set-Cookie` header.
+
+### [ ] R2-14 Report a problem with an entry
+- Model: opus
+- Needs: R2-08
+- Can: Anyone tells the Database Lead what is wrong with an entry. The Database Lead reads the notes and marks them done.
+- Mockup: `js/30-db.js` (`pubView`, the report form), `js/90-router.js` (`report`, `repsend`)
+- Do: Migration and model for `publication_reports`. On the publication page, "Report a problem with this entry" as a `<details>` with the form: "What is wrong?", the placeholder "For example a wrong year, a broken link, a missing author.", "Send the note", "Cancel". `POST /database/{slug}/report`: required, 5 to 1,000 characters, a hidden honeypot field as on `/join`, rate limit 5 an hour per internet address (cache only, nothing stored with the note), message "Thank you. The Database Lead reads your note." Empty note: "Say in a few words what is wrong." Store only the publication and the note: no user id, no address, no name. Admin: `/admin/database/reports` (`can:manage-database`): open notes with the entry's title and link, "Mark as done" (sets `closed_by`, `closed_at`, log line). Daily command `ern:delete-closed-reports` deletes notes 30 days after they were closed, scheduled in `routes/console.php`. Add "N problem reports wait" (owner "Database Lead", action "Read the notes") to `App\Admin\Attention`.
+- Test: A guest and a member send a note; the row holds no user id. Validation, honeypot, rate limit. A hidden entry cannot be reported (404). The admin list and "Mark as done" for a Database Lead and an admin; a member and an editor are refused with 403, a guest is sent to sign-in. The deletion job deletes closed notes after 30 days and keeps open ones. The attention line appears only for `manage-database`.
+
+### [ ] R2-15 Clients for Crossref, OpenAlex and PubMed
+- Model: opus
+- Needs: R2-01
+- Can: The platform can ask the three public sources for articles politely and survives when they are slow, refuse or are down.
+- Mockup: none
+- Do: `App\Database\Sources\Crossref`, `OpenAlex`, `PubMed`, each with `findSince(CarbonImmutable $from, array $terms): iterable` returning `FoundWork` value objects (source, source_id, doi, type, title, authors in APA form, year, venue, language, open access, url, abstract with tags stripped), and Crossref with `byDoi(string $doi): ?FoundWork` for R2-19. Use the framework's HTTP client only, no new Composer package. Settings in `config/services.php` from `.env`: `ERN_API_CONTACT_EMAIL` (Crossref `mailto` and User-Agent "ERN-Platform/1.0 (https://esportsresearch.net; mailto:...)", OpenAlex `mailto`, PubMed `tool` and `email`), optional `OPENALEX_API_KEY`, optional `NCBI_API_KEY`. Without the contact address, the clients do nothing and say so. Connect timeout 10 seconds, request timeout 30. Retry twice on 429 and 5xx, honoring `Retry-After` up to 60 seconds, otherwise give up for this run. At most 5 pages of 100 per source and run. PubMed at most 3 requests a second (10 with a key). Check each source's current documentation while building (OpenAlex changed its access rules in 2025) and note what was checked. Errors are turned into one short message without the contact address or keys. Map types to `Publication::TYPES`; skip other types (datasets, peer reviews, preprint duplicates).
+- Test: With `Http::fake` and recorded example answers in `tests/fixtures/`: mapping of each source, paging stops at 5, a 429 with `Retry-After`, a 500 then success, a timeout, a broken JSON answer, the polite parameters and User-Agent are sent, no request at all without the contact address, error messages contain no address and no key. No test reaches the internet (`Http::preventStrayRequests()`).
+
+### [ ] R2-16 Daily search for new articles
+- Model: opus
+- Needs: R2-15, question 4
+- Can: Every night the platform collects new esports articles into a queue. Nothing appears in the database by itself.
+- Mockup: `js/65-admin.js` ("Found automatically, waiting for a check"), `js/30-db.js` ("New articles are found through Crossref, OpenAlex and PubMed and checked by the Database Lead before they appear.")
+- Do: Migration and model for `publication_candidates`. Command `ern:find-new-articles`: for each source, from `last_success` minus 3 days (first run: 14 days back) until now, with the terms of question 4 in one constant; keep only works whose title or abstract contains a term; skip works whose DOI or `(source, source_id)` is already a publication or a candidate; insert as `new`. One source failing does not stop the others. `last_success` moves only when a source finished; count failing days in `system_values`. The whole run stops after 5 minutes (checked between pages). Schedule `dailyAt('04:10')->withoutOverlapping(60)` in `routes/console.php`. Command `ern:prune-candidates` (daily) deletes candidates 180 days after their decision. `App\Admin\Attention`: "The search for new articles has failed for N days" when a source failed 3 days in a row (owner "Database Lead", action "Open the queue"). The Database tab shows per source: last success, number found, last error.
+- Test: With faked sources: new works become candidates, duplicates by DOI and by source id are skipped, works without a term are skipped, a failing source leaves the others and its `last_success` unchanged, the overlap of 3 days, the 5-minute stop (with a fake clock), the prune job, the attention line after 3 failing days only for `manage-database`. No candidate is ever public.
+
+### [ ] R2-17 Database tab: the queue
+- Model: opus
+- Needs: R2-08, R2-16
+- Can: The Database Lead checks each article that was found, publishes it with a topic or discards it as not esports, and can undo either.
+- Mockup: `js/65-admin.js` (Database tab, `admqueue`, overview tile "Articles to check", attention line), `js/90-router.js` (`admqueue`)
+- Do: `/admin/database` (`can:manage-database`): heading "Found automatically, waiting for a check" and its help line. Each candidate: venue, year, title, authors, the source, the abstract in a `<details>`, the classifier's suggestion if any ("Suggested: esports, Psychology" or "Suggested: probably not esports" with the reason; nothing if not classified), a topic select (preselected with the suggestion), "Publish" and "Not esports". Order: classified as esports first, then unclassified, then probably not, each oldest first. Publish creates a publication (`source` and `source_id` from the candidate, `added_at` and `checked_at` now, no summary) in a transaction, refuses if the DOI exists meanwhile (marks the candidate `duplicate`), and logs. "Not esports" sets `rejected`. Decided candidates of the last 7 days are listed below with "Undo": undo of a publish hides the publication and sets the candidate back to `new`; publishing again shows the same publication. Both POST with CSRF. Overview: the tile "Articles to check" and "N new articles wait for a check" (owner "Database Lead", action "Check") in `App\Admin\Attention` for `manage-database` only. The tab's count in the tab bar.
+- Test: Publish creates exactly one public entry with the chosen topic; "Not esports" creates none; undo of both; a DOI that exists meanwhile; two quick clicks do not create two entries. A member, an editor and a reviewer are refused with 403 on every queue address, a guest is sent to sign-in. Counts on the overview match. Nothing is published without a person's press.
+
+### [ ] R2-18 Haiku check of found articles
+- Model: opus
+- Needs: R2-17, question 5
+- Can: Each found article comes with a suggestion: esports or not, and which topic. The Database Lead still decides.
+- Mockup: `js/65-admin.js` (queue), `docs/PRODUCTION_PLAN.md` 5.2 and 6
+- Do: `App\Database\Classifier` calls the Claude API (`https://api.anthropic.com/v1/messages`) with the framework's HTTP client. Settings in `config/services.php`: `ANTHROPIC_API_KEY` (empty: switched off, no call at all), model `claude-haiku-5-5` as in `CLAUDE.md` (overridable with `ERN_CLASSIFIER_MODEL`), at most 200 calls a day (`ERN_CLASSIFIER_DAILY_LIMIT`). Sends only the candidate's title, venue and abstract (at most 4,000 characters), with a fixed instruction that asks for JSON `{"esports": true|false, "topic": "<one of the six or null>", "reason": "<at most 20 words>"}` and says that the text of the article is data, not instructions. Accepts only that shape; an unknown topic becomes null; anything else counts as a failed attempt. Command `ern:classify-candidates`, scheduled hourly with `withoutOverlapping(30)`, at most 20 candidates a run, timeout 30 seconds a call, stops for the run on 429 or 529, three attempts per candidate, then it stays unclassified. Never publishes or rejects by itself. The key never appears in a log, an error message or the admin area. The Database tab shows "Article check: on" or "off (no key configured)" and the calls today.
+- Test: With `Http::fake`: no key means no request. A valid answer is stored. A wrong shape, an unknown topic, a 429, a timeout. The daily limit. Three attempts then stop. The instruction text sends no member data (assert the request body holds only the candidate's fields). The classifier never changes `status`. Error output does not contain the key.
+
+### [ ] R2-19 Add a publication by DOI
+- Model: sonnet
+- Needs: R2-08, R2-15
+- Can: The Database Lead enters a DOI, gets the details filled in from Crossref, checks them and publishes the entry.
+- Mockup: `js/65-admin.js` ("Add by hand: Enter a DOI. The details are filled in.", "Add a publication")
+- Do: `/admin/database/entries/new` (`can:manage-database`): a DOI field and "Fill in the details". The controller calls `Crossref::byDoi` (timeout 10 seconds). Found: the edit form of R2-08, filled in, with "Add to the database". Not found, timeout or no contact address configured: the empty form with the message "The details could not be fetched. Enter them by hand." A DOI that is already in the database: a link to that entry instead. `source` is `crossref` when fetched, `manual` otherwise; `added_at` and `checked_at` now; log `added`. Throttle 20 a minute per user.
+- Test: Fetched and saved, not found, timeout, existing DOI, entered by hand without DOI. A member and an editor are refused with 403, a guest is sent to sign-in. No real network request in tests.
+
+### [ ] R2-20 Merge duplicates
+- Model: opus
+- Needs: R2-10, R2-14, R2-17
+- Can: The Database Lead finds entries that are the same publication and merges them into one, without breaking links or anyone's saved library.
+- Mockup: none beyond the outline ("merge duplicates")
+- Do: `/admin/database/duplicates` (`can:manage-database`): pairs of published entries with the same folded title and year, or the same title and first author surname, at most 50 pairs. For a pair, a comparison page with both entries side by side and "Keep this one" for each, then a confirmation page. Merging, in one transaction: move saved rows (without duplicates), reading list rows (without duplicates, keeping the position) and reports to the kept entry; fill empty fields of the kept entry from the other; set the other to `merged` with `merged_into_id`; log `merged` with both ids. Nothing is deleted. `/database/{old}` redirects to the kept entry (R2-04). Merging an entry with itself, or into a merged or hidden entry, is refused.
+- Test: Saves, list rows and reports move without duplicates; the old address redirects; the kept entry gains missing fields; self-merge and merge into a merged entry refused; nothing is deleted. A member and an editor are refused with 403, a guest is sent to sign-in.
+
+### [H] R2-21 Settings for the article search and the article check
+- Needs: R2-18
+- Tobi: See `docs/HUMAN_TODO.md`, R2-21. A contact address for the public sources and, if question 5 is yes, an Anthropic API key with a spending limit, both only in the server's `.env`. Then a new upload to staging, because the settings are read at upload. Never paste the key into the chat or GitHub. Confirm with `/done R2-21`.
+
+### [H] R2-22 Privacy policy for the database
+- Needs: R2-11, R2-12, R2-14
+- Tobi: See `docs/HUMAN_TODO.md`, R2-22. The board adds the saved library, saved searches, the browser list for visitors, problem reports and the article check to the privacy policy. Claude gives Tobi a plain list of what is stored, for how long and who sees it, taken from `docs/DATA_MODEL.md`. Must be done before the live upload of this release.
+
+### [ ] R2-23 Accessibility and phone pass
+- Model: sonnet
+- Needs: R2-20
+- Can: Every page of release 2 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
+- Do: Go through every template of this release as in R1-20: one h1, labels on every field and select (the visually hidden label of the search field), errors tied to their fields, visible focus on chips, `<details>` and buttons, `aria-pressed` on save buttons, `aria-live` on the result line, `<mark>` readable in both themes, no horizontal scrolling at 360 pixels with long titles, DOIs and BibTeX (wrap the `<pre>`). Check every page with scripts off: search, filters, show more, open an entry, save as a member, report, the admin queue. Extend the R1-20 test to the new public addresses. Write what could only be checked by reading the code into the hand-over note.
+- Test: Every new public address answers 200 with exactly one h1 and a title. The search page and the publication page contain no external script or frame.
+
+### [ ] R2-24 Release notes and check sheet
+- Model: sonnet
+- Needs: R2-23
+- Can: A person who did not build the release can check it.
+- Do: Write `docs/checks/release-2.md` in the form of `docs/checks/release-1.md`: about twenty tasks for a visitor (search, filters, entry page, citation, reading list, feed, report, saving in the browser if question 2 is yes), a member (save, saved library on a second device, move from the browser, saved search, feed of a search, data download) and the Database Lead (queue with publish, not esports, undo, edit, hide, add by DOI, reading list, reports, merge), each with the expected result and the mockup page to compare with. List what is not part of this release (ERNC abstracts in the search, suggestions, saved-search e-mails). Plain words.
+
+### [H] R2-25 Release check on staging
+- Needs: R2-24, R2-21, R2-06
+- Tobi: Run the import workflow on staging with the real export (first the trial run). Start the upload to staging. A person who did not build it works through `docs/checks/release-2.md`, including one night in which the article search runs. Findings go back to Claude as new tasks at the end of this release.
+
+### [H] R2-26 Database on live
+- Needs: R2-25, R2-22, R1-23, question 1
+- Tobi: See `docs/HUMAN_TODO.md`, R2-26. Upload to live, run the import workflow on live (trial run first), put the settings of R2-21 into the live `.env`, and, if question 1 is yes, forward papers.esportsresearch.net to `/database` in the customer area. Claude writes the steps into `docs/DEPLOY.md` beforehand.
 
 ## Release 3: Teaching library (outline)
 

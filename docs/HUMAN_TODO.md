@@ -62,6 +62,29 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 - **R1-22 Release check.** You, or better someone who did not build it, click through staging next to the mockup, on a computer and on a phone.
 - **R1-23 Cutover.** After the ERNC27 decisions are out. Claude gives you the checklist.
 
+## Release 2
+
+Before Claude starts this release, answer the five open questions at the top of release 2 in `docs/BACKLOG.md`. A short "yes, as recommended" is enough. Claude can build most of the release without the answers; tasks that need an answer wait for it.
+
+- **R2-05 Export from papers.esportsresearch.net (about 20 minutes).**
+  1. Sign in to the old database site and look for an export (often called "Export", "Download" or "Backup"). Choose a spreadsheet file (CSV) if offered, otherwise BibTeX or RIS.
+  2. Save the file on your computer. Open it and check that it holds only publication details: titles, authors, years, journals, DOIs, topics. If it also holds e-mail addresses, names of people who entered the records, or private notes, tell Claude which columns those are (only the column names) so the import can leave them out, or remove those columns before you go on.
+  3. Tell Claude the file type and the first line of the file, the one with the column names. Nothing else from the file. Keep the file safe; you place it on the server in R2-25.
+  4. Type `/done R2-05`.
+- **R2-21 Settings for the article search and the article check (about 30 minutes).**
+  1. **Contact address.** Crossref, OpenAlex and PubMed ask automated programs for a contact address, so they can write if something goes wrong. Use a shared address of ERN, for example `database@esportsresearch.net`, not a personal one. It is sent with every request. If it does not exist yet, create it as a forwarding address in the customer area.
+  2. **Anthropic key (only if your answer to question 5 is yes).** In the Anthropic console, under ERN's organization, create one key named "ERN staging" and later one named "ERN live". Set a monthly spending limit, for example 10 US dollars. Copy the key straight into the file in the next step. Never paste it into Claude Code, a chat, an e-mail or GitHub.
+  3. **OpenAlex.** If Claude reports in R2-15 that OpenAlex now needs a free key, register for it with the contact address from step 1.
+  4. In the hosting's file manager, open `ern-next/shared/.env` and add these lines with your values: `ERN_API_CONTACT_EMAIL=...`, and if you have them `ANTHROPIC_API_KEY=...`, `OPENALEX_API_KEY=...`. Save.
+  5. Start the upload to staging once more with its button on GitHub, because the platform reads these settings during an upload.
+  6. Next morning, open the Database tab in the admin area. It shows when each source was last searched and whether the article check is on. Type `/done R2-21`.
+- **R2-22 Privacy policy.** Claude gives you a plain list of what the database part stores, for how long and who sees it. The board adds it to the privacy policy: members' saved publications and searches (seen only by the member, deleted when removed or with the account, included in "Download my data"); if question 2 is yes, the list a visitor keeps in their own browser after pressing "Save" (never sent to ERN unless they move it into their account); problem reports (stored without name or address, deleted 30 days after they are dealt with); and that titles and abstracts of public articles, never member data, are sent to Anthropic for the article check. Done before the live upload of release 2. Type `/done R2-22`.
+- **R2-25 Release check.**
+  1. With the hosting's file manager, place the export from R2-05 into `ern-next/shared/storage/app/private/imports/`.
+  2. On GitHub, open "Actions", choose "Import publications", environment `staging`, leave "Trial run" ticked, press "Run workflow". Read the counts. If they look right, run it again without "Trial run". The workflow deletes the file afterwards.
+  3. Start the upload to staging. Then someone who did not build it works through `docs/checks/release-2.md`.
+- **R2-26 Database on live.** After the cutover (R1-23) and the release check. Follow the steps Claude writes into `docs/DEPLOY.md`: upload to live, put the settings of R2-21 into the live `.env` (with the live key), run "Import publications" on live (trial run first). If your answer to question 1 is yes, set up a forwarding in the customer area from `papers.esportsresearch.net` to `https://esportsresearch.net/database`.
+
 ## Decisions the board still owes
 
 See section 7 of `docs/PRODUCTION_PLAN.md`.

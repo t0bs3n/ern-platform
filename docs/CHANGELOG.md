@@ -34,3 +34,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-30 R0-10: Buttons on GitHub upload the platform to staging or live and go back to the previous version, after the full check; docs/DEPLOY.md explains them. Built before the hosting exists, so not yet tried on the server.
 - 2026-11-30 R0-11 (Claude's part): A test e-mail button for admins, a GitHub button that creates the first admin on staging, and the scheduled-job setup in docs/DEPLOY.md. Tobi's test on the hosting is still to come.
 - 2026-11-30 R0-12: The database is saved every night for 30 days, and a button on GitHub restores a backup safely; docs/DEPLOY.md explains it. Built before the hosting exists.
+- 2026-11-30 Release 2 planned: 26 tasks for the research database, with five open questions for Tobi.
