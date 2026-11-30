@@ -3,7 +3,10 @@
 @section('panel')
     @include('admin.database._nav', ['part' => 'entries'])
     <div>
-        <h2 class="x-h2">Entries</h2>
+        <div class="x-row x-between" style="margin-bottom:1rem">
+            <h2 class="x-h2" style="margin:0">Entries</h2>
+            <a class="btn btn-primary x-btn-sm" href="{{ route('admin.database.create') }}">Add a publication</a>
+        </div>
         <form method="GET" action="{{ route('admin.database.entries') }}" class="x-filters" role="search" style="margin-bottom:1rem">
             <label class="x-select" for="adm-q"><span>Find</span>
                 <input id="adm-q" name="q" type="search" value="{{ $q }}" maxlength="200" placeholder="Title, author, DOI or address" autocomplete="off">

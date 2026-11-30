@@ -201,6 +201,10 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::middleware('can:manage-database')->prefix('database')->name('admin.database.')->group(function () {
         Route::redirect('/', '/admin/database/entries')->name('index');
         Route::get('entries', [DatabaseAdminController::class, 'entries'])->name('entries');
+        // Add a publication by DOI or by hand (R2-19).
+        Route::get('entries/new', [DatabaseAdminController::class, 'create'])->name('create');
+        Route::post('entries/new/fetch', [DatabaseAdminController::class, 'fetch'])->middleware('throttle:20,1,database-fetch')->name('fetch');
+        Route::post('entries', [DatabaseAdminController::class, 'store'])->middleware('throttle:20,1,database-add')->name('store');
         Route::get('entries/{publication}', [DatabaseAdminController::class, 'edit'])->whereNumber('publication')->name('edit');
         Route::put('entries/{publication}', [DatabaseAdminController::class, 'update'])->whereNumber('publication')->name('update');
         Route::post('entries/{publication}/hide', [DatabaseAdminController::class, 'hide'])->whereNumber('publication')->name('hide');

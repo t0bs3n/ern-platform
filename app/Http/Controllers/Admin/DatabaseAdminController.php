@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Database\Sources\Crossref;
+use App\Database\Sources\SourceError;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DatabaseEntryRequest;
 use App\Models\DatabaseLog;
@@ -18,6 +20,9 @@ use Illuminate\View\View;
  */
 class DatabaseAdminController extends Controller
 {
+    /** The session key of the details fetched for "Add a publication" (R2-19). */
+    private const FETCHED = 'database_fetched';
+
     public function entries(Request $request): View
     {
         $q = mb_substr(trim((string) (is_string($request->query('q')) ? $request->query('q') : '')), 0, 200);
@@ -38,6 +43,72 @@ class DatabaseAdminController extends Controller
             ->paginate(30)->withQueryString();
 
         return view('admin.database.entries', ['entries' => $entries, 'q' => $q, 'status' => $status]);
+    }
+
+    /** "Add a publication" (R2-19): a DOI field above the empty, or filled-in, entry form. */
+    public function create(Request $request): View
+    {
+        // The fetched details fill the form once, right after "Fill in the details". After a failed
+        // save the form keeps what was typed (old input) instead.
+        $fields = $request->session()->get('fetched_fields');
+        $entry = new Publication(['language' => 'en']);
+        if (is_array($fields)) {
+            $entry->fill($fields);
+        }
+
+        return view('admin.database.create', ['entry' => $entry, 'fetched' => is_array($fields)]);
+    }
+
+    /** Asks Crossref for the details of a DOI. Whatever happens, the form opens for a check. */
+    public function fetch(Request $request, Crossref $crossref): RedirectResponse
+    {
+        $doi = Publication::normalizeDoi(is_string($request->input('fetch_doi')) ? mb_substr($request->input('fetch_doi'), 0, 255) : null);
+        $request->session()->forget(self::FETCHED);
+        $back = redirect()->route('admin.database.create');
+
+        if ($doi === null) {
+            return $back->withErrors(['fetch_doi' => 'Enter the DOI, for example 10.1186/s40798-026-01134-6.'])->withInput(['fetch_doi' => '']);
+        }
+
+        $existing = Publication::where('doi', $doi)->first();
+        if ($existing) {
+            return $back->with('existing', $existing->id)->withInput(['fetch_doi' => $doi]);
+        }
+
+        try {
+            $work = $crossref->byDoi($doi);
+        } catch (SourceError) {
+            $work = null;
+        }
+        if ($work === null) {
+            return $back->with('status', 'The details could not be fetched. Enter them by hand.')->withInput(['fetch_doi' => $doi, 'doi' => $doi]);
+        }
+
+        // Kept until the entry is added, so that it is marked as coming from Crossref.
+        $request->session()->put(self::FETCHED, ['doi' => $work->doi, 'source_id' => $work->sourceId]);
+
+        return $back->with('fetched_fields', [
+            'type' => $work->type, 'title' => $work->title, 'authors' => $work->authors, 'year' => $work->year,
+            'venue' => $work->venue, 'doi' => $work->doi, 'language' => $work->language ?? 'en', 'open_access' => $work->openAccess,
+        ])->with('status', 'The details are filled in from Crossref. Check them, then add the entry.')->withInput(['fetch_doi' => $doi]);
+    }
+
+    public function store(DatabaseEntryRequest $request): RedirectResponse
+    {
+        $fetched = $request->session()->get(self::FETCHED);
+        $data = $request->validated();
+        $fromCrossref = is_array($fetched) && ($data['doi'] ?? null) !== null && ($fetched['doi'] ?? null) === $data['doi'];
+
+        $publication = Publication::createWithUniqueSlug($data + [
+            'source' => $fromCrossref ? 'crossref' : 'manual',
+            'source_id' => $fromCrossref ? $fetched['source_id'] : null,
+            'added_at' => now(),
+            'checked_at' => now(),
+        ]);
+        DatabaseLog::write(DatabaseLog::ADDED, $request->user()->id, $publication->id);
+        $request->session()->forget(self::FETCHED);
+
+        return redirect()->route('admin.database.edit', $publication)->with('status', 'Added to the database.');
     }
 
     public function edit(Publication $publication): View

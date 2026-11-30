@@ -1,0 +1,15 @@
+{{-- The fields of an entry, for editing (R2-08) and adding (R2-19). When adding, $entry is a new, unsaved Publication. --}}
+@php use App\Models\Publication; @endphp
+    <x-select name="type" label="Type" :options="Publication::TYPES" :value="old('type', $entry?->type)" mark="required" />
+    <x-textarea name="title" label="Title" :value="old('title', $entry?->title)" rows="2" mark="required" />
+    <x-textarea name="authors" label="Authors" :value="old('authors', $entry?->authors)" rows="2" help="As in the citation: Surname, A., & Surname, B." mark="required" />
+    <div class="x-two">
+        <x-field name="year" label="Year" type="number" :value="old('year', $entry?->year)" mark="required" />
+        <x-select name="language" label="Language" :options="Publication::LANGUAGES" :value="old('language', $entry?->language)" mark="required" />
+    </div>
+    <x-field name="venue" label="Journal, publisher or book" :value="old('venue', $entry?->venue)" help="With volume and issue, as in the citation: Journal Name, 12(1)" mark="required" />
+    <x-field name="doi" label="DOI" :value="old('doi', $entry?->doi)" help="For example 10.1186/s40798-026-01134-6" />
+    <x-field name="url" label="Address" :value="old('url', $entry?->url)" help="Only when there is no DOI. https:// only." />
+    <x-select name="topic" label="Topic" :options="Publication::TOPICS" :value="old('topic', $entry?->topic)" placeholder="Not sorted yet" />
+    <label class="x-check" for="f-open_access"><input type="checkbox" id="f-open_access" name="open_access" value="1" @checked(old('open_access', $entry?->open_access))><span>Open access</span></label>
+    <x-textarea name="summary" label="Summary" :value="old('summary', $entry?->summary)" rows="4" help="Written by the ERN database team, at most 1,500 characters. Plain text." />

@@ -18,19 +18,7 @@
                         <h2 class="x-card-h" style="margin:0">Edit entry</h2>
                         <a class="x-link" href="{{ route('admin.database.entries') }}">Back to the entries</a>
                     </div>
-                    <x-select name="type" label="Type" :options="Publication::TYPES" :value="old('type', $publication->type)" mark="required" />
-                    <x-textarea name="title" label="Title" :value="old('title', $publication->title)" rows="2" mark="required" />
-                    <x-textarea name="authors" label="Authors" :value="old('authors', $publication->authors)" rows="2" help="As in the citation: Surname, A., & Surname, B." mark="required" />
-                    <div class="x-two">
-                        <x-field name="year" label="Year" type="number" :value="old('year', $publication->year)" mark="required" />
-                        <x-select name="language" label="Language" :options="Publication::LANGUAGES" :value="old('language', $publication->language)" mark="required" />
-                    </div>
-                    <x-field name="venue" label="Journal, publisher or book" :value="old('venue', $publication->venue)" help="With volume and issue, as in the citation: Journal Name, 12(1)" mark="required" />
-                    <x-field name="doi" label="DOI" :value="old('doi', $publication->doi)" help="For example 10.1186/s40798-026-01134-6" />
-                    <x-field name="url" label="Address" :value="old('url', $publication->url)" help="Only when there is no DOI. https:// only." />
-                    <x-select name="topic" label="Topic" :options="Publication::TOPICS" :value="old('topic', $publication->topic)" placeholder="Not sorted yet" />
-                    <label class="x-check" for="f-open_access"><input type="checkbox" id="f-open_access" name="open_access" value="1" @checked(old('open_access', $publication->open_access))><span>Open access</span></label>
-                    <x-textarea name="summary" label="Summary" :value="old('summary', $publication->summary)" rows="4" help="Written by the ERN database team, at most 1,500 characters. Plain text." />
+                    @include('admin.database._fields', ['entry' => $publication])
                     <div class="x-row"><button class="btn btn-primary" type="submit">Save</button></div>
                 </form>
             @endif

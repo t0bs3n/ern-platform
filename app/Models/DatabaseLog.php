@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 /** One line of the Database tab's log (R2-08): who did what, as ids and an action word. */
 class DatabaseLog extends Model
 {
+    public const ADDED = 'added';
+
     public const EDITED = 'edited';
 
     public const HIDDEN = 'hidden';

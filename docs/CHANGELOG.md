@@ -46,3 +46,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-30 R2-13: Feed readers and bots follow new database entries at /feed/database.xml, for all entries or one search.
 - 2026-11-30 R2-14: Anyone reports a mistake in a database entry from its page; the Database Lead reads the notes in the admin area and marks them done.
 - 2026-11-30 R2-15: The platform can ask Crossref, OpenAlex and PubMed for new articles, politely and safely; nothing uses it yet (R2-16 and R2-19 will).
+- 2026-11-30 R2-19: The Database Lead adds a publication by its DOI (details filled in from Crossref) or by hand.
