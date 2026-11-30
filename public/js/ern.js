@@ -61,4 +61,27 @@
             frame.focus();
         });
     }
+    // Copy buttons (database, R2-03): hidden without JavaScript, where the text can be selected.
+    var toast = document.getElementById('toast');
+    var toastTimer;
+    var say = function (message) {
+        if (!toast) { return; }
+        // Shown first, then filled, so screen readers announce the message.
+        toast.classList.remove('x-toast-off');
+        toast.textContent = '';
+        setTimeout(function () { toast.textContent = message; }, 50);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.add('x-toast-off'); toast.textContent = ''; }, 3200);
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (button) {
+        var source = document.getElementById(button.getAttribute('data-copy'));
+        if (!source || !navigator.clipboard) { return; }
+        button.hidden = false;
+        button.addEventListener('click', function () {
+            navigator.clipboard.writeText(source.textContent.trim()).then(
+                function () { say(button.getAttribute('data-copied')); },
+                function () { say(button.getAttribute('data-blocked')); }
+            );
+        });
+    });
 })();

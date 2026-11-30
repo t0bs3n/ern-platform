@@ -20,7 +20,7 @@ class PublicPagesTest extends TestCase
     use RefreshDatabase;
 
     private const FIXED = [
-        '/', '/news', '/about', '/get-involved', '/join', '/conferences', '/events',
+        '/', '/news', '/about', '/get-involved', '/join', '/conferences', '/events', '/database',
         '/podcast', '/live', '/code-of-conduct', '/imprint', '/privacy',
         '/members/sign-in', '/members/forgot-password', '/members/reset-password/some-token',
     ];

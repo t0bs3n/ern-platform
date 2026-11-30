@@ -1,0 +1,129 @@
+@extends('layouts.site', ['nav' => 'database', 'title' => 'Esports Research Database', 'description' => 'Journal articles, books and reports on esports.'])
+
+@php
+    use App\Models\Publication;
+    use App\Search\PublicationQuery;
+    $params = $query->toParams() + ($query->sort !== 'new' ? ['sort' => $query->sort] : []);
+    $words = $query->words();
+    $active = ! $query->isEmpty();
+@endphp
+
+@section('content')
+    <section class="hero-section x-short">
+        <div class="container-ern">
+            <div style="max-width:64rem">
+                <h1>Esports Research Database</h1>
+                <p>Journal articles, books and reports on esports.</p>
+            </div>
+        </div>
+    </section>
+    <div class="container-ern content-wrap x-stack">
+        <nav class="x-tabs x-many" aria-label="Database">
+            <a class="x-tab" href="{{ route('database.index') }}" aria-current="page">Search</a>
+            <a class="x-tab" href="{{ url('/database/lists') }}">Reading lists</a>
+        </nav>
+
+        <form method="GET" action="{{ route('database.index') }}" class="x-stack" style="gap:.875rem" role="search">
+            <div class="x-search">
+                <x-icon name="search" />
+                <label class="x-vh" for="db-q">Search the database</label>
+                <input id="db-q" name="q" type="search" value="{{ $query->q }}" maxlength="{{ PublicationQuery::MAX_WORDS_LENGTH }}" placeholder="Search by title, author, journal or topic" autocomplete="off">
+            </div>
+
+            <nav class="x-chips" aria-label="Type of entry">
+                @foreach (['all' => 'Everything'] + array_map(fn ($group) => $group[1], PublicationQuery::TYPE_GROUPS) as $value => $label)
+                    @php $chipParams = array_filter(array_merge($params, ['type' => $value === 'all' ? '' : $value]), fn ($v) => $v !== ''); @endphp
+                    <a class="x-chip" href="{{ route('database.index', $chipParams) }}"{!! $query->type === $value ? ' aria-current="page"' : '' !!}>{{ $label }}</a>
+                @endforeach
+            </nav>
+            @if ($query->type !== 'all')
+                <input type="hidden" name="type" value="{{ $query->type }}">
+            @endif
+
+            <details class="x-details x-card" style="padding:1rem 1.25rem" @if ($query->filterCount() > 0) open @endif>
+                <summary>{{ 'More filters'.($query->filterCount() > 0 ? ' ('.$query->filterCount().' on)' : '') }}</summary>
+                <div class="x-filters" style="margin-top:.75rem">
+                    <label class="x-select" for="db-topic"><span>Topic</span>
+                        <select id="db-topic" name="topic">
+                            <option value="">All topics</option>
+                            @foreach ($topics as $topic => $n)
+                                <option value="{{ $topic }}" @selected($query->topic === $topic)>{{ $topic }} ({{ $n }})</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="x-select" for="db-years"><span>Years</span>
+                        <select id="db-years" name="years">
+                            <option value="">All years</option>
+                            @foreach (PublicationQuery::YEARS as $key => [, , $label])
+                                <option value="{{ $key }}" @selected($query->years === $key)>{{ ucfirst($label) }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="x-select" for="db-lang"><span>Language</span>
+                        <select id="db-lang" name="lang">
+                            <option value="">All languages</option>
+                            @foreach ($languages as $code => $n)
+                                <option value="{{ $code }}" @selected($query->language === $code)>{{ Publication::LANGUAGES[$code] ?? strtoupper($code) }} ({{ $n }})</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="x-select" for="db-author"><span>Author</span>
+                        <input id="db-author" name="author" type="search" value="{{ $query->author }}" maxlength="{{ PublicationQuery::MAX_AUTHOR_LENGTH }}" placeholder="Surname" autocomplete="off">
+                    </label>
+                    <label class="x-check" for="db-oa"><input type="checkbox" id="db-oa" name="oa" value="1" @checked($query->openAccess)><span>Open access only</span></label>
+                    @if ($member)
+                        <label class="x-check" for="db-new"><input type="checkbox" id="db-new" name="new" value="1" @checked($query->new)><span><x-icon name="lock" /> New since {{ $newSince->format('j F') }}</span></label>
+                    @endif
+                </div>
+            </details>
+
+            <div class="x-filters x-between">
+                <label class="x-select" for="db-sort"><span>Sort by</span>
+                    <select id="db-sort" name="sort">
+                        <option value="new" @selected($query->sort === 'new')>{{ $words ? 'Best match' : 'Newest first' }}</option>
+                        <option value="old" @selected($query->sort === 'old')>Oldest first</option>
+                    </select>
+                </label>
+                <button class="btn btn-primary" type="submit">Search</button>
+            </div>
+        </form>
+
+        <div class="x-stack" style="gap:.875rem">
+            <p class="x-filterline" aria-live="polite">
+                <span>{{ ($active ? $found.' of '.$total.' entries' : 'All '.$total.' entries').($query->author !== '' ? ' by '.$query->author : '') }}</span>
+                @if ($active)
+                    <span class="x-row">
+                        {{-- R2-12: "Save this search" goes here. --}}
+                        <a class="x-link" href="{{ route('database.index') }}">Clear search and filters</a>
+                    </span>
+                @endif
+            </p>
+
+            @if ($results->isEmpty())
+                <div class="x-empty">Nothing found. Try another word or remove a filter.</div>
+            @else
+                <ul class="x-list">
+                    @foreach ($results as $publication)
+                        @include('database._row', ['publication' => $publication, 'words' => $words, 'member' => $member, 'newSince' => $newSince])
+                    @endforeach
+                </ul>
+                @if ($nextMore !== null)
+                    <div style="text-align:center"><a class="btn btn-outline" href="{{ route('database.index', $params + ['more' => $nextMore]) }}">Show {{ $nextCount }} more</a></div>
+                @endif
+            @endif
+        </div>
+
+        <p class="x-small x-muted" style="margin:0">A publication opens in place with its summary and citation.</p>
+        <details class="x-details x-card" style="padding:1rem 1.25rem">
+            <summary>What is in the database, and how current it is</summary>
+            <dl class="x-facts x-small" style="margin-top:.75rem">
+                <div><dt>Holds</dt><dd>{{ $total }} publications.</dd></div>
+                <div><dt>Comes from</dt><dd>New articles are found through Crossref, OpenAlex and PubMed and checked by the Database Lead before they appear.</dd></div>
+                <div><dt>Coverage</dt><dd>Esports research in English from 2006 on. It is a selection, not a complete record of the field.</dd></div>
+                @if ($lastUpdated)
+                    <div><dt>Last updated</dt><dd>{{ \Illuminate\Support\Carbon::parse($lastUpdated)->format('j F Y') }}</dd></div>
+                @endif
+            </dl>
+        </details>
+    </div>
+@endsection

@@ -66,6 +66,7 @@
 <main class="site-main" id="main" tabindex="-1">
     @yield('content')
 </main>
+<div class="x-toast x-toast-off" id="toast" role="status"></div>
 
 @include('partials.footer')
 </body>

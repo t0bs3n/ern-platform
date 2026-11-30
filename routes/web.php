@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\ConferenceController;
+use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\HomeController;
@@ -114,6 +115,9 @@ Route::prefix('members')->group(function () {
             ->middleware('throttle:member-contact')->name('members.contact');
     });
 });
+
+// The research database (release 2).
+Route::get('database', [DatabaseController::class, 'index'])->name('database.index');
 
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
 // unless ERN_SCHEDULE_TOKEN is set to a long secret and the address carries it (docs/DEPLOY.md).

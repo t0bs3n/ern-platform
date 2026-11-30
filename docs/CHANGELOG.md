@@ -37,3 +37,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-30 Release 2 planned: 26 tasks for the research database, with five open questions for Tobi.
 - 2026-11-30 R2-01: Publications are stored in the database, with the mockup's 47 entries as example data and citations exactly like the mockup's.
 - 2026-11-30 R2-02: The database can be searched by words and filters, with the server's full-text search and a simple search for local copies.
+- 2026-11-30 R2-03: Visitors search the database at /database by words, type, topic, years, language, author and open access, and open each entry in place with its citation.
