@@ -12,7 +12,7 @@ use Tests\TestCase;
  */
 class WorkflowFilesTest extends TestCase
 {
-    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin'];
+    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'restore'];
 
     /** @return array<string, mixed> */
     private function workflow(string $name): array
@@ -106,6 +106,16 @@ class WorkflowFilesTest extends TestCase
         $this->assertLessThan(strpos($step['run'], '::add-mask::$email'), strpos($step['run'], "tr '[:upper:]' '[:lower:]'"));
         $this->assertStringContainsString('| bash scripts/deploy.sh create-admin staging', $step['run']);
         $this->assertSame('deploy-staging', $workflow['concurrency']['group']);
+    }
+
+    public function test_a_restore_on_live_needs_the_word_live(): void
+    {
+        $restore = $this->workflow('restore');
+
+        $this->assertSame(['staging', 'live'], $restore['on']['workflow_dispatch']['inputs']['target']['options']);
+        $this->assertStringContainsString('[ "$CONFIRM" != "live" ]', $restore['jobs']['guard']['steps'][0]['run']);
+        $this->assertSame('guard', $restore['jobs']['restore']['needs']);
+        $this->assertSame('${{ inputs.target }}', $restore['jobs']['restore']['environment']);
     }
 
     public function test_an_upload_never_runs_twice_at_once(): void

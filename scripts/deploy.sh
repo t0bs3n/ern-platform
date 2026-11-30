@@ -4,6 +4,7 @@
 #   deploy.sh [--dry-run] upload <staging|live>
 #   deploy.sh [--dry-run] rollback <staging|live>
 #   deploy.sh [--dry-run] create-admin staging       reads the e-mail address from stdin (R0-11)
+#   deploy.sh [--dry-run] restore <staging|live> <latest|db-YYYY-MM-DD-HHMMSS.sql.gz>   (R0-12)
 #
 # --dry-run prints what would run instead of running it (except the server fingerprint check).
 #
@@ -101,6 +102,16 @@ create_admin() {
     fi
 }
 
+# Put a backup back (R0-12). On live the workflow has already asked for the word live and for
+# Tobi's approval, so the command gets --force there.
+restore() {
+    local file="${3:-latest}"
+    [[ "$file" =~ ^(latest|db-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.sql\.gz)$ ]] || stop "Name a backup like db-2027-01-31-030000.sql.gz, or latest."
+    local force=""
+    [ "$TARGET" = live ] && force=" --force"
+    remote "cd $Q_PATH/current && $Q_PHP artisan ern:restore-backup $file --no-interaction$force"
+}
+
 # Staging must refuse without the directory password (401); live must simply answer (200).
 # Through the main domain, nothing under ern-next may open (docs/DEPLOY.md, "Protection test").
 # These checks run after the switch: when one fails, the new version is already live.
@@ -129,5 +140,6 @@ case "$ACTION" in
     upload) upload ;;
     rollback) rollback ;;
     create-admin) create_admin ;;
-    *) stop "Use: deploy.sh [--dry-run] upload|rollback|create-admin <staging|live>" ;;
+    restore) restore "$@" ;;
+    *) stop "Use: deploy.sh [--dry-run] upload|rollback|create-admin|restore <staging|live>" ;;
 esac

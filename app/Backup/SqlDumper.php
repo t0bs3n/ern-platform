@@ -1,0 +1,204 @@
+<?php
+
+namespace App\Backup;
+
+use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+/**
+ * Writes the whole database as SQL, and reads such a file back (R0-12). Plain PHP, so it needs
+ * no mysqldump on the hosting. Every statement is one line, so a restore can read line by line.
+ * Works on MySQL (the server) and SQLite (the tests).
+ */
+class SqlDumper
+{
+    /** Tables whose rows are not worth keeping: they rebuild themselves. Their structure is kept. */
+    public const SKIP_ROWS = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs'];
+
+    public function __construct(private ?Connection $db = null)
+    {
+        $this->db ??= DB::connection();
+    }
+
+    /** @param resource $out a writable stream, for example from gzopen */
+    public function dump($out): void
+    {
+        $mysql = $this->db->getDriverName() === 'mysql';
+        $write = function (string $line) use ($out): void {
+            if (gzwrite($out, $line."\n") === false) {
+                throw new RuntimeException('The backup file could not be written.');
+            }
+        };
+
+        // On MySQL all tables are read from one consistent snapshot, so rows written during the
+        // backup cannot leave references to rows the backup does not have.
+        if ($mysql) {
+            $this->db->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            $this->db->statement('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+        }
+        try {
+            $this->writeAll($write, $mysql);
+        } finally {
+            if ($mysql) {
+                $this->db->statement('COMMIT');
+            }
+        }
+    }
+
+    /** @param \Closure(string): void $write */
+    private function writeAll(\Closure $write, bool $mysql): void
+    {
+        $write('-- ERN platform database backup, '.now()->toIso8601String().', driver '.$this->db->getDriverName());
+        $write($mysql ? 'SET FOREIGN_KEY_CHECKS=0;' : 'PRAGMA foreign_keys=OFF;');
+
+        foreach ($this->tables() as $table) {
+            $write('DROP TABLE IF EXISTS '.$this->name($table).';');
+            $write($this->oneLine($this->createStatement($table)).';');
+            if (in_array($table, self::SKIP_ROWS, true)) {
+                continue;
+            }
+            [$columns, $binary, $key] = $this->columns($table);
+            $names = implode(', ', array_map(fn ($c) => $this->name($c), $columns));
+            foreach ($this->rows($table, $columns, $key) as $row) {
+                $values = implode(', ', array_map(fn ($c) => $this->value($row[$c], in_array($c, $binary, true)), $columns));
+                $write('INSERT INTO '.$this->name($table).' ('.$names.') VALUES ('.$values.');');
+            }
+        }
+
+        if (! $mysql) {
+            foreach ($this->db->select("select sql from sqlite_master where type = 'index' and sql is not null") as $index) {
+                $write($this->oneLine($index->sql).';');
+            }
+        }
+        $write($mysql ? 'SET FOREIGN_KEY_CHECKS=1;' : 'PRAGMA foreign_keys=ON;');
+    }
+
+    /** @param resource $in a readable stream, for example from gzopen */
+    public function restore($in): void
+    {
+        while (($line = gzgets($in)) !== false) {
+            $line = rtrim($line, "\r\n");
+            if ($line === '' || str_starts_with($line, '-- ')) {
+                continue;
+            }
+            $this->db->unprepared($line);
+        }
+    }
+
+    /** @return list<string> */
+    private function tables(): array
+    {
+        if ($this->db->getDriverName() === 'mysql') {
+            return array_map(fn ($row) => array_values((array) $row)[0], $this->db->select('SHOW FULL TABLES WHERE Table_type = \'BASE TABLE\''));
+        }
+
+        return array_map(fn ($row) => $row->name, $this->db->select("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name"));
+    }
+
+    private function createStatement(string $table): string
+    {
+        if ($this->db->getDriverName() === 'mysql') {
+            return (string) array_values((array) $this->db->selectOne('SHOW CREATE TABLE '.$this->name($table)))[1];
+        }
+
+        return (string) $this->db->selectOne('select sql from sqlite_master where type = ? and name = ?', ['table', $table])->sql;
+    }
+
+    /**
+     * The columns to write (generated ones are left out: the database computes them), those that
+     * hold raw bytes, and the primary key to read the rows in a stable order.
+     *
+     * @return array{0: list<string>, 1: list<string>, 2: list<string>}
+     */
+    private function columns(string $table): array
+    {
+        $columns = $binary = $key = [];
+
+        if ($this->db->getDriverName() === 'mysql') {
+            $rows = $this->db->select('SELECT COLUMN_NAME, DATA_TYPE, COLUMN_KEY, EXTRA FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION', [$table]);
+            foreach ($rows as $c) {
+                // Only real generated columns. A default like CURRENT_TIMESTAMP ("DEFAULT_GENERATED")
+                // is an ordinary column whose value must be kept.
+                if (in_array(strtoupper((string) $c->EXTRA), ['VIRTUAL GENERATED', 'STORED GENERATED'], true)) {
+                    continue;
+                }
+                $columns[] = $c->COLUMN_NAME;
+                if (in_array(strtolower($c->DATA_TYPE), ['binary', 'varbinary', 'blob', 'tinyblob', 'mediumblob', 'longblob'], true)) {
+                    $binary[] = $c->COLUMN_NAME;
+                }
+                if ($c->COLUMN_KEY === 'PRI') {
+                    $key[] = $c->COLUMN_NAME;
+                }
+            }
+        } else {
+            foreach ($this->db->select('PRAGMA table_xinfo('.$this->name($table).')') as $c) {
+                if ((int) $c->hidden !== 0) {
+                    continue;
+                }
+                $columns[] = $c->name;
+                if (str_contains(strtolower((string) $c->type), 'blob')) {
+                    $binary[] = $c->name;
+                }
+                if ((int) $c->pk > 0) {
+                    $key[(int) $c->pk] = $c->name;
+                }
+            }
+            ksort($key);
+            $key = array_values($key);
+        }
+
+        return [$columns, $binary, $key ?: $columns];
+    }
+
+    /**
+     * @param  list<string>  $columns
+     * @param  list<string>  $key
+     * @return \Generator<int, array<string, mixed>>
+     */
+    private function rows(string $table, array $columns, array $key): \Generator
+    {
+        $query = $this->db->table($table)->select($columns);
+        foreach ($key as $column) {
+            $query->orderBy($column);
+        }
+        foreach ($query->lazy(500) as $row) {
+            yield (array) $row;
+        }
+    }
+
+    private function value(mixed $value, bool $binary = false): string
+    {
+        if ($value === null) {
+            return 'NULL';
+        }
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+        // Hex keeps every value, also with quotes and line breaks, on one line and unchanged.
+        $hex = bin2hex((string) $value);
+        if ($hex === '') {
+            return "''";
+        }
+
+        if ($binary) {
+            return $this->db->getDriverName() === 'mysql' ? '0x'.$hex : "X'".$hex."'";
+        }
+
+        return $this->db->getDriverName() === 'mysql' ? 'CONVERT(0x'.$hex.' USING utf8mb4)' : "CAST(X'".$hex."' AS TEXT)";
+    }
+
+    private function name(string $name): string
+    {
+        return $this->db->getDriverName() === 'mysql' ? '`'.str_replace('`', '``', $name).'`' : '"'.str_replace('"', '""', $name).'"';
+    }
+
+    private function oneLine(string $sql): string
+    {
+        return trim((string) preg_replace('/\s*\R\s*/', ' ', $sql));
+    }
+}

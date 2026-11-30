@@ -19,3 +19,7 @@ Schedule::command('ern:delete-declined-applications')->daily();
 
 // Forget new e-mail addresses that were not confirmed within 24 hours (R1-12).
 Schedule::command('ern:clear-expired-email-changes')->daily();
+
+// Save the database every night into private storage, keeping 30 days (R0-12, docs/DEPLOY.md).
+// 03:00 UTC fits any cron interval up to an hour; the lock frees itself after an hour at most.
+Schedule::command('ern:backup-database')->dailyAt('03:00')->withoutOverlapping(60);

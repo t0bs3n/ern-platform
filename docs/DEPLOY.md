@@ -92,7 +92,7 @@ What going back does **not** undo:
 - a first-time content load
 - changes you made to `.env`
 
-If the newer version removed data, only a backup brings it back (see "Backups", which follows in R0-12).
+If the newer version removed data, only a backup brings it back (see "Backups").
 
 After a switch, the server can serve the old version for up to two minutes. This sorts itself out.
 
@@ -153,3 +153,31 @@ The admin is called "ERN Admin". Change the name under "My details". The admin a
 ## Test e-mail
 
 In the admin area, page **System**, the button **Send me a test e-mail** sends an e-mail to your own address. If it does not arrive within a few minutes (look in the spam folder too), check the mail lines in `shared/.env` (R0-09 step 8), then start **Deploy to staging** once more, because changes to `.env` take effect only with the next upload. The page says when the mail server refused.
+
+## Backups
+
+Every night at 03:00 UTC (04:00 German time in winter, 05:00 in summer) the platform saves its whole database into a private folder on the server, `ern-next/shared/storage/app/backups`, as a file named like `db-2027-01-31-030000.sql.gz` (the time in the name is UTC too). Backups older than 30 days are deleted by themselves. They hold personal data, and the privacy policy says how long they are kept. The folder can never be opened through the web.
+
+The backup needs the scheduled job (see "Scheduled jobs"). Whether it ran shows on the server as a new file every morning.
+
+**Restoring a backup:**
+
+1. **Actions**, then **Restore a backup**, then **Run workflow**.
+2. Choose the site. In "Which backup", leave `latest` for last night's backup, or type the name of an older one.
+3. For live, type `live` in the last field, and approve as with an upload.
+
+What a restore does:
+
+- It shows the "back in a minute" page while it works.
+- It saves the current state first, as the newest backup. A wrong restore can therefore be undone by restoring that file. Right after a restore, `latest` means this safety copy, not last night's backup.
+- It replaces the whole database with the backup.
+- It updates the database to the current version.
+- It runs the automatic clean-ups again, such as deleting declined applications older than 30 days.
+
+Everything entered after the backup was made is gone from the site. It is still in the safety copy.
+
+Anything deleted **by hand** since the backup, for example a member's account deleted on request, is back after a restore and must be deleted again.
+
+If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude.
+
+**Once a month**, restore the latest backup on staging, to prove that backups work (CLAUDE.md, "Upkeep"). Staging has its own backups. The live site's backups stay on the live site.

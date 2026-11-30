@@ -103,7 +103,7 @@ Releases 0 and 1 are detailed. Releases 2 to 7 are outlines. Before a release st
 - Claude's part done on 2026-11-30 (built before R0-09 with Tobi's agreement): the test e-mail button, `ern:create-admin` with the button "Create the first admin", the scheduler's web address, and the cron instructions in `docs/DEPLOY.md`. See `docs/briefs/R0-11.md`. What remains is Tobi's test on the real hosting.
 - Also (full review, 2026-11-26): the seeders refuse to run on staging and the test addresses cannot receive e-mail. So the first admin comes from a separate command, started by a workflow button with an e-mail address Tobi types into the workflow form. It creates one approved user with the admin and member roles and no password; Tobi sets the password with "Forgot your password?". The address typed into the form must not appear in the Actions log. Find out whether all-inkl's cron runs a command or only calls a web address. If only a web address, add a token-protected address that runs the scheduler, and say how it passes the directory password.
 
-### [ ] R0-12 Backups
+### [x] R0-12 Backups (2026-11-30, built before R0-09 with Tobi's agreement; the first real backup runs after R0-11)
 - Model: sonnet
 - Needs: R0-11
 - Can: The database is saved every night and a backup can be restored.

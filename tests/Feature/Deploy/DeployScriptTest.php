@@ -179,6 +179,23 @@ class DeployScriptTest extends TestCase
         $this->assertStringContainsString('No e-mail address was given', $out);
     }
 
+    public function test_a_restore_names_only_real_backup_files_and_forces_only_on_live(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run restore staging db-2027-01-31-030000.sql.gz');
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('ern:restore-backup db-2027-01-31-030000.sql.gz --no-interaction', $out);
+        $this->assertStringNotContainsString('--force', $out);
+
+        [, $out] = $this->deploy('--dry-run restore live latest');
+        $this->assertStringContainsString('ern:restore-backup latest --no-interaction --force', $out);
+
+        foreach (['../../.env', 'db-x.sql.gz;rm', 'latest --force'] as $bad) {
+            [$code, $out] = $this->deploy('--dry-run restore staging '.str_replace(' ', '_', $bad));
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString('Name a backup like', $out);
+        }
+    }
+
     public function test_going_back_uses_the_script_of_the_current_release(): void
     {
         [$code, $out] = $this->deploy('--dry-run rollback live');
