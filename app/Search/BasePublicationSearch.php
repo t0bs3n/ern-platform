@@ -46,6 +46,16 @@ abstract class BasePublicationSearch implements PublicationSearch
         return $builder->toBase()->getCountForPagination();
     }
 
+    public function newest(PublicationQuery $query, int $limit): Collection
+    {
+        $builder = $this->filtered($query)->whereNotNull('added_at');
+        if ($query->words() !== []) {
+            $this->matchWords($builder, $query->words());
+        }
+
+        return $builder->reorder()->orderByDesc('added_at')->orderByDesc('id')->limit(max(1, $limit))->get();
+    }
+
     /** @return Builder<Publication> */
     private function filtered(PublicationQuery $query): Builder
     {

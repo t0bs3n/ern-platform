@@ -405,7 +405,7 @@ Applies to every task of this release:
 - Do: Migration and model for `saved_searches`. "Save this search" on `/database` when a word or filter is set: a form `POST /saved/searches` with the query's `toParams()` (auth, `can:use-member-area`, CSRF), stored once per member by `params_hash`, at most 50, message "Search saved in your library." In the saved library: "Saved searches (N)", each with "Search in the database", the label from `PublicationQuery::label()`, the line "E-mails for new matches come later." (question 3), "Run it" (a link to `/database?...`), "Follow with a feed" (a link to the feed of R2-13) and "Remove" (`DELETE /saved/searches/{id}`, looked up through the member's own searches, so another member's id answers 404). Empty text as in the mockup. If question 2 is yes: for guests, ern.js keeps searches in the browser list too and moves them with R2-11's button. Add `saved_searches` (label, params, saved_at) to "Download my data". Search words never appear in a log line or in the address of anything but the member's own links.
 - Test: Save, save the same search again (one row), the limit of 50, run, remove, another member's search answers 404 and stays, a guest is sent to sign-in, a member without the member role is refused. The data download contains the searches. Deleting a user deletes them.
 
-### [ ] R2-13 Feeds for new entries and for searches
+### [x] R2-13 Feeds for new entries and for searches (2026-11-30)
 - Model: sonnet
 - Needs: R2-02
 - Can: A feed reader or a Discord bot follows new database entries, all of them or those of one search.

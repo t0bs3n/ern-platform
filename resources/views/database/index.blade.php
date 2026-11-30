@@ -8,6 +8,10 @@
     $active = ! $query->isEmpty();
 @endphp
 
+@push('head')
+    <link rel="alternate" type="application/rss+xml" title="ERN Database: {{ $query->label() }}" href="{{ route('feed.database', \Illuminate\Support\Arr::except($query->toParams(), 'new')) }}">
+@endpush
+
 @section('content')
     @include('database._header', ['tab' => 'search'])
     <div class="container-ern content-wrap x-stack" style="padding-top:1.25rem">

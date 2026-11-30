@@ -122,6 +122,9 @@ Route::prefix('members')->group(function () {
 
 // The research database (release 2).
 Route::get('database', [DatabaseController::class, 'index'])->name('database.index');
+// Its feed (R2-13): public, no session, no cookie.
+Route::get('feed/database.xml', [DatabaseController::class, 'feed'])->name('feed.database')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 // The saved library (R2-10). The page answers everyone; saving and removing need a member.
 Route::get('saved', [SavedController::class, 'index'])->name('saved');
 Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1'])->group(function () {

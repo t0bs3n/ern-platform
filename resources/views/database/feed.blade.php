@@ -1,0 +1,26 @@
+@php use App\Support\Xml; @endphp
+{!! '<'.'?xml version="1.0" encoding="UTF-8"?>' !!}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+    <channel>
+        <title>ERN Database: {{ $query->label() }}</title>
+        <link>{{ route('database.index', $query->toParams()) }}</link>
+        <atom:link href="{{ route('feed.database', $query->toParams()) }}" rel="self" type="application/rss+xml" />
+        <description>New entries in the Esports Research Database: {{ $query->label() }}.</description>
+        <language>en</language>
+@if ($entries->isNotEmpty())
+        <lastBuildDate>{{ $entries->first()->added_at->toRssString() }}</lastBuildDate>
+@endif
+@foreach ($entries as $entry)
+        <item>
+            <title>{{ Xml::text($entry->title) }}</title>
+            <link>{{ route('database.show', $entry->slug) }}</link>
+            <guid isPermaLink="true">{{ route('database.show', $entry->slug) }}</guid>
+            <pubDate>{{ $entry->added_at->toRssString() }}</pubDate>
+            <description>{{ Xml::text($entry->authors).($entry->venue !== '' ? ' · '.Xml::text($entry->venue) : '') }}</description>
+@if ($entry->topic)
+            <category>{{ Xml::text($entry->topic) }}</category>
+@endif
+        </item>
+@endforeach
+    </channel>
+</rss>
