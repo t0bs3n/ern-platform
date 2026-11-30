@@ -1,0 +1,92 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Console\Commands\CreateAdmin;
+use App\Enums\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+/** R0-11: ern:create-admin makes the first admin on a new server. */
+class CreateAdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        CreateAdmin::$addressStream = null;
+        parent::tearDown();
+    }
+
+    private function stdin(string $text): void
+    {
+        $stream = fopen('php://memory', 'r+');
+        fwrite($stream, $text);
+        rewind($stream);
+        CreateAdmin::$addressStream = $stream;
+    }
+
+    public function test_it_reads_the_address_from_standard_input_and_creates_an_approved_admin_and_member(): void
+    {
+        $this->stdin("  First.Admin@Example.test \n");
+
+        $this->artisan('ern:create-admin')
+            ->expectsOutput('Admin created. Set the password with "Forgot your password?" on the sign-in page.')
+            ->doesntExpectOutputToContain('first.admin@example.test')
+            ->assertSuccessful();
+
+        $admin = User::where('email', 'first.admin@example.test')->sole();
+        $this->assertTrue($admin->isApproved());
+        $this->assertNull($admin->password);
+        $this->assertFalse($admin->listed_in_directory);
+        $this->assertTrue($admin->hasRole(Role::Admin));
+        $this->assertTrue($admin->hasRole(Role::Member));
+    }
+
+    public function test_the_new_admin_can_ask_for_a_password_and_then_sign_in(): void
+    {
+        $this->artisan('ern:create-admin', ['email' => 'first@example.test'])->assertSuccessful();
+
+        $this->post('/members/forgot-password', ['email' => 'first@example.test'])->assertRedirect();
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => 'first@example.test']);
+    }
+
+    public function test_an_invalid_address_or_none_creates_nothing(): void
+    {
+        $this->stdin("not-an-address\n");
+        $this->artisan('ern:create-admin')->expectsOutput('This is not a valid e-mail address. Nothing was created.')->assertFailed();
+
+        $this->stdin('');
+        $this->artisan('ern:create-admin')->assertFailed();
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_a_database_error_creates_nothing_and_does_not_repeat_the_address(): void
+    {
+        Schema::drop('user_roles');
+        $this->stdin("first.admin@example.test\n");
+
+        $this->artisan('ern:create-admin')
+            ->expectsOutputToContain('The database could not be used')
+            ->doesntExpectOutputToContain('first.admin@example.test')
+            ->assertFailed();
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_an_existing_address_is_refused_without_repeating_it(): void
+    {
+        User::factory()->create(['email' => 'taken@example.test', 'first_name' => 'Ada']);
+        $this->stdin("taken@example.test\n");
+
+        $this->artisan('ern:create-admin')
+            ->expectsOutput('A user with this address already exists. Nothing was created.')
+            ->doesntExpectOutputToContain('taken@example.test')
+            ->assertFailed();
+
+        $this->assertFalse(User::where('email', 'taken@example.test')->sole()->hasRole(Role::Admin));
+    }
+}

@@ -3,6 +3,7 @@
 #
 #   deploy.sh [--dry-run] upload <staging|live>
 #   deploy.sh [--dry-run] rollback <staging|live>
+#   deploy.sh [--dry-run] create-admin staging       reads the e-mail address from stdin (R0-11)
 #
 # --dry-run prints what would run instead of running it (except the server fingerprint check).
 #
@@ -87,6 +88,19 @@ rollback() {
     smoke_checks
 }
 
+# The first admin (R0-11). The address travels on stdin, never as an argument, and is not printed.
+create_admin() {
+    [ "$TARGET" = staging ] || stop "The first admin is created on staging only."
+    local email=""
+    IFS= read -r email || true
+    [ -n "$email" ] || stop "No e-mail address was given."
+    if [ "$DRY" = 1 ]; then
+        printf '+ ssh <server> cd <deploy-path>/current && php artisan ern:create-admin  (address on stdin)\n'
+    else
+        printf '%s\n' "$email" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "cd $Q_PATH/current && $Q_PHP artisan ern:create-admin"
+    fi
+}
+
 # Staging must refuse without the directory password (401); live must simply answer (200).
 # Through the main domain, nothing under ern-next may open (docs/DEPLOY.md, "Protection test").
 # These checks run after the switch: when one fails, the new version is already live.
@@ -114,5 +128,6 @@ smoke_checks() {
 case "$ACTION" in
     upload) upload ;;
     rollback) rollback ;;
-    *) stop "Use: deploy.sh [--dry-run] upload|rollback <staging|live>" ;;
+    create-admin) create_admin ;;
+    *) stop "Use: deploy.sh [--dry-run] upload|rollback|create-admin <staging|live>" ;;
 esac

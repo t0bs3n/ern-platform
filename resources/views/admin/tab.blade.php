@@ -15,6 +15,11 @@
                     @endif
                 </dd></div>
             </dl>
+            <form method="POST" action="{{ route('admin.system.test-mail') }}" style="margin-top:1rem">
+                @csrf
+                <button class="btn btn-outline x-btn-sm" type="submit">Send me a test e-mail</button>
+                <p class="x-small x-muted" style="margin:.5rem 0 0">It goes to your own address and shows whether the platform can send e-mail.</p>
+            </form>
         </div>
     @elseif ($tab === 'overview')
         <div>

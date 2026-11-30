@@ -92,6 +92,13 @@ return [
     // release (R0-10), so after going back the page shows the release that really runs.
     'version' => is_file(base_path('VERSION')) ? trim((string) file_get_contents(base_path('VERSION'))) : env('APP_VERSION', 'development'),
 
+    // Secret part of the scheduler's web address (R0-11, docs/DEPLOY.md). Empty: the address does not exist.
+    'schedule_token' => env('ERN_SCHEDULE_TOKEN', ''),
+
+    // Full path of the command-line PHP 8.3+ for jobs started through that web address,
+    // for example /usr/bin/php83. Empty: PHP's own guess.
+    'php_cli' => env('ERN_PHP_CLI', ''),
+
     // Password of the invented test users (database/seeders). Local only: empty on the server.
     'seed_password' => env('SEED_PASSWORD'),
 

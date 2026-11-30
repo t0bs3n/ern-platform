@@ -162,6 +162,23 @@ class DeployScriptTest extends TestCase
         $this->assertStringContainsString('staging or live', $out);
     }
 
+    public function test_the_first_admin_address_travels_on_stdin_only_and_is_never_printed(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run create-admin staging', [], "first.admin@example.test\n");
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('ern:create-admin  (address on stdin)', $out);
+        $this->assertStringNotContainsString('first.admin', $out);
+
+        [$code, $out] = $this->deploy('--dry-run create-admin live', [], "first.admin@example.test\n");
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('on staging only', $out);
+
+        [$code, $out] = $this->deploy('--dry-run create-admin staging');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('No e-mail address was given', $out);
+    }
+
     public function test_going_back_uses_the_script_of_the_current_release(): void
     {
         [$code, $out] = $this->deploy('--dry-run rollback live');

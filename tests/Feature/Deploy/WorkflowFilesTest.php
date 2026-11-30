@@ -12,7 +12,7 @@ use Tests\TestCase;
  */
 class WorkflowFilesTest extends TestCase
 {
-    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback'];
+    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin'];
 
     /** @return array<string, mixed> */
     private function workflow(string $name): array
@@ -90,6 +90,22 @@ class WorkflowFilesTest extends TestCase
                 }
             }
         }
+    }
+
+    public function test_the_first_admin_address_is_masked_and_only_piped_to_the_script(): void
+    {
+        $workflow = $this->workflow('create-admin');
+        $step = end($workflow['jobs']['create']['steps']);
+
+        $this->assertSame('staging', $workflow['jobs']['create']['environment']);
+        $this->assertArrayNotHasKey('EMAIL', $step['env']);
+        $this->assertStringContainsString('jq -r', $step['run']);
+        $this->assertStringContainsString('::add-mask::$raw', $step['run']);
+        $this->assertStringContainsString('::add-mask::$email', $step['run']);
+        // Masked in the form the platform stores, so an error that repeats it is hidden too.
+        $this->assertLessThan(strpos($step['run'], '::add-mask::$email'), strpos($step['run'], "tr '[:upper:]' '[:lower:]'"));
+        $this->assertStringContainsString('| bash scripts/deploy.sh create-admin staging', $step['run']);
+        $this->assertSame('deploy-staging', $workflow['concurrency']['group']);
     }
 
     public function test_an_upload_never_runs_twice_at_once(): void

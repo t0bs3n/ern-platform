@@ -108,3 +108,48 @@ While the directory password protects all of `ern-next`, the main-domain check m
 You can test the password by hand as well: open the staging address in a private browser window. It must ask for the user name and password of the directory protection.
 
 **Never change** the file `ern-next/.htaccess`. The customer area writes it for the directory password, and a wrong line there can switch the password off.
+
+## Scheduled jobs (cron)
+
+The platform has jobs that must run by themselves:
+
+- every minute, a sign of life that the System page shows
+- every night, the clean-up jobs (and from R0-12 the backup)
+
+At the hosting you enter **one** scheduled job (cron) that starts them all. Not every hosting can run a command this way. Some can only call a web address. Your customer area shows which kind it offers. Tell Claude what you see, so this page can name the one way that applies. In the customer area, choose the cron jobs and create one that runs **every minute**. If every minute is not offered, choose the shortest interval. The System page then shows a run within that interval.
+
+**If the cron job can run a command**, enter this, with your values for the path and the PHP command (see `PHP_BIN` above):
+
+```
+cd /www/htdocs/w0123456/ern-next/current && php83 artisan schedule:run > /dev/null 2>&1
+```
+
+**If the cron job can only call a web address**, the platform has an address for that. It works only with a long secret in it:
+
+1. On your Mac, open Terminal, type `openssl rand -hex 32` and press Enter. It prints a long line of letters and numbers. That is the secret.
+2. Put it into `ern-next/shared/.env` on the server, in the line `ERN_SCHEDULE_TOKEN=`. In the line `ERN_PHP_CLI=`, enter the full path of the PHP command (Claude helps you find it). Then start **Deploy to staging** once more: changes to `.env` take effect only with the next upload.
+3. The cron job then calls `https://next.esportsresearch.net/system/run-schedule/` followed by the secret.
+4. The directory password protects this address too. Enter the user name and password of the directory protection in the cron job's fields for a protected address, if the customer area offers them. If it does not, tell Claude: an exception for this one address is then needed.
+
+The secret ends up in the hosting's access log, like every address. That is acceptable. To replace it, make a new one, put it into `.env` and the cron job, and upload once more.
+
+The live site needs its own secret and its own cron job later, at the cutover (R1-23).
+
+This way needs the hosting to allow PHP to start programs from a web page. If the System page still says "The scheduler has not run" a few minutes later, tell Claude.
+
+After setting up the cron job, wait a few minutes. The page **System** in the admin area then shows "Last scheduled run" with a recent time.
+
+## Creating the first admin
+
+The invented test users never exist on the server. The first admin is created once, after the first upload to staging:
+
+1. **Actions**, then **Create the first admin**, then **Run workflow**.
+2. Type the e-mail address of the first admin. It must be an address you can read. Press **Run workflow**.
+3. Green means the admin exists. The address does not appear in the log.
+4. Open the staging site, choose **Sign in**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
+
+The admin is called "ERN Admin". Change the name under "My details". The admin also holds the member role, so the member area and the directory work for the release check.
+
+## Test e-mail
+
+In the admin area, page **System**, the button **Send me a test e-mail** sends an e-mail to your own address. If it does not arrive within a few minutes (look in the spam folder too), check the mail lines in `shared/.env` (R0-09 step 8), then start **Deploy to staging** once more, because changes to `.env` take effect only with the next upload. The page says when the mail server refused.

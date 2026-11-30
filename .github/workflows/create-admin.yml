@@ -1,0 +1,50 @@
+name: Create the first admin
+
+# Started by hand only, once, after the first upload to staging (docs/DEPLOY.md, R0-11).
+# Creates an approved admin without a password; the password is then set with
+# "Forgot your password?". The address is masked and travels only on standard input.
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: 'E-mail address of the first admin (it receives the password e-mail)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  create:
+    name: create the admin on staging
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 10
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Create the admin
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          PHP_BIN: ${{ vars.PHP_BIN }}
+        run: |
+          raw="$(jq -r '.inputs.email // empty' "$GITHUB_EVENT_PATH")"
+          echo "::add-mask::$raw"
+          # The same form the platform stores (no spaces, small letters), so an error message
+          # that repeats the address is masked too.
+          email="$(printf '%s' "$raw" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          echo "::add-mask::$email"
+          printf '%s\n' "$email" | bash scripts/deploy.sh create-admin staging

@@ -43,7 +43,12 @@ When you are done, type `/done R0-09`. The secrets for GitHub follow in R0-10, o
 
 ## R0-11 Hosting test
 
-Claude gives you the one line for the scheduled job (cron) at the hosting, and a button on GitHub that creates the first admin with an e-mail address you type into its form. Then open the staging site, set the admin's password with "Forgot your password?", and sign in. On the page "System" in the admin area, send yourself the test e-mail. Check that it arrived and that the page "System" in the admin area shows a scheduled job that ran in the last hour. If one of these fails, tell Claude what you saw. If it cannot be fixed, the production plan names the alternative.
+Everything is described in `docs/DEPLOY.md`:
+1. Enter the scheduled job (cron) at the hosting ("Scheduled jobs").
+2. Create the first admin with its button on GitHub, set its password with "Forgot your password?", and sign in ("Creating the first admin").
+3. On the page "System" in the admin area, send yourself the test e-mail ("Test e-mail").
+
+Check that it arrived and that the page "System" in the admin area shows a scheduled job that ran in the last hour. If one of these fails, tell Claude what you saw. If it cannot be fixed, the production plan names the alternative.
 
 ## R0-13 Architecture review (optional, 20 minutes)
 

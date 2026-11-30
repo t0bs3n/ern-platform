@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DirectoryController;
@@ -22,9 +23,14 @@ use App\Http\Controllers\MemberAreaController;
 use App\Http\Controllers\NewsController as PublicNewsController;
 use App\Http\Controllers\NewsImageController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Middleware\PreventRequestForgery;
 use App\Models\News;
 use App\Models\User;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
@@ -109,6 +115,13 @@ Route::prefix('members')->group(function () {
     });
 });
 
+// The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
+// unless ERN_SCHEDULE_TOKEN is set to a long secret and the address carries it (docs/DEPLOY.md).
+Route::get('system/run-schedule/{token}', [SystemController::class, 'runSchedule'])
+    ->middleware('throttle:10,1')->name('system.run-schedule')
+    // A call every minute must not leave a session or cookie behind.
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+
 // The admin area: signed in and a role beyond member (the `admin` group); each tab checks its own gates.
 Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('/', [AdminAreaController::class, 'overview'])->name('admin');
@@ -159,6 +172,10 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::put('events/{event}', [EventAdminController::class, 'update'])->name('events.update');
         Route::delete('events/{event}', [EventAdminController::class, 'destroy'])->name('events.destroy');
     });
+
+    // System tab (R0-11): an admin sends a test e-mail to their own address.
+    Route::post('system/test-mail', [SystemController::class, 'testMail'])
+        ->middleware(['can:administer', 'throttle:5,1'])->name('admin.system.test-mail');
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');
 });
