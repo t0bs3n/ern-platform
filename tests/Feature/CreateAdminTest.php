@@ -5,8 +5,9 @@ namespace Tests\Feature;
 use App\Console\Commands\CreateAdmin;
 use App\Enums\Role;
 use App\Models\User;
+use App\Models\UserRole;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /** R0-11: ern:create-admin makes the first admin on a new server. */
@@ -66,7 +67,9 @@ class CreateAdminTest extends TestCase
 
     public function test_a_database_error_creates_nothing_and_does_not_repeat_the_address(): void
     {
-        Schema::drop('user_roles');
+        // The role cannot be stored, after the user row was written. (A dropped table would
+        // end the test's own transaction on MySQL, so the failure is made this way.)
+        UserRole::creating(fn () => throw new QueryException('mysql', 'insert into user_roles', [], new \PDOException('SQLSTATE[HY000]: lost connection')));
         $this->stdin("first.admin@example.test\n");
 
         $this->artisan('ern:create-admin')
