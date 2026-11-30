@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\ConferenceController;
@@ -191,6 +192,19 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::put('entries/{publication}', [DatabaseAdminController::class, 'update'])->whereNumber('publication')->name('update');
         Route::post('entries/{publication}/hide', [DatabaseAdminController::class, 'hide'])->whereNumber('publication')->name('hide');
         Route::post('entries/{publication}/show', [DatabaseAdminController::class, 'show'])->whereNumber('publication')->name('show');
+
+        // Reading lists (R2-09).
+        Route::get('lists', [ReadingListAdminController::class, 'index'])->name('lists');
+        Route::get('lists/new', [ReadingListAdminController::class, 'create'])->name('lists.create');
+        Route::post('lists', [ReadingListAdminController::class, 'store'])->name('lists.store');
+        Route::get('lists/{list}', [ReadingListAdminController::class, 'edit'])->whereNumber('list')->name('lists.edit');
+        Route::put('lists/{list}', [ReadingListAdminController::class, 'update'])->whereNumber('list')->name('lists.update');
+        Route::post('lists/{list}/publications', [ReadingListAdminController::class, 'add'])->whereNumber('list')->name('lists.add');
+        Route::delete('lists/{list}/publications/{publication}', [ReadingListAdminController::class, 'remove'])->whereNumber(['list', 'publication'])->name('lists.remove');
+        Route::post('lists/{list}/publish', [ReadingListAdminController::class, 'publish'])->whereNumber('list')->name('lists.publish');
+        Route::post('lists/{list}/draft', [ReadingListAdminController::class, 'draft'])->whereNumber('list')->name('lists.draft');
+        Route::get('lists/{list}/delete', [ReadingListAdminController::class, 'confirmDelete'])->whereNumber('list')->name('lists.delete');
+        Route::delete('lists/{list}', [ReadingListAdminController::class, 'destroy'])->whereNumber('list')->name('lists.destroy');
     });
 
     // System tab (R0-11): an admin sends a test e-mail to their own address.

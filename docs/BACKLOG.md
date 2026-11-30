@@ -373,7 +373,7 @@ Applies to every task of this release:
 - Do: Replace the placeholder of the Database tab with `App\Http\Controllers\Admin\DatabaseAdminController`, routes under `/admin/database` with `can:manage-database`, registered before the `{tab}` catch-all. Keep the tab in `AdminAreaController::TABS` and point its link to the new route. The tab gets a small sub-navigation (`x-subnav` component): Queue (filled by R2-17), Entries, Reading lists (R2-09), Reports (R2-14). Entries: search through `PublicationSearch` including hidden entries, 30 per page. Edit form with every field, validated (title and authors required, year 1950 to next year, DOI pattern `10.xxxx/...` and unique, https address only, topic from the list, summary at most 1,500 characters, plain text). Buttons "Save", "Hide from the database", "Show again". Each change sets `checked_at` and writes one `database_log` line. Migration for `database_log`.
 - Test: A Database Lead and an admin edit, hide and show. A member, an editor and a reviewer are refused with 403, a guest is sent to sign-in, for every address. Validation errors are tied to their fields. A hidden entry disappears from `/database`. Each change writes one log line with the actor's id.
 
-### [ ] R2-09 Database tab: reading lists
+### [x] R2-09 Database tab: reading lists (2026-11-30)
 - Model: sonnet
 - Needs: R2-07, R2-08
 - Can: The Database Lead creates a reading list, chooses its publications, orders the lists and publishes them.

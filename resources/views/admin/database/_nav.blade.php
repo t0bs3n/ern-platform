@@ -1,4 +1,5 @@
 {{-- The parts of the Database tab (R2-08). Queue (R2-17), Reading lists (R2-09) and Reports (R2-14) join here. --}}
 <nav class="x-chips" aria-label="Database tab">
     <a class="x-chip" href="{{ route('admin.database.entries') }}"{!! $part === 'entries' ? ' aria-current="page"' : '' !!}>Entries</a>
+    <a class="x-chip" href="{{ route('admin.database.lists') }}"{!! $part === 'lists' ? ' aria-current="page"' : '' !!}>Reading lists</a>
 </nav>

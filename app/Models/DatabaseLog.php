@@ -13,6 +13,8 @@ class DatabaseLog extends Model
 
     public const SHOWN = 'shown';
 
+    public const LIST_CHANGED = 'list_changed';
+
     public const UPDATED_AT = null;
 
     protected $table = 'database_log';

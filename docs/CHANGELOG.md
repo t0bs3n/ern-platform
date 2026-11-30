@@ -41,3 +41,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-30 R2-04: Every publication has its own page to cite, share and open at the publisher; merged entries lead to the one kept.
 - 2026-11-30 R2-07: Visitors open the reading lists of the database, read a list in its order and copy it as references.
 - 2026-11-30 R2-08: The Database Lead finds, corrects, hides and shows any entry in the admin area; every change is logged. Form fields no longer break on forged input.
+- 2026-11-30 R2-09: The Database Lead creates reading lists, chooses their publications, publishes them and deletes them in the admin area.
