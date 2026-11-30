@@ -5,6 +5,7 @@ use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
+use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
@@ -180,6 +181,16 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('events/{event}', [EventAdminController::class, 'edit'])->name('events.edit');
         Route::put('events/{event}', [EventAdminController::class, 'update'])->name('events.update');
         Route::delete('events/{event}', [EventAdminController::class, 'destroy'])->name('events.destroy');
+    });
+
+    // Database tab (R2-08): the Database Lead and admins correct, hide and show entries.
+    Route::middleware('can:manage-database')->prefix('database')->name('admin.database.')->group(function () {
+        Route::redirect('/', '/admin/database/entries')->name('index');
+        Route::get('entries', [DatabaseAdminController::class, 'entries'])->name('entries');
+        Route::get('entries/{publication}', [DatabaseAdminController::class, 'edit'])->whereNumber('publication')->name('edit');
+        Route::put('entries/{publication}', [DatabaseAdminController::class, 'update'])->whereNumber('publication')->name('update');
+        Route::post('entries/{publication}/hide', [DatabaseAdminController::class, 'hide'])->whereNumber('publication')->name('hide');
+        Route::post('entries/{publication}/show', [DatabaseAdminController::class, 'show'])->whereNumber('publication')->name('show');
     });
 
     // System tab (R0-11): an admin sends a test e-mail to their own address.

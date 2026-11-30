@@ -365,7 +365,7 @@ Applies to every task of this release:
 - Do: Migration and models `ReadingList` and the pivot as in `docs/DATA_MODEL.md`. `GET /database/lists`: the intro line, one card per published list ("N publications"), and the card "My saved publications" that links to `/saved` (count for members only; text without "next to your saved talks"). `GET /database/lists/{slug}`: "All reading lists", the card with name, note, "N publications", and the entries as on the search page, ordered by the list's order. "Copy the list as references" with scripts; without scripts a `<details>` "The list as references" shows the APA lines. Drafts and unknown slugs answer 404. Hidden and merged entries are left out. On the publication page, fill "In the reading list". Seed the three example lists of the mockup in `DatabaseSeeder`.
 - Test: Only published lists appear and open. Order oldest first and newest first. A hidden entry is left out of a list. "In the reading list" names only published lists. One h1 on both pages.
 
-### [ ] R2-08 Database tab: entries
+### [x] R2-08 Database tab: entries (2026-11-30)
 - Model: sonnet
 - Needs: R2-04
 - Can: The Database Lead finds any entry, corrects it, hides it or shows it again.

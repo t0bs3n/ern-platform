@@ -62,6 +62,11 @@ class JoinTest extends TestCase
             ->assertSee('name="_token"', false);
     }
 
+    public function test_a_list_where_one_value_belongs_never_breaks_the_form(): void
+    {
+        $this->from('/join')->followingRedirects()->post('/join', ['career_stage' => ['x'], 'first_name' => ['y']])->assertOk();
+    }
+
     public function test_the_page_works_for_a_guest_and_a_member(): void
     {
         $this->get('/join')->assertOk();
