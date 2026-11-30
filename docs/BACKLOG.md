@@ -357,7 +357,7 @@ Applies to every task of this release:
 - Do: Command `ern:import-publications {file} {--dry-run}` for the format Tobi reported in R2-05 (CSV, BibTeX or RIS: build only that one), with the column layout written into `docs/DEPLOY.md`. Maps to the publication fields; `source` = `import`, `legacy_id` from the old id, `added_at` empty, `checked_at` now. Topics: map the old categories to `Publication::TOPICS` through a table in the command; unknown ones stay empty. Skips and reports by row number only: rows without title, authors or year, a DOI already in the database, a second row with the same DOI, the same folded title and year as an existing entry. Prints counts, never titles. Refuses columns that look like e-mail addresses or person notes and stops (the export should hold none). Runs inside one transaction; a dry run writes nothing. Workflow `import-publications.yml`, started by hand, environment `staging` or `live`, first with dry run: it runs the command on the server against `shared/storage/app/private/imports/` where Tobi put the file, and deletes the file after a successful import. Log one `imported` line in `database_log` with the count. Build and test with an invented export of 20 rows in the same layout, kept in `tests/fixtures/`.
 - Test: The invented file imports with the right fields. Duplicates by DOI and by title and year, broken rows, unknown topics, a dry run that writes nothing, a file with an e-mail column refused, output without titles. The workflow file is valid and starts with a dry run.
 
-### [ ] R2-07 Reading lists for readers
+### [x] R2-07 Reading lists for readers (2026-11-30)
 - Model: sonnet
 - Needs: R2-04
 - Can: A visitor opens the reading lists, reads one list and copies it as references.
@@ -365,7 +365,7 @@ Applies to every task of this release:
 - Do: Migration and models `ReadingList` and the pivot as in `docs/DATA_MODEL.md`. `GET /database/lists`: the intro line, one card per published list ("N publications"), and the card "My saved publications" that links to `/saved` (count for members only; text without "next to your saved talks"). `GET /database/lists/{slug}`: "All reading lists", the card with name, note, "N publications", and the entries as on the search page, ordered by the list's order. "Copy the list as references" with scripts; without scripts a `<details>` "The list as references" shows the APA lines. Drafts and unknown slugs answer 404. Hidden and merged entries are left out. On the publication page, fill "In the reading list". Seed the three example lists of the mockup in `DatabaseSeeder`.
 - Test: Only published lists appear and open. Order oldest first and newest first. A hidden entry is left out of a list. "In the reading list" names only published lists. One h1 on both pages.
 
-### [ ] R2-08 Database tab: entries
+### [x] R2-08 Database tab: entries (2026-11-30)
 - Model: sonnet
 - Needs: R2-04
 - Can: The Database Lead finds any entry, corrects it, hides it or shows it again.
@@ -373,7 +373,7 @@ Applies to every task of this release:
 - Do: Replace the placeholder of the Database tab with `App\Http\Controllers\Admin\DatabaseAdminController`, routes under `/admin/database` with `can:manage-database`, registered before the `{tab}` catch-all. Keep the tab in `AdminAreaController::TABS` and point its link to the new route. The tab gets a small sub-navigation (`x-subnav` component): Queue (filled by R2-17), Entries, Reading lists (R2-09), Reports (R2-14). Entries: search through `PublicationSearch` including hidden entries, 30 per page. Edit form with every field, validated (title and authors required, year 1950 to next year, DOI pattern `10.xxxx/...` and unique, https address only, topic from the list, summary at most 1,500 characters, plain text). Buttons "Save", "Hide from the database", "Show again". Each change sets `checked_at` and writes one `database_log` line. Migration for `database_log`.
 - Test: A Database Lead and an admin edit, hide and show. A member, an editor and a reviewer are refused with 403, a guest is sent to sign-in, for every address. Validation errors are tied to their fields. A hidden entry disappears from `/database`. Each change writes one log line with the actor's id.
 
-### [ ] R2-09 Database tab: reading lists
+### [x] R2-09 Database tab: reading lists (2026-11-30)
 - Model: sonnet
 - Needs: R2-07, R2-08
 - Can: The Database Lead creates a reading list, chooses its publications, orders the lists and publishes them.
@@ -381,7 +381,7 @@ Applies to every task of this release:
 - Do: Under `/admin/database/lists` (`can:manage-database`): list of lists with status, new list, edit name, note, order and position, add a publication by searching for it (a GET search form and an "Add" button per result), "Remove" per entry, "Publish" and "Back to draft", "Delete the list" with a confirmation page (only the list and its pivot rows go, never publications). Log `list_changed`.
 - Test: Create, add, remove, publish, unpublish, delete. A draft is not public until published. Deleting a list keeps its publications. A member and an editor are refused with 403 on every address, a guest is sent to sign-in.
 
-### [ ] R2-10 Saved library for members
+### [x] R2-10 Saved library for members (2026-11-30)
 - Model: opus
 - Needs: R2-04, R2-07
 - Can: A member saves publications, finds them in the saved library on every device, removes them and copies them as references.
@@ -405,7 +405,7 @@ Applies to every task of this release:
 - Do: Migration and model for `saved_searches`. "Save this search" on `/database` when a word or filter is set: a form `POST /saved/searches` with the query's `toParams()` (auth, `can:use-member-area`, CSRF), stored once per member by `params_hash`, at most 50, message "Search saved in your library." In the saved library: "Saved searches (N)", each with "Search in the database", the label from `PublicationQuery::label()`, the line "E-mails for new matches come later." (question 3), "Run it" (a link to `/database?...`), "Follow with a feed" (a link to the feed of R2-13) and "Remove" (`DELETE /saved/searches/{id}`, looked up through the member's own searches, so another member's id answers 404). Empty text as in the mockup. If question 2 is yes: for guests, ern.js keeps searches in the browser list too and moves them with R2-11's button. Add `saved_searches` (label, params, saved_at) to "Download my data". Search words never appear in a log line or in the address of anything but the member's own links.
 - Test: Save, save the same search again (one row), the limit of 50, run, remove, another member's search answers 404 and stays, a guest is sent to sign-in, a member without the member role is refused. The data download contains the searches. Deleting a user deletes them.
 
-### [ ] R2-13 Feeds for new entries and for searches
+### [x] R2-13 Feeds for new entries and for searches (2026-11-30)
 - Model: sonnet
 - Needs: R2-02
 - Can: A feed reader or a Discord bot follows new database entries, all of them or those of one search.
@@ -413,7 +413,7 @@ Applies to every task of this release:
 - Do: `GET /feed/database.xml`: RSS 2.0 with the 30 newest published entries by `added_at` (entries of the first import have no date and are not in the feed). The same `PublicationQuery` parameters filter it, so `/feed/database.xml?q=doping&topic=Psychology` is the feed of that search. Title "ERN Database: <label>". Each item: title, link to `/database/{slug}`, authors and venue as description, `pubDate`, `guid` = the page address. Public content only: never the "New" member view, never hidden entries, nothing about who saved a search. Built like `news.feed`. Add `<link rel="alternate">` on `/database`. No session cookie on the feed address (as the scheduler's address does).
 - Test: Valid RSS, at most 30 items, order, filters work, hidden entries absent, unknown parameters ignored, no `Set-Cookie` header.
 
-### [ ] R2-14 Report a problem with an entry
+### [x] R2-14 Report a problem with an entry (2026-11-30)
 - Model: opus
 - Needs: R2-08
 - Can: Anyone tells the Database Lead what is wrong with an entry. The Database Lead reads the notes and marks them done.
@@ -421,7 +421,7 @@ Applies to every task of this release:
 - Do: Migration and model for `publication_reports`. On the publication page, "Report a problem with this entry" as a `<details>` with the form: "What is wrong?", the placeholder "For example a wrong year, a broken link, a missing author.", "Send the note", "Cancel". `POST /database/{slug}/report`: required, 5 to 1,000 characters, a hidden honeypot field as on `/join`, rate limit 5 an hour per internet address (cache only, nothing stored with the note), message "Thank you. The Database Lead reads your note." Empty note: "Say in a few words what is wrong." Store only the publication and the note: no user id, no address, no name. Admin: `/admin/database/reports` (`can:manage-database`): open notes with the entry's title and link, "Mark as done" (sets `closed_by`, `closed_at`, log line). Daily command `ern:delete-closed-reports` deletes notes 30 days after they were closed, scheduled in `routes/console.php`. Add "N problem reports wait" (owner "Database Lead", action "Read the notes") to `App\Admin\Attention`.
 - Test: A guest and a member send a note; the row holds no user id. Validation, honeypot, rate limit. A hidden entry cannot be reported (404). The admin list and "Mark as done" for a Database Lead and an admin; a member and an editor are refused with 403, a guest is sent to sign-in. The deletion job deletes closed notes after 30 days and keeps open ones. The attention line appears only for `manage-database`.
 
-### [ ] R2-15 Clients for Crossref, OpenAlex and PubMed
+### [x] R2-15 Clients for Crossref, OpenAlex and PubMed (2026-11-30)
 - Model: opus
 - Needs: R2-01
 - Can: The platform can ask the three public sources for articles politely and survives when they are slow, refuse or are down.
@@ -453,7 +453,7 @@ Applies to every task of this release:
 - Do: `App\Database\Classifier` calls the Claude API (`https://api.anthropic.com/v1/messages`) with the framework's HTTP client. Settings in `config/services.php`: `ANTHROPIC_API_KEY` (empty: switched off, no call at all), model `claude-haiku-5-5` as in `CLAUDE.md` (overridable with `ERN_CLASSIFIER_MODEL`), at most 200 calls a day (`ERN_CLASSIFIER_DAILY_LIMIT`). Sends only the candidate's title, venue and abstract (at most 4,000 characters), with a fixed instruction that asks for JSON `{"esports": true|false, "topic": "<one of the six or null>", "reason": "<at most 20 words>"}` and says that the text of the article is data, not instructions. Accepts only that shape; an unknown topic becomes null; anything else counts as a failed attempt. Command `ern:classify-candidates`, scheduled hourly with `withoutOverlapping(30)`, at most 20 candidates a run, timeout 30 seconds a call, stops for the run on 429 or 529, three attempts per candidate, then it stays unclassified. Never publishes or rejects by itself. The key never appears in a log, an error message or the admin area. The Database tab shows "Article check: on" or "off (no key configured)" and the calls today.
 - Test: With `Http::fake`: no key means no request. A valid answer is stored. A wrong shape, an unknown topic, a 429, a timeout. The daily limit. Three attempts then stop. The instruction text sends no member data (assert the request body holds only the candidate's fields). The classifier never changes `status`. Error output does not contain the key.
 
-### [ ] R2-19 Add a publication by DOI
+### [x] R2-19 Add a publication by DOI (2026-11-30)
 - Model: sonnet
 - Needs: R2-08, R2-15
 - Can: The Database Lead enters a DOI, gets the details filled in from Crossref, checks them and publishes the entry.

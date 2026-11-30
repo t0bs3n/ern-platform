@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -139,6 +140,12 @@ class User extends Authenticatable
     public function initials(): string
     {
         return Str::upper(Str::substr($this->first_name, 0, 1).Str::substr($this->last_name, 0, 1));
+    }
+
+    /** The member's saved library (R2-10). */
+    public function savedPublications(): BelongsToMany
+    {
+        return $this->belongsToMany(Publication::class, 'saved_publications')->withPivot('created_at');
     }
 
     /** Give the user a role. Does nothing if they hold it already. */

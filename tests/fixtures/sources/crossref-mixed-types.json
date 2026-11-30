@@ -1,0 +1,8 @@
+{"status":"ok","message":{"items":[
+{"DOI":"10.5555/example.pre","type":"posted-content","title":["A preprint"],"author":[{"given":"A","family":"Bauer"}],"issued":{"date-parts":[[2026]]}},
+{"DOI":"10.5555/example.data","type":"dataset","title":["A dataset"],"author":[{"given":"A","family":"Bauer"}],"issued":{"date-parts":[[2026]]}},
+{"DOI":"10.5555/example.review","type":"peer-review","title":["A review"],"author":[{"given":"A","family":"Bauer"}],"issued":{"date-parts":[[2026]]}},
+{"DOI":"10.5555/example.conf","type":"proceedings-article","title":["Latency and skill"],"author":[{"given":"Kenji","family":"Mori"}],"issued":{"date-parts":[[2025]]},"container-title":["Proceedings of the Example Games Conference"]},
+{"DOI":"10.5555/example.book","type":"monograph","title":["Esports governance"],"author":[{"given":"Ruth","family":"Okafor"}],"issued":{"date-parts":[[2024]]},"publisher":"Example University Press"},
+{"DOI":"10.5555/example.rep","type":"report","title":["Esports in schools"],"author":[{"name":"Example Ministry of Education"}],"issued":{"date-parts":[[2023]]},"publisher":"Example Ministry"}
+]}}

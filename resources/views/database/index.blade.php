@@ -8,21 +8,13 @@
     $active = ! $query->isEmpty();
 @endphp
 
-@section('content')
-    <section class="hero-section x-short">
-        <div class="container-ern">
-            <div style="max-width:64rem">
-                <h1>Esports Research Database</h1>
-                <p>Journal articles, books and reports on esports.</p>
-            </div>
-        </div>
-    </section>
-    <div class="container-ern content-wrap x-stack">
-        <nav class="x-tabs x-many" aria-label="Database">
-            <a class="x-tab" href="{{ route('database.index') }}" aria-current="page">Search</a>
-            <a class="x-tab" href="{{ url('/database/lists') }}">Reading lists</a>
-        </nav>
+@push('head')
+    <link rel="alternate" type="application/rss+xml" title="ERN Database: {{ $query->label() }}" href="{{ route('feed.database', \Illuminate\Support\Arr::except($query->toParams(), 'new')) }}">
+@endpush
 
+@section('content')
+    @include('database._header', ['tab' => 'search'])
+    <div class="container-ern content-wrap x-stack" style="padding-top:1.25rem">
         <form method="GET" action="{{ route('database.index') }}" class="x-stack" style="gap:.875rem" role="search">
             <div class="x-search">
                 <x-icon name="search" />

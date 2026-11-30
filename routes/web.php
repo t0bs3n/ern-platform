@@ -5,11 +5,13 @@ use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
+use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\ConferenceController;
@@ -24,6 +26,9 @@ use App\Http\Controllers\MemberAreaController;
 use App\Http\Controllers\NewsController as PublicNewsController;
 use App\Http\Controllers\NewsImageController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicationReportController;
+use App\Http\Controllers\ReadingListController;
+use App\Http\Controllers\SavedController;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Models\News;
 use App\Models\User;
@@ -118,7 +123,20 @@ Route::prefix('members')->group(function () {
 
 // The research database (release 2).
 Route::get('database', [DatabaseController::class, 'index'])->name('database.index');
-// R2-07 adds /database/lists before this line, so that "lists" never counts as an entry.
+// Its feed (R2-13): public, no session, no cookie.
+Route::get('feed/database.xml', [DatabaseController::class, 'feed'])->name('feed.database')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+// The saved library (R2-10). The page answers everyone; saving and removing need a member.
+Route::get('saved', [SavedController::class, 'index'])->name('saved');
+Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1'])->group(function () {
+    Route::post('saved/publications/{slug}', [SavedController::class, 'store'])->where('slug', '[a-z0-9-]+')->name('saved.store');
+    Route::delete('saved/publications/{slug}', [SavedController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->name('saved.destroy');
+});
+// The reading lists come before the entries, so that "lists" never counts as an entry (R2-07).
+Route::get('database/lists', [ReadingListController::class, 'index'])->name('database.lists');
+Route::get('database/lists/{slug}', [ReadingListController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.list');
+Route::post('database/{slug}/report', [PublicationReportController::class, 'store'])->where('slug', '[a-z0-9-]+')
+    ->middleware('throttle:publication-report')->name('database.report');
 Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.show');
 
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
@@ -177,6 +195,37 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('events/{event}', [EventAdminController::class, 'edit'])->name('events.edit');
         Route::put('events/{event}', [EventAdminController::class, 'update'])->name('events.update');
         Route::delete('events/{event}', [EventAdminController::class, 'destroy'])->name('events.destroy');
+    });
+
+    // Database tab (R2-08): the Database Lead and admins correct, hide and show entries.
+    Route::middleware('can:manage-database')->prefix('database')->name('admin.database.')->group(function () {
+        Route::redirect('/', '/admin/database/entries')->name('index');
+        Route::get('entries', [DatabaseAdminController::class, 'entries'])->name('entries');
+        // Add a publication by DOI or by hand (R2-19).
+        Route::get('entries/new', [DatabaseAdminController::class, 'create'])->name('create');
+        Route::post('entries/new/fetch', [DatabaseAdminController::class, 'fetch'])->middleware('throttle:20,1,database-fetch')->name('fetch');
+        Route::post('entries', [DatabaseAdminController::class, 'store'])->middleware('throttle:20,1,database-add')->name('store');
+        Route::get('entries/{publication}', [DatabaseAdminController::class, 'edit'])->whereNumber('publication')->name('edit');
+        Route::put('entries/{publication}', [DatabaseAdminController::class, 'update'])->whereNumber('publication')->name('update');
+        Route::post('entries/{publication}/hide', [DatabaseAdminController::class, 'hide'])->whereNumber('publication')->name('hide');
+        Route::post('entries/{publication}/show', [DatabaseAdminController::class, 'show'])->whereNumber('publication')->name('show');
+
+        // Problem reports (R2-14).
+        Route::get('reports', [DatabaseAdminController::class, 'reports'])->name('reports');
+        Route::post('reports/{report}/done', [DatabaseAdminController::class, 'closeReport'])->whereNumber('report')->name('reports.done');
+
+        // Reading lists (R2-09).
+        Route::get('lists', [ReadingListAdminController::class, 'index'])->name('lists');
+        Route::get('lists/new', [ReadingListAdminController::class, 'create'])->name('lists.create');
+        Route::post('lists', [ReadingListAdminController::class, 'store'])->name('lists.store');
+        Route::get('lists/{list}', [ReadingListAdminController::class, 'edit'])->whereNumber('list')->name('lists.edit');
+        Route::put('lists/{list}', [ReadingListAdminController::class, 'update'])->whereNumber('list')->name('lists.update');
+        Route::post('lists/{list}/publications', [ReadingListAdminController::class, 'add'])->whereNumber('list')->name('lists.add');
+        Route::delete('lists/{list}/publications/{publication}', [ReadingListAdminController::class, 'remove'])->whereNumber(['list', 'publication'])->name('lists.remove');
+        Route::post('lists/{list}/publish', [ReadingListAdminController::class, 'publish'])->whereNumber('list')->name('lists.publish');
+        Route::post('lists/{list}/draft', [ReadingListAdminController::class, 'draft'])->whereNumber('list')->name('lists.draft');
+        Route::get('lists/{list}/delete', [ReadingListAdminController::class, 'confirmDelete'])->whereNumber('list')->name('lists.delete');
+        Route::delete('lists/{list}', [ReadingListAdminController::class, 'destroy'])->whereNumber('list')->name('lists.destroy');
     });
 
     // System tab (R0-11): an admin sends a test e-mail to their own address.

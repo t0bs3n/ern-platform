@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -201,6 +202,8 @@ class ProfileController extends Controller
             'show_me_in_the_member_directory' => $member->listed_in_directory,
             'open_to_collaboration_requests' => $member->open_to_collaboration,
             'show_my_discord_name_in_the_member_directory' => $member->show_discord_in_directory,
+            'saved_publications' => $member->savedPublications()->orderByPivot('created_at')->get()
+                ->map(fn ($p) => ['slug' => $p->slug, 'title' => $p->title, 'saved_at' => $time($p->pivot->created_at ? Carbon::parse($p->pivot->created_at) : null)])->values()->all(),
             'roles' => $member->roles->map(fn ($role) => $role->role->label())->values()->all(),
             'member_since' => $time($member->approved_at),
             'email_confirmed_at' => $time($member->email_verified_at),

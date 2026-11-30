@@ -6,6 +6,7 @@
     use App\Models\Publication;
     $id = 'pub-'.$publication->id;
     $surnames = Citation::surnames($publication);
+    $inLists = $publication->readingLists()->published()->orderBy('position')->get();
 @endphp
 
 @push('head')
@@ -49,20 +50,25 @@
             </article>
 
             <aside class="x-stack" style="gap:1rem">
-                <div class="x-card">
+                <div class="x-card" id="keep">
                     <h2 class="x-card-h">Keep and share</h2>
                     <div class="x-stack" style="gap:.625rem;align-items:flex-start">
-                        {{-- R2-10: "Save to my library" goes here. --}}
+                        @include('database._save', ['publication' => $publication, 'variant' => 'page'])
                         <span hidden id="{{ $id }}-link">{{ route('database.show', $publication->slug) }}</span>
                         <button type="button" class="btn btn-outline x-btn-sm" data-copy="{{ $id }}-link" data-copied="The link is copied." data-blocked="Copying is blocked here. Copy the address from the address bar." hidden>Copy the link to this page</button>
                     </div>
                 </div>
-                @if ($surnames)
+                @if ($surnames || $inLists->isNotEmpty())
                     <div class="x-card">
                         <h2 class="x-card-h">More like this</h2>
-                        <p class="x-small" style="margin:0"><span class="x-muted">By </span>@foreach ($surnames as $name)<a href="{{ route('database.index', ['author' => $name]) }}">{{ $name }}</a>@if (! $loop->last), @endif
+                        @if ($surnames)
+                            <p class="x-small" style="margin-bottom:.5rem"><span class="x-muted">By </span>@foreach ($surnames as $name)<a href="{{ route('database.index', ['author' => $name]) }}">{{ $name }}</a>@if (! $loop->last), @endif
 @endforeach</p>
-                        {{-- R2-07: "In the reading list" goes here. --}}
+                        @endif
+                        @if ($inLists->isNotEmpty())
+                            <p class="x-small" style="margin:0"><span class="x-muted">In the reading list </span>@foreach ($inLists as $readingList)<a href="{{ route('database.list', $readingList->slug) }}">{{ $readingList->name }}</a>@if (! $loop->last), @endif
+@endforeach</p>
+                        @endif
                     </div>
                 @endif
                 <div class="x-card">
@@ -76,7 +82,34 @@
                             <div><dt>Last checked</dt><dd>{{ $publication->checked_at->format('F Y') }}</dd></div>
                         @endif
                     </dl>
-                    {{-- R2-14: "Report a problem with this entry" goes here. --}}
+                    {{-- R2-14: anyone may send a note. Only the entry and the note are stored. --}}
+                    <div id="report">
+                        @if (session('reported'))
+                            <p class="x-small" role="status" style="margin:0 0 .5rem">Thank you. The Database Lead reads your note.</p>
+                        @endif
+                        <details class="x-details"{{ $errors->report->any() ? ' open' : '' }}>
+                            <summary>Report a problem with this entry</summary>
+                            <form method="POST" action="{{ route('database.report', $publication->slug) }}" style="margin-top:.5rem">
+                                @csrf
+                                <label class="x-field" for="rep-in" style="margin-bottom:.5rem">
+                                    <span>What is wrong?</span>
+                                    <textarea class="x-input" id="rep-in" name="note" rows="3" maxlength="1000" required placeholder="For example a wrong year, a broken link, a missing author."{!! $errors->report->has('note') ? ' aria-invalid="true" aria-describedby="rep-in-err"' : '' !!}>{{ is_scalar(old('note')) ? old('note') : '' }}</textarea>
+                                    @if ($errors->report->has('note'))
+                                        <span class="x-err" id="rep-in-err">{{ $errors->report->first('note') }}</span>
+                                    @endif
+                                </label>
+                                {{-- For spam robots only: people never see or fill this field. --}}
+                                <div class="x-hp" aria-hidden="true">
+                                    <label for="rep-website">Leave this field empty</label>
+                                    <input id="rep-website" name="website" type="text" value="" tabindex="-1" autocomplete="off">
+                                </div>
+                                <div class="x-row">
+                                    <button class="btn btn-primary x-btn-sm" type="submit">Send the note</button>
+                                    <a class="x-link" href="{{ route('database.show', $publication->slug) }}">Cancel</a>
+                                </div>
+                            </form>
+                        </details>
+                    </div>
                 </div>
             </aside>
         </div>

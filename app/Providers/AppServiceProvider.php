@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Auth\Permissions;
+use App\Database\SavedLibrary;
 use App\Enums\Role;
 use App\Models\User;
 use App\Search\FulltextPublicationSearch;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -23,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // One saved library per request, so the save buttons of a page share one query (R2-10).
+        $this->app->scoped(SavedLibrary::class);
+
         // The database search (R2-02): full-text on MySQL, LIKE on SQLite (DECISIONS: "Search").
         $this->app->bind(PublicationSearch::class, fn () => in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)
             ? new FulltextPublicationSearch
@@ -35,6 +40,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // The header shows a member's count of saved publications (R2-10).
+        View::composer(['layouts.site', 'members.index', 'database.lists'], function ($view) {
+            $user = auth()->user();
+            $view->with('savedCount', $user && $user->can('use-member-area') ? app(SavedLibrary::class)->count($user) : null);
+        });
+
         // One gate per area (R0-06). Templates use @can('<gate>'), routes use can:<gate>.
         foreach (Permissions::GATES as $gate => $roles) {
             Gate::define($gate, fn (User $user) => $user->hasRole(...$roles));
@@ -61,6 +72,10 @@ class AppServiceProvider extends ServiceProvider
 
         // The activation link (R1-11): ten requests a minute from one internet address.
         RateLimiter::for('activation', fn (Request $request) => Limit::perMinute(10)->by('activation|'.$request->ip()));
+
+        // "Report a problem with this entry" (R2-14): five notes an hour per internet address.
+        // The key lives in the cache only and is never stored with a note.
+        RateLimiter::for('publication-report', fn (Request $request) => Limit::perHour(5)->by('report-ip|'.hash_hmac('sha256', (string) $request->ip(), (string) config('app.key'))));
 
         // "Forgot your password?": per internet address, and per address asked for, so that
         // nobody can fill a member's inbox. Per hour, so that nobody can block a member's reset for long.

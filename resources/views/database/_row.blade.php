@@ -5,8 +5,8 @@
     $isNew = $member && $publication->added_at && $publication->added_at->gte($newSince);
     $id = 'pub-'.$publication->id;
 @endphp
-<li class="x-item">
-    <details class="x-pub">
+<li class="x-item" id="pub-{{ $publication->id }}">
+    <details class="x-pub"{{ session('saved_slug') === $publication->slug ? ' open' : '' }}>
         <summary class="x-item-row">
             <span class="x-item-main">
                 <span class="x-item-meta">{{ $publication->typeLabel().' · '.$publication->year.($isNew ? ' · added '.$publication->added_at->format('j F Y') : '') }}</span>
@@ -32,7 +32,7 @@
             @endif
             <p class="x-cite" id="{{ $id }}-cite">{{ Citation::apa($publication) }}</p>
             <div class="x-row" style="margin:.75rem 0">
-                {{-- R2-10: the "Save" button goes here. --}}
+                @include('database._save', ['publication' => $publication, 'variant' => 'row'])
                 <button type="button" class="btn btn-primary x-btn-sm" data-copy="{{ $id }}-cite" data-copied="Citation copied" data-blocked="Copying is blocked here. Select the citation and copy it." hidden>Copy citation</button>
                 @if ($publication->publisherUrl())
                     <a class="btn btn-outline x-btn-sm" href="{{ $publication->publisherUrl() }}" rel="noopener noreferrer" target="_blank">Open at the publisher<span class="x-vh"> (opens in a new tab)</span></a>

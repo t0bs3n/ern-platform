@@ -12,8 +12,9 @@
         @if ($mark === 'required') aria-required="true" @endif
         {{ $attributes }}>
         <option value="">{{ $placeholder }}</option>
-        @foreach ($options as $option)
-            <option value="{{ $option }}" @selected($value === $option)>{{ $option }}</option>
+        {{-- A plain list shows its values; a value => label array shows the labels (its keys must not be 0, 1, 2...). --}}
+        @foreach (array_is_list($options) ? array_combine($options, $options) : $options as $optionValue => $optionLabel)
+            <option value="{{ $optionValue }}" @selected(is_scalar($value) && (string) $value === (string) $optionValue)>{{ $optionLabel }}</option>
         @endforeach
     </select>
     @if ($help)

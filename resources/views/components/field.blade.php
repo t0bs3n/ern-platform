@@ -1,5 +1,7 @@
 @props(['mark' => null, 'name', 'label', 'type' => 'text', 'value' => null, 'help' => null, 'autocomplete' => null, 'placeholder' => null, 'id' => null])
 @php
+    // A list sent where one value belongs (a forged form) is shown as empty, never as an error.
+    $value = is_scalar($value) ? $value : null;
     $id = $id ?? 'f-'.$name;
     $error = $errors->first($name);
     // "key_dates.0.label" (for errors) is sent as "key_dates[0][label]".

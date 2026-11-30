@@ -43,7 +43,8 @@
             <div class="x-nav-right">
                 <a href="{{ url('/saved') }}" class="x-savedlink"{!! $current === 'saved' ? ' aria-current="page"' : '' !!}>
                     <svg class="x-ic" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path></svg>
-                    <span class="x-vh">Saved library</span>
+                    @if ($savedCount)<span class="x-count">{{ $savedCount }}</span>@endif
+                    <span class="x-vh">{{ $savedCount ? 'Saved library, '.$savedCount.' '.($savedCount === 1 ? 'item' : 'items') : 'Saved library' }}</span>
                 </a>
                 <a href="{{ url('/members') }}" class="btn btn-primary x-btn-sm"{!! $current === 'members' ? ' aria-current="page"' : '' !!}>Member area</a>
             </div>
@@ -56,7 +57,7 @@
                 @foreach ($navigation as [$key, $label, $href])
                     <li{!! $current === $key ? ' class="current-menu-item"' : '' !!}><a href="{{ url($href) }}"{!! $current === $key ? ' aria-current="page"' : '' !!}>{{ $key === 'teaching' ? 'Teaching library' : $label }}</a></li>
                 @endforeach
-                <li{!! $current === 'saved' ? ' class="current-menu-item"' : '' !!}><a href="{{ url('/saved') }}"{!! $current === 'saved' ? ' aria-current="page"' : '' !!}>Saved library</a></li>
+                <li{!! $current === 'saved' ? ' class="current-menu-item"' : '' !!}><a href="{{ url('/saved') }}"{!! $current === 'saved' ? ' aria-current="page"' : '' !!}>{{ $savedCount ? 'Saved library ('.$savedCount.')' : 'Saved library' }}</a></li>
                 <li{!! $current === 'members' ? ' class="current-menu-item"' : '' !!}><a href="{{ url('/members') }}"{!! $current === 'members' ? ' aria-current="page"' : '' !!}>Member area</a></li>
             </ul>
         </div>
@@ -64,9 +65,13 @@
 </header>
 
 <main class="site-main" id="main" tabindex="-1">
+@if (session('saved_slug') && session('status'))
+    <noscript><div class="container-ern" style="padding-top:1rem"><div class="x-card" role="status"><p class="x-small" style="margin:0">{{ session('status') }}</p></div></div></noscript>
+@endif
     @yield('content')
 </main>
-<div class="x-toast x-toast-off" id="toast" role="status"></div>
+{{-- The answer to "Save" or "Remove" (R2-10) is announced by the script; without scripts it stands at the top of the page. --}}
+<div class="x-toast x-toast-off" id="toast" role="status"@if (session('saved_slug') && session('status')) data-message="{{ session('status') }}"@endif></div>
 
 @include('partials.footer')
 </body>

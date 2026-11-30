@@ -16,7 +16,7 @@
 
         <nav class="x-tabs x-many" aria-label="Admin area">
             @foreach (\App\Http\Controllers\Admin\AdminAreaController::visibleTabs() as $key => [$tabLabel])
-                <a class="x-tab" href="{{ $key === 'overview' ? route('admin') : route('admin.tab', $key) }}"{!! $key === $tab ? ' aria-current="page"' : '' !!}>{{ $tabLabel }}</a>
+                <a class="x-tab" href="{{ match ($key) { 'overview' => route('admin'), 'database' => route('admin.database.entries'), default => route('admin.tab', $key) } }}"{!! $key === $tab ? ' aria-current="page"' : '' !!}>{{ $tabLabel }}</a>
             @endforeach
         </nav>
 

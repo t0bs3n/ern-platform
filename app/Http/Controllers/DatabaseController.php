@@ -7,6 +7,7 @@ use App\Search\PublicationQuery;
 use App\Search\PublicationSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /** The public research database (release 2). */
@@ -55,6 +56,21 @@ class DatabaseController extends Controller
             'languages' => Publication::published()->selectRaw('language, count(*) as n')->groupBy('language')->orderBy('language')->pluck('n', 'language'),
             'lastUpdated' => Publication::published()->max('checked_at'),
         ]);
+    }
+
+    /**
+     * The feed of new entries (R2-13), of all or of one search: the same address parameters as
+     * the search page. Public content only, never the members' "New" view.
+     */
+    public function feed(Request $request, PublicationSearch $search): Response
+    {
+        $query = PublicationQuery::fromRequest($request);
+
+        return response()
+            ->view('database.feed', ['query' => $query, 'entries' => $search->newest($query, 30)], 200)
+            ->header('Content-Type', 'application/rss+xml; charset=UTF-8')
+            // The same for everyone and without cookies: feed readers may keep it for 15 minutes.
+            ->header('Cache-Control', 'public, max-age=900');
     }
 
     /**

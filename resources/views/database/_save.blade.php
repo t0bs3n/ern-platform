@@ -1,0 +1,17 @@
+{{-- The save button of a publication (R2-10). $variant: "row" (lists) or "page" (publication page). --}}
+@php
+    $viewer = auth()->user();
+    $canSave = $viewer && $viewer->can('use-member-area');
+    $isSaved = $canSave && app(\App\Database\SavedLibrary::class)->has($viewer, $publication->id);
+    $labels = $variant === 'page' ? ['Save to my library', 'Saved in my library'] : ['Save', 'Saved'];
+@endphp
+@if ($canSave)
+    <form method="POST" action="{{ route($isSaved ? 'saved.destroy' : 'saved.store', $publication->slug) }}" class="x-inline">
+        @csrf
+        @if ($isSaved) @method('DELETE') @endif
+        <input type="hidden" name="at" value="{{ $variant }}">
+        <button type="submit" class="btn {{ $variant === 'page' && ! $isSaved ? 'btn-primary' : 'btn-outline' }} x-btn-sm" aria-pressed="{{ $isSaved ? 'true' : 'false' }}"><x-icon name="save" />{{ $isSaved ? $labels[1] : $labels[0] }}</button>
+    </form>
+@elseif (! $viewer)
+    <a class="btn btn-outline x-btn-sm" href="{{ route('login') }}" data-save-guest><x-icon name="save" />Sign in to save</a>
+@endif

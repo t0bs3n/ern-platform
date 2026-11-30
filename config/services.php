@@ -28,6 +28,15 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // The public sources of the article search (R2-15). Without the contact address the search
+    // asks no source at all. Crossref and PubMed receive the address; OpenAlex no longer uses it.
+    // An OpenAlex key is free and strongly recommended: without one the daily budget is a tenth.
+    'sources' => [
+        'contact_email' => env('ERN_API_CONTACT_EMAIL'),
+        'openalex_key' => env('OPENALEX_API_KEY'),
+        'ncbi_key' => env('NCBI_API_KEY'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

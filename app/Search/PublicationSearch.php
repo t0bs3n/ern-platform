@@ -15,4 +15,11 @@ interface PublicationSearch
     public function search(PublicationQuery $query, int $limit): Collection;
 
     public function count(PublicationQuery $query): int;
+
+    /**
+     * The newest dated entries matching the search, newest first (feeds, R2-13).
+     *
+     * @return Collection<int, Publication>
+     */
+    public function newest(PublicationQuery $query, int $limit): Collection;
 }

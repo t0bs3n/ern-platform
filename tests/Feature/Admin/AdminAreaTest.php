@@ -27,7 +27,7 @@ class AdminAreaTest extends TestCase
             'conference (team)' => ['/admin/conference', Role::ConferenceTeam, Role::Editor],
             'conference (reviewer)' => ['/admin/conference', Role::Reviewer, Role::DatabaseLead],
             'conference (final editor)' => ['/admin/conference', Role::FinalEditor, Role::LectureTeam],
-            'database' => ['/admin/database', Role::DatabaseLead, Role::Editor],
+            'database' => ['/admin/database/entries', Role::DatabaseLead, Role::Editor],
             'teaching' => ['/admin/teaching', Role::LectureTeam, Role::Reviewer],
             'content' => ['/admin/content', Role::Editor, Role::DatabaseLead],
             'system' => ['/admin/system', Role::Admin, Role::ConferenceTeam],
@@ -60,7 +60,8 @@ class AdminAreaTest extends TestCase
 
         $response->assertOk();
         foreach (['members', 'conference', 'database', 'teaching', 'content', 'system'] as $tab) {
-            $response->assertSee('class="x-tab" href="'.url('/admin/'.$tab).'"', false);
+            // The Database tab opens on its entries (R2-08).
+            $response->assertSee('class="x-tab" href="'.url('/admin/'.$tab.($tab === 'database' ? '/entries' : '')).'"', false);
         }
         $response->assertSee('Board and admins only')
             ->assertSee('Back to the member area');
@@ -73,7 +74,7 @@ class AdminAreaTest extends TestCase
         $response->assertSee('class="x-tab" href="'.url('/admin').'"', false)
             ->assertSee('class="x-tab" href="'.url('/admin/content').'"', false);
         foreach (['members', 'conference', 'database', 'teaching', 'system'] as $tab) {
-            $response->assertDontSee('class="x-tab" href="'.url('/admin/'.$tab).'"', false);
+            $response->assertDontSee('class="x-tab" href="'.url('/admin/'.$tab.($tab === 'database' ? '/entries' : '')).'"', false);
         }
 
         $this->actingAs(User::factory()->withRoles(Role::Reviewer)->create())->get('/admin')
