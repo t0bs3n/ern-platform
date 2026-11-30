@@ -381,7 +381,7 @@ Applies to every task of this release:
 - Do: Under `/admin/database/lists` (`can:manage-database`): list of lists with status, new list, edit name, note, order and position, add a publication by searching for it (a GET search form and an "Add" button per result), "Remove" per entry, "Publish" and "Back to draft", "Delete the list" with a confirmation page (only the list and its pivot rows go, never publications). Log `list_changed`.
 - Test: Create, add, remove, publish, unpublish, delete. A draft is not public until published. Deleting a list keeps its publications. A member and an editor are refused with 403 on every address, a guest is sent to sign-in.
 
-### [ ] R2-10 Saved library for members
+### [x] R2-10 Saved library for members (2026-11-30)
 - Model: opus
 - Needs: R2-04, R2-07
 - Can: A member saves publications, finds them in the saved library on every device, removes them and copies them as references.

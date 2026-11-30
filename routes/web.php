@@ -27,6 +27,7 @@ use App\Http\Controllers\NewsController as PublicNewsController;
 use App\Http\Controllers\NewsImageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReadingListController;
+use App\Http\Controllers\SavedController;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Models\News;
 use App\Models\User;
@@ -121,6 +122,12 @@ Route::prefix('members')->group(function () {
 
 // The research database (release 2).
 Route::get('database', [DatabaseController::class, 'index'])->name('database.index');
+// The saved library (R2-10). The page answers everyone; saving and removing need a member.
+Route::get('saved', [SavedController::class, 'index'])->name('saved');
+Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1'])->group(function () {
+    Route::post('saved/publications/{slug}', [SavedController::class, 'store'])->where('slug', '[a-z0-9-]+')->name('saved.store');
+    Route::delete('saved/publications/{slug}', [SavedController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->name('saved.destroy');
+});
 // The reading lists come before the entries, so that "lists" never counts as an entry (R2-07).
 Route::get('database/lists', [ReadingListController::class, 'index'])->name('database.lists');
 Route::get('database/lists/{slug}', [ReadingListController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.list');

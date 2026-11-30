@@ -17,8 +17,7 @@
                 <div class="action-icon"><x-icon name="save" /></div>
                 <h2 class="x-h3">My saved publications</h2>
                 <p>What you saved with “Save”. Kept in your saved library.</p>
-                {{-- R2-10: the number saved, for members. --}}
-                <span class="action-link">Open my saved library <x-icon name="arrow" class="x-ic-sm" /></span>
+                <span class="action-link">{{ $savedCount !== null ? $savedCount.' saved' : 'Open my saved library' }} <x-icon name="arrow" class="x-ic-sm" /></span>
             </a>
         </div>
     </div>

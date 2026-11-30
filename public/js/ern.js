@@ -73,6 +73,10 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { toast.classList.add('x-toast-off'); toast.textContent = ''; }, 3200);
     };
+    // A message from the server (for example "Saved to your library.") leaves after a while.
+    if (toast && toast.getAttribute('data-message')) {
+        say(toast.getAttribute('data-message'));
+    }
     Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (button) {
         var source = document.getElementById(button.getAttribute('data-copy'));
         if (!source || !navigator.clipboard) { return; }

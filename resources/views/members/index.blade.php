@@ -49,6 +49,12 @@
                         </ul>
                     </div>
                 @endif
+                <div>
+                    <h2 class="x-h2">Your things</h2>
+                    <div class="x-things">
+                        <a class="x-card x-thing" href="{{ route('saved') }}"><x-icon name="save" /><b>{{ $savedCount ?? 0 }}</b><span>Items in my saved library</span></a>
+                    </div>
+                </div>
 
                 @if ($events->isNotEmpty())
                     <div>

@@ -50,10 +50,10 @@
             </article>
 
             <aside class="x-stack" style="gap:1rem">
-                <div class="x-card">
+                <div class="x-card" id="keep">
                     <h2 class="x-card-h">Keep and share</h2>
                     <div class="x-stack" style="gap:.625rem;align-items:flex-start">
-                        {{-- R2-10: "Save to my library" goes here. --}}
+                        @include('database._save', ['publication' => $publication, 'variant' => 'page'])
                         <span hidden id="{{ $id }}-link">{{ route('database.show', $publication->slug) }}</span>
                         <button type="button" class="btn btn-outline x-btn-sm" data-copy="{{ $id }}-link" data-copied="The link is copied." data-blocked="Copying is blocked here. Copy the address from the address bar." hidden>Copy the link to this page</button>
                     </div>
