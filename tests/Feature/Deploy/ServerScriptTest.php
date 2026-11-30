@@ -1,0 +1,299 @@
+<?php
+
+namespace Tests\Feature\Deploy;
+
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
+
+/**
+ * R0-10: scripts/server.sh, the part of an upload that runs on the server. It runs for real
+ * here, in a temporary folder, with a stand-in for PHP that writes down every call.
+ */
+class ServerScriptTest extends TestCase
+{
+    private string $root;
+
+    private string $log;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (! is_executable('/bin/bash') || trim((string) shell_exec('command -v find')) === '') {
+            $this->markTestSkipped('bash and find are needed.');
+        }
+
+        $this->root = sys_get_temp_dir().'/ern-server-'.bin2hex(random_bytes(4));
+        $this->log = $this->root.'/php-calls.log';
+        File::makeDirectory($this->root.'/shared', 0755, true);
+        File::put($this->root.'/shared/.env', "APP_NAME=ERN\nAPP_KEY=\nDB_PASSWORD=do-not-print\n");
+        File::put($this->root.'/fake-php', <<<'SH'
+            #!/usr/bin/env bash
+            echo "$(basename "$PWD") $*" >> "$STUB_LOG"
+            if [ "$1" = "-r" ]; then [ -z "${STUB_PHP_OLD:-}" ]; exit $?; fi
+            if [ "$2" = "${STUB_FAIL:-none}" ]; then echo "failed" >&2; exit 1; fi
+            if [ "$2" = "key:generate" ]; then content="$(cat .env)"; printf '%s\n' "${content/APP_KEY=/APP_KEY=base64:stub}" > .env; fi
+            exit 0
+            SH);
+        chmod($this->root.'/fake-php', 0755);
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->root);
+        parent::tearDown();
+    }
+
+    private function release(string $name): void
+    {
+        File::makeDirectory($this->root.'/releases/'.$name.'/storage/logs', 0755, true);
+        File::put($this->root.'/releases/'.$name.'/artisan', '');
+    }
+
+    /** @return array{0: int, 1: string} exit code and all output */
+    private function server(string $args, array $env = []): array
+    {
+        $vars = ['ERN_ROOT' => $this->root, 'PHP_BIN' => $this->root.'/fake-php', 'STUB_LOG' => $this->log] + $env;
+        $prefix = implode(' ', array_map(fn ($k, $v) => $k.'='.escapeshellarg($v), array_keys($vars), $vars));
+        exec($prefix.' bash '.escapeshellarg(base_path('scripts/server.sh')).' '.$args.' 2>&1', $out, $code);
+
+        return [$code, implode("\n", $out)];
+    }
+
+    /** @return list<string> */
+    private function calls(): array
+    {
+        return is_file($this->log) ? array_values(array_filter(explode("\n", File::get($this->log)))) : [];
+    }
+
+    private function current(): ?string
+    {
+        return is_link($this->root.'/current') ? basename(readlink($this->root.'/current')) : null;
+    }
+
+    public function test_a_first_upload_prepares_everything_and_switches_current(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+        foreach (['app/private', 'app/backups', 'framework/cache', 'framework/sessions', 'framework/views', 'logs'] as $dir) {
+            $this->assertDirectoryExists($this->root.'/shared/storage/'.$dir);
+        }
+        $this->assertSame("Require all denied\n", File::get($this->root.'/shared/.htaccess'));
+        $this->assertSame('../../shared/.env', readlink($this->root.'/releases/20270101-100000-aaaaaaa/.env'));
+        $this->assertSame('../../shared/storage', readlink($this->root.'/releases/20270101-100000-aaaaaaa/storage'));
+        $this->assertStringContainsString('APP_KEY=base64:stub', File::get($this->root.'/shared/.env'));
+        $this->assertFileExists($this->root.'/shared/.content-seeded');
+        $this->assertStringNotContainsString('do-not-print', $out);
+
+        $artisan = array_map(fn ($line) => explode(' ', $line)[2] ?? '', array_slice($this->calls(), 1));
+        $this->assertSame(['key:generate', 'down', 'migrate', 'db:seed', 'config:cache', 'route:cache', 'view:cache', 'up'], $artisan);
+    }
+
+    public function test_a_later_upload_keeps_the_key_and_does_not_load_the_content_again(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.content-seeded', '');
+        $this->release('20270102-100000-bbbbbbb');
+
+        [$code] = $this->server('activate 20270102-100000-bbbbbbb');
+
+        $this->assertSame(0, $code);
+        $this->assertSame("APP_KEY=base64:existing\n", File::get($this->root.'/shared/.env'));
+        $log = implode("\n", $this->calls());
+        $this->assertStringNotContainsString('key:generate', $log);
+        $this->assertStringNotContainsString('db:seed', $log);
+    }
+
+    public function test_it_stops_without_the_settings_file_or_its_key_line(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+        File::delete($this->root.'/shared/.env');
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Create ern-next/shared/.env first', $out);
+
+        File::put($this->root.'/shared/.env', "APP_NAME=ERN\n");
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The line APP_KEY= is missing', $out);
+        $this->assertNull($this->current());
+    }
+
+    public function test_a_too_old_php_stops_before_anything_changes(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['STUB_PHP_OLD' => '1']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('is not PHP 8.3 or newer', $out);
+        $this->assertNull($this->current());
+        $this->assertCount(1, $this->calls());
+    }
+
+    public function test_a_failed_migration_leaves_the_old_release_and_brings_the_site_back_up(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+        $this->server('activate 20270101-100000-aaaaaaa');
+        $this->release('20270102-100000-bbbbbbb');
+        File::delete($this->log);
+
+        [$code, $out] = $this->server('activate 20270102-100000-bbbbbbb', ['STUB_FAIL' => 'migrate']);
+
+        $this->assertNotSame(0, $code);
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+        $this->assertSame(1, substr_count($out, 'the upload failed'));
+        $this->assertSame('20270102-100000-bbbbbbb artisan up', last($this->calls()));
+        $this->assertDirectoryDoesNotExist($this->root.'/releases/20270102-100000-bbbbbbb');
+    }
+
+    public function test_a_stop_after_the_maintenance_page_brings_the_site_back_up_and_removes_the_new_release(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::makeDirectory($this->root.'/current/public', 0755, true);
+        File::put($this->root.'/current/public/index.html', 'something of Tobi');
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('real folder with files in it', $out);
+        $this->assertSame('20270101-100000-aaaaaaa artisan up', last($this->calls()));
+        $this->assertSame(1, substr_count($out, 'the upload failed'));
+        $this->assertDirectoryDoesNotExist($this->root.'/releases/20270101-100000-aaaaaaa');
+        $this->assertFileExists($this->root.'/current/public/index.html');
+    }
+
+    public function test_a_failure_after_the_switch_says_the_new_version_is_live(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['STUB_FAIL' => 'up']);
+
+        $this->assertNotSame(0, $code);
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+        $this->assertStringContainsString('The new version is live, but the last step failed', $out);
+        $this->assertStringNotContainsString('back on the previous version', $out);
+        $this->assertDirectoryExists($this->root.'/releases/20270101-100000-aaaaaaa');
+    }
+
+    public function test_a_current_folder_that_cannot_be_emptied_is_never_reported_as_switched(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::makeDirectory($this->root.'/current', 0755, true);
+        symlink('/nowhere', $this->root.'/current/broken-link');
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('could not be emptied', $out);
+        $this->assertStringNotContainsString('is live on', $out);
+        $this->assertTrue(is_link($this->root.'/current/broken-link'));
+    }
+
+    public function test_going_back_skips_an_upload_that_never_went_live(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+        $this->server('activate 20270101-100000-aaaaaaa');
+        $this->release('20270102-100000-bbbbbbb');
+        $this->server('activate 20270102-100000-bbbbbbb', ['STUB_FAIL' => 'migrate']);
+        $this->release('20270103-100000-ccccccc');
+        $this->server('activate 20270103-100000-ccccccc');
+        $this->assertDirectoryDoesNotExist($this->root.'/releases/20270102-100000-bbbbbbb');
+
+        $this->server('rollback');
+
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+    }
+
+    public function test_live_stops_when_the_launch_check_fails(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['ERN_TARGET' => 'live', 'STUB_FAIL' => 'ern:check-launch']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The launch check failed', $out);
+        $this->assertNull($this->current());
+        $this->assertStringNotContainsString(' down', implode("\n", $this->calls()));
+    }
+
+    public function test_staging_does_not_run_the_launch_check(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+        $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertStringNotContainsString('ern:check-launch', implode("\n", $this->calls()));
+    }
+
+    public function test_empty_folders_left_by_the_customer_area_are_replaced_but_files_are_never_deleted(): void
+    {
+        File::makeDirectory($this->root.'/current/public', 0755, true);
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code] = $this->server('activate 20270101-100000-aaaaaaa');
+        $this->assertSame(0, $code);
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+
+        File::delete($this->root.'/current');
+        File::makeDirectory($this->root.'/current/public', 0755, true);
+        File::put($this->root.'/current/public/index.html', 'something of Tobi');
+        $this->release('20270102-100000-bbbbbbb');
+
+        [$code, $out] = $this->server('activate 20270102-100000-bbbbbbb');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('real folder with files in it', $out);
+        $this->assertFileExists($this->root.'/current/public/index.html');
+    }
+
+    public function test_only_the_five_newest_releases_are_kept(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        foreach (range(1, 7) as $day) {
+            $this->release(sprintf('202701%02d-100000-aaaaaaa', $day));
+            if ($day < 7) {
+                File::put($this->root.sprintf('/releases/202701%02d-100000-aaaaaaa/.activated', $day), '');
+            }
+        }
+        $this->release('20261231-100000-stopped');   // stopped at the launch check, never live
+
+        $this->server('activate 20270107-100000-aaaaaaa');
+
+        $this->assertSame(['20270103-100000-aaaaaaa', '20270104-100000-aaaaaaa', '20270105-100000-aaaaaaa', '20270106-100000-aaaaaaa', '20270107-100000-aaaaaaa'],
+            array_map('basename', File::directories($this->root.'/releases')));
+    }
+
+    public function test_going_back_switches_to_the_previous_release(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+        $this->server('activate 20270101-100000-aaaaaaa');
+        $this->release('20270102-100000-bbbbbbb');
+        $this->server('activate 20270102-100000-bbbbbbb');
+
+        [$code, $out] = $this->server('rollback');
+        $this->assertSame(0, $code, $out);
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+        $this->assertStringContainsString('Database changes of the newer release are not undone', $out);
+
+        [$code, $out] = $this->server('rollback');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('No earlier release to go back to', $out);
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+    }
+
+    public function test_an_unknown_release_is_refused(): void
+    {
+        [$code, $out] = $this->server('activate 20991231-000000-zzzzzzz');
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('was not uploaded', $out);
+    }
+}

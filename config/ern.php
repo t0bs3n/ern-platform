@@ -88,8 +88,9 @@ return [
         ],
     ],
 
-    // The version shown on the admin System page. The upload workflow (R0-10) sets it.
-    'version' => env('APP_VERSION', 'development'),
+    // The version shown on the admin System page. Each upload writes a VERSION file into its
+    // release (R0-10), so after going back the page shows the release that really runs.
+    'version' => is_file(base_path('VERSION')) ? trim((string) file_get_contents(base_path('VERSION'))) : env('APP_VERSION', 'development'),
 
     // Password of the invented test users (database/seeders). Local only: empty on the server.
     'seed_password' => env('SEED_PASSWORD'),

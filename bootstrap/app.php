@@ -27,6 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
             Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => PreventRequestForgery::class,
         ]);
         $middleware->append(SecurityHeaders::class);
+
+        // Answer only for the site's own address (APP_URL), never for the main domain or a
+        // made-up host. The framework skips this locally and in tests.
+        $middleware->trustHosts();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A message between members is never kept in the session (R1-13).

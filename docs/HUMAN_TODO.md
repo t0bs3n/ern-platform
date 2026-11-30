@@ -38,8 +38,8 @@ When you are done, type `/done R0-09`. The secrets for GitHub follow in R0-10, o
 
 ## R0-10 First upload to staging
 
-1. On GitHub, in the repository's settings under "Secrets and variables", store the host name, the user name, the path, the private key and the server's fingerprint as secrets, under the names Claude gives you in `docs/DEPLOY.md`. This is the only place they are typed in. Never into a chat.
-2. On GitHub, open "Actions", choose "Deploy to staging", press "Run workflow". Green means it worked. If it is red, copy the last lines of the log to Claude. The log contains no passwords.
+1. On GitHub, set up the two environments `staging` and `live`, with yourself as the required reviewer for `live`. Store the five secrets and the variables in them, exactly as `docs/DEPLOY.md` ("Once: set up GitHub") describes. This is the only place they are typed in. Never into a chat.
+2. On GitHub, open "Actions", choose "Deploy to staging", press "Run workflow". Green means it worked. If it is red, copy the lines that start with `STOPPED:` to Claude. The log contains no passwords.
 
 ## R0-11 Hosting test
 

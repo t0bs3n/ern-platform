@@ -82,7 +82,7 @@ Releases 0 and 1 are detailed. Releases 2 to 7 are outlines. Before a release st
 - Needs: R0-02
 - Tobi: See `docs/HUMAN_TODO.md`, R0-09. When Tobi reaches this task, explain each step in plain words and wait. You cannot check the server yourself. The check happens through the first upload in R0-10. Tobi reads the hosting's PHP version in the customer area and tells you. Record it in `docs/DECISIONS.md`. If it is too old for the installed Laravel version, stop and say so.
 
-### [ ] R0-10 Upload workflows
+### [x] R0-10 Upload workflows (2026-11-30, built before R0-09 with Tobi's agreement; the first real upload is part of R0-11)
 - Model: opus
 - Needs: R0-08, R0-09
 - Can: Tobi uploads the current main branch to staging with one button on GitHub and can go back with one button.

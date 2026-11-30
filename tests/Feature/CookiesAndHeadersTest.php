@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\HttpFoundation\Request;
 use Tests\TestCase;
 
 /**
@@ -11,6 +12,14 @@ use Tests\TestCase;
 class CookiesAndHeadersTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        // Outside local and testing the site sets trusted hosts, and they last for the whole
+        // run. Later tests use localhost, so clear them after every test of this class.
+        Request::setTrustedHosts([]);
+        parent::tearDown();
+    }
 
     public function test_a_page_with_a_form_sets_only_the_session_cookie(): void
     {
@@ -36,6 +45,40 @@ class CookiesAndHeadersTest extends TestCase
 
         $this->get('https://localhost/')->assertHeader('Strict-Transport-Security', 'max-age=31536000');
         $this->get('http://localhost/')->assertHeaderMissing('Strict-Transport-Security');
+    }
+
+    public function test_only_the_live_site_may_appear_in_search_engines(): void
+    {
+        $this->get('/')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->app->instance('env', 'staging');
+        $this->get('/')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $this->app->instance('env', 'production');
+        $this->get('/')->assertHeaderMissing('X-Robots-Tag');
+    }
+
+    public function test_on_the_server_the_site_answers_only_for_its_own_address(): void
+    {
+        $this->app->instance('env', 'staging');
+        config(['app.url' => 'https://next.esportsresearch.net']);
+
+        $this->get('https://next.esportsresearch.net/')->assertOk();
+        $this->get('https://esportsresearch.net/')->assertStatus(400);
+        $this->get('https://evil.example/')->assertStatus(400);
+    }
+
+    public function test_the_system_page_shows_the_version_of_the_uploaded_release(): void
+    {
+        $file = base_path('VERSION');
+        $this->assertFileDoesNotExist($file, 'VERSION is written by the upload only.');
+        file_put_contents($file, "20270101-100000-abcdef1\n");
+        try {
+            $this->refreshApplication();
+            $this->assertSame('20270101-100000-abcdef1', config('ern.version'));
+        } finally {
+            unlink($file);
+        }
     }
 
     public function test_every_answer_has_the_protective_headers(): void

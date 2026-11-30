@@ -31,3 +31,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-26 Full review: one sign-in cookie rule, one MySQL date problem, the Ombudsperson's name and the R0-09 steps fixed; only the session cookie, protective headers, a reset limit and tests on MySQL added.
 - 2026-11-26 Decisions after the review: members keep their city (only they and the admins see it); the board's texts stay in US spelling.
 - 2026-11-26 The whole site uses US spelling now (organization, program); a test checks every public page.
+- 2026-11-30 R0-10: Buttons on GitHub upload the platform to staging or live and go back to the previous version, after the full check; docs/DEPLOY.md explains them. Built before the hosting exists, so not yet tried on the server.

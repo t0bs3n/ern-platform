@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Runs ON THE SERVER, called by scripts/deploy.sh over SSH (docs/DEPLOY.md).
+#
+#   server.sh activate <release>   make an uploaded release the live one
+#   server.sh rollback             switch back to the release before the current one
+#
+# Works in ERN_ROOT (default: the current folder), the ern-next folder on the server:
+#   releases/<name>/   one folder per upload
+#   shared/.env        the settings, made by Tobi (HUMAN_TODO R0-09)
+#   shared/storage/    logs, sessions, uploads and backups, kept across uploads
+#   current            link to the release the subdomain shows (current/public)
+#
+# Settings from the environment:
+#   PHP_BIN     the command-line PHP of version 8.3 or newer (default: php)
+#   ERN_TARGET  staging or live; live runs ern:check-launch first
+#   KEEP        how many releases to keep (default: 5)
+#
+# It never prints the contents of .env.
+set -Eeuo pipefail
+
+ROOT="${ERN_ROOT:-$(pwd)}"
+PHP_BIN="${PHP_BIN:-php}"
+TARGET="${ERN_TARGET:-staging}"
+KEEP="${KEEP:-5}"
+
+say() { printf '%s\n' "$*"; }
+stop() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+
+artisan() { (cd "$ROOT/releases/$RELEASE" && "$PHP_BIN" artisan "$@"); }
+
+check_php() {
+    "$PHP_BIN" -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);' \
+        || stop "PHP_BIN ($PHP_BIN) is not PHP 8.3 or newer. Set the PHP_BIN variable on GitHub (docs/DEPLOY.md)."
+}
+
+prepare_shared() {
+    mkdir -p "$ROOT"/shared/storage/app/private "$ROOT"/shared/storage/app/backups \
+        "$ROOT"/shared/storage/framework/cache "$ROOT"/shared/storage/framework/sessions \
+        "$ROOT"/shared/storage/framework/views "$ROOT"/shared/storage/logs
+    # The settings and the stored files are never served, also not through the main domain.
+    if [ ! -f "$ROOT/shared/.htaccess" ]; then
+        printf 'Require all denied\n' > "$ROOT/shared/.htaccess"
+    fi
+    [ -f "$ROOT/shared/.env" ] || stop "Create ern-next/shared/.env first (docs/HUMAN_TODO.md, R0-09 step 8)."
+    grep -q '^APP_KEY=' "$ROOT/shared/.env" || stop "The line APP_KEY= is missing in shared/.env. Copy it from .env.staging.example."
+}
+
+link_shared() {
+    local dir="$ROOT/releases/$RELEASE"
+    ln -sfn ../../shared/.env "$dir/.env"
+    if [ -e "$dir/storage" ] && [ ! -L "$dir/storage" ]; then
+        rm -r "$dir/storage"   # the empty storage folder that came with the upload
+    fi
+    ln -sfn ../../shared/storage "$dir/storage"
+}
+
+make_key_if_empty() {
+    if grep -q '^APP_KEY=[[:space:]]*$' "$ROOT/shared/.env"; then
+        artisan key:generate --force > /dev/null
+        say "Created the application key in shared/.env."
+    fi
+}
+
+switch_current() {
+    local cur="$ROOT/current"
+    if [ -e "$cur" ] && [ ! -L "$cur" ]; then
+        # The customer area may have created current/public as empty folders. Anything else stays.
+        if [ -n "$(find "$cur" -type f -print -quit)" ]; then
+            stop "ern-next/current is a real folder with files in it. Nothing was switched. Ask Claude before anything is deleted."
+        fi
+        find "$cur" -depth -type d -empty -delete
+    fi
+    [ -e "$cur" ] && [ ! -L "$cur" ] && stop "ern-next/current is a folder that could not be emptied. Nothing was switched. Tell Claude."
+    ln -sfn "releases/$1" "$ROOT/current.new"
+    # mv -T swaps the link in one step (GNU). Elsewhere fall back to replacing the link directly.
+    mv -T "$ROOT/current.new" "$cur" 2> /dev/null || { rm -f "$ROOT/current.new"; ln -sfn "releases/$1" "$cur"; }
+    [ "$(readlink "$cur")" = "releases/$1" ] || stop "The switch to the new version did not take effect. Tell Claude."
+}
+
+current_release() { [ -L "$ROOT/current" ] && basename "$(readlink "$ROOT/current")" || true; }
+
+# Releases that really went live carry the marker .activated; only those are kept and can be gone back to.
+activated_releases() {
+    local dir
+    for dir in "$ROOT"/releases/*/; do
+        if [ -f "$dir.activated" ]; then basename "$dir"; fi
+    done | sort
+}
+
+prune() {
+    local keep_current; keep_current="$(current_release)"
+    activated_releases | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do
+        if [ -n "$old" ] && [ "$old" != "$keep_current" ]; then rm -r "$ROOT/releases/$old"; fi
+    done
+    # Uploads that stopped before going live (for example at the launch check) are left over.
+    local dir
+    for dir in "$ROOT"/releases/*/; do
+        if [ -d "$dir" ] && [ ! -f "$dir.activated" ] && [ "$(basename "$dir")" != "$keep_current" ]; then rm -r "$dir"; fi
+    done
+}
+
+# If an upload stops after "down" (an error, a stop, a lost connection), bring the site back up
+# on the release it had, and remove the half-prepared new one.
+on_failed_activation() {
+    artisan up > /dev/null 2>&1 || true
+    if [ "$(current_release)" = "$RELEASE" ]; then
+        printf 'STOPPED: The new version is live, but the last step failed. Look at the site and tell Claude.\n' >&2
+        return
+    fi
+    if [ -d "$ROOT/releases/$RELEASE" ]; then rm -rf "${ROOT:?}/releases/$RELEASE"; fi
+    printf 'STOPPED: the upload failed. The site is back on the previous version.\n' >&2
+}
+
+activate() {
+    RELEASE="$1"
+    [ -d "$ROOT/releases/$RELEASE" ] || stop "The release $RELEASE was not uploaded."
+    check_php
+    prepare_shared
+    link_shared
+    make_key_if_empty
+
+    if [ "$TARGET" = live ]; then
+        artisan ern:check-launch || stop "The launch check failed. The site was not changed."
+    fi
+
+    artisan down --retry=60 > /dev/null
+    trap on_failed_activation EXIT
+    trap 'exit 1' HUP INT TERM
+    trap '' PIPE   # a lost connection to GitHub must not end the script before the site is back up
+    artisan migrate --force
+    if [ ! -f "$ROOT/shared/.content-seeded" ]; then
+        artisan db:seed --class=ContentSeeder --force
+        touch "$ROOT/shared/.content-seeded"
+        say "Loaded the site content (first upload only)."
+    fi
+    artisan config:cache > /dev/null
+    artisan route:cache > /dev/null
+    artisan view:cache > /dev/null
+    switch_current "$RELEASE"
+    touch "$ROOT/releases/$RELEASE/.activated"
+    artisan up > /dev/null
+    trap - EXIT HUP INT TERM
+    prune || say "Note: old releases could not all be removed. The new version is live."
+    say "Release $RELEASE is live on $TARGET."
+}
+
+rollback() {
+    local now; now="$(current_release)"
+    [ -n "$now" ] || stop "There is no current release."
+    local previous; previous="$(activated_releases | awk -v now="$now" '$0 < now' | tail -n 1)"
+    [ -n "$previous" ] || stop "No earlier release to go back to."
+    RELEASE="$previous"
+    artisan config:cache > /dev/null
+    artisan route:cache > /dev/null
+    artisan view:cache > /dev/null
+    switch_current "$previous"
+    say "Back on release $previous. Database changes of the newer release are not undone (docs/DEPLOY.md)."
+}
+
+case "${1:-}" in
+    activate) [ -n "${2:-}" ] || stop "Name the release."; activate "$2" ;;
+    rollback) rollback ;;
+    *) stop "Use: server.sh activate <release> | rollback" ;;
+esac

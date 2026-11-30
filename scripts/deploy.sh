@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Runs ON GITHUB, started by the workflows in .github/workflows (docs/DEPLOY.md).
+#
+#   deploy.sh [--dry-run] upload <staging|live>
+#   deploy.sh [--dry-run] rollback <staging|live>
+#
+# --dry-run prints what would run instead of running it (except the server fingerprint check).
+#
+# Settings come from GitHub secrets and variables of the environment:
+#   secrets   SSH_HOST, SSH_USER, SSH_PRIVATE_KEY, SSH_HOST_FINGERPRINT (SHA256:...), DEPLOY_PATH
+#   variables SSH_PORT (22), PHP_BIN (php), SITE_URL, MAIN_DOMAIN_PROBE_URL (optional)
+#
+# Never prints a secret: no "set -x", and commands are shown with placeholders.
+set -Eeuo pipefail
+
+DRY=0
+if [ "${1:-}" = "--dry-run" ]; then DRY=1; shift; fi
+ACTION="${1:-}"
+TARGET="${2:-}"
+
+stop() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+
+case "$TARGET" in staging|live) ;; *) stop "Name the target: staging or live." ;; esac
+
+for name in SSH_HOST SSH_USER SSH_PRIVATE_KEY SSH_HOST_FINGERPRINT DEPLOY_PATH; do
+    [ -n "${!name:-}" ] || stop "The secret $name is missing in the GitHub environment '$TARGET' (docs/DEPLOY.md)."
+done
+PORT="${SSH_PORT:-22}"
+PHP_BIN="${PHP_BIN:-php}"
+
+WORK="$(mktemp -d "${RUNNER_TEMP:-/tmp}/ern-deploy.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+(umask 077; printf '%s\n' "$SSH_PRIVATE_KEY" > "$WORK/key")
+
+# Trust the server only by the key whose fingerprint is stored as a secret. Each scanned key is
+# checked on its own and only the matching one is kept, so a second, foreign key cannot slip in.
+ssh-keyscan -p "$PORT" "$SSH_HOST" 2> /dev/null | grep -v '^#' > "$WORK/scanned" || true
+: > "$WORK/known_hosts"
+while IFS= read -r line; do
+    fp="$(printf '%s\n' "$line" | ssh-keygen -lf - -E sha256 2> /dev/null | awk '{print $2}')"
+    if [ -n "$fp" ] && [ "$fp" = "$SSH_HOST_FINGERPRINT" ]; then printf '%s\n' "$line" >> "$WORK/known_hosts"; fi
+done < "$WORK/scanned"
+[ -s "$WORK/known_hosts" ] || stop "The server fingerprint does not match SSH_HOST_FINGERPRINT. Nothing was uploaded."
+[ "$DRY" = 1 ] && printf '+ trusted server keys: %s\n' "$(wc -l < "$WORK/known_hosts" | tr -d ' ')"
+
+SSH_OPTS=(-p "$PORT" -i "$WORK/key" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$WORK/known_hosts"
+          -o IdentitiesOnly=yes -o BatchMode=yes)
+Q_PATH="$(printf '%q' "$DEPLOY_PATH")"
+Q_PHP="$(printf '%q' "$PHP_BIN")"
+
+# remote <command>: run a command on the server. Shown with placeholders in a dry run.
+remote() {
+    if [ "$DRY" = 1 ]; then
+        printf '+ ssh <server> %s\n' "${1//"$Q_PATH"/<deploy-path>}"
+    else
+        ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "$1"
+    fi
+}
+
+local_run() {
+    if [ "$DRY" = 1 ]; then printf '+ %s\n' "$*"; else "$@"; fi
+}
+
+# What goes to the server. A list of what to include, so that .env, tests and docs never travel.
+PACKAGE=(app bootstrap config database lang public resources routes scripts storage vendor artisan composer.json composer.lock VERSION .htaccess)
+
+upload() {
+    local sha="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+    local release; release="$(date -u +%Y%m%d-%H%M%S)-${sha:0:7}"
+
+    local_run composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+    if [ "$DRY" = 1 ]; then printf '+ write VERSION %s\n' "$release"; else printf '%s\n' "$release" > VERSION; fi
+
+    if [ "$DRY" = 1 ]; then
+        printf '+ tar czf - %s | ssh <server> mkdir and unpack releases/%s\n' "${PACKAGE[*]}" "$release"
+    else
+        tar czf - "${PACKAGE[@]}" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" \
+            "mkdir -p $Q_PATH/releases/$release && tar xzf - -C $Q_PATH/releases/$release"
+    fi
+
+    remote "cd $Q_PATH && ERN_TARGET=$TARGET PHP_BIN=$Q_PHP bash releases/$release/scripts/server.sh activate $release"
+    smoke_checks
+}
+
+rollback() {
+    remote "cd $Q_PATH && ERN_TARGET=$TARGET PHP_BIN=$Q_PHP bash current/scripts/server.sh rollback"
+    smoke_checks
+}
+
+# Staging must refuse without the directory password (401); live must simply answer (200).
+# Through the main domain, nothing under ern-next may open (docs/DEPLOY.md, "Protection test").
+# These checks run after the switch: when one fails, the new version is already live.
+smoke_checks() {
+    [ "$DRY" = 1 ] && { printf '+ check the site answers as expected and the main domain shows nothing private\n'; return; }
+    local code expected
+    if [ -n "${SITE_URL:-}" ]; then
+        expected=200; [ "$TARGET" = staging ] && expected=401
+        code="$(curl -s -L --max-time 20 -o /dev/null -w '%{http_code}' "$SITE_URL" || true)"
+        if [ "$code" != "$expected" ]; then
+            [ "$TARGET" = staging ] && stop "The new version is live, but staging answered $code without the directory password instead of 401. Check the directory protection of ern-next and tell Claude."
+            stop "The new version is live, but the site answered $code instead of 200. Look at the site now and go back if needed."
+        fi
+    fi
+    if [ -n "${MAIN_DOMAIN_PROBE_URL:-}" ]; then
+        local path
+        for path in shared/.env shared/storage/logs/ current/.env current/composer.json releases/; do
+            code="$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' "${MAIN_DOMAIN_PROBE_URL%/}/$path" || true)"
+            [ "$code" != 200 ] || stop "The new version is live, but ern-next/$path can be opened through the main domain. Tell Claude at once."
+        done
+    fi
+    printf 'Checks passed.\n'
+}
+
+case "$ACTION" in
+    upload) upload ;;
+    rollback) rollback ;;
+    *) stop "Use: deploy.sh [--dry-run] upload|rollback <staging|live>" ;;
+esac
