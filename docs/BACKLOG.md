@@ -313,7 +313,7 @@ Applies to every task of this release:
 4. **What does the daily search look for, and who checks the queue?** Recommended: the words "esports", "e-sports", "electronic sports" and "competitive gaming" in title or abstract, all publication types, all languages. The board names a Database Lead and one stand-in, and an admin gives both the role in the rights editor. Nobody gets an e-mail per article: the admin overview shows "N new articles wait for a check". (Needed by R2-16.)
 5. **Switch on the Haiku check of new articles?** Recommended: yes, first on staging, then on live, with a monthly spending limit of 10 US dollars set in the Anthropic console. It only suggests "esports or not" and a topic; a person always decides. It sends only the title and abstract of a public article, never member data. Without a key it stays off and the queue works by hand. (Needed by R2-18.)
 
-### [ ] R2-01 Publications and their example data
+### [x] R2-01 Publications and their example data (2026-11-30)
 - Model: sonnet
 - Needs: R1-20
 - Can: A developer has publications in the database, with the mockup's 47 publications as example data, and the platform can write a citation for each.

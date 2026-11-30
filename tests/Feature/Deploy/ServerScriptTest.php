@@ -29,6 +29,7 @@ class ServerScriptTest extends TestCase
         File::put($this->root.'/fake-php', <<<'SH'
             #!/usr/bin/env bash
             echo "$(basename "$PWD") $*" >> "$STUB_LOG"
+            if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ]; exit $?; fi
             if [ "$1" = "-r" ]; then [ -z "${STUB_PHP_OLD:-}" ]; exit $?; fi
             if [ "$2" = "${STUB_FAIL:-none}" ]; then echo "failed" >&2; exit 1; fi
             if [ "$2" = "key:generate" ]; then content="$(cat .env)"; printf '%s\n' "${content/APP_KEY=/APP_KEY=base64:stub}" > .env; fi
@@ -88,7 +89,8 @@ class ServerScriptTest extends TestCase
         $this->assertFileExists($this->root.'/shared/.content-seeded');
         $this->assertStringNotContainsString('do-not-print', $out);
 
-        $artisan = array_map(fn ($line) => explode(' ', $line)[2] ?? '', array_slice($this->calls(), 1));
+        // The first two calls check the PHP version and the intl extension.
+        $artisan = array_map(fn ($line) => explode(' ', $line)[2] ?? '', array_slice($this->calls(), 2));
         $this->assertSame(['key:generate', 'down', 'migrate', 'db:seed', 'config:cache', 'route:cache', 'view:cache', 'up'], $artisan);
     }
 
@@ -132,6 +134,17 @@ class ServerScriptTest extends TestCase
         $this->assertStringContainsString('is not PHP 8.3 or newer', $out);
         $this->assertNull($this->current());
         $this->assertCount(1, $this->calls());
+    }
+
+    public function test_php_without_the_intl_extension_stops_before_anything_changes(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['STUB_NO_INTL' => '1']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('has no intl extension', $out);
+        $this->assertNull($this->current());
     }
 
     public function test_a_failed_migration_leaves_the_old_release_and_brings_the_site_back_up(): void

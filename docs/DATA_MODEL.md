@@ -24,7 +24,7 @@ One entry of the database. Never deleted by the application: hidden or merged in
 | Field | Type | Notes |
 |---|---|---|
 | id | bigint | |
-| slug | string(120), unique | The address `/database/{slug}`, made once from first author's surname and year (`thillier-2026`, then `thillier-2026-b`). Never changes after creation, not even when the author is corrected. |
+| slug | string(120), unique | The address `/database/{slug}`, made once from first author's surname and year (`thillier-2026`, then `thillier-2026-b` up to `-z`, then `-27`, `-28` and so on; `entry-<year>` when the surname has no Latin letters). Never changes after creation, not even when the author is corrected. |
 | legacy_id | string(64), nullable, unique | The id on papers.esportsresearch.net, for later redirects. Null for new entries. |
 | type | string(16) | `article`, `book`, `chapter`, `proceedings`, `report` (labels as in the mockup's `TYPE`). |
 | title | text | |

@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             EventSeeder::class,
             ApplicationSeeder::class,
             NoticeSeeder::class,
+            PublicationSeeder::class,
         ]);
     }
 }
