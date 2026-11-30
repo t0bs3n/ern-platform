@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Search;
+
+use App\Models\Publication;
+use App\Support\Like;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+/** The filters and the order that both searches share. Only the word search differs. */
+abstract class BasePublicationSearch implements PublicationSearch
+{
+    /**
+     * Adds the search words to the query. Returns true when the order by relevance was added.
+     *
+     * @param  Builder<Publication>  $builder
+     * @param  list<string>  $words
+     */
+    abstract protected function matchWords(Builder $builder, array $words): bool;
+
+    public function search(PublicationQuery $query, int $limit): Collection
+    {
+        $builder = $this->filtered($query);
+        $byRelevance = $query->words() !== [] && $this->matchWords($builder, $query->words());
+
+        if ($query->sort === 'old') {
+            $builder->orderBy('year')->orderBy('title');
+        } else {
+            if ($byRelevance) {
+                $builder->orderByDesc('relevance');
+            }
+            // Newest first; entries of the first import (no date) after dated ones.
+            $builder->orderByRaw('added_at IS NULL')->orderByDesc('added_at')->orderByDesc('year')->orderBy('title');
+        }
+
+        return $builder->limit(max(1, $limit))->get();
+    }
+
+    public function count(PublicationQuery $query): int
+    {
+        $builder = $this->filtered($query);
+        if ($query->words() !== []) {
+            $this->matchWords($builder, $query->words());
+        }
+
+        return $builder->toBase()->getCountForPagination();
+    }
+
+    /** @return Builder<Publication> */
+    private function filtered(PublicationQuery $query): Builder
+    {
+        $builder = Publication::query()->published()->select('publications.*');
+
+        if ($query->type !== 'all') {
+            $builder->whereIn('type', PublicationQuery::TYPE_GROUPS[$query->type][0]);
+        }
+        if ($query->topic !== null) {
+            $builder->where('topic', $query->topic);
+        }
+        if ($query->years !== null) {
+            [$from, $to] = PublicationQuery::YEARS[$query->years];
+            $builder->whereBetween('year', [$from, $to]);
+        }
+        if ($query->openAccess) {
+            $builder->where('open_access', true);
+        }
+        if ($query->new) {
+            $builder->where('added_at', '>=', now()->subDays(PublicationQuery::NEW_DAYS));
+        }
+        if ($query->language !== null) {
+            $builder->where('language', $query->language);
+        }
+        if ($query->author !== '') {
+            $builder->whereRaw("authors LIKE ? ESCAPE '!'", [Like::contains($query->author)]);
+        }
+
+        return $builder;
+    }
+
+    /**
+     * Every word in title, authors, venue or summary, through LIKE.
+     *
+     * @param  Builder<Publication>  $builder
+     * @param  list<string>  $words
+     */
+    protected function likeWords(Builder $builder, array $words): void
+    {
+        foreach ($words as $word) {
+            $pattern = Like::contains($word);
+            $builder->where(function (Builder $where) use ($pattern) {
+                foreach (['title', 'authors', 'venue', 'summary'] as $column) {
+                    $where->orWhereRaw($column." LIKE ? ESCAPE '!'", [$pattern]);
+                }
+            });
+        }
+    }
+}

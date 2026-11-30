@@ -321,7 +321,7 @@ Applies to every task of this release:
 - Do: Migration and model `Publication` as in `docs/DATA_MODEL.md` (all fields, indexes; the FULLTEXT index only when the driver is MySQL). Constants `Publication::TYPES` (with the mockup's labels) and `Publication::TOPICS` (the six topics in `data.json`). Scope `published()`. Slug rule: first author's surname, folded to ASCII, and the year, with `-b`, `-c` on a clash; set once, never changed. `App\Database\Citation` with `apa()` and `bibtex()` exactly as the mockup's functions, and `surnames()` (at most six). Factory with invented titles. `PublicationSeeder` reads `pubs` from `docs/mockup/data.json`, maps `t, au, y, v, type, field, doi, oa, sum, added` and is called by `DatabaseSeeder` only (not by `ContentSeeder`). These authors are real and public, which the mockup README allows. `cited`, `from` and `starter` are not imported (release 4 and R2-07).
 - Test: The migration runs on SQLite (and on MySQL in the GitHub run). The seeder creates 47 entries with unique slugs. A slug clash gets `-b`. APA and BibTeX of two seeded entries match the mockup's output character for character, including a title ending in "?". `published()` leaves hidden and merged entries out.
 
-### [ ] R2-02 Search behind one interface
+### [x] R2-02 Search behind one interface (2026-11-30)
 - Model: sonnet
 - Needs: R2-01
 - Can: The platform finds publications by words and filters, with MySQL's full-text search on the server and a simple fallback in tests.

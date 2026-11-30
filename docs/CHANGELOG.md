@@ -36,3 +36,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-30 R0-12: The database is saved every night for 30 days, and a button on GitHub restores a backup safely; docs/DEPLOY.md explains it. Built before the hosting exists.
 - 2026-11-30 Release 2 planned: 26 tasks for the research database, with five open questions for Tobi.
 - 2026-11-30 R2-01: Publications are stored in the database, with the mockup's 47 entries as example data and citations exactly like the mockup's.
+- 2026-11-30 R2-02: The database can be searched by words and filters, with the server's full-text search and a simple search for local copies.
