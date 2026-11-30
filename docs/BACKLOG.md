@@ -421,7 +421,7 @@ Applies to every task of this release:
 - Do: Migration and model for `publication_reports`. On the publication page, "Report a problem with this entry" as a `<details>` with the form: "What is wrong?", the placeholder "For example a wrong year, a broken link, a missing author.", "Send the note", "Cancel". `POST /database/{slug}/report`: required, 5 to 1,000 characters, a hidden honeypot field as on `/join`, rate limit 5 an hour per internet address (cache only, nothing stored with the note), message "Thank you. The Database Lead reads your note." Empty note: "Say in a few words what is wrong." Store only the publication and the note: no user id, no address, no name. Admin: `/admin/database/reports` (`can:manage-database`): open notes with the entry's title and link, "Mark as done" (sets `closed_by`, `closed_at`, log line). Daily command `ern:delete-closed-reports` deletes notes 30 days after they were closed, scheduled in `routes/console.php`. Add "N problem reports wait" (owner "Database Lead", action "Read the notes") to `App\Admin\Attention`.
 - Test: A guest and a member send a note; the row holds no user id. Validation, honeypot, rate limit. A hidden entry cannot be reported (404). The admin list and "Mark as done" for a Database Lead and an admin; a member and an editor are refused with 403, a guest is sent to sign-in. The deletion job deletes closed notes after 30 days and keeps open ones. The attention line appears only for `manage-database`.
 
-### [ ] R2-15 Clients for Crossref, OpenAlex and PubMed
+### [x] R2-15 Clients for Crossref, OpenAlex and PubMed (2026-11-30)
 - Model: opus
 - Needs: R2-01
 - Can: The platform can ask the three public sources for articles politely and survives when they are slow, refuse or are down.

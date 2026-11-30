@@ -1,0 +1,7 @@
+{"status":"ok","message-type":"work-list","message":{"total-results":4,"next-cursor":"CURSOR-2","items":[
+{"DOI":"10.5555/EXAMPLE.2026.001","type":"journal-article","title":["Stress in <i>competitive</i> esports"],"subtitle":["A diary study"],"author":[{"given":"Lena Marie","family":"Kowalczyk"},{"given":"Jean-Luc","family":"Ferreira"},{"name":"Esports Health Group (example)"}],"issued":{"date-parts":[[2026,10]]},"container-title":["Journal of Example Studies"],"volume":"12","issue":"3","article-number":"e1024","language":"en","license":[{"URL":"https://creativecommons.org/licenses/by/4.0/"}],"abstract":"<jats:title>Abstract</jats:title><jats:p>Players reported stress &amp; sleep.</jats:p><jats:p>We followed them.</jats:p>"},
+{"DOI":"10.5555/example.2026.002","type":"book-chapter","title":["Esports and the city"],"author":[{"given":"Ana","family":"Duarte"}],"issued":{"date-parts":[[2026]]},"container-title":["Handbook of Example Games"],"publisher":"Example Press"},
+{"DOI":"10.5555/example.2026.003","type":"journal-article","title":[""],"author":[{"given":"Ana","family":"Duarte"}],"issued":{"date-parts":[[2026]]}},
+{"DOI":"10.5555/example.2026.004","type":"journal-article","title":["No authors here"],"issued":{"date-parts":[[2026]]}},
+"not an object"
+]}}

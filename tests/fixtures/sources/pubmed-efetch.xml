@@ -1,0 +1,60 @@
+<?xml version="1.0" ?>
+<!DOCTYPE PubmedArticleSet PUBLIC "-//NLM//DTD PubMedArticle, 1st January 2025//EN" "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_250101.dtd">
+<PubmedArticleSet>
+<PubmedArticle>
+  <MedlineCitation Status="PubMed-not-MEDLINE" Owner="NLM">
+    <PMID Version="1">90000001</PMID>
+    <Article PubModel="Electronic">
+      <Journal>
+        <JournalIssue CitedMedium="Internet"><Volume>15</Volume><Issue>2</Issue><PubDate><MedlineDate>2026 Mar-Apr</MedlineDate></PubDate></JournalIssue>
+        <Title>Example Journal of Sport Medicine</Title>
+      </Journal>
+      <ArticleTitle>Wrist pain in <i>professional</i> esports players.</ArticleTitle>
+      <Pagination><MedlinePgn>e45</MedlinePgn></Pagination>
+      <Abstract>
+        <AbstractText Label="BACKGROUND">Players use their hands for <b>hours</b>.</AbstractText>
+        <AbstractText Label="RESULTS">Pain was common.</AbstractText>
+      </Abstract>
+      <AuthorList CompleteYN="Y">
+        <Author ValidYN="Y"><LastName>Nakamura</LastName><ForeName>Hana Chie</ForeName><Initials>HC</Initials></Author>
+        <Author ValidYN="Y"><LastName>Ødegaard</LastName><ForeName>Eirik</ForeName><Initials>E</Initials></Author>
+        <Author ValidYN="Y"><CollectiveName>Esports Medicine Network (example)</CollectiveName></Author>
+      </AuthorList>
+      <Language>ger</Language>
+      <PublicationTypeList><PublicationType UI="D016428">Journal Article</PublicationType></PublicationTypeList>
+    </Article>
+  </MedlineCitation>
+  <PubmedData>
+    <ArticleIdList>
+      <ArticleId IdType="pubmed">90000001</ArticleId>
+      <ArticleId IdType="doi">10.5555/example.pm.1</ArticleId>
+      <ArticleId IdType="pmc">PMC9000001</ArticleId>
+    </ArticleIdList>
+  </PubmedData>
+</PubmedArticle>
+<PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM">
+    <PMID Version="1">90000002</PMID>
+    <Article PubModel="Print">
+      <Journal><JournalIssue><PubDate><Year>2026</Year></PubDate></JournalIssue><Title>Example Preprint Server</Title></Journal>
+      <ArticleTitle>A preprint on gaming.</ArticleTitle>
+      <AuthorList><Author><LastName>Bauer</LastName><Initials>A</Initials></Author></AuthorList>
+      <Language>eng</Language>
+      <PublicationTypeList><PublicationType>Preprint</PublicationType></PublicationTypeList>
+    </Article>
+  </MedlineCitation>
+</PubmedArticle>
+<PubmedArticle>
+  <MedlineCitation Status="MEDLINE" Owner="NLM">
+    <PMID Version="1">90000003</PMID>
+    <Article PubModel="Print">
+      <Journal><JournalIssue><Volume>3</Volume><PubDate><Year>2025</Year></PubDate></JournalIssue><Title>Example Health Review</Title></Journal>
+      <ArticleTitle>[Esports and sleep in adolescents].</ArticleTitle>
+      <AuthorList><Author><LastName>Rossi</LastName><ForeName>Giulia</ForeName></Author></AuthorList>
+      <Language>xyz</Language>
+      <PublicationTypeList><PublicationType>Journal Article</PublicationType></PublicationTypeList>
+    </Article>
+  </MedlineCitation>
+  <PubmedData><ArticleIdList><ArticleId IdType="pubmed">90000003</ArticleId></ArticleIdList></PubmedData>
+</PubmedArticle>
+</PubmedArticleSet>

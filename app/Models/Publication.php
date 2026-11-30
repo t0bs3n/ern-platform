@@ -86,8 +86,15 @@ class Publication extends Model
     /** A DOI is stored in small letters, without the https://doi.org/ in front. */
     public function setDoiAttribute(?string $value): void
     {
+        $this->attributes['doi'] = self::normalizeDoi($value);
+    }
+
+    /** "https://doi.org/10.1/ABC" and "doi: 10.1/abc" both become "10.1/abc"; empty becomes null. */
+    public static function normalizeDoi(?string $value): ?string
+    {
         $doi = $value === null ? null : Str::lower(trim((string) preg_replace('#^\s*(https?://((dx|www)\.)?doi\.org/|doi:\s*)#i', '', $value)));
-        $this->attributes['doi'] = $doi === '' ? null : $doi;
+
+        return $doi === '' ? null : $doi;
     }
 
     /** Only https addresses are kept (docs/DATA_MODEL.md); anything else, like javascript:, is dropped. */
