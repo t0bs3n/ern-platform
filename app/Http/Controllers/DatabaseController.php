@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Publication;
 use App\Search\PublicationQuery;
 use App\Search\PublicationSearch;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -54,5 +55,36 @@ class DatabaseController extends Controller
             'languages' => Publication::published()->selectRaw('language, count(*) as n')->groupBy('language')->orderBy('language')->pluck('n', 'language'),
             'lastUpdated' => Publication::published()->max('checked_at'),
         ]);
+    }
+
+    /**
+     * The page of one publication (R2-04). Hidden entries do not exist for the public; a merged
+     * entry leads permanently to the one that was kept, so shared links keep working.
+     */
+    public function show(string $slug): View|RedirectResponse
+    {
+        $publication = Publication::where('slug', $slug)->firstOrFail();
+
+        for ($hops = 0; $publication->status === Publication::MERGED && $publication->merged_into_id && $hops < 5; $hops++) {
+            $publication = Publication::findOrFail($publication->merged_into_id);
+        }
+        if ($publication->slug !== $slug && $publication->isPublished()) {
+            return redirect()->route('database.show', $publication->slug, 301);
+        }
+        abort_unless($publication->isPublished(), 404);
+
+        return view('database.show', ['publication' => $publication]);
+    }
+
+    /** "Details from" in "About this entry", by source (R2-04). */
+    public static function sourceLabel(string $source): string
+    {
+        return [
+            'crossref' => 'The publisher, through Crossref',
+            'openalex' => 'OpenAlex',
+            'pubmed' => 'PubMed',
+            'manual' => 'Entered by hand',
+            'import' => 'The earlier ERN database',
+        ][$source] ?? 'Entered by hand';
     }
 }

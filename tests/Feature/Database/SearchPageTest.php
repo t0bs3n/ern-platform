@@ -74,7 +74,7 @@ class SearchPageTest extends TestCase
             ->assertSee('Stress among players.')
             ->assertSee('Scholz, T. M., &amp; Brandt, L. (2022). Esports psychology and stress.', false)
             ->assertSee('@article{scholz2022,', false)
-            ->assertSee('href="https://doi.org/10.9999/stress" rel="noopener"', false)
+            ->assertSee('href="https://doi.org/10.9999/stress" rel="noopener noreferrer"', false)
             ->assertSee('Open the page of this publication')
             ->assertSee('href="'.e(route('database.index', ['author' => 'Brandt'])).'"', false)
             ->assertSee('data-copy=', false)

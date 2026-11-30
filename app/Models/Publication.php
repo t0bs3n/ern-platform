@@ -89,6 +89,23 @@ class Publication extends Model
         $this->attributes['doi'] = $doi === '' ? null : $doi;
     }
 
+    /** Only https addresses are kept (docs/DATA_MODEL.md); anything else, like javascript:, is dropped. */
+    public function setUrlAttribute(?string $value): void
+    {
+        $url = trim((string) $value);
+        $this->attributes['url'] = preg_match('#^https://[^\s<>"]+$#i', $url) && filter_var($url, FILTER_VALIDATE_URL) ? $url : null;
+    }
+
+    /** Where "Open at the publisher" leads: the DOI, or else an https address, or nowhere. */
+    public function publisherUrl(): ?string
+    {
+        if ($this->doi) {
+            return 'https://doi.org/'.implode('/', array_map('rawurlencode', explode('/', $this->doi)));
+        }
+
+        return $this->url && str_starts_with(strtolower($this->url), 'https://') ? $this->url : null;
+    }
+
     /**
      * @param  Builder<Publication>  $query
      */

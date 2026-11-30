@@ -118,6 +118,8 @@ Route::prefix('members')->group(function () {
 
 // The research database (release 2).
 Route::get('database', [DatabaseController::class, 'index'])->name('database.index');
+// R2-07 adds /database/lists before this line, so that "lists" never counts as an entry.
+Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.show');
 
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
 // unless ERN_SCHEDULE_TOKEN is set to a long secret and the address carries it (docs/DEPLOY.md).

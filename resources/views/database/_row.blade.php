@@ -34,8 +34,8 @@
             <div class="x-row" style="margin:.75rem 0">
                 {{-- R2-10: the "Save" button goes here. --}}
                 <button type="button" class="btn btn-primary x-btn-sm" data-copy="{{ $id }}-cite" data-copied="Citation copied" data-blocked="Copying is blocked here. Select the citation and copy it." hidden>Copy citation</button>
-                @if ($publication->doi)
-                    <a class="btn btn-outline x-btn-sm" href="https://doi.org/{{ implode('/', array_map('rawurlencode', explode('/', $publication->doi))) }}" rel="noopener" target="_blank">Open at the publisher<span class="x-vh"> (opens in a new tab)</span></a>
+                @if ($publication->publisherUrl())
+                    <a class="btn btn-outline x-btn-sm" href="{{ $publication->publisherUrl() }}" rel="noopener noreferrer" target="_blank">Open at the publisher<span class="x-vh"> (opens in a new tab)</span></a>
                 @endif
             </div>
             <details class="x-details">
