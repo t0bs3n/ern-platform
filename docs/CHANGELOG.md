@@ -39,3 +39,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-30 R2-02: The database can be searched by words and filters, with the server's full-text search and a simple search for local copies.
 - 2026-11-30 R2-03: Visitors search the database at /database by words, type, topic, years, language, author and open access, and open each entry in place with its citation.
 - 2026-11-30 R2-04: Every publication has its own page to cite, share and open at the publisher; merged entries lead to the one kept.
+- 2026-11-30 R2-07: Visitors open the reading lists of the database, read a list in its order and copy it as references.

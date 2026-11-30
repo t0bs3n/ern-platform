@@ -357,7 +357,7 @@ Applies to every task of this release:
 - Do: Command `ern:import-publications {file} {--dry-run}` for the format Tobi reported in R2-05 (CSV, BibTeX or RIS: build only that one), with the column layout written into `docs/DEPLOY.md`. Maps to the publication fields; `source` = `import`, `legacy_id` from the old id, `added_at` empty, `checked_at` now. Topics: map the old categories to `Publication::TOPICS` through a table in the command; unknown ones stay empty. Skips and reports by row number only: rows without title, authors or year, a DOI already in the database, a second row with the same DOI, the same folded title and year as an existing entry. Prints counts, never titles. Refuses columns that look like e-mail addresses or person notes and stops (the export should hold none). Runs inside one transaction; a dry run writes nothing. Workflow `import-publications.yml`, started by hand, environment `staging` or `live`, first with dry run: it runs the command on the server against `shared/storage/app/private/imports/` where Tobi put the file, and deletes the file after a successful import. Log one `imported` line in `database_log` with the count. Build and test with an invented export of 20 rows in the same layout, kept in `tests/fixtures/`.
 - Test: The invented file imports with the right fields. Duplicates by DOI and by title and year, broken rows, unknown topics, a dry run that writes nothing, a file with an e-mail column refused, output without titles. The workflow file is valid and starts with a dry run.
 
-### [ ] R2-07 Reading lists for readers
+### [x] R2-07 Reading lists for readers (2026-11-30)
 - Model: sonnet
 - Needs: R2-04
 - Can: A visitor opens the reading lists, reads one list and copies it as references.

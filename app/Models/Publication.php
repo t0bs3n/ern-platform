@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 
@@ -111,13 +112,19 @@ class Publication extends Model
      */
     public function scopePublished(Builder $query): void
     {
-        $query->where('status', self::PUBLISHED);
+        $query->where($query->qualifyColumn('status'), self::PUBLISHED);
     }
 
     /** @return BelongsTo<Publication, $this> */
     public function mergedInto(): BelongsTo
     {
         return $this->belongsTo(Publication::class, 'merged_into_id');
+    }
+
+    /** @return BelongsToMany<ReadingList, $this> */
+    public function readingLists(): BelongsToMany
+    {
+        return $this->belongsToMany(ReadingList::class, 'reading_list_publication')->withPivot('added_at');
     }
 
     public function isPublished(): bool

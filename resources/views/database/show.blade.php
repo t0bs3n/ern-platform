@@ -6,6 +6,7 @@
     use App\Models\Publication;
     $id = 'pub-'.$publication->id;
     $surnames = Citation::surnames($publication);
+    $inLists = $publication->readingLists()->published()->orderBy('position')->get();
 @endphp
 
 @push('head')
@@ -57,12 +58,17 @@
                         <button type="button" class="btn btn-outline x-btn-sm" data-copy="{{ $id }}-link" data-copied="The link is copied." data-blocked="Copying is blocked here. Copy the address from the address bar." hidden>Copy the link to this page</button>
                     </div>
                 </div>
-                @if ($surnames)
+                @if ($surnames || $inLists->isNotEmpty())
                     <div class="x-card">
                         <h2 class="x-card-h">More like this</h2>
-                        <p class="x-small" style="margin:0"><span class="x-muted">By </span>@foreach ($surnames as $name)<a href="{{ route('database.index', ['author' => $name]) }}">{{ $name }}</a>@if (! $loop->last), @endif
+                        @if ($surnames)
+                            <p class="x-small" style="margin-bottom:.5rem"><span class="x-muted">By </span>@foreach ($surnames as $name)<a href="{{ route('database.index', ['author' => $name]) }}">{{ $name }}</a>@if (! $loop->last), @endif
 @endforeach</p>
-                        {{-- R2-07: "In the reading list" goes here. --}}
+                        @endif
+                        @if ($inLists->isNotEmpty())
+                            <p class="x-small" style="margin:0"><span class="x-muted">In the reading list </span>@foreach ($inLists as $readingList)<a href="{{ route('database.list', $readingList->slug) }}">{{ $readingList->name }}</a>@if (! $loop->last), @endif
+@endforeach</p>
+                        @endif
                     </div>
                 @endif
                 <div class="x-card">

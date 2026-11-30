@@ -24,6 +24,7 @@ use App\Http\Controllers\MemberAreaController;
 use App\Http\Controllers\NewsController as PublicNewsController;
 use App\Http\Controllers\NewsImageController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReadingListController;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Models\News;
 use App\Models\User;
@@ -118,7 +119,9 @@ Route::prefix('members')->group(function () {
 
 // The research database (release 2).
 Route::get('database', [DatabaseController::class, 'index'])->name('database.index');
-// R2-07 adds /database/lists before this line, so that "lists" never counts as an entry.
+// The reading lists come before the entries, so that "lists" never counts as an entry (R2-07).
+Route::get('database/lists', [ReadingListController::class, 'index'])->name('database.lists');
+Route::get('database/lists/{slug}', [ReadingListController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.list');
 Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.show');
 
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404

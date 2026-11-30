@@ -2572,3 +2572,4 @@ a.x-chip[aria-current="page"] { background: hsl(var(--primary)); border-color: h
 .x-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .x-toast.x-toast-off { display: none; }
 .x-facts.x-facts-narrow > div { grid-template-columns: 6.5rem minmax(0, 1fr); }
+.action-card h2.x-h3 { font-size: 1.125rem; font-weight: 600; margin-bottom: .5rem; }
