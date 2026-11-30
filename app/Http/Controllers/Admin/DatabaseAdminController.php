@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DatabaseEntryRequest;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
+use App\Models\PublicationReport;
 use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,5 +79,26 @@ class DatabaseAdminController extends Controller
         DatabaseLog::write($action, $request->user()->id, $publication->id);
 
         return redirect()->route('admin.database.edit', $publication)->with('status', $message);
+    }
+
+    /** The open problem reports (R2-14), oldest first. */
+    public function reports(): View
+    {
+        return view('admin.database.reports', [
+            'reports' => PublicationReport::where('status', PublicationReport::OPEN)->with('publication')
+                ->orderBy('created_at')->orderBy('id')->paginate(30),
+        ]);
+    }
+
+    public function closeReport(Request $request, PublicationReport $report): RedirectResponse
+    {
+        if ($report->status !== PublicationReport::OPEN) {
+            return back()->with('status', 'Nothing changed: the note was already done.');
+        }
+
+        $report->forceFill(['status' => PublicationReport::DONE, 'closed_by' => $request->user()->id, 'closed_at' => now()])->save();
+        DatabaseLog::write(DatabaseLog::REPORT_CLOSED, $request->user()->id, $report->publication_id);
+
+        return back()->with('status', 'Marked as done.');
     }
 }

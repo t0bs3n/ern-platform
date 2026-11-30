@@ -15,6 +15,8 @@ class DatabaseLog extends Model
 
     public const LIST_CHANGED = 'list_changed';
 
+    public const REPORT_CLOSED = 'report_closed';
+
     public const UPDATED_AT = null;
 
     protected $table = 'database_log';

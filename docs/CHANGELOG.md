@@ -44,3 +44,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-30 R2-09: The Database Lead creates reading lists, chooses their publications, publishes them and deletes them in the admin area.
 - 2026-11-30 R2-10: Members save publications to their own library, see the count in the header and copy the library as references; it is in Download my data.
 - 2026-11-30 R2-13: Feed readers and bots follow new database entries at /feed/database.xml, for all entries or one search.
+- 2026-11-30 R2-14: Anyone reports a mistake in a database entry from its page; the Database Lead reads the notes in the admin area and marks them done.

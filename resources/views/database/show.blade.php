@@ -82,7 +82,34 @@
                             <div><dt>Last checked</dt><dd>{{ $publication->checked_at->format('F Y') }}</dd></div>
                         @endif
                     </dl>
-                    {{-- R2-14: "Report a problem with this entry" goes here. --}}
+                    {{-- R2-14: anyone may send a note. Only the entry and the note are stored. --}}
+                    <div id="report">
+                        @if (session('reported'))
+                            <p class="x-small" role="status" style="margin:0 0 .5rem">Thank you. The Database Lead reads your note.</p>
+                        @endif
+                        <details class="x-details"{{ $errors->report->any() ? ' open' : '' }}>
+                            <summary>Report a problem with this entry</summary>
+                            <form method="POST" action="{{ route('database.report', $publication->slug) }}" style="margin-top:.5rem">
+                                @csrf
+                                <label class="x-field" for="rep-in" style="margin-bottom:.5rem">
+                                    <span>What is wrong?</span>
+                                    <textarea class="x-input" id="rep-in" name="note" rows="3" maxlength="1000" required placeholder="For example a wrong year, a broken link, a missing author."{!! $errors->report->has('note') ? ' aria-invalid="true" aria-describedby="rep-in-err"' : '' !!}>{{ is_scalar(old('note')) ? old('note') : '' }}</textarea>
+                                    @if ($errors->report->has('note'))
+                                        <span class="x-err" id="rep-in-err">{{ $errors->report->first('note') }}</span>
+                                    @endif
+                                </label>
+                                {{-- For spam robots only: people never see or fill this field. --}}
+                                <div class="x-hp" aria-hidden="true">
+                                    <label for="rep-website">Leave this field empty</label>
+                                    <input id="rep-website" name="website" type="text" value="" tabindex="-1" autocomplete="off">
+                                </div>
+                                <div class="x-row">
+                                    <button class="btn btn-primary x-btn-sm" type="submit">Send the note</button>
+                                    <a class="x-link" href="{{ route('database.show', $publication->slug) }}">Cancel</a>
+                                </div>
+                            </form>
+                        </details>
+                    </div>
                 </div>
             </aside>
         </div>

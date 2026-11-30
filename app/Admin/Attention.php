@@ -5,6 +5,7 @@ namespace App\Admin;
 use App\Models\MembershipApplication;
 use App\Models\News;
 use App\Models\Notice;
+use App\Models\PublicationReport;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
@@ -29,6 +30,13 @@ final class Attention
             $leaving = User::whereNotNull('approved_at')->whereNotNull('membership_end_requested_at')->count();
             if ($leaving > 0) {
                 $items[] = ['text' => $leaving.' member'.($leaving > 1 ? 's ask' : ' asks').' to end the membership', 'owner' => 'Board', 'action' => 'See the member list', 'url' => route('admin.members.index')];
+            }
+        }
+
+        if (Gate::allows('manage-database')) {
+            $reports = PublicationReport::where('status', PublicationReport::OPEN)->count();
+            if ($reports > 0) {
+                $items[] = ['text' => $reports.' problem report'.($reports > 1 ? 's wait' : ' waits'), 'owner' => 'Database Lead', 'action' => 'Read the notes', 'url' => route('admin.database.reports')];
             }
         }
 

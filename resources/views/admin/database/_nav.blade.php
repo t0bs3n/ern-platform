@@ -2,4 +2,5 @@
 <nav class="x-chips" aria-label="Database tab">
     <a class="x-chip" href="{{ route('admin.database.entries') }}"{!! $part === 'entries' ? ' aria-current="page"' : '' !!}>Entries</a>
     <a class="x-chip" href="{{ route('admin.database.lists') }}"{!! $part === 'lists' ? ' aria-current="page"' : '' !!}>Reading lists</a>
+    <a class="x-chip" href="{{ route('admin.database.reports') }}"{!! $part === 'reports' ? ' aria-current="page"' : '' !!}>Reports</a>
 </nav>

@@ -413,7 +413,7 @@ Applies to every task of this release:
 - Do: `GET /feed/database.xml`: RSS 2.0 with the 30 newest published entries by `added_at` (entries of the first import have no date and are not in the feed). The same `PublicationQuery` parameters filter it, so `/feed/database.xml?q=doping&topic=Psychology` is the feed of that search. Title "ERN Database: <label>". Each item: title, link to `/database/{slug}`, authors and venue as description, `pubDate`, `guid` = the page address. Public content only: never the "New" member view, never hidden entries, nothing about who saved a search. Built like `news.feed`. Add `<link rel="alternate">` on `/database`. No session cookie on the feed address (as the scheduler's address does).
 - Test: Valid RSS, at most 30 items, order, filters work, hidden entries absent, unknown parameters ignored, no `Set-Cookie` header.
 
-### [ ] R2-14 Report a problem with an entry
+### [x] R2-14 Report a problem with an entry (2026-11-30)
 - Model: opus
 - Needs: R2-08
 - Can: Anyone tells the Database Lead what is wrong with an entry. The Database Lead reads the notes and marks them done.

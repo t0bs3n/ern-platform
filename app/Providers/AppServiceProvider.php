@@ -73,6 +73,10 @@ class AppServiceProvider extends ServiceProvider
         // The activation link (R1-11): ten requests a minute from one internet address.
         RateLimiter::for('activation', fn (Request $request) => Limit::perMinute(10)->by('activation|'.$request->ip()));
 
+        // "Report a problem with this entry" (R2-14): five notes an hour per internet address.
+        // The key lives in the cache only and is never stored with a note.
+        RateLimiter::for('publication-report', fn (Request $request) => Limit::perHour(5)->by('report-ip|'.hash_hmac('sha256', (string) $request->ip(), (string) config('app.key'))));
+
         // "Forgot your password?": per internet address, and per address asked for, so that
         // nobody can fill a member's inbox. Per hour, so that nobody can block a member's reset for long.
         RateLimiter::for('password-reset', fn (Request $request) => [

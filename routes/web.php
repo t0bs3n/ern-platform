@@ -26,6 +26,7 @@ use App\Http\Controllers\MemberAreaController;
 use App\Http\Controllers\NewsController as PublicNewsController;
 use App\Http\Controllers\NewsImageController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicationReportController;
 use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Middleware\PreventRequestForgery;
@@ -134,6 +135,8 @@ Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1'])->group(funct
 // The reading lists come before the entries, so that "lists" never counts as an entry (R2-07).
 Route::get('database/lists', [ReadingListController::class, 'index'])->name('database.lists');
 Route::get('database/lists/{slug}', [ReadingListController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.list');
+Route::post('database/{slug}/report', [PublicationReportController::class, 'store'])->where('slug', '[a-z0-9-]+')
+    ->middleware('throttle:publication-report')->name('database.report');
 Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.show');
 
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
@@ -202,6 +205,10 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::put('entries/{publication}', [DatabaseAdminController::class, 'update'])->whereNumber('publication')->name('update');
         Route::post('entries/{publication}/hide', [DatabaseAdminController::class, 'hide'])->whereNumber('publication')->name('hide');
         Route::post('entries/{publication}/show', [DatabaseAdminController::class, 'show'])->whereNumber('publication')->name('show');
+
+        // Problem reports (R2-14).
+        Route::get('reports', [DatabaseAdminController::class, 'reports'])->name('reports');
+        Route::post('reports/{report}/done', [DatabaseAdminController::class, 'closeReport'])->whereNumber('report')->name('reports.done');
 
         // Reading lists (R2-09).
         Route::get('lists', [ReadingListAdminController::class, 'index'])->name('lists');
