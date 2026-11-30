@@ -1,0 +1,183 @@
+# Uploading the platform
+
+This page explains how the platform gets from GitHub onto the server, how to go back, and what to set up once. Nothing here asks you to type a password into a chat. Passwords and keys go only into GitHub's settings and into the server's `.env` file.
+
+## What an upload does
+
+You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, it packs the platform and sends it over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
+
+- connects the new folder to the shared settings and files
+- updates the database
+- loads the site content (on the very first upload only)
+- switches the site over to the new folder
+
+The last five uploads stay on the server, so you can go back.
+
+During the switch the site shows a short "back in a minute" page. If anything goes wrong before the switch, the site stays on the version it had before. After the switch, GitHub checks the site once more (see "Protection test"). If that last check fails, the new version is already live, and the message says so.
+
+## Once: set up GitHub (after R0-09)
+
+On github.com, open the repository, then **Settings**.
+
+### 1. Two environments
+
+In the left column, choose **Environments**. Create one named `staging` and one named `live` (exactly these names, in small letters).
+
+For `live`, tick **Required reviewers** and add yourself. GitHub then asks for your approval before every live upload.
+
+### 2. Secrets in each environment
+
+Open the environment, then **Add environment secret**. Each environment gets the same five names. The values are typed in only here. GitHub hides them in every log.
+
+| Name | What it is | Where you find it |
+|---|---|---|
+| `SSH_HOST` | The server's name for SSH | all-inkl customer area, SSH access (R0-09 step 6) |
+| `SSH_USER` | The SSH user name | the same place |
+| `SSH_PRIVATE_KEY` | The private half of the upload key | the key file Claude helped you create in R0-09 step 6. Copy the whole content, including the BEGIN and END lines. |
+| `SSH_HOST_FINGERPRINT` | The server's fingerprint, so that GitHub talks only to the real server | see below |
+| `DEPLOY_PATH` | The full path of the `ern-next` folder on the server, for example `/www/htdocs/w0123456/ern-next` | the file manager shows it, or the SSH welcome |
+
+**The fingerprint.** On your Mac, open the program Terminal. Type the line below, with the SSH host name instead of `HOST`, and press Enter:
+
+```
+ssh-keyscan HOST 2>/dev/null | ssh-keygen -lf - -E sha256
+```
+
+If the SSH port is not 22, write `ssh-keyscan -p PORT HOST` instead, with the port number.
+
+It prints one or more lines. Copy the part that starts with `SHA256:` from the line that ends in `(ED25519)`, or from any of the lines, into `SSH_HOST_FINGERPRINT`. The fingerprint is not a secret. It is kept there so that it sits next to the other values.
+
+### 3. Variables in each environment
+
+Under **Add environment variable**:
+
+| Name | Value |
+|---|---|
+| `PHP_BIN` | The command for PHP 8.3 or newer on the server. At all-inkl this can be a name like `php83`. To find it, open the SSH console of the customer area and type `php -v`. If the version shown is older than 8.3, try `php83 -v` or `php84 -v`, and use the name that shows 8.3 or newer. If it is wrong, the upload stops and says so. Nothing breaks. |
+| `SITE_URL` | `https://next.esportsresearch.net` for staging, later the live address for live. Staging must answer "401" without the directory password, live must answer normally. |
+| `SSH_PORT` | Only if the SSH port is not 22 |
+| `MAIN_DOMAIN_PROBE_URL` | Only if Claude asks for it after R0-09 step 1: the address under which the `ern-next` folder would be reached through the main domain, for example `https://esportsresearch.net/ern-next`. The upload then checks that nothing private can be opened there. |
+
+## Uploading to staging
+
+1. On github.com, open the repository and choose **Actions** at the top.
+2. In the left column, choose **Deploy to staging**.
+3. On the right, press **Run workflow**. Leave the branch on `main` and press the green **Run workflow** button.
+4. After a few seconds, a new line with a yellow dot appears. It takes about five minutes.
+
+- **Green tick:** the new version is on staging. The last line of the log says "Checks passed."
+- **Red cross:** open the run, click the red step, and copy the lines that start with `STOPPED:` to Claude. They never contain a password.
+  - Usually nothing changed on the site, or it went back to the previous version by itself.
+  - If the message starts with "The new version is live, but", the new version is already on the site. Look at the site, tell Claude, and go back if needed (see "Going back").
+
+## Uploading to live
+
+The same as for staging, with **Deploy to live**. In the field "Type the word live" type `live`. GitHub then asks you to approve: open the run and press **Review deployments**, tick `live`, press **Approve and deploy**.
+
+The upload refuses as long as the launch check fails, for example while the privacy policy is still the placeholder (R1-05).
+
+## Going back
+
+If a new version does not behave, go back to the one before:
+
+1. **Actions**, then **Go back to the previous version**, then **Run workflow**.
+2. Choose the site (`staging` or `live`). For live, type `live` in the second field.
+3. For live, GitHub asks for your approval as with an upload: open the run, press **Review deployments**, tick `live`, press **Approve and deploy**.
+
+Going back only switches to a version that really was live. Uploads that stopped half-way are skipped and removed.
+
+What going back does **not** undo:
+
+- changes to the database by the newer version (new tables or columns stay; data entered since stays)
+- a first-time content load
+- changes you made to `.env`
+
+If the newer version removed data, only a backup brings it back (see "Backups").
+
+After a switch, the server can serve the old version for up to two minutes. This sorts itself out.
+
+## Protection test
+
+Staging must never be open to the public, and nothing private may be reachable through the main domain. Every upload checks this by itself:
+
+- Without the directory password, the staging site must answer "401 Unauthorized". If it answers anything else, the upload stops with a message about the directory protection.
+- If `MAIN_DOMAIN_PROBE_URL` is set, the settings file, the logs and the program files must not open through the main domain. If one does, the upload stops with "Tell Claude at once".
+
+While the directory password protects all of `ern-next`, the main-domain check meets the password first and cannot prove more than that. After R0-11, Claude tells you how to test the rest once by hand.
+
+You can test the password by hand as well: open the staging address in a private browser window. It must ask for the user name and password of the directory protection.
+
+**Never change** the file `ern-next/.htaccess`. The customer area writes it for the directory password, and a wrong line there can switch the password off.
+
+## Scheduled jobs (cron)
+
+The platform has jobs that must run by themselves:
+
+- every minute, a sign of life that the System page shows
+- every night, the clean-up jobs (and from R0-12 the backup)
+
+At the hosting you enter **one** scheduled job (cron) that starts them all. Not every hosting can run a command this way. Some can only call a web address. Your customer area shows which kind it offers. Tell Claude what you see, so this page can name the one way that applies. In the customer area, choose the cron jobs and create one that runs **every minute**. If every minute is not offered, choose the shortest interval. The System page then shows a run within that interval.
+
+**If the cron job can run a command**, enter this, with your values for the path and the PHP command (see `PHP_BIN` above):
+
+```
+cd /www/htdocs/w0123456/ern-next/current && php83 artisan schedule:run > /dev/null 2>&1
+```
+
+**If the cron job can only call a web address**, the platform has an address for that. It works only with a long secret in it:
+
+1. On your Mac, open Terminal, type `openssl rand -hex 32` and press Enter. It prints a long line of letters and numbers. That is the secret.
+2. Put it into `ern-next/shared/.env` on the server, in the line `ERN_SCHEDULE_TOKEN=`. In the line `ERN_PHP_CLI=`, enter the full path of the PHP command (Claude helps you find it). Then start **Deploy to staging** once more: changes to `.env` take effect only with the next upload.
+3. The cron job then calls `https://next.esportsresearch.net/system/run-schedule/` followed by the secret.
+4. The directory password protects this address too. Enter the user name and password of the directory protection in the cron job's fields for a protected address, if the customer area offers them. If it does not, tell Claude: an exception for this one address is then needed.
+
+The secret ends up in the hosting's access log, like every address. That is acceptable. To replace it, make a new one, put it into `.env` and the cron job, and upload once more.
+
+The live site needs its own secret and its own cron job later, at the cutover (R1-23).
+
+This way needs the hosting to allow PHP to start programs from a web page. If the System page still says "The scheduler has not run" a few minutes later, tell Claude.
+
+After setting up the cron job, wait a few minutes. The page **System** in the admin area then shows "Last scheduled run" with a recent time.
+
+## Creating the first admin
+
+The invented test users never exist on the server. The first admin is created once, after the first upload to staging:
+
+1. **Actions**, then **Create the first admin**, then **Run workflow**.
+2. Type the e-mail address of the first admin. It must be an address you can read. Press **Run workflow**.
+3. Green means the admin exists. The address does not appear in the log.
+4. Open the staging site, choose **Sign in**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
+
+The admin is called "ERN Admin". Change the name under "My details". The admin also holds the member role, so the member area and the directory work for the release check.
+
+## Test e-mail
+
+In the admin area, page **System**, the button **Send me a test e-mail** sends an e-mail to your own address. If it does not arrive within a few minutes (look in the spam folder too), check the mail lines in `shared/.env` (R0-09 step 8), then start **Deploy to staging** once more, because changes to `.env` take effect only with the next upload. The page says when the mail server refused.
+
+## Backups
+
+Every night at 03:00 UTC (04:00 German time in winter, 05:00 in summer) the platform saves its whole database into a private folder on the server, `ern-next/shared/storage/app/backups`, as a file named like `db-2027-01-31-030000.sql.gz` (the time in the name is UTC too). Backups older than 30 days are deleted by themselves. They hold personal data, and the privacy policy says how long they are kept. The folder can never be opened through the web.
+
+The backup needs the scheduled job (see "Scheduled jobs"). Whether it ran shows on the server as a new file every morning.
+
+**Restoring a backup:**
+
+1. **Actions**, then **Restore a backup**, then **Run workflow**.
+2. Choose the site. In "Which backup", leave `latest` for last night's backup, or type the name of an older one.
+3. For live, type `live` in the last field, and approve as with an upload.
+
+What a restore does:
+
+- It shows the "back in a minute" page while it works.
+- It saves the current state first, as the newest backup. A wrong restore can therefore be undone by restoring that file. Right after a restore, `latest` means this safety copy, not last night's backup.
+- It replaces the whole database with the backup.
+- It updates the database to the current version.
+- It runs the automatic clean-ups again, such as deleting declined applications older than 30 days.
+
+Everything entered after the backup was made is gone from the site. It is still in the safety copy.
+
+Anything deleted **by hand** since the backup, for example a member's account deleted on request, is back after a restore and must be deleted again.
+
+If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude.
+
+**Once a month**, restore the latest backup on staging, to prove that backups work (CLAUDE.md, "Upkeep"). Staging has its own backups. The live site's backups stay on the live site.

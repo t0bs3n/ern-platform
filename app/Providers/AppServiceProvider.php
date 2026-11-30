@@ -5,8 +5,12 @@ namespace App\Providers;
 use App\Auth\Permissions;
 use App\Enums\Role;
 use App\Models\User;
+use App\Search\FulltextPublicationSearch;
+use App\Search\LikePublicationSearch;
+use App\Search\PublicationSearch;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -19,6 +23,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // The database search (R2-02): full-text on MySQL, LIKE on SQLite (DECISIONS: "Search").
+        $this->app->bind(PublicationSearch::class, fn () => in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)
+            ? new FulltextPublicationSearch
+            : new LikePublicationSearch);
         //
     }
 

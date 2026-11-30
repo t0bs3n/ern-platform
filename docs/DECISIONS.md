@@ -40,11 +40,23 @@ Decided by Tobi on 26 November 2026, after the full review:
 - **City:** members keep the city from their application. The member can change it under "My details". Only the member and the admins see it, never the directory. It is in "Download my data". The privacy policy has to mention it.
 - **Spelling:** the whole site uses US spelling ("organization", "program", "behavior"), also where the mockup uses UK spelling. This covers the board's texts and the site's own labels. Proper names keep their own spelling (for example "Media, Management & Transformation Centre"). US readers object to UK spelling, UK readers do not mind.
 
+Uploading, decided by R0-10 (details in `docs/DEPLOY.md`):
+
+- The server folder `ern-next` holds `releases/<date>-<code>`, `shared/.env`, `shared/storage` and the link `current`. The subdomain points to `current/public`.
+- GitHub packs a fixed list of folders (never `.env`, tests or docs) and sends it with `tar` over SSH. No rsync and no deploy tool is needed on the server. `scripts/deploy.sh` runs on GitHub, `scripts/server.sh` on the server.
+- GitHub trusts the server only by the fingerprint stored as a secret.
+- Each release root has an `.htaccess` that refuses everything outside `public/`. `shared/` refuses everything. The application answers only for the host in `APP_URL` (the framework's trusted hosts).
+- Everything except the live site sends `X-Robots-Tag: noindex`.
+- The site content (ContentSeeder) is loaded on the first upload only, marked by `shared/.content-seeded`.
+- Going back switches `current` to the previous release. It does not undo database changes.
+
 Composer packages and why (recorded by the full review, 26 November 2026):
 
 - `laravel/framework`, `laravel/fortify`: the framework and its login parts (see Login above).
 - `laravel/tinker`: the framework's console, shipped with it. Kept for looking into a problem on the server by hand.
 - Development only, never uploaded: `phpunit/phpunit`, `mockery/mockery`, `fakerphp/faker` (tests and invented test data), `laravel/pint` (code style), `nunomaduro/collision` and `laravel/pao` (readable test output), `laravel/pail` (reading the log while developing). All came with the framework's starter.
+- PHP extension `intl`, required by R2-01 (`composer.json`): the citation keys of the database remove accents exactly as the mockup does. The upload stops with a plain message if the server lacks it.
+- Development only, added by R0-10: `symfony/yaml`, so that a test can read the GitHub workflow files and check them without a network. Never uploaded.
 - Tests run on SQLite and, on GitHub, also on MySQL 8 with `explicit_defaults_for_timestamp` switched off, as on older servers.
 
 ## 2. Address plan

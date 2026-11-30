@@ -30,6 +30,13 @@ return [
 
     'disks' => [
 
+        // Database backups (R0-12). Private, never served: no 'serve' and outside app/private.
+        'backups' => [
+            'driver' => 'local',
+            'root' => storage_path('app/backups'),
+            'throw' => true,
+        ],
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),

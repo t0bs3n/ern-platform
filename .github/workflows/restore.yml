@@ -1,0 +1,70 @@
+name: Restore a backup
+
+# Started by hand only (docs/DEPLOY.md, "Backups"). Replaces the database with a nightly backup.
+# The state before is saved first. For the live site: the word live and Tobi's approval.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which site'
+        required: true
+        type: choice
+        options:
+          - staging
+          - live
+      file:
+        description: 'Which backup: latest, or a name like db-2027-01-31-030000.sql.gz'
+        required: true
+        default: latest
+        type: string
+      confirm:
+        description: 'For the live site, type the word live'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: confirmation
+    runs-on: ubuntu-latest
+    steps:
+      - name: The word live for the live site
+        env:
+          TARGET: ${{ inputs.target }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$TARGET" = "live" ] && [ "$CONFIRM" != "live" ]; then
+            echo "To restore on the live site, type the word live."; exit 1
+          fi
+
+  restore:
+    name: restore
+    needs: guard
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Restore the backup
+        env:
+          TARGET: ${{ inputs.target }}
+          FILE: ${{ inputs.file }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          PHP_BIN: ${{ vars.PHP_BIN }}
+        run: bash scripts/deploy.sh restore "$TARGET" "$FILE"

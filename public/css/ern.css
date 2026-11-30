@@ -2561,3 +2561,14 @@ a.x-chip[aria-current="page"] { background: hsl(var(--primary)); border-color: h
 .x-hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 /* Hidden screen-reader text inside a scrolling table must stay inside it, or the page scrolls sideways. */
 .x-table { position: relative; }
+
+/* Database (R2-03): a publication row opens in place with <details>, without JavaScript. */
+.x-pub > summary { list-style: none; cursor: pointer; }
+.x-pub > summary::-webkit-details-marker { display: none; }
+.x-pub > summary:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: .75rem; }
+.x-pub[open] > summary .x-item-side svg { transform: rotate(180deg); }
+.x-pub .x-detail { padding: 0 1.25rem 1.25rem; }
+.x-pub mark, .x-item-title mark, .x-item-by mark { background: hsl(var(--primary) / .15); color: inherit; border-radius: .125rem; padding: 0 .0625rem; }
+.x-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.x-toast.x-toast-off { display: none; }
+.x-facts.x-facts-narrow > div { grid-template-columns: 6.5rem minmax(0, 1fr); }

@@ -1,0 +1,10 @@
+# The root of every release on the server (docs/DEPLOY.md, "Protection test").
+# Only public/ may ever be served. public/.htaccess has its own RewriteEngine, so these
+# rules do not reach it; everything else (app, vendor, .env, bootstrap/cache) answers 403,
+# also if someone reaches this folder through the main domain. No Require line here:
+# it would also apply to public/ and mix with the directory password.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^ - [F]
+</IfModule>

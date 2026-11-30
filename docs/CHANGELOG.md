@@ -31,3 +31,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-26 Full review: one sign-in cookie rule, one MySQL date problem, the Ombudsperson's name and the R0-09 steps fixed; only the session cookie, protective headers, a reset limit and tests on MySQL added.
 - 2026-11-26 Decisions after the review: members keep their city (only they and the admins see it); the board's texts stay in US spelling.
 - 2026-11-26 The whole site uses US spelling now (organization, program); a test checks every public page.
+- 2026-11-30 R0-10: Buttons on GitHub upload the platform to staging or live and go back to the previous version, after the full check; docs/DEPLOY.md explains them. Built before the hosting exists, so not yet tried on the server.
+- 2026-11-30 R0-11 (Claude's part): A test e-mail button for admins, a GitHub button that creates the first admin on staging, and the scheduled-job setup in docs/DEPLOY.md. Tobi's test on the hosting is still to come.
+- 2026-11-30 R0-12: The database is saved every night for 30 days, and a button on GitHub restores a backup safely; docs/DEPLOY.md explains it. Built before the hosting exists.
+- 2026-11-30 Release 2 planned: 26 tasks for the research database, with five open questions for Tobi.
+- 2026-11-30 R2-01: Publications are stored in the database, with the mockup's 47 entries as example data and citations exactly like the mockup's.
+- 2026-11-30 R2-02: The database can be searched by words and filters, with the server's full-text search and a simple search for local copies.
+- 2026-11-30 R2-03: Visitors search the database at /database by words, type, topic, years, language, author and open access, and open each entry in place with its citation.
+- 2026-11-30 R2-04: Every publication has its own page to cite, share and open at the publisher; merged entries lead to the one kept.

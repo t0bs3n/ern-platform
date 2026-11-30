@@ -1,0 +1,60 @@
+name: Deploy to staging
+
+# Started by hand only: Actions > "Deploy to staging" > Run workflow (docs/DEPLOY.md).
+# Uploads main to the staging site after the full check has passed.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: only main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Uploads come from main only
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          [ "$REF" = "refs/heads/main" ] || { echo "Choose the branch main when you press Run workflow."; exit 1; }
+
+  check:
+    needs: guard
+    uses: ./.github/workflows/check.yml
+
+  deploy:
+    name: upload to staging
+    needs: check
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 20
+    steps:
+      # The exact commit the check above tested (the guard made sure it is on main).
+      - name: Check out the tested commit
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, zip
+          coverage: none
+
+      - name: Upload and switch
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          PHP_BIN: ${{ vars.PHP_BIN }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          MAIN_DOMAIN_PROBE_URL: ${{ vars.MAIN_DOMAIN_PROBE_URL }}
+        run: bash scripts/deploy.sh upload staging

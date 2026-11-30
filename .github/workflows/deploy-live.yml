@@ -1,0 +1,68 @@
+name: Deploy to live
+
+# Started by hand only: Actions > "Deploy to live" > Run workflow, type live (docs/DEPLOY.md).
+# The GitHub environment "live" asks Tobi to approve before anything is uploaded.
+# The server refuses while the launch check fails (ern:check-launch, R1-05).
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type the word live to upload to the live site'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: confirmation
+    runs-on: ubuntu-latest
+    steps:
+      - name: The word live and the branch main
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          REF: ${{ github.ref }}
+        run: |
+          [ "$CONFIRM" = "live" ] || { echo "Type the word live to upload to the live site."; exit 1; }
+          [ "$REF" = "refs/heads/main" ] || { echo "Choose the branch main when you press Run workflow."; exit 1; }
+
+  check:
+    needs: guard
+    uses: ./.github/workflows/check.yml
+
+  deploy:
+    name: upload to live
+    needs: check
+    runs-on: ubuntu-latest
+    environment: live
+    timeout-minutes: 20
+    steps:
+      # The exact commit the check above tested (the guard made sure it is on main).
+      - name: Check out the tested commit
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, zip
+          coverage: none
+
+      - name: Upload and switch
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          PHP_BIN: ${{ vars.PHP_BIN }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          MAIN_DOMAIN_PROBE_URL: ${{ vars.MAIN_DOMAIN_PROBE_URL }}
+        run: bash scripts/deploy.sh upload live
