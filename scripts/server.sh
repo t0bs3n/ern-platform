@@ -104,13 +104,18 @@ prune() {
 # If an upload stops after "down" (an error, a stop, a lost connection), bring the site back up
 # on the release it had, and remove the half-prepared new one.
 on_failed_activation() {
-    artisan up > /dev/null 2>&1 || true
+    # Leave the maintenance page. If the new release cannot even start PHP, remove the
+    # maintenance marker by hand (the file driver of .env.staging.example), so the site never
+    # stays on "back in a minute" while the message says it is back.
+    if ! artisan up > /dev/null 2>&1; then
+        rm -f "$ROOT/shared/storage/framework/down" "$ROOT/shared/storage/framework/maintenance.php"
+    fi
     if [ "$(current_release)" = "$RELEASE" ]; then
         printf 'STOPPED: The new version is live, but the last step failed. Look at the site and tell Claude.\n' >&2
         return
     fi
     if [ -d "$ROOT/releases/$RELEASE" ]; then rm -rf "${ROOT:?}/releases/$RELEASE"; fi
-    printf 'STOPPED: the upload failed. The site is back on the previous version.\n' >&2
+    printf 'STOPPED: the upload failed. The site is back on the previous version. Database updates that the new version had already made stay.\n' >&2
 }
 
 activate() {
@@ -125,19 +130,22 @@ activate() {
         artisan ern:check-launch || stop "The launch check failed. The site was not changed."
     fi
 
-    artisan down --retry=60 > /dev/null
+    # The caches belong to the new release only, so they are built before the site goes down:
+    # if one fails, nothing on the site or in the database has changed yet.
+    artisan config:cache > /dev/null
+    artisan route:cache > /dev/null
+    artisan view:cache > /dev/null
+
     trap on_failed_activation EXIT
     trap 'exit 1' HUP INT TERM
     trap '' PIPE   # a lost connection to GitHub must not end the script before the site is back up
+    artisan down --retry=60 > /dev/null
     artisan migrate --force
     if [ ! -f "$ROOT/shared/.content-seeded" ]; then
         artisan db:seed --class=ContentSeeder --force
         touch "$ROOT/shared/.content-seeded"
         say "Loaded the site content (first upload only)."
     fi
-    artisan config:cache > /dev/null
-    artisan route:cache > /dev/null
-    artisan view:cache > /dev/null
     switch_current "$RELEASE"
     touch "$ROOT/releases/$RELEASE/.activated"
     artisan up > /dev/null
@@ -156,6 +164,9 @@ rollback() {
     artisan route:cache > /dev/null
     artisan view:cache > /dev/null
     switch_current "$previous"
+    # The release left behind is no longer one to go back to: otherwise going back after the
+    # next upload could land on it again.
+    rm -f "$ROOT/releases/$now/.activated"
     say "Back on release $previous. Database changes of the newer release are not undone (docs/DEPLOY.md)."
 }
 

@@ -16,6 +16,12 @@ class SqlDumper
     /** Tables whose rows are not worth keeping: they rebuild themselves. Their structure is kept. */
     public const SKIP_ROWS = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs'];
 
+    /** The last line of every backup. Without it, the file was cut off. */
+    public const END = '-- end of ERN backup';
+
+    /** The last line of backups made before the end line existed (December 2026). */
+    private const OLD_ENDS = ['SET FOREIGN_KEY_CHECKS=1;', 'PRAGMA foreign_keys=ON;'];
+
     public function __construct(private ?Connection $db = null)
     {
         $this->db ??= DB::connection();
@@ -72,6 +78,27 @@ class SqlDumper
             }
         }
         $write($mysql ? 'SET FOREIGN_KEY_CHECKS=1;' : 'PRAGMA foreign_keys=ON;');
+        $write(self::END);
+    }
+
+    /**
+     * Reads a whole backup without changing anything and throws if it is cut off or broken, so
+     * that a restore never starts on a file it cannot finish.
+     *
+     * @param  resource  $in  a readable stream, for example from gzopen
+     */
+    public function verify($in): void
+    {
+        $last = '';
+        while (($line = gzgets($in)) !== false) {
+            $line = rtrim($line, "\r\n");
+            if ($line !== '') {
+                $last = $line;
+            }
+        }
+        if (! gzeof($in) || ($last !== self::END && ! in_array($last, self::OLD_ENDS, true))) {
+            throw new RuntimeException('The backup file is incomplete or damaged.');
+        }
     }
 
     /** @param resource $in a readable stream, for example from gzopen */

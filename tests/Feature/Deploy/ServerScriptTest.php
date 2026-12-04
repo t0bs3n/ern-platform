@@ -31,7 +31,7 @@ class ServerScriptTest extends TestCase
             echo "$(basename "$PWD") $*" >> "$STUB_LOG"
             if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ]; exit $?; fi
             if [ "$1" = "-r" ]; then [ -z "${STUB_PHP_OLD:-}" ]; exit $?; fi
-            if [ "$2" = "${STUB_FAIL:-none}" ]; then echo "failed" >&2; exit 1; fi
+            if [[ ",${STUB_FAIL:-}," == *",$2,"* ]]; then echo "failed" >&2; exit 1; fi
             if [ "$2" = "key:generate" ]; then content="$(cat .env)"; printf '%s\n' "${content/APP_KEY=/APP_KEY=base64:stub}" > .env; fi
             exit 0
             SH);
@@ -91,7 +91,7 @@ class ServerScriptTest extends TestCase
 
         // The first two calls check the PHP version and the intl extension.
         $artisan = array_map(fn ($line) => explode(' ', $line)[2] ?? '', array_slice($this->calls(), 2));
-        $this->assertSame(['key:generate', 'down', 'migrate', 'db:seed', 'config:cache', 'route:cache', 'view:cache', 'up'], $artisan);
+        $this->assertSame(['key:generate', 'config:cache', 'route:cache', 'view:cache', 'down', 'migrate', 'db:seed', 'up'], $artisan);
     }
 
     public function test_a_later_upload_keeps_the_key_and_does_not_load_the_content_again(): void
@@ -300,6 +300,56 @@ class ServerScriptTest extends TestCase
         $this->assertSame(1, $code);
         $this->assertStringContainsString('No earlier release to go back to', $out);
         $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+    }
+
+    public function test_going_back_twice_around_a_new_upload_never_returns_to_the_broken_version(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        foreach (['20270101-100000-aaaaaaa', '20270102-100000-bbbbbbb'] as $release) {
+            $this->release($release);
+            $this->server('activate '.$release);
+        }
+        $this->server('rollback');                       // B was broken: back on A
+        $this->release('20270103-100000-ccccccc');
+        $this->server('activate 20270103-100000-ccccccc'); // C is broken too
+
+        [$code, $out] = $this->server('rollback');
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current(), 'Back on A, the last good one, not on B.');
+    }
+
+    public function test_a_failing_cache_step_changes_nothing_on_the_site(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+        $this->server('activate 20270101-100000-aaaaaaa');
+        $this->release('20270102-100000-bbbbbbb');
+        File::delete($this->log);
+
+        [$code] = $this->server('activate 20270102-100000-bbbbbbb', ['STUB_FAIL' => 'route:cache']);
+
+        $this->assertNotSame(0, $code);
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+        $calls = implode("\n", $this->calls());
+        $this->assertStringNotContainsString('artisan down', $calls);
+        $this->assertStringNotContainsString('artisan migrate', $calls);
+    }
+
+    public function test_the_maintenance_page_is_removed_even_when_the_new_release_cannot_start(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+        $this->server('activate 20270101-100000-aaaaaaa');
+        $this->release('20270102-100000-bbbbbbb');
+        File::makeDirectory($this->root.'/shared/storage/framework', 0755, true, true);
+        File::put($this->root.'/shared/storage/framework/down', '{}');
+
+        [$code, $out] = $this->server('activate 20270102-100000-bbbbbbb', ['STUB_FAIL' => 'migrate,up']);
+
+        $this->assertNotSame(0, $code);
+        $this->assertFileDoesNotExist($this->root.'/shared/storage/framework/down');
+        $this->assertStringContainsString('Database updates that the new version had already made stay', $out);
     }
 
     public function test_an_unknown_release_is_refused(): void

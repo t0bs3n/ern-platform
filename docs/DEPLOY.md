@@ -13,7 +13,11 @@ You press a button on GitHub. GitHub first runs all the tests, on SQLite and on 
 
 The last five uploads stay on the server, so you can go back.
 
-During the switch the site shows a short "back in a minute" page. If anything goes wrong before the switch, the site stays on the version it had before. After the switch, GitHub checks the site once more (see "Protection test"). If that last check fails, the new version is already live, and the message says so.
+During the switch the site shows a short "back in a minute" page. If anything goes wrong before the switch, the site stays on the version it had before. Database updates that the new version had already made stay, and the message says so. After the switch, GitHub checks the site once more (see "Protection test"). If that last check fails, the new version is already live, and the message says so.
+
+For up to two minutes after an upload, the server can still answer some requests with the old version. This sorts itself out.
+
+**Start one action at a time.** Wait until a run has its green tick or red cross before you start the next upload, going back or restore. GitHub keeps only one waiting run per site and silently cancels an older waiting one. Avoid the time around 03:00 UTC, when the nightly backup runs.
 
 ## Once: set up GitHub (after R0-09)
 
@@ -24,6 +28,10 @@ On github.com, open the repository, then **Settings**.
 In the left column, choose **Environments**. Create one named `staging` and one named `live` (exactly these names, in small letters).
 
 For `live`, tick **Required reviewers** and add yourself. GitHub then asks for your approval before every live upload.
+
+For **both** environments, under **Deployment branches and tags**, choose **Selected branches and tags**, press **Add deployment branch or tag rule**, type `main` and save. Then only the main branch can use the keys of the server. Claude's work branches never can.
+
+If staging and live use the same SSH user at the hosting, a key for staging also opens live. Tell Claude whether they are the same, so the setup can be checked.
 
 ### 2. Secrets in each environment
 
@@ -84,7 +92,7 @@ If a new version does not behave, go back to the one before:
 2. Choose the site (`staging` or `live`). For live, type `live` in the second field.
 3. For live, GitHub asks for your approval as with an upload: open the run, press **Review deployments**, tick `live`, press **Approve and deploy**.
 
-Going back only switches to a version that really was live. Uploads that stopped half-way are skipped and removed.
+Going back only switches to a version that really was live. Uploads that stopped half-way are skipped and removed. The version you went back from is not offered again: if the next upload also misbehaves, going back lands on the last good version.
 
 What going back does **not** undo:
 
@@ -116,7 +124,7 @@ The platform has jobs that must run by themselves:
 - every minute, a sign of life that the System page shows
 - every night, the clean-up jobs (and from R0-12 the backup)
 
-At the hosting you enter **one** scheduled job (cron) that starts them all. Not every hosting can run a command this way. Some can only call a web address. Your customer area shows which kind it offers. Tell Claude what you see, so this page can name the one way that applies. In the customer area, choose the cron jobs and create one that runs **every minute**. If every minute is not offered, choose the shortest interval. The System page then shows a run within that interval.
+At the hosting you enter **one** scheduled job (cron) that starts them all. It must run **every minute**. If the hosting cannot do that, choose an interval that divides 60 (5, 10, 15, 30 minutes or every hour) and starts at minute 0: the scheduler only starts the jobs that are due in the minute it runs, so a job at minute 17 would never meet the backup at 03:00. Not every hosting can run a command this way. Some can only call a web address. Your customer area shows which kind it offers. Tell Claude what you see, so this page can name the one way that applies. In the customer area, choose the cron jobs and create one as described above. The System page then shows a run within that interval.
 
 **If the cron job can run a command**, enter this, with your values for the path and the PHP command (see `PHP_BIN` above):
 
@@ -178,6 +186,8 @@ Everything entered after the backup was made is gone from the site. It is still 
 
 Anything deleted **by hand** since the backup, for example a member's account deleted on request, is back after a restore and must be deleted again.
 
-If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude.
+Before it changes anything, a restore reads the whole backup once. A backup that was cut off, for example because the disk was full, is refused with "incomplete or damaged", and nothing changes. Every backup made since December 2026 ends with a fixed last line, and the nightly backup checks its own file before it keeps it.
+
+If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude. Do not upload or go back before that restore has worked: an upload would open the site on the half-filled database. While the site is on that page, the nightly backup does not run either.
 
 **Once a month**, restore the latest backup on staging, to prove that backups work (CLAUDE.md, "Upkeep"). Staging has its own backups. The live site's backups stay on the live site.

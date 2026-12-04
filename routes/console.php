@@ -21,7 +21,9 @@ Schedule::command('ern:delete-declined-applications')->daily();
 Schedule::command('ern:clear-expired-email-changes')->daily();
 
 // Save the database every night into private storage, keeping 30 days (R0-12, docs/DEPLOY.md).
-// 03:00 UTC fits any cron interval up to an hour; the lock frees itself after an hour at most.
+// The scheduler starts only what is due in the minute it runs, so the hosting's cron job must
+// run every minute (or at least at minute 0 of each hour), see docs/DEPLOY.md. The lock frees
+// itself after an hour at most.
 Schedule::command('ern:backup-database')->dailyAt('03:00')->withoutOverlapping(60);
 
 // Delete problem reports 30 days after they were marked done (R2-14).

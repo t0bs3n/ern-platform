@@ -194,10 +194,63 @@ class BackupTest extends TestCase
         $this->assertSame([], $this->backups());
     }
 
+    public function test_every_backup_ends_with_the_end_line(): void
+    {
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        $lines = array_values(array_filter(explode("\n", $this->lines($this->backups()[0]))));
+        $this->assertSame(SqlDumper::END, end($lines));
+    }
+
+    public function test_a_cut_off_backup_is_refused_before_anything_changes(): void
+    {
+        User::factory()->create(['first_name' => 'Kept']);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $complete = $this->lines($this->backups()[0]);
+
+        // Cut off at a line boundary, as a full disk or a killed process would leave it.
+        $lines = explode("\n", $complete);
+        Storage::disk('backups')->put('db-2027-01-01-000000.sql.gz', gzencode(implode("\n", array_slice($lines, 0, intdiv(count($lines), 2)))."\n"));
+        // And a file that is not even complete as a compressed file.
+        Storage::disk('backups')->put('db-2027-01-02-000000.sql.gz', substr(gzencode($complete), 0, 200));
+
+        foreach (['db-2027-01-01-000000.sql.gz', 'db-2027-01-02-000000.sql.gz'] as $file) {
+            $this->artisan('ern:restore-backup', ['file' => $file])
+                ->expectsOutput('The backup '.$file.' is incomplete or damaged. Nothing was changed.')
+                ->assertFailed();
+        }
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertSame(1, User::where('first_name', 'Kept')->count());
+        $this->assertCount(3, $this->backups(), 'No safety copy was needed, because nothing changed.');
+    }
+
+    public function test_a_backup_made_before_the_end_line_existed_can_still_be_restored(): void
+    {
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $old = str_replace(SqlDumper::END."\n", '', $this->lines($this->backups()[0]));
+        Storage::disk('backups')->put('db-2026-11-01-000000.sql.gz', gzencode($old));
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => 'db-2026-11-01-000000.sql.gz'])->assertSuccessful();
+    }
+
+    public function test_half_written_files_left_by_a_killed_backup_are_deleted_after_a_day(): void
+    {
+        $disk = Storage::disk('backups');
+        $disk->put('db-2027-02-01-030000.sql.gz.part', 'killed two days ago');
+        $disk->put('db-2027-02-03-020000.sql.gz.part', 'maybe still being written');
+        $this->travelTo('2027-02-03 03:00:00');
+
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        $this->assertSame(['db-2027-02-03-020000.sql.gz.part', 'db-2027-02-03-030000.sql.gz'], $this->backups());
+    }
+
     public function test_a_failed_restore_keeps_the_maintenance_page_and_names_the_safety_copy(): void
     {
         User::factory()->create(['first_name' => 'Before']);
-        Storage::disk('backups')->put('db-2027-01-01-000000.sql.gz', gzencode("INSERT INTO table_that_does_not_exist VALUES (1);\n"));
+        // A complete file whose statement fails only while it is restored.
+        Storage::disk('backups')->put('db-2027-01-01-000000.sql.gz', gzencode("INSERT INTO table_that_does_not_exist VALUES (1);\n".SqlDumper::END."\n"));
 
         try {
             $this->artisan('ern:restore-backup', ['file' => 'db-2027-01-01-000000.sql.gz'])
