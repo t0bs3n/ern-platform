@@ -70,8 +70,8 @@ The mockup uses `#` addresses. The platform uses these:
 | `#conferences` | `/conferences` |
 | `#ernc27`, `#ernc26`, older | `/conferences/{slug}` with the tabs as `/conferences/{slug}/{tab}` |
 | abstract view | `/conferences/{slug}/abstracts/{id}` |
-| `#submission` | `/submissions/{token}` |
-| `#database` | `/database`, publication `/database/{id}`, lists `/database/lists` |
+| `#submission` | `/submissions/{token}`; until release 5, `/conferences/{slug}/submit` leads to the form on the current website |
+| `#database` | `/database`, publication `/database/{slug}`, lists `/database/lists`, one list `/database/lists/{slug}` |
 | `#saved` | `/saved` |
 | `#live` | `/live` |
 | `#lectures` | `/teaching`, unit `/teaching/{slug}`, lecture of the series `/teaching/series/{n}` |
@@ -80,10 +80,12 @@ The mockup uses `#` addresses. The platform uses these:
 | `#podcast` | `/podcast` |
 | `#events` | `/events`, feed `/events.ics` |
 | `#about`, `#involved`, `#join` | `/about`, `/get-involved`, `/join` |
-| `#conduct`, `#concern`, `#imprint` | `/code-of-conduct`, `/report-a-concern`, `/imprint` |
+| `#conduct`, `#concern`, `#imprint` | `/code-of-conduct`, `/report-a-concern`, `/imprint`, privacy policy `/privacy` |
 | `#members` | `/members`, directory `/members/directory`, researcher `/members/{slug}`, profile `/members/profile` |
-| `#admin` | `/admin`, with the tabs as `/admin/{tab}` |
+| sign-in | `/members/sign-in`, also `/members/forgot-password`, `/members/reset-password/{token}`, `/members/activate/{user}` |
+| `#admin` | `/admin`, with the tabs as `/admin/{tab}`; the Database tab as `/admin/database/entries`, `/admin/database/lists`, `/admin/database/reports` |
 | `#guide` | not built. It explains the mockup. |
+| (none) | `/system/run-schedule/{token}`: the scheduler's address for a hosting that can only call web addresses (docs/DEPLOY.md) |
 | feeds | `/feed/news.xml`, `/feed/database.xml` |
 
 ## 3. Decided during the mockup phase
