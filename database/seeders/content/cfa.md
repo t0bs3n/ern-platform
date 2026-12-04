@@ -94,7 +94,7 @@ Every abstract is peer-reviewed by the ERNC27 Scientific Committee. The outcome 
 - **Registration.** At least one author of every accepted contribution must register by 1 September 2027. Contributions without a registered author are removed from the program and the Book of Abstracts.
 - **Scheduling constraints.** Please tell us at submission if you cannot present on a particular day. Constraints we receive later can only be met where the schedule allows.
 - **Open knowledge.** In line with ERN practice, plenary sessions are streamed on the ERN Twitch channel and recordings are uploaded to the ERN YouTube channel. Online presentations are published there as well.
-- **Code of Conduct.** ERNC27 follows the [ERN Code of Conduct](#conduct), including its rule on presenters who neither present nor withdraw.
+- **Code of Conduct.** ERNC27 follows the [ERN Code of Conduct](/code-of-conduct), including its rule on presenters who neither present nor withdraw.
 
 ## Venue, travel, and visas
 

@@ -105,10 +105,10 @@ Route::prefix('members')->group(function () {
     Route::middleware(['auth', 'can:use-member-area'])->prefix('profile')->name('members.profile')->group(function () {
         Route::get('/', [ProfileController::class, 'show']);
         Route::put('/', [ProfileController::class, 'update'])->name('.update');
-        Route::post('email', [ProfileController::class, 'requestEmailChange'])->middleware('throttle:5,60')->name('.email');
+        Route::post('email', [ProfileController::class, 'requestEmailChange'])->middleware('throttle:5,60,email-change')->name('.email');
         Route::get('email/confirm/{user}/{hash}', [ProfileController::class, 'confirmEmailChange'])->whereNumber('user')->name('.email.confirm');
         Route::post('end-membership', [ProfileController::class, 'requestEnd'])->name('.end');
-        Route::get('data', [ProfileController::class, 'download'])->middleware('throttle:10,1')->name('.data');
+        Route::get('data', [ProfileController::class, 'download'])->middleware('throttle:10,1,data-download')->name('.data');
     });
 
     // The member directory and researcher pages (R1-13). Last in this group, so the fixed addresses above win.
@@ -128,7 +128,7 @@ Route::get('feed/database.xml', [DatabaseController::class, 'feed'])->name('feed
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 // The saved library (R2-10). The page answers everyone; saving and removing need a member.
 Route::get('saved', [SavedController::class, 'index'])->name('saved');
-Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1'])->group(function () {
+Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1,saved-library'])->group(function () {
     Route::post('saved/publications/{slug}', [SavedController::class, 'store'])->where('slug', '[a-z0-9-]+')->name('saved.store');
     Route::delete('saved/publications/{slug}', [SavedController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->name('saved.destroy');
 });
@@ -142,7 +142,7 @@ Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug'
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
 // unless ERN_SCHEDULE_TOKEN is set to a long secret and the address carries it (docs/DEPLOY.md).
 Route::get('system/run-schedule/{token}', [SystemController::class, 'runSchedule'])
-    ->middleware('throttle:10,1')->name('system.run-schedule')
+    ->middleware('throttle:10,1,run-schedule')->name('system.run-schedule')
     // A call every minute must not leave a session or cookie behind.
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
@@ -230,7 +230,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
 
     // System tab (R0-11): an admin sends a test e-mail to their own address.
     Route::post('system/test-mail', [SystemController::class, 'testMail'])
-        ->middleware(['can:administer', 'throttle:5,1'])->name('admin.system.test-mail');
+        ->middleware(['can:administer', 'throttle:5,1,test-mail'])->name('admin.system.test-mail');
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');
 });

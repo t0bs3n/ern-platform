@@ -6,6 +6,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -26,6 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(replace: [
             Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => PreventRequestForgery::class,
         ]);
+        // A new password ends every other signed-in session (the framework's AuthenticateSession):
+        // whoever knew the old password is signed out at their next click.
+        $middleware->web(append: [AuthenticateSession::class]);
         $middleware->append(SecurityHeaders::class);
 
         // Answer only for the site's own address (APP_URL), never for the main domain or a
