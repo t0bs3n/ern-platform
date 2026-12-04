@@ -14,8 +14,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Throwable;
 
 // approved_at is deliberately not fillable: only the approval (R1-10) and the import (R1-19) set it.
 #[Fillable([
@@ -165,6 +167,13 @@ class User extends Authenticatable
             return;
         }
 
-        Mail::to($this->email)->send(new PasswordResetLink($this, $token));
+        // Sent after the answer, so that it takes as long for a member's address as for any other.
+        defer(function () use ($token) {
+            try {
+                Mail::to($this->email)->send(new PasswordResetLink($this, $token));
+            } catch (Throwable $e) {
+                Log::warning('A password link could not be sent.', ['member' => $this->id, 'error' => $e::class]);
+            }
+        });
     }
 }

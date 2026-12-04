@@ -1,0 +1,91 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Actions\Fortify\ResetUserPassword;
+use App\Models\Publication;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
+use Tests\TestCase;
+
+/** Checks after the whole-code review of December 2026. */
+class SessionsAndLimitsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_a_new_password_signs_out_every_other_session(): void
+    {
+        $member = User::factory()->create(['password' => Hash::make('the-old-password-2026')]);
+
+        // Someone signs in with the old password and uses the member area.
+        $this->post('/members/sign-in', ['email' => $member->email, 'password' => 'the-old-password-2026'])->assertRedirect();
+        $this->get('/members')->assertOk();
+
+        // The member sets a new password through "Forgot your password?" (elsewhere) ...
+        $token = Password::broker()->createToken($member);
+        Password::broker()->reset(
+            ['email' => $member->email, 'token' => $token, 'password' => 'A-new-password-2026', 'password_confirmation' => 'A-new-password-2026'],
+            fn (User $user, string $password) => app(ResetUserPassword::class)->reset($user, ['password' => $password, 'password_confirmation' => $password]),
+        );
+        $this->assertTrue(Hash::check('A-new-password-2026', $member->refresh()->password));
+
+        // ... and the old session is sent to sign-in at its next click. (A real request starts
+        // fresh; the test forgets the user it still holds in memory from the requests above.)
+        $this->app['auth']->forgetGuards();
+        $this->get('/members')->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_a_session_stays_signed_in_while_the_password_is_unchanged(): void
+    {
+        $member = User::factory()->create(['password' => Hash::make('the-password-2026')]);
+
+        $this->post('/members/sign-in', ['email' => $member->email, 'password' => 'the-password-2026'])->assertRedirect();
+        $this->get('/members')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->get('/members/profile')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->get('/members')->assertOk();
+    }
+
+    public function test_saving_publications_does_not_use_up_the_e_mail_change_limit(): void
+    {
+        Mail::fake();
+        $member = User::factory()->create(['password' => Hash::make('the-password-2026')]);
+        Publication::factory()->create(['slug' => 'kept-2024']);
+
+        for ($i = 1; $i <= 8; $i++) {
+            $this->actingAs($member)->post('/saved/publications/kept-2024');
+        }
+        $this->actingAs($member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'the-password-2026'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+    }
+
+    public function test_a_failed_reset_e_mail_is_logged_without_the_address(): void
+    {
+        $member = User::factory()->create(['email' => 'member@example.test']);
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP refused member@example.test'));
+        Log::spy();
+
+        $this->post('/members/forgot-password', ['email' => 'member@example.test'])->assertRedirect();
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context) => $context === ['member' => $member->id, 'error' => \RuntimeException::class]
+            && ! str_contains($message.json_encode($context), 'member@example.test'));
+    }
+
+    public function test_every_rate_limit_has_its_own_counter(): void
+    {
+        $routes = (string) file_get_contents(base_path('routes/web.php'));
+
+        // A limit without its own name shares one counter per person with every other such limit,
+        // and so do two limits with the same name.
+        $this->assertDoesNotMatchRegularExpression("/throttle:\\d+,\\d+'/", $routes);
+        preg_match_all('/throttle:\\d+,\\d+,([a-z-]+)/', $routes, $names);
+        $this->assertNotEmpty($names[1]);
+        $this->assertSame(array_unique($names[1]), $names[1]);
+    }
+}

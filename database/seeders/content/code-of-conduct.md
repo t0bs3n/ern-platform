@@ -68,7 +68,7 @@ To report inappropriate behavior:
 
 - **Discord:** Use /report or message a moderator directly.
 - **Twitch:** Use the “Report” option or message a channel moderator.
-- **General Reports:** Submit concerns via [this anonymous form](#concern) or email ernc@esportsresearch.net.
+- **General Reports:** Submit concerns via [this anonymous form](/report-a-concern) or email ernc@esportsresearch.net.
 
 Reports may be made during or after the event. Anonymous reporting is supported.
 
