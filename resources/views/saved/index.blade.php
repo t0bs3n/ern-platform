@@ -22,7 +22,7 @@
                 </div>
             </div>
         @else
-            <div class="x-card x-notice" role="status"><x-icon name="check" /><div><strong>Kept in your account</strong><p class="x-small" style="margin:.125rem 0 0">You find the same library on every device where you sign in.</p></div></div>
+            <div class="x-card x-notice"><x-icon name="check" /><div><strong>Kept in your account</strong><p class="x-small" style="margin:.125rem 0 0">You find the same library on every device where you sign in.</p></div></div>
 
             <section id="publications" class="x-stack" style="gap:.875rem">
                 <div class="x-row x-between">

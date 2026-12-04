@@ -4,7 +4,7 @@
     <section class="hero-section x-short">
         <div class="container-ern">
             <div style="max-width:64rem">
-                <ol class="x-crumbs"><li><a href="{{ route('members') }}">Member area</a></li><li aria-current="page">My details</li></ol>
+                <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('members') }}">Member area</a></li><li aria-current="page">My details</li></ol></nav>
                 <h1>My details</h1>
                 <p>Keep your entry in the member list up to date yourself. No new application is needed.</p>
             </div>
@@ -28,7 +28,7 @@
             <x-field name="city" label="City" :value="old('city', $member->city)" autocomplete="address-level2" help="Only you and the admins see your city." />
             <x-select name="career_stage" label="Status" :options="\App\Models\User::CAREER_STAGES" :value="old('career_stage', $member->career_stage)" />
             <x-textarea name="interests" label="Research interests" rows="3" :value="old('interests', $member->interests)" />
-            <x-field name="orcid" label="ORCID iD" :value="old('orcid', $member->orcid)" placeholder="0000-0000-0000-0000" />
+            <x-field name="orcid" label="ORCID iD" :value="old('orcid', $member->orcid)" help="In the form 0000-0000-0000-0000." />
             <x-field name="discord_name" label="Discord name" :value="old('discord_name', $member->discord_name)" />
 
             <h2 class="x-card-h" style="margin-top:1.5rem">Visibility</h2>

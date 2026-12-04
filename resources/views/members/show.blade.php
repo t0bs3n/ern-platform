@@ -2,7 +2,7 @@
 
 @section('content')
     <div class="container-ern content-wrap x-abstract">
-        <ol class="x-crumbs"><li><a href="{{ route('members') }}">Member area</a></li><li><a href="{{ route('members.directory') }}">Directory</a></li><li aria-current="page">{{ $person->full_name }}</li></ol>
+        <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('members') }}">Member area</a></li><li><a href="{{ route('members.directory') }}">Directory</a></li><li aria-current="page">{{ $person->full_name }}</li></ol></nav>
         @if (session('status'))
             <div class="x-card" role="status" style="margin-bottom:1rem"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
         @endif
@@ -45,7 +45,7 @@
                             <p class="x-err" role="alert">Your message could not be sent. Please try again later.</p>
                         @endif
                         <label class="x-field" for="rmsg-in" style="margin-bottom:.75rem">
-                            <span class="x-vh">Your message</span>
+                            <span>Your message</span>
                             <textarea class="x-input" id="rmsg-in" name="contact_message" rows="4" maxlength="5000" placeholder="Introduce yourself and say what you have in mind." @error('contact_message') aria-invalid="true" aria-describedby="rmsg-err" @enderror>{{ $draft ?? '' }}</textarea>
                             @error('contact_message') <span class="x-err" id="rmsg-err">{{ $message }}</span> @enderror
                         </label>

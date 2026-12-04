@@ -17,7 +17,7 @@
             </div>
             <p class="x-small x-muted" style="margin:0">Conference days and their key dates appear by themselves. Add everything else here.</p>
 
-            <x-field name="title" label="Title" :value="old('title', $event->title)" required />
+            <x-field name="title" label="Title" :value="old('title', $event->title)" mark="required" />
             <fieldset class="x-fieldset" @error('kind') aria-describedby="f-kind-err" @enderror>
                 <legend>Kind</legend>
                 @foreach (\App\Models\Event::KINDS as $value)
@@ -25,7 +25,7 @@
                 @endforeach
                 @error('kind') <span class="x-err" id="f-kind-err">{{ $message }}</span> @enderror
             </fieldset>
-            <x-field name="date" label="Date" type="date" :value="old('date', $event->date?->format('Y-m-d'))" required />
+            <x-field name="date" label="Date" type="date" :value="old('date', $event->date?->format('Y-m-d'))" mark="required" />
             <div class="x-two">
                 <x-field name="start_time" label="Start time" type="time" :value="old('start_time', $local($event->starts_at))" help="Leave empty for a deadline or an all-day date." />
                 <x-field name="end_time" label="End time" type="time" :value="old('end_time', $local($event->ends_at))" />

@@ -10,7 +10,7 @@
         @csrf
         @if ($isSaved) @method('DELETE') @endif
         <input type="hidden" name="at" value="{{ $variant }}">
-        <button type="submit" class="btn {{ $variant === 'page' && ! $isSaved ? 'btn-primary' : 'btn-outline' }} x-btn-sm" aria-pressed="{{ $isSaved ? 'true' : 'false' }}"><x-icon name="save" />{{ $isSaved ? $labels[1] : $labels[0] }}</button>
+        <button type="submit" class="btn {{ $variant === 'page' && ! $isSaved ? 'btn-primary' : 'btn-outline' }} x-btn-sm"><x-icon name="save" />{{ $isSaved ? $labels[1] : $labels[0] }}<span class="x-vh">{{ $isSaved ? ': remove from my library' : '' }}{{ $variant === 'row' ? ' '.$publication->title : '' }}</span></button>
     </form>
 @elseif (! $viewer)
     <a class="btn btn-outline x-btn-sm" href="{{ route('login') }}" data-save-guest><x-icon name="save" />Sign in to save</a>

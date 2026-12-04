@@ -31,7 +31,7 @@
             @if ($reports->hasPages())
                 <nav class="news-pagination" aria-label="Problem report pages">
                     @if (! $reports->onFirstPage())<a class="page-numbers" href="{{ $reports->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page">{{ $reports->currentPage() }}</span>
+                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $reports->currentPage() }}</span>
                     @if ($reports->hasMorePages())<a class="page-numbers" href="{{ $reports->nextPageUrl() }}" rel="next">Next</a>@endif
                 </nav>
             @endif

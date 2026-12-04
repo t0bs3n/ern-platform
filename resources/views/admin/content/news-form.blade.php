@@ -12,9 +12,9 @@
                 <a class="x-link" href="{{ route('admin.tab', 'content') }}">Back to the content</a>
             </div>
 
-            <x-field name="title" label="Title" :value="old('title', $news->title)" required />
+            <x-field name="title" label="Title" :value="old('title', $news->title)" mark="required" />
             <x-field name="category" label="Category" :value="old('category', $news->category)" help="Optional, for example News or ERNC27." />
-            <x-textarea name="summary" label="Summary" :value="old('summary', $news->summary)" rows="3" help="Two or three sentences for the news list and the start page." required />
+            <x-textarea name="summary" label="Summary" :value="old('summary', $news->summary)" rows="3" help="Two or three sentences for the news list and the start page." mark="required" />
             <x-textarea name="body" label="Text" :value="old('body', $news->body)" rows="14" help="Markdown: ## for a heading, **bold**, *italic*, - for a list, [text](address) for a link. HTML is shown as plain text." />
 
             <fieldset class="x-fieldset">

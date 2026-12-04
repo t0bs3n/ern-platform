@@ -34,7 +34,7 @@
                     @endif
                     @foreach (range(1, $news->lastPage()) as $number)
                         @if ($number === $news->currentPage())
-                            <span class="page-numbers current" aria-current="page">{{ $number }}</span>
+                            <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $number }}</span>
                         @else
                             <a class="page-numbers" href="{{ $news->url($number) }}">{{ $number }}</a>
                         @endif

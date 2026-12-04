@@ -9,6 +9,8 @@
     <select class="x-input" id="{{ $id }}" name="{{ $name }}"
         @if ($describedBy !== '') aria-describedby="{{ $describedBy }}" @endif
         @if ($error) aria-invalid="true" @endif
+        {{-- After a failed send the first field with an error gets the focus, so its message is read out. --}}
+        @if ($error && ($errors->keys()[0] ?? null) === $name) autofocus @endif
         @if ($mark === 'required') aria-required="true" @endif
         {{ $attributes }}>
         <option value="">{{ $placeholder }}</option>

@@ -68,8 +68,8 @@ class SavedLibraryTest extends TestCase
     public function test_the_answer_is_shown_after_saving(): void
     {
         $this->actingAs($this->member)->from('/database/scholz-2022')->followingRedirects()->post('/saved/publications/scholz-2022', ['at' => 'page'])
-            ->assertSee('data-message="Saved to your library."', false)
-            ->assertSee('<noscript>', false);
+            ->assertSee('Saved to your library.')
+            ->assertDontSee('data-message', false);
     }
 
     public function test_the_buttons_show_whether_an_entry_is_saved(): void
@@ -78,13 +78,16 @@ class SavedLibraryTest extends TestCase
         $list->forceFill(['status' => ReadingList::PUBLISHED])->save();
         $list->publications()->attach($this->entry->id);
 
-        $this->actingAs($this->member)->get('/database')->assertSee('aria-pressed="false"', false)->assertSee('Save</button>', false);
+        $title = e($this->entry->title);
+        $this->actingAs($this->member)->get('/database')->assertDontSee('aria-pressed', false)
+            ->assertSee('Save<span class="x-vh"> '.$title.'</span></button>', false);
         $this->actingAs($this->member)->get('/database/scholz-2022')->assertSee('Save to my library');
         $this->actingAs($this->member)->post('/saved/publications/scholz-2022');
         $this->app->forgetScopedInstances();
-        $this->actingAs($this->member)->get('/database')->assertSee('aria-pressed="true"', false)->assertSee('Saved</button>', false);
-        $this->actingAs($this->member)->get('/database/scholz-2022')->assertSee('Saved in my library');
-        $this->actingAs($this->member)->get('/database/lists/basics')->assertSee('aria-pressed="true"', false);
+        // Saved: the button says so, and tells screen readers that pressing it removes the entry.
+        $this->actingAs($this->member)->get('/database')->assertSee('Saved<span class="x-vh">: remove from my library '.$title.'</span></button>', false);
+        $this->actingAs($this->member)->get('/database/scholz-2022')->assertSee('Saved in my library<span class="x-vh">: remove from my library</span>', false);
+        $this->actingAs($this->member)->get('/database/lists/basics')->assertSee(': remove from my library', false);
     }
 
     public function test_the_501st_save_is_refused(): void

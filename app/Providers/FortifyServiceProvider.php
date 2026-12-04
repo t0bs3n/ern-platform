@@ -11,8 +11,10 @@ use App\Support\Input;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Contracts\PasswordResetResponse as PasswordResetResponseContract;
@@ -52,18 +54,52 @@ class FortifyServiceProvider extends ServiceProvider
             $request->request->remove('remember');
             $request->query->remove('remember');
 
+            // Wrong passwords from one network are limited (on top of Fortify's lock per address and
+            // network). Only wrong ones count: members signing in on a shared university network are
+            // never blocked by each other, and nobody can lock a member out from elsewhere.
+            $network = self::networkKey($request);
+            if (RateLimiter::tooManyAttempts($network, self::WRONG_TRIES)) {
+                $minutes = max(1, (int) ceil(RateLimiter::availableIn($network) / 60));
+                throw ValidationException::withMessages([
+                    'email' => 'Too many wrong passwords from your network. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.',
+                ]);
+            }
+
             $user = User::where('email', Str::lower(Input::text($request->input('email'))))->first();
 
             if ($user === null || $user->password === null || ! $user->isApproved()) {
                 // Check the password against a stand-in, so that the answer takes as long as for a
                 // member: otherwise the time would tell which addresses belong to members.
                 Hash::check(Input::text($request->input('password')), self::standInHash());
+                RateLimiter::hit($network, self::WRONG_TRIES_MINUTES * 60);
 
                 return null;
             }
 
-            return Hash::check((string) $request->input('password'), $user->password) ? $user : null;
+            if (! Hash::check((string) $request->input('password'), $user->password)) {
+                RateLimiter::hit($network, self::WRONG_TRIES_MINUTES * 60);
+
+                return null;
+            }
+
+            return $user;
         });
+    }
+
+    /** Wrong passwords allowed from one network within WRONG_TRIES_MINUTES. */
+    public const WRONG_TRIES = 30;
+
+    public const WRONG_TRIES_MINUTES = 10;
+
+    /** The network of a request: the address for IPv4, the /64 block for IPv6 (one connection's range). */
+    public static function networkKey(Request $request): string
+    {
+        $ip = (string) $request->ip();
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            $ip = bin2hex(substr((string) inet_pton($ip), 0, 8)).'::/64';
+        }
+
+        return 'sign-in-wrong|'.$ip;
     }
 
     /** A hash of a random password, made once and kept, with the same cost as real ones. */

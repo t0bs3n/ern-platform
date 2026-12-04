@@ -144,7 +144,7 @@ a {
 
 a:hover {
   color: hsl(var(--primary));
-  opacity: 0.8;
+  text-decoration: underline;
 }
 
 img {
@@ -2053,7 +2053,7 @@ a .x-ext, .btn .x-ext, .badge-circle .x-ext { width: .875rem; height: .875rem; f
 .x-search { display: flex; align-items: center; gap: .625rem; padding: 0 1rem; min-height: 3.25rem; background: hsl(var(--card)); border: 1px solid hsl(var(--input)); border-radius: .75rem; box-shadow: 0 1px 3px 0 rgba(0,0,0,.06); }
 .x-search:focus-within { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px hsl(var(--primary) / .15); }
 .x-search svg { flex: none; width: 1.25rem; height: 1.25rem; color: hsl(var(--muted-foreground)); }
-.x-search input { flex: 1 1 0; width: 100%; min-width: 0; height: 3rem; border: 0; outline: 0; background: transparent; font-size: 1rem; }
+.x-search input { flex: 1 1 0; width: 100%; min-width: 0; height: 3rem; border: 0; background: transparent; font-size: 1rem; }
 .x-hero-search { max-width: 40rem; margin-top: 2rem; }
 .x-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .x-chip { display: inline-flex; align-items: center; gap: .375rem; min-height: 2.5rem; padding: .25rem .875rem; border-radius: 9999px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); font-size: .875rem; font-weight: 500; color: hsl(var(--foreground) / .8); cursor: pointer; transition: all .2s; }
@@ -2197,7 +2197,7 @@ mark { background: hsl(var(--accent)); color: inherit; padding: 0 .125rem; borde
 
 /* forms */
 .x-input { display: block; width: 100%; min-height: 2.75rem; padding: .5rem .875rem; border: 1px solid hsl(var(--input)); border-radius: .5rem; background: hsl(var(--background)); }
-.x-input:focus { outline: 0; border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px hsl(var(--primary) / .15); }
+.x-input:focus { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px hsl(var(--primary) / .15); }
 .x-input[aria-invalid="true"] { border-color: hsl(var(--danger)); }
 textarea.x-input { min-height: 5.5rem; resize: vertical; }
 .x-form { display: grid; gap: 1.125rem; }
@@ -2350,7 +2350,7 @@ div.action-card:hover .action-icon { background: hsl(var(--accent)); }
 div.action-card:hover .action-icon svg { color: hsl(var(--primary)); }
 .goal-item:hover { border-color: hsl(var(--border)); }
 /* links inside a sentence are underlined, so they do not rely on colour alone */
-.x-u, #view p a:not(.btn):not(.badge-circle), #view label a { text-decoration: underline; text-underline-offset: 2px; }
+.x-u, #main p a:not(.btn):not(.badge-circle), #main label a, #main li > a.x-inline-link { text-decoration: underline; text-underline-offset: 2px; }
 
 /* Ernie, the assistant, and its owl */
 .x-owl { width: 1.25rem; height: 1.25rem; flex: none; }
@@ -2573,7 +2573,14 @@ a.x-chip[aria-current="page"] { background: hsl(var(--primary)); border-color: h
 .x-pub .x-detail { padding: 0 1.25rem 1.25rem; }
 .x-pub mark, .x-item-title mark, .x-item-by mark { background: hsl(var(--primary) / .15); color: inherit; border-radius: .125rem; padding: 0 .0625rem; }
 .x-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.x-toast.x-toast-off { display: none; }
+.x-toast.x-toast-off { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .x-facts.x-facts-narrow > div { grid-template-columns: 6.5rem minmax(0, 1fr); }
 .action-card h2.x-h3 { font-size: 1.125rem; font-weight: 600; margin-bottom: .5rem; }
 .x-inline { display: inline; }
+/* Accessibility review of December 2026 */
+/* Field edges that can be seen (3:1 against white); --border stays for cards. */
+.x-input, .x-search, .x-select select, .x-select input { border-color: hsl(220 10% 55%); }
+.x-input[aria-invalid="true"] { border-color: hsl(var(--danger)); }
+::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
+.x-member .x-av { color: hsl(var(--primary)); font-size: .875rem; }
+nav.x-crumbs-nav { display: contents; }

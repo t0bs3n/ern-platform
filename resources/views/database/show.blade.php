@@ -15,7 +15,7 @@
 
 @section('content')
     <div class="container-ern content-wrap x-abstract">
-        <ol class="x-crumbs" aria-label="Breadcrumb"><li><a href="{{ route('database.index') }}">Database</a></li><li aria-current="page">{{ $publication->typeLabel() }}</li></ol>
+        <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('database.index') }}">Database</a></li><li aria-current="page">{{ $publication->typeLabel() }}</li></ol></nav>
         <div class="x-cols">
             <article>
                 <p class="x-small x-muted" style="margin-bottom:.5rem">{{ $publication->typeLabel() }} · {{ $publication->year }} · {{ $publication->venue }}</p>

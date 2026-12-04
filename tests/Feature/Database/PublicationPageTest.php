@@ -46,7 +46,7 @@ class PublicationPageTest extends TestCase
             ->assertSee('Written by the ERN database team')
             ->assertSee('26 October 2026')
             ->assertSee('<dt>Last checked</dt><dd>November 2026</dd>', false)
-            ->assertSee('<ol class="x-crumbs" aria-label="Breadcrumb">', false)
+            ->assertSee('<nav aria-label="Breadcrumb"><ol class="x-crumbs">', false)
             ->assertSee('rel="noopener noreferrer"', false);
 
         $html = (string) $response->getContent();

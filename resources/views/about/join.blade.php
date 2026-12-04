@@ -4,7 +4,7 @@
     <section class="hero-section x-short">
         <div class="container-ern">
             <div style="max-width:64rem">
-                <ol class="x-crumbs"><li><a href="{{ route('involved') }}">Get Involved</a></li><li aria-current="page">Become a member</li></ol>
+                <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('involved') }}">Get Involved</a></li><li aria-current="page">Become a member</li></ol></nav>
                 <h1>Become a member</h1>
                 <p>Apply online. The board confirms every application.</p>
             </div>
