@@ -110,6 +110,7 @@ class SecurityReviewTest extends TestCase
     {
         $waiting = User::factory()->withoutPassword()->create(['email' => 'waiting@example.test']);
         $key = 'sign-in-stand-in-hash|'.config('hashing.bcrypt.rounds');
+        $this->assertFalse(Cache::has($key));
 
         $this->post('/members/sign-in', ['email' => $waiting->email, 'password' => 'some-password-1'])->assertRedirect();
 
@@ -124,10 +125,10 @@ class SecurityReviewTest extends TestCase
         $pages = ['/', '/news', '/about', '/get-involved', '/join', '/conferences', '/conferences/ernc27/call', '/events',
             '/database', '/database/lists', '/podcast', '/live', '/code-of-conduct', '/members/sign-in'];
         foreach ($pages as $address) {
-            $this->assertNoInlineScript((string) $this->get($address)->getContent(), $address);
+            $this->assertNoInlineScript((string) $this->get($address)->assertOk()->getContent(), $address);
         }
         foreach (['/members', '/members/profile', '/members/directory', '/saved', '/admin', '/admin/members', '/admin/content', '/admin/database/entries', '/admin/database/entries/new'] as $address) {
-            $this->assertNoInlineScript((string) $this->actingAs($member)->get($address)->getContent(), $address);
+            $this->assertNoInlineScript((string) $this->actingAs($member)->get($address)->assertOk()->getContent(), $address);
         }
     }
 

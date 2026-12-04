@@ -31,6 +31,7 @@ class ServerScriptTest extends TestCase
             echo "$(basename "$PWD") $*" >> "$STUB_LOG"
             if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ]; exit $?; fi
             if [ "$1" = "-r" ]; then [ -z "${STUB_PHP_OLD:-}" ]; exit $?; fi
+            if [ "$2" = "up" ] && [ -n "${STUB_VIEWS:-}" ]; then echo "views-at-up $(ls "$STUB_VIEWS" 2>/dev/null | wc -l | tr -d ' ')" >> "$STUB_LOG"; fi
             if [[ ",${STUB_FAIL:-}," == *",$2,"* ]]; then echo "failed" >&2; exit 1; fi
             if [ "$2" = "key:generate" ]; then content="$(cat .env)"; printf '%s\n' "${content/APP_KEY=/APP_KEY=base64:stub}" > .env; fi
             exit 0
@@ -295,6 +296,8 @@ class ServerScriptTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertSame('20270101-100000-aaaaaaa', $this->current());
         $this->assertStringContainsString('Database changes of the newer release are not undone', $out);
+        $calls = array_values(array_filter($this->calls(), fn ($c) => str_contains($c, 'artisan')));
+        $this->assertStringEndsWith('artisan view:cache', end($calls), 'Templates are built for the previous release only once it is live.');
 
         [$code, $out] = $this->server('rollback');
         $this->assertSame(1, $code);
@@ -349,9 +352,11 @@ class ServerScriptTest extends TestCase
         $this->assertFileExists($this->root.'/shared/storage/framework/views/compiled.php', 'After the switch the new release is live and keeps them.');
 
         $this->release('20270103-100000-ccccccc');
-        [$code] = $this->server('activate 20270103-100000-ccccccc', ['STUB_FAIL' => 'migrate']);
+        [$code] = $this->server('activate 20270103-100000-ccccccc', ['STUB_FAIL' => 'migrate', 'STUB_VIEWS' => $this->root.'/shared/storage/framework/views']);
         $this->assertNotSame(0, $code);
         $this->assertFileDoesNotExist($this->root.'/shared/storage/framework/views/compiled.php');
+        // Already gone when the site came back up, so the previous release never served them.
+        $this->assertContains('views-at-up 0', $this->calls());
     }
 
     public function test_the_maintenance_page_is_removed_even_when_the_new_release_cannot_start(): void

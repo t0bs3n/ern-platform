@@ -104,6 +104,11 @@ prune() {
 # If an upload stops after "down" (an error, a stop, a lost connection), bring the site back up
 # on the release it had, and remove the half-prepared new one.
 on_failed_activation() {
+    # The compiled templates are shared. If the previous release stays live, remove the new
+    # release's ones before the site comes back, so the previous release compiles its own.
+    if [ "$(current_release)" != "$RELEASE" ]; then
+        rm -f "$ROOT"/shared/storage/framework/views/*.php
+    fi
     # Leave the maintenance page. If the new release cannot even start PHP, remove the
     # maintenance marker by hand (the file driver of .env.staging.example), so the site never
     # stays on "back in a minute" while the message says it is back.
@@ -114,8 +119,6 @@ on_failed_activation() {
         printf 'STOPPED: The new version is live, but the last step failed. Look at the site and tell Claude.\n' >&2
         return
     fi
-    # The compiled templates are shared: the previous release must compile its own again.
-    rm -f "$ROOT"/shared/storage/framework/views/*.php
     if [ -d "$ROOT/releases/$RELEASE" ]; then rm -rf "${ROOT:?}/releases/$RELEASE"; fi
     printf 'STOPPED: the upload failed. The site is back on the previous version. Database updates that the new version had already made stay.\n' >&2
 }
@@ -165,8 +168,9 @@ rollback() {
     RELEASE="$previous"
     artisan config:cache > /dev/null
     artisan route:cache > /dev/null
-    artisan view:cache > /dev/null
     switch_current "$previous"
+    # The compiled templates are shared, so they are built for the previous release only once it is live.
+    artisan view:cache > /dev/null
     # The release left behind is no longer one to go back to: otherwise going back after the
     # next upload could land on it again.
     rm -f "$ROOT/releases/$now/.activated"

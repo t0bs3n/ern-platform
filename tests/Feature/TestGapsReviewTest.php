@@ -162,6 +162,7 @@ class TestGapsReviewTest extends TestCase
         $workflow = Yaml::parseFile(base_path('.github/workflows/check.yml'));
         $this->assertSame('mysql', $workflow['jobs']['mysql']['env']['ERN_EXPECT_DB']);
         $this->assertSame('mysql', $workflow['jobs']['mysql']['env']['DB_CONNECTION']);
-        $this->assertDoesNotMatchRegularExpression('/name="DB_CONNECTION"[^>]*force="true"/', (string) file_get_contents(base_path('phpunit.xml')));
+        $forced = simplexml_load_file(base_path('phpunit.xml'))->xpath('//env[@name="DB_CONNECTION"][@force="true"]');
+        $this->assertSame([], $forced);
     }
 }
