@@ -51,7 +51,8 @@ class DirectoryController extends Controller
             $topic = mb_strtolower($filters['topic']);
             $ids = User::inDirectory()->whereRaw("interests LIKE ? ESCAPE '!'", [Like::contains($filters['topic'])])
                 ->get(['id', 'interests'])
-                ->filter(fn (User $u) => in_array($topic, array_map('mb_strtolower', $u->interestTags()), true))
+                // Compared as the topic arrives: cut to 100 characters, like a long tag in the list.
+                ->filter(fn (User $u) => in_array($topic, array_map(fn ($t) => mb_strtolower(Str::limit($t, 100, '')), $u->interestTags()), true))
                 ->pluck('id');
             $query->whereIn('id', $ids);
         }

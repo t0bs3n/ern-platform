@@ -130,6 +130,10 @@ final class PublicationQuery
      */
     public function words(): array
     {
-        return array_values(array_unique(array_filter(preg_split('/[^a-z0-9]+/', Citation::fold($this->q)) ?: [])));
+        // Letters of any script count ("Киберспорт", "eスポーツ"), so such a search finds what it
+        // asks for instead of everything. Still no operator can slip in: only letters and digits.
+        $folded = str_replace('ß', 'ss', Citation::fold($this->q));
+
+        return array_values(array_unique(array_filter(preg_split('/[^\p{L}\p{M}\p{N}]+/u', $folded) ?: [], fn ($w) => $w !== '')));
     }
 }

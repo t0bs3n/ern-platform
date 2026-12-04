@@ -168,8 +168,10 @@ rollback() {
     RELEASE="$previous"
     artisan config:cache > /dev/null
     artisan route:cache > /dev/null
+    # The compiled templates are shared: none may be left for the other release to use, so they are
+    # cleared before the switch and built for the previous release once it is live.
+    artisan view:clear > /dev/null
     switch_current "$previous"
-    # The compiled templates are shared, so they are built for the previous release only once it is live.
     artisan view:cache > /dev/null
     # The release left behind is no longer one to go back to: otherwise going back after the
     # next upload could land on it again.

@@ -36,7 +36,7 @@ final class FulltextPublicationSearch extends BasePublicationSearch
     protected function matchWords(Builder $builder, array $words): bool
     {
         $min = self::minimumWordLength();
-        $indexed = array_values(array_filter($words, fn ($w) => strlen($w) >= $min && strlen($w) <= 84 && ! in_array($w, self::STOPWORDS, true)));
+        $indexed = array_values(array_filter($words, fn ($w) => mb_strlen($w) >= $min && mb_strlen($w) <= 84 && ! in_array($w, self::STOPWORDS, true)));
         $this->likeWords($builder, array_values(array_diff($words, $indexed)));
 
         if ($indexed === []) {

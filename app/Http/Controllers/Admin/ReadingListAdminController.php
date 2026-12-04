@@ -74,10 +74,11 @@ class ReadingListAdminController extends Controller
         $request->validate(['publication_id' => ['required', 'integer']]);
         $publication = Publication::published()->findOrFail($request->integer('publication_id'));
 
-        if ($list->publications()->whereKey($publication->id)->exists()) {
+        // Without a duplicate even when "Add" is pressed twice at once.
+        $changes = $list->publications()->syncWithoutDetaching([$publication->id => ['added_at' => now()]]);
+        if ($changes['attached'] === []) {
             return back()->with('status', 'It is in the list already.');
         }
-        $list->publications()->attach($publication->id, ['added_at' => now()]);
         $this->log($request, $list, 'added '.$publication->id);
 
         return back()->with('status', 'Added to the list.');
@@ -85,9 +86,10 @@ class ReadingListAdminController extends Controller
 
     public function remove(Request $request, ReadingList $list, Publication $publication): RedirectResponse
     {
-        if ($list->publications()->detach($publication->id) > 0) {
-            $this->log($request, $list, 'removed '.$publication->id);
+        if ($list->publications()->detach($publication->id) === 0) {
+            return back()->with('status', 'Nothing changed: it was not in the list.');
         }
+        $this->log($request, $list, 'removed '.$publication->id);
 
         return back()->with('status', 'Removed from the list.');
     }

@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\MembershipApplication;
 use App\Models\MembershipDecision;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,7 +41,12 @@ final class ApproveApplication
                 'listed_in_directory' => false,
             ]);
             $member->slug = User::uniqueSlug($application->first_name, $application->last_name);
-            $member->forceFill(['password' => null, 'approved_at' => now()])->save();
+            try {
+                $member->forceFill(['password' => null, 'approved_at' => now()])->save();
+            } catch (UniqueConstraintViolationException) {
+                // Two admins approving two applications with one address at the same moment.
+                throw new DecisionException('This e-mail address already belongs to a member. The application stays open.');
+            }
             $member->giveRole(Role::Member);
 
             $decision = new MembershipDecision;

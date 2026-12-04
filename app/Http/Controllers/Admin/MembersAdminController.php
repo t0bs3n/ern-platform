@@ -69,7 +69,7 @@ class MembersAdminController extends Controller
         } catch (Throwable $e) {
             Log::warning('The welcome e-mail could not be sent.', ['member' => $member->id, 'error' => $e::class]);
 
-            return back()->with('status', 'Approved. The welcome e-mail could not be sent. The new member can use "Forgot your password?" on the sign-in page.');
+            return back()->with('status', 'Approved. The welcome e-mail could not be sent. Write to the new member yourself and tell them to use "Forgot your password?" on the sign-in page.');
         }
 
         return back()->with('status', 'Approved, welcome e-mail sent');

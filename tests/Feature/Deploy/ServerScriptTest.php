@@ -298,6 +298,7 @@ class ServerScriptTest extends TestCase
         $this->assertStringContainsString('Database changes of the newer release are not undone', $out);
         $calls = array_values(array_filter($this->calls(), fn ($c) => str_contains($c, 'artisan')));
         $this->assertStringEndsWith('artisan view:cache', end($calls), 'Templates are built for the previous release only once it is live.');
+        $this->assertStringEndsWith('artisan view:clear', $calls[count($calls) - 2], 'No templates of the newer release are left for the previous one.');
 
         [$code, $out] = $this->server('rollback');
         $this->assertSame(1, $code);

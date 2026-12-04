@@ -23,9 +23,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach (self::LINKS as $slug => [$from, $to]) {
-            $this->replace($slug, $to, $from);
-        }
+        // Nothing to undo: the old links led nowhere, and undoing would also change correct links.
     }
 
     private function replace(string $slug, string $from, string $to): void

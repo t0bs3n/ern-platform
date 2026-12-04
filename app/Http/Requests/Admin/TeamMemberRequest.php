@@ -39,7 +39,11 @@ class TeamMemberRequest extends FormRequest
             'group.in' => 'Choose where the person is shown.',
             // Plain fallbacks, so that no message names an internal field (review of December 2026).
             '*.required' => 'This field is needed.',
+            'position.integer' => 'Enter a whole number.',
+            'position.min' => 'Enter a number from 0 to 9999.',
+            'position.max' => 'Enter a number from 0 to 9999.',
             '*.max' => 'This is too long.',
+            '*.min' => 'This is too short.',
             '*.date' => 'Enter a valid date.',
             '*.integer' => 'Enter a whole number.',
             '*.in' => 'Please choose one.',

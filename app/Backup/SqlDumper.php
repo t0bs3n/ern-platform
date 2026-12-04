@@ -104,12 +104,40 @@ class SqlDumper
     /** @param resource $in a readable stream, for example from gzopen */
     public function restore($in): void
     {
-        while (($line = gzgets($in)) !== false) {
-            $line = rtrim($line, "\r\n");
-            if ($line === '' || str_starts_with($line, '-- ')) {
-                continue;
+        // Rows go in batches of 1,000 per transaction: one commit per row made larger restores
+        // take minutes. Table and setting lines run outside a batch (some cannot run inside one).
+        $open = false;
+        $rows = 0;
+        try {
+            while (($line = gzgets($in)) !== false) {
+                $line = rtrim($line, "\r\n");
+                if ($line === '' || str_starts_with($line, '-- ')) {
+                    continue;
+                }
+                $insert = str_starts_with($line, 'INSERT INTO ');
+                if (! $insert && $open) {
+                    $this->db->commit();
+                    $open = false;
+                }
+                if ($insert && ! $open) {
+                    $this->db->beginTransaction();
+                    $open = true;
+                    $rows = 0;
+                }
+                $this->db->unprepared($line);
+                if ($insert && ++$rows >= 1000) {
+                    $this->db->commit();
+                    $open = false;
+                }
             }
-            $this->db->unprepared($line);
+            if ($open) {
+                $this->db->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($open) {
+                $this->db->rollBack();
+            }
+            throw $e;
         }
     }
 

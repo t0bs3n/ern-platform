@@ -194,6 +194,25 @@ class BackupTest extends TestCase
         $this->assertSame([], $this->backups());
     }
 
+    public function test_a_restore_brings_back_more_rows_than_one_batch(): void
+    {
+        $rows = [];
+        for ($i = 1; $i <= 2500; $i++) {
+            $rows[] = ['kind' => 'Note', 'title' => 'Notice '.$i, 'body' => "Line one\nline 'two'", 'status' => 'draft', 'created_at' => now(), 'updated_at' => now()];
+        }
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('notices')->insert($chunk);
+        }
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        DB::table('notices')->delete();
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $this->backups()[0]])->assertSuccessful();
+
+        $this->assertSame(2500, DB::table('notices')->count());
+        $this->assertSame("Line one\nline 'two'", DB::table('notices')->where('title', 'Notice 2500')->value('body'));
+    }
+
     public function test_every_backup_ends_with_the_end_line(): void
     {
         $this->artisan('ern:backup-database')->assertSuccessful();

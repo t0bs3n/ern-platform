@@ -141,4 +141,16 @@ class SearchPageTest extends TestCase
         $this->get('/database?type=video&topic=Cooking&years=x&lang=zz&sort=cited&more=-3')->assertOk()->assertSee('All 2 entries');
         $this->get('/database?q[]=x&author[]=y')->assertOk();
     }
+
+    /** Second review of 4 December 2026: other scripts were cut away, so such a search found everything. */
+    public function test_a_search_in_another_script_finds_what_it_asks_for_not_everything(): void
+    {
+        // Small letters: SQLite (tests only) compares capitals of Latin letters only; MySQL compares all.
+        Publication::factory()->create(['title' => 'киберспорт и общество', 'slug' => 'cyr-2025']);
+        Publication::factory()->create(['title' => 'Esports and society', 'slug' => 'lat-2025']);
+        Publication::factory()->create(['title' => 'Weiss on esports law', 'slug' => 'weiss-2024']);
+
+        $this->get('/database?q=Киберспорт')->assertOk()->assertSee('общество')->assertDontSee('Esports and society');
+        $this->get('/database?q=Weiß')->assertOk()->assertSee('Weiss on esports law')->assertDontSee('Esports and society');
+    }
 }
