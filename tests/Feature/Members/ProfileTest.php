@@ -171,13 +171,16 @@ class ProfileTest extends TestCase
         DB::table('password_reset_tokens')->insert(['email' => 'maja@example.test', 'token' => 'x', 'created_at' => now()]);
         $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'maja.new@example.test', 'current_password' => 'password']);
         $link = $this->confirmLinkFromMail();
+        // The browser sends its session cookie, as a real one does, so a kept session would keep its id.
+        $sessionBefore = session()->getId();
 
-        $this->actingAs($this->member)->get($link)
+        $this->actingAs($this->member)->withCookie(config('session.cookie'), $sessionBefore)->get($link)
             ->assertRedirect('/members/profile')
             ->assertSessionHas('status', 'Your new e-mail address is saved. Use it to sign in from now on.');
 
         $member = $this->member->fresh();
         $this->assertSame('maja.new@example.test', $member->email);
+        $this->assertNotSame($sessionBefore, session()->getId(), 'A new address gets a new session.');
         $this->assertNull($member->pending_email);
         $this->assertNotNull($member->email_verified_at);
         $this->assertDatabaseCount('password_reset_tokens', 0);
@@ -187,7 +190,7 @@ class ProfileTest extends TestCase
         });
 
         // The same link does not work twice.
-        $this->actingAs($member)->get($link)->assertForbidden()->assertSee('This link is not valid or has expired.');
+        $this->actingAs($member)->get($link)->assertForbidden()->assertSee('This link is not valid')->assertSee('Ask for a new link on your profile page.');
     }
 
     public function test_bad_confirm_links_are_refused(): void
@@ -309,7 +312,7 @@ class ProfileTest extends TestCase
         $admins = User::factory()->count(2)->withRoles(Role::Admin)->create();
         User::factory()->withRoles(Role::Admin)->unapproved()->create();
 
-        $this->actingAs($this->member)->post('/members/profile/end-membership')->assertSessionHasErrors(['confirm' => 'Please tick the box to confirm.']);
+        $this->actingAs($this->member)->post('/members/profile/end-membership')->assertSessionHasErrors(['confirm' => 'Please check the box to confirm.']);
         Mail::assertNothingSent();
 
         $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1'])

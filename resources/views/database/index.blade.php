@@ -115,6 +115,7 @@
                 @if ($lastUpdated)
                     <div><dt>Last updated</dt><dd>{{ \Illuminate\Support\Carbon::parse($lastUpdated)->format('j F Y') }}</dd></div>
                 @endif
+                <div><dt>Found a mistake?</dt><dd>Open the page of the entry and choose “Report a problem with this entry”.</dd></div>
             </dl>
         </details>
     </div>

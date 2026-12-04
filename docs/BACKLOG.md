@@ -112,7 +112,7 @@ Releases 0 and 1 are detailed. Releases 2 to 7 are outlines. Before a release st
 
 ### [H] R0-13 Architecture review
 - Needs: R0-08
-- Tobi: Optional. Switch to Fable 5.2 and run `/review-architecture`. It reads the decisions, the backlog and the mockup, proposes the data model for releases 1 to 6 as `docs/DATA_MODEL.md`, and lists risks. It changes no code. If Tobi skips this, mark it `[x] skipped` and let the `planner` write `docs/DATA_MODEL.md` as part of `/plan-release`.
+- Tobi: Optional. Switch to Fable 5.2 and run `/review-architecture`. It reads the decisions, the backlog and the mockup, proposes the data model for releases 1 to 6 as `docs/DATA_MODEL.md`, and lists risks. It changes no code. `docs/DATA_MODEL.md` already holds release 2, written by `/plan-release`: the review extends it with the later releases and never rewrites the section of a release that is built; disagreements go into the review instead. If Tobi skips this, mark it `[x] skipped` and let the `planner` write `docs/DATA_MODEL.md` as part of `/plan-release`.
 
 ---
 
@@ -245,7 +245,7 @@ Releases 0 and 1 are detailed. Releases 2 to 7 are outlines. Before a release st
 ### [H] R1-17 Report a Concern
 - Model: opus
 - Needs: R1-05
-- Tobi: See `docs/HUMAN_TODO.md`, R1-17. Build only after he confirms with `/done R1-17` that the Ombudsperson agrees and the address is in the server's `.env`.
+- Tobi: See `docs/HUMAN_TODO.md`, R1-17. Build after he confirms with `/done R1-17` that the Ombudsperson agrees. The build adds `ERN_CONCERN_ADDRESS=` to `.env.staging.example`; Tobi then fills it in on the server and uploads again before R1-22.
 - Mockup: `js/50-about.js` (`concern`), `data.json` (`concern`)
 - Can: Anyone reports a concern. It reaches the Ombudsperson by e-mail and nobody else.
 - Do: The form sends one e-mail to the configured address and stores nothing: no database row, no log line with content, no copy to admins. Anonymous reports are possible. If sending fails, the person is told clearly and nothing is kept. Wording from the mockup.
@@ -256,7 +256,7 @@ Releases 0 and 1 are detailed. Releases 2 to 7 are outlines. Before a release st
 - Model: sonnet
 - Needs: R1-08
 - Can: Every address of the old site leads to the right new page.
-- Do: A redirect table in a configuration file, filled from the page list in `docs/old-site-addresses.txt`, which Tobi or a later task supplies. Until then, cover the known ones: `/about`, `/conference`, `/get-involved`, `/news`, the concern form, the imprint. Permanent redirects.
+- Do: A redirect table in a configuration file, filled from the page list in `docs/old-site-addresses.txt`, which Tobi supplies before R1-23 (see `docs/HUMAN_TODO.md`). Until then, cover the known ones: `/about`, `/conference`, `/get-involved`, `/news`, the concern form, the imprint. Permanent redirects.
 - Test: Each listed address redirects once to a page that answers 200.
 
 ### [H] R1-19 Member import
@@ -295,7 +295,7 @@ Releases 0 and 1 are detailed. Releases 2 to 7 are outlines. Before a release st
 
 ## Release 2: Database
 
-Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds seven tables and changes no existing table.
+Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.
 
 Applies to every task of this release:
 
@@ -306,6 +306,8 @@ Applies to every task of this release:
 - No request to an outside service while a public page loads. Outside services (Crossref, OpenAlex, PubMed, the Claude API) are called only by scheduled commands and by the Database Lead's "Add a publication".
 
 ### Open questions for Tobi
+
+When Tobi answers a question, write under it `Answered <date>: <answer>` and record the decision in `docs/DECISIONS.md`. A task that needs a question counts as waiting for Tobi until that line exists. Never build on the recommended answer alone.
 
 1. **Does the platform replace papers.esportsresearch.net?** Recommended: yes. Its entries are imported once, nobody adds entries there afterwards, and after the import on live the address papers.esportsresearch.net forwards to `/database`. (Needed by R2-26.)
 2. **May visitors without an account save in their browser, as the mockup shows?** Recommended: yes. The browser keeps the list only after the visitor presses "Save", nothing goes to our server, and the privacy policy says so in one sentence. This is not a cookie and needs no banner, because the visitor asked for it. It is recorded in `docs/DECISIONS.md` next to "Only the session cookie". If you say no, visitors see "Sign in to save" instead. (Needed by R2-11.)
@@ -442,7 +444,7 @@ Applies to every task of this release:
 - Needs: R2-08, R2-16
 - Can: The Database Lead checks each article that was found, publishes it with a topic or discards it as not esports, and can undo either.
 - Mockup: `js/65-admin.js` (Database tab, `admqueue`, overview tile "Articles to check", attention line), `js/90-router.js` (`admqueue`)
-- Do: `/admin/database` (`can:manage-database`): heading "Found automatically, waiting for a check" and its help line. Each candidate: venue, year, title, authors, the source, the abstract in a `<details>`, the classifier's suggestion if any ("Suggested: esports, Psychology" or "Suggested: probably not esports" with the reason; nothing if not classified), a topic select (preselected with the suggestion), "Publish" and "Not esports". Order: classified as esports first, then unclassified, then probably not, each oldest first. Publish creates a publication (`source` and `source_id` from the candidate, `added_at` and `checked_at` now, no summary) in a transaction, refuses if the DOI exists meanwhile (marks the candidate `duplicate`), and logs. "Not esports" sets `rejected`. Decided candidates of the last 7 days are listed below with "Undo": undo of a publish hides the publication and sets the candidate back to `new`; publishing again shows the same publication. Both POST with CSRF. Overview: the tile "Articles to check" and "N new articles wait for a check" (owner "Database Lead", action "Check") in `App\Admin\Attention` for `manage-database` only. The tab's count in the tab bar.
+- Do: `/admin/database/queue` (`can:manage-database`), the first item of the Database tab's sub-navigation (`resources/views/admin/database/_nav.blade.php`); change the redirect of `/admin/database` to the queue. Heading "Found automatically, waiting for a check" and its help line. Each candidate: venue, year, title, authors, the source, the abstract in a `<details>`, the classifier's suggestion if any ("Suggested: esports, Psychology" or "Suggested: probably not esports" with the reason; nothing if not classified), a topic select (preselected with the suggestion), "Publish" and "Not esports". Order: classified as esports first, then unclassified, then probably not, each oldest first. Publish creates a publication (`source` and `source_id` from the candidate, `added_at` and `checked_at` now, no summary) in a transaction, refuses if the DOI exists meanwhile (marks the candidate `duplicate`), and logs. "Not esports" sets `rejected`. Decided candidates of the last 7 days are listed below with "Undo": undo of a publish hides the publication and sets the candidate back to `new`; publishing again shows the same publication. Both POST with CSRF. Overview: the tile "Articles to check" and "N new articles wait for a check" (owner "Database Lead", action "Check") in `App\Admin\Attention` for `manage-database` only. The tab's count in the tab bar.
 - Test: Publish creates exactly one public entry with the chosen topic; "Not esports" creates none; undo of both; a DOI that exists meanwhile; two quick clicks do not create two entries. A member, an editor and a reviewer are refused with 403 on every queue address, a guest is sent to sign-in. Counts on the overview match. Nothing is published without a person's press.
 
 ### [ ] R2-18 Haiku check of found articles
@@ -470,12 +472,12 @@ Applies to every task of this release:
 - Test: Saves, list rows and reports move without duplicates; the old address redirects; the kept entry gains missing fields; self-merge and merge into a merged entry refused; nothing is deleted. A member and an editor are refused with 403, a guest is sent to sign-in.
 
 ### [H] R2-21 Settings for the article search and the article check
-- Needs: R2-18
+- Needs: R2-15 for the contact address and the OpenAlex key ("Add a publication by DOI", R2-19, uses them already); the Anthropic key part waits for R2-18 and question 5.
 - Tobi: See `docs/HUMAN_TODO.md`, R2-21. A contact address for the public sources and, if question 5 is yes, an Anthropic API key with a spending limit, both only in the server's `.env`. Then a new upload to staging, because the settings are read at upload. Never paste the key into the chat or GitHub. Confirm with `/done R2-21`.
 
 ### [H] R2-22 Privacy policy for the database
-- Needs: R2-11, R2-12, R2-14
-- Tobi: See `docs/HUMAN_TODO.md`, R2-22. The board adds the saved library, saved searches, the browser list for visitors, problem reports and the article check to the privacy policy. Claude gives Tobi a plain list of what is stored, for how long and who sees it, taken from `docs/DATA_MODEL.md`. Must be done before the live upload of this release.
+- Needs: R2-11, R2-12, R2-14, R2-18
+- Tobi: See `docs/HUMAN_TODO.md`, R2-22. The board adds the saved library, saved searches, the browser list for visitors, problem reports, the article check, and the requests to Crossref, OpenAlex and PubMed (search words, dates, ERN's contact address and, from R2-19, a DOI typed by the Database Lead) to the privacy policy. Claude gives Tobi a plain list of what is stored, for how long and who sees it, taken from `docs/DATA_MODEL.md`. Must be done before the live upload of this release.
 
 ### [ ] R2-23 Accessibility and phone pass
 - Model: sonnet
@@ -492,7 +494,7 @@ Applies to every task of this release:
 
 ### [H] R2-25 Release check on staging
 - Needs: R2-24, R2-21, R2-06
-- Tobi: Run the import workflow on staging with the real export (first the trial run). Start the upload to staging. A person who did not build it works through `docs/checks/release-2.md`, including one night in which the article search runs. Findings go back to Claude as new tasks at the end of this release.
+- Tobi: Start the upload to staging first, because the import command only exists on the server after it. Then place the export on the server and run the import workflow with it (first the trial run). Then a person who did not build it works through `docs/checks/release-2.md`, including one night in which the article search runs. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R2-26 Database on live
 - Needs: R2-25, R2-22, R1-23, question 1

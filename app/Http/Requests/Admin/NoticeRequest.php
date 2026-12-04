@@ -41,6 +41,12 @@ class NoticeRequest extends FormRequest
             'kind.required' => 'Enter a label, for example General Assembly.',
             'title.required' => 'Enter a title.',
             'body.required' => 'Enter the text of the notice.',
+            // Plain fallbacks, so that no message names an internal field (review of December 2026).
+            '*.required' => 'This field is needed.',
+            '*.max' => 'This is too long.',
+            '*.date' => 'Enter a valid date.',
+            '*.integer' => 'Enter a whole number.',
+            '*.in' => 'Please choose one.',
         ];
     }
 }

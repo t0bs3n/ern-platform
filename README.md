@@ -1,6 +1,6 @@
 # ERN Platform: start here
 
-This is the code repository of the ERN platform: a Laravel application, together with everything Claude Code needs to build it step by step: the rules, the technical decisions, the mockup as specification, and a backlog of tasks in the order they should be built. Releases 0 and 1 are built, except the steps that wait for you or for the hosting (from R0-09 on). What comes next is in `docs/BACKLOG.md`, and what waits for you is in `docs/HUMAN_TODO.md`.
+This is the code repository of the ERN platform: a Laravel application, together with everything Claude Code needs to build it step by step: the rules, the technical decisions, the mockup as specification, and a backlog of tasks in the order they should be built. Releases 0 and 1 are built, except the steps that wait for you (R0-09, R0-11, R0-13, R1-17, R1-19, R1-22, R1-23). Release 2, the research database, is partly built (R2-01 to R2-04, R2-07 to R2-10, R2-13 to R2-15 and R2-19); the rest waits for your answers to its five questions and for the export of the earlier database (R2-05). What comes next is in `docs/BACKLOG.md`, and what waits for you is in `docs/HUMAN_TODO.md`.
 
 You open the repository in Claude Code and type `/build`. Claude then works through the backlog on its own and stops only where it needs you.
 
@@ -83,11 +83,13 @@ The model choice is built into the setup, so you do not have to think about it:
 | `CLAUDE.md` | The rules. Claude reads this at the start of every session. |
 | `docs/BACKLOG.md` | All tasks in order, with their status. |
 | `docs/DECISIONS.md` | The technical decisions, the address plan, and what was decided during the mockup phase. |
+| `docs/DATA_MODEL.md` | The tables of each release, planned before it is built. |
+| `docs/DEPLOY.md` | How uploads, going back, backups and restores work, and what to set up once on GitHub. |
 | `docs/PRODUCTION_PLAN.md` | The plan the board saw: releases, dates, risks. |
 | `docs/HUMAN_TODO.md` | Your own list: everything that waits for you, with instructions. |
 | `docs/mockup/` | The source of the clickable mockup. It is the specification for look, wording and behaviour. |
 | `docs/briefs/` | One short note per finished task: what was built, what was tested, what was not. |
 | `docs/CHANGELOG.md` | One line per finished task. |
 | `.claude/` | The commands, the reviewer, the planner and the permissions. |
-| `.github/workflows/` | The automatic test run (on SQLite and on MySQL). The upload buttons follow in R0-10. |
+| `.github/workflows/` | The automatic test run (on SQLite and on MySQL), and the buttons for uploading, going back, restoring a backup and creating the first admin. |
 | `docs/checks/` | The check sheet for each release, for a person who did not build it. |

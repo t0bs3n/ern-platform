@@ -36,6 +36,21 @@ class RestoreBackup extends Command
             return self::FAILURE;
         }
 
+        // The whole file is read once before anything changes: a cut-off backup would otherwise
+        // load part of the database and open the site on it.
+        $in = gzopen($disk->path($file), 'rb');
+        try {
+            app(SqlDumper::class)->verify($in);
+        } catch (\Throwable) {
+            $this->error('The backup '.$file.' is incomplete or damaged. Nothing was changed.');
+
+            return self::FAILURE;
+        } finally {
+            if ($in !== false) {
+                gzclose($in);
+            }
+        }
+
         if (! $this->confirmToProceed('This replaces the whole database of the LIVE site with '.$file.'.')) {
             $this->error('Not confirmed. Nothing was changed.');
 
@@ -67,6 +82,8 @@ class RestoreBackup extends Command
             Artisan::call('migrate', ['--force' => true]);
             Artisan::call('ern:delete-declined-applications');
             Artisan::call('ern:clear-expired-email-changes');
+            Artisan::call('ern:delete-closed-reports');
+            Artisan::call('auth:clear-resets');
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');

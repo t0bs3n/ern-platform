@@ -16,6 +16,7 @@ use App\Models\MemberAdminLog;
 use App\Models\MembershipApplication;
 use App\Models\MembershipDecision;
 use App\Models\User;
+use App\Support\Input;
 use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ class MembersAdminController extends Controller
 {
     public function index(Request $request): View
     {
-        $q = Str::limit(trim((string) $request->query('q')), 100, '');
+        $q = Str::limit(trim(Input::text($request->query('q'))), 100, '');
         $members = User::whereNotNull('approved_at')->with('roles');
         foreach (preg_split('/\s+/', $q, -1, PREG_SPLIT_NO_EMPTY) as $word) {
             $like = Like::contains($word);

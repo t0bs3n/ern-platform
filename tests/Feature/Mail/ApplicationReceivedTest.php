@@ -11,30 +11,33 @@ class ApplicationReceivedTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_it_has_an_html_and_a_plain_text_version_with_a_copy_of_the_details(): void
+    public function test_it_has_an_html_and_a_plain_text_version_with_a_fixed_text(): void
     {
-        $application = MembershipApplication::factory()->create([
-            'first_name' => 'Ada', 'last_name' => 'Example', 'institution' => 'Example University (example)',
-            'country' => 'Norway', 'city' => 'Kristiansand', 'career_stage' => 'PhD student', 'discord_name' => 'ada.example',
-        ]);
-        $mail = new ApplicationReceived($application);
+        $mail = new ApplicationReceived(MembershipApplication::factory()->create(['first_name' => 'Ada']));
 
         $mail->assertHasSubject('Your application to the Esports Research Network');
         $this->assertSame('mail.application-received', $mail->content()->view);
         $this->assertSame('mail.application-received-text', $mail->content()->text);
 
-        foreach (['Hello Ada', 'Example University (example)', 'Kristiansand', 'PhD student', 'ada.example', 'The board confirms every application.', 'If you did not apply'] as $text) {
+        foreach (['Hello,', 'was sent with this e-mail address', 'The board confirms every application.', 'If you did not apply'] as $text) {
             $mail->assertSeeInHtml($text);
             $mail->assertSeeInText($text);
         }
     }
 
-    public function test_html_in_the_details_is_escaped(): void
+    public function test_nothing_typed_into_the_form_is_repeated(): void
     {
-        $mail = new ApplicationReceived(MembershipApplication::factory()->create(['first_name' => '<script>alert(1)</script>']));
+        // Otherwise a stranger could send an ERN e-mail with their own words to anyone's address.
+        $typed = [
+            'first_name' => 'Visit', 'last_name' => 'cheap-pills.example', 'institution' => 'Buy now (example)',
+            'country' => 'Spamland', 'city' => 'Clickhere', 'interests' => 'Free money at spam.example', 'discord_name' => 'spammer#1',
+        ];
+        $mail = new ApplicationReceived(MembershipApplication::factory()->create($typed));
 
-        $mail->assertDontSeeInHtml('<script>alert(1)</script>', false);
-        $mail->assertSeeInHtml('&lt;script&gt;', false);
+        foreach ($typed as $value) {
+            $mail->assertDontSeeInHtml($value);
+            $mail->assertDontSeeInText($value);
+        }
     }
 
     public function test_it_holds_no_link_with_a_token_and_promises_no_approval_time(): void

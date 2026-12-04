@@ -71,6 +71,8 @@ jobs:
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
       DB_CONNECTION: mysql
+      # Read by a test: if this run ever used SQLite by mistake, that test fails.
+      ERN_EXPECT_DB: mysql
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_DATABASE: ern_test

@@ -1,5 +1,3 @@
-### Conference Overview
-
 The Esports Research Network Conference 2026 (ERNC26) took place from **15 to 17 September 2026** at the **University of Tsukuba**, in the University's 30th Anniversary Hall (Daigaku Kaikan). After the fully online edition of 2025, ERNC26 brought the network back into one room, and it did so in a country that shaped the history of games like few others. Japan is a gaming powerhouse with an unparalleled heritage in console and arcade gaming; its esports ecosystem, however, has only recently started to grow, helped by the relaxation of prize money regulations in 2018 and the rise of professional leagues. Consequently, Tsukuba was a fitting place to ask what gaming heritage means for the future of esports.
 
 The conference was hosted by the University of Tsukuba, funded by the KDDI Foundation and the Tsukuba Tourism and Convention Association, and co-organized by GAKU.

@@ -54,7 +54,8 @@ Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'sho
 
 // Events and deadlines (R1-08).
 Route::get('events', [EventController::class, 'index'])->name('events.index');
-Route::get('events.ics', [EventController::class, 'feed'])->name('events.feed');
+Route::get('events.ics', [EventController::class, 'feed'])->name('events.feed')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
 // Podcast and ERN Live (R1-07).
 Route::get('podcast', [MediaController::class, 'podcast'])->name('podcast');
@@ -72,7 +73,8 @@ Route::post('join', [JoinController::class, 'store'])->middleware('throttle:join
 // News (R1-03).
 Route::get('news', [PublicNewsController::class, 'index'])->name('news.index');
 Route::get('news/{slug}', [PublicNewsController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('news.show');
-Route::get('feed/news.xml', [PublicNewsController::class, 'feed'])->name('feed.news');
+Route::get('feed/news.xml', [PublicNewsController::class, 'feed'])->name('feed.news')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
 // News images live in private storage (docs/DECISIONS.md); the controller checks who may see them.
 Route::get('news/{news:slug}/image', NewsImageController::class)->name('news.image');
@@ -82,7 +84,7 @@ Route::get('news/{news:slug}/image', NewsImageController::class)->name('news.ima
 Route::prefix('members')->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('sign-in', [AuthenticatedSessionController::class, 'create'])->name('login');
-        Route::post('sign-in', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+        Route::post('sign-in', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:sign-in')->name('login.store');
         Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
         Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])->middleware('throttle:password-reset')->name('password.email');
         Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
@@ -107,7 +109,7 @@ Route::prefix('members')->group(function () {
         Route::put('/', [ProfileController::class, 'update'])->name('.update');
         Route::post('email', [ProfileController::class, 'requestEmailChange'])->middleware('throttle:5,60,email-change')->name('.email');
         Route::get('email/confirm/{user}/{hash}', [ProfileController::class, 'confirmEmailChange'])->whereNumber('user')->name('.email.confirm');
-        Route::post('end-membership', [ProfileController::class, 'requestEnd'])->name('.end');
+        Route::post('end-membership', [ProfileController::class, 'requestEnd'])->middleware('throttle:3,1440,end-membership')->name('.end');
         Route::get('data', [ProfileController::class, 'download'])->middleware('throttle:10,1,data-download')->name('.data');
     });
 

@@ -60,6 +60,21 @@ class WorkflowFilesTest extends TestCase
         $this->assertArrayHasKey('workflow_call', $this->workflow('check')['on']);
     }
 
+    public function test_every_workflow_that_reaches_a_server_runs_from_main_only(): void
+    {
+        foreach (self::MANUAL as $name) {
+            $jobs = $this->workflow($name)['jobs'];
+            $guard = implode("\n", array_column($jobs['guard']['steps'] ?? [], 'run'));
+            $this->assertStringContainsString('[ "$REF" = "refs/heads/main" ]', $guard, $name);
+            foreach ($jobs as $id => $job) {
+                if (isset($job['environment'])) {
+                    $needs = (array) ($job['needs'] ?? []);
+                    $this->assertTrue(in_array('guard', $needs, true) || in_array('check', $needs, true), $name.': '.$id.' must wait for the guard');
+                }
+            }
+        }
+    }
+
     public function test_the_live_upload_needs_the_word_live_and_the_protected_environment(): void
     {
         $live = $this->workflow('deploy-live');

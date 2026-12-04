@@ -47,8 +47,9 @@ class ProfileController extends Controller
             'show_discord_in_directory' => $request->boolean('show_discord_in_directory'),
         ]);
 
-        // A new name gets a new address, so that a former name never stays in it.
-        if ($oldName !== [$member->first_name, $member->last_name]) {
+        // A new name gets a new address, so that a former name never stays in it. A change of
+        // capitals or accents only ("maja" to "Maja") keeps the address, which would be the same.
+        if (Str::slug(implode(' ', $oldName)) !== Str::slug($member->first_name.' '.$member->last_name)) {
             $member->slug = User::uniqueSlug($member->first_name, $member->last_name);
         }
 
@@ -148,7 +149,7 @@ class ProfileController extends Controller
     /** Sends a request to end the membership to the people who manage members. Deletes nothing. */
     public function requestEnd(Request $request): RedirectResponse
     {
-        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Please tick the box to confirm.']);
+        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Please check the box to confirm.']);
 
         $member = $request->user();
 

@@ -4,7 +4,7 @@ The tables of the platform and how they connect, written release by release. Rel
 
 ## Release 2: Database
 
-Planned on 30 November 2026 by `/plan-release 2`. Seven new tables, one search interface, no change to existing tables. All migrations run on SQLite and MySQL. Times in UTC.
+Planned on 30 November 2026 by `/plan-release 2`. Eight new tables, one search interface, no change to existing tables. All migrations run on SQLite and MySQL. Times in UTC.
 
 ### Overview
 
@@ -55,12 +55,12 @@ Indexes: `slug` unique, `doi` unique, `legacy_id` unique, `(status, added_at)`, 
 | slug | string(80), unique | `/database/lists/{slug}` |
 | name | string(150) | |
 | note | string(500) | The line under the name. |
-| order | string(12) | `oldest_first` or `newest_first` (the starter list is oldest first). |
+| order | string(12), default `newest_first` | `oldest_first` or `newest_first` (the starter list is oldest first). |
 | status | string(12), default `draft` | `draft` or `published`. Drafts are seen only in the admin area. |
-| position | unsigned int | Order on `/database/lists`. |
+| position | unsigned int, default 0 | Order on `/database/lists`. |
 | timestamps | | |
 
-`reading_list_publication`: `reading_list_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `added_at`; primary key `(reading_list_id, publication_id)`. Hidden or merged entries are left out when a list is shown; a merge moves the rows to the kept entry.
+`reading_list_publication`: `reading_list_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `added_at` (nullable); primary key `(reading_list_id, publication_id)`. Hidden or merged entries are left out when a list is shown; a merge moves the rows to the kept entry.
 
 ### saved_publications (personal data)
 
@@ -72,7 +72,7 @@ Indexes: `slug` unique, `doi` unique, `legacy_id` unique, `(status, added_at)`, 
 
 Primary key `(user_id, publication_id)`. At most 500 per member. Seen only by the member. In "Download my data". Deleted when the member removes it, and with the user row (cascade). A merge moves rows to the kept entry without duplicates.
 
-### saved_searches (personal data)
+### saved_searches (personal data) (task R2-12, not built yet)
 
 | Field | Type | Notes |
 |---|---|---|
@@ -102,7 +102,7 @@ Guests: saved publications and searches of a visitor without an account live in 
 
 Index `(status, created_at)`. Deleted by a daily job 30 days after `closed_at`.
 
-### publication_candidates
+### publication_candidates (task R2-16, not built yet)
 
 The queue of articles found automatically. Nothing here is public.
 
@@ -150,5 +150,5 @@ Who did what in the Database tab. Ids and an action word only, like `member_admi
 - `App\Search\PublicationSearch` (interface), `App\Search\FulltextPublicationSearch` (MySQL, MATCH ... AGAINST in boolean mode), `App\Search\LikePublicationSearch` (SQLite, uses `App\Support\Like`). Bound by database driver in `AppServiceProvider`. Release 4 adds ERNC abstracts behind the same interface.
 - `App\Search\PublicationQuery`: one validated value object for the search page, the saved searches and the feeds. URL parameters: `q`, `type`, `topic`, `years`, `oa`, `author`, `lang`, `sort`, `new`, `more`.
 - `App\Database\Citation`: APA line and BibTeX entry, as `apa()` and `bibtex()` in `js/30-db.js`.
-- `App\Database\Sources\{Crossref,OpenAlex,PubMed}`: the framework's HTTP client with timeouts and polite headers. `App\Database\Classifier`: Haiku through the framework's HTTP client, no extra package.
+- `App\Database\Sources\{Crossref,OpenAlex,PubMed}`: the framework's HTTP client with timeouts and polite headers. `App\Database\Classifier` (task R2-18, not built yet): Haiku through the framework's HTTP client, no extra package.
 - Gates: `manage-database` (Database Lead, Admin) for everything under `/admin/database`; `use-member-area` for everything under `/saved/*` that writes. Saved rows are always looked up through `$request->user()`, so another member's id answers 404.

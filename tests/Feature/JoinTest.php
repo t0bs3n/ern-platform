@@ -97,7 +97,7 @@ class JoinTest extends TestCase
 
         $html = $this->get('/join')->assertOk()
             ->assertSee('Thank you, Ada. Your application is received')
-            ->assertSee('We sent a copy to your e-mail address.')
+            ->assertSee('We sent a confirmation to your e-mail address.')
             ->assertSee('Waiting for the board')
             ->assertSee('No e-mail from us?')
             ->assertSee('Other ways to get involved')

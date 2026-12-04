@@ -32,7 +32,7 @@ class EventRequest extends FormRequest
             'place' => ['nullable', 'string', 'max:200'],
             // A whole web address (https://…) or an address on this site (/…), without spaces,
             // line breaks or backslashes, which could break the calendar feed or lead off the site.
-            'link' => ['nullable', 'string', 'max:500', 'regex:/^(https:\/\/[^\s\x00-\x1F\x7F\\\\]+|\/(?![\/\\\\])[^\s\x00-\x1F\x7F\\\\]*)$/D'],
+            'link' => ['nullable', 'string', 'max:255', 'regex:/^(https:\/\/[^\s\x00-\x1F\x7F\\\\]+|\/(?![\/\\\\])[^\s\x00-\x1F\x7F\\\\]*)$/D'],
         ];
     }
 
@@ -50,6 +50,12 @@ class EventRequest extends FormRequest
             'end_time.date_format' => 'Enter the time as hours and minutes, for example 16:00.',
             'timezone.in' => 'Choose a time zone from the list.',
             'link.regex' => 'Enter a web address starting with https:// or an address on this site starting with /.',
+            // Plain fallbacks, so that no message names an internal field (review of December 2026).
+            '*.required' => 'This field is needed.',
+            '*.max' => 'This is too long.',
+            '*.date' => 'Enter a valid date.',
+            '*.integer' => 'Enter a whole number.',
+            '*.in' => 'Please choose one.',
         ];
     }
 

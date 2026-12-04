@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Mail\MemberMessage;
 use App\Models\User;
+use App\Support\Input;
 use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -26,9 +27,9 @@ class DirectoryController extends Controller
     public function index(Request $request): View
     {
         $filters = [
-            'q' => Str::limit(trim((string) $request->query('q')), 100, ''),
-            'topic' => Str::limit(trim((string) $request->query('topic')), 100, ''),
-            'country' => Str::limit(trim((string) $request->query('country')), 100, ''),
+            'q' => Str::limit(trim(Input::text($request->query('q'))), 100, ''),
+            'topic' => Str::limit(trim(Input::text($request->query('topic'))), 100, ''),
+            'country' => Str::limit(trim(Input::text($request->query('country'))), 100, ''),
             'stage' => in_array($request->query('stage'), User::CAREER_STAGES, true) ? $request->query('stage') : '',
             'open' => $request->query('open') === 'collaboration' ? 'collaboration' : '',
         ];
@@ -44,7 +45,15 @@ class DirectoryController extends Controller
             });
         }
         if ($filters['topic'] !== '') {
-            $query->whereRaw("interests LIKE ? ESCAPE '!'", [Like::contains($filters['topic'])]);
+            // Whole tags only: the topic "AI" must not find "Brain training". The tags are read the
+            // same way as for the topic list (split at commas, spaces trimmed), so every topic that
+            // is offered also finds its members. The LIKE only narrows down whom to read.
+            $topic = mb_strtolower($filters['topic']);
+            $ids = User::inDirectory()->whereRaw("interests LIKE ? ESCAPE '!'", [Like::contains($filters['topic'])])
+                ->get(['id', 'interests'])
+                ->filter(fn (User $u) => in_array($topic, array_map('mb_strtolower', $u->interestTags()), true))
+                ->pluck('id');
+            $query->whereIn('id', $ids);
         }
         if ($filters['country'] !== '') {
             $query->where('country', $filters['country']);

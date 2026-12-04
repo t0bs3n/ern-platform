@@ -19,12 +19,13 @@ Send the filled-in sheet to Tobi. He passes it to Claude, and each finding becom
   - After five applications within an hour, the join page shows "Too many tries". If that happens, wait an hour.
   - The mockup shows more than this release builds. Only content that someone has entered appears on staging. Lists without entries are simply not shown.
 - **Not part of this release.** These answer "Page not found" for now:
-  - "Database", "Teaching" and the Saved library in the menu
-  - "Database", "Teaching library" and "Report a Concern" in the footer
-  - "Report a concern" on the Code of Conduct page
-  - on the start page, the six links near the top: "Search the database", "Reading lists", "Teaching units for one class", "The autumn lecture series", "Run it as a course" and "Propose a lecture"
+  - "Teaching" in the menu
+  - "Teaching library" and "Report a Concern" in the footer
+  - "Report a concern" on the Code of Conduct page, and the link "this anonymous form" in its text
+  - on the start page: "Teaching units for one class", "The autumn lecture series", "Run it as a course" and "Propose a lecture"
 
-  In the admin area, the tabs "Database" and "Teaching" say "This part of the admin area is being built." Do not report any of these as broken.
+  In the admin area, the tab "Teaching" says "This part of the admin area is being built." Do not report any of these as broken.
+- **The Database pages work but are empty on staging** until the import of release 2 (R2-25): the example publications are not loaded on the server. That is not a fault.
 
 ## As a visitor (not signed in)
 
@@ -61,7 +62,7 @@ Send the filled-in sheet to Tobi. He passes it to Claude, and each finding becom
 
 | # | What to do | What should happen | Compare with |
 |---|---|---|---|
-| 17 | Send one more application through "Become a Member", now with address **B**. Then sign in with the test admin and open "Admin area". | Under "Needs attention" you see "2 membership applications wait for the board" (A and B) with "Confirm or decline". Members who want to leave, and drafts, appear only when there are some. The tiles show "Applications to confirm", "Members" and "Drafts". | `#admin` |
+| 17 | Send one more application through "Become a Member", now with address **B**. Then sign in with the test admin and open "Admin area". | Under "Needs attention" you see "2 membership applications wait for the board" (A and B) with "Confirm or decline". Members who want to leave, drafts, and other lines such as problem reports in the database appear only when there are some. The tiles show "Applications to confirm", "Members" and "Drafts". | `#admin` |
 | 18 | Open "Members". Under "Applications to confirm", press "Approve" for the application with address A, and "Decline" for the one with address B. | "Approved, welcome e-mail sent" appears, and the welcome e-mail with a link to choose a password arrives at A. "Declined." appears for the other, and a polite e-mail arrives at B. | `#admin` (Members) |
 | 19 | In the member list, press "Edit rights" next to member A. Tick "Editor" and press "Save the rights". Sign in as member A and look at the member area. Afterwards, as admin, remove the right again. Then press "Export the list" on the members page. | The message "Rights saved for …: Member, Editor." appears. Member A now sees "Admin area" in the member area, and there the Content tab. The export is a spreadsheet file of the members. | `#admin` (Members) |
 | 20 | As admin, open "Content". Press "New post", write a post, choose "Draft" and press "Save". Look at the news page as a visitor. Then edit the post, choose "Published", leave the date empty and press "Save". Do the same with "New notice". | The draft does not appear on the news page. Once published, it appears there at once, with today's date. A published notice appears in the member area under "Notices". | `#admin` (Content) |

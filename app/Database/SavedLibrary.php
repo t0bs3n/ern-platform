@@ -25,7 +25,10 @@ final class SavedLibrary
             if ((clone $rows)->where('publication_id', $publication->id)->exists()) {
                 return 'already';
             }
-            if ((clone $rows)->count() >= self::LIMIT) {
+            // Only entries the member can see count: hidden or merged ones cannot be removed from the page.
+            $visible = (clone $rows)->join('publications', 'publications.id', '=', 'saved_publications.publication_id')
+                ->where('publications.status', Publication::PUBLISHED)->count();
+            if ($visible >= self::LIMIT) {
                 return 'full';
             }
             DB::table('saved_publications')->insertOrIgnore(['user_id' => $user->id, 'publication_id' => $publication->id, 'created_at' => now()]);

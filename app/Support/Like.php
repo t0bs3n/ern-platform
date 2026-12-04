@@ -11,6 +11,12 @@ final class Like
 {
     public static function contains(string $value): string
     {
-        return '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value).'%';
+        return '%'.self::escape($value).'%';
+    }
+
+    /** The value with LIKE's special characters made harmless, to build other patterns. */
+    public static function escape(string $value): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
     }
 }

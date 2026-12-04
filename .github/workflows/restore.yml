@@ -39,7 +39,10 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
           CONFIRM: ${{ inputs.confirm }}
+          REF: ${{ github.ref }}
         run: |
+          # GitHub runs the copy of this file on the chosen branch, so only main may reach the server.
+          [ "$REF" = "refs/heads/main" ] || { echo "Choose the branch main when you press Run workflow."; exit 1; }
           if [ "$TARGET" = "live" ] && [ "$CONFIRM" != "live" ]; then
             echo "To restore on the live site, type the word live."; exit 1
           fi

@@ -59,7 +59,7 @@
                         <div style="display:flex;flex-wrap:wrap;gap:.5rem">
                             <a href="{{ route('conferences.show', $conference) }}" class="badge-circle">Summary<span class="x-vh"> of {{ $conference->name }}</span></a>
                             @if ($conference->book_pdf_url)
-                                <a href="{{ $conference->book_pdf_url }}" target="_blank" rel="noopener noreferrer" class="badge-circle">Abstracts (PDF)<span class="x-vh"> of {{ $conference->name }}, opens in a new tab</span></a>
+                                <a href="{{ $conference->book_pdf_url }}" target="_blank" rel="noopener noreferrer" class="badge-circle">Abstracts (PDF)<span class="x-vh"> of {{ $conference->name }} (opens in a new tab)</span></a>
                             @endif
                             @if ($conference->videos_url)
                                 <a href="{{ $conference->videos_url }}" target="_blank" rel="noopener noreferrer" class="badge-circle">Videos<span class="x-vh"> of {{ $conference->name }} (opens in a new tab)</span></a>

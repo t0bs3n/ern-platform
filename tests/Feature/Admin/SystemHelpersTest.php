@@ -77,9 +77,12 @@ class SystemHelpersTest extends TestCase
         $this->get('/system/run-schedule/'.self::TOKEN)->assertNoContent();
     }
 
-    public function test_the_scheduler_address_really_runs_the_scheduler_and_leaves_no_session_or_cookie(): void
+    public function test_the_scheduler_address_leaves_no_session_or_cookie(): void
     {
         config(['ern.schedule_token' => self::TOKEN]);
+        // Not the real scheduler: its jobs would run as their own processes against the real
+        // test database outside this test (on the MySQL run in GitHub, even a backup at 03:00).
+        Artisan::shouldReceive('call')->once()->with('schedule:run')->andReturn(0);
 
         $response = $this->get('/system/run-schedule/'.self::TOKEN)->assertNoContent();
 

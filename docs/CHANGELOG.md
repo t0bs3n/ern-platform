@@ -48,3 +48,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-11-30 R2-15: The platform can ask Crossref, OpenAlex and PubMed for new articles, politely and safely; nothing uses it yet (R2-16 and R2-19 will).
 - 2026-11-30 R2-19: The Database Lead adds a publication by its DOI (details filled in from Crossref) or by hand.
 - 2026-12-04 Checks: a browser pass of every page and a review of the whole code. A new password now signs out other sessions, each limit has its own counter, two dead links and a cramped search field are fixed.
+- 2026-12-04 In-depth review: join confirmation as a fixed text; uploads, going back and restores only from main; backups checked for completeness; sign-in limits, a security policy and many smaller fixes to logic, wording, tests and documents (docs/briefs/REVIEW-2026-12-04.md).

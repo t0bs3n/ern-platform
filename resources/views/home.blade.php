@@ -12,6 +12,12 @@
                         <a href="{{ route('conferences.index') }}" class="btn btn-outline btn-lg">{{ $event->name }} Details</a>
                     @endif
                 </div>
+                <form class="x-search x-hero-search" method="GET" action="{{ route('database.index') }}" role="search">
+                    <x-icon name="search" />
+                    <label class="x-vh" for="home-q">Search the database</label>
+                    <input id="home-q" name="q" type="search" placeholder="Search research" maxlength="200" autocomplete="off">
+                    <button class="btn btn-primary x-btn-sm" type="submit">Search</button>
+                </form>
             </div>
         </div>
     </section>

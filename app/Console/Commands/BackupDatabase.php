@@ -33,7 +33,18 @@ class BackupDatabase extends Command
             try {
                 app(SqlDumper::class)->dump($out);
             } finally {
-                gzclose($out);
+                // gzclose writes the last block: if the disk is full, this is where it fails.
+                $closed = gzclose($out);
+            }
+            if (! $closed) {
+                throw new \RuntimeException('The backup file could not be finished.');
+            }
+            // Read it back once: only a complete file becomes a backup.
+            $in = gzopen($path.'.part', 'rb');
+            try {
+                app(SqlDumper::class)->verify($in);
+            } finally {
+                gzclose($in);
             }
             rename($path.'.part', $path);
         } catch (\Throwable $e) {
@@ -63,6 +74,12 @@ class BackupDatabase extends Command
                 && Carbon::createFromFormat('Y-m-d-His', $m[1], 'UTC')->lessThan($limit)) {
                 $disk->delete($file);
                 $deleted++;
+            }
+            // A half-written file left by a backup that was killed (time or memory limit) holds
+            // personal data too. After a day it is certainly no longer being written.
+            if (preg_match('/^db-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz\.part$/', $file, $m)
+                && Carbon::createFromFormat('Y-m-d-His', $m[1], 'UTC')->lessThan(now()->utc()->subDay())) {
+                $disk->delete($file);
             }
         }
 

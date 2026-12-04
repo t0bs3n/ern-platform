@@ -7,7 +7,9 @@ use App\Http\Responses\LogoutResponse;
 use App\Http\Responses\PasswordResetResponse;
 use App\Http\Responses\ResetLinkRequestedResponse;
 use App\Models\User;
+use App\Support\Input;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -39,7 +41,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::requestPasswordResetLinkView(fn () => view('auth.forgot-password'));
         Fortify::resetPasswordView(fn (Request $request) => view('auth.reset-password', [
             'token' => $request->route('token'),
-            'email' => (string) $request->query('email', ''),
+            'email' => Input::text($request->query('email', '')),
         ]));
 
         // Only approved members with a password sign in. Everyone else gets the same
@@ -50,13 +52,23 @@ class FortifyServiceProvider extends ServiceProvider
             $request->request->remove('remember');
             $request->query->remove('remember');
 
-            $user = User::where('email', Str::lower((string) $request->input('email')))->first();
+            $user = User::where('email', Str::lower(Input::text($request->input('email'))))->first();
 
             if ($user === null || $user->password === null || ! $user->isApproved()) {
+                // Check the password against a stand-in, so that the answer takes as long as for a
+                // member: otherwise the time would tell which addresses belong to members.
+                Hash::check(Input::text($request->input('password')), self::standInHash());
+
                 return null;
             }
 
             return Hash::check((string) $request->input('password'), $user->password) ? $user : null;
         });
+    }
+
+    /** A hash of a random password, made once and kept, with the same cost as real ones. */
+    private static function standInHash(): string
+    {
+        return Cache::rememberForever('sign-in-stand-in-hash|'.config('hashing.bcrypt.rounds'), fn () => Hash::make(Str::random(40)));
     }
 }
