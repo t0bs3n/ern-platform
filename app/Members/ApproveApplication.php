@@ -45,7 +45,9 @@ final class ApproveApplication
                 $member->forceFill(['password' => null, 'approved_at' => now()])->save();
             } catch (UniqueConstraintViolationException $e) {
                 // Two approvals at the same moment: of one address, or of two people with one name.
-                throw new DecisionException(str_contains($e->getMessage(), 'email')
+                // Only the database's own message names the index; the full message lists every column.
+                $reason = (string) ($e->errorInfo[2] ?? '');
+                throw new DecisionException(str_contains($reason, 'users_email_unique') || str_contains($reason, 'users.email')
                     ? 'This e-mail address already belongs to a member. The application stays open.'
                     : 'Someone approved another application at the same moment. Please try again.');
             }

@@ -377,6 +377,22 @@ class ServerScriptTest extends TestCase
         $this->assertStringContainsString('Database updates that the new version had already made stay', $out);
     }
 
+    public function test_going_back_always_brings_the_site_up_again(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        foreach (['20270101-100000-aaaaaaa', '20270102-100000-bbbbbbb'] as $release) {
+            $this->release($release);
+            $this->server('activate '.$release);
+        }
+        File::makeDirectory($this->root.'/shared/storage/framework', 0755, true, true);
+        File::put($this->root.'/shared/storage/framework/down', '{}');
+
+        [$code] = $this->server('rollback', ['STUB_FAIL' => 'view:cache,up']);
+
+        $this->assertNotSame(0, $code);
+        $this->assertFileDoesNotExist($this->root.'/shared/storage/framework/down', 'Never left on "back in a minute".');
+    }
+
     public function test_an_unknown_release_is_refused(): void
     {
         [$code, $out] = $this->server('activate 20991231-000000-zzzzzzz');

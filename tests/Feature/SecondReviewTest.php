@@ -8,6 +8,7 @@ use App\Database\Sources\PubMed;
 use App\Enums\Role;
 use App\Mail\MembershipEndRequested;
 use App\Models\Event;
+use App\Models\MembershipApplication;
 use App\Models\Publication;
 use App\Models\ReadingList;
 use App\Models\User;
@@ -16,6 +17,7 @@ use App\Search\PublicationQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
@@ -189,5 +191,27 @@ class SecondReviewTest extends TestCase
             ->post('/saved/publications/kept-2024', ['at' => 'page'])->getContent();
 
         $this->assertMatchesRegularExpression('#</form>\s*<p class="x-small" role="status"[^>]*>Saved to your library\.</p>#', $html);
+
+        // On the Saved page the entry is gone after "Remove", so the answer stands above the list, once.
+        $html = (string) $this->actingAs($member)->from('/saved')->followingRedirects()
+            ->delete('/saved/publications/kept-2024', ['at' => 'saved'])->getContent();
+        $this->assertSame(1, substr_count($html, 'Removed from your library.'));
+    }
+
+    public function test_approving_two_people_with_one_name_at_once_gives_a_neutral_message(): void
+    {
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+        $application = MembershipApplication::factory()->create(['first_name' => 'Ada', 'last_name' => 'Example', 'email' => 'ada.two@example.test']);
+        // Someone else takes the address "ada-example" at the very moment the new member is saved.
+        User::creating(function (User $user) {
+            if ($user->slug === 'ada-example' && ! User::where('slug', 'ada-example')->exists()) {
+                DB::table('users')->insert(['first_name' => 'Ada', 'last_name' => 'Example', 'slug' => 'ada-example',
+                    'email' => 'ada.one@example.test', 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+
+        $this->actingAs($admin)->post('/admin/members/applications/'.$application->id.'/approve')
+            ->assertSessionHas('status', 'Someone approved another application at the same moment. Please try again.');
+        $this->assertSame(MembershipApplication::OPEN, $application->refresh()->status);
     }
 }
