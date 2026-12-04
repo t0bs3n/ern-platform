@@ -98,6 +98,7 @@ Nothing is blocked by these. Answer in Claude Code in plain words; Claude record
 - `docs/briefs/R2-15.md`: the sentence in the privacy policy about the three article sources (see R2-22).
 - From the review of 4 December 2026: a member's request to end the membership stays on the admin overview until someone handles it, and nobody can mark it as handled yet. Should Claude add "Mark as handled" (a small new task)?
 - From the review of 4 December 2026: the Teaching tab in the admin area says "This part of the admin area is being built." Hide it until release 3?
+- From the review of 4 December 2026: small corrections to Claude's own instructions (`CLAUDE.md` and `.claude/commands`), listed in `docs/briefs/REVIEW-2026-12-04.md`. Say "apply the command changes" if you agree.
 
 Already decided: the confirmation e-mail after "Become a Member" is a fixed text and repeats nothing that was typed in (4 December 2026).
 
