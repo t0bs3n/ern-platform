@@ -104,3 +104,9 @@ These came from Tobi and the board's reviewers. They are not open for reinterpre
 - The concern form goes to the Ombudsperson only.
 - Candidates of board elections are never shown on the platform.
 - The mockup's "Guide" page, the mock bar at the top and all "nothing is sent" notices belong to the mockup only.
+
+## 4. Decided during the build
+
+- **Join confirmation (Tobi, 4 December 2026).** The e-mail after "Become a Member" is a fixed text and repeats nothing typed into the form, so the form cannot send an ERN e-mail with someone else's words to a stranger. The thank-you page says "We sent a confirmation to your e-mail address." (the mockup says "a copy").
+- **Sign-in limits (review of 4 December 2026).** Besides the framework's lock (5 wrong tries per member address and internet address), one internet address may try 20 times in 10 minutes, and one member address may be tried 300 times an hour from anywhere. The second limit is high on purpose: a low one would let a stranger lock a member out of sign-in. It only slows down guessing spread over many machines.
+- **News page for members (review of 4 December 2026).** The mockup's box "More in your member area" (new articles and press) is left out until those features exist (R2-16 and the press release). Put it back with them.

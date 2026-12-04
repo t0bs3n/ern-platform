@@ -114,6 +114,8 @@ on_failed_activation() {
         printf 'STOPPED: The new version is live, but the last step failed. Look at the site and tell Claude.\n' >&2
         return
     fi
+    # The compiled templates are shared: the previous release must compile its own again.
+    rm -f "$ROOT"/shared/storage/framework/views/*.php
     if [ -d "$ROOT/releases/$RELEASE" ]; then rm -rf "${ROOT:?}/releases/$RELEASE"; fi
     printf 'STOPPED: the upload failed. The site is back on the previous version. Database updates that the new version had already made stay.\n' >&2
 }
@@ -130,11 +132,11 @@ activate() {
         artisan ern:check-launch || stop "The launch check failed. The site was not changed."
     fi
 
-    # The caches belong to the new release only, so they are built before the site goes down:
-    # if one fails, nothing on the site or in the database has changed yet.
+    # Config and routes are cached inside the new release only, so they are built before the site
+    # goes down: if one fails, nothing on the site or in the database has changed yet. The compiled
+    # templates live in shared storage, which the live release uses too: they come after "down".
     artisan config:cache > /dev/null
     artisan route:cache > /dev/null
-    artisan view:cache > /dev/null
 
     trap on_failed_activation EXIT
     trap 'exit 1' HUP INT TERM
@@ -146,6 +148,7 @@ activate() {
         touch "$ROOT/shared/.content-seeded"
         say "Loaded the site content (first upload only)."
     fi
+    artisan view:cache > /dev/null
     switch_current "$RELEASE"
     touch "$ROOT/releases/$RELEASE/.activated"
     artisan up > /dev/null

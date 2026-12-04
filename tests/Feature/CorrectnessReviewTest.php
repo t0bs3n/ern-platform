@@ -45,9 +45,15 @@ class CorrectnessReviewTest extends TestCase
         User::factory()->create(['last_name' => 'Alphaquist', 'listed_in_directory' => true, 'interests' => 'AI, Esports psychology']);
         User::factory()->create(['last_name' => 'Bravoquist', 'listed_in_directory' => true, 'interests' => 'Brain training,Coaching']);
         User::factory()->create(['last_name' => 'Charliequist', 'listed_in_directory' => true, 'interests' => 'Coaching,AI']);
+        User::factory()->create(['last_name' => 'Deltaquist', 'listed_in_directory' => true, 'interests' => "Coaching ,  ai\n, Games"]);
 
         $this->actingAs($viewer)->get('/members/directory?topic=AI')->assertOk()
-            ->assertSee('Alphaquist')->assertSee('Charliequist')->assertDontSee('Bravoquist');
+            ->assertSee('Alphaquist')->assertSee('Charliequist')->assertSee('Deltaquist')->assertDontSee('Bravoquist');
+
+        // LIKE's own special characters are plain text here.
+        foreach (['%', '_'] as $topic) {
+            $this->actingAs($viewer)->get('/members/directory?topic='.urlencode($topic))->assertOk()->assertDontSee('Alphaquist');
+        }
     }
 
     public function test_saving_a_news_post_on_the_same_day_keeps_its_time(): void

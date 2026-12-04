@@ -7,6 +7,8 @@ use App\Http\Middleware\SecurityHeaders;
 use App\Mail\ConfirmNewEmail;
 use App\Mail\MemberMessage;
 use App\Models\User;
+use Database\Seeders\ContentSeeder;
+use Database\Seeders\EventSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -45,13 +47,13 @@ class SecurityReviewTest extends TestCase
 
     public function test_many_internet_addresses_cannot_try_many_passwords_on_one_member_address(): void
     {
-        for ($i = 1; $i <= 50; $i++) {
-            $this->withServerVariables(['REMOTE_ADDR' => '10.0.'.intdiv($i, 4).'.'.$i])
+        for ($i = 1; $i <= 300; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.'.intdiv($i, 200).'.'.($i % 200).'.1'])
                 ->post('/members/sign-in', ['email' => 'member@example.test', 'password' => 'guess-'.$i])->assertRedirect();
         }
 
         $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])
-            ->post('/members/sign-in', ['email' => 'member@example.test', 'password' => 'guess-51'])->assertTooManyRequests();
+            ->post('/members/sign-in', ['email' => 'member@example.test', 'password' => 'guess-301'])->assertTooManyRequests();
     }
 
     public function test_an_unknown_address_costs_a_password_check_like_a_member(): void
@@ -102,6 +104,38 @@ class SecurityReviewTest extends TestCase
             $response = $this->get($address)->assertOk();
             $this->assertSame([], $response->headers->getCookies(), $address);
         }
+    }
+
+    public function test_a_member_without_a_password_also_costs_a_password_check(): void
+    {
+        $waiting = User::factory()->withoutPassword()->create(['email' => 'waiting@example.test']);
+        $key = 'sign-in-stand-in-hash|'.config('hashing.bcrypt.rounds');
+
+        $this->post('/members/sign-in', ['email' => $waiting->email, 'password' => 'some-password-1'])->assertRedirect();
+
+        $this->assertTrue(Cache::has($key));
+    }
+
+    public function test_no_page_has_a_script_the_security_policy_would_block(): void
+    {
+        $this->seed([ContentSeeder::class, EventSeeder::class]);
+        $member = User::factory()->withRoles(Role::Admin)->create();
+
+        $pages = ['/', '/news', '/about', '/get-involved', '/join', '/conferences', '/conferences/ernc27/call', '/events',
+            '/database', '/database/lists', '/podcast', '/live', '/code-of-conduct', '/members/sign-in'];
+        foreach ($pages as $address) {
+            $this->assertNoInlineScript((string) $this->get($address)->getContent(), $address);
+        }
+        foreach (['/members', '/members/profile', '/members/directory', '/saved', '/admin', '/admin/members', '/admin/content', '/admin/database/entries', '/admin/database/entries/new'] as $address) {
+            $this->assertNoInlineScript((string) $this->actingAs($member)->get($address)->getContent(), $address);
+        }
+    }
+
+    private function assertNoInlineScript(string $html, string $address): void
+    {
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\ssrc=)[^>]*>/i', $html, $address.': inline script');
+        $this->assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=\s*["\']/i', $html, $address.': on... attribute');
+        $this->assertDoesNotMatchRegularExpression('/href\s*=\s*["\']\s*javascript:/i', $html, $address.': javascript: link');
     }
 
     public function test_every_page_sends_a_content_security_policy(): void

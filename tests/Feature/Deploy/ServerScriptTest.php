@@ -91,7 +91,7 @@ class ServerScriptTest extends TestCase
 
         // The first two calls check the PHP version and the intl extension.
         $artisan = array_map(fn ($line) => explode(' ', $line)[2] ?? '', array_slice($this->calls(), 2));
-        $this->assertSame(['key:generate', 'config:cache', 'route:cache', 'view:cache', 'down', 'migrate', 'db:seed', 'up'], $artisan);
+        $this->assertSame(['key:generate', 'config:cache', 'route:cache', 'down', 'migrate', 'db:seed', 'view:cache', 'up'], $artisan);
     }
 
     public function test_a_later_upload_keeps_the_key_and_does_not_load_the_content_again(): void
@@ -334,6 +334,24 @@ class ServerScriptTest extends TestCase
         $calls = implode("\n", $this->calls());
         $this->assertStringNotContainsString('artisan down', $calls);
         $this->assertStringNotContainsString('artisan migrate', $calls);
+        $this->assertStringNotContainsString('view:cache', $calls, 'Compiled templates are shared with the live release.');
+    }
+
+    public function test_a_failed_upload_removes_the_compiled_templates_of_the_new_release(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+        $this->server('activate 20270101-100000-aaaaaaa');
+        $this->release('20270102-100000-bbbbbbb');
+        File::put($this->root.'/shared/storage/framework/views/compiled.php', 'new release template');
+
+        $this->server('activate 20270102-100000-bbbbbbb', ['STUB_FAIL' => 'up']);
+        $this->assertFileExists($this->root.'/shared/storage/framework/views/compiled.php', 'After the switch the new release is live and keeps them.');
+
+        $this->release('20270103-100000-ccccccc');
+        [$code] = $this->server('activate 20270103-100000-ccccccc', ['STUB_FAIL' => 'migrate']);
+        $this->assertNotSame(0, $code);
+        $this->assertFileDoesNotExist($this->root.'/shared/storage/framework/views/compiled.php');
     }
 
     public function test_the_maintenance_page_is_removed_even_when_the_new_release_cannot_start(): void

@@ -80,10 +80,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Sign-in, on top of Fortify's own lock (5 wrong tries per address and internet address):
         // one internet address cannot try a few passwords on many member addresses, and many
-        // internet addresses together cannot try many passwords on one member address.
+        // internet addresses together cannot try many passwords on one member address. The second
+        // limit is high on purpose: a low one would let a stranger lock a member out (DECISIONS.md).
         RateLimiter::for('sign-in', fn (Request $request) => [
             Limit::perMinutes(10, 20)->by('sign-in-ip|'.$request->ip()),
-            Limit::perHour(50)->by('sign-in-mail|'.sha1(Str::lower(trim(Input::text($request->input('email')))))),
+            Limit::perHour(300)->by('sign-in-mail|'.sha1(Str::lower(trim(Input::text($request->input('email')))))),
         ]);
 
         // "Forgot your password?": per internet address, and per address asked for, so that

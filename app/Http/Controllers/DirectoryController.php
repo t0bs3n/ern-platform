@@ -45,15 +45,15 @@ class DirectoryController extends Controller
             });
         }
         if ($filters['topic'] !== '') {
-            // Whole tags only: the topic "AI" must not find "Brain training". Interests are a list
-            // separated by commas, with or without a space after the comma.
-            $tag = Like::escape($filters['topic']);
-            $query->where(fn (Builder $q) => $q->where('interests', $filters['topic'])
-                ->orWhereRaw("interests LIKE ? ESCAPE '!'", [$tag.',%'])
-                ->orWhereRaw("interests LIKE ? ESCAPE '!'", ['%,'.$tag])
-                ->orWhereRaw("interests LIKE ? ESCAPE '!'", ['%, '.$tag])
-                ->orWhereRaw("interests LIKE ? ESCAPE '!'", ['%,'.$tag.',%'])
-                ->orWhereRaw("interests LIKE ? ESCAPE '!'", ['%, '.$tag.',%']));
+            // Whole tags only: the topic "AI" must not find "Brain training". The tags are read the
+            // same way as for the topic list (split at commas, spaces trimmed), so every topic that
+            // is offered also finds its members. The LIKE only narrows down whom to read.
+            $topic = mb_strtolower($filters['topic']);
+            $ids = User::inDirectory()->whereRaw("interests LIKE ? ESCAPE '!'", [Like::contains($filters['topic'])])
+                ->get(['id', 'interests'])
+                ->filter(fn (User $u) => in_array($topic, array_map('mb_strtolower', $u->interestTags()), true))
+                ->pluck('id');
+            $query->whereIn('id', $ids);
         }
         if ($filters['country'] !== '') {
             $query->where('country', $filters['country']);

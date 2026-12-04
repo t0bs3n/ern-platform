@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Yaml\Yaml;
 use Tests\TestCase;
 
 /** Gaps found by the test review of December 2026 (mutations that survived). */
@@ -142,13 +143,25 @@ class TestGapsReviewTest extends TestCase
 
     public function test_the_mysql_run_really_uses_mysql(): void
     {
-        // On GitHub the second run sets DB_CONNECTION=mysql. If it ever fell back to SQLite,
-        // the MySQL-only tests would silently skip instead of failing.
-        $wanted = env('DB_CONNECTION');
-        if (in_array($wanted, ['mysql', 'mariadb'], true)) {
-            $this->assertContains(DB::getDriverName(), ['mysql', 'mariadb']);
-        } else {
-            $this->assertSame('sqlite', DB::getDriverName());
+        // GitHub's MySQL run sets ERN_EXPECT_DB. If it ever fell back to SQLite, the MySQL-only
+        // tests would silently skip instead of failing; this test fails instead.
+        $expected = getenv('ERN_EXPECT_DB');
+        if ($expected === false || $expected === '') {
+            $this->assertNotSame('', DB::getDriverName());
+
+            return;
         }
+        $this->assertSame($expected, DB::getDriverName());
+
+        $workflow = Yaml::parseFile(base_path('.github/workflows/check.yml'));
+        $this->assertSame('mysql', $workflow['jobs']['mysql']['env']['DB_CONNECTION']);
+    }
+
+    public function test_the_mysql_job_sets_the_marker_and_phpunit_does_not_force_sqlite(): void
+    {
+        $workflow = Yaml::parseFile(base_path('.github/workflows/check.yml'));
+        $this->assertSame('mysql', $workflow['jobs']['mysql']['env']['ERN_EXPECT_DB']);
+        $this->assertSame('mysql', $workflow['jobs']['mysql']['env']['DB_CONNECTION']);
+        $this->assertDoesNotMatchRegularExpression('/name="DB_CONNECTION"[^>]*force="true"/', (string) file_get_contents(base_path('phpunit.xml')));
     }
 }
