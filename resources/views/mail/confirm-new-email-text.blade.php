@@ -1,4 +1,4 @@
-Hello {!! $member->first_name !!},
+Hello,
 
 you asked to use this address for the member area of the Esports Research Network. Open this link within 24 hours to confirm it:
 

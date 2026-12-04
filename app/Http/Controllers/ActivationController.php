@@ -6,6 +6,7 @@ use App\Actions\Fortify\PasswordValidationRules;
 use App\Mail\WelcomeMember;
 use App\Members\ActivateMember;
 use App\Models\User;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -74,8 +75,8 @@ class ActivationController extends Controller
     public function resend(Request $request, int $user): Response
     {
         $link = URL::route('members.activate', ['user' => $user]).'?'.http_build_query([
-            'expires' => (string) $request->input('expires'),
-            'signature' => (string) $request->input('signature'),
+            'expires' => Input::text($request->input('expires')),
+            'signature' => Input::text($request->input('signature')),
         ]);
 
         if (! URL::hasCorrectSignature(Request::create($link))) {
@@ -131,8 +132,8 @@ class ActivationController extends Controller
             'state' => $state,
             'resend' => $state === 'expired' ? [
                 'action' => route('members.activate.resend', ['user' => $user]),
-                'expires' => (string) $request->query('expires'),
-                'signature' => (string) $request->query('signature'),
+                'expires' => Input::text($request->query('expires')),
+                'signature' => Input::text($request->query('signature')),
             ] : null,
         ], $status);
     }

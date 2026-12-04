@@ -14,6 +14,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SecurityHeaders
 {
+    public const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        ."frame-src https://player.twitch.tv; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
@@ -21,6 +24,9 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        // Only the site's own scripts, styles and images; the Twitch player is the one outside frame.
+        // Inline style attributes are allowed (the templates use them); inline scripts are not.
+        $response->headers->set('Content-Security-Policy', self::CSP);
 
         // Only the live site may appear in search engines; staging and local copies say so.
         if (! app()->environment('production')) {

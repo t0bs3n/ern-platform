@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Search\FulltextPublicationSearch;
 use App\Search\LikePublicationSearch;
 use App\Search\PublicationSearch;
+use App\Support\Input;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -60,7 +61,7 @@ class AppServiceProvider extends ServiceProvider
         // three a day for one e-mail address. Every send counts, duplicates included.
         RateLimiter::for('join', fn (Request $request) => [
             Limit::perHour(5)->by('join-ip|'.$request->ip()),
-            Limit::perDay(3)->by('join-mail|'.sha1(Str::lower(trim((string) $request->input('email'))))),
+            Limit::perDay(3)->by('join-mail|'.sha1(Str::lower(trim(Input::text($request->input('email')))))),
         ]);
 
         // Messages between members (R1-13): per sender, and per sender and recipient.
@@ -77,11 +78,19 @@ class AppServiceProvider extends ServiceProvider
         // The key lives in the cache only and is never stored with a note.
         RateLimiter::for('publication-report', fn (Request $request) => Limit::perHour(5)->by('report-ip|'.hash_hmac('sha256', (string) $request->ip(), (string) config('app.key'))));
 
+        // Sign-in, on top of Fortify's own lock (5 wrong tries per address and internet address):
+        // one internet address cannot try a few passwords on many member addresses, and many
+        // internet addresses together cannot try many passwords on one member address.
+        RateLimiter::for('sign-in', fn (Request $request) => [
+            Limit::perMinutes(10, 20)->by('sign-in-ip|'.$request->ip()),
+            Limit::perHour(50)->by('sign-in-mail|'.sha1(Str::lower(trim(Input::text($request->input('email')))))),
+        ]);
+
         // "Forgot your password?": per internet address, and per address asked for, so that
         // nobody can fill a member's inbox. Per hour, so that nobody can block a member's reset for long.
         RateLimiter::for('password-reset', fn (Request $request) => [
             Limit::perHour(10)->by('reset-ip|'.$request->ip()),
-            Limit::perHour(3)->by('reset-mail|'.sha1(Str::lower(trim((string) $request->input('email'))))),
+            Limit::perHour(3)->by('reset-mail|'.sha1(Str::lower(trim(Input::text($request->input('email')))))),
         ]);
     }
 }

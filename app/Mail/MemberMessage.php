@@ -8,6 +8,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Support\Str;
 
 /**
  * A message from one member to another through the directory (R1-13). Sent at once, never queued,
@@ -36,7 +37,8 @@ class MemberMessage extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->senderName.' wrote to you through ERN');
+        // The name is the sender's own choice: kept short, so it cannot fill the subject line.
+        return new Envelope(subject: Str::limit($this->senderName, 60).' wrote to you through ERN');
     }
 
     public function content(): Content

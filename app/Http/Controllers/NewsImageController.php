@@ -20,7 +20,8 @@ class NewsImageController extends Controller
         abort_unless(Storage::disk('local')->exists($news->image_path), 404);
 
         return Storage::disk('local')->response($news->image_path, null, [
-            'Cache-Control' => $news->isPublic() ? 'public, max-age=3600' : 'private, no-store',
+            // "private": the answer carries the session cookie, so no shared cache may keep it.
+            'Cache-Control' => $news->isPublic() ? 'private, max-age=3600' : 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

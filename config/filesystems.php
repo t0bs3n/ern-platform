@@ -40,7 +40,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Never served by the framework's own file addresses: news images go through
+            // NewsImageController, which checks who may see them (docs/DECISIONS.md, Files).
             'throw' => false,
             'report' => false,
         ],
