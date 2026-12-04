@@ -50,6 +50,12 @@ class EventRequest extends FormRequest
             'end_time.date_format' => 'Enter the time as hours and minutes, for example 16:00.',
             'timezone.in' => 'Choose a time zone from the list.',
             'link.regex' => 'Enter a web address starting with https:// or an address on this site starting with /.',
+            // Plain fallbacks, so that no message names an internal field (review of December 2026).
+            '*.required' => 'This field is needed.',
+            '*.max' => 'This is too long.',
+            '*.date' => 'Enter a valid date.',
+            '*.integer' => 'Enter a whole number.',
+            '*.in' => 'Please choose one.',
         ];
     }
 

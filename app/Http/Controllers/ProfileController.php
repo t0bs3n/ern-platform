@@ -149,7 +149,7 @@ class ProfileController extends Controller
     /** Sends a request to end the membership to the people who manage members. Deletes nothing. */
     public function requestEnd(Request $request): RedirectResponse
     {
-        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Please tick the box to confirm.']);
+        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Please check the box to confirm.']);
 
         $member = $request->user();
 

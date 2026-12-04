@@ -126,10 +126,11 @@ class NewsPagesTest extends TestCase
         $this->assertCount(0, $xml->channel->item);
     }
 
-    public function test_signed_in_members_see_their_own_box(): void
+    public function test_signed_in_members_see_no_box_that_promises_features_not_built_yet(): void
     {
-        $this->actingAs(User::factory()->create())->get('/news')
-            ->assertSee('More in your member area')
+        $this->actingAs(User::factory()->create())->get('/news')->assertOk()
+            ->assertDontSee('More in your member area')
+            ->assertDontSee('esports press')
             ->assertDontSee('Become a member');
     }
 

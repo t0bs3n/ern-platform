@@ -50,6 +50,12 @@ class NewsRequest extends FormRequest
             'image.mimes' => 'Choose a JPG, PNG or WebP image.',
             'image.max' => 'The image may be at most 2 MB.',
             'published_at.date' => 'Enter a valid date.',
+            // Plain fallbacks, so that no message names an internal field (review of December 2026).
+            '*.required' => 'This field is needed.',
+            '*.max' => 'This is too long.',
+            '*.date' => 'Enter a valid date.',
+            '*.integer' => 'Enter a whole number.',
+            '*.in' => 'Please choose one.',
         ];
     }
 

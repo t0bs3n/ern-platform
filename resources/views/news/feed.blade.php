@@ -5,7 +5,7 @@
         <link>{{ route('news.index') }}</link>
         <atom:link href="{{ route('feed.news') }}" rel="self" type="application/rss+xml" />
         <description>Announcements and updates from the Esports Research Network.</description>
-        <language>en-gb</language>
+        <language>en</language>
 @if ($news->isNotEmpty())
         <lastBuildDate>{{ $news->first()->published_at->toRssString() }}</lastBuildDate>
 @endif

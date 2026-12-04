@@ -187,7 +187,7 @@ class ProfileTest extends TestCase
         });
 
         // The same link does not work twice.
-        $this->actingAs($member)->get($link)->assertForbidden()->assertSee('This link is not valid or has expired.');
+        $this->actingAs($member)->get($link)->assertForbidden()->assertSee('This link is not valid')->assertSee('Ask for a new link on your profile page.');
     }
 
     public function test_bad_confirm_links_are_refused(): void
@@ -309,7 +309,7 @@ class ProfileTest extends TestCase
         $admins = User::factory()->count(2)->withRoles(Role::Admin)->create();
         User::factory()->withRoles(Role::Admin)->unapproved()->create();
 
-        $this->actingAs($this->member)->post('/members/profile/end-membership')->assertSessionHasErrors(['confirm' => 'Please tick the box to confirm.']);
+        $this->actingAs($this->member)->post('/members/profile/end-membership')->assertSessionHasErrors(['confirm' => 'Please check the box to confirm.']);
         Mail::assertNothingSent();
 
         $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1'])

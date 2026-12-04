@@ -37,6 +37,12 @@ class TeamMemberRequest extends FormRequest
             'name.required' => 'Enter the name.',
             'role_title.required' => 'Enter the role, for example Board Member.',
             'group.in' => 'Choose where the person is shown.',
+            // Plain fallbacks, so that no message names an internal field (review of December 2026).
+            '*.required' => 'This field is needed.',
+            '*.max' => 'This is too long.',
+            '*.date' => 'Enter a valid date.',
+            '*.integer' => 'Enter a whole number.',
+            '*.in' => 'Please choose one.',
         ];
     }
 }

@@ -1,6 +1,6 @@
 Hello {!! $user->first_name !!},
 
-someone asked to set a new password for the ERN member area with this e-mail address. Open this link within {{ $minutes }} minutes to choose one:
+Someone asked to set a new password for the ERN member area with this e-mail address. Open this link within {{ $minutes }} minutes to choose one:
 
 {!! $url !!}
 

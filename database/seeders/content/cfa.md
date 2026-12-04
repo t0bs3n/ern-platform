@@ -51,7 +51,7 @@ Work that crosses the strands is particularly welcome. If your contribution fits
 | Presentation, in person | 15-minute presentation plus 5 minutes of discussion in a themed parallel session. | Abstract (template A) via the online form |
 | Presentation, online | Pre-recorded video presentation of up to 15 minutes, published on the ERN YouTube channel and listed in the program. For authors who cannot travel. If accepted, conference registration is required. | Abstract (template A) via the online form |
 | Poster | Displayed during the poster session on Wednesday 10 November, with the author present. | Abstract (template A) via the online form |
-| Panel | A 30 to 60-minute moderated discussion with three to five confirmed panellists. | Panel proposal (template B) by e-mail |
+| Panel | A 30 to 60-minute moderated discussion with three to five confirmed panelists. | Panel proposal (template B) by e-mail |
 | Pre-conference workshop | A half-day hands-on session on Monday 8 November for 20 to 30 participants, for example a doctoral workshop or a methods workshop. | Workshop proposal (template B) by e-mail |
 
 ## Abstract requirements

@@ -47,6 +47,12 @@ class PageRequest extends FormRequest
             'slug.required' => 'Enter the address of the page.',
             'slug.regex' => 'Use small letters, digits and hyphens only, for example code-of-conduct.',
             'slug.unique' => 'Another page already uses this address.',
+            // Plain fallbacks, so that no message names an internal field (review of December 2026).
+            '*.required' => 'This field is needed.',
+            '*.max' => 'This is too long.',
+            '*.date' => 'Enter a valid date.',
+            '*.integer' => 'Enter a whole number.',
+            '*.in' => 'Please choose one.',
         ];
     }
 }

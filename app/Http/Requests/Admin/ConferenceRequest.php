@@ -48,6 +48,11 @@ class ConferenceRequest extends FormRequest
             'key_dates.*.label.required_with' => 'Name this date.',
             'key_dates.*.date.required_with' => 'Enter the date.',
             'key_dates.*.date.date' => 'Enter a valid date.',
+            // Plain fallbacks, so that no message names an internal field (review of December 2026).
+            '*.required' => 'This field is needed.',
+            '*.max' => 'This is too long.',
+            '*.integer' => 'Enter a whole number.',
+            '*.in' => 'Please choose one.',
         ];
     }
 

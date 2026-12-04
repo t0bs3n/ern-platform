@@ -18,7 +18,7 @@
     @else
         <div>
             <h2 class="x-h2">Conference</h2>
-            <p class="x-muted">The submissions for review come here with release 5.</p>
+            <p class="x-muted">The submissions for review will appear here.</p>
         </div>
     @endcan
 @endsection
