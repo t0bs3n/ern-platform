@@ -19,7 +19,7 @@
                             <x-icon name="check" />
                             <div>
                                 <h2 class="x-card-h">Thank you, {{ $joined }}. Your application is received</h2>
-                                <p style="margin:0">We sent a copy to your e-mail address.</p>
+                                <p style="margin:0">We sent a confirmation to your e-mail address.</p>
                             </div>
                         </div>
                         <ol class="x-timeline" style="margin-top:1.25rem">

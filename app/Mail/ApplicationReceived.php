@@ -10,7 +10,8 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * The copy of an application, to the applicant only. No approval time, no links with tokens.
+ * The confirmation of an application, to the address given. A fixed text: nothing typed into
+ * the form is repeated (review of December 2026). No approval time, no links with tokens.
  */
 class ApplicationReceived extends Mailable
 {
