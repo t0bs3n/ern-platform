@@ -2350,7 +2350,7 @@ div.action-card:hover .action-icon { background: hsl(var(--accent)); }
 div.action-card:hover .action-icon svg { color: hsl(var(--primary)); }
 .goal-item:hover { border-color: hsl(var(--border)); }
 /* links inside a sentence are underlined, so they do not rely on colour alone */
-.x-u, #main p a:not(.btn):not(.badge-circle), #main label a, #main li > a.x-inline-link { text-decoration: underline; text-underline-offset: 2px; }
+.x-u, #main p a:not(.btn):not(.badge-circle), #main label a, #main .x-empty a:not(.btn), #main li > a.x-inline-link { text-decoration: underline; text-underline-offset: 2px; }
 
 /* Ernie, the assistant, and its owl */
 .x-owl { width: 1.25rem; height: 1.25rem; flex: none; }
