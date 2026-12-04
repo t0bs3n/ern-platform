@@ -2,10 +2,10 @@
 {!! '<'.'?xml version="1.0" encoding="UTF-8"?>' !!}
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
     <channel>
-        <title>ERN Database: {{ $query->label() }}</title>
+        <title>ERN Database: {{ Xml::text($query->label()) }}</title>
         <link>{{ route('database.index', $query->toParams()) }}</link>
         <atom:link href="{{ route('feed.database', $query->toParams()) }}" rel="self" type="application/rss+xml" />
-        <description>New entries in the Esports Research Database: {{ $query->label() }}.</description>
+        <description>New entries in the Esports Research Database: {{ Xml::text($query->label()) }}.</description>
         <language>en</language>
 @if ($entries->isNotEmpty())
         <lastBuildDate>{{ $entries->first()->added_at->toRssString() }}</lastBuildDate>

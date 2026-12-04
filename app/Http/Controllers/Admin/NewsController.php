@@ -62,6 +62,10 @@ class NewsController extends Controller
         $news->image_alt = $request->filled('image_alt') ? $request->string('image_alt')->toString() : null;
 
         $date = $request->date('published_at');
+        // The form shows only the day. Saving the same day again keeps the time it was published.
+        if ($date !== null && $news->published_at?->toDateString() === $date->toDateString()) {
+            $date = $news->published_at;
+        }
         $news->published_at = $date ?? ($news->status === News::PUBLISHED ? ($news->published_at ?? now()) : null);
 
         if ($request->boolean('remove_image') || $request->hasFile('image')) {

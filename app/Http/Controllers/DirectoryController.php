@@ -45,7 +45,15 @@ class DirectoryController extends Controller
             });
         }
         if ($filters['topic'] !== '') {
-            $query->whereRaw("interests LIKE ? ESCAPE '!'", [Like::contains($filters['topic'])]);
+            // Whole tags only: the topic "AI" must not find "Brain training". Interests are a list
+            // separated by commas, with or without a space after the comma.
+            $tag = Like::escape($filters['topic']);
+            $query->where(fn (Builder $q) => $q->where('interests', $filters['topic'])
+                ->orWhereRaw("interests LIKE ? ESCAPE '!'", [$tag.',%'])
+                ->orWhereRaw("interests LIKE ? ESCAPE '!'", ['%,'.$tag])
+                ->orWhereRaw("interests LIKE ? ESCAPE '!'", ['%, '.$tag])
+                ->orWhereRaw("interests LIKE ? ESCAPE '!'", ['%,'.$tag.',%'])
+                ->orWhereRaw("interests LIKE ? ESCAPE '!'", ['%, '.$tag.',%']));
         }
         if ($filters['country'] !== '') {
             $query->where('country', $filters['country']);

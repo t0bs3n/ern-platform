@@ -30,7 +30,7 @@ class SqlDumper
     /** @param resource $out a writable stream, for example from gzopen */
     public function dump($out): void
     {
-        $mysql = $this->db->getDriverName() === 'mysql';
+        $mysql = $this->isMysql();
         $write = function (string $line) use ($out): void {
             if (gzwrite($out, $line."\n") === false) {
                 throw new RuntimeException('The backup file could not be written.');
@@ -113,10 +113,16 @@ class SqlDumper
         }
     }
 
+    /** MySQL and MariaDB (either connection name) write and read the same backups. */
+    private function isMysql(): bool
+    {
+        return in_array($this->db->getDriverName(), ['mysql', 'mariadb'], true);
+    }
+
     /** @return list<string> */
     private function tables(): array
     {
-        if ($this->db->getDriverName() === 'mysql') {
+        if ($this->isMysql()) {
             return array_map(fn ($row) => array_values((array) $row)[0], $this->db->select('SHOW FULL TABLES WHERE Table_type = \'BASE TABLE\''));
         }
 
@@ -125,7 +131,7 @@ class SqlDumper
 
     private function createStatement(string $table): string
     {
-        if ($this->db->getDriverName() === 'mysql') {
+        if ($this->isMysql()) {
             return (string) array_values((array) $this->db->selectOne('SHOW CREATE TABLE '.$this->name($table)))[1];
         }
 
@@ -142,7 +148,7 @@ class SqlDumper
     {
         $columns = $binary = $key = [];
 
-        if ($this->db->getDriverName() === 'mysql') {
+        if ($this->isMysql()) {
             $rows = $this->db->select('SELECT COLUMN_NAME, DATA_TYPE, COLUMN_KEY, EXTRA FROM information_schema.COLUMNS
                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION', [$table]);
             foreach ($rows as $c) {
@@ -213,15 +219,15 @@ class SqlDumper
         }
 
         if ($binary) {
-            return $this->db->getDriverName() === 'mysql' ? '0x'.$hex : "X'".$hex."'";
+            return $this->isMysql() ? '0x'.$hex : "X'".$hex."'";
         }
 
-        return $this->db->getDriverName() === 'mysql' ? 'CONVERT(0x'.$hex.' USING utf8mb4)' : "CAST(X'".$hex."' AS TEXT)";
+        return $this->isMysql() ? 'CONVERT(0x'.$hex.' USING utf8mb4)' : "CAST(X'".$hex."' AS TEXT)";
     }
 
     private function name(string $name): string
     {
-        return $this->db->getDriverName() === 'mysql' ? '`'.str_replace('`', '``', $name).'`' : '"'.str_replace('"', '""', $name).'"';
+        return $this->isMysql() ? '`'.str_replace('`', '``', $name).'`' : '"'.str_replace('"', '""', $name).'"';
     }
 
     private function oneLine(string $sql): string

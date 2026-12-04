@@ -82,6 +82,8 @@ class RestoreBackup extends Command
             Artisan::call('migrate', ['--force' => true]);
             Artisan::call('ern:delete-declined-applications');
             Artisan::call('ern:clear-expired-email-changes');
+            Artisan::call('ern:delete-closed-reports');
+            Artisan::call('auth:clear-resets');
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');

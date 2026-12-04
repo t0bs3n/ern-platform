@@ -117,6 +117,7 @@ final class PublicationQuery
             $this->years ? self::YEARS[$this->years][2] : '',
             $this->openAccess ? 'open access' : '',
             $this->author !== '' ? 'by '.$this->author : '',
+            $this->language !== null ? 'in '.(Publication::LANGUAGES[$this->language] ?? $this->language) : '',
         ]);
 
         return $parts ? implode(' · ', $parts) : 'Everything';
