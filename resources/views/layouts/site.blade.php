@@ -65,12 +65,9 @@
 </header>
 
 <main class="site-main" id="main" tabindex="-1">
-@if (session('saved_slug') && session('status'))
-    <div class="container-ern" style="padding-top:1rem"><div class="x-card"><p class="x-small" style="margin:0"><x-icon name="check" /> {{ session('status') }}</p></div></div>
-@endif
     @yield('content')
 </main>
-{{-- Messages of the copy buttons. The answer to "Save" or "Remove" stands at the top of the page. --}}
+{{-- Messages of the copy buttons. The answer to "Save" or "Remove" stands next to its button. --}}
 <div class="x-toast x-toast-off" id="toast" role="status"></div>
 
 @include('partials.footer')

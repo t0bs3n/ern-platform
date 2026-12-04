@@ -132,7 +132,8 @@ final class PublicationQuery
     {
         // Letters of any script count ("Киберспорт", "eスポーツ"), so such a search finds what it
         // asks for instead of everything. Still no operator can slip in: only letters and digits.
-        $folded = str_replace('ß', 'ss', Citation::fold($this->q));
+        // Folding takes accents apart; composing again keeps Korean and Japanese letters whole.
+        $folded = str_replace('ß', 'ss', (string) \Normalizer::normalize(Citation::fold($this->q), \Normalizer::FORM_KC));
 
         return array_values(array_unique(array_filter(preg_split('/[^\p{L}\p{M}\p{N}]+/u', $folded) ?: [], fn ($w) => $w !== '')));
     }

@@ -8,6 +8,7 @@ use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\ReadingList;
 use App\Support\Like;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -74,9 +75,13 @@ class ReadingListAdminController extends Controller
         $request->validate(['publication_id' => ['required', 'integer']]);
         $publication = Publication::published()->findOrFail($request->integer('publication_id'));
 
-        // Without a duplicate even when "Add" is pressed twice at once.
-        $changes = $list->publications()->syncWithoutDetaching([$publication->id => ['added_at' => now()]]);
-        if ($changes['attached'] === []) {
+        if ($list->publications()->whereKey($publication->id)->exists()) {
+            return back()->with('status', 'It is in the list already.');
+        }
+        try {
+            $list->publications()->attach($publication->id, ['added_at' => now()]);
+        } catch (UniqueConstraintViolationException) {
+            // "Add" pressed twice at the same moment: the first one added it.
             return back()->with('status', 'It is in the list already.');
         }
         $this->log($request, $list, 'added '.$publication->id);

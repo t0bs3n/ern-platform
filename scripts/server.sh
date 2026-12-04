@@ -168,11 +168,14 @@ rollback() {
     RELEASE="$previous"
     artisan config:cache > /dev/null
     artisan route:cache > /dev/null
-    # The compiled templates are shared: none may be left for the other release to use, so they are
-    # cleared before the switch and built for the previous release once it is live.
-    artisan view:clear > /dev/null
+    # The compiled templates are shared, so the switch happens behind the maintenance page, and the
+    # site comes back up in any case.
+    artisan down --retry=60 > /dev/null
+    trap 'artisan up > /dev/null 2>&1 || rm -f "$ROOT/shared/storage/framework/down" "$ROOT/shared/storage/framework/maintenance.php"' EXIT
     switch_current "$previous"
     artisan view:cache > /dev/null
+    artisan up > /dev/null
+    trap - EXIT
     # The release left behind is no longer one to go back to: otherwise going back after the
     # next upload could land on it again.
     rm -f "$ROOT/releases/$now/.activated"

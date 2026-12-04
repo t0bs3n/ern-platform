@@ -297,8 +297,9 @@ class ServerScriptTest extends TestCase
         $this->assertSame('20270101-100000-aaaaaaa', $this->current());
         $this->assertStringContainsString('Database changes of the newer release are not undone', $out);
         $calls = array_values(array_filter($this->calls(), fn ($c) => str_contains($c, 'artisan')));
-        $this->assertStringEndsWith('artisan view:cache', end($calls), 'Templates are built for the previous release only once it is live.');
-        $this->assertStringEndsWith('artisan view:clear', $calls[count($calls) - 2], 'No templates of the newer release are left for the previous one.');
+        // Behind the maintenance page: down, (switch), templates for the previous release, up.
+        $last = array_slice(array_map(fn ($c) => substr($c, strpos($c, 'artisan')), $calls), -3);
+        $this->assertSame(['artisan down --retry=60', 'artisan view:cache', 'artisan up'], $last);
 
         [$code, $out] = $this->server('rollback');
         $this->assertSame(1, $code);

@@ -11,8 +11,11 @@ use App\Models\Event;
 use App\Models\Publication;
 use App\Models\ReadingList;
 use App\Models\User;
+use App\Providers\FortifyServiceProvider;
+use App\Search\PublicationQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
@@ -140,5 +143,51 @@ class SecondReviewTest extends TestCase
 
         $this->assertContains('status,language', $indexes);
         $this->assertContains('status,checked_at', $indexes);
+    }
+
+    public function test_an_ipv4_address_written_as_ipv6_is_its_own_network(): void
+    {
+        $mapped = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '::ffff:192.0.2.10']);
+        $plain = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '192.0.2.10']);
+        $other = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '::ffff:198.51.100.7']);
+
+        $key = FortifyServiceProvider::networkKey(...);
+        $this->assertSame($key($plain), $key($mapped));
+        $this->assertNotSame($key($mapped), $key($other));
+    }
+
+    public function test_korean_and_japanese_search_words_stay_whole(): void
+    {
+        $words = PublicationQuery::fromArray(['q' => '이스포츠 ゲーム Киберспорт'])->words();
+
+        $this->assertSame(['이스포츠', 'ゲーム', 'киберспорт'], $words);
+    }
+
+    public function test_coming_up_reads_no_old_events(): void
+    {
+        Event::create(['title' => 'Old finished event', 'kind' => 'Association', 'date' => now()->subYears(3)->toDateString(), 'timezone' => 'UTC', 'all_day' => true]);
+
+        $read = app(EventCalendar::class)->all(CarbonImmutable::now()->subDays(2))->pluck('title')->all();
+
+        $this->assertNotContains('Old finished event', $read);
+    }
+
+    public function test_after_a_failed_send_the_first_field_with_an_error_gets_the_focus(): void
+    {
+        $html = (string) $this->from('/join')->followingRedirects()->post('/join', ['first_name' => '', 'last_name' => '', 'email' => 'x'])->getContent();
+
+        $this->assertSame(1, substr_count($html, ' autofocus'));
+        $this->assertMatchesRegularExpression('/<input[^>]*id="f-first_name"[^>]*autofocus/s', $html);
+    }
+
+    public function test_the_answer_to_save_stands_next_to_its_button(): void
+    {
+        $member = User::factory()->create();
+        Publication::factory()->create(['slug' => 'kept-2024']);
+
+        $html = (string) $this->actingAs($member)->from('/database/kept-2024')->followingRedirects()
+            ->post('/saved/publications/kept-2024', ['at' => 'page'])->getContent();
+
+        $this->assertMatchesRegularExpression('#</form>\s*<p class="x-small" role="status"[^>]*>Saved to your library\.</p>#', $html);
     }
 }

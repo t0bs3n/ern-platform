@@ -43,9 +43,11 @@ final class ApproveApplication
             $member->slug = User::uniqueSlug($application->first_name, $application->last_name);
             try {
                 $member->forceFill(['password' => null, 'approved_at' => now()])->save();
-            } catch (UniqueConstraintViolationException) {
-                // Two admins approving two applications with one address at the same moment.
-                throw new DecisionException('This e-mail address already belongs to a member. The application stays open.');
+            } catch (UniqueConstraintViolationException $e) {
+                // Two approvals at the same moment: of one address, or of two people with one name.
+                throw new DecisionException(str_contains($e->getMessage(), 'email')
+                    ? 'This e-mail address already belongs to a member. The application stays open.'
+                    : 'Someone approved another application at the same moment. Please try again.');
             }
             $member->giveRole(Role::Member);
 
