@@ -77,7 +77,7 @@
             </div>
             <p class="x-small x-muted">Conference days and key dates appear by themselves. Past events stay here.</p>
             <ul class="x-admlist">
-                @forelse (\App\Models\Event::orderByDesc('date')->get() as $item)
+                @forelse ($events as $item)
                     <li>
                         <span>{{ $item->title }} <small class="x-muted">{{ $item->date->format('j M Y') }} · {{ $item->kind }}</small></span>
                         <a class="x-link" href="{{ route('admin.content.events.edit', $item) }}">Edit<span class="x-vh"> {{ $item->title }}</span></a>

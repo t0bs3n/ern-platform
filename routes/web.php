@@ -84,7 +84,7 @@ Route::get('news/{news:slug}/image', NewsImageController::class)->name('news.ima
 Route::prefix('members')->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('sign-in', [AuthenticatedSessionController::class, 'create'])->name('login');
-        Route::post('sign-in', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:sign-in')->name('login.store');
+        Route::post('sign-in', [AuthenticatedSessionController::class, 'store'])->name('login.store');
         Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
         Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])->middleware('throttle:password-reset')->name('password.email');
         Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');

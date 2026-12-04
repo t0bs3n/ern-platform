@@ -109,8 +109,8 @@ class Crossref extends Source
         $type = self::TYPES[self::str($item['type'] ?? null)] ?? null;
         $doi = self::str($item['DOI'] ?? null);
 
-        $title = AbstractText::fromJats(self::str($item['title'][0] ?? null)) ?? '';
-        $subtitle = AbstractText::fromJats(self::str($item['subtitle'][0] ?? null));
+        $title = AbstractText::fromJats(self::first($item['title'] ?? null)) ?? '';
+        $subtitle = AbstractText::fromJats(self::first($item['subtitle'] ?? null));
         if ($title !== '' && $subtitle !== null && ! str_contains(mb_strtolower($title), mb_strtolower($subtitle))) {
             $title .= ': '.$subtitle;
         }
@@ -156,7 +156,7 @@ class Crossref extends Source
     /** @param  array<mixed>  $item */
     private function venue(string $type, array $item): string
     {
-        $container = self::str($item['container-title'][0] ?? null);
+        $container = self::first($item['container-title'] ?? null);
         $publisher = self::str($item['publisher'] ?? null);
 
         if ($type === 'article') {
@@ -173,5 +173,11 @@ class Crossref extends Source
         }
 
         return in_array($type, ['book', 'report'], true) ? ($publisher ?: $container) : ($container ?: $publisher);
+    }
+
+    /** Crossref sends lists ("title": ["…"]); a plain string is taken as it is, never letter by letter. */
+    private static function first(mixed $value): string
+    {
+        return self::str(is_array($value) ? ($value[0] ?? null) : $value);
     }
 }

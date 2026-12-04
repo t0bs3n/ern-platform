@@ -8,6 +8,7 @@ use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\ReadingList;
 use App\Support\Like;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -77,7 +78,12 @@ class ReadingListAdminController extends Controller
         if ($list->publications()->whereKey($publication->id)->exists()) {
             return back()->with('status', 'It is in the list already.');
         }
-        $list->publications()->attach($publication->id, ['added_at' => now()]);
+        try {
+            $list->publications()->attach($publication->id, ['added_at' => now()]);
+        } catch (UniqueConstraintViolationException) {
+            // "Add" pressed twice at the same moment: the first one added it.
+            return back()->with('status', 'It is in the list already.');
+        }
         $this->log($request, $list, 'added '.$publication->id);
 
         return back()->with('status', 'Added to the list.');
@@ -85,9 +91,10 @@ class ReadingListAdminController extends Controller
 
     public function remove(Request $request, ReadingList $list, Publication $publication): RedirectResponse
     {
-        if ($list->publications()->detach($publication->id) > 0) {
-            $this->log($request, $list, 'removed '.$publication->id);
+        if ($list->publications()->detach($publication->id) === 0) {
+            return back()->with('status', 'Nothing changed: it was not in the list.');
         }
+        $this->log($request, $list, 'removed '.$publication->id);
 
         return back()->with('status', 'Removed from the list.');
     }

@@ -297,7 +297,9 @@ class ServerScriptTest extends TestCase
         $this->assertSame('20270101-100000-aaaaaaa', $this->current());
         $this->assertStringContainsString('Database changes of the newer release are not undone', $out);
         $calls = array_values(array_filter($this->calls(), fn ($c) => str_contains($c, 'artisan')));
-        $this->assertStringEndsWith('artisan view:cache', end($calls), 'Templates are built for the previous release only once it is live.');
+        // Behind the maintenance page: down, (switch), templates for the previous release, up.
+        $last = array_slice(array_map(fn ($c) => substr($c, strpos($c, 'artisan')), $calls), -3);
+        $this->assertSame(['artisan down --retry=60', 'artisan view:cache', 'artisan up'], $last);
 
         [$code, $out] = $this->server('rollback');
         $this->assertSame(1, $code);
@@ -373,6 +375,22 @@ class ServerScriptTest extends TestCase
         $this->assertNotSame(0, $code);
         $this->assertFileDoesNotExist($this->root.'/shared/storage/framework/down');
         $this->assertStringContainsString('Database updates that the new version had already made stay', $out);
+    }
+
+    public function test_going_back_always_brings_the_site_up_again(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        foreach (['20270101-100000-aaaaaaa', '20270102-100000-bbbbbbb'] as $release) {
+            $this->release($release);
+            $this->server('activate '.$release);
+        }
+        File::makeDirectory($this->root.'/shared/storage/framework', 0755, true, true);
+        File::put($this->root.'/shared/storage/framework/down', '{}');
+
+        [$code] = $this->server('rollback', ['STUB_FAIL' => 'view:cache,up']);
+
+        $this->assertNotSame(0, $code);
+        $this->assertFileDoesNotExist($this->root.'/shared/storage/framework/down', 'Never left on "back in a minute".');
     }
 
     public function test_an_unknown_release_is_refused(): void

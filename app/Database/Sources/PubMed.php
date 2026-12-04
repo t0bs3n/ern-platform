@@ -155,7 +155,9 @@ class PubMed extends Source
 
         $volume = trim((string) $issue->Volume);
         $number = trim((string) $issue->Issue);
-        $pages = trim((string) $article->Pagination->MedlinePgn) ?: trim((string) $article->ELocationID);
+        // An article number, never a DOI (ELocationID can be either; the DOI is kept on its own).
+        $location = $article->xpath('ELocationID[@EIdType="pii"]')[0] ?? null;
+        $pages = trim((string) $article->Pagination->MedlinePgn) ?: trim((string) $location);
         $parts = [AbstractText::text($article->Journal->Title)];
         if ($volume !== '') {
             $parts[] = $volume.($number !== '' ? '('.$number.')' : '');

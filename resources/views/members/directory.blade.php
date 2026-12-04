@@ -4,7 +4,7 @@
     <section class="hero-section x-short">
         <div class="container-ern">
             <div style="max-width:64rem">
-                <ol class="x-crumbs"><li><a href="{{ route('members') }}">Member area</a></li><li aria-current="page">Directory</li></ol>
+                <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('members') }}">Member area</a></li><li aria-current="page">Directory</li></ol></nav>
                 <h1>Member directory</h1>
                 <p>Find members by country and research topic.</p>
             </div>
@@ -35,7 +35,7 @@
                         </select>
                     </label>
                 @endforeach
-                <button class="btn btn-outline x-btn-sm" type="submit">Search</button>
+                <button class="btn btn-outline x-btn-sm" type="submit">Apply filters</button>
             </div>
             <p class="x-small x-muted" style="margin:0">Open a member to write through ERN by e-mail. Discord is optional.</p>
         </form>
@@ -58,7 +58,7 @@
             @if ($members->hasPages())
                 <nav class="news-pagination" aria-label="Directory pages">
                     @if (! $members->onFirstPage())<a class="page-numbers" href="{{ $members->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page">{{ $members->currentPage() }}</span>
+                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $members->currentPage() }}</span>
                     @if ($members->hasMorePages())<a class="page-numbers" href="{{ $members->nextPageUrl() }}" rel="next">Next</a>@endif
                 </nav>
             @endif

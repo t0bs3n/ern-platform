@@ -4,7 +4,7 @@
     <section class="hero-section x-short x-hero-conf">
         <div class="container-ern">
             <div style="max-width:64rem">
-                <ol class="x-crumbs"><li><a href="{{ route('conferences.index') }}">Conferences</a></li><li aria-current="page">{{ $conference->name }}</li></ol>
+                <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('conferences.index') }}">Conferences</a></li><li aria-current="page">{{ $conference->name }}</li></ol></nav>
                 @php [$titlePart, $leadPart] = array_pad(explode(': ', $conference->theme, 2), 2, null); @endphp
                 <h1>{{ $conference->name }}: {{ $titlePart }}</h1>
                 @if ($leadPart)

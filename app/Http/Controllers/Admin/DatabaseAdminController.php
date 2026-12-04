@@ -75,13 +75,17 @@ class DatabaseAdminController extends Controller
             return $back->with('existing', $existing->id)->withInput(['fetch_doi' => $doi]);
         }
 
+        // The reason is added (for example a missing contact address), so the Database Lead knows
+        // whether to try again later. The messages hold no address and no key.
+        $reason = '';
         try {
             $work = $crossref->byDoi($doi);
-        } catch (SourceError) {
+        } catch (SourceError $e) {
             $work = null;
+            $reason = ' '.$e->getMessage();
         }
         if ($work === null) {
-            return $back->with('status', 'The details could not be fetched. Enter them by hand.')->withInput(['fetch_doi' => $doi, 'doi' => $doi]);
+            return $back->with('status', 'The details could not be fetched. Enter them by hand.'.$reason)->withInput(['fetch_doi' => $doi, 'doi' => $doi]);
         }
 
         // Kept until the entry is added, so that it is marked as coming from Crossref.

@@ -23,7 +23,9 @@ final class EventCalendar
     {
         $now = CarbonImmutable::now();
 
-        return $this->all()
+        // Only events that can still be coming are read, not every event ever entered. Two days of
+        // margin cover the time zones; events that started earlier but end later come with ends_at.
+        return $this->all($now->subDays(2))
             ->filter(fn (CalendarEntry $entry) => $entry->endsAt()->greaterThanOrEqualTo($now))
             ->when($kind !== null, fn (Collection $entries) => $entries->filter(fn (CalendarEntry $entry) => $entry->kind === $kind))
             ->values();
@@ -34,9 +36,9 @@ final class EventCalendar
      *
      * @return Collection<int, CalendarEntry>
      */
-    public function all(): Collection
+    public function all(?CarbonImmutable $from = null): Collection
     {
-        return $this->fromEvents()
+        return $this->fromEvents($from)
             ->concat($this->fromConferences())
             // By the moment each entry begins. An all-day entry begins at midnight in its own zone.
             ->sortBy(fn (CalendarEntry $entry) => [$entry->start->getTimestamp(), $entry->title])
@@ -44,23 +46,25 @@ final class EventCalendar
     }
 
     /** @return Collection<int, CalendarEntry> */
-    private function fromEvents(): Collection
+    private function fromEvents(?CarbonImmutable $from = null): Collection
     {
-        return Event::query()->get()->map(function (Event $event) {
-            $allDay = $event->all_day || $event->starts_at === null;
+        return Event::query()
+            ->when($from !== null, fn ($query) => $query->where(fn ($q) => $q->where('date', '>=', $from->toDateString())->orWhere('ends_at', '>=', $from)))
+            ->get()->map(function (Event $event) {
+                $allDay = $event->all_day || $event->starts_at === null;
 
-            return new CalendarEntry(
-                uid: 'event-'.$event->id,
-                title: $event->title,
-                kind: $event->kind,
-                allDay: $allDay,
-                start: $allDay ? CarbonImmutable::parse($event->date->format('Y-m-d'), $event->timezone) : $event->starts_at->utc(),
-                end: $allDay ? null : $event->ends_at?->utc(),
-                timezone: $event->timezone,
-                place: $event->place,
-                link: $event->link,
-            );
-        });
+                return new CalendarEntry(
+                    uid: 'event-'.$event->id,
+                    title: $event->title,
+                    kind: $event->kind,
+                    allDay: $allDay,
+                    start: $allDay ? CarbonImmutable::parse($event->date->format('Y-m-d'), $event->timezone) : $event->starts_at->utc(),
+                    end: $allDay ? null : $event->ends_at?->utc(),
+                    timezone: $event->timezone,
+                    place: $event->place,
+                    link: $event->link,
+                );
+            });
     }
 
     /** @return Collection<int, CalendarEntry> */

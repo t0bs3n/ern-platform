@@ -9,13 +9,13 @@
             <a class="x-link" href="{{ route('admin.conference.index') }}">Back to the conferences</a>
         </div>
 
-        <x-field name="theme" label="Theme" :value="old('theme', $conference->theme)" required />
-        <x-field name="place" label="Place" :value="old('place', $conference->place)" required />
-        <x-field name="mode" label="Format" :value="old('mode', $conference->mode)" help="For example: In person, Online, Hybrid" required />
+        <x-field name="theme" label="Theme" :value="old('theme', $conference->theme)" mark="required" />
+        <x-field name="place" label="Place" :value="old('place', $conference->place)" mark="required" />
+        <x-field name="mode" label="Format" :value="old('mode', $conference->mode)" help="For example: In person, Online, Hybrid" mark="required" />
         <x-field name="host" label="Host" :value="old('host', $conference->host)" />
         <div class="x-two">
-            <x-field name="start_date" label="First day" type="date" :value="old('start_date', $conference->start_date?->format('Y-m-d'))" required />
-            <x-field name="end_date" label="Last day" type="date" :value="old('end_date', $conference->end_date?->format('Y-m-d'))" required />
+            <x-field name="start_date" label="First day" type="date" :value="old('start_date', $conference->start_date?->format('Y-m-d'))" mark="required" />
+            <x-field name="end_date" label="Last day" type="date" :value="old('end_date', $conference->end_date?->format('Y-m-d'))" mark="required" />
         </div>
         <fieldset class="x-fieldset" @error('status') aria-describedby="f-status-err" @enderror>
             <legend>Status</legend>

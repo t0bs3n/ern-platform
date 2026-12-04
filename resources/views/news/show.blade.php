@@ -4,7 +4,7 @@
     <section class="hero-section x-short post-header">
         <div class="container-ern">
             <div style="max-width:64rem">
-                <ol class="x-crumbs"><li><a href="{{ route('news.index') }}">News</a></li><li aria-current="page">{{ \Illuminate\Support\Str::limit($news->title, 60) }}</li></ol>
+                <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('news.index') }}">News</a></li><li aria-current="page">{{ \Illuminate\Support\Str::limit($news->title, 60) }}</li></ol></nav>
                 <h1>{{ $news->title }}</h1>
                 <div class="news-date" style="margin:1rem 0 0"><x-icon name="cal" /><time datetime="{{ $news->published_at->toDateString() }}">{{ $news->published_at->format('j F Y') }}</time>@if ($news->category) <span class="news-category-tag">{{ $news->category }}</span>@endif</div>
             </div>

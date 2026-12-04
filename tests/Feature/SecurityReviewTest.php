@@ -7,9 +7,11 @@ use App\Http\Middleware\SecurityHeaders;
 use App\Mail\ConfirmNewEmail;
 use App\Mail\MemberMessage;
 use App\Models\User;
+use App\Providers\FortifyServiceProvider;
 use Database\Seeders\ContentSeeder;
 use Database\Seeders\EventSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -36,24 +38,57 @@ class SecurityReviewTest extends TestCase
         $this->actingAs($admin)->get('/admin/members?q[]=x')->assertOk();
     }
 
-    public function test_one_internet_address_cannot_try_passwords_on_many_member_addresses(): void
+    public function test_one_network_cannot_try_many_wrong_passwords(): void
     {
-        for ($i = 1; $i <= 20; $i++) {
+        $member = User::factory()->create(['password' => Hash::make('the-right-password-1')]);
+        for ($i = 1; $i <= FortifyServiceProvider::WRONG_TRIES; $i++) {
+            // Spread over many addresses, so Fortify's own lock (per address and network) never applies.
             $this->post('/members/sign-in', ['email' => 'person'.$i.'@example.test', 'password' => 'guess-1234'])->assertRedirect();
+            $this->assertGuest();
         }
 
-        $this->post('/members/sign-in', ['email' => 'person21@example.test', 'password' => 'guess-1234'])->assertTooManyRequests();
+        // The block is a plain message on the form, also for the right password from this network ...
+        $this->post('/members/sign-in', ['email' => $member->email, 'password' => 'the-right-password-1'])
+            ->assertSessionHasErrors(['email' => 'Too many wrong passwords from your network. Please try again in 10 minutes.']);
+        $this->assertGuest();
+
+        // ... while the member signs in from anywhere else.
+        $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])
+            ->post('/members/sign-in', ['email' => $member->email, 'password' => 'the-right-password-1'])->assertRedirect('/members');
+        $this->assertAuthenticatedAs($member);
     }
 
-    public function test_many_internet_addresses_cannot_try_many_passwords_on_one_member_address(): void
+    public function test_members_on_one_shared_network_never_block_each_other(): void
     {
-        for ($i = 1; $i <= 300; $i++) {
-            $this->withServerVariables(['REMOTE_ADDR' => '10.'.intdiv($i, 200).'.'.($i % 200).'.1'])
-                ->post('/members/sign-in', ['email' => 'member@example.test', 'password' => 'guess-'.$i])->assertRedirect();
+        for ($i = 1; $i <= 40; $i++) {
+            $member = User::factory()->create(['password' => Hash::make('the-right-password-1')]);
+            $this->post('/members/sign-in', ['email' => $member->email, 'password' => 'the-right-password-1'])->assertRedirect('/members');
+            $this->assertAuthenticatedAs($member);
+            auth()->logout();
+        }
+    }
+
+    public function test_nobody_can_lock_a_member_out_from_other_networks(): void
+    {
+        $member = User::factory()->create(['password' => Hash::make('the-right-password-1')]);
+        for ($i = 1; $i <= 400; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.'.intdiv($i, 200).'.'.($i % 200).'.7'])
+                ->post('/members/sign-in', ['email' => $member->email, 'password' => 'wrong-'.$i]);
         }
 
-        $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])
-            ->post('/members/sign-in', ['email' => 'member@example.test', 'password' => 'guess-301'])->assertTooManyRequests();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
+            ->post('/members/sign-in', ['email' => $member->email, 'password' => 'the-right-password-1'])->assertRedirect('/members');
+        $this->assertAuthenticatedAs($member);
+    }
+
+    public function test_one_ipv6_connection_counts_as_one_network(): void
+    {
+        $a = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '2001:db8:1:2:aaaa::1']);
+        $b = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '2001:db8:1:2:ffff::9']);
+        $c = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '2001:db8:1:3::1']);
+
+        $this->assertSame(FortifyServiceProvider::networkKey($a), FortifyServiceProvider::networkKey($b));
+        $this->assertNotSame(FortifyServiceProvider::networkKey($a), FortifyServiceProvider::networkKey($c));
     }
 
     public function test_an_unknown_address_costs_a_password_check_like_a_member(): void

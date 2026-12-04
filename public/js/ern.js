@@ -7,6 +7,9 @@
     var toggle = document.getElementById('mobile-menu-toggle');
     var menu = document.getElementById('mobile-menu');
     if (toggle && menu) {
+        // Only with JavaScript is it a toggle button with an open or closed state.
+        toggle.setAttribute('role', 'button');
+        toggle.setAttribute('aria-expanded', 'false');
         var setOpen = function (open) {
             menu.classList.toggle('active', open);
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -64,19 +67,18 @@
     // Copy buttons (database, R2-03): hidden without JavaScript, where the text can be selected.
     var toast = document.getElementById('toast');
     var toastTimer;
-    var say = function (message) {
+    // An instruction (keep) stays until the next message; a confirmation leaves after six seconds.
+    var say = function (message, keep) {
         if (!toast) { return; }
         // Shown first, then filled, so screen readers announce the message.
         toast.classList.remove('x-toast-off');
         toast.textContent = '';
         setTimeout(function () { toast.textContent = message; }, 50);
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { toast.classList.add('x-toast-off'); toast.textContent = ''; }, 3200);
+        if (!keep) {
+            toastTimer = setTimeout(function () { toast.classList.add('x-toast-off'); toast.textContent = ''; }, 6000);
+        }
     };
-    // A message from the server (for example "Saved to your library.") leaves after a while.
-    if (toast && toast.getAttribute('data-message')) {
-        say(toast.getAttribute('data-message'));
-    }
     Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (button) {
         var source = document.getElementById(button.getAttribute('data-copy'));
         if (!source || !navigator.clipboard) { return; }
@@ -84,7 +86,7 @@
         button.addEventListener('click', function () {
             navigator.clipboard.writeText(source.textContent.trim()).then(
                 function () { say(button.getAttribute('data-copied')); },
-                function () { say(button.getAttribute('data-blocked')); }
+                function () { say(button.getAttribute('data-blocked'), true); }
             );
         });
     });

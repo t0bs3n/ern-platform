@@ -190,7 +190,7 @@ class MembersApplicationsTest extends TestCase
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP is down'));
 
         $this->actingAs($this->admin)->post($this->approveUrl())
-            ->assertSessionHas('status', 'Approved. The welcome e-mail could not be sent. The new member can use "Forgot your password?" on the sign-in page.');
+            ->assertSessionHas('status', 'Approved. The welcome e-mail could not be sent. Write to the new member yourself and tell them to use "Forgot your password?" on the sign-in page.');
 
         $this->assertTrue(User::where('email', 'tomas@example.test')->sole()->isApproved());
         $this->assertNull(MembershipDecision::sole()->email_sent_at);

@@ -5,6 +5,7 @@ namespace App\Mail;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -18,7 +19,8 @@ class MembershipEndRequested extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'A member asks to end their membership');
+        // The text asks the admin to reply to the member, so a reply must go to the member.
+        return new Envelope(subject: 'A member asks to end their membership', replyTo: [new Address($this->member->email, $this->member->full_name)]);
     }
 
     public function content(): Content

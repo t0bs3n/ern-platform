@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Event;
 use App\Models\News;
 use App\Models\Notice;
 use App\Models\Page;
@@ -14,9 +15,11 @@ class ContentController extends Controller
     public function index(): View
     {
         return view('admin.content.index', [
-            'news' => News::orderByDesc('published_at')->orderByDesc('id')->get(),
-            'pages' => Page::orderBy('title')->get(),
-            'notices' => Notice::orderByDesc('id')->get(),
+            // Only the columns the lists show: no long texts are loaded.
+            'news' => News::select(['id', 'title', 'slug', 'status', 'published_at', 'category'])->orderByDesc('published_at')->orderByDesc('id')->get(),
+            'pages' => Page::select(['id', 'title', 'slug', 'updated_at'])->orderBy('title')->get(),
+            'notices' => Notice::select(['id', 'kind', 'title', 'status', 'published_at'])->orderByDesc('id')->get(),
+            'events' => Event::select(['id', 'title', 'kind', 'date'])->orderByDesc('date')->get(),
         ]);
     }
 }

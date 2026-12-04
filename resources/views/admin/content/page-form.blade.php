@@ -12,13 +12,13 @@
                 <a class="x-link" href="{{ route('admin.tab', 'content') }}">Back to the content</a>
             </div>
 
-            <x-field name="title" label="Title" :value="old('title', $page->title)" required />
+            <x-field name="title" label="Title" :value="old('title', $page->title)" mark="required" />
             @if ($editing)
                 <p class="x-small x-muted" style="margin:0">Name: {{ $page->slug }}. The site uses it to find this text, so it stays fixed.</p>
             @else
-                <x-field name="slug" label="Name" :value="old('slug')" help="Small letters, digits and hyphens, for example code-of-conduct. It cannot be changed later. A new text appears on the site only where a page is built to show it." required />
+                <x-field name="slug" label="Name" :value="old('slug')" help="Small letters, digits and hyphens, for example code-of-conduct. It cannot be changed later. A new text appears on the site only where a page is built to show it." mark="required" />
             @endif
-            <x-textarea name="body" label="Text" :value="old('body', $page->body)" rows="20" help="Markdown: ## for a heading, **bold**, *italic*, - for a list, [text](address) for a link. HTML is shown as plain text." required />
+            <x-textarea name="body" label="Text" :value="old('body', $page->body)" rows="20" help="Markdown: ## for a heading, **bold**, *italic*, - for a list, [text](address) for a link. HTML is shown as plain text." mark="required" />
 
             <div class="x-row">
                 <button class="btn btn-primary" type="submit">Save</button>

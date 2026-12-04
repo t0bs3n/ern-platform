@@ -50,7 +50,7 @@ class NewsPagesTest extends TestCase
             ->assertSee('Post number 14')
             ->assertDontSee('Post number 2<', false)
             ->assertSee('Older posts')
-            ->assertSee('aria-current="page">1</span>', false);
+            ->assertSee('aria-current="page"><span class="x-vh">Page </span>1</span>', false);
 
         $this->get('/news?page=9')->assertNotFound();
 
