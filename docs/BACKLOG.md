@@ -12,7 +12,7 @@ Each task names:
 - **Mockup:** where to look in `docs/mockup/`.
 - **Test:** what must be proven by tests.
 
-Releases 0 and 1 are detailed. Releases 2 to 7 are outlines. Before a release starts, `/plan-release <n>` turns its outline into detailed tasks in this file.
+Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release starts, `/plan-release <n>` turns its outline into detailed tasks in this file.
 
 ---
 
@@ -500,20 +500,623 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R2-25, R2-22, R1-23, question 1
 - Tobi: See `docs/HUMAN_TODO.md`, R2-26. Upload to live, run the import workflow on live (trial run first), put the settings of R2-21 into the live `.env`, and, if question 1 is yes, forward papers.esportsresearch.net to `/database` in the customer area. Claude writes the steps into `docs/DEPLOY.md` beforehand.
 
-## Release 3: Teaching library (outline)
+## Release 3: Teaching library
 
-Run `/plan-release 3`. Mockup: `js/27-talk.js`, `js/28-zip.js`, `js/65-admin.js` (Teaching tab).
+Mockup: `js/27-talk.js` (Teaching library, teaching units, course guide, lecture pages, propose a lecture, My lectures), `js/28-zip.js` (the package), `js/65-admin.js` (Teaching tab and its overview lines), `js/60-members.js` (rows "Autumn lecture series" and "My lectures" on the member overview), `js/45-events.js` (lectures in the calendar), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 3". The release adds seven tables and changes no existing table.
 
-- Teaching unit model: recording link, length, chapters as time marks, outcomes, discussion questions, reflection prompts, 45-minute plan, permissions of the speaker
-- Teaching library page and unit pages, with student view and teacher guide
-- Course guide: how to run the series as a course, the essay, credit conversions as rough guides
-- Download of a unit as a package
-- Autumn series: programme as draft and published, lecture pages
-- Propose a lecture, without account, with a private link
-- "My lectures" for speakers
-- Teaching tab: proposals, the eight workflow steps, feedback to speakers, unit editor
-- The two ERNC26 talks named in `docs/DECISIONS.md` never get a unit
-- Check sheet and release check `[H]`
+Release 3 needs release 1 and, from release 2, only what is built: publications, their pages and citations (R2-01, R2-04), for the readings of a unit. It does not wait for the open tasks of release 2.
+
+Applies to every task of this release:
+
+- ERNC abstracts come with release 4. A teaching unit stands on its own. The link "The abstract with all references" and the "Optional" readings that point to an abstract are left out until then.
+- Not part of this release (production plan section 2, or marked "Idea" or "Not built" in the mockup): the link to learning platforms (LTI) and the course guide section "In your learning platform"; "Student view from a course" and "Hand in to my course"; the reflection note form (the reflection prompts stay); "Report an error" in a transcript; "Get the template" (the speaker template); packages as PDF, Word and PowerPoint (the package carries text files as in the mockup's sample, plus the speaker's own slides where permitted); "I am interested in presenting a lecture" in the profile, together with the card "Interested, but no topic yet?" and the line "Also interested in presenting". Say so in the hand-over notes. Do not show empty shells.
+- US spelling in every text taken from the mockup: "program" (also "Autumn program", "programs"), "analyze", "organizer", "behavior", "recognize", "labor". "Autumn series" stays. No em dashes.
+- Recordings are links to YouTube or Twitch. Nothing from YouTube or Twitch loads before the visitor presses "Play here". Without scripts, the recording opens on YouTube or Twitch in a new tab. Chapters and transcript passages are links to that moment.
+- The two ERNC26 talks named in `docs/DECISIONS.md` ("Being an Esports Fan Across Borders" and "Equality Work in Esports") never get a teaching unit, a recording or a transcript. R3-01 enforces this in code with tests.
+- E-mails to speakers are fixed texts with the private link. They never repeat what someone typed (question 3). Internal notes never leave the Teaching tab.
+- Every address under `/admin/teaching` uses `can:manage-teaching` (lecture team, admin). Every admin task tests, for each of its addresses: a lecture team member and an admin pass; a member, an editor, a Database Lead and a reviewer are refused with 403; a guest is sent to sign-in.
+- Every page works without JavaScript. Copy buttons, filtering without reload and the player are comfort in `public/js/ern.js`.
+- Times are stored in UTC and shown in the series' time zone with the zone named ("16:00 (Oslo time)").
+
+### Open questions for Tobi
+
+When Tobi answers a question, write under it `Answered <date>: <answer>` and record the decision in `docs/DECISIONS.md`. A task that needs a question counts as waiting for Tobi until that line exists. Never build on the recommended answer alone.
+
+1. **Lecture addresses with the year?** `docs/DECISIONS.md` gives a lecture of the series the address `/teaching/series/{n}`. A new series runs every autumn, so lecture 1 of 2027 and lecture 1 of 2028 would share one address, while the page promises "The link is permanent." Recommended: `/teaching/series/{year}/{n}`, for example `/teaching/series/2027/1`, recorded in section 2 of `docs/DECISIONS.md`. (Needed by R3-10, R3-11.)
+2. **Which permissions do speakers give, and how?** Recommended: three permissions. "The recording may be shown and linked" is needed before anything is public. "The slides may be shared in the teaching package" and "Teachers may adapt the slides" are optional. A speaker gives them in "My lectures" by ticking and pressing "Give these permissions", and the time is stored. For a recording without a proposal (for example an earlier talk), the lecture team records "Given on paper" with the date and keeps the paper outside the platform. A speaker can withdraw a permission at any time, and the unit goes offline at once. The board approves the exact wording before going live (R3-23). (Needed by R3-04, R3-18.)
+3. **What do e-mails to speakers contain?** The mockup says "You receive a copy of your proposal by e-mail". For "Become a Member" you decided on 4 December 2026 that the confirmation repeats nothing typed into the form, so that nobody can make ERN send their words to a stranger. Recommended: the same here. The confirmation is a fixed text with the private link to "My lectures", where the proposal can be read. Every later e-mail to a speaker is a fixed text that names what happened (new feedback, the outcome, selected, listed with a date) and carries the link. The feedback itself is read on the page. Step 1 of "What happens next" then reads "You receive a confirmation by e-mail, with a link to "My lectures"." (Needed by R3-12, R3-13, R3-15, R3-16, R3-17.)
+4. **How long are proposals kept?** Recommended: withdrawn, declined and canceled proposals are deleted 90 days after the outcome. Deferred ones are deleted 18 months after it, unless reopened. Proposals unchanged at "Proposed" or "Under review" for 12 months are deleted. Proposals of lectures that took place are deleted 12 months after the lecture. The teaching unit keeps the public speaker line and the record of the permissions for as long as it exists. (Needed by R3-22, R3-23.)
+5. **The call for autumn 2027 ends before the platform is live.** The mockup's example call closes on 28 February 2027, and release 1 goes live in May 2027. Recommended: the 2027 call runs as it does now. Afterwards the lecture team enters the selected 2027 speakers by hand in the Teaching tab, and each speaker gets the private link for permissions and materials. The proposal form is first used for the autumn 2028 call. (Needed by R3-16.)
+
+### [ ] R3-01 Teaching units: data and the two withheld talks
+- Model: opus
+- Needs: R1-20, R2-04
+- Can: The platform stores teaching units with recording, chapters, transcript, materials and the speaker's permissions, and refuses any unit for the two ERNC26 talks whose presenters asked not to be uploaded.
+- Mockup: `js/27-talk.js` (`UNIT`, `LQ`, `unitOf`, `lecBody`, `lectureView`), `js/65-admin.js` (`unitEditor`)
+- Do:
+  - Migrations and models `TeachingUnit`, the pivot `teaching_unit_publication` and `teaching_log`, as in `docs/DATA_MODEL.md`.
+  - Constants `TeachingUnit::LEVELS` (Bachelor, Master, Bachelor and Master, Doctoral), `STATUSES` (draft, recording, ready) and `RESERVED_SLUGS` (guide, propose, my-lectures, series).
+  - The slug is made from the title once, at most 80 characters, with `-2` and up on a clash, and is never reserved.
+  - `App\Teaching\WithheldTalks::isWithheld()` as in the data model, with a comment that quotes `docs/DECISIONS.md` section 3.
+  - A `saving` listener on `TeachingUnit` throws `App\Teaching\WithheldTalkException` when the title or the draft's title is withheld.
+  - Scope `public()`: status `recording` or `ready`, `permission_recording` true, and the title not withheld (a second guard, for rows written past the model).
+  - A helper for the line fields (one item per line, empty lines dropped, at most 10 lines of 300 characters).
+  - A factory with invented titles and speaker lines that end in "(example)".
+  - `TeachingSeeder`, called by `DatabaseSeeder` only (never by `ContentSeeder`): the three example units of the mockup with their texts from `UNIT` and `LQ`, in US spelling. Two are `ready`, "A framework for identifying healthy displays..." is `recording`. Permission source `paper`, with a comment "Example data for development. Not a real permission." Seeders already refuse to run on staging and live.
+- Test:
+  - The migrations run on SQLite (and on MySQL in the GitHub run).
+  - The seeder creates three units.
+  - Slug clash and reserved slugs.
+  - Both withheld titles are refused on create, on update and inside the draft, in variants: other case, curly quotes, without the subtitle, with extra spaces.
+  - `public()` leaves out drafts, units without recording permission, and a withheld row inserted with a raw query.
+  - Deleting a publication removes its pivot row.
+
+### [ ] R3-02 Teaching tab: library list and unit editor
+- Model: opus
+- Needs: R3-01
+- Can: The lecture team creates a teaching unit, saves drafts, previews them, publishes a new version, and takes a unit offline at once.
+- Mockup: `js/65-admin.js` (`teachingAdmin`, view "Teaching library", `unitEditor`), `js/90-router.js` (`unitopen`, `unitedit`, `unitprev`, `unitpub`)
+- Do:
+  - Routes: `App\Http\Controllers\Admin\TeachingUnitAdminController`, routes under `/admin/teaching` with `can:manage-teaching`, registered before the `{tab}` catch-all. `/admin/teaching` redirects to `/admin/teaching/library` (R3-14 changes this to the proposals). The tab link in `admin/layout.blade.php` points there.
+  - Sub-navigation (`resources/views/admin/teaching/_nav.blade.php`): Proposals (R3-14), Autumn program (R3-10), Teaching library.
+  - Library table columns: Teaching unit, Recording ("Ready"/"Not yet"), Guide and handout ("Ready"/"In preparation"), Permissions ("Signed"/"Asked"), Version ("1.N", plus ", draft saved", or "Draft"), Status ("Published"/"Recording only"/"Draft"), and an "Edit" button.
+  - "New teaching unit": a title field, then the editor.
+  - Editor `/admin/teaching/units/{unit}`. Every field is stored in the draft:
+    - title, speaker line, topic (with a `datalist` of the existing topics), level, prerequisites;
+    - "In brief" (Starting point, Purpose, Conclusion);
+    - "Learning outcomes" with the mockup's help text "One per line. Shown on the unit page and in the teacher guide.";
+    - "Before the lecture" and "In the seminar" questions (one per line), "Activity";
+    - "Essential readings": a GET search over published publications with an "Add" button per result, as in R2-09, plus "Remove" and the order;
+    - "What is public after publishing": "Nothing yet", "The recording, the transcript and the reading list", "The whole teaching unit".
+    - The recording fields come in R3-03, permissions and slides in R3-04.
+  - "Save the draft" says "Draft saved. Nothing is public until you publish." A hidden `draft_saved_at` refuses a save over someone else's newer draft: "Someone else saved this draft in the meantime. Reload the page."
+  - "Preview" opens `GET /admin/teaching/units/{unit}/preview`, which renders the unit page from the draft under the banner "Preview: what teachers will see after publishing". Until R3-06 it shows the mockup's preview box.
+  - "Publish version 1.N". With no draft, it is disabled and the line "Save a draft first." shows. Publishing runs in one transaction:
+    - It checks the draft for the chosen level. "Recording" needs the recording, its length and the recording permission. "The whole unit" also needs the outcomes, both question lists and the activity. Errors are tied to their fields.
+    - It copies the draft into the columns, syncs the readings, sets `version_minor` (0 the first time, then +1) and `published_at`, clears the draft and logs `published` with "1.N".
+    - Message: "Version 1.N is published. Teachers see it on the unit page and in the package."
+    - Keep the mockup's line "Publishing changes the unit page, the class plans and the package. Nobody is notified. Teachers see the new version number."
+  - "Take offline" (POST, with the line "The unit disappears from the library at once. Nothing is deleted.") sets status `draft` and logs `offline`.
+  - "Versions": a list from `teaching_log` ("1.N published on <date>").
+  - A withheld title shows on the title field: "This talk must never get a teaching unit: its presenters asked not to be uploaded."
+- Test:
+  - Create; save a draft (the public page is unchanged); the preview shows the draft.
+  - Publish 1.0, then 1.1.
+  - Publishing is refused with field errors when a requirement is missing.
+  - "Take offline" removes the unit from `public()`.
+  - A withheld title is refused on create, on save and on publish.
+  - A save over a newer draft is refused.
+  - A log line with the actor's id for each change.
+  - Access as stated for the release, on every address.
+
+### [ ] R3-03 Recording, chapters and transcript in the editor
+- Model: sonnet
+- Needs: R3-02
+- Can: The lecture team links the recording, gives its length, marks chapters by time and pastes the transcript.
+- Mockup: `js/65-admin.js` (`unitEditor`, fieldset "Recording"), `js/27-talk.js` (`transcript`, `trBlock`, `mmss`)
+- Do:
+  - "Link to the recording": `App\Teaching\Recording::parse()` accepts `https://www.youtube.com/watch?v=`, `https://youtu.be/`, `https://www.youtube.com/live/` and `https://www.twitch.tv/videos/<digits>`. It stores provider and id only. Error: "Enter a link to a video on YouTube or Twitch."
+  - `watchUrl($seconds)` gives `&t=570s` for YouTube and `?t=9m30s` for Twitch. `embedUrl($seconds, $host)` gives `https://www.youtube-nocookie.com/embed/<id>?start=` or `https://player.twitch.tv/?video=v<id>&parent=<host>&time=...&autoplay=false`.
+  - "Length in minutes": 1 to 180, with the mockup's help text.
+  - "Chapters (optional)": one per line, a time and a title, placeholder "0:00 Introduction", help text from the mockup. `App\Teaching\Chapters::parse()` takes `m:ss` or `h:mm:ss`, needs the times ascending and inside the length, at most 30 chapters, titles of at most 80 characters. Errors name the line: "Line 3: write a time and a title, for example 9:30 Laboratory and field."
+  - "Transcript (optional)": accepts WebVTT, SRT or `m:ss text` lines. `App\Teaching\Transcript::parse()` strips tags and cue settings, merges the repeated lines of automatic captions, allows at most 150,000 characters, and stores normalized `m:ss text` lines. The checkbox "A person has checked the transcript".
+  - "Recorded on" (date) and "Where" (for example "at ERNC26").
+  - All of these live in the draft.
+- Test:
+  - Each address form is accepted. Refused: `http:`, other hosts, playlists, `javascript:`.
+  - Watch and embed addresses for both providers.
+  - Chapters: valid ones, errors with line numbers, a time beyond the length.
+  - Transcript from VTT, from SRT, from plain lines, and refused when it is garbage. The normalized form is stored.
+  - The save address refuses a member with 403 and sends a guest to sign-in.
+
+### [ ] R3-04 Speaker permissions, slides and deleting a unit
+- Model: opus
+- Needs: R3-02, question 2
+- Can: The lecture team records what the speaker allowed and adds the slides. When a speaker withdraws permission, the unit goes offline at once. An admin can delete a unit.
+- Mockup: `js/65-admin.js` (`unitEditor`, fieldset "Permissions of the speaker", list "Materials")
+- Do:
+  - Fieldset "Permissions of the speaker", outside the draft (a change takes effect at once and is not versioned):
+    - the three checkboxes in the wording of question 2;
+    - the source, either "Given by the speaker in My lectures on <date>" (read only, set by R3-18 and R3-20) or "Given on paper" with a required date;
+    - "Save the permissions" logs `permissions`.
+    - Unticking the recording takes the unit out of `public()` at once: "The unit is offline until the recording may be shown again."
+  - Slides, in the draft:
+    - upload (pdf, pptx or odp, at most 25 MB, checked by the `mimes` rule, which reads the content, and by the extension), stored on the private disk under a random name;
+    - "Replace" and "Remove the slides";
+    - publishing swaps the file and deletes the old one after the commit;
+    - `GET /admin/teaching/units/{unit}/slides` lets the team download the draft file to check it.
+    - Too large for the server: "The file is too large. At most 25 MB."
+  - "Delete this teaching unit" (gate `administer` only), on a confirmation page `/admin/teaching/units/{unit}/delete`: "Delete this teaching unit? Its page, its package and its slides are deleted. Lectures of the series that point to it lose the link. This cannot be undone." DELETE removes the row, its readings and its files, and logs `unit_deleted` with the id only.
+- Test:
+  - Permissions are saved and logged. Unticking the recording hides the unit at once.
+  - "Given on paper" needs a date.
+  - Upload: the allowed types pass; svg, html, an exe and an exe renamed to `.pdf` are refused; more than 25 MB is refused.
+  - The file lies in private storage, not under `public/`. Publishing deletes the replaced file.
+  - An admin deletes a unit with its files. A lecture team member is refused the deletion with 403.
+  - Upload, download and delete refuse a member and an editor with 403 and send a guest to sign-in.
+
+### [ ] R3-05 Teaching library page
+- Model: sonnet
+- Needs: R3-01
+- Can: A visitor opens the Teaching library, reads the two ways to use it, and filters the teaching units by topic, level and readiness.
+- Mockup: `js/27-talk.js` (`lectures`, `unitCards`, `statusTag`), `js/90-router.js` (`tuready`, `tu-topic`, `tu-level`, `scrollto`)
+- Do:
+  - `GET /teaching`, navigation key `teaching`.
+  - Hero with the text and both buttons (links to `#sec-units` and `#sec-autumn`), and "Two ways to use it" as two link cards.
+  - "Teaching units" with one GET form:
+    - "Topic" (the topics of public units), "Level" (All levels, Bachelor, Master; a unit matches when its level contains the choice), the chip "Ready units only" (a checkbox), and a "Show" button that `ern.js` hides because it submits on change.
+    - Cards: the tag "Teaching unit ready" or "Recording available, unit in preparation", title, speaker line, the tags topic, level, "<n>-minute recording" and "Plans for 45, 60 and 90 minutes", and the link "Open the teaching unit" or "Open the recording".
+    - "No unit fits these filters." when the filters exclude all.
+    - When no unit is public at all, one line: "The first teaching units are being prepared." (new wording, list it in the hand-over note).
+    - The note under the cards, and the card "How a live lecture becomes a unit".
+  - Leave places for "Autumn series" (R3-11) and "Give a lecture" (R3-12).
+  - Add `'lectures' => '/teaching'` to `config/redirects.php` and remove its "not here yet" comment line.
+- Test:
+  - 200; only public units appear; each filter, and filters combined; unknown filter values are ignored.
+  - A withheld unit written with a raw query never appears.
+  - Both empty texts.
+  - `/lectures` redirects once to `/teaching`.
+  - Exactly one h1. No external script or frame.
+
+### [ ] R3-06 Unit page: student materials
+- Model: opus
+- Needs: R3-03, R3-05
+- Can: A student or teacher opens a unit, plays the recording after a click, jumps by chapter or transcript, searches what was said, and reads the readings, questions and reflection prompts.
+- Mockup: `js/27-talk.js` (`lectureView`, `lecBody` "watch", `trBlock`, `trHtml`), `js/20-conf.js` (`videoBlock`), `js/90-router.js` (`trgo`, `lectab`, `lecpreview`)
+- Do:
+  - `GET /teaching/{slug}`. Only `public()` units; everything else answers 404.
+  - Breadcrumbs "Teaching library", then "Teaching unit"; tags; h1; speaker line.
+  - Buttons "Get teaching materials" (to `#materials`, filled by R3-08) and "Preview the lecture" (to `#st-watch`).
+  - Tabs as links: "Student materials" (this page) and "Teacher guide" (`/teaching/{slug}/teacher-guide`).
+  - Watch:
+    - a player box with the local `img/hall.jpg`;
+    - a "Play here" button (scripts only) that inserts the frame from `Recording::embedUrl`;
+    - always a link "Watch on YouTube" or "Watch on Twitch" (new tab);
+    - the line "The player comes from YouTube. It loads only when you start it, and YouTube then sets its own cookies." (Twitch accordingly, as on ERN Live).
+  - "Chapters" with the mockup's help line. Each chapter is a link to `watchUrl`. With scripts and a running player, `ern.js` reloads the player at that moment.
+  - "In brief" when filled, without the line "In the words of the abstract.".
+  - "Transcript" when there is one:
+    - search field "Search in what was said" (GET `?q=` filters passages on the server; `<mark>` through `App\Support\Highlight`, escaped; `ern.js` filters as you type);
+    - the count line from the mockup; each passage a link with its time; "Not said in this talk.";
+    - the status line "Transcript status: made automatically, not yet checked by a person." or "Transcript status: checked by a person."
+  - "Read", "Essential": published publications only, as links to `/database/{slug}` with "surname · year · open access". "None set." when empty.
+  - "Discuss": "Before the lecture", "In the seminar".
+  - "Reflect": the mockup's three prompts, and the `<details>` "If you follow the whole autumn series" with its two prompts.
+  - Aside:
+    - "At a glance": Level, Prerequisites, Recording "<n> minutes, in full", Watching, Class time, Recorded, Version "1.N, reviewed <Month Year>";
+    - "Students will be able to".
+  - Page title is the unit's title. Add a canonical link.
+  - In `App\Http\Middleware\SecurityHeaders::CSP`, add `https://www.youtube-nocookie.com` to `frame-src`, and nothing else.
+- Test:
+  - 200 for a public unit. 404 for a draft, an offline unit, a withheld one, one without recording permission, and a reserved slug.
+  - The first response holds no frame, no YouTube or Twitch script and no outside image, only links.
+  - Transcript search filters and escapes `<script>`.
+  - Chapter links carry the right time.
+  - A hidden publication is left out of the readings.
+  - The CSP header is exactly the old one plus youtube-nocookie.
+  - One h1.
+
+### [ ] R3-07 Unit page: teacher guide
+- Model: sonnet
+- Needs: R3-06
+- Can: A teacher opens the class plans for 45, 60 and 90 minutes, the checklist, the activity, tips, assessment, and what they may do with the materials.
+- Mockup: `js/27-talk.js` (`lecBody` "teach", `planFor`), `js/90-router.js` (`planlen`)
+- Do:
+  - `GET /teaching/{slug}/teacher-guide`.
+  - `App\Teaching\ClassPlan::for(string $length, int $recordingMinutes)`, exactly as `planFor`. Where a computed row would come to zero minutes or fewer (recordings over about an hour), that length uses the "watch before class" plan of the 45-minute version. Write this into the hand-over note.
+  - Length chips as links `?plan=45|60|90` (default 60), with `aria-current`.
+  - For a unit at status `recording`, the notice "The teacher guide for this unit is in preparation" with its text.
+  - "Before the class" checklist (labeled checkboxes, nothing stored), "Activity", "Tips for the discussion", "Optional assessment" (link to `/teaching/guide#sec-essay`).
+  - "What you may do with the materials", built from the permissions. Slides: "Use them in class. Changes need the consent of the speaker." or "You may adapt them for your class.". Without shared slides: "The slides of the speaker are not part of this unit." (new wording).
+- Test:
+  - The plans for recordings of 15 and 45 minutes equal the mockup's rows; a 90-minute recording falls back.
+  - An unknown `plan` gives 60.
+  - The permission lines.
+  - 404 as in R3-06. One h1.
+
+### [ ] R3-08 Teaching materials and the package
+- Model: opus
+- Needs: R3-07, R3-04
+- Can: A teacher looks inside each file of a unit, downloads one file or the whole package as a zip, and copies the questions and the link for students.
+- Mockup: `js/27-talk.js` (`materials`, `FILES`, `pkgFiles`, `pkgName`, `qText`), `js/28-zip.js`, `js/90-router.js` (`pkglook`, `pkgsave`, `pkgzip`, `copyq`, `copylec`)
+- Do:
+  - Section "Teaching materials" (`id="materials"`) on the unit page, always open.
+  - `App\Teaching\Package::files(TeachingUnit): array` gives the files with the texts of `pkgFiles`, without the mockup's "sample" sentences:
+    - `README.md`, `teacher-guide.md`, `student-handout.md`, `worksheet.md`;
+    - `transcript.txt` when there is a transcript;
+    - `reading-list.txt` with APA lines and BibTeX through `App\Database\Citation`;
+    - the real slides file `slides.<ext>` when slides exist and `permission_slides_share` is set, otherwise `slides.md` with the note.
+    - Version "1.N, last reviewed <Month Year>".
+    - At status `recording`: only the transcript and the reading list. The other lines say "In preparation" ("3 of 6 files ready").
+  - Per file: label, type, "Look inside" as a `<details>` with a `<pre>` (not for slides), and "Download".
+  - `GET /teaching/{slug}/files/{file}`:
+    - the file names come from a fixed list;
+    - `Content-Disposition: attachment; filename="ern-unit-<first 30 characters of the slug>-<file>"`;
+    - text as `text/plain; charset=utf-8`;
+    - slides are streamed from the private disk.
+  - `GET /teaching/{slug}/package.zip`:
+    - built with `ZipArchive` into a temporary file under `storage/app/private/tmp`, with the folder `ern-unit-<slug30>/` inside;
+    - sent with `deleteFileAfterSend`;
+    - throttled to 20 a minute per internet address (cache only).
+  - Add `"ext-zip": "*"` to `composer.json`. Add the same check as for `intl` to `scripts/server.sh`, with the message "PHP_BIN has no zip extension. Switch it on in the customer area (PHP settings) and upload again."
+  - Buttons "Copy questions and prompts" and "Copy the link for students" (scripts only). Without scripts, a `<details>` "Questions and prompts as text".
+  - Keep "Links and downloads are all you need." and leave out the sentence about learning platforms.
+- Test:
+  - The file list per status.
+  - The texts contain the unit's outcomes and questions. The reading list matches `Citation::apa`.
+  - The zip opens with `ZipArchive` and holds exactly the expected names in its folder.
+  - Slides are included only with the permission and a file.
+  - An unknown file name gives 404. Files and zip of a draft, offline or withheld unit give 404.
+  - The attachment header. No temporary file is left after the answer. The throttle.
+
+### [ ] R3-09 Course guide
+- Model: sonnet
+- Needs: R3-05
+- Can: A teacher reads how to run the autumn series as a 5 ECTS course and copies the course description.
+- Mockup: `js/27-talk.js` (`course`, `COURSE`, `WORK`, `ESSAY`, `CREDITS`, `OBJECTIVES`, `courseText`), `js/90-router.js` (`copycourse`)
+- Do:
+  - `GET /teaching/guide`. Texts in the Blade template, in US spelling ("Analyze").
+  - `x-subnav`: At a glance, The semester, Workload, The essay, Credits, Who does what.
+  - Leave out the section "In your learning platform" and the bullet "The link to your learning platform".
+  - The essay section links to `/teaching#sec-autumn`.
+  - Aside:
+    - "Take it with you": the copy button (scripts), plus a `<details>` "The course description as text";
+    - "See one lecture", shown only when a public unit with status `ready` exists, linking to the newest one.
+- Test:
+  - 200; the four credit rows; the total of 130.
+  - No "Analyse" and no "programme" in the page.
+  - The example card appears only when a ready unit exists.
+  - One h1 and a title.
+
+### [ ] R3-10 Autumn series: dates and topics in the Teaching tab
+- Model: sonnet
+- Needs: R3-02, question 1
+- Can: The lecture team sets up an autumn series with its dates, topics, questions and call dates, and publishes it.
+- Mockup: `js/27-talk.js` (`COMING`, `ACROSS`, `DUE`, the call box in `propose`), `js/65-admin.js` (view "Autumn program")
+- Do:
+  - Migrations and models `LectureSeries` and `SeriesLecture`.
+  - `/admin/teaching/program`: choose the series by year.
+  - "New series": year; schedule note (default "Wednesdays, 16:00 (Oslo time), live on ERN Live"); time zone (default Europe/Oslo); call dates (Proposals until, Selection, Your answer by, Dates agreed by); "Across the series" questions.
+  - Lectures:
+    - add or edit: number (unique in the series); date and start time in the series' zone (stored in UTC); length (default 45); topic; one-line description; questions to discuss;
+    - "Remove" only while no proposal is scheduled in it;
+    - a select "Teaching unit" linking a unit.
+  - "Publish the series" makes its dates and topics public (speakers follow in R3-17). "Back to draft" is allowed only while no lecture has a public speaker.
+  - "Takes proposals": at most one series at a time.
+  - Log `series_changed`.
+  - `DatabaseSeeder` seeds the 2027 series from `COMING` (example dates, US spelling: "programs", "organizer").
+- Test:
+  - Create a series and its lectures.
+  - Times stored in UTC and shown in Oslo time across the clock change (8 September and 3 November).
+  - The number is unique.
+  - A lecture with a scheduled proposal cannot be removed.
+  - The rules for publishing and going back to draft. Only one series takes proposals.
+  - Access as stated for the release.
+
+### [ ] R3-11 Autumn series on the site: library section, lecture pages, calendar
+- Model: sonnet
+- Needs: R3-10, R3-06
+- Can: A visitor sees the autumn series on the Teaching page, opens each lecture's permanent page, adds a lecture to their calendar, and finds the lectures in the events list.
+- Mockup: `js/27-talk.js` (`lectures` "sec-autumn", `lecPage`, `STAGES`), `js/45-events.js` (the lecture entries), `js/60-members.js` (row "Autumn lecture series"), `js/90-router.js` (`copylink`)
+- Do:
+  - Library section "Autumn series <year>":
+    - shows the published series whose last lecture is at most 60 days past, otherwise the next published one; without one, the section and its hero button are hidden;
+    - schedule note, intro text, and the buttons "Run it as a course: the guide" and "Dates in the calendar" (`/events?kind=Lecture`);
+    - numbered list: "Lecture n · <weekday, day month year>", the public title or the topic, the speaker or "Speaker to be announced", the tag "Live lecture scheduled", and either the questions in a `<details>` or "Questions to discuss follow with the teaching materials.";
+    - the card "Across the series: questions for the essay", without the mockup's "examples" sentence.
+  - `GET /teaching/series/{year}/{n}`, for published series only:
+    - breadcrumbs; "Autumn series <year> · Lecture n of N"; h1; speaker;
+    - the stage list Upcoming, Live, Recording available, Teaching unit ready, computed from the time and the linked unit:
+      - before the start: "Upcoming";
+      - from the start until the length plus 30 minutes: "Live", with the notice and "Watch on ERN Live" (`/live`);
+      - afterwards with a public unit at `recording`: the player and chapters of R3-06;
+      - afterwards with a public unit at `ready`: "The teaching unit is ready" with its button;
+      - afterwards without a public unit: "The recording appears on this page soon." (new wording);
+    - "Before the lecture" card; "How to take part" card (US spelling);
+    - aside "When": the date and "16:00 in Oslo. About 45 minutes, then questions.", "Add to calendar" (`/teaching/series/{year}/{n}.ics` through `IcsWriter`, one entry, no session or cookie), "Copy the link" (scripts; the address is shown as text without them) and the line about the permanent link; "For": Level, Prerequisites.
+  - `EventCalendar` adds the lectures of published series: kind `Lecture`, title "Lecture n: <title>", link to the lecture page.
+  - Member overview (`members/index`): the row "Autumn lecture series" with the next lecture, when one is upcoming.
+- Test:
+  - The section shows published series only.
+  - A lecture page answers 404 for a draft series and for an unknown number.
+  - Each stage with a fixed clock: before, live, after without a unit, recording, unit.
+  - An offline or withheld unit is never shown.
+  - The .ics file is valid, carries `TZID=Europe/Oslo` and sets no cookie.
+  - The events list holds the lectures with their links. The member overview row.
+  - One h1.
+
+### [ ] R3-12 Propose a lecture
+- Model: opus
+- Needs: R3-10, question 3
+- Can: Anyone, with or without an account, proposes a lecture and gets a confirmation e-mail with a private link to "My lectures".
+- Mockup: `js/27-talk.js` (`propose`), `js/90-router.js` (`propose`)
+- Do:
+  - Migrations and models `LectureProposal` and `ProposalFeedback`.
+  - `GET /teaching/propose`. `POST` with the limiter `lecture-proposal`: 3 an hour per internet address (key hashed with the app key, as in R2-14) and 3 a day per e-mail address (hashed). The cache only.
+  - The form as in the mockup:
+    - "1. The lecture": Topic or working title*, Short description* (with its help text), Intended students*, Format and length*, What should students be able to do afterwards?
+    - "2. You": Name*, E-mail address* (placeholder "you@university.edu"), Your expertise on the topic, Availability in autumn, Your time zone.
+    - "3. Materials and support".
+    - A signed-in member sees the name and address of the account as text ("We use the name and e-mail address of your account."), and `user_id` is set. An address posted by a member is ignored.
+    - A hidden honeypot field `website`, as on `/join`.
+    - Errors: "This field is needed.", "Please choose one.", "Enter an e-mail address, for example you@university.edu." The lengths as in the data model.
+    - Above the button: "We use your details only for this proposal. See the privacy policy." (new wording, link to `/privacy`).
+  - Aside:
+    - "The call for autumn <year>" from the series that takes proposals, without "Example dates."; with none: "The dates of the next call follow." (new wording);
+    - "What happens next", step 1 as in question 3;
+    - "You do not need a finished package".
+  - On sending:
+    - Robot, or the same address and title within 24 hours: nothing is stored and the answer is the same.
+    - Otherwise store: series, step 0, token through `App\Teaching\ProposalLink::issue()`. Log `proposed`.
+    - After the answer (`defer`), send `ProposalReceived`: a fixed text and the link, with nothing typed. On failure, log without the address.
+    - Redirect with the thank-you card of the mockup: "Thank you, your proposal is with the lecture team", the title (escaped), "Status: Proposed. You hear from us by e-mail after the review."
+  - The lecture team gets no e-mail (R3-21 adds the overview line).
+- Test:
+  - A guest's proposal is stored with the token hash and the encrypted token. The e-mail goes to that address with a link of the right form, and its body contains neither title, description nor name.
+  - A member's proposal gets `user_id` and the account's address.
+  - Each required field and each length.
+  - The honeypot stores nothing and answers the same. The duplicate within 24 hours.
+  - Both rate limits.
+  - No internet address is stored in any table.
+  - A post without the CSRF token is refused.
+
+### [ ] R3-13 My lectures
+- Model: opus
+- Needs: R3-12
+- Can: A speaker opens their proposal through the private link, or as a member from the account. They read status and feedback, withdraw the proposal, send a revised version when asked, and ask for the link again.
+- Mockup: `js/27-talk.js` (`mylectures`, `OUTMSG`, `DUE`), `js/90-router.js` (`wswithdraw`, `wsresend`)
+- Do:
+  - `GET /teaching/my-lectures/{token}`:
+    - the token pattern `[A-Za-z0-9]{48}`; throttled to 60 a minute per address; found through `ProposalLink`;
+    - unknown: a 404 page "This link does not work anymore." with the form "Send me my link again";
+    - headers `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+  - `GET /teaching/my-lectures`:
+    - a guest sees "This page opens from the link in your confirmation e-mail, or from the member area.", the form "Send me my link again" and the button "Propose a lecture";
+    - a member sees every proposal with their `user_id`, or the same text without the form when there is none.
+  - A card per proposal:
+    - "Proposal · <level>", the title as h2;
+    - the status notice: the outcome label with its `OUTMSG` sentence, or the step label with its `DUE` sentence, filled from the series' dates (without dates, the same sentence without the date);
+    - "Your date: <date>, 16:00 (Oslo time)", followed by ", not public yet." until the program is published (R3-17);
+    - "Withdraw this proposal" (POST, only below "Scheduled" and without an outcome) answers "Your proposal is withdrawn." and logs;
+    - "Feedback from the lecture team": the date and the text, or "None yet.";
+    - at "Needs changes": the proposal's fields, filled in, and "Send the revised proposal". It saves, clears the outcome, sets step 1, logs `revised` and says "Sent again. The lecture team reviews the revised proposal.";
+    - until R3-18 and R3-19: "Uploads open once your lecture is scheduled."
+  - Aside "Questions?" with the address from `config('ern.lecture_team_email')` (default `board@esportsresearch.net`, as in the mockup).
+  - Internal notes and the owner are never shown.
+  - `POST /teaching/my-lectures/link`:
+    - an address field and a honeypot; throttled to 5 an hour per internet address and 2 an hour per e-mail address;
+    - when proposals exist for that address, one `MyLecturesLink` e-mail lists their links by date ("Proposal sent on 3 January 2027"), without titles;
+    - the same answer always: "If we have a proposal from this address, we sent you the link." (new wording).
+  - The member's own actions work under `/teaching/my-lectures/proposals/{id}/...` with `auth` and `can:use-member-area`, looked up through `$request->user()`.
+  - Member overview: the row "My lectures" with the newest proposal and its status.
+  - "Download my data" (`ProfileController::download`): the member's proposals with title, texts, status, dates and feedback, never the internal notes.
+- Test:
+  - A token opens its proposal. A wrong token gives 404 with the form. The `no-store` header.
+  - Withdraw is allowed and refused by step. The revision flow.
+  - "Send me my link again" mails a known address, mails nothing to an unknown one, and answers the same. Its rate limits.
+  - A member sees their own proposals. Another member's proposal answers 404 and stays unchanged.
+  - The guest page.
+  - Internal notes are absent from the page and from the data download. The download contains the proposals.
+
+### [ ] R3-14 Teaching tab: proposals and the eight steps
+- Model: opus
+- Needs: R3-13
+- Can: The lecture team reads every proposal, moves it through the eight steps or sets another outcome, keeps internal notes, names an ERN owner, renews a leaked link and deletes spam.
+- Mockup: `js/65-admin.js` (`teachingAdmin` "proposals", `propDetail`, `WF`, `WFTODO`, `OUTS`), `js/90-router.js` (`admprop`, `wfnext`, `wfback`, `wfout`)
+- Do:
+  - `/admin/teaching/proposals` comes first in the sub-navigation, and `/admin/teaching` now redirects here. The tab bar shows the count of proposals at "Proposed" or "Under review" without an outcome.
+  - The list: "name · level", title, the tag "Step n of 8: <step>" or the outcome, "Open". Open proposals first, newest first.
+  - Detail `/admin/teaching/proposals/{proposal}`:
+    - "Proposal by <name>, not a member · <level> · available: ..."; title; description; every other field, the address as text;
+    - the step list with `aria-current`;
+    - "To do at this step" (the `WFTODO` items as a plain list, nothing stored; hand-over note);
+    - the select "ERN owner" (users with the lecture team or admin role);
+    - "Move to: <next step>" and "One step back" (POST);
+    - "Or another outcome", with the mockup's rules by step, and the line "Write the feedback first. The speaker sees the outcome and the feedback together.";
+    - "Reopen the proposal" once an outcome is set.
+  - Rules for moving:
+    - Moving to "Teaching unit published" needs a linked public unit at `ready` ("Publish the teaching unit first.").
+    - A hidden field with the current step refuses a stale change: "Someone else changed this proposal in the meantime."
+  - "Internal notes" with placeholder "Only the lecture team sees this." and help "Never sent to the speaker.", and "Save the notes".
+  - "Make a new private link": the old link stops working and the speaker gets the new one by `MyLecturesLink`. Logs `link_renewed`.
+  - "Delete this proposal", only at step 0 without an outcome, or after "Declined" or "Withdrawn". Confirmation page: "Delete this proposal? Use this for spam. The proposal, its feedback and its files are deleted. This cannot be undone." It deletes, and logs `proposal_deleted` with the id only.
+  - Every change logs with the actor.
+- Test:
+  - Forward and back; outcomes allowed and refused per step; reopen.
+  - The last step is refused without a ready unit. A stale step is refused.
+  - Notes are saved, and appear neither in "My lectures", nor in e-mails, nor in the data download.
+  - The owner select offers only the lecture team and admins.
+  - The new link works and the old one gives 404.
+  - The delete rules, including the files.
+  - The log lines. Access as stated for the release, on every address.
+
+### [ ] R3-15 Feedback and news to the speaker
+- Model: opus
+- Needs: R3-14, question 3
+- Can: The lecture team sends feedback and outcomes. The speaker gets an e-mail that there is news and reads it in "My lectures".
+- Mockup: `js/65-admin.js` (`propDetail`, the feedback form), `js/90-router.js` (`lecfb`, `wfout`), `js/27-talk.js` ("You get an answer by e-mail, with feedback either way.")
+- Do:
+  - "Feedback to the speaker" (at most 3,000 characters) with "Send the feedback". Error: "Write the feedback first."
+  - Stores a row and says: "Feedback recorded. The speaker reads it in "My lectures". Internal notes are never sent."
+  - The list "Sent to the speaker".
+  - E-mail `ProposalNews` (HTML and plain text, subject "News about your lecture proposal") with the private link. It is sent:
+    - on new feedback ("The lecture team has written feedback on your proposal.");
+    - on moving to "Selected";
+    - on the outcomes Needs changes, Declined, Deferred and Canceled, with the speaker's `OUTMSG` sentence;
+    - never when the speaker withdrew.
+  - Never in the e-mail: the feedback text, internal notes, the name or address of a lecture team member, other proposals.
+  - A failed send is logged without the address. The detail page shows "The e-mail could not be sent."
+- Test:
+  - Feedback is stored and shown in "My lectures" with its date.
+  - The e-mail goes to the proposal's address, its link opens the proposal, and it contains neither the feedback nor the notes.
+  - One e-mail per kind. A withdrawal by the speaker sends nothing.
+  - Empty feedback gives the error.
+  - The feedback address refuses a member and an editor with 403 and sends a guest to sign-in.
+
+### [ ] R3-16 Add a proposal by hand
+- Model: opus
+- Needs: R3-15, question 5
+- Can: The lecture team enters a speaker who was selected outside the platform, and the speaker gets a private link for permissions and materials.
+- Mockup: none beyond the proposal form (question 5)
+- Do:
+  - `/admin/teaching/proposals/new`: the proposal fields, "Start at step" (Proposed, Selected, Scheduled), and "Send the speaker the link now".
+  - `source` is `manual`. The same address with the same title shows a warning with a link to the existing proposal.
+  - E-mail `ProposalAdded`, a fixed text ("The ERN lecture team has added your lecture to the platform. Use this link to see it, give your permissions and send your materials.") with the link. Sent only when ticked.
+  - Logs `added`.
+- Test:
+  - Created at the chosen step.
+  - The e-mail only when ticked, and its link works.
+  - The duplicate warning.
+  - Access as stated for the release.
+
+### [ ] R3-17 Autumn program: draft and publish
+- Model: opus
+- Needs: R3-16, R3-11
+- Can: The lecture team schedules proposals into lecture dates as a draft, previews the public list and publishes it. Speakers of newly listed lectures get an e-mail.
+- Mockup: `js/65-admin.js` (view "Autumn program", `draftProg`, `progDiffers`, `freeSlot`, the select "Date" in `propDetail`), `js/90-router.js` (`progpub`, `progprev`, `wf-slot`, `wfnext`)
+- Do:
+  - In the proposal detail, from "Scheduled": the select "Date" with the lectures of the series; taken dates are marked "(taken)" and refused with "This date is taken by another lecture."
+  - Moving to "Scheduled" takes the first free date. Going below it, or setting an outcome, frees the date.
+  - `/admin/teaching/program` table: Date; Lecture (or "Open slot: <topic>"); Speaker (or "To be found"); ERN owner; Step; Public ("Yes" or "Draft only").
+  - Above it, either the notice "The draft differs from the public program" with its text, "Publish the program" and "Preview the public list" (`?preview=1`), or "The public program matches this plan".
+  - "Publish the program" (POST, one transaction):
+    - copies title, name, description and level of each scheduled proposal into `public_*`, or clears them for an open slot;
+    - sends `LectureListed` (a fixed text, the date in Oslo time, the address of the lecture page, the private link) only to speakers who are newly listed;
+    - logs `program_published`;
+    - says "Published. The Teaching page and the events calendar show the new program."
+  - "My lectures" shows ", not public yet." until then.
+  - Public pages and the calendar read `public_*` only.
+- Test:
+  - Assign; a taken date is refused; the date is freed on step back and on an outcome.
+  - The "differs" notice. The preview leaves the public pages unchanged.
+  - Publishing copies the values, and later changes to a proposal stay private until the next publication.
+  - E-mail only to newly listed speakers (publishing again sends none). A speaker who was unscheduled disappears from the public list when published.
+  - Access as stated for the release.
+
+### [ ] R3-18 Speaker permissions in My lectures
+- Model: opus
+- Needs: R3-14, R3-04, question 2
+- Can: A scheduled speaker gives, changes or withdraws the permissions for the recording and the slides.
+- Mockup: `js/65-admin.js` (`WFTODO`: "Permissions for recording and slides signed"; `unitEditor`, the permissions fieldset)
+- Do:
+  - From "Scheduled", a section "Permissions" in "My lectures": the three checkboxes in the wording of question 2 (marked in the code as waiting for the board's approval in R3-23), "Give these permissions", later "Save my permissions", and "You gave these permissions on <date>."
+  - When a unit is linked, its permission fields follow at once, with source `online` and the time.
+  - Withdrawing the recording permission takes a linked unit offline at once, logs, and adds the overview line of R3-21.
+  - Message: "Thank you. Your permissions are saved."
+  - Works through the private link and the member route.
+- Test:
+  - Give, change, withdraw; the unit goes offline at once.
+  - Refused before "Scheduled".
+  - Both routes. Another member's proposal answers 404.
+  - Log lines.
+
+### [ ] R3-19 Speaker materials
+- Model: opus
+- Needs: R3-18
+- Can: A scheduled speaker uploads the slides, writes the reading list, two questions to prepare and an idea for the activity, and submits the changes for review.
+- Mockup: `js/27-talk.js` (`mylectures`, `MYMAT`), `js/90-router.js` (`wsup`, `wssend`)
+- Do:
+  - From "Scheduled" without an outcome: "My teaching materials".
+    - "Slides" is a file: pdf, pptx or odp, at most 25 MB, on the private disk under a random name.
+    - "Reading list", "Two questions to prepare" and "An idea for the activity" are text fields of at most 3,000 characters (a deviation from the mockup's uploads, to keep files to a minimum; say so in the hand-over note).
+    - The state per item: "Missing", "Uploaded <time>, not yet sent for review" or "Sent for review". Buttons "Upload" or "Replace".
+  - "Submit changes for review": with nothing changed, "Upload or replace a file first." Otherwise it sets `materials_sent_at` and says "Sent for review. An editor checks your changes before they go public." The line "Last sent <date>. An editor checks it before anything goes public."
+  - Uploads are throttled to 20 an hour per proposal. Too large: "The file is too large. At most 25 MB."
+  - Files are never public.
+- Test:
+  - The allowed types; refused: svg, html, exe, and an exe renamed to `.pdf`; the size limit.
+  - Stored privately. "Replace" deletes the old file.
+  - The states.
+  - Refused before "Scheduled".
+  - Both routes. Another member's proposal answers 404.
+
+### [ ] R3-20 From proposal to teaching unit
+- Model: opus
+- Needs: R3-19, R3-17
+- Can: The lecture team creates the unit from a proposal and accepts the speaker's changes into the unit's draft.
+- Mockup: `js/65-admin.js` (view "Teaching library": proposal rows, "Changes from the speaker to review, sent <date>", "Accept the changes"), `js/90-router.js` (`wsaccept`)
+- Do:
+  - The library table also lists proposals from "Materials in preparation" onward without a unit, with the button "Create the teaching unit". It fills a new unit's draft with title, speaker line (the name), level and outcomes; copies the permissions with source `online`; links proposal, unit and the proposal's series lecture.
+  - Rows with sent materials show the tag and "Accept the changes":
+    - the slides are copied into the unit's draft;
+    - the three texts appear beside the editor in a box "From the speaker", to be worked in by hand (nothing goes public by itself);
+    - sets `materials_accepted_at` and says "Accepted. The materials of the speaker are in the unit draft now. Publish the unit to make them public.";
+    - logs.
+  - The speaker sees "Accepted on <date>".
+- Test:
+  - Creating the unit copies fields and permissions and sets the links.
+  - Accepting copies the slides into the draft, and the public unit is unchanged until publishing.
+  - The speaker's texts never reach a public page without publishing.
+  - Access as stated for the release.
+
+### [ ] R3-21 Overview lines and tiles for teaching
+- Model: sonnet
+- Needs: R3-20
+- Can: The lecture team sees on the admin overview what waits for it.
+- Mockup: `js/65-admin.js` (overview: the teaching lines of "Needs attention", the tab count)
+- Do: In `App\Admin\Attention`, for `manage-teaching` only:
+  - "N proposals wait for an answer, due <answer by>" (owner "Lecture team", action "Review");
+  - "Materials of <name> are due two weeks before the lecture" (scheduled, lecture within 21 days, nothing sent; owner: the ERN owner's name or "Lecture team"; action "Open the proposal");
+  - "Changes from a speaker wait for review" (action "Review");
+  - "The autumn program has changes that are not public" (action "Preview and publish");
+  - "N lectures of the autumn series have no speaker" (action "See the program");
+  - "N teaching units have no signed permissions yet" (action "Open the library");
+  - "A speaker withdrew permission for a recording";
+  - the tile "Proposals to answer".
+- Test:
+  - Each line appears with matching data and counts.
+  - A Database Lead and an editor see none of them.
+
+### [ ] R3-22 Deleting old proposals
+- Model: opus
+- Needs: R3-14, question 4
+- Can: Proposals are deleted when the privacy policy says so, without anyone remembering to.
+- Mockup: none (`docs/DATA_MODEL.md`, Release 3, Retention)
+- Do:
+  - Command `ern:delete-old-proposals`, scheduled daily in `routes/console.php`, with the rules of question 4.
+  - Deletes rows, their feedback and their files.
+  - The public program copies and the units keep their speaker line and permission record.
+  - Logs one `deleted_by_rule` line with the count. The command's output holds counts only.
+- Test:
+  - Each rule on the day before and the day after its limit.
+  - Open proposals stay. Files are removed.
+  - The linked unit and the public program are unchanged.
+  - The log line holds no personal data.
+
+### [H] R3-23 Privacy policy and the permission text
+- Needs: R3-18, R3-22
+- Tobi: See `docs/HUMAN_TODO.md`, R3-23. The board approves the wording of the three speaker permissions and adds the teaching library to the privacy policy. Claude gives Tobi a plain list taken from `docs/DATA_MODEL.md`, and afterwards replaces the draft permission text with the approved one in a small follow-up commit. Must be done before the live upload of this release.
+
+### [ ] R3-24 Accessibility and phone pass
+- Model: sonnet
+- Needs: R3-21, R3-22
+- Can: Every page of release 3 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
+- Do:
+  - Go through every template of this release as in R1-20: one h1; labels on every field, select and checkbox; errors tied to their fields; visible focus on chips, tabs, `<details>` and the "Play here" button; `aria-current` on steps, tabs and plan lengths; `aria-live` on the transcript count; no horizontal scrolling at 360 pixels with the wide admin tables (wrap them in `x-table`), long titles and `<pre>` file texts.
+  - With scripts off, check: library filters, the unit page, the transcript search, chapter links, the package download, the course guide, the lecture page with its .ics, propose, "My lectures" (withdraw, revise, permissions, upload), and every Teaching tab form.
+  - Extend the R1-20 test to the new public addresses. Write what could only be checked by reading the code into the hand-over note.
+- Test:
+  - Every new public address answers 200 with exactly one h1 and a title.
+  - The unit page and the lecture page contain no external script or frame in their first response.
+
+### [ ] R3-25 Release notes and check sheet
+- Model: sonnet
+- Needs: R3-24
+- Can: A person who did not build the release can check it.
+- Do: Write `docs/checks/release-3.md` in the form of `docs/checks/release-1.md`, with about twenty tasks, each with the expected result and the mockup page to compare with:
+  - a visitor: library and filters, a unit with player, chapters and transcript search, the teacher guide, one file and the zip, the course guide, a lecture page and its calendar file, propose as a guest, "My lectures" by link, link again, withdraw;
+  - a speaker: revise, permissions, upload slides, submit;
+  - the lecture team: create and publish a unit, take it offline, record permissions, set up the series, move a proposal through the steps, feedback, add a proposal by hand, schedule and publish the program, create a unit from a proposal and accept changes.
+  - Include one task that tries to create a unit titled "Equality Work in Esports" and expects the refusal.
+  - List what is not part of this release. Plain words.
+
+### [H] R3-26 Release check on staging
+- Needs: R3-25
+- Tobi: See `docs/HUMAN_TODO.md`, R3-26. Start the upload to staging. Give the tester the lecture team role in the rights editor. A person who did not build it works through `docs/checks/release-3.md`, with two e-mail addresses of their own. Findings go back to Claude as new tasks at the end of this release.
+
+### [H] R3-27 Teaching on live
+- Needs: R3-26, R3-23, R1-23
+- Tobi: See `docs/HUMAN_TODO.md`, R3-27. The board names the lecture team. An admin gives them the role on live. After the upload to live, the lecture team enters the real 2027 series, publishes it, and adds the selected 2027 speakers by hand (question 5).
 
 ## Release 4: Conference pages (outline)
 

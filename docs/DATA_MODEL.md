@@ -152,3 +152,209 @@ Who did what in the Database tab. Ids and an action word only, like `member_admi
 - `App\Database\Citation`: APA line and BibTeX entry, as `apa()` and `bibtex()` in `js/30-db.js`.
 - `App\Database\Sources\{Crossref,OpenAlex,PubMed}`: the framework's HTTP client with timeouts and polite headers. `App\Database\Classifier` (task R2-18, not built yet): Haiku through the framework's HTTP client, no extra package.
 - Gates: `manage-database` (Database Lead, Admin) for everything under `/admin/database`; `use-member-area` for everything under `/saved/*` that writes. Saved rows are always looked up through `$request->user()`, so another member's id answers 404.
+
+## Release 3: Teaching library
+
+Planned on 5 December 2026 by `/plan-release 3`. Seven new tables, no change to existing tables. All migrations run on SQLite and MySQL. Times in UTC, shown in the time zone of the series (Europe/Oslo) with the zone named.
+
+### Overview
+
+```
+users ─┬─< lecture_proposals (user_id: a member's own proposal; owner_id: ERN owner) ──< proposal_feedback
+       ├─(actor)─< teaching_log
+       └─(draft_saved_by)─< teaching_units
+lecture_series ──< series_lectures ──(proposal_id: draft, public_proposal_id: published)──> lecture_proposals
+                         └── teaching_unit_id → teaching_units
+lecture_proposals.lecture_series_id → lecture_series
+teaching_units ──< teaching_unit_publication >── publications (release 2)
+teaching_units.lecture_proposal_id → lecture_proposals
+```
+
+Personal data in this release:
+- `lecture_proposals` holds name, e-mail address, expertise, availability, time zone, the proposal's texts, the speaker's permissions and materials.
+- `proposal_feedback` holds the lecture team's words about a person's proposal.
+- Slides files hold the speaker's own work.
+- Actor ids in `teaching_log`.
+
+Public by the speaker's choice: `teaching_units.speaker_line`, the transcript (the speaker's words), and `series_lectures.public_speaker`. No internet address and no browser data is stored anywhere. Rate limits live in the cache only.
+
+### lecture_series
+
+One autumn series. The dates and topics become public when the series is published. Speakers become public only with the program publication (see `series_lectures`).
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| year | smallint unsigned, unique | The address `/teaching/series/{year}/{n}` (open question 1). |
+| schedule_note | string(120) | For example "Wednesdays, 16:00 (Oslo time), live on ERN Live". |
+| timezone | string(64), default `Europe/Oslo` | The zone in which every lecture of the series is shown. |
+| status | string(10), default `draft` | `draft` or `published`. |
+| takes_proposals | boolean, default false | At most one series at a time. Its call dates appear on `/teaching/propose`. |
+| call_closes_on | date, nullable | "Proposals: Until ..." |
+| selection_period | string(60), nullable | "March 2027, all proposals together" |
+| answer_by | date, nullable | "Your answer: By ..." |
+| dates_agreed_by | string(60), nullable | "We agree a date with you by ..." |
+| across_questions | text, nullable | "Across the series: questions for the essay", one per line, at most 10. |
+| published_at | timestamp, nullable | |
+| created_at, updated_at | timestamps | |
+
+### series_lectures
+
+One lecture date of a series. It holds a draft (the scheduled proposal) and a published copy (the `public_*` fields). Public pages read only the published copy.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| lecture_series_id | foreignId → lecture_series, cascadeOnDelete | |
+| number | tinyint unsigned | Unique with `lecture_series_id`. "Lecture n of 6". |
+| starts_at | timestamp | UTC. Entered and shown in the series time zone. |
+| minutes | smallint unsigned, default 45 | |
+| topic | string(200) | The title of an open slot ("Open slot: ..."). |
+| topic_description | string(500), nullable | The one-line description. |
+| questions | text, nullable | "Questions to discuss" for an open slot, one per line, at most 5. |
+| proposal_id | foreignId → lecture_proposals, nullable, unique, nullOnDelete | The draft: which proposal is scheduled here. |
+| public_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Who was listed at the last publication. Used to find speakers who are newly listed. |
+| public_title, public_speaker, public_description, public_level | string(200), string(300), text, string(30), all nullable | Copied at "Publish the program". Empty means an open slot. |
+| teaching_unit_id | foreignId → teaching_units, nullable, nullOnDelete | The unit made from this lecture. |
+| created_at, updated_at | timestamps | |
+
+Indexes: unique `(lecture_series_id, number)`, `starts_at`.
+
+### lecture_proposals (personal data)
+
+A proposal from `/teaching/propose`, or one the lecture team entered by hand. Seen by its speaker (by the private link, or as a member) and by the lecture team.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| lecture_series_id | foreignId → lecture_series, nullable, nullOnDelete | The series that took proposals when it was sent. |
+| user_id | foreignId → users, nullable, nullOnDelete | Set when a signed-in member proposes. Null means "not a member". |
+| source | string(8), default `form` | `form` or `manual`. |
+| token_hash | char(64), unique | sha256 of the private link's token, for lookup. |
+| token | text | The same token, stored with the framework's `encrypted` cast, so the link can be sent again. It is never shown in the admin area and never written to a log. |
+| title | string(200) | |
+| description | text | At most 2,000 characters. |
+| level | string(30) | `Bachelor`, `Master`, `Bachelor and Master`, `Doctoral`. |
+| format | string(60) | One of the four formats in the mockup. |
+| outcomes | text, nullable | At most 1,500. |
+| name | string(150) | |
+| email | string(255), index | Lower case. |
+| expertise, materials_offer, support_wish | text, nullable | At most 1,500 each. |
+| availability | string(200), nullable | |
+| timezone_note | string(100), nullable | Free text ("Eastern Time"). |
+| step | tinyint unsigned, default 0 | 0 to 7: Proposed, Under review, Selected, Scheduled, Materials in preparation, Ready for live delivery, Recording ready, Teaching unit published. |
+| outcome | string(16), nullable | `needs_changes`, `declined`, `deferred`, `withdrawn`, `canceled`. |
+| outcome_at | timestamp, nullable | Retention counts from here. |
+| owner_id | foreignId → users, nullable, nullOnDelete | The "ERN owner". |
+| internal_notes | text, nullable | Lecture team only. Never shown to the speaker, never in an e-mail or a data download. |
+| perm_recording, perm_slides_share, perm_slides_adapt | boolean, default false | The speaker's answer in "My lectures" (open question 2). |
+| permissions_at | timestamp, nullable | |
+| slides_path | string(255), nullable | Private disk, `teaching/proposals/{id}/slides-<random>.<ext>`. |
+| slides_ext | string(5), nullable | `pdf`, `pptx`, `odp`. |
+| slides_uploaded_at | timestamp, nullable | |
+| mat_reading, mat_questions, mat_activity | text, nullable | "Reading list", "Two questions to prepare", "An idea for the activity". At most 3,000 each. |
+| materials_changed_at, materials_sent_at, materials_accepted_at | timestamp, nullable | |
+| created_at, updated_at | timestamps | |
+
+Indexes: `token_hash` unique, `email`, `(step, outcome)`, `user_id`.
+
+### proposal_feedback (personal data)
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| lecture_proposal_id | foreignId → lecture_proposals, cascadeOnDelete | |
+| body | text | At most 3,000. Read by the speaker in "My lectures". Never in an e-mail. |
+| sent_by | foreignId → users, nullable, nullOnDelete | Shown in the admin area only. |
+| created_at | timestamp | |
+
+### teaching_units
+
+A teaching unit. The published content lives in the columns. The editor works on `draft` until "Publish version 1.N" copies it into the columns. Permissions are not part of the draft: a change takes effect at once.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| slug | string(90), unique | Made once from the title, at most 80 characters, `-2` and up on a clash. Never `guide`, `propose`, `my-lectures` or `series`. |
+| title | string(250) | Never one of the two withheld ERNC26 talks (see below). |
+| speaker_line | string(500) | As the abstracts' "by" line: names and institutions. |
+| topic | string(60) | Free text. The library's topic filter lists the topics of public units. |
+| level | string(30) | As in proposals. |
+| prerequisites | string(200), default `None` | |
+| brief_start, brief_purpose, brief_conclusion | string(600), nullable | "In brief": Starting point, Purpose, Conclusion. |
+| outcomes, questions_before, questions_seminar | text, nullable | One item per line, at most 10 lines of 300 characters. |
+| activity | text, nullable | At most 1,500. |
+| recording_provider | string(8), nullable | `youtube` or `twitch`. |
+| recording_id | string(32), nullable | The video id only, never a free web address. |
+| recording_minutes | smallint unsigned, nullable | 1 to 180. The class plans are built from it. |
+| chapters | json, nullable | `[[seconds, "title"], ...]`, at most 30, ascending. |
+| recorded_on | date, nullable | |
+| recorded_where | string(150), nullable | "at ERNC26", "Autumn series 2027". |
+| transcript | mediumText, nullable | Normalized lines `m:ss text`, at most 150,000 characters. |
+| transcript_checked | boolean, default false | "made automatically, not yet checked by a person" or "checked by a person". |
+| slides_path | string(255), nullable | Private disk, `teaching/units/{id}/slides-<random>.<ext>`. |
+| slides_ext | string(5), nullable | |
+| permission_recording | boolean, default false | Without it the unit is never public. |
+| permission_slides_share | boolean, default false | Slides go into the package only with it. |
+| permission_slides_adapt | boolean, default false | "Teachers may adapt the slides". |
+| permissions_at | timestamp, nullable | |
+| permissions_source | string(8), nullable | `online` (given in "My lectures") or `paper`. |
+| status | string(10), default `draft` | `draft`, `recording` (recording, transcript, reading list), `ready` (the whole unit). |
+| version_minor | smallint unsigned, nullable | Null means never published. Shown as "1.N". |
+| published_at | timestamp, nullable | "reviewed <Month Year>". |
+| draft | json, nullable | Every content field above, plus `publication_ids`, the new `slides_path` and the chosen `status`. |
+| draft_saved_at | timestamp, nullable | Also guards against two people saving over each other. |
+| draft_saved_by | foreignId → users, nullable, nullOnDelete | |
+| lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | |
+| created_at, updated_at | timestamps | |
+
+Indexes: `slug` unique, `(status, topic)`, `(status, level)`.
+
+Public means: `status` is `recording` or `ready`, `permission_recording` is true, and the title is not withheld (`TeachingUnit::scopePublic`). Release 4 may add an `abstract_id` when abstracts exist.
+
+### teaching_unit_publication
+
+The essential readings: `teaching_unit_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `position` (smallint unsigned). Primary key `(teaching_unit_id, publication_id)`. Hidden or merged publications are left out when shown.
+
+### teaching_log
+
+Who did what in the Teaching tab and in "My lectures". Ids and an action word only, like `database_log`.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| actor_id | foreignId → users, nullable, nullOnDelete | Null for a speaker using the private link, and for the scheduler. |
+| action | string(24) | `unit_created`, `draft_saved`, `published`, `offline`, `permissions`, `unit_deleted`, `proposed`, `added`, `revised`, `withdrawn`, `step`, `outcome`, `reopened`, `owner`, `feedback`, `notes`, `link_renewed`, `series_changed`, `program_published`, `materials_sent`, `materials_accepted`, `proposal_deleted`, `deleted_by_rule` |
+| lecture_proposal_id | unsigned bigint, nullable | No foreign key, because proposals are deleted by rule. |
+| teaching_unit_id | unsigned bigint, nullable | No foreign key, for the same reason. |
+| detail | string(60), nullable | A step name, a version "1.3", a count. Never free text from a person. |
+| created_at | timestamp | |
+
+### Retention (subject to open question 4)
+
+| What | Deleted |
+|---|---|
+| Proposal withdrawn, declined or canceled | 90 days after `outcome_at`, by the daily job `ern:delete-old-proposals` |
+| Proposal deferred to next autumn | 18 months after `outcome_at`, unless reopened |
+| Proposal still at "Proposed" or "Under review", unchanged for 12 months | Then |
+| Proposal scheduled or later | 12 months after the date of its lecture (or 12 months after its last change, if no lecture) |
+| Feedback, the proposal's slides file | With the proposal |
+| Teaching unit | Never by rule. "Take offline" hides it at once. An admin can delete it (page, readings, slides). |
+| Permission record on the unit | As long as the unit exists (proof of consent) |
+| Public program copy (`public_*`) | Stays when the proposal is deleted: it is what was published |
+| teaching_log | Ids and action words only. Kept like the other logs, until the board sets a period. |
+| A proposal spam-deleted by the lecture team | At once |
+
+Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. The proposal keeps its own name and address and follows the rules above.
+
+### Code that connects it
+
+- `App\Teaching\WithheldTalks::isWithheld(string $title): bool`. It folds the title to lower-case ASCII, turns everything that is not a letter or digit into single spaces, and matches "being an esports fan across borders" and "equality work in esports". It is used by a `saving` listener on `TeachingUnit` (which throws, for the title and for the draft title), by the editor's validation, and by `scopePublic()` as a second guard. Release 4 uses it for recordings and transcripts on abstract pages. It quotes `docs/DECISIONS.md` section 3.
+- `App\Teaching\Recording`: parses a YouTube or Twitch address into provider and id, and gives `watchUrl($seconds)` and `embedUrl($seconds, $host)` (youtube-nocookie.com, player.twitch.tv).
+- `App\Teaching\Chapters`, `App\Teaching\Transcript`: parse the editor's text (WebVTT, SRT or `m:ss` lines) and search passages.
+- `App\Teaching\ClassPlan`: the 45, 60 and 90 minute plans of the mockup's `planFor`.
+- `App\Teaching\Package`: the files of a unit, as text, and the zip through PHP's `ZipArchive` (extension `zip`, no Composer package).
+- `App\Teaching\ProposalLink`: issues the 48-character token, stores its hash and its encrypted form, and finds a proposal by token with `hash_equals`.
+- Mail classes with HTML and plain text: `ProposalReceived`, `ProposalAdded`, `MyLecturesLink`, `ProposalNews`, `LectureListed`. They are fixed texts with the private link and repeat nothing a person typed.
+- Gates: `manage-teaching` (lecture team, admin) for everything under `/admin/teaching`; `administer` to delete a unit; `use-member-area` for a member's own proposals under `/teaching/my-lectures`, always looked up through `$request->user()`; the private link for speakers without an account.
+- `App\Calendar\EventCalendar` adds the lectures of published series (kind `Lecture`). `App\Admin\Attention` adds the teaching queues.
