@@ -89,11 +89,11 @@ Answer the five open questions at the top of release 2 in `docs/BACKLOG.md`. Typ
 
 ## Release 3
 
-Answer the five open questions at the top of release 3 in `docs/BACKLOG.md`. Type the answers in Claude Code, for example `Release 3 questions: 1 yes, 2 yes, 3 yes, 4 yes, 5 yes`. Claude records them in `docs/BACKLOG.md` and `docs/DECISIONS.md`. Question 1 and question 3 block the earliest tasks, so answer them first.
+Answer the five open questions at the top of release 3 in `docs/BACKLOG.md`. Type the answers in Claude Code, for example `Release 3 questions: 1 yes, 2 yes, 3 yes, 4 yes, 5 yes`. Claude records them in `docs/BACKLOG.md` and `docs/DECISIONS.md`. Question 2 blocks the very first task (R3-01) and question 1 an early one (R3-11), so answer those two first. The first tasks also need your agreement to the proposed changes in `docs/briefs/PLAN-R3.md`.
 
 The board still owes two decisions for this release (section 7 of `docs/PRODUCTION_PLAN.md`): who forms the lecture team, and the real dates of the call for the autumn series. Nothing is built on guesses: the lecture team types the dates into the admin area itself.
 
-- **R3-23 Privacy policy and the permission text (about 30 minutes for you, plus the board).**
+- **R3-27 Privacy policy and the permission text (about 30 minutes for you, plus the board).**
   1. Claude gives you two short texts. The first is the three permissions a speaker gives (showing the recording, sharing the slides, letting teachers adapt the slides). The second is a plain list of what the teaching library stores.
   2. The board reads the permission text, changes it if needed and approves it. Give Claude the approved text. Claude puts it into the platform.
   3. The board adds to the privacy policy:
@@ -101,20 +101,21 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
      - that a speaker's name becomes public when their lecture is listed;
      - the speaker's permissions, kept as long as the teaching unit exists;
      - uploaded slides;
+     - that once a proposal is deleted, a speaker changes or withdraws a permission by writing to the lecture team;
      - that recordings come from YouTube or Twitch and load only when a visitor presses "Play here", after which YouTube or Twitch sets its own cookies.
-  4. Type `/done R3-23`. This must be done before release 3 goes live.
-- **R3-26 Release check (about two hours for the tester).**
+  4. Type `/done R3-27`. This must be done before release 3 goes live.
+- **R3-30 Release check (about two hours for the tester).**
   1. Start the upload to staging with its button on GitHub. If it stops with a message about a "zip extension", switch on the PHP extension "zip" in the all-inkl customer area (PHP settings), then upload again.
   2. Sign in to staging as admin. In the admin area, open Members, open the tester's account and tick "Lecture team". If the tester has no account on staging yet, they apply through "Become a Member" first and you confirm the application.
   3. The tester needs two e-mail addresses of their own: one to propose a lecture as a guest, one for their member account.
   4. The tester works through `docs/checks/release-3.md` next to the mockup, on a computer and then on a phone, and sends you the filled-in sheet. Pass it to Claude.
-  5. Type `/done R3-26`.
-- **R3-27 Teaching on live.** After the cutover (R1-23), the release check and the privacy policy.
+  5. Type `/done R3-30`.
+- **R3-31 Teaching on live.** After the cutover (R1-23), the release check and the privacy policy.
   1. Upload to live with its button on GitHub.
   2. In the admin area on live, give the lecture team members the role "Lecture team" in the rights editor.
   3. The lecture team opens Admin area, Teaching, "Autumn program", creates the 2027 series with the real dates and topics, and publishes it.
   4. If your answer to question 5 is yes, the lecture team adds each selected 2027 speaker with "Add a proposal by hand". Each speaker gets a link to give permissions and send materials.
-  5. Type `/done R3-27`.
+  5. Type `/done R3-31`.
 
 ## Small decisions from the hand-over notes
 
@@ -126,7 +127,7 @@ Nothing is blocked by these. Answer in Claude Code in plain words; Claude record
 - `docs/briefs/R2-10.md`: the label of the save button ("Save" becomes "Saved", or one fixed label).
 - `docs/briefs/R2-15.md`: the sentence in the privacy policy about the three article sources (see R2-22).
 - From the review of 4 December 2026: a member's request to end the membership stays on the admin overview until someone handles it, and nobody can mark it as handled yet. Should Claude add "Mark as handled" (a small new task)?
-- From the review of 4 December 2026: the Teaching tab in the admin area says "This part of the admin area is being built." Hide it until release 3?
+- From the review of 4 December 2026: the Teaching tab in the admin area says "This part of the admin area is being built." Hide it until release 3? (Overtaken once release 3 is built: R3-02 replaces the placeholder with the real Teaching tab.)
 - From the review of 4 December 2026: small corrections to Claude's own instructions (`CLAUDE.md` and `.claude/commands`), listed in `docs/briefs/REVIEW-2026-12-04.md`. Say "apply the command changes" if you agree.
 
 Already decided: the confirmation e-mail after "Become a Member" is a fixed text and repeats nothing that was typed in (4 December 2026).

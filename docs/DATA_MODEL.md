@@ -212,8 +212,8 @@ One lecture date of a series. It holds a draft (the scheduled proposal) and a pu
 | topic | string(200) | The title of an open slot ("Open slot: ..."). |
 | topic_description | string(500), nullable | The one-line description. |
 | questions | text, nullable | "Questions to discuss" for an open slot, one per line, at most 5. |
-| proposal_id | foreignId → lecture_proposals, nullable, unique, nullOnDelete | The draft: which proposal is scheduled here. |
-| public_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Who was listed at the last publication. Used to find speakers who are newly listed. |
+| proposal_id | foreignId → lecture_proposals, nullable, unique, nullOnDelete | The draft: which proposal is scheduled here. Added by the migration of R3-14, once `lecture_proposals` exists. |
+| public_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Who was listed at the last publication. Used to find speakers who are newly listed. Added by the migration of R3-14. |
 | public_title, public_speaker, public_description, public_level | string(200), string(300), text, string(30), all nullable | Copied at "Publish the program". Empty means an open slot. |
 | teaching_unit_id | foreignId → teaching_units, nullable, nullOnDelete | The unit made from this lecture. |
 | created_at, updated_at | timestamps | |
@@ -305,7 +305,7 @@ A teaching unit. The published content lives in the columns. The editor works on
 | draft | json, nullable | Every content field above, plus `publication_ids`, the new `slides_path` and the chosen `status`. |
 | draft_saved_at | timestamp, nullable | Also guards against two people saving over each other. |
 | draft_saved_by | foreignId → users, nullable, nullOnDelete | |
-| lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | |
+| lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Added by the migration of R3-14, once `lecture_proposals` exists. |
 | created_at, updated_at | timestamps | |
 
 Indexes: `slug` unique, `(status, topic)`, `(status, level)`.
@@ -337,10 +337,12 @@ Who did what in the Teaching tab and in "My lectures". Ids and an action word on
 | Proposal withdrawn, declined or canceled | 90 days after `outcome_at`, by the daily job `ern:delete-old-proposals` |
 | Proposal deferred to next autumn | 18 months after `outcome_at`, unless reopened |
 | Proposal still at "Proposed" or "Under review", unchanged for 12 months | Then |
+| Proposal at "Selected" (not yet scheduled), unchanged for 12 months | Then |
+| Proposal marked "Needs changes" that the speaker never revised | 12 months after `outcome_at` |
 | Proposal scheduled or later | 12 months after the date of its lecture (or 12 months after its last change, if no lecture) |
 | Feedback, the proposal's slides file | With the proposal |
 | Teaching unit | Never by rule. "Take offline" hides it at once. An admin can delete it (page, readings, slides). |
-| Permission record on the unit | As long as the unit exists (proof of consent) |
+| Permission record on the unit | As long as the unit exists (proof of consent). After its proposal is deleted, the speaker changes or withdraws a permission by writing to the lecture team. |
 | Public program copy (`public_*`) | Stays when the proposal is deleted: it is what was published |
 | teaching_log | Ids and action words only. Kept like the other logs, until the board sets a period. |
 | A proposal spam-deleted by the lecture team | At once |
@@ -349,7 +351,7 @@ Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. Th
 
 ### Code that connects it
 
-- `App\Teaching\WithheldTalks::isWithheld(string $title): bool`. It folds the title to lower-case ASCII, turns everything that is not a letter or digit into single spaces, and matches "being an esports fan across borders" and "equality work in esports". It is used by a `saving` listener on `TeachingUnit` (which throws, for the title and for the draft title), by the editor's validation, and by `scopePublic()` as a second guard. Release 4 uses it for recordings and transcripts on abstract pages. It quotes `docs/DECISIONS.md` section 3.
+- `App\Teaching\WithheldTalks::isWithheld(string $title): bool`. It folds the title to lower-case ASCII, turns everything that is not a letter or digit into single spaces, and refuses when the result *starts with* "being an esports fan across borders" or "equality work in esports", so the full titles with their subtitles are caught too. It is used by a `saving` listener on `TeachingUnit` (which throws, for the title and for the draft title), by the editor's validation, and by `scopePublic()` as a second guard. Release 4 uses it for recordings and transcripts on abstract pages. It quotes `docs/DECISIONS.md` section 3.
 - `App\Teaching\Recording`: parses a YouTube or Twitch address into provider and id, and gives `watchUrl($seconds)` and `embedUrl($seconds, $host)` (youtube-nocookie.com, player.twitch.tv).
 - `App\Teaching\Chapters`, `App\Teaching\Transcript`: parse the editor's text (WebVTT, SRT or `m:ss` lines) and search passages.
 - `App\Teaching\ClassPlan`: the 45, 60 and 90 minute plans of the mockup's `planFor`.

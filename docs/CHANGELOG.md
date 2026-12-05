@@ -50,4 +50,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-04 Checks: a browser pass of every page and a review of the whole code. A new password now signs out other sessions, each limit has its own counter, two dead links and a cramped search field are fixed.
 - 2026-12-04 In-depth review: join confirmation as a fixed text; uploads, going back and restores only from main; backups checked for completeness; sign-in limits, a security policy and many smaller fixes to logic, wording, tests and documents (docs/briefs/REVIEW-2026-12-04.md).
 - 2026-12-04 Second in-depth review: sign-in limits count only wrong passwords per network; accessibility fixes from axe-core and a code review; admin, e-mail, source, search and data-layer fixes (docs/briefs/REVIEW2-2026-12-04.md).
-- 2026-12-05 Release 3 (Teaching library) planned: 27 tasks, five open questions, data model (docs/briefs/PLAN-R3.md).
+- 2026-12-05 Release 3 (Teaching library) planned: 31 tasks, five open questions, data model (docs/briefs/PLAN-R3.md).
