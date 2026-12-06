@@ -51,3 +51,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-04 In-depth review: join confirmation as a fixed text; uploads, going back and restores only from main; backups checked for completeness; sign-in limits, a security policy and many smaller fixes to logic, wording, tests and documents (docs/briefs/REVIEW-2026-12-04.md).
 - 2026-12-04 Second in-depth review: sign-in limits count only wrong passwords per network; accessibility fixes from axe-core and a code review; admin, e-mail, source, search and data-layer fixes (docs/briefs/REVIEW2-2026-12-04.md).
 - 2026-12-05 Release 3 (Teaching library) planned: 31 tasks, five open questions, data model (docs/briefs/PLAN-R3.md).
+- 2026-12-06 Security review: findings, launch-blocking items, Release 3 security criteria and a proposed hardening plan (docs/briefs/SECURITY-REVIEW-2026-12-06.md). No code changed.

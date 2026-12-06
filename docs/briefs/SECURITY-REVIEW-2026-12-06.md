@@ -9,13 +9,13 @@ Main at the time of the review: commit c890d51.
 **Production readiness: not ready to go live yet, but close, and the gap is mostly settings and procedures, not code.**
 
 What holds up well:
-- **No vulnerability lets a visitor or a member reach a page, an action or data that their role should not have.** No IDOR, no authentication bypass, no SQL injection, no stored or reflected XSS, no CSRF gap and no open redirect was found in the code, by five reviewers working separately, after two earlier review rounds (4 December).
+- **No vulnerability lets a visitor or a member reach a page, an action or data that their role should not have.** No way was found to open another member's data by changing an address, to sign in without a password, to inject database commands or scripts, to forge a form from another site, or to be sent to a foreign site. Five reviewers worked separately, after the full review of 26 November and two rounds on 4 December.
 - **The full Git history (90 commits, every branch) contains no secret.** No private key, real application key, password, API token, database dump or `.env` file was ever committed.
 - **No Composer package has a known security advisory** (`composer audit`), and development packages are never uploaded.
 - Earlier rounds already added: a strict Content-Security-Policy, framework session guards, sign-in limits that cannot lock members out, backups that check themselves, uploads and restores only from `main`, and separate counters for every limit.
 
 What has to happen before real member data is on a server ("launch-blocking", the table in section 6):
-1. **Protect the `main` branch on GitHub** (a setting, 10 minutes). Today it is unprotected while the repository is public, and staging holds an SSH key that reaches the hosting account.
+1. **Protect the `main` branch on GitHub** (a setting, 10 minutes). Today it is unprotected while the repository is public, and once R0-09 stores the upload key in `staging`, that key reaches the hosting account.
 2. **Pin the GitHub Actions to fixed versions** (code), so that a compromised third-party action cannot steal the server key.
 3. **Keep real member data off staging**, and decide how staging and live are separated on the hosting.
 4. **A launch gate that checks the live settings**, not only the privacy policy.
@@ -26,7 +26,7 @@ What has to happen before real member data is on a server ("launch-blocking", th
 9. **Member and admin pages must not be stored by the browser** (`no-store`), so that the next person at a shared computer cannot press Back into them.
 10. **Settle that the repository is public** (the decisions file says private), because GitHub's free protections depend on it.
 
-None of these is an emergency today, because the platform is not live and holds no real data. They are listed so that none is forgotten before the cutover.
+None of these is an emergency today, because the platform is not live and holds no real data. The exception is SEC-01: it must be done before the upload key is stored in GitHub, because the hosting account already serves the current website. They are listed so that none is forgotten before the cutover.
 
 ## 2. How the review was done
 
@@ -56,8 +56,8 @@ Claude checked the important claims against the code and GitHub before writing t
 ### High
 
 **SEC-01 The `main` branch is unprotected while the repository is public, and staging's SSH key reaches the hosting account.** High. Confirmed (branch) and Verify (environments).
-- **Where:** GitHub reports `main` as `protected: false` with no rulesets. The R0-03 step that protects it (`docs/briefs/R0-03.md`, `docs/HUMAN_TODO.md`) is still open. `docs/DEPLOY.md:30-38` asks for required reviewers on `live` only, and gives both environments the same SSH key. `.claude/settings.json` blocks only the exact command `git push origin main`.
-- **Risk:** anyone who can push to the repository can push straight to `main`, skipping the pull request and the tests, then start "Deploy to staging", "Restore", "Go back" or "Create the first admin" on staging. Staging has no approver, and its job receives the SSH key. If staging and live share the hosting user (SEC-03), that key also reaches live.
+- **Where:** GitHub reports `main` as `protected: false` with no rulesets. The R0-03 step that protects it (`docs/briefs/R0-03.md`, `docs/HUMAN_TODO.md`) is still open. `docs/DEPLOY.md:30-38` asks for required reviewers on `live` only, gives both environments the same five secret names and does not say whether live gets its own key (`docs/HUMAN_TODO.md:41` leaves `live` empty until the cutover). `.claude/settings.json` denies commands that begin with `git push origin main`, but allows every other `git push`, for example `git push origin HEAD:main`.
+- **Risk:** anyone who can push to the repository can push straight to `main`, skipping the pull request and the tests, then start "Deploy to staging", "Restore", "Go back" or "Create the first admin" on staging. Staging has no approver, and once R0-09 is done its job receives the SSH key. If staging and live share the hosting user (SEC-03), that key also reaches live.
 - **Prerequisite:** write access: Tobi's account, a collaborator, a leaked token, or a Claude session's GitHub token misled by injected instructions.
 - **Impact:** a shell on the hosting account: the live database with member data, the live settings file and the backups.
 - **Remediation (Tobi, about 10 minutes):** a ruleset for `main`: pull request required, the checks "composer check" **and** "tests on MySQL" required, no force push, no deletion, no bypass. Also tick "Required reviewers" on the `staging` environment, or give staging its own key (SEC-03). Confirm that both environments allow only `main`, that workflow permissions are "read", that "Allow GitHub Actions to create and approve pull requests" is off, and that pull requests from outside contributors need approval.
@@ -92,8 +92,8 @@ Claude checked the important claims against the code and GitHub before writing t
 **SEC-06 A restore brings back erased personal data, removed roles and old passwords.** Medium. Confirmed.
 - **Where:** `app/Console/Commands/RestoreBackup.php` reruns only the automatic clean-ups; `docs/DEPLOY.md` "Backups" says manual deletions come back.
 - **Risk:** an erasure request comes back (a data-protection problem); a removed admin role comes back; a password changed after a compromise goes back to the old one.
-- **Remediation:** an append-only erasure list in the shared storage folder, outside the database: one line per erased member with a keyed hash of the member id and the date. After a restore, every restored member on that list is deleted again before the site comes back up. The restore also prints the member ids whose privileged roles differ between the safety copy and the restored database. `docs/DEPLOY.md` tells admins to ask members to change passwords set after the backup date.
-- **Regression tests:** erase a member, restore an older backup, and the member is gone again; a role difference is printed.
+- **Remediation:** an append-only erasure list in the shared storage folder, outside the database: one line per erased member with a keyed hash of the member id and the date. After a restore, every restored member on that list is deleted again before the site comes back up. The restore also prints the member ids whose privileged roles differ between the safety copy and the restored database. `docs/DEPLOY.md` tells admins to ask members to change passwords set after the backup date. all-inkl's own backups also keep erased data; their period goes into the privacy policy.
+- **Regression tests:** erase a member, restore an older backup, and the member is gone again; the erasure list survives the database wipe of a restore and holds no plain id; a role difference is printed.
 
 **SEC-07 The launch check only checks the privacy policy.** Medium. Confirmed.
 - **Where:** `app/Console/Commands/CheckLaunch.php:19-37`, run by `scripts/server.sh` before every live upload.
@@ -102,26 +102,34 @@ Claude checked the important claims against the code and GitHub before writing t
 - **Regression tests:** one failing case per condition, one ready case that passes.
 
 **SEC-08 No two-factor sign-in for privileged accounts, and no fresh password check for sensitive actions.** Medium for admins, Low for other team roles. Architectural.
-- **Where:** `config/fortify.php:39` enables only password reset (switched off on purpose in R0-05); `routes/web.php` role changes, member export, approvals have no password confirmation; `config/auth.php:115` `password_timeout` 3 hours.
+- **Where:** `config/fortify.php:39` enables only password reset; two-factor sign-in was switched off on purpose in R0-05 (`docs/briefs/R0-05.md:6`); `routes/web.php` role changes, member export, approvals have no password confirmation; `config/auth.php:115` `password_timeout` 3 hours.
 - **Risk:** one phished or reused admin password lets the attacker give admin rights to any account, approve invented applicants into the directory, read applications and export the member list. The member log is written but shown nowhere (SEC-14), so this is noticed late.
 - **Remediation (framework-first):** Fortify's own two-factor sign-in with an authenticator app (TOTP) and eight one-time recovery codes. It works without JavaScript and needs no new direct package (its two libraries come with Fortify; recorded in DECISIONS anyway). **Required for admins**, optional for the other team roles, not offered to plain members. An admin can remove another member's two-factor (logged, with password confirmation); a console command through the main-only workflow covers a locked-out last admin. A fresh password check (15 minutes) for role changes, the member export, two-factor changes, ending a membership, and later destructive teaching actions. Not needed for the test e-mail, approvals or the e-mail change (it already asks for the password).
+- **Session lifetime:** admin sessions use the default 120 minutes, renewed with every click. Accepted: two-factor adds more than a shorter limit would.
 - **Regression tests:** an admin without two-factor is sent to the setup page; a wrong code is refused and limited; a recovery code works once; role change and export ask for the password when the check has expired.
 
 **SEC-09 A membership cannot be ended in the platform; accounts cannot be deactivated; sessions cannot be revoked.** Medium. Confirmed.
 - **Where:** `app/Http/Controllers/ProfileController.php:150-181` only notifies the admins and sets `membership_end_requested_at`; `app/Members/ChangeRoles.php` always gives the member role back; no code deletes or deactivates a user; `app/Admin/Attention.php` cannot clear the request.
 - **Risk:** a member who asked to leave keeps full access and stays listed and reachable. The only remedy is a manual database change on the server, which breaks the working rules and leaves no record. Signed-in sessions survive everything except a password change.
-- **Remediation (Tobi decides between deleting and anonymizing, and the period):** an admin action "End membership" (admin plus password confirmation) that, in one transaction, refuses while the member holds admin or final editor, deletes the account (roles and saved items cascade; logs keep ids only) or blanks it, deletes the member's sessions and reset links, records the erasure (SEC-06) and logs `membership_ended` with ids only. "Mark as handled" for the request. A "Change password" form and "Sign out my other sessions" (framework: `logoutOtherDevices`) for signed-in members. The retention goes into `docs/DATA_MODEL.md` and the privacy policy.
-- **Regression tests:** the ended member cannot sign in, an open session becomes a guest at the next click, the member is gone from the directory, the last admin and the final editor cannot be ended, a non-admin is refused, the log holds ids only.
+- **Remediation (Tobi decides between deleting and anonymizing, and the period):** an admin action "End membership" (admin plus password confirmation) that, in one transaction, refuses while the member holds admin or final editor, deletes the account (roles and saved items cascade; log rows stay, but their actor and member ids are set to empty, so the `membership_ended` line carries a keyed hash of the member id instead) or blanks it, deletes the member's sessions and reset links, records the erasure (SEC-06) and logs `membership_ended` with ids only. "Mark as handled" for the request. A "Change password" form and "Sign out my other sessions" (framework: `logoutOtherDevices`) for signed-in members. The retention goes into `docs/DATA_MODEL.md` and the privacy policy.
+- **Regression tests:** the ended member cannot sign in, an open session becomes a guest at the next click, the member is gone from the directory, the last admin and the final editor cannot be ended, a non-admin is refused, the log holds no personal data and keeps a keyed hash of the ended member's id.
 
 **SEC-10 Whether the hosting puts a proxy in front of the site is unknown.** Medium if there is one. Verify.
 - **Where:** `bootstrap/app.php` configures no trusted proxies; every limit counts by `$request->ip()`.
-- **Risk:** behind a proxy, every visitor has the same address. Then 30 wrong passwords from anyone block sign-in for everyone for 10 minutes, and the join limit becomes site-wide.
+- **Risk:** behind a proxy, every visitor has the same address. Then 30 wrong passwords from anyone block sign-in for everyone for 10 minutes, the join limit becomes site-wide, and Fortify's lock (5 wrong tries per address and network) becomes a lock per member address, so anyone can keep one member out. That would break the decision that nobody can lock a member out (DECISIONS section 4).
 - **Remediation:** on staging, compare the address the platform sees with the visitor's real one (a one-off check by Tobi with Claude). If a proxy is there, trust only the hosting's proxy range, never every address.
 
 **SEC-11 `docs/DECISIONS.md` says "private repository", but it is public.** Medium. Confirmed.
 - **Where:** `docs/DECISIONS.md:17`.
-- **Risk:** on GitHub's free plans, required reviewers and deployment rules for environments work for public repositories but not for private ones. Making it private to match the document would silently remove the live approval and the main-only rule. A public repository also makes every Actions log public.
+- **Risk:** the same line also says the main branch is protected; it is not (SEC-01). On GitHub's free plan, a private repository loses the `main` ruleset, the environments with their secrets, the live approval and the main-only rule; required reviewers in a private repository need GitHub Enterprise (as GitHub documents it; Tobi confirms on GitHub's plan page). Making it private to match the document would silently remove these. A public repository also makes every Actions log public.
 - **Remediation (Tobi decides):** record "public repository" in DECISIONS with the reason, or move to a plan that keeps the protections before making it private. Either way, check the Environments page after any change.
+
+**SEC-14 Several sensitive actions are not logged, nobody can see the logs, and nobody is alerted.** Medium. Confirmed.
+- **Logged today:** role given or removed and member export (`member_admin_log`, `app/Members/ChangeRoles.php`, `MembersAdminController.php`), approvals with who decided (`membership_decisions`), Database tab actions (`database_log`).
+- **Not logged:** `ern:create-admin` gives the admin role without a log line (`app/Console/Commands/CreateAdmin.php:46-51`); edits of pages, news, people, notices, events and conferences, including the privacy policy and the imprint, which are legally relevant; sign-ins of privileged accounts and failed sign-ins (they exist only as counters in the cache); declines after their 30 days.
+- **Reading:** no page shows any log. **Alerting:** none: a compromised admin account can give the admin role to another account silently. **Retention:** forever (DATA_MODEL: "until the board sets a period"). Deleting an admin's account erases who did what (`actor_id` is set to null), a trade-off with erasure that is not written down. **Contents:** checked, ids and action words only, no personal data or secrets.
+- **Remediation (proportionate):** `ern:create-admin` writes a log line; a fixed e-mail to all admins and to the person when the admin role is given or removed; a small `content_log` (who, what, which item, when) for content edits; a sign-in record for accounts with a team role (member id, time, keyed hash of the network, kept 90 days); a read-only "Logs" list for admins on the System tab; an e-mail to the admins when the nightly backup fails; the board decides how long logs are kept, recorded in DECISIONS.
+- **Regression tests:** `ern:create-admin` writes one row; giving or removing admin sends the alert; saving the privacy page writes a `content_log` row; an admin sign-in is recorded and a plain member's is not.
 
 ### Low
 
@@ -132,23 +140,16 @@ Claude checked the important claims against the code and GitHub before writing t
 - **Regression tests:** a common password is refused at reset and activation.
 
 **SEC-13 Personal data kept longer than needed: sign-in addresses in the cache table, and the session table.** Low. Confirmed.
-- **Where:** the framework's sign-in lock stores `email|ip` unhashed; the join and reset limits store unsalted hashes and plain addresses; the database cache never removes expired rows (no clean-up job in `routes/console.php`); the `sessions` table keeps the internet address and browser details of every visitor until the session expires, which contradicts the line in `docs/DATA_MODEL.md` (Release 2) that no internet address is stored.
+- **Where:** the framework's sign-in lock stores `email|ip` in plain text; the sign-in network counter and the activation resend counter store the plain internet address; the limits set on routes (join, reset, activation, messages, problem reports) store an unsalted MD5 of their key, which for an IPv4 address can be reversed by trying every address; the database cache deletes an expired row only when the same key is read again, and there is no clean-up job in `routes/console.php`; the `sessions` table keeps the internet address and browser details of every visitor until the session expires, which contradicts `docs/DATA_MODEL.md` (Release 3, line 179) that no internet address is stored.
 - **Remediation:** a daily clean-up of expired cache rows; keyed hashes (HMAC with the application key) in every limiter key, as the problem-report limit already does; either a session handler that leaves the address and browser columns empty, or a corrected sentence in DATA_MODEL and the privacy policy (Tobi decides).
 - **Regression tests:** no expired cache row after the clean-up; no limiter key contains "@" or a plain address.
 
-**SEC-14 Several sensitive actions are not logged, nobody can see the logs, and nobody is alerted.** Medium. Confirmed.
-- **Logged today:** role given or removed and member export (`member_admin_log`, `app/Members/ChangeRoles.php`, `MembersAdminController.php`), approvals with who decided (`membership_decisions`), Database tab actions (`database_log`).
-- **Not logged:** `ern:create-admin` gives the admin role without a log line (`app/Console/Commands/CreateAdmin.php:46-51`); edits of pages, news, people, notices, events and conferences, including the privacy policy and the imprint, which are legally relevant; sign-ins of privileged accounts and failed sign-ins (they exist only as counters in the cache); declines after their 30 days.
-- **Reading:** no page shows any log. **Alerting:** none: a compromised admin account can give the admin role to another account silently. **Retention:** forever (DATA_MODEL: "until the board sets a period"). Deleting an admin's account erases who did what (`actor_id` is set to null), a trade-off with erasure that is not written down. **Contents:** checked, ids and action words only, no personal data or secrets.
-- **Remediation (proportionate):** `ern:create-admin` writes a log line; a fixed e-mail to all admins and to the person when the admin role is given or removed; a small `content_log` (who, what, which item, when) for content edits; a sign-in record for accounts with a team role (member id, time, keyed hash of the network, kept 90 days); a read-only "Logs" list for admins on the System tab; the board decides how long logs are kept, recorded in DECISIONS.
-- **Regression tests:** `ern:create-admin` writes one row; giving or removing admin sends the alert; saving the privacy page writes a `content_log` row; an admin sign-in is recorded and a plain member's is not.
-
-**SEC-15 The scheduler address carries its secret in the URL.** Low. Accepted risk with conditions. Verify.
+**SEC-15 The scheduler address carries its secret in the URL.** Low. Verify. (Acceptable with the conditions below.)
 - **Where:** `routes/web.php:146-149`, `app/Http/Controllers/Admin/SystemController.php:35-53`, `docs/DEPLOY.md` "Scheduled jobs".
 - **What is good:** a constant-time comparison, 404 below 32 characters, 10 calls a minute, no session or cookie, an empty answer (no Referer leak).
 - **Where it can leak:** the hosting's access logs, the cron screen, all-inkl's cron result e-mails, public web statistics if switched on, and the browser history if tested by hand.
 - **What an attacker gains:** running the scheduler on demand: clean-ups that are safe to repeat, and an extra backup at most. No data and no access.
-- **Remediation:** prefer a command-line cron if all-inkl allows it (verify); otherwise a separate 64-character token for live, web statistics not public, cron e-mails off or only to Tobi, the length enforced by the launch check (SEC-07), and a warning on the System page when the newest backup is older than 26 hours (so a silently failing scheduler is noticed).
+- **Remediation:** prefer a command-line cron if all-inkl allows it (verify); otherwise a separate 64-character token for live, web statistics not public, cron e-mails off or only to Tobi, the length enforced by the launch check (SEC-07), and a warning on the System page when the newest backup is older than 26 hours (so a silently failing scheduler is noticed). The token length is tested through the launch check (SEC-07).
 
 **SEC-16 "Create the first admin" can create any number of admins.** Low. Confirmed.
 - **Where:** `app/Console/Commands/CreateAdmin.php:39` only checks the given address.
@@ -170,7 +171,9 @@ Claude checked the important claims against the code and GitHub before writing t
 - **Regression test:** an actor whose admin row was removed beforehand gets a refusal and nothing changes.
 
 **SEC-20 Smaller operational points.** Low or Informational. Confirmed.
-- An interrupted SSH connection during `artisan migrate` can kill it halfway (`scripts/server.sh`): run the server step detached, or ignore the hang-up signal during migrations.
+- Verify: whether a lost SSH connection during `artisan migrate` can stop it halfway (`scripts/server.sh:145-148`) depends on whether the hosting's SSH server sends a hang-up signal to the running command; if so, run the server step detached.
+- A site-wide daily cap on e-mails from join, reset and activation, below the mailbox's sending limit, so spread-out senders cannot use it up and block password resets.
+- Public search and feeds have no request limit, and search pages can be about 1 MB; on shared hosting a scraper can tie up the PHP workers. A generous per-network limit, or a cache for feeds.
 - `composer.json` trusts two Composer plugins that are not installed (`pestphp/pest-plugin`, `php-http/discovery`): remove both entries.
 - Log files use default permissions and may hold personal data in error messages: owner-only permissions, and a line in the privacy policy.
 - `POST /members/reset-password` has no limit. The token cannot be guessed; optional.
@@ -189,17 +192,17 @@ Claude checked the important claims against the code and GitHub before writing t
 
 **SEC-23 No secrets in the history; no dependency advisories.** Informational. Confirmed (see section 1).
 
-### More findings from the application-security review
+### More findings from the application-security review (severity as marked on each)
 
 **SEC-24 Member and admin pages can be stored by the browser.** Medium. Confirmed (probe).
-- **Where:** no middleware sets the caching of signed-in pages; they answer the framework's default `Cache-Control: no-cache, private` (`bootstrap/app.php`, `app/Http/Middleware/SecurityHeaders.php`). Only the saved library, "Download my data" and the member export send `no-store`.
+- **Where:** no middleware sets the caching of signed-in pages; they answer the framework's default `Cache-Control: no-cache, private` (`bootstrap/app.php`, `app/Http/Middleware/SecurityHeaders.php`). Only the saved library, "Download my data", the member export and images of unpublished news send `no-store`.
 - **Risk:** `no-cache` still lets the browser keep the page on disk and in its back/forward cache. On a shared or library computer, the next person can press Back after sign-out and see the profile (e-mail, pending e-mail, city), the directory, or admin pages with applicants' data. Shared proxies are not a risk, because the pages are `private`.
 - **Prerequisite:** the same browser profile on a shared computer.
 - **Remediation:** one rule in `SecurityHeaders`: every response to a signed-in visitor, and every page under `/members`, `/admin` and `/saved`, sends `Cache-Control: no-store, private`, unless the response already set its own. Optionally `Clear-Site-Data: "cache"` on sign-out. Release 3's private-link pages follow the same rule.
 - **Regression test:** for a member and an admin, every page above (and a signed-in 404) sends `no-store`; the public database feed stays `public, max-age=900`.
 
-**SEC-25 Members cannot stop messages while staying listed, and cannot report a sender.** Low. Policy gap.
-- **Where:** `app/Providers/AppServiceProvider.php:52-55` (anyone listed can be written to), the member-message e-mails (the only way out is leaving the directory), `resources/views/members/profile.blade.php` (does not say that being listed means members can write).
+**SEC-25 Members cannot stop messages while staying listed, and cannot report a sender.** Low. Architectural.
+- **Where:** `app/Providers/AppServiceProvider.php:55-58` (anyone listed can be written to), the member-message e-mails (the only way out is leaving the directory), `resources/views/members/profile.blade.php` (does not say that being listed means members can write).
 - **Already fine:** the sender is told that their address is shown; Reply-To is the sender; no header injection; 5 messages an hour, 20 a day, 3 a day to one person.
 - **Remediation (Tobi decides):** a profile switch "Members may write to me", checked by the gate; one line in the message e-mail on how to report misuse (the board address now, the concern form once R1-17 exists); a block list later if needed.
 - **Regression test:** with the switch off, the form is gone and a send is refused.
@@ -209,7 +212,7 @@ Claude checked the important claims against the code and GitHub before writing t
 - **Remediation:** an optional limit of 120 directory pages a minute; the privacy policy says what listed members show.
 
 **SEC-27 "Download my data" leaves some data out.** Low. Confirmed.
-- **Where:** `app/Http/Controllers/ProfileController.php:181-224`: no role history (`member_admin_log`), no note of the session data kept briefly.
+- **Where:** `app/Http/Controllers/ProfileController.php:183-224`: no role history (`member_admin_log`), no note of the session data kept briefly.
 - **Remediation:** add the member's own role history (role, action, date, no actor), or say in the privacy policy which short-lived technical data is not included.
 - **Regression test:** after a role change, the download contains it and nothing about other members.
 
@@ -295,7 +298,7 @@ See SEC-21. In short: `composer audit` in the test run and weekly; Dependabot fo
 
 ## 6. Prioritized security backlog
 
-### Launch-blocking (before real member data is on any server, at the latest before R1-19 and R1-23)
+### Launch-blocking (before real member data is on any server, at the latest before R1-19 and R1-23; item 1 before R0-09 stores the upload key)
 
 | # | What | Who | Size |
 |---|---|---|---|
@@ -333,9 +336,9 @@ See SEC-21. In short: `composer audit` in the test run and weekly; Dependabot fo
 ## 7. Proposed hardening plan (to be integrated after Tobi approves)
 
 No parallel process. Once Tobi approves, the items above become ordinary tasks in `docs/BACKLOG.md`, built with the usual loop (planner where marked opus, tests, review, hand-over note):
-- **Release 1 (before the cutover R1-23):** new tasks R1-24 to R1-3x for items 2, 4, 5, 6, 7, 8, the "before launch" list, and the automatic checks. Items 1, 3, 9 and 10 become `[H]` steps in `docs/HUMAN_TODO.md` and in the R1-22 release check. R1-19 (member import) gets "Needs: decision on SEC-04". R1-23 gets "Needs" on every launch-blocking task.
+- **Release 1 (before the cutover R1-23):** new tasks R1-24 to R1-3x for items 2, 4, 5, 6, 7, 8, the "before launch" list, and the automatic checks. Items 1, 9 and 10, and the decision in item 3, become `[H]` steps in `docs/HUMAN_TODO.md` and in the R1-22 release check; the import guard of item 3 becomes a task. R1-19 (member import) gets "Needs: decision on SEC-04". R1-23 gets "Needs" on every launch-blocking task.
 - **Release 2:** nothing new; R2-22 (privacy policy) takes the lines from SEC-13, SEC-27 and SEC-29.
-- **Release 3:** the criteria of section 4 are written into R3-01 to R3-29, and P3, P5 and P7 change task texts.
+- **Release 3:** the criteria of section 4 are written into R3-01 to R3-31, and P3, P5 and P7 change task texts.
 - **docs/DECISIONS.md:** after Tobi agrees: public repository (SEC-11); two-factor for admins with Fortify (SEC-08); the password rule and screening choice (SEC-12); the erasure list and off-site backups (SEC-05, SEC-06); how long logs are kept (SEC-14).
 
 ## 8. Decisions for Tobi
@@ -349,13 +352,21 @@ No parallel process. Once Tobi approves, the items above become ordinary tasks i
 7. The repository stays public (recommended, with the protections kept)? (SEC-11)
 8. The session table: stop storing addresses, or say so in the privacy policy? (SEC-13)
 9. Release 3: new links instead of an encrypted token copy (P8); delete slides when both permissions are withdrawn (P18).
+10. How long logs are kept (the board; SEC-14).
+11. A switch "Members may write to me" and the misuse line in the message e-mail (SEC-25).
+12. Confirm that the people named in `config/ern.php` and the team list agreed to be named (SEC-22).
+13. Whether this review may stay in the public repository before the launch-blocking items are done (section 10).
 
 ## 9. What could not be verified
 
-- **GitHub settings:** the environments, required reviewers, deployment-branch rules, workflow permissions, the setting for outside contributors and the plan type (the API refused these paths). Only the branch protection and the visibility could be read.
+- **GitHub settings:** the environments, required reviewers, deployment-branch rules, workflow permissions, the setting for outside contributors and the plan type (the API refused these paths). Only the branch protection, the rulesets, the visibility and the security settings (secret scanning, push protection, Dependabot) could be read.
 - **all-inkl:** whether SSH and PHP run as one user, extra SSH users, command-line versus web cron, cron headers or authentication, all-inkl's own backups and their retention, isolation between customers, public web statistics, HTTPS enforcement, any reverse proxy, the PHP settings of the web server (upload limits, the zip extension, `fastcgi_finish_request`).
 - **The real settings files on staging and live** (never read, by rule): debug mode, secure cookies, session encryption, mail, the application keys.
 - **MySQL 8** behavior under real concurrency (the role race was found by reading only); real e-mail delivery; the real answers of Crossref, OpenAlex and PubMed.
 - **Browser behavior** of `no-cache` pages in the back/forward cache: inferred from known browser behavior, not tested in each browser.
 - **Release 3:** no code exists yet; only the plan was reviewed.
 - The reviewers ran targeted probes and read the code; the full test suite was not re-run for this review because nothing was changed.
+
+## 10. About publishing this document
+
+The repository is public, so this document is readable by anyone, including the open items before they are fixed. None of them can be used without write access to the repository or another prerequisite, and most follow from the public code anyway. Still, Tobi decides whether to merge it now or after the launch-blocking items (decision 13). The draft is already on the branch `security/2026-12-06-review` on GitHub.
