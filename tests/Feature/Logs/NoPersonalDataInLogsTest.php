@@ -10,6 +10,7 @@ use App\Models\Notice;
 use App\Models\Page;
 use App\Models\TeamMember;
 use App\Models\User;
+use App\Models\UserRole;
 use Database\Factories\UserFactory;
 use Database\Seeders\ContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,6 +43,8 @@ class NoPersonalDataInLogsTest extends TestCase
         $this->actingAs($admin)->withSession($confirmed)->put('/admin/members/'.$nora->id.'/roles', ['roles' => ['admin']])->assertRedirect('/admin/members/'.$nora->id);
         $this->actingAs($admin)->withSession($confirmed)->put('/admin/members/'.$nora->id.'/roles', ['roles' => []])->assertRedirect('/admin/members/'.$nora->id);
         $this->assertEqualsCanonicalizing(['role_given', 'role_removed'], DB::table('member_admin_log')->pluck('action')->all());
+        // The command makes only the first admin (R1-40), so the admins of this test step aside first.
+        UserRole::where('role', Role::Admin->value)->delete();
         $this->artisan('ern:create-admin', ['email' => 'first.admin@example.test'])->assertSuccessful();
 
         // Content: a save and a delete of each kind, with a title that must never reach a log.

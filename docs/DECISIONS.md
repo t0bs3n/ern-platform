@@ -48,6 +48,7 @@ Uploading, decided by R0-10 (details in `docs/DEPLOY.md`):
 - GitHub packs a fixed list of folders (never `.env`, tests or docs) and sends it with `tar` over SSH. No rsync and no deploy tool is needed on the server. `scripts/deploy.sh` runs on GitHub, `scripts/server.sh` on the server.
 - GitHub trusts the server only by the fingerprint stored as a secret.
 - Every outside action in a workflow is pinned to its full commit hash, with the version in a comment. The jobs that hold the SSH key use only GitHub's own `actions/*` and the PHP of the runner image; every job names its image (`ubuntu-24.04`). Checkouts keep no token (R1-24, SEC-02).
+- The package is built in a job without secrets and handed to the upload job as a one-day artifact; the job with the SSH key runs no Composer and no PHP on the runner (R1-40, SEC-18). The first-admin command refuses when any admin exists (SEC-16).
 - Each release root has an `.htaccess` that refuses everything outside `public/`. `shared/` refuses everything. The application answers only for the host in `APP_URL` (the framework's trusted hosts).
 - Everything except the live site sends `X-Robots-Tag: noindex`.
 - The site content (ContentSeeder) is loaded on the first upload only, marked by `shared/.content-seeded`.

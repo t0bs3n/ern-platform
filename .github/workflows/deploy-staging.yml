@@ -28,12 +28,13 @@ jobs:
     needs: guard
     uses: ./.github/workflows/check.yml
 
-  deploy:
-    name: upload to staging
-    needs: check
+  # The package is built here, in a job that never gets a secret, so no package code runs
+  # where the server key is (R1-40, SEC-18).
+  build:
+    name: build the package
+    needs: guard
     runs-on: ubuntu-24.04
-    environment: staging
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       # The exact commit the check above tested (the guard made sure it is on main).
       - name: Check out the tested commit
@@ -48,6 +49,40 @@ jobs:
           php -v | head -n 1
           composer check-platform-reqs --lock --no-dev --no-interaction || { echo "STOPPED: The PHP of the GitHub runner is older than 8.3 or lacks an extension the platform needs (listed above). Nothing was uploaded. Tell Claude."; exit 1; }
 
+      - name: Build the package without the server key
+        run: bash scripts/deploy.sh build "$RUNNER_TEMP/ern-package"
+
+      # Public repository: signed-in GitHub users can download this for one day. It holds only
+      # the public program code, no settings and no secret.
+      - name: Hand the package to the upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ern-package
+          path: ${{ runner.temp }}/ern-package/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+
+  deploy:
+    name: upload to staging
+    needs: [build, check]
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 20
+    steps:
+      # The exact commit the check above tested (the guard made sure it is on main).
+      - name: Check out the tested commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Only sends the package built above. No Composer and no PHP run here, where the key is.
+      - name: Take the built package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ern-package
+          path: ${{ runner.temp }}/ern-package
+
       - name: Upload and switch
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -59,4 +94,4 @@ jobs:
           PHP_BIN: ${{ vars.PHP_BIN }}
           SITE_URL: ${{ vars.SITE_URL }}
           MAIN_DOMAIN_PROBE_URL: ${{ vars.MAIN_DOMAIN_PROBE_URL }}
-        run: bash scripts/deploy.sh upload staging
+        run: bash scripts/deploy.sh upload staging "$RUNNER_TEMP/ern-package"

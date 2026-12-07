@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs ON GITHUB, started by the workflows in .github/workflows (docs/DEPLOY.md).
 #
-#   deploy.sh [--dry-run] upload <staging|live>
+#   deploy.sh [--dry-run] build <out-dir>                    (no secrets: builds the package, R1-40)
+#   deploy.sh [--dry-run] upload <staging|live> <package-dir>   (sends the package built above)
 #   deploy.sh [--dry-run] rollback <staging|live>
 #   deploy.sh [--dry-run] create-admin staging       reads the e-mail address from stdin (R0-11)
 #   deploy.sh [--dry-run] reset-two-factor <staging|live>   reads the admin's e-mail address from stdin (R1-29)
@@ -22,6 +23,40 @@ ACTION="${1:-}"
 TARGET="${2:-}"
 
 stop() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+
+# What goes to the server. A list of what to include, so that .env, tests and docs never travel.
+PACKAGE=(app bootstrap config database lang public resources routes scripts storage vendor artisan composer.json composer.lock VERSION .htaccess)
+
+local_run() {
+    if [ "$DRY" = 1 ]; then printf '+ %s\n' "$*"; else "$@"; fi
+}
+
+# Build the package (SEC-18). Runs in a job that has no secret, because Composer runs package code
+# (its scripts boot every package), and that must never happen where the server key is.
+# Handled before the settings and the key file below, which need the secrets.
+build() {
+    local out="${TARGET}"
+    [ -z "${SSH_PRIVATE_KEY:-}" ] || stop "The package is built without the server key. Remove SSH_PRIVATE_KEY from this step (R1-40)."
+    [ -n "$out" ] || stop "Name an empty folder for the package."
+    if [ -e "$out" ] && { [ ! -d "$out" ] || [ -n "$(ls -A "$out")" ]; }; then stop "Name an empty folder for the package."; fi
+    local sha="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+    local release; release="$(date -u +%Y%m%d-%H%M%S)-${sha:0:7}"
+
+    local_run composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+    if [ "$DRY" = 1 ]; then
+        printf '+ write VERSION %s\n' "$release"
+        printf '+ tar czf %s/release.tar.gz %s\n' "$out" "${PACKAGE[*]}"
+        printf '+ write %s/release %s\n' "$out" "$release"
+        return
+    fi
+    mkdir -p "$out"
+    printf '%s\n' "$release" > VERSION
+    tar czf "$out/release.tar.gz" "${PACKAGE[@]}"
+    printf '%s\n' "$release" > "$out/release"
+    printf 'Package %s built.\n' "$release"
+}
+
+if [ "$ACTION" = build ]; then build; exit 0; fi
 
 case "$TARGET" in staging|live) ;; *) stop "Name the target: staging or live." ;; esac
 
@@ -81,25 +116,23 @@ remote() {
     fi
 }
 
-local_run() {
-    if [ "$DRY" = 1 ]; then printf '+ %s\n' "$*"; else "$@"; fi
-}
-
-# What goes to the server. A list of what to include, so that .env, tests and docs never travel.
-PACKAGE=(app bootstrap config database lang public resources routes scripts storage vendor artisan composer.json composer.lock VERSION .htaccess)
-
+# Sends the package that "build" made. Neither Composer nor the work tree is touched here.
 upload() {
+    local dir="${3:-}"
+    [ -n "$dir" ] || stop "Name the folder with the built package."
     local sha="${GITHUB_SHA:-$(git rev-parse HEAD)}"
-    local release; release="$(date -u +%Y%m%d-%H%M%S)-${sha:0:7}"
-
-    local_run composer install --no-dev --optimize-autoloader --no-interaction --no-progress
-    if [ "$DRY" = 1 ]; then printf '+ write VERSION %s\n' "$release"; else printf '%s\n' "$release" > VERSION; fi
+    local release=""
+    [ -f "$dir/release" ] && release="$(head -n 1 "$dir/release")"
+    # The name goes into a command on the server, so only the exact form is accepted.
+    [[ "$release" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ && "$release" == *"-${sha:0:7}" ]] \
+        || stop "The package does not belong to this commit. Nothing was uploaded. Tell Claude."
+    [ -s "$dir/release.tar.gz" ] || stop "The package from the build step is missing. Nothing was uploaded. Tell Claude."
 
     if [ "$DRY" = 1 ]; then
-        printf '+ tar czf - %s | ssh <server> mkdir and unpack releases/%s\n' "${PACKAGE[*]}" "$release"
+        printf '+ send release.tar.gz | ssh <server> mkdir and unpack releases/%s\n' "$release"
     else
-        tar czf - "${PACKAGE[@]}" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" \
-            "mkdir -p $Q_PATH/releases/$release && tar xzf - -C $Q_PATH/releases/$release"
+        ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" \
+            "mkdir -p $Q_PATH/releases/$release && tar xzf - -C $Q_PATH/releases/$release" < "$dir/release.tar.gz"
     fi
 
     remote "cd $Q_PATH && ERN_TARGET=$TARGET PHP_BIN=$Q_PHP bash releases/$release/scripts/server.sh activate $release"
@@ -164,19 +197,25 @@ smoke_checks() {
     fi
     if [ -n "${MAIN_DOMAIN_PROBE_URL:-}" ]; then
         local path
-        for path in shared/.env shared/storage/logs/ current/.env current/composer.json releases/; do
-            code="$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' "${MAIN_DOMAIN_PROBE_URL%/}/$path" || true)"
-            [ "$code" != 200 ] || stop "The new version is live, but ern-next/$path can be opened through the main domain. Tell Claude at once."
+        # Redirects are followed: a redirect to an open page is not safe (SEC-17). Only 401, 403
+        # and 404 pass. Anything else, also "no answer" (000), stops: a check that could not look is not a pass.
+        for path in shared/.env shared/storage/logs/ shared/storage/app/backups/ current/.env current/composer.json releases/; do
+            code="$(curl -s -L --max-redirs 5 --max-time 20 -o /dev/null -w '%{http_code}' "${MAIN_DOMAIN_PROBE_URL%/}/$path" || true)"
+            case "$code" in
+                401|403|404) ;;
+                200) stop "The new version is live, but ern-next/$path can be opened through the main domain. Tell Claude at once." ;;
+                *) stop "The new version is live, but the main-domain check of ern-next/$path got the answer $code instead of 401, 403 or 404. Look at the site now and tell Claude." ;;
+            esac
         done
     fi
     printf 'Checks passed.\n'
 }
 
 case "$ACTION" in
-    upload) upload ;;
+    upload) upload "$@" ;;
     rollback) rollback ;;
     create-admin) create_admin ;;
     reset-two-factor) reset_two_factor ;;
     restore) restore "$@" ;;
-    *) stop "Use: deploy.sh [--dry-run] upload|rollback|create-admin|reset-two-factor|restore <staging|live>" ;;
+    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|restore <staging|live>" ;;
 esac

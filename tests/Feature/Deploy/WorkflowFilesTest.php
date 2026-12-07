@@ -80,7 +80,7 @@ class WorkflowFilesTest extends TestCase
         foreach (['deploy-staging', 'deploy-live'] as $name) {
             $jobs = $this->workflow($name)['jobs'];
             $this->assertSame('./.github/workflows/check.yml', $jobs['check']['uses'], $name);
-            $this->assertSame('check', $jobs['deploy']['needs'], $name);
+            $this->assertEqualsCanonicalizing(['build', 'check'], (array) $jobs['deploy']['needs'], $name);
             // The upload sends exactly the commit the check tested, not whatever main is a minute later.
             $checkout = collect($jobs['deploy']['steps'])->first(fn ($step) => str_starts_with($step['uses'] ?? '', 'actions/checkout@'));
             $this->assertSame(['persist-credentials' => false], $checkout['with'], $name);
@@ -144,6 +144,8 @@ class WorkflowFilesTest extends TestCase
         $this->assertSame('staging', $workflow['jobs']['create']['environment']);
         $this->assertArrayNotHasKey('EMAIL', $step['env']);
         $this->assertStringContainsString('jq -r', $step['run']);
+        $this->assertStringContainsString('*$\'\n\'*|*$\'\r\'*) echo "Type the address on one line."; exit 1', $step['run']);
+        $this->assertLessThan(strpos($step['run'], '::add-mask::$raw'), strpos($step['run'], 'Type the address on one line.'));
         $this->assertStringContainsString('::add-mask::$raw', $step['run']);
         $this->assertStringContainsString('::add-mask::$email', $step['run']);
         // Masked in the form the platform stores, so an error that repeats it is hidden too.
@@ -250,7 +252,7 @@ class WorkflowFilesTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(8, $count);
+        $this->assertSame(10, $count);
     }
 
     public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
@@ -295,17 +297,116 @@ class WorkflowFilesTest extends TestCase
         $this->assertStringNotContainsString('secrets.', File::get(base_path('.github/workflows/check.yml')));
     }
 
-    public function test_uploads_check_the_runner_php_before_the_key_is_used(): void
+    public function test_uploads_check_the_runner_php_in_the_build_before_the_package_is_built(): void
     {
         foreach (['deploy-staging', 'deploy-live'] as $name) {
-            $steps = array_values($this->workflow($name)['jobs']['deploy']['steps']);
+            $steps = array_values($this->workflow($name)['jobs']['build']['steps']);
             $guard = collect($steps)->search(fn ($step) => str_contains($step['run'] ?? '', 'composer check-platform-reqs --lock --no-dev'));
-            $upload = collect($steps)->search(fn ($step) => ($step['name'] ?? '') === 'Upload and switch');
+            $build = collect($steps)->search(fn ($step) => str_contains($step['run'] ?? '', 'deploy.sh build'));
             $this->assertIsInt($guard, $name);
-            $this->assertIsInt($upload, $name);
-            $this->assertLessThan($upload, $guard, $name);
+            $this->assertIsInt($build, $name);
+            $this->assertLessThan($build, $guard, $name);
             $this->assertStringContainsString('STOPPED:', $steps[$guard]['run'], $name);
             $this->assertArrayNotHasKey('env', $steps[$guard], $name);
+            // The job with the key has no PHP check any more: it runs no PHP at all.
+            $this->assertStringNotContainsString('check-platform-reqs', json_encode($this->workflow($name)['jobs']['deploy']), $name);
+        }
+    }
+
+    public function test_composer_runs_only_in_jobs_without_the_server_key(): void
+    {
+        $seen = 0;
+        foreach ($this->names() as $name) {
+            foreach ($this->workflow($name)['jobs'] as $id => $job) {
+                $runs = implode("\n", array_column($job['steps'] ?? [], 'run'));
+                $usesComposer = str_contains($runs, 'composer') || str_contains($runs, 'deploy.sh build');
+                if ($usesComposer) {
+                    $seen++;
+                    $this->assertFalse($this->holdsTheServerKey($job), "$name / $id runs Composer where the server key is.");
+                }
+                if ($this->holdsTheServerKey($job)) {
+                    $this->assertStringNotContainsString('composer', $runs, "$name / $id");
+                    $this->assertStringNotContainsString('php ', $runs, "$name / $id");
+                }
+            }
+        }
+        $this->assertGreaterThanOrEqual(2, $seen, 'The two builds were found.');
+    }
+
+    public function test_uploads_build_in_a_job_without_secrets_and_hand_over_the_package(): void
+    {
+        foreach (['staging', 'live'] as $target) {
+            $name = 'deploy-'.$target;
+            $jobs = $this->workflow($name)['jobs'];
+            $build = $jobs['build'];
+
+            $this->assertArrayNotHasKey('environment', $build, $name);
+            $this->assertStringNotContainsString('secrets.', json_encode($build), $name);
+            $this->assertStringNotContainsString('SSH_', json_encode($build), $name);
+            $this->assertSame('guard', $build['needs'], $name);
+            $this->assertTrue(collect($build['steps'])->contains(fn ($step) => ($step['run'] ?? '') === 'bash scripts/deploy.sh build "$RUNNER_TEMP/ern-package"'), $name);
+
+            $up = collect($build['steps'])->first(fn ($step) => str_starts_with($step['uses'] ?? '', 'actions/upload-artifact@'));
+            $this->assertNotNull($up, $name);
+            $this->assertSame('ern-package', $up['with']['name'], $name);
+            $this->assertSame(1, $up['with']['retention-days'], $name);
+            $this->assertSame('error', $up['with']['if-no-files-found'], $name);
+            $this->assertSame('${{ runner.temp }}/ern-package/', $up['with']['path'], $name);
+
+            $steps = array_values($jobs['deploy']['steps']);
+            $down = collect($steps)->search(fn ($step) => str_starts_with($step['uses'] ?? '', 'actions/download-artifact@'));
+            $send = collect($steps)->search(fn ($step) => ($step['name'] ?? '') === 'Upload and switch');
+            $this->assertIsInt($down, $name);
+            $this->assertIsInt($send, $name);
+            $this->assertLessThan($send, $down, $name);
+            $this->assertSame('ern-package', $steps[$down]['with']['name'], $name);
+            $this->assertSame('${{ runner.temp }}/ern-package', $steps[$down]['with']['path'], $name);
+            $this->assertSame('bash scripts/deploy.sh upload '.$target.' "$RUNNER_TEMP/ern-package"', $steps[$send]['run'], $name);
+        }
+    }
+
+    public function test_the_address_workflows_refuse_a_line_break_when_run(): void
+    {
+        if (trim((string) shell_exec('command -v jq')) === '') {
+            $this->markTestSkipped('jq is needed (it is on the GitHub runner).');
+        }
+        $cases = [
+            'create-admin' => [['create', 'create-admin'], 'create'],
+            'reset-two-factor' => [['reset', 'reset-two-factor'], 'reset'],
+        ];
+        foreach ($cases as $name => [, $job]) {
+            $workflow = $this->workflow($name);
+            $run = end($workflow['jobs'][$job]['steps'])['run'];
+            $dir = sys_get_temp_dir().'/ern-wf-'.bin2hex(random_bytes(4));
+            File::makeDirectory($dir.'/scripts', 0755, true);
+            File::put($dir.'/scripts/deploy.sh', "#!/usr/bin/env bash\ncat > \"$dir/stdin\"\ntouch \"$dir/called\"\n");
+            File::put($dir.'/step.sh', $run);
+
+            $run = function (string $address) use ($dir): array {
+                File::put($dir.'/event.json', json_encode(['inputs' => ['email' => $address, 'target' => 'staging']]));
+                @unlink($dir.'/called');
+                $env = ['PATH' => getenv('PATH'), 'GITHUB_EVENT_PATH' => $dir.'/event.json', 'TARGET' => 'staging'];
+                $p = proc_open(['bash', '--noprofile', '--norc', '-eo', 'pipefail', $dir.'/step.sh'],
+                    [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $dir, $env);
+                $out = stream_get_contents($pipes[1]);
+                fclose($pipes[1]);
+
+                return [proc_close($p), $out];
+            };
+
+            foreach (["first@example.test\n::warning::x", "first@example.test\r", "a\rb@example.test"] as $bad) {
+                [$code, $out] = $run($bad);
+                $this->assertSame(1, $code, $name);
+                $this->assertSame("Type the address on one line.\n", $out, $name);
+                $this->assertFileDoesNotExist($dir.'/called', $name);
+            }
+
+            [$code, $out] = $run('  First@Example.test ');
+            $this->assertSame(0, $code, $name.' '.$out);
+            $this->assertSame("first@example.test\n", File::get($dir.'/stdin'), $name);
+            $this->assertStringContainsString('::add-mask::  First@Example.test ', $out, $name);
+
+            File::deleteDirectory($dir);
         }
     }
 }

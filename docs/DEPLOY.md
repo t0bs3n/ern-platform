@@ -4,7 +4,7 @@ This page explains how the platform gets from GitHub onto the server, how to go 
 
 ## What an upload does
 
-You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, GitHub checks that its own PHP fits the platform (if not, the upload stops before anything is sent), then it packs the platform and sends it over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
+You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, GitHub checks that its own PHP fits the platform (if not, the upload stops before anything is sent) and packs the platform in a separate step that never has the server key. The package stays for one day on the run page as "ern-package". It holds only the public program code, no settings and no passwords. A second step, the only one with the server key, sends that package over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
 
 - connects the new folder to the shared settings and files
 - updates the database
@@ -139,7 +139,7 @@ After a switch, the server can serve the old version for up to two minutes. This
 Staging must never be open to the public, and nothing private may be reachable through the main domain. Every upload checks this by itself:
 
 - Without the directory password, the staging site must answer "401 Unauthorized". If it answers anything else, the upload stops with a message about the directory protection.
-- If `MAIN_DOMAIN_PROBE_URL` is set, the settings file, the logs and the program files must not open through the main domain. If one does, the upload stops with "Tell Claude at once".
+- If `MAIN_DOMAIN_PROBE_URL` is set, the settings file, the logs, the backups folder and the program files must not open through the main domain. The check follows redirects and accepts only "Unauthorized" (401), "Forbidden" (403) or "Not Found" (404). If one opens, the upload stops with "Tell Claude at once". Any other answer, or no answer, also stops it and names the part of the address.
 
 While the directory password protects all of `ern-next`, the main-domain check meets the password first and cannot prove more than that. So it was tested once by hand, behind the password, on 7 December 2026: through `https://alsob.de/ern-next/`, the folder itself, `shared/.env`, `shared/storage/logs/`, `shared/storage/app/backups/`, `current/.env`, `current/composer.json`, `current/storage/logs/`, `current/vendor/autoload.php` and `releases/` all answer "Forbidden" (403), and `current/public/` answers "400 Bad Request" because the platform accepts only its own address. Repeat this test after any change to the folders or the `.htaccess` files, and for live at the cutover (R1-23), with the live folder.
 
@@ -183,13 +183,13 @@ The invented test users never exist on the server. The first admin is created on
 
 1. **Actions**, then **Create the first admin**, then **Run workflow**.
 2. Type the e-mail address of the first admin. It must be an address you can read. Press **Run workflow**.
-3. Green means the admin exists. The address does not appear in the log.
+3. Green means the admin exists. The address does not appear in the log. The button works only once: when an admin exists already, it stops with "An admin exists already. Give further admin roles in the rights editor." Further admins get the role in the admin area under Members, "Edit rights". An address with a line break is refused.
 4. Open the staging site, choose **Sign in**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
 
 5. Sign in. The platform asks you to set up two-factor sign-in at once: install an authenticator app on your phone, press "Set up two-factor sign-in", scan the code, type the six-digit code and press "Confirm". Until this is done, the setup page is the only page the admin can open.
 6. Keep the eight recovery codes somewhere safe, not on the same phone (on paper, or in a password manager). Each one works once.
 
-The next upload to live is refused until every admin has done steps 5 and 6. Set up at least two admins with two-factor sign-in, so that one can help the other.
+The next upload to live is refused until every admin has done steps 5 and 6. Set up at least two admins with two-factor sign-in, so that one can help the other. If the only admin is lost, there is no button to make a new one. Keep two.
 
 The admin is called "ERN Admin". Change the name under "My details". The admin also holds the member role, so the member area and the directory work for the release check.
 

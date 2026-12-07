@@ -55,6 +55,8 @@ jobs:
           PHP_BIN: ${{ vars.PHP_BIN }}
         run: |
           raw="$(jq -r '.inputs.email // empty' "$GITHUB_EVENT_PATH")"
+          # A value with a line break would be masked only in its first line: refuse it unseen.
+          case "$raw" in *$'\n'*|*$'\r'*) echo "Type the address on one line."; exit 1 ;; esac
           echo "::add-mask::$raw"
           # The same form the platform stores (no spaces, small letters), so an error message
           # that repeats the address is masked too.

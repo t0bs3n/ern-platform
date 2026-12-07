@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Events\AdminRoleChanged;
 use App\Models\MemberAdminLog;
 use App\Models\User;
+use App\Models\UserRole;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -19,9 +20,12 @@ use Illuminate\Support\Str;
  * admin". The address comes on standard input, so it never appears in a process list or a log,
  * and the output never repeats it. The admin has no password and sets one with "Forgot your
  * password?". The member role is given too, so the admin can use the member area and directory.
+ *
+ * Only the first one (R1-40, SEC-16): when any admin role exists, nothing is written. Further
+ * admins get the role in the rights editor, which writes the log and sends the alert.
  */
 #[Signature('ern:create-admin {email? : For local use. On the server the address comes on standard input.}')]
-#[Description('Create an approved admin without a password (the first admin on a new server)')]
+#[Description('Create the first admin on a new server (an approved admin without a password); refused when an admin exists')]
 class CreateAdmin extends Command
 {
     /** @var resource|null Where the address is read from; tests may replace it. */
@@ -39,13 +43,17 @@ class CreateAdmin extends Command
 
         // A database error would repeat the address in its message, so only a fixed text is shown.
         try {
-            if (User::where('email', $email)->exists()) {
-                $this->error('A user with this address already exists. Nothing was created.');
+            $result = DB::transaction(function () use ($email) {
+                // Locked like the rights editor does, so two runs at once cannot both pass. Any admin
+                // role row counts, approved or not. This check comes first: a refused run learns
+                // nothing about which addresses are members.
+                if (UserRole::where('role', Role::Admin->value)->lockForUpdate()->get()->isNotEmpty()) {
+                    return 'admin-exists';
+                }
+                if (User::where('email', $email)->exists()) {
+                    return 'address-taken';
+                }
 
-                return self::FAILURE;
-            }
-
-            DB::transaction(function () use ($email) {
                 $admin = new User(['first_name' => 'ERN', 'last_name' => 'Admin', 'email' => $email, 'listed_in_directory' => false]);
                 $admin->slug = User::uniqueSlug('ERN', 'Admin');
                 $admin->forceFill(['password' => null, 'approved_at' => now(), 'email_verified_at' => now()])->save();
@@ -53,7 +61,17 @@ class CreateAdmin extends Command
                 $admin->giveRole(Role::Admin);
                 MemberAdminLog::write(MemberAdminLog::ADMIN_CREATED, null, $admin->id, Role::Admin->value);
                 AdminRoleChanged::dispatch($admin->id, null, true, CarbonImmutable::now('UTC'));
+
+                return 'created';
             });
+
+            if ($result !== 'created') {
+                $this->error($result === 'admin-exists'
+                    ? 'An admin exists already. Give further admin roles in the rights editor.'
+                    : 'A user with this address already exists. Nothing was created.');
+
+                return self::FAILURE;
+            }
         } catch (\Throwable $e) {
             $this->error('The database could not be used ('.class_basename($e).'). Nothing was created. Check the database lines in shared/.env.');
 
