@@ -2,6 +2,8 @@ name: Check
 
 # Runs the quality gate (code style and all tests) on every pull request,
 # and on main after a merge. The PHP version matches docs/DECISIONS.md.
+# The package audit (R1-41) runs with it, and alone once a week, so a new
+# advisory is noticed even when nobody changes the code.
 
 on:
   pull_request:
@@ -9,6 +11,9 @@ on:
     branches: [main]
   # The upload workflows run the same gate before anything leaves GitHub.
   workflow_call:
+  # Mondays, 05:17 UTC. Only the audit runs then, see the jobs below.
+  schedule:
+    - cron: '17 5 * * 1'
 
 permissions:
   contents: read
@@ -18,8 +23,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  audit:
+    # Fails when a package in composer.lock has a known security advisory.
+    name: composer audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Look for known weaknesses in the packages
+        run: composer audit --locked --no-interaction
+
   check:
     name: composer check
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -57,6 +83,7 @@ jobs:
     # The tests above use SQLite. The server uses MySQL, so every test runs on MySQL as well.
     # explicit_defaults_for_timestamp is switched off, as on older MySQL and MariaDB servers.
     name: tests on MySQL
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:

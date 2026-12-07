@@ -11,6 +11,7 @@ use Tests\TestCase;
  * secret or a typed-in value straight into a command (where it could reach the log).
  * R1-24: every outside action is pinned to a commit, and the jobs that hold the server key
  * run only GitHub's own actions on a named runner image.
+ * R1-41: the package audit is part of the check and runs once a week, and Dependabot is set up.
  */
 class WorkflowFilesTest extends TestCase
 {
@@ -231,6 +232,44 @@ class WorkflowFilesTest extends TestCase
         }
     }
 
+    public function test_the_check_runs_the_package_audit_and_it_runs_weekly(): void
+    {
+        $check = $this->workflow('check');
+
+        $audit = $check['jobs']['audit'];
+        $this->assertContains('composer audit --locked --no-interaction', array_column($audit['steps'], 'run'));
+        $this->assertArrayNotHasKey('continue-on-error', $audit);
+        foreach ($audit['steps'] as $step) {
+            $this->assertArrayNotHasKey('continue-on-error', $step);
+        }
+
+        $cron = $check['on']['schedule'][0]['cron'] ?? '';
+        $this->assertMatchesRegularExpression('/^\d{1,2} \d{1,2} \* \* [0-6]$/', $cron, 'once a week, on one day');
+
+        // The weekly run does only the audit: the long jobs are skipped, the audit never is.
+        $this->assertArrayNotHasKey('if', $audit);
+        foreach (['check', 'mysql'] as $job) {
+            $this->assertSame("github.event_name != 'schedule'", $check['jobs'][$job]['if'], $job);
+        }
+        // Every upload runs the audit, because it calls this workflow.
+        $this->assertArrayHasKey('workflow_call', $check['on']);
+    }
+
+    public function test_dependabot_keeps_the_actions_monthly_and_composer_quarterly_in_one_group(): void
+    {
+        $config = Yaml::parseFile(base_path('.github/dependabot.yml'));
+        $this->assertSame(2, $config['version']);
+
+        $byEcosystem = collect($config['updates'])->keyBy('package-ecosystem');
+        $this->assertEqualsCanonicalizing(['github-actions', 'composer'], $byEcosystem->keys()->all());
+        $this->assertSame('monthly', $byEcosystem['github-actions']['schedule']['interval']);
+        $this->assertSame('quarterly', $byEcosystem['composer']['schedule']['interval']);
+        $this->assertSame(['*'], collect($byEcosystem['composer']['groups'])->first()['patterns']);
+        foreach ($byEcosystem as $update) {
+            $this->assertSame('/', $update['directory']);
+        }
+    }
+
     public function test_only_the_local_check_workflow_is_called_as_a_job(): void
     {
         foreach ($this->names() as $name) {
@@ -252,7 +291,7 @@ class WorkflowFilesTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(10, $count);
+        $this->assertSame(11, $count);
     }
 
     public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
