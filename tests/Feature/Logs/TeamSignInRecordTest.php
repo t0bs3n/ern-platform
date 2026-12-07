@@ -49,6 +49,16 @@ class TeamSignInRecordTest extends TestCase
         $this->assertSame($admin->id, TeamSignIn::sole()->member_id);
     }
 
+    public function test_an_admin_without_two_factor_is_recorded_once_and_held_on_the_setup_page(): void
+    {
+        $admin = User::factory()->withRoles(Role::Admin)->withoutTwoFactor()->create(['email' => 'ada@example.test']);
+
+        $this->signIn('ada@example.test');
+
+        $this->assertAuthenticatedAs($admin);
+        $this->assertSame($admin->id, TeamSignIn::sole()->member_id);
+    }
+
     public function test_an_editor_sign_in_without_two_factor_is_recorded_once(): void
     {
         $editor = User::factory()->withRoles(Role::Editor)->create(['email' => 'ed@example.test']);

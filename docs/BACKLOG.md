@@ -445,9 +445,9 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - The sign-in limits of `docs/DECISIONS.md` section 4 stay exactly as they are.
 - Test: After a sign-in the session row has no address and no browser details. After each limited form is used, no cache key contains "@" or a plain IPv4 or IPv6 address. No expired cache row is left after the clean-up. The existing sign-in limit tests still pass.
 
-### [ ] R1-38 Logs of admin actions, and an alert for the admin role
+### [x] R1-38 Logs of admin actions, and an alert for the admin role (2026-12-08)
 - Model: opus
-- Needs: R1-15, R1-01
+- Needs: R1-15, R1-01, R1-37
 - Can: Admins learn at once when someone gets or loses the admin role, and every content change and every sign-in of a team account is recorded (SEC-14).
 - Do:
   - `ern:create-admin` writes a `member_admin_log` line.

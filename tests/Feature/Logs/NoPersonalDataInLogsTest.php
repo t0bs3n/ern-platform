@@ -38,8 +38,10 @@ class NoPersonalDataInLogsTest extends TestCase
         $this->post('/members/two-factor-challenge', ['code' => UserFactory::currentCode()]);
 
         // Role changes: give and remove the admin role, and a server-made admin.
-        $this->actingAs($admin)->put('/admin/members/'.$nora->id.'/roles', ['roles' => ['admin']]);
-        $this->actingAs($admin)->put('/admin/members/'.$nora->id.'/roles', ['roles' => []]);
+        $confirmed = ['auth.password_confirmed_at' => now()->unix()];
+        $this->actingAs($admin)->withSession($confirmed)->put('/admin/members/'.$nora->id.'/roles', ['roles' => ['admin']])->assertRedirect('/admin/members/'.$nora->id);
+        $this->actingAs($admin)->withSession($confirmed)->put('/admin/members/'.$nora->id.'/roles', ['roles' => []])->assertRedirect('/admin/members/'.$nora->id);
+        $this->assertEqualsCanonicalizing(['role_given', 'role_removed'], DB::table('member_admin_log')->pluck('action')->all());
         $this->artisan('ern:create-admin', ['email' => 'first.admin@example.test'])->assertSuccessful();
 
         // Content: a save and a delete of each kind, with a title that must never reach a log.

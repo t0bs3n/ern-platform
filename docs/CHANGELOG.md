@@ -68,3 +68,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R1-32: Restoring an older backup never brings back the data of an ended membership; the System page shows which admin roles differ after a restore.
 - 2026-12-08 R1-36: New passwords need at least 12 characters and are refused when they appear in a known data leak; after a password reset the member gets a short notice e-mail.
 - 2026-12-08 R1-37: The platform's database no longer stores anyone's internet address or browser details: sessions keep only the account, limits count by a keyed code, and expired cache rows are cleared daily.
+- 2026-12-08 R1-38: Every content change, every first admin and every sign-in of a team account is recorded (ids only), and all admins get an e-mail when someone gets or loses the admin role.

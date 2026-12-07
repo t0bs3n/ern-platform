@@ -9,6 +9,7 @@ use App\Members\DecisionException;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Mailable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -164,6 +165,21 @@ class AdminRoleAlertTest extends TestCase
             return $message === 'An admin role alert could not be sent.'
                 && $context === ['member' => $this->person->id, 'recipient' => $this->actor->id, 'error' => \RuntimeException::class];
         });
+    }
+
+    public function test_a_rolled_back_change_sends_no_alert(): void
+    {
+        try {
+            DB::transaction(function () {
+                app(ChangeRoles::class)($this->actor, $this->person, [Role::Admin]);
+                throw new \RuntimeException('Rolled back');
+            });
+        } catch (\RuntimeException) {
+            // Expected.
+        }
+
+        Mail::assertNothingSent();
+        $this->assertFalse($this->person->fresh()->hasRole(Role::Admin));
     }
 
     public function test_a_wrong_role_cannot_trigger_the_alert(): void
