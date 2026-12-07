@@ -25,7 +25,7 @@ class ServerScriptTest extends TestCase
         $this->root = sys_get_temp_dir().'/ern-server-'.bin2hex(random_bytes(4));
         $this->log = $this->root.'/php-calls.log';
         File::makeDirectory($this->root.'/shared', 0755, true);
-        File::put($this->root.'/shared/.env', "APP_NAME=ERN\nAPP_KEY=\nDB_PASSWORD=do-not-print\n");
+        File::put($this->root.'/shared/.env', "APP_NAME=ERN\nAPP_ENV=staging\nAPP_KEY=\nDB_PASSWORD=do-not-print\n");
         File::put($this->root.'/fake-php', <<<'SH'
             #!/usr/bin/env bash
             echo "$(basename "$PWD") $*" >> "$STUB_LOG"
@@ -97,14 +97,14 @@ class ServerScriptTest extends TestCase
 
     public function test_a_later_upload_keeps_the_key_and_does_not_load_the_content_again(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         File::put($this->root.'/shared/.content-seeded', '');
         $this->release('20270102-100000-bbbbbbb');
 
         [$code] = $this->server('activate 20270102-100000-bbbbbbb');
 
         $this->assertSame(0, $code);
-        $this->assertSame("APP_KEY=base64:existing\n", File::get($this->root.'/shared/.env'));
+        $this->assertSame("APP_ENV=staging\nAPP_KEY=base64:existing\n", File::get($this->root.'/shared/.env'));
         $log = implode("\n", $this->calls());
         $this->assertStringNotContainsString('key:generate', $log);
         $this->assertStringNotContainsString('db:seed', $log);
@@ -123,6 +123,19 @@ class ServerScriptTest extends TestCase
         $this->assertSame(1, $code);
         $this->assertStringContainsString('The line APP_KEY= is missing', $out);
         $this->assertNull($this->current());
+    }
+
+    public function test_it_stops_when_the_settings_file_does_not_name_its_environment(): void
+    {
+        // Without APP_ENV the platform would count as live, and live-only commands would run (R1-25).
+        $this->release('20270101-100000-aaaaaaa');
+        foreach (["APP_NAME=ERN\nAPP_KEY=\n", "APP_NAME=ERN\nAPP_ENV=\nAPP_KEY=\n", "APP_NAME=ERN\n# APP_ENV=staging\nAPP_KEY=\n"] as $content) {
+            File::put($this->root.'/shared/.env', $content);
+            [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+            $this->assertSame(1, $code, $content);
+            $this->assertStringContainsString('The line APP_ENV= is missing or empty', $out);
+            $this->assertNull($this->current());
+        }
     }
 
     public function test_a_too_old_php_stops_before_anything_changes(): void
@@ -150,7 +163,7 @@ class ServerScriptTest extends TestCase
 
     public function test_a_failed_migration_leaves_the_old_release_and_brings_the_site_back_up(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         $this->release('20270101-100000-aaaaaaa');
         $this->server('activate 20270101-100000-aaaaaaa');
         $this->release('20270102-100000-bbbbbbb');
@@ -167,7 +180,7 @@ class ServerScriptTest extends TestCase
 
     public function test_a_stop_after_the_maintenance_page_brings_the_site_back_up_and_removes_the_new_release(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         File::makeDirectory($this->root.'/current/public', 0755, true);
         File::put($this->root.'/current/public/index.html', 'something of Tobi');
         $this->release('20270101-100000-aaaaaaa');
@@ -184,7 +197,7 @@ class ServerScriptTest extends TestCase
 
     public function test_a_failure_after_the_switch_says_the_new_version_is_live(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         $this->release('20270101-100000-aaaaaaa');
 
         [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['STUB_FAIL' => 'up']);
@@ -198,7 +211,7 @@ class ServerScriptTest extends TestCase
 
     public function test_a_current_folder_that_cannot_be_emptied_is_never_reported_as_switched(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         File::makeDirectory($this->root.'/current', 0755, true);
         symlink('/nowhere', $this->root.'/current/broken-link');
         $this->release('20270101-100000-aaaaaaa');
@@ -213,7 +226,7 @@ class ServerScriptTest extends TestCase
 
     public function test_going_back_skips_an_upload_that_never_went_live(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         $this->release('20270101-100000-aaaaaaa');
         $this->server('activate 20270101-100000-aaaaaaa');
         $this->release('20270102-100000-bbbbbbb');
@@ -269,7 +282,7 @@ class ServerScriptTest extends TestCase
 
     public function test_only_the_five_newest_releases_are_kept(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         foreach (range(1, 7) as $day) {
             $this->release(sprintf('202701%02d-100000-aaaaaaa', $day));
             if ($day < 7) {
@@ -286,7 +299,7 @@ class ServerScriptTest extends TestCase
 
     public function test_going_back_switches_to_the_previous_release(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         $this->release('20270101-100000-aaaaaaa');
         $this->server('activate 20270101-100000-aaaaaaa');
         $this->release('20270102-100000-bbbbbbb');
@@ -309,7 +322,7 @@ class ServerScriptTest extends TestCase
 
     public function test_going_back_twice_around_a_new_upload_never_returns_to_the_broken_version(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         foreach (['20270101-100000-aaaaaaa', '20270102-100000-bbbbbbb'] as $release) {
             $this->release($release);
             $this->server('activate '.$release);
@@ -326,7 +339,7 @@ class ServerScriptTest extends TestCase
 
     public function test_a_failing_cache_step_changes_nothing_on_the_site(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         $this->release('20270101-100000-aaaaaaa');
         $this->server('activate 20270101-100000-aaaaaaa');
         $this->release('20270102-100000-bbbbbbb');
@@ -344,7 +357,7 @@ class ServerScriptTest extends TestCase
 
     public function test_a_failed_upload_removes_the_compiled_templates_of_the_new_release(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         $this->release('20270101-100000-aaaaaaa');
         $this->server('activate 20270101-100000-aaaaaaa');
         $this->release('20270102-100000-bbbbbbb');
@@ -363,7 +376,7 @@ class ServerScriptTest extends TestCase
 
     public function test_the_maintenance_page_is_removed_even_when_the_new_release_cannot_start(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         $this->release('20270101-100000-aaaaaaa');
         $this->server('activate 20270101-100000-aaaaaaa');
         $this->release('20270102-100000-bbbbbbb');
@@ -379,7 +392,7 @@ class ServerScriptTest extends TestCase
 
     public function test_going_back_always_brings_the_site_up_again(): void
     {
-        File::put($this->root.'/shared/.env', "APP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         foreach (['20270101-100000-aaaaaaa', '20270102-100000-bbbbbbb'] as $release) {
             $this->release($release);
             $this->server('activate '.$release);
