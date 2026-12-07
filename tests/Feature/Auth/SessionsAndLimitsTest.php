@@ -116,4 +116,19 @@ class SessionsAndLimitsTest extends TestCase
 
         $this->addToAssertionCount(1);
     }
+
+    public function test_an_unnamed_throttle_is_only_on_routes_for_signed_in_members(): void
+    {
+        // An unnamed throttle counts by the signed-in user's id, or else by the address in a form the
+        // limit helper does not cover (R1-37). So such a route must need a signed-in user.
+        $found = 0;
+        foreach (app('router')->getRoutes() as $route) {
+            $middleware = $route->gatherMiddleware();
+            if (collect($middleware)->contains(fn ($m) => is_string($m) && preg_match('/^throttle:\d/', $m))) {
+                $found++;
+                $this->assertNotEmpty(array_intersect(['auth', 'admin'], $middleware), 'Route '.$route->uri().' has an unnamed throttle without auth.');
+            }
+        }
+        $this->assertGreaterThan(0, $found);
+    }
 }

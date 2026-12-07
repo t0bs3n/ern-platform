@@ -7,10 +7,12 @@ use App\Members\ActivationLink;
 use App\Members\EndSessions;
 use App\Models\Publication;
 use App\Models\User;
+use App\Support\LimitKey;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -56,14 +58,35 @@ class NoAddressesStoredTest extends TestCase
         return $app;
     }
 
-    /** Every cache key must be free of readable addresses and of the old reversible hashes. */
-    private function assertNoReadableKeys(string $ip): void
+    /**
+     * Every cache key must be free of readable addresses and of the exact old forms (the framework stores a
+     * named limit under md5(limiter name + key) and an unnamed one under prefix + sha1(host|address)), and
+     * every key in $expected (without the cache prefix) must really be stored: so the test fails if a limiter
+     * goes back to plain values.
+     *
+     * @param  list<string>  $expected  the keys the form must have left, as the framework stores them
+     * @param  list<string>  $oldKeys  the keys the form used to leave
+     */
+    private function assertNoReadableKeys(string $ip, array $expected, array $oldKeys = []): void
     {
+        $prefix = (string) config('cache.prefix');
         $keys = DB::table('cache')->pluck('key')->all();
         $this->assertNotEmpty($keys, 'The form left no limit counter, so this check could not fail.');
 
-        $plain = [$ip, self::EMAIL, strtolower(self::EMAIL), bin2hex(substr((string) inet_pton($ip), 0, 8))];
-        $names = ['join', 'join-ip|', 'join-mail|', 'reset-ip|', 'reset-mail|', 'activation|', 'login', 'sign-in-wrong|', 'report-ip|', 'run-schedule'];
+        foreach ($expected as $key) {
+            $this->assertContains($prefix.$key, $keys, 'The limit key is not the keyed form: '.$key);
+        }
+
+        $email = strtolower(self::EMAIL);
+        $plain = [$ip, self::EMAIL, $email, bin2hex(substr((string) inet_pton($ip), 0, 8))];
+        $old = [
+            md5('join'.'join-ip|'.$ip), md5('join'.'join-mail|'.sha1($email)),
+            md5('password-reset'.'reset-ip|'.$ip), md5('password-reset'.'reset-mail|'.sha1($email)),
+            md5('activation'.'activation|'.$ip),
+            md5('run-schedule'.$ip), 'run-schedule'.sha1('localhost|'.$ip), 'run-schedule'.sha1('|'.$ip),
+            'activation-link-ip:'.$ip, 'sign-in-wrong|'.$ip,
+            ...$oldKeys,
+        ];
         foreach ($keys as $key) {
             $this->assertStringNotContainsString('@', $key);
             $this->assertDoesNotMatchRegularExpression('/\b\d{1,3}(\.\d{1,3}){3}\b/', $key);
@@ -72,12 +95,16 @@ class NoAddressesStoredTest extends TestCase
                 $this->assertStringNotContainsString($value, $key);
                 $this->assertStringNotContainsString(md5($value), $key);
                 $this->assertStringNotContainsString(sha1($value), $key);
-                foreach ($names as $name) {
-                    $this->assertStringNotContainsString(md5($name.$value), $key);
-                    $this->assertStringNotContainsString(md5($name.sha1($value)), $key);
-                }
+            }
+            foreach ($old as $form) {
+                $this->assertStringNotContainsString($form, $key);
             }
         }
+    }
+
+    private function network(string $ip): string
+    {
+        return LimitKey::network(Request::create('/', 'GET', server: ['REMOTE_ADDR' => $ip]));
     }
 
     private function fromAddress(string $ip): static
@@ -93,7 +120,11 @@ class NoAddressesStoredTest extends TestCase
         $this->fromAddress($ip)->post('/members/sign-in', ['email' => self::EMAIL, 'password' => 'wrong-password']);
         $this->post('/members/sign-in', ['email' => 'nobody@example.test', 'password' => 'wrong-password']);
 
-        $this->assertNoReadableKeys($ip);
+        $this->assertNoReadableKeys($ip, [
+            LimitKey::for('login', self::EMAIL, $ip),
+            LimitKey::for('login', 'nobody@example.test', $ip),
+            LimitKey::for('sign-in-wrong', $this->network($ip)),
+        ], [self::EMAIL.'|'.$ip, 'nobody@example.test|'.$ip]);
     }
 
     #[DataProvider('addresses')]
@@ -105,7 +136,10 @@ class NoAddressesStoredTest extends TestCase
             'discord_name' => 'nora.test', 'agree' => '1',
         ]);
 
-        $this->assertNoReadableKeys($ip);
+        $this->assertNoReadableKeys($ip, [
+            md5('join'.LimitKey::for('join-ip', $ip)),
+            md5('join'.LimitKey::for('join-mail', strtolower(self::EMAIL))),
+        ]);
     }
 
     #[DataProvider('addresses')]
@@ -115,7 +149,10 @@ class NoAddressesStoredTest extends TestCase
 
         $this->fromAddress($ip)->post('/members/forgot-password', ['email' => self::EMAIL]);
 
-        $this->assertNoReadableKeys($ip);
+        $this->assertNoReadableKeys($ip, [
+            md5('password-reset'.LimitKey::for('reset-ip', $ip)),
+            md5('password-reset'.LimitKey::for('reset-mail', strtolower(self::EMAIL))),
+        ]);
     }
 
     #[DataProvider('addresses')]
@@ -125,7 +162,7 @@ class NoAddressesStoredTest extends TestCase
 
         $this->fromAddress($ip)->get(ActivationLink::for($member))->assertOk();
 
-        $this->assertNoReadableKeys($ip);
+        $this->assertNoReadableKeys($ip, [md5('activation'.LimitKey::for('activation', $ip))]);
     }
 
     #[DataProvider('addresses')]
@@ -136,7 +173,10 @@ class NoAddressesStoredTest extends TestCase
 
         $this->fromAddress($ip)->post(route('members.activate.resend', $member), ['expires' => $query['expires'], 'signature' => $query['signature']])->assertOk();
 
-        $this->assertNoReadableKeys($ip);
+        $this->assertNoReadableKeys($ip, [
+            md5('activation'.LimitKey::for('activation', $ip)),
+            LimitKey::for('activation-link-ip', $ip),
+        ]);
     }
 
     #[DataProvider('addresses')]
@@ -149,7 +189,9 @@ class NoAddressesStoredTest extends TestCase
 
         $keys = implode(' ', DB::table('cache')->pluck('key')->all());
         $this->assertStringNotContainsString('rafael-monteiro', $keys);
-        $this->assertNoReadableKeys($ip);
+        $this->assertNoReadableKeys($ip, [
+            md5('member-contact'.LimitKey::for('contact-pair', (string) $me->id, 'rafael-monteiro')),
+        ], [md5('member-contact'.'contact-pair|'.$me->id.'|rafael-monteiro')]);
     }
 
     #[DataProvider('addresses')]
@@ -159,7 +201,7 @@ class NoAddressesStoredTest extends TestCase
 
         $this->fromAddress($ip)->post('/database/scholz-2022/report', ['note' => 'The year is wrong.']);
 
-        $this->assertNoReadableKeys($ip);
+        $this->assertNoReadableKeys($ip, [md5('publication-report'.LimitKey::for('report-ip', $ip))]);
     }
 
     #[DataProvider('addresses')]
@@ -167,7 +209,10 @@ class NoAddressesStoredTest extends TestCase
     {
         $this->fromAddress($ip)->post('/members/two-factor-challenge', ['code' => '000000']);
 
-        $this->assertNoReadableKeys($ip);
+        $this->assertNoReadableKeys($ip, [
+            md5('two-factor'.'minute|'.LimitKey::for('net', $ip)),
+            md5('two-factor'.'day|'.LimitKey::for('net', $ip)),
+        ]);
     }
 
     #[DataProvider('addresses')]
@@ -178,7 +223,7 @@ class NoAddressesStoredTest extends TestCase
 
         $this->fromAddress($ip)->get('/system/run-schedule/'.str_repeat('t', 64))->assertNoContent();
 
-        $this->assertNoReadableKeys($ip);
+        $this->assertNoReadableKeys($ip, [md5('run-schedule'.LimitKey::for('run-schedule', $ip))]);
     }
 
     public function test_the_framework_lock_is_the_keyed_one(): void
