@@ -35,12 +35,12 @@ Other places:
 | Place | What happens |
 |---|---|
 | `user_roles`, `saved_publications` | the member's rows are deleted |
-| `sessions` | the member's rows are deleted (`EndSessions`) |
+| `sessions` | the member's rows are deleted (`EndSessions`). `ip_address` and `user_agent` stay empty (R1-37) |
 | `password_reset_tokens` | the member's row is deleted, before the address is overwritten |
 | `member_admin_log`, `database_log`, `publication_reports` | kept: ids and action words only |
 | `membership_decisions` | kept: the board's record (application date, agreement time, deciding admin, member id). It names nobody. |
 | `membership_applications` | nothing: an application is deleted when it is approved |
-| cache, jobs, log files | nothing holds the person (hashed limit keys, no queued e-mails, ids only) |
+| cache, jobs, log files | nothing holds the person (limit keys are keyed hashes (HMAC with the app key), expired rows are deleted daily, no queued e-mails, ids only) |
 | nightly backups | keep the old row up to 30 days; R1-32 applies the anonymization again after any restore |
 
 `AnonymizeMember::CLEARED_COLUMNS` and `REPLACED_COLUMNS` together name every column of `users`, and `REFERENCES` names every foreign key to `users`. A test fails when a new column or key is in none of them, so whoever adds one has to decide what ending a membership does to it.
@@ -238,7 +238,7 @@ Personal data in this release:
 - Slides files hold the speaker's own work.
 - Actor ids in `teaching_log`.
 
-Public by the speaker's choice: `teaching_units.speaker_line`, the transcript (the speaker's words), and `series_lectures.public_speaker`. No internet address and no browser data is stored anywhere (true once R1-37 has emptied the session table columns). Rate limits live in the cache only. A member's rows in `sessions` are deleted when the password is reset, changed, or "Sign out my other sessions" is used (R1-30, except the own session), and when the membership ends (R1-31).
+Public by the speaker's choice: `teaching_units.speaker_line`, the transcript (the speaker's words), and `series_lectures.public_speaker`. No internet address and no browser data is stored anywhere (R1-37: the session table columns stay empty). Rate limits live in the cache only. A member's rows in `sessions` are deleted when the password is reset, changed, or "Sign out my other sessions" is used (R1-30, except the own session), and when the membership ends (R1-31).
 
 ### lecture_series
 

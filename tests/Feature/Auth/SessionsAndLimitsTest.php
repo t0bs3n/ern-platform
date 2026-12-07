@@ -88,4 +88,32 @@ class SessionsAndLimitsTest extends TestCase
         $this->assertNotEmpty($names[1]);
         $this->assertSame(array_unique($names[1]), $names[1]);
     }
+
+    public function test_no_limit_uses_a_plain_address(): void
+    {
+        // Only LimitKey may turn an address into a limit key (R1-37). Two places read the address for
+        // something else: the keyed sign-in lock (hashes it at once) and the System page (shows it to an admin).
+        $allowed = ['Support/LimitKey.php', 'Auth/HashedLoginRateLimiter.php', 'Http/Controllers/Admin/AdminAreaController.php'];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(base_path('app'), \FilesystemIterator::SKIP_DOTS));
+
+        foreach ($files as $file) {
+            if ($file->getExtension() !== 'php') {
+                continue;
+            }
+            $name = str_replace(base_path('app').'/', '', $file->getPathname());
+            foreach (file($file->getPathname()) as $number => $line) {
+                if (str_contains($line, '->ip()') && ! in_array($name, $allowed, true)) {
+                    $this->fail("{$name}:".($number + 1).' reads the address outside LimitKey.');
+                }
+                if (str_contains($line, '->by(') && ! str_contains($line, 'LimitKey::for(') && ! str_contains($line, '$request->user()?->id') && ! str_contains($line, '.$key)')) {
+                    $this->fail("{$name}:".($number + 1).' builds a limit key without LimitKey.');
+                }
+                if (str_contains($line, '->by(') && preg_match('/\b(sha1|md5)\(|->ip\(\)/', $line)) {
+                    $this->fail("{$name}:".($number + 1).' hashes a limit key by hand.');
+                }
+            }
+        }
+
+        $this->addToAssertionCount(1);
+    }
 }

@@ -179,7 +179,7 @@ Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug'
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
 // unless ERN_SCHEDULE_TOKEN is set to a long secret and the address carries it (docs/DEPLOY.md).
 Route::get('system/run-schedule/{token}', [SystemController::class, 'runSchedule'])
-    ->middleware('throttle:10,1,run-schedule')->name('system.run-schedule')
+    ->middleware('throttle:run-schedule')->name('system.run-schedule')
     // A call every minute must not leave a session or cookie behind.
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 

@@ -28,3 +28,6 @@ Schedule::command('ern:backup-database')->dailyAt('03:00')->withoutOverlapping(6
 
 // Delete problem reports 30 days after they were marked done (R2-14).
 Schedule::command('ern:delete-closed-reports')->daily();
+
+// Delete expired rows of the cache table (the limit counters) every day (R1-37).
+Schedule::command('ern:clear-expired-cache')->daily();
