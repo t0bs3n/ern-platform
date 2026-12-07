@@ -24,10 +24,23 @@ class DeployScriptTest extends TestCase
         $this->bin = sys_get_temp_dir().'/ern-deploy-bin-'.bin2hex(random_bytes(4));
         File::makeDirectory($this->bin);
         // The server offers two keys: its real one and, as an attacker in the middle could, a foreign one.
-        File::put($this->bin.'/ssh-keyscan', "#!/usr/bin/env bash\necho \"# comment\"\necho \"\${@: -1} ssh-ed25519 AAAAgood\"\necho \"\${@: -1} ssh-rsa AAAAforeign\"\n");
+        File::put($this->bin.'/ssh-keyscan', "#!/usr/bin/env bash\n[ -n \"\${STUB_SCAN_EMPTY:-}\" ] && exit 1\necho \"# comment\"\necho \"\${@: -1} ssh-ed25519 AAAAgood\"\necho \"\${@: -1} ssh-rsa AAAAforeign\"\n");
         // Gives the fingerprint of the key it reads: the stored one for the real key only.
         File::put($this->bin.'/ssh-keygen', "#!/usr/bin/env bash\nread -r line\ncase \"\$line\" in *AAAAgood*) echo \"256 \${STUB_FP} host (ED25519)\";; *) echo \"3072 SHA256:foreign host (RSA)\";; esac\n");
-        File::put($this->bin.'/ssh', "#!/usr/bin/env bash\necho 'REAL SSH WAS CALLED'; exit 99\n");
+        // A login with nothing ("PreferredAuthentications=none") only records the offered key, unless the
+        // server is set to stay silent. Every other call would be a real connection.
+        File::put($this->bin.'/ssh', <<<'BASH'
+            #!/usr/bin/env bash
+            case " $* " in
+              *PreferredAuthentications=none*)
+                echo "probe: $*" >> "$STUB_LOG"
+                [ -n "${STUB_PROBE_SILENT:-}" ] && exit 255
+                key="ssh-rsa AAAAforeign"; case " $* " in *HostKeyAlgorithms=ssh-ed25519*) key="ssh-ed25519 AAAAgood";; esac
+                for arg in "$@"; do case "$arg" in UserKnownHostsFile=*) echo "host $key" > "${arg#UserKnownHostsFile=}";; esac; done
+                exit 255;;
+            esac
+            echo 'REAL SSH WAS CALLED'; exit 99
+            BASH);
         foreach (['ssh-keyscan', 'ssh-keygen', 'ssh'] as $tool) {
             chmod($this->bin.'/'.$tool, 0755);
         }
@@ -47,7 +60,7 @@ class DeployScriptTest extends TestCase
             'SSH_HOST' => 'secret-host.example', 'SSH_USER' => 'secret-user',
             'SSH_PRIVATE_KEY' => 'SECRET-KEY-DO-NOT-PRINT', 'SSH_HOST_FINGERPRINT' => self::FINGERPRINT,
             'DEPLOY_PATH' => '/www/secret path/ern-next', 'STUB_FP' => self::FINGERPRINT,
-            'GITHUB_SHA' => 'abcdef1234567890', 'RUNNER_TEMP' => sys_get_temp_dir(),
+            'GITHUB_SHA' => 'abcdef1234567890', 'RUNNER_TEMP' => sys_get_temp_dir(), 'STUB_LOG' => $this->bin.'/log',
         ];
         $vars = array_filter($vars, fn ($v) => $v !== null);
         $process = proc_open(['bash', base_path('scripts/deploy.sh'), ...explode(' ', $args)],
@@ -135,6 +148,7 @@ class DeployScriptTest extends TestCase
 
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('trusted server keys: 1', $out);
+        $this->assertFileDoesNotExist($this->bin.'/log', 'No probe when ssh-keyscan answers.');
     }
 
     public function test_a_wrong_fingerprint_stops_before_anything_is_uploaded(): void
@@ -144,6 +158,68 @@ class DeployScriptTest extends TestCase
         $this->assertSame(1, $code);
         $this->assertStringContainsString('fingerprint does not match', $out);
         $this->assertStringNotContainsString('tar czf', $out);
+    }
+
+    public function test_the_wrong_fingerprint_message_shows_what_the_server_offered(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run upload staging', ['STUB_FP' => 'SHA256:someoneelse']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('SHA256:someoneelse', $out);
+        $this->assertStringContainsString('SHA256:foreign', $out);
+    }
+
+    public function test_spaces_and_the_key_type_around_the_stored_fingerprint_are_ignored(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run upload staging',
+            ['SSH_HOST_FINGERPRINT' => '  ssh-ed25519 '.self::FINGERPRINT." \n"]);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('trusted server keys: 1', $out);
+    }
+
+    public function test_a_stored_fingerprint_without_sha256_is_refused(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run upload staging', ['SSH_HOST_FINGERPRINT' => 'goodfingerprint']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('must contain the part that starts with SHA256:', $out);
+    }
+
+    public function test_a_server_that_ignores_keyscan_is_checked_by_a_login_with_nothing(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run upload staging', ['STUB_SCAN_EMPTY' => '1']);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('trusted server keys: 1', $out);
+        $this->assertStringNotContainsString('REAL SSH WAS CALLED', $out);
+        // The probe never uses the real user name.
+        $log = File::get($this->bin.'/log');
+        $this->assertSame(3, substr_count($log, 'probe: '), 'One probe per key type.');
+        $this->assertStringContainsString('ern-fingerprint-probe@', $log);
+        $this->assertStringContainsString('IdentityFile=/dev/null', $log);
+        // The probe sends no key and not the real user name.
+        $this->assertStringNotContainsString('secret-user', $log);
+        $this->assertStringNotContainsString('/key', $log);
+        $this->assertStringNotContainsString(' -i ', $log);
+    }
+
+    public function test_the_probe_also_refuses_a_wrong_fingerprint(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run upload staging',
+            ['STUB_SCAN_EMPTY' => '1', 'STUB_FP' => 'SHA256:someoneelse']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('fingerprint does not match', $out);
+        $this->assertStringNotContainsString('tar czf', $out);
+    }
+
+    public function test_a_server_that_does_not_answer_at_all_is_named(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run upload staging', ['STUB_SCAN_EMPTY' => '1', 'STUB_PROBE_SILENT' => '1']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('did not answer the fingerprint request', $out);
     }
 
     public function test_a_missing_setting_is_named_and_stops(): void
