@@ -9,6 +9,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']
     commit-message:
       prefix: 'Actions:'
 
@@ -19,5 +22,10 @@ updates:
     groups:
       composer-packages:
         patterns: ['*']
+        update-types: ['minor', 'patch']
+    # A new major version is a planned task, not a surprise pull request.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     commit-message:
       prefix: 'Composer:'

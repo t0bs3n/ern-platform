@@ -16,8 +16,8 @@ class SecretPatternTest extends TestCase
     private const PATTERNS = [
         'a private key' => '/-----BEGIN [A-Z ]*PRIVATE KEY-----/',
         // 32 random bytes in base64 are 44 characters ending in "=". Placeholders like "base64:existing" do not match.
-        'an application key' => '/^[ \t]*(?:APP_KEY|APP_PREVIOUS_KEYS)[ \t]*=[ \t]*["\']?base64:[A-Za-z0-9+\/]{43}=/m',
-        'a mail password' => '/^[ \t]*MAIL_PASSWORD[ \t]*=[ \t]*(?!(?:null|""|\'\')?[ \t]*(?:#.*)?$)\S/mi',
+        'an application key' => '/base64:[A-Za-z0-9+\/]{43}=/',
+        'a mail password' => '/^[ \t]*MAIL_PASSWORD[ \t]*=[ \t]*(?!(?:null|""|\'\')?[ \t\r]*(?:#.*)?$)\S/mi',
     ];
 
     /** File names that must never be tracked: settings with secrets and copies of a database. */
@@ -30,8 +30,11 @@ class SecretPatternTest extends TestCase
     private function tracked(): array
     {
         $out = [];
-        exec('git -C '.escapeshellarg(base_path()).' ls-files -z 2>&1', $out, $code);
+        exec('git -C '.escapeshellarg(base_path()).' ls-files -z 2>/dev/null', $out, $code);
         if ($code !== 0) {
+            if (getenv('CI')) {
+                $this->fail('git could not list the tracked files.');
+            }
             $this->markTestSkipped('git is needed to list the tracked files.');
         }
 
@@ -89,6 +92,7 @@ class SecretPatternTest extends TestCase
         $plant = [
             'key.pem' => '-----BEGIN '.'OPENSSH PRIVATE KEY-----'."\nabc\n",
             'sub/notes.txt' => 'APP_KEY=base64:'.base64_encode(random_bytes(32))."\n",
+            'phpunit.xml' => '<env name="APP_KEY" value="base64:'.base64_encode(random_bytes(32)).'"/>'."\n",
             'mail.txt' => "MAIL_HOST=smtp.example.test\nMAIL_PASSWORD=hunter2-real-password\n",
             'quoted.txt' => "MAIL_PASSWORD=\"hunter2\"\n",
             '.env' => "APP_ENV=local\n",
@@ -99,6 +103,7 @@ class SecretPatternTest extends TestCase
         ];
         $clean = [
             'ok.txt' => "APP_KEY=\nMAIL_PASSWORD=\nMAIL_PASSWORD=null\nMAIL_PASSWORD=\"\"\nAPP_KEY=base64:existing\nAPP_KEY=base64:stub\n",
+            'crlf.txt' => "MAIL_PASSWORD=\r\nMAIL_PASSWORD=null\r\n",
             '.env.example' => "APP_KEY=\n",
             '.env.staging.example' => "MAIL_PASSWORD=\n",
         ];

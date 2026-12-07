@@ -76,7 +76,7 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
   2. Make a separate SSH key pair for live, as for staging in R0-09, and store it only in the `live` environment on GitHub. Then it can be revoked alone.
   3. Keep the WordPress of `alsob.de` updated.
   4. Type `/done R1-35`.
-- **R1-41 Two GitHub settings (5 minutes, after R1-41 is built).** In the repository's settings under "Code security", switch on "Dependabot security updates", and in secret scanning switch on "non-provider patterns".
+- **R1-41 Two GitHub settings (5 minutes, after R1-41 is built).** In the repository's settings under "Code security", switch on "Dependabot security updates", and in secret scanning switch on "non-provider patterns". Also check that GitHub notifications for failed workflows are on (your profile, Settings, Notifications, Actions), and look at Actions, "Check", after the first Monday to see that the weekly audit ran.
 - **R1-42 Required check (2 minutes, after R1-42 is built).** Add the check "tests on MariaDB" to the required checks of the ruleset on `main`.
 - **R1-23 Cutover.** After the ERNC27 decisions are out. Claude gives you the checklist. From the security review, it also has you:
   1. tick the "GitHub settings" list in `docs/DEPLOY.md` again;

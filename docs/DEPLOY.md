@@ -99,6 +99,7 @@ The same as for staging, with **Deploy to live**. In the field "Type the word li
 
 Before anything on the site changes, the upload runs the launch check. It stops the upload and lists every point that is not ready, each in one sentence that names the setting. It never shows a setting's value. It refuses while:
 
+- the automatic check stops it: all tests, and the package audit, which fails while a package in `composer.lock` has a known security advisory (or is abandoned) until the packages are updated (going back is not affected);
 - the privacy policy is missing or still the placeholder;
 - `APP_ENV` is not `production`, `APP_DEBUG` is on, or `APP_KEY` is empty;
 - `APP_URL` does not start with `https://` or is still the staging address;

@@ -265,6 +265,10 @@ class WorkflowFilesTest extends TestCase
         $this->assertSame('monthly', $byEcosystem['github-actions']['schedule']['interval']);
         $this->assertSame('quarterly', $byEcosystem['composer']['schedule']['interval']);
         $this->assertSame(['*'], collect($byEcosystem['composer']['groups'])->first()['patterns']);
+        $this->assertSame(['minor', 'patch'], collect($byEcosystem['composer']['groups'])->first()['update-types']);
+        $this->assertSame([['dependency-name' => '*', 'update-types' => ['version-update:semver-major']]], $byEcosystem['composer']['ignore']);
+        $this->assertSame(['*'], collect($byEcosystem['github-actions']['groups'])->first()['patterns']);
+        $this->assertCount(1, $byEcosystem['github-actions']['groups']);
         foreach ($byEcosystem as $update) {
             $this->assertSame('/', $update['directory']);
         }

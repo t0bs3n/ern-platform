@@ -1,10 +1,10 @@
-# Security update of three packages, 8 December 2026
+# Security update of three packages, 7 December 2026
 
 ## Why
 `composer audit --locked` (the new check of R1-41) reported 14 advisories, published 4 and 5 December 2026, in three packages. `CLAUDE.md` says a security release is updated at once.
 
 ## Which package needs them
-Only one direct package pulls them in: `laravel/passkeys` v0.3.0 requires `web-auth/webauthn-lib` (5.3.x). That library brings in `spomky-labs/cbor-php`, `spomky-labs/pki-framework` and `web-auth/cose-lib`. They serve passkey sign-in.
+The direct package `laravel/fortify` requires `laravel/passkeys` v0.3.0, which requires `web-auth/webauthn-lib` (5.3.x). That library brings in `spomky-labs/cbor-php`, `spomky-labs/pki-framework` and `web-auth/cose-lib`. They serve passkey sign-in.
 
 ## What was updated
 Command: `composer update spomky-labs/cbor-php spomky-labs/pki-framework web-auth/webauthn-lib --with-dependencies`. `composer.json` did not change, no new direct package.
@@ -21,7 +21,7 @@ Command: `composer update spomky-labs/cbor-php spomky-labs/pki-framework web-aut
 | symfony/polyfill-php83 | v1.43.0 | v1.44.1 |
 | phpstan/phpdoc-parser (development) | 2.4.2 | 2.6.1 |
 
-The last four rows are small patch updates that Composer pulled in because the three packages depend on them.
+The last four rows are small minor and patch updates that Composer pulled in because the three packages depend on them.
 
 ## Result
 `composer audit --locked`: "No security vulnerability advisories found."
