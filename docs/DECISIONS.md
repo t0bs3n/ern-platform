@@ -14,7 +14,7 @@ These decisions are binding for every task. Change one only with Tobi's agreemen
 | Roles | One user can hold several roles: member, reviewer, final_editor, conference_team, database_lead, lecture_team, editor, admin. Checks go through policies and gates. Admin holds every right. |
 | Tests | PHPUnit, as shipped with the framework. Feature tests for every page and every action, including one test per permission check that a wrong role is refused. |
 | Code style | Laravel Pint with its default rules. |
-| Repository | A private GitHub repository. The main branch is protected: changes arrive only through pull requests, and a pull request can only be merged when the automatic test run is green. |
+| Repository | A public GitHub repository (security decision of 7 December 2026, section 4); it never holds a secret. The main branch is protected: changes arrive only through pull requests, and a pull request can only be merged when the automatic test run is green. |
 | Quality gate | `composer check` runs Pint in test mode and all tests. It runs in the session before every commit, and again on GitHub for every pull request (GitHub Actions). |
 | Content | Pages and news are stored as Markdown and rendered with the framework's own Markdown converter, with raw HTML switched off. |
 | Search | Behind one interface, `App\Search\PublicationSearch`. On MySQL it uses FULLTEXT indexes. On SQLite it uses a simple LIKE fallback, which is enough for tests. |
@@ -58,6 +58,7 @@ Composer packages and why (recorded by the full review, 26 November 2026):
 - `laravel/tinker`: the framework's console, shipped with it. Kept for looking into a problem on the server by hand.
 - Development only, never uploaded: `phpunit/phpunit`, `mockery/mockery`, `fakerphp/faker` (tests and invented test data), `laravel/pint` (code style), `nunomaduro/collision` and `laravel/pao` (readable test output), `laravel/pail` (reading the log while developing). All came with the framework's starter.
 - PHP extension `intl`, required by R2-01 (`composer.json`): the citation keys of the database remove accents exactly as the mockup does. The upload stops with a plain message if the server lacks it.
+- PHP extension `zip`, required by R3-09 (`composer.json`): the teaching package is built on the server with PHP's own `ZipArchive`. No Composer package is added. The upload stops with a plain message if the server lacks it.
 - Development only, added by R0-10: `symfony/yaml`, so that a test can read the GitHub workflow files and check them without a network. Never uploaded.
 - Tests run on SQLite and, on GitHub, also on MySQL 8 with `explicit_defaults_for_timestamp` switched off, as on older servers.
 
@@ -76,16 +77,16 @@ The mockup uses `#` addresses. The platform uses these:
 | `#database` | `/database`, publication `/database/{slug}`, lists `/database/lists`, one list `/database/lists/{slug}` |
 | `#saved` | `/saved` |
 | `#live` | `/live` |
-| `#lectures` | `/teaching`, unit `/teaching/{slug}`, lecture of the series `/teaching/series/{n}` |
+| `#lectures` | `/teaching`; unit `/teaching/{slug}` with its teacher guide `/teaching/{slug}/teacher-guide`, the package `/teaching/{slug}/package.zip` and one file `/teaching/{slug}/files/{file}`; lecture of the autumn series `/teaching/series/{year}/{n}` with its calendar file `/teaching/series/{year}/{n}.ics`. Unit slugs never take the words guide, propose, my-lectures or series. The old address `/lectures` redirects to `/teaching`. |
 | `#course` | `/teaching/guide` |
-| `#propose`, `#mylectures` | `/teaching/propose`, `/teaching/my-lectures` |
+| `#propose`, `#mylectures` | `/teaching/propose`; `/teaching/my-lectures` (a member's own proposals, with their actions under `/teaching/my-lectures/proposals/{id}/...`); the speaker's private link `/teaching/my-lectures/{token}`; "Send me my link again" `/teaching/my-lectures/link` |
 | `#podcast` | `/podcast` |
 | `#events` | `/events`, feed `/events.ics` |
 | `#about`, `#involved`, `#join` | `/about`, `/get-involved`, `/join` |
 | `#conduct`, `#concern`, `#imprint` | `/code-of-conduct`, `/report-a-concern`, `/imprint`, privacy policy `/privacy` |
 | `#members` | `/members`, directory `/members/directory`, researcher `/members/{slug}`, profile `/members/profile` |
 | sign-in | `/members/sign-in`, also `/members/forgot-password`, `/members/reset-password/{token}`, `/members/activate/{user}` |
-| `#admin` | `/admin`, with the tabs as `/admin/{tab}`; the Database tab as `/admin/database/entries`, `/admin/database/lists`, `/admin/database/reports` |
+| `#admin` | `/admin`, with the tabs as `/admin/{tab}`; the Database tab as `/admin/database/entries`, `/admin/database/lists`, `/admin/database/reports`; the Teaching tab as `/admin/teaching/proposals` (one proposal `/admin/teaching/proposals/{id}`, a new one `/admin/teaching/proposals/new`), `/admin/teaching/program`, `/admin/teaching/library` (one unit `/admin/teaching/units/{id}` with `/preview`, `/slides` and `/delete`). Every `{id}` address uses `whereNumber`. |
 | `#guide` | not built. It explains the mockup. |
 | (none) | `/system/run-schedule/{token}`: the scheduler's address for a hosting that can only call web addresses (docs/DEPLOY.md) |
 | feeds | `/feed/news.xml`, `/feed/database.xml` |
@@ -112,3 +113,40 @@ These came from Tobi and the board's reviewers. They are not open for reinterpre
 - **Join confirmation (Tobi asked for the fixed text on 4 December 2026).** The e-mail after "Become a Member" is a fixed text and repeats nothing typed into the form, so the form cannot send an ERN e-mail with someone else's words to a stranger. The thank-you page says "We sent a confirmation to your e-mail address." (the mockup says "a copy").
 - **Sign-in limits (second review of 4 December 2026).** Besides the framework's lock (5 wrong tries per member address and network), one network may send 30 wrong passwords in 10 minutes; an IPv6 network counts by its /64 block. Only wrong passwords count, so members on a shared university network are blocked only after 30 wrong passwords from that network in 10 minutes (an IPv4 address written as IPv6 counts as that IPv4 address), and there is no limit per member address, so nobody can lock a member out from elsewhere. A blocked network sees a plain message on the sign-in form with the minutes to wait. (The first version of 4 December also counted successful sign-ins and limited each member address; both could block real members.)
 - **News page for members (review of 4 December 2026, waits for Tobi's confirmation).** The mockup's box "More in your member area" (new articles and press) is left out until those features exist (R2-16 and the press release), following "Do not show empty shells" (R1-14). Put it back with them.
+- **Recordings in the teaching library (release 3 plan, agreed by Tobi on 7 December 2026).** A recording is stored as a YouTube or Twitch video id, never as a free web address. Nothing from YouTube or Twitch loads before the visitor presses "Play here". The player then comes from `www.youtube-nocookie.com` or `player.twitch.tv`, the only two outside frames the security policy allows. Without scripts, chapters and transcript passages are links that open the recording at that moment.
+- **The two withheld ERNC26 talks in code (release 3 plan, agreed 7 December 2026).** `App\Teaching\WithheldTalks` holds the two titles of section 3. A teaching unit with either title cannot be saved, and the public pages leave such a unit out even if one gets into the database. Release 4 uses the same class for recordings and transcripts on abstract pages.
+- **The speaker's private link (release 3 plan, agreed 7 December 2026, changed by security decision 9).** The token is stored only as a sha256 hash to find the proposal. "Send me my link again" issues a new link and the old one stops working, as a password reset does, so neither a key change nor a backup can be used to act as a speaker. It is never shown in the admin area and never written to a log.
+- **Teaching packages (release 3 plan, agreed 7 December 2026).** A package holds text files built from the unit, plus the speaker's own slides when the speaker allowed sharing them. Packages as PDF, Word and PowerPoint stay left for later (production plan section 2). When a speaker withdraws both slide permissions, the slides file is deleted (security decision 9).
+- **Who checks speaker materials (7 December 2026).** The lecture team and admins, not editors. Editors keep news and pages.
+
+Release 2 questions, answered by Tobi on 7 December 2026:
+
+- The platform replaces papers.esportsresearch.net: its entries are imported once, and after the import on live the address forwards to `/database`.
+- Visitors without an account may save in their own browser after pressing "Save". Nothing goes to the server. This is not a cookie and needs no banner (next to "Only the session cookie" in section 1). Visitors are told: the notice "Kept in this browser only" stays visible, and the privacy policy says it in one sentence.
+- Saved searches are stored with a feed address in release 2. Their e-mails come in release 6; until then the line reads "E-mails for new matches come later."
+- The daily search looks for "esports", "e-sports", "electronic sports" and "competitive gaming" in title or abstract, all types and languages. The board names a Database Lead and one stand-in. No e-mail per article; the admin overview shows the count.
+- The Haiku check of new articles is not switched on yet. It stays off without a key and the queue works by hand.
+
+Release 3 questions, answered by Tobi on 7 December 2026:
+
+- Lectures of the autumn series have addresses with the year, `/teaching/series/{year}/{n}` (section 2).
+- Speakers give three permissions: "The recording and its transcript may be shown and linked" (needed before anything is public), "The slides may be shared in the teaching package" and "Teachers may adapt the slides" (optional). They tick them in "My lectures"; the time is stored. Older talks: the lecture team records "Given on paper" with the date. A withdrawal takes the unit offline at once. The board approves the exact wording before going live (R3-27).
+- E-mails to speakers are fixed texts that name what happened and carry the private link. They never repeat what someone typed.
+- Proposals: withdrawn, declined and canceled ones are deleted 90 days after the outcome; deferred ones 18 months after it unless reopened; ones unchanged for 12 months at "Proposed", "Under review", "Selected" (not scheduled) or "Needs changes" (never revised) are deleted; those of lectures that took place 12 months after the lecture. The unit keeps the public speaker line and the record of the permissions.
+- The 2027 call runs as it does now. The lecture team enters the selected 2027 speakers by hand; the proposal form is first used for the autumn 2028 call.
+
+Security decisions, taken by Tobi on 7 December 2026 (review in `docs/briefs/SECURITY-REVIEW-2026-12-06.md`):
+
+- **The hardening plan is approved in full.** Its items become ordinary tasks before the cutover (R1-23), built with the usual loop.
+- **Staging and live (SEC-03, SEC-04).** The hosting has one SSH user, shared by staging, live, `alsob.de` and its WordPress. This is accepted as a known risk, offset by a separate upload key for live, the directory password on staging, keeping WordPress updated, and encrypted off-site backups. Real member data goes only to live, never to staging, and the import commands refuse to run anywhere else. Before going live, moving `alsob.de` into its own folder or ERN into its own hosting package is looked at again.
+- **Two-factor sign-in (SEC-08)** with Fortify's authenticator codes is required for admin roles only, and offered as an option to every other member.
+- **Speaker links and slides (review section 8, decision 9).** "Send me my link again" issues a new link and the old one stops working; no encrypted copy of a link is stored. When both slide permissions are withdrawn, the slides files are deleted.
+- **Ending a membership (SEC-09).** A member asks; the board decides; an admin then presses "End membership". The account is anonymized: name and contact details are removed, and the anonymization is applied again after any restore of an older backup. The admin overview shows waiting requests and warns when one is older than 21 days, so the one-month limit of data protection law is kept.
+- **Encrypted backup copy (SEC-05).** Once a week the newest backup, encrypted to a public key, goes to ERN's cloud storage (Tobi names the exact place). The private key is kept offline; who holds it is decided with the task (recommended: Tobi and one board member).
+- **Passwords (SEC-12).** At least 12 characters, and the framework's check against known leaked passwords (Have I Been Pwned, where only the first five characters of a hash leave the server).
+- **The repository stays public (SEC-11)**, with its protections kept: the ruleset on `main`, required checks, secret scanning and push protection. Going private would switch off environments and protections on the free plan. No secret is ever committed.
+- **Sessions (SEC-13).** The session table stores no internet address and no browser details.
+- **Logs (SEC-14).** The technical log files (errors and warnings) are kept for 14 days. The record tables (role changes, exports, content changes, Database tab and teaching actions) are kept for 2 years, the sign-in record of team accounts for 90 days (Tobi corrected the question the same day).
+- **Member messages (SEC-25).** A profile switch "Members may write to me" lets a listed member refuse messages, and every message e-mail has one line on how to report misuse (the board address now, the concern form once it exists).
+- **Named people (SEC-22).** Tobi confirmed that the people named in `config/ern.php` and the seeded team list agreed to be named publicly.
+- **This review** stays in the public repository (decision 13).

@@ -176,7 +176,7 @@ Personal data in this release:
 - Slides files hold the speaker's own work.
 - Actor ids in `teaching_log`.
 
-Public by the speaker's choice: `teaching_units.speaker_line`, the transcript (the speaker's words), and `series_lectures.public_speaker`. No internet address and no browser data is stored anywhere. Rate limits live in the cache only.
+Public by the speaker's choice: `teaching_units.speaker_line`, the transcript (the speaker's words), and `series_lectures.public_speaker`. No internet address and no browser data is stored anywhere (true once R1-37 has emptied the session table columns). Rate limits live in the cache only.
 
 ### lecture_series
 
@@ -231,7 +231,6 @@ A proposal from `/teaching/propose`, or one the lecture team entered by hand. Se
 | user_id | foreignId → users, nullable, nullOnDelete | Set when a signed-in member proposes. Null means "not a member". |
 | source | string(8), default `form` | `form` or `manual`. |
 | token_hash | char(64), unique | sha256 of the private link's token, for lookup. |
-| token | text | The same token, stored with the framework's `encrypted` cast, so the link can be sent again. It is never shown in the admin area and never written to a log. |
 | title | string(200) | |
 | description | text | At most 2,000 characters. |
 | level | string(30) | `Bachelor`, `Master`, `Bachelor and Master`, `Doctoral`. |
@@ -249,6 +248,8 @@ A proposal from `/teaching/propose`, or one the lecture team entered by hand. Se
 | internal_notes | text, nullable | Lecture team only. Never shown to the speaker, never in an e-mail or a data download. |
 | perm_recording, perm_slides_share, perm_slides_adapt | boolean, default false | The speaker's answer in "My lectures" (open question 2). |
 | permissions_at | timestamp, nullable | |
+| permissions_text_version | string(16), nullable | The version of the permission wording the speaker agreed to (R3-27). |
+| permission_withdrawn_at | timestamp, nullable | When the speaker last withdrew a permission online; then only an admin can put one back (R3-05). |
 | slides_path | string(255), nullable | Private disk, `teaching/proposals/{id}/slides-<random>.<ext>`. |
 | slides_ext | string(5), nullable | `pdf`, `pptx`, `odp`. |
 | slides_uploaded_at | timestamp, nullable | |
@@ -298,6 +299,8 @@ A teaching unit. The published content lives in the columns. The editor works on
 | permission_slides_share | boolean, default false | Slides go into the package only with it. |
 | permission_slides_adapt | boolean, default false | "Teachers may adapt the slides". |
 | permissions_at | timestamp, nullable | |
+| permissions_text_version | string(16), nullable | The version of the permission wording the speaker agreed to (R3-27). |
+| permission_withdrawn_at | timestamp, nullable | When the speaker last withdrew a permission online; then only an admin can put one back (R3-05). |
 | permissions_source | string(8), nullable | `online` (given in "My lectures") or `paper`. |
 | status | string(10), default `draft` | `draft`, `recording` (recording, transcript, reading list), `ready` (the whole unit). |
 | version_minor | smallint unsigned, nullable | Null means never published. Shown as "1.N". |
@@ -305,7 +308,7 @@ A teaching unit. The published content lives in the columns. The editor works on
 | draft | json, nullable | Every content field above, plus `publication_ids`, the new `slides_path` and the chosen `status`. |
 | draft_saved_at | timestamp, nullable | Also guards against two people saving over each other. |
 | draft_saved_by | foreignId → users, nullable, nullOnDelete | |
-| lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Added by the migration of R3-14, once `lecture_proposals` exists. |
+| lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Added by the migration of R3-14, once `lecture_proposals` exists. Unique: one unit per proposal. |
 | created_at, updated_at | timestamps | |
 
 Indexes: `slug` unique, `(status, topic)`, `(status, level)`.
@@ -324,7 +327,7 @@ Who did what in the Teaching tab and in "My lectures". Ids and an action word on
 |---|---|---|
 | id | bigint | |
 | actor_id | foreignId → users, nullable, nullOnDelete | Null for a speaker using the private link, and for the scheduler. |
-| action | string(24) | `unit_created`, `draft_saved`, `published`, `offline`, `permissions`, `unit_deleted`, `proposed`, `added`, `revised`, `withdrawn`, `step`, `outcome`, `reopened`, `owner`, `feedback`, `notes`, `link_renewed`, `series_changed`, `program_published`, `materials_sent`, `materials_accepted`, `proposal_deleted`, `deleted_by_rule` |
+| action | string(24) | `unit_created`, `draft_saved`, `published`, `offline`, `permissions`, `unit_deleted`, `proposed`, `added`, `revised`, `withdrawn`, `step`, `outcome`, `reopened`, `owner`, `feedback`, `notes`, `link_renewed`, `contact_changed`, `series_changed`, `program_published`, `materials_sent`, `materials_accepted`, `proposal_deleted`, `deleted_by_rule` |
 | lecture_proposal_id | unsigned bigint, nullable | No foreign key, because proposals are deleted by rule. |
 | teaching_unit_id | unsigned bigint, nullable | No foreign key, for the same reason. |
 | detail | string(60), nullable | A step name, a version "1.3", a count. Never free text from a person. |
@@ -340,11 +343,11 @@ Who did what in the Teaching tab and in "My lectures". Ids and an action word on
 | Proposal at "Selected" (not yet scheduled), unchanged for 12 months | Then |
 | Proposal marked "Needs changes" that the speaker never revised | 12 months after `outcome_at` |
 | Proposal scheduled or later | 12 months after the date of its lecture (or 12 months after its last change, if no lecture) |
-| Feedback, the proposal's slides file | With the proposal |
+| Feedback, the proposal's slides file | With the proposal. The slides file also goes when the speaker withdraws both slide permissions (security decision 9). |
 | Teaching unit | Never by rule. "Take offline" hides it at once. An admin can delete it (page, readings, slides). |
 | Permission record on the unit | As long as the unit exists (proof of consent). After its proposal is deleted, the speaker changes or withdraws a permission by writing to the lecture team. |
 | Public program copy (`public_*`) | Stays when the proposal is deleted: it is what was published |
-| teaching_log | Ids and action words only. Kept like the other logs, until the board sets a period. |
+| teaching_log | Ids and action words only. Kept 2 years, like the other record tables (decided 7 December 2026, built by R1-39). |
 | A proposal spam-deleted by the lecture team | At once |
 
 Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. The proposal keeps its own name and address and follows the rules above.
@@ -356,7 +359,7 @@ Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. Th
 - `App\Teaching\Chapters`, `App\Teaching\Transcript`: parse the editor's text (WebVTT, SRT or `m:ss` lines) and search passages.
 - `App\Teaching\ClassPlan`: the 45, 60 and 90 minute plans of the mockup's `planFor`.
 - `App\Teaching\Package`: the files of a unit, as text, and the zip through PHP's `ZipArchive` (extension `zip`, no Composer package).
-- `App\Teaching\ProposalLink`: issues the 48-character token, stores its hash and its encrypted form, and finds a proposal by token with `hash_equals`.
+- `App\Teaching\ProposalLink`: issues the 48-character token, stores only its hash, and finds a proposal by token with `hash_equals`. "Send me my link again" issues a new token; the old link stops working (security decision 9).
 - Mail classes with HTML and plain text: `ProposalReceived`, `ProposalAdded`, `MyLecturesLink`, `ProposalNews`, `LectureListed`. They are fixed texts with the private link and repeat nothing a person typed.
 - Gates: `manage-teaching` (lecture team, admin) for everything under `/admin/teaching`; `administer` to delete a unit; `use-member-area` for a member's own proposals under `/teaching/my-lectures`, always looked up through `$request->user()`; the private link for speakers without an account.
 - `App\Calendar\EventCalendar` adds the lectures of published series (kind `Lecture`). `App\Admin\Attention` adds the teaching queues.

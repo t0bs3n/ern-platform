@@ -7,7 +7,7 @@ Made with `/plan-release 3` by the `planner` agent. No application code was writ
 - `docs/DATA_MODEL.md`: a section "Release 3" with the seven new tables and how they connect to what exists.
 - `docs/HUMAN_TODO.md`: a section "Release 3" with your steps.
 
-## Proposed changes to docs/DECISIONS.md (not made yet)
+## Proposed changes to docs/DECISIONS.md (agreed by Tobi on 7 December 2026 and applied; point 4 changed by security decision 9)
 `docs/DECISIONS.md` is binding, so these wait for your agreement. Point 1 depends on open question 1. When you agree, say so and Claude applies them.
 
 1. Section 2 (address plan): replace the three rows `#lectures`, `#course` and `#propose, #mylectures` with these. This depends on question 1. If Tobi says no, keep `/teaching/series/{n}`, where it then means the series currently shown.
@@ -26,7 +26,7 @@ Made with `/plan-release 3` by the `planner` agent. No application code was writ
 
 - **Recordings in the teaching library (release 3 plan, 5 December 2026).** A recording is stored as a YouTube or Twitch video id, never as a free web address. Nothing from YouTube or Twitch loads before the visitor presses "Play here". The player then comes from `www.youtube-nocookie.com` or `player.twitch.tv`, the only two outside frames the security policy allows. Without scripts, chapters and transcript passages are links that open the recording at that moment.
 - **The two withheld ERNC26 talks in code (release 3 plan).** `App\Teaching\WithheldTalks` holds the two titles of section 3. A teaching unit with either title cannot be saved, and the public pages leave such a unit out even if one gets into the database. Release 4 uses the same class for recordings and transcripts on abstract pages.
-- **The speaker's private link (release 3 plan).** The token is stored twice: as a sha256 hash to find the proposal, and encrypted with the application key so that "Send me my link again" can send the same link. It is never shown in the admin area and never written to a log.
+- **The speaker's private link (release 3 plan; changed by the security decision of 7 December 2026: hash only, "send again" issues a new link).** The token is stored twice: as a sha256 hash to find the proposal, and encrypted with the application key so that "Send me my link again" can send the same link. It is never shown in the admin area and never written to a log.
 - **Teaching packages (release 3 plan).** A package holds text files built from the unit, plus the speaker's own slides when the speaker allowed sharing them. Packages as PDF, Word and PowerPoint stay left for later (production plan section 2).
 - When questions 2 to 5 of release 3 are answered, record each one here with its date.
 
