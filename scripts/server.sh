@@ -46,7 +46,7 @@ prepare_shared() {
     [ -f "$ROOT/shared/.env" ] || stop "Create ern-next/shared/.env first (docs/HUMAN_TODO.md, R0-09 step 8)."
     grep -q '^APP_KEY=' "$ROOT/shared/.env" || stop "The line APP_KEY= is missing in shared/.env. Copy it from .env.staging.example."
     # Without APP_ENV the platform would count as the live site (R1-25: member imports run on live only).
-    grep -qE '^APP_ENV=[a-z]+[[:space:]]*$' "$ROOT/shared/.env" || stop "The line APP_ENV= is missing or empty in shared/.env. Staging needs APP_ENV=staging."
+    grep -qE '^APP_ENV=[a-z]+[[:space:]]*$' "$ROOT/shared/.env" || stop "The line APP_ENV= is missing or empty in shared/.env. Use APP_ENV=staging on staging and APP_ENV=production on live, without quotes."
 }
 
 link_shared() {

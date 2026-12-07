@@ -297,7 +297,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Add the "GitHub settings" checklist of SEC-01 to `docs/DEPLOY.md`: ruleset on `main` with pull request and the checks "composer check" and "tests on MySQL" required, no force push, no deletion, no bypass; both environments limited to `main`; a reviewer on `live` and on `staging`; workflow permissions "read"; Actions may not approve pull requests; pull requests from outside contributors need approval. Tobi ticks it again at the cutover.
 - Test: `WorkflowFilesTest`: every `uses:` ends in a 40-character hash; every checkout sets `persist-credentials: false`; the jobs with the SSH secrets use no action outside `actions/`; no job runs on `ubuntu-latest`.
 
-### [ ] R1-25 Member imports run on live only
+### [x] R1-25 Member imports run on live only (2026-12-07)
 - Model: sonnet
 - Needs: R0-07
 - Can: Real member data can only be loaded into the live site, never into staging or a developer's copy (SEC-04, decided by Tobi on 7 December 2026).
