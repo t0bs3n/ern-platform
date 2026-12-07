@@ -60,3 +60,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-07 R1-24: Every outside GitHub action is pinned to an exact version, and the jobs that hold the server key run only GitHub's own actions on a named runner image.
 - 2026-12-07 R1-25: Commands that load real member data refuse to run anywhere but the live site, and an upload stops when the settings file does not name its environment.
 - 2026-12-07 R1-26: The live upload refuses wrong live settings (debug, mailer, cookies, key, staging address, example accounts, file permissions and more), each named in one sentence; admins see on the System page which internet address the platform sees.
+- 2026-12-07 R1-27: Member, admin and saved pages, and every page for a signed-in visitor, tell the browser not to keep a copy, so the next person at a shared computer cannot press Back into them.

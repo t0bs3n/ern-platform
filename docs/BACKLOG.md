@@ -326,7 +326,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Also, for the proxy check in R1-22 (SEC-10): the System page shows the signed-in admin "The platform sees your internet address as <address>." It is shown, never stored.
 - Test: One failing case per condition, each with its sentence. A ready case passes. Warnings do not fail. A fake key and a fake password never appear in the output. The System page line for an admin; a member is refused with 403 and a guest is sent to sign-in.
 
-### [ ] R1-27 Signed-in pages are not stored by the browser
+### [x] R1-27 Signed-in pages are not stored by the browser (2026-12-07)
 - Model: sonnet
 - Needs: R1-12
 - Can: After signing out at a shared computer, the next person cannot press Back into a member or admin page (SEC-24).

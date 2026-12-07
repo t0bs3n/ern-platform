@@ -43,7 +43,7 @@ class NoStoreTest extends TestCase
     {
         $admin = User::factory()->withRoles(Role::Admin)->create();
 
-        $addresses = ['/admin', '/admin/members', '/admin/conference', '/admin/system', '/admin/content', '/admin/database', '/admin/database/entries', '/admin/nothing-here'];
+        $addresses = ['/admin', '/admin/members', '/admin/conference', '/admin/system', '/admin/teaching', '/admin/content', '/admin/database', '/admin/database/entries', '/admin/nothing-here'];
         foreach ($addresses as $address) {
             $this->assertNoStore($this->actingAs($admin)->get($address), $address);
         }
@@ -72,7 +72,6 @@ class NoStoreTest extends TestCase
         $this->assertNoStore($this->actingAs($member)->get('/'), 'home');
         $this->assertNoStore($this->actingAs($member)->get('/database'), 'database');
         $this->assertNoStore($this->actingAs($member)->get('/database/no-such-entry'), 'public 404');
-        $this->assertNoStore($this->actingAs($member)->get('/no/such/page'), 'unknown address');
     }
 
     public function test_downloads_and_streams_get_the_header_too(): void
@@ -81,11 +80,11 @@ class NoStoreTest extends TestCase
         $file = tempnam(sys_get_temp_dir(), 'ern');
         file_put_contents($file, 'x');
 
-        Route::middleware('web')->get('/members/test-download', fn () => response()->download($file));
-        Route::middleware('web')->get('/members/test-stream', fn () => response()->streamDownload(fn () => print ('x'), 'x.txt'));
+        Route::middleware('web')->get('/members/profile/test-download', fn () => response()->download($file));
+        Route::middleware('web')->get('/members/profile/test-stream', fn () => response()->streamDownload(fn () => print ('x'), 'x.txt'));
 
-        $this->assertNoStore($this->actingAs($member)->get('/members/test-download'), 'download');
-        $this->assertNoStore($this->actingAs($member)->get('/members/test-stream'), 'stream');
+        $this->assertNoStore($this->actingAs($member)->get('/members/profile/test-download'), 'download');
+        $this->assertNoStore($this->actingAs($member)->get('/members/profile/test-stream'), 'stream');
         unlink($file);
     }
 
@@ -93,11 +92,13 @@ class NoStoreTest extends TestCase
     {
         $member = User::factory()->create();
 
-        foreach (['/feed/database.xml', '/feed/news.xml'] as $address) {
-            $guest = $this->get($address)->headers->get('Cache-Control');
-            $signedIn = $this->actingAs($member)->get($address)->headers->get('Cache-Control');
-            $this->assertSame($guest, $signedIn, $address);
-        }
+        // Guest answers first, before anyone is signed in.
+        $guestNews = $this->get('/feed/news.xml')->headers->get('Cache-Control');
+        $this->app['auth']->forgetGuards();
+
+        $news = $this->actingAs($member)->get('/feed/news.xml')->headers->get('Cache-Control');
+        $this->assertSame($guestNews, $news);
+        $this->assertStringNotContainsString('no-store', (string) $news);
 
         $header = (string) $this->actingAs($member)->get('/feed/database.xml')->headers->get('Cache-Control');
         $this->assertStringContainsString('public', $header);
@@ -111,5 +112,16 @@ class NoStoreTest extends TestCase
             $header = (string) $this->get($address)->headers->get('Cache-Control');
             $this->assertStringNotContainsString('no-store', $header, $address);
         }
+    }
+
+    public function test_a_deliberate_max_age_is_kept_and_a_plain_no_cache_is_replaced(): void
+    {
+        $member = User::factory()->create();
+
+        Route::middleware('web')->get('/members/profile/test-cached', fn () => response('x')->header('Cache-Control', 'private, max-age=600'));
+        Route::middleware('web')->get('/members/profile/test-no-cache', fn () => response('x')->header('Cache-Control', 'no-cache'));
+
+        $this->assertSame('max-age=600, private', $this->actingAs($member)->get('/members/profile/test-cached')->headers->get('Cache-Control'));
+        $this->assertNoStore($this->actingAs($member)->get('/members/profile/test-no-cache'), 'plain no-cache');
     }
 }

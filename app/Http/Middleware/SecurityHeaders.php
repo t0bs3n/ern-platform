@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -31,11 +30,11 @@ class SecurityHeaders
         // Inline style attributes are allowed (the templates use them); inline scripts are not.
         $response->headers->set('Content-Security-Policy', self::CSP);
 
-        // Only the live site may appear in search engines; staging and local copies say so.
         if (self::shouldNotBeStored($request, $response)) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 
+        // Only the live site may appear in search engines; staging and local copies say so.
         if (! app()->environment('production')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
@@ -64,13 +63,13 @@ class SecurityHeaders
 
         $cacheControl = (string) $response->headers->get('Cache-Control');
 
-        return ! (preg_match('/(?:^|[\s,])(?:s-)?max-age=([1-9]\d*)/i', $cacheControl) === 1
+        return ! (preg_match('/(?:^|[\s,])(?:max-age|s-maxage)=([1-9]\d*)/i', $cacheControl) === 1
             && stripos($cacheControl, 'no-store') === false);
     }
 
     private static function isSignedIn(Request $request): bool
     {
         // Answers without a session (the feeds) never belong to a signed-in visitor.
-        return $request->hasSession() ? $request->user() !== null : Auth::guard()->hasUser();
+        return $request->hasSession() && $request->user() !== null;
     }
 }
