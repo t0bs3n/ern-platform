@@ -23,6 +23,16 @@ final class LimitKey
         return $purpose.'|'.hash_hmac('sha256', implode("\n", $parts), (string) config('app.key'));
     }
 
+    /**
+     * A stored value (not a limit key) that names a network without holding it (R1-38): an HMAC with the
+     * application key. The purpose is inside the hash, so it never equals the key of a limit. Only for
+     * comparing "same network". A new application key makes old and new values incomparable.
+     */
+    public static function hash(string $purpose, string ...$parts): string
+    {
+        return hash_hmac('sha256', $purpose."\n".implode("\n", $parts), (string) config('app.key'));
+    }
+
     /** The exact address of the request (only for for()). */
     public static function address(Request $request): string
     {

@@ -37,7 +37,8 @@ Other places:
 | `user_roles`, `saved_publications` | the member's rows are deleted |
 | `sessions` | the member's rows are deleted (`EndSessions`). `ip_address` and `user_agent` stay empty (R1-37) |
 | `password_reset_tokens` | the member's row is deleted, before the address is overwritten |
-| `member_admin_log`, `database_log`, `publication_reports` | kept: ids and action words only |
+| `member_admin_log`, `database_log`, `content_log`, `publication_reports` | kept: ids and action words only |
+| `team_sign_ins` | kept until their 90 days run out (R1-39 deletes them): member id, time and a keyed hash of the network |
 | `membership_decisions` | kept: the board's record (application date, agreement time, deciding admin, member id). It names nobody. |
 | `membership_applications` | nothing: an application is deleted when it is approved |
 | cache, jobs, log files | nothing holds the person (limit keys are keyed hashes (HMAC with the app key), expired rows are deleted daily, no queued e-mails, ids only) |
@@ -46,6 +47,40 @@ Other places:
 `AnonymizeMember::CLEARED_COLUMNS` and `REPLACED_COLUMNS` together name every column of `users`, and `REFERENCES` names every foreign key to `users`. A test fails when a new column or key is in none of them, so whoever adds one has to decide what ending a membership does to it.
 
 The members log gets two action words, without a migration: `membership_ended` (actor: the admin, member: the id) and `end_request_closed` ("Mark as handled"). Ids only. A repeat request to end the membership keeps the first date and sends no second e-mail, so the one-month clock cannot be reset by the member.
+
+## Release 1: logs and the team sign-in record (R1-38)
+
+Two new tables and one new action word. Ids, words, times and one coded value; never a name, an address, a title or a text.
+
+`content_log` (who saved or deleted what in the Content and Conference tabs)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| actor_id | foreign key to `users`, nullable, set to null if the user row is ever deleted | the editor |
+| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference` |
+| item_id | unsigned bigint | no foreign key: the item may be deleted, the line stays |
+| action | string(20) | `created`, `edited`, `deleted` |
+| created_at | timestamp | rows are never changed; index for the listing and the deleting job (R1-39) |
+
+Every successful save and every delete writes one line, in the same database transaction as the change. A preview, a refused request and a form with errors write nothing. Saving without changing anything still writes a line: the editor pressed Save. The privacy policy, the imprint and the code of conduct are pages. A new controller in these tabs has to write its line too (`ContentLog::write`).
+
+`team_sign_ins` (pseudonymous personal data)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| member_id | foreign key to `users` | cascade on delete; accounts are anonymized, not deleted |
+| network_hash | string(64) | `LimitKey::hash('team-sign-in', network)`: an HMAC with the application key of the address (IPv4) or the /64 block (IPv6) |
+| created_at | timestamp | index |
+
+A row is written when a session is really signed in (the framework's `Login` event) for an account with any role besides member: after a correct two-factor code or recovery code, after a sign-in without two-factor, and after the activation sign-in. A correct password alone, a wrong password or code, and plain members write nothing. Failed sign-ins are not recorded (the limits count them). The hash still counts as personal data, because anyone who holds the application key could try every IPv4 address. It is used only to see that two sign-ins came from the same network, and it is never shown as a value. The purpose is inside the hash, so it never equals the key of a limit in the cache. A new application key makes old and new values incomparable, which is harmless. Behind a hosting proxy that hides the real address (SEC-10) every sign-in shows the same network.
+
+Keeping periods (built by R1-39): `content_log` 2 years, `team_sign_ins` 90 days. Until R1-39 is live, rows only grow. When a membership ends, both tables keep their rows (ids only) until their period runs out, like `member_admin_log`. A restored backup can bring older rows back; the daily job deletes them again by age.
+
+`member_admin_log` gets a new action word, without a migration: `admin_created` (no actor, member: the new admin, role `admin`), written by `ern:create-admin`.
+
+The admin role alert (a fixed e-mail to every approved admin and to the person) has no table. It is sent after the database change is final; a failing e-mail is logged with ids only and never undoes the change.
 
 ## Release 1: ended memberships after a restore (R1-32)
 

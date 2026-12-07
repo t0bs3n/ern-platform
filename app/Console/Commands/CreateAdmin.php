@@ -3,7 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Enums\Role;
+use App\Events\AdminRoleChanged;
+use App\Models\MemberAdminLog;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -48,6 +51,8 @@ class CreateAdmin extends Command
                 $admin->forceFill(['password' => null, 'approved_at' => now(), 'email_verified_at' => now()])->save();
                 $admin->giveRole(Role::Member);
                 $admin->giveRole(Role::Admin);
+                MemberAdminLog::write(MemberAdminLog::ADMIN_CREATED, null, $admin->id, Role::Admin->value);
+                AdminRoleChanged::dispatch($admin->id, null, true, CarbonImmutable::now('UTC'));
             });
         } catch (\Throwable $e) {
             $this->error('The database could not be used ('.class_basename($e).'). Nothing was created. Check the database lines in shared/.env.');

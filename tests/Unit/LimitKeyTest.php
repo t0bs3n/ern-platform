@@ -20,6 +20,21 @@ class LimitKeyTest extends TestCase
         $this->assertNotSame($key, LimitKey::for('reset-ip', '203.0.113.7'));
     }
 
+    public function test_hash_is_64_hex_and_depends_on_purpose_parts_and_key(): void
+    {
+        $hash = LimitKey::hash('team-sign-in', '203.0.113.7');
+
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $hash);
+        $this->assertSame($hash, LimitKey::hash('team-sign-in', '203.0.113.7'));
+        $this->assertNotSame($hash, LimitKey::hash('team-sign-in', '203.0.113.8'));
+        $this->assertNotSame($hash, LimitKey::hash('other-purpose', '203.0.113.7'));
+        // The stored value never equals the hash part of a limit key.
+        $this->assertNotSame($hash, substr(LimitKey::for('team-sign-in', '203.0.113.7'), strlen('team-sign-in|')));
+
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('b', 32))]);
+        $this->assertNotSame($hash, LimitKey::hash('team-sign-in', '203.0.113.7'));
+    }
+
     public function test_limit_keys_depend_on_the_app_key(): void
     {
         $before = LimitKey::for('join-ip', '203.0.113.7');

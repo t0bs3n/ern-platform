@@ -27,6 +27,9 @@ class MemberAdminLog extends Model
     // After a restore (R1-32): the restored account was ended again from the list of ended memberships.
     public const MEMBERSHIP_ENDED_AGAIN = 'ended_again';
 
+    // The first admin was created from the server (R1-38): no actor, the member is the new admin.
+    public const ADMIN_CREATED = 'admin_created';
+
     public const UPDATED_AT = null;
 
     protected $table = 'member_admin_log';

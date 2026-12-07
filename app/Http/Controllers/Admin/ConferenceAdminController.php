@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceRequest;
 use App\Models\Conference;
+use App\Models\ContentLog;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -30,7 +32,10 @@ class ConferenceAdminController extends Controller
     {
         $conference->fill($request->safe()->except('key_dates'));
         $conference->key_dates = $request->keyDates();
-        $conference->save();
+        DB::transaction(function () use ($conference, $request) {
+            $conference->save();
+            ContentLog::write(ContentLog::KIND_CONFERENCE, ContentLog::EDITED, $request->user()->id, $conference->id);
+        });
 
         return redirect()->route('admin.conference.index')->with('status', 'Saved: '.$conference->name);
     }

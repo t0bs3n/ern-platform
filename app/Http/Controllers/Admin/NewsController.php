@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\NewsRequest;
+use App\Models\ContentLog;
 use App\Models\News;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -25,7 +27,7 @@ class NewsController extends Controller
 
         $news = new News;
         $news->slug = News::uniqueSlug($request->string('title'));
-        $this->fill($news, $request);
+        $this->fill($news, $request, ContentLog::CREATED);
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Saved: '.$news->title);
     }
@@ -41,7 +43,7 @@ class NewsController extends Controller
             return $this->preview($request, $news);
         }
 
-        $this->fill($news, $request);
+        $this->fill($news, $request, ContentLog::EDITED);
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Saved: '.$news->title);
     }
@@ -56,7 +58,7 @@ class NewsController extends Controller
         return view('admin.content.news-form', ['news' => $news, 'preview' => $draft]);
     }
 
-    private function fill(News $news, NewsRequest $request): void
+    private function fill(News $news, NewsRequest $request, string $logAction): void
     {
         $news->fill($request->safe()->only(['title', 'category', 'summary', 'body', 'status']));
         $news->image_alt = $request->filled('image_alt') ? $request->string('image_alt')->toString() : null;
@@ -84,6 +86,9 @@ class NewsController extends Controller
             $news->image_alt = null;
         }
 
-        $news->save();
+        DB::transaction(function () use ($news, $request, $logAction) {
+            $news->save();
+            ContentLog::write(ContentLog::KIND_NEWS, $logAction, $request->user()->id, $news->id);
+        });
     }
 }
