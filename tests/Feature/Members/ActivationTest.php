@@ -48,7 +48,7 @@ class ActivationTest extends TestCase
             ->assertSee('Welcome to ERN')
             ->assertSee('The board has confirmed your membership. Choose a password to open the member area.')
             ->assertSee('New password')
-            ->assertSee('At least eight characters.')
+            ->assertSee('At least 12 characters.')
             ->assertSee('Repeat the password')
             ->assertSee('Set password and sign in')
             ->assertSee('I already have a password')
@@ -90,7 +90,7 @@ class ActivationTest extends TestCase
     {
         $this->post($this->link, $this->password('short'))
             ->assertRedirect($this->link)
-            ->assertSessionHasErrors(['password' => 'Choose a password of at least eight characters.']);
+            ->assertSessionHasErrors(['password' => 'Choose a password of at least 12 characters.']);
         $this->post($this->link, $this->password('a-good-password', 'another-password'))
             ->assertSessionHasErrors(['password' => 'The two passwords differ.']);
 

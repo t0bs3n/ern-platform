@@ -27,7 +27,6 @@ class UpdateUserPassword implements UpdatesUserPasswords
             'current_password.required' => 'Enter your password.',
             'current_password.string' => 'Enter your password.',
             'current_password.current_password' => 'The password is not right.',
-            'password.string' => 'Choose a password of at least eight characters.',
         ] + $this->passwordMessages())->validateWithBag('updatePassword');
 
         // The model casts the password to a hash. The same user object the guard holds, so that the

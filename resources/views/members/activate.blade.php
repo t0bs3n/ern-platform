@@ -6,7 +6,7 @@
             @csrf
             <h2 class="x-card-h">Welcome to ERN</h2>
             <p class="x-small x-muted">The board has confirmed your membership. Choose a password to open the member area.</p>
-            <x-field name="password" label="New password" type="password" autocomplete="new-password" help="At least eight characters." />
+            <x-field name="password" label="New password" type="password" autocomplete="new-password" help="At least 12 characters." />
             <x-field name="password_confirmation" id="f-password2" label="Repeat the password" type="password" autocomplete="new-password" />
             <div class="x-row x-between">
                 <button class="btn btn-primary" type="submit">Set password and sign in</button>

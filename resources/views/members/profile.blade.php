@@ -61,7 +61,7 @@
             <h2 class="x-card-h">Change password</h2>
             <p class="x-small">Afterwards you stay signed in here and are signed out everywhere else.</p>
             <x-field name="current_password" id="f-pw-current" bag="updatePassword" label="Current password" type="password" autocomplete="current-password" />
-            <x-field name="password" id="f-pw-new" bag="updatePassword" label="New password" type="password" autocomplete="new-password" help="At least eight characters." />
+            <x-field name="password" id="f-pw-new" bag="updatePassword" label="New password" type="password" autocomplete="new-password" help="At least 12 characters." />
             <x-field name="password_confirmation" id="f-pw-repeat" bag="updatePassword" label="Repeat the password" type="password" autocomplete="new-password" />
             <button class="btn btn-outline" type="submit">Change password</button>
         </form>

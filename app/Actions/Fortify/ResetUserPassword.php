@@ -2,13 +2,18 @@
 
 namespace App\Actions\Fortify;
 
+use App\Mail\PasswordWasReset;
 use App\Members\EndSessions;
 use App\Models\User;
 use App\Providers\FortifyServiceProvider;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
+use Throwable;
 
 class ResetUserPassword implements ResetsUserPasswords
 {
@@ -34,5 +39,13 @@ class ResetUserPassword implements ResetsUserPasswords
 
         // Every session of this member ends (R1-30): the reset runs as a guest, so none of them is the person's own.
         app(EndSessions::class)->forUser($user);
+
+        // A fixed notice to the account's own address (R1-36). It repeats nothing typed. The reset
+        // stands even if the e-mail cannot be sent.
+        try {
+            Mail::to($user->email)->send(new PasswordWasReset($user, CarbonImmutable::now('UTC')));
+        } catch (Throwable $e) {
+            Log::warning('The notice about a new password could not be sent.', ['member' => $user->id, 'error' => $e::class]);
+        }
     }
 }
