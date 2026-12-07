@@ -45,15 +45,15 @@ Open the environment, then **Add environment secret**. Each environment gets the
 | `SSH_HOST_FINGERPRINT` | The server's fingerprint, so that GitHub talks only to the real server | see below |
 | `DEPLOY_PATH` | The full path of the `ern-next` folder on the server, for example `/www/htdocs/w0123456/ern-next` | the file manager shows it, or the SSH welcome |
 
-**The fingerprint.** On your Mac, open the program Terminal. Type the line below, with the SSH host name instead of `HOST`, and press Enter:
+**The fingerprint.** On your Mac, open the program Terminal. Type the line below, with your SSH user and host name, and press Enter:
 
 ```
-ssh-keyscan HOST 2>/dev/null | ssh-keygen -lf - -E sha256
+ssh -v -i ~/.ssh/ern_staging USER@HOST exit 2>&1 | grep "Server host key"
 ```
 
-If the SSH port is not 22, write `ssh-keyscan -p PORT HOST` instead, with the port number.
+It prints one line like `debug1: Server host key: ssh-ed25519 SHA256:abc…`. Copy the part from `SHA256:` to the end of the line into `SSH_HOST_FINGERPRINT`. If the SSH port is not 22, add `-p PORT` after `ssh`. If it asks whether to continue connecting, answer `no`: the line is already printed. (The shorter `ssh-keyscan` gets no answer from the all-inkl server, so it is not used here.) The fingerprint is not a secret. It is kept there so that it sits next to the other values.
 
-It prints one or more lines. Copy the part that starts with `SHA256:` from the line that ends in `(ED25519)`, or from any of the lines, into `SSH_HOST_FINGERPRINT`. The fingerprint is not a secret. It is kept there so that it sits next to the other values.
+If an upload stops with "The server fingerprint does not match", the message lists the fingerprints the server offered. Compare them with the stored one.
 
 ### 3. Variables in each environment
 

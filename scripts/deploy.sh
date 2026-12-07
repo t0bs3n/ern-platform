@@ -34,15 +34,36 @@ WORK="$(mktemp -d "${RUNNER_TEMP:-/tmp}/ern-deploy.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 (umask 077; printf '%s\n' "$SSH_PRIVATE_KEY" > "$WORK/key")
 
-# Trust the server only by the key whose fingerprint is stored as a secret. Each scanned key is
+# Trust the server only by the key whose fingerprint is stored as a secret. Each offered key is
 # checked on its own and only the matching one is kept, so a second, foreign key cannot slip in.
-ssh-keyscan -p "$PORT" "$SSH_HOST" 2> /dev/null | grep -v '^#' > "$WORK/scanned" || true
+# The stored value may carry spaces or a key type around it: only the SHA256:... part counts.
+WANT_FP="$(printf '%s' "$SSH_HOST_FINGERPRINT" | grep -oE 'SHA256:[A-Za-z0-9+/=]+' | head -n 1 || true)"
+[ -n "$WANT_FP" ] || stop "SSH_HOST_FINGERPRINT must contain the part that starts with SHA256: (docs/DEPLOY.md)."
+timeout 60 ssh-keyscan -T 30 -p "$PORT" "$SSH_HOST" 2> /dev/null | grep -v '^#' > "$WORK/scanned" || true
+if [ ! -s "$WORK/scanned" ]; then
+    # Some servers do not answer ssh-keyscan. Then learn the offered keys from normal connections
+    # into empty, throwaway files, one per key type. They log in with nothing (no key, no password,
+    # a dummy user), and a key is trusted below only if its fingerprint matches.
+    for alg in ssh-ed25519 ecdsa-sha2-nistp256 rsa-sha2-512; do
+        timeout 60 ssh -F none -p "$PORT" -o BatchMode=yes -o ConnectTimeout=30 -o StrictHostKeyChecking=accept-new \
+            -o "UserKnownHostsFile=$WORK/probe-$alg" -o GlobalKnownHostsFile=/dev/null -o HashKnownHosts=no \
+            -o HostKeyAlgorithms="$alg" -o PreferredAuthentications=none -o PubkeyAuthentication=no \
+            -o IdentitiesOnly=yes -o IdentityFile=/dev/null "ern-fingerprint-probe@$SSH_HOST" true > /dev/null 2>&1 || true
+    done
+    cat "$WORK"/probe-* > "$WORK/scanned" 2> /dev/null || true
+fi
+[ -s "$WORK/scanned" ] || stop "The server did not answer the fingerprint request. Check SSH_HOST (and SSH_PORT if it is not 22). Nothing was uploaded."
 : > "$WORK/known_hosts"
+: > "$WORK/offered"
 while IFS= read -r line; do
-    fp="$(printf '%s\n' "$line" | ssh-keygen -lf - -E sha256 2> /dev/null | awk '{print $2}')"
-    if [ -n "$fp" ] && [ "$fp" = "$SSH_HOST_FINGERPRINT" ]; then printf '%s\n' "$line" >> "$WORK/known_hosts"; fi
+    fp="$(printf '%s\n' "$line" | ssh-keygen -lf - -E sha256 2> /dev/null | awk '{print $2}' || true)"
+    [ -n "$fp" ] && printf '%s\n' "$fp" >> "$WORK/offered"
+    if [ -n "$fp" ] && [ "$fp" = "$WANT_FP" ]; then printf '%s\n' "$line" >> "$WORK/known_hosts"; fi
 done < "$WORK/scanned"
-[ -s "$WORK/known_hosts" ] || stop "The server fingerprint does not match SSH_HOST_FINGERPRINT. Nothing was uploaded."
+if [ ! -s "$WORK/known_hosts" ]; then
+    printf 'The server offered these fingerprints (they are not secret): %s\n' "$(tr '\n' ' ' < "$WORK/offered")" >&2
+    stop "The server fingerprint does not match SSH_HOST_FINGERPRINT. Nothing was uploaded."
+fi
 [ "$DRY" = 1 ] && printf '+ trusted server keys: %s\n' "$(wc -l < "$WORK/known_hosts" | tr -d ' ')"
 
 SSH_OPTS=(-p "$PORT" -i "$WORK/key" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$WORK/known_hosts"
