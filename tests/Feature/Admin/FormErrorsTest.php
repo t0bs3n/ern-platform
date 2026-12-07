@@ -64,6 +64,8 @@ class FormErrorsTest extends TestCase
         $admin = User::factory()->withRoles(Role::Admin)->create();
         $member = User::factory()->create();
         $form = route('admin.members.show', $member);
+        // A fresh password check (R1-28).
+        $this->withSession(['auth.password_confirmed_at' => now()->unix()]);
 
         $this->actingAs($admin)->get($form)->assertOk()->assertDontSee('f-roles-err', false);
         $this->actingAs($admin)->from($form)->followingRedirects()

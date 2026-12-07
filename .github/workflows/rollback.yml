@@ -28,7 +28,7 @@ concurrency:
 jobs:
   guard:
     name: confirmation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: The word live for the live site
         env:
@@ -45,13 +45,14 @@ jobs:
   rollback:
     name: go back
     needs: guard
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ inputs.target }}
     timeout-minutes: 10
     steps:
       - name: Check out the scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: main
 
       - name: Switch to the previous release

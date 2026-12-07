@@ -40,7 +40,7 @@ When you are done, type `/done R0-09`. The secrets for GitHub follow in R0-10, o
 
 ## After R0-09: set up GitHub and make the first upload (part of R0-11, no `/done` needed here)
 
-1. On GitHub, set up the two environments `staging` and `live`, with yourself as the required reviewer for `live`, and both limited to the branch main, exactly as `docs/DEPLOY.md` ("Once: set up GitHub") describes. Store the five secrets and the variables in `staging` only. Leave `live` empty until the cutover (R1-23). This is the only place they are typed in. Never into a chat.
+1. On GitHub, set up the two environments `staging` and `live`, with yourself as the required reviewer for `live` and for `staging` (added by R1-24: if `staging` has no reviewer yet, add yourself there now), and both limited to the branch main, exactly as `docs/DEPLOY.md` ("Once: set up GitHub") describes. Store the five secrets and the variables in `staging` only. Leave `live` empty until the cutover (R1-23). This is the only place they are typed in. Never into a chat.
 2. On GitHub, open "Actions", choose "Deploy to staging", press "Run workflow". Green means it worked. If it is red, copy the lines that start with `STOPPED:` to Claude. The log contains no passwords.
 
 ## R0-11 Hosting test
@@ -153,7 +153,7 @@ Nothing is blocked by these. Answer in Claude Code in plain words; Claude record
 - `docs/briefs/R1-15.md`: e-mail addresses in the member export; how the final editor role moves to a new holder. (How long the records are kept: decided on 7 December 2026, 2 years, team sign-ins 90 days.)
 - `docs/briefs/R2-10.md`: the label of the save button ("Save" becomes "Saved", or one fixed label).
 - `docs/briefs/R2-15.md`: the sentence in the privacy policy about the three article sources (see R2-22).
-- From the review of 4 December 2026: "Mark as handled" for a request to end the membership. Decided: part of R1-31 (End membership).
+- From the review of 4 December 2026: "Mark as handled" for a request to end the membership. Decided: part of R1-31 (End membership), built on 7 December 2026.
 - From the security review (SEC-29): should the news feed and the events calendar (`/feed/news.xml`, `/events.ics`) be cached by browsers and proxies for 15 minutes, like the database feed? It lightens the server; changes then show up to 15 minutes later. Needed by R1-51.
 - From the review of 4 December 2026: the Teaching tab in the admin area says "This part of the admin area is being built." Hide it until release 3? (Overtaken once release 3 is built: R3-02 replaces the placeholder with the real Teaching tab.)
 - From the review of 4 December 2026: small corrections to Claude's own instructions (`CLAUDE.md` and `.claude/commands`), listed in `docs/briefs/REVIEW-2026-12-04.md`. Say "apply the command changes" if you agree.

@@ -24,6 +24,8 @@ class MemberListAndRightsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // A fresh password check (R1-28); its own tests are in PasswordConfirmationTest.
+        $this->withSession(['auth.password_confirmed_at' => now()->unix()]);
         $this->admin = User::factory()->withRoles(Role::Admin)->create(['first_name' => 'Ann', 'last_name' => 'Admin']);
         $this->member = User::factory()->create([
             'first_name' => 'Lukas', 'last_name' => 'Brandt', 'email' => 'lukas@example.test', 'country' => 'Germany',

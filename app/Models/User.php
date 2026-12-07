@@ -17,6 +17,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 use Throwable;
 
 // approved_at is deliberately not fillable: only the approval (R1-10) and the import (R1-19) set it.
@@ -25,11 +26,11 @@ use Throwable;
     'career_stage', 'interests', 'orcid', 'discord_name', 'listed_in_directory',
     'open_to_collaboration', 'show_discord_in_directory',
 ])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, TwoFactorAuthenticatable;
 
     /** Career stages, as on the application form. */
     public const CAREER_STAGES = [
@@ -42,7 +43,7 @@ class User extends Authenticatable
     ];
 
     /** Addresses under /members that a member's page (R1-13) can never use as its slug. */
-    public const RESERVED_SLUGS = ['sign-in', 'sign-out', 'forgot-password', 'reset-password', 'directory', 'profile', 'activate'];
+    public const RESERVED_SLUGS = ['sign-in', 'sign-out', 'forgot-password', 'reset-password', 'directory', 'profile', 'activate', 'confirm-password', 'two-factor', 'two-factor-challenge'];
 
     /** A slug made from the name that is not reserved and not taken: "Tomás Herrera" becomes "tomas-herrera". */
     public static function uniqueSlug(string $firstName, string $lastName): string
@@ -70,7 +71,9 @@ class User extends Authenticatable
             'show_discord_in_directory' => 'boolean',
             'pending_email_requested_at' => 'datetime',
             'membership_end_requested_at' => 'datetime',
+            'membership_ended_at' => 'datetime',
             'password' => 'hashed',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 
@@ -85,9 +88,21 @@ class User extends Authenticatable
         return Attribute::make(get: fn () => trim($this->first_name.' '.$this->last_name));
     }
 
+    /** Two-factor sign-in is required for admins only (R1-29, docs/DECISIONS.md). One place for the rule. */
+    public function mustUseTwoFactor(): bool
+    {
+        return $this->hasRole(Role::Admin);
+    }
+
     public function isApproved(): bool
     {
-        return $this->approved_at !== null;
+        return $this->approved_at !== null && $this->membership_ended_at === null;
+    }
+
+    /** The membership was ended by an admin (R1-31). The row is anonymized. */
+    public function isEnded(): bool
+    {
+        return $this->membership_ended_at !== null;
     }
 
     /**

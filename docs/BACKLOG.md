@@ -286,7 +286,7 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 
 From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-12-06.md`, section 7), approved in full by Tobi on 7 December 2026 (`docs/DECISIONS.md`, "Security decisions"). SEC numbers refer to that review. R1-24 to R1-35 block the cutover (R1-23). R1-36 to R1-42 come before the launch but do not block it. R1-43 adds the new parts to the release check. The GitHub ruleset and settings (SEC-01) are done by Tobi; the public repository (SEC-11) is decided.
 
-### [ ] R1-24 Pin the GitHub Actions
+### [x] R1-24 Pin the GitHub Actions (2026-12-07)
 - Model: opus
 - Needs: R0-10
 - Can: A third-party action that its owner, or someone who took over its account, changes later cannot reach the server key (SEC-02).
@@ -297,14 +297,14 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Add the "GitHub settings" checklist of SEC-01 to `docs/DEPLOY.md`: ruleset on `main` with pull request and the checks "composer check" and "tests on MySQL" required, no force push, no deletion, no bypass; both environments limited to `main`; a reviewer on `live` and on `staging`; workflow permissions "read"; Actions may not approve pull requests; pull requests from outside contributors need approval. Tobi ticks it again at the cutover.
 - Test: `WorkflowFilesTest`: every `uses:` ends in a 40-character hash; every checkout sets `persist-credentials: false`; the jobs with the SSH secrets use no action outside `actions/`; no job runs on `ubuntu-latest`.
 
-### [ ] R1-25 Member imports run on live only
+### [x] R1-25 Member imports run on live only (2026-12-07)
 - Model: sonnet
 - Needs: R0-07
 - Can: Real member data can only be loaded into the live site, never into staging or a developer's copy (SEC-04, decided by Tobi on 7 December 2026).
 - Do: A small shared guard for console commands (for example the trait `App\Console\Concerns\RunsOnLiveOnly`) that stops a command with "This command runs on the live site only. Real member data never goes to staging." and exit code 1 unless the environment is `production`. A dry run is refused the same way. R1-19 uses it for the import and the invitation command, and its workflow offers only the environment `live`. Every later command that reads real member data from a file uses it too. Tests switch the environment to `production` for the commands they run.
 - Test: A test command with the guard refuses in `local`, `testing` and `staging`, with and without `--dry-run`, and writes nothing; it runs in `production`.
 
-### [ ] R1-26 The launch check guards the live settings
+### [x] R1-26 The launch check guards the live settings (2026-12-07)
 - Model: opus
 - Needs: R1-05
 - Can: The live upload stops with a plain sentence when the live settings are wrong, not only when the privacy policy is missing (SEC-07).
@@ -326,14 +326,14 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Also, for the proxy check in R1-22 (SEC-10): the System page shows the signed-in admin "The platform sees your internet address as <address>." It is shown, never stored.
 - Test: One failing case per condition, each with its sentence. A ready case passes. Warnings do not fail. A fake key and a fake password never appear in the output. The System page line for an admin; a member is refused with 403 and a guest is sent to sign-in.
 
-### [ ] R1-27 Signed-in pages are not stored by the browser
+### [x] R1-27 Signed-in pages are not stored by the browser (2026-12-07)
 - Model: sonnet
 - Needs: R1-12
 - Can: After signing out at a shared computer, the next person cannot press Back into a member or admin page (SEC-24).
 - Do: One rule in `App\Http\Middleware\SecurityHeaders`: every response to a signed-in visitor, and every response under `/members`, `/admin` and `/saved`, sends `Cache-Control: no-store, private`, unless the controller set its own caching on purpose (the public feeds). Release 3's private-link pages follow the same rule.
 - Test: For a member and for an admin, the member overview, the profile, the directory, a researcher page, `/saved`, every admin tab and a signed-in 404 send `no-store`. The sign-in page sends it too. `/feed/database.xml` keeps `public, max-age=900`, also for a signed-in visitor. A public page for a guest is unchanged.
 
-### [ ] R1-28 Fresh password check for sensitive actions
+### [x] R1-28 Fresh password check for sensitive actions (2026-12-07)
 - Model: opus
 - Needs: R1-15
 - Can: Someone who finds an admin's computer signed in cannot change roles or export the member list without typing the password again (SEC-08).
@@ -345,7 +345,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - The check never replaces a gate: the gate is checked first.
 - Test: Role change and export ask for the password when the check is older than 15 minutes, and go through within it. A wrong password is refused. A member without the right is still refused with 403, and a guest is sent to sign-in. Approvals and the test e-mail do not ask.
 
-### [ ] R1-29 Two-factor sign-in for admins
+### [x] R1-29 Two-factor sign-in for admins (2026-12-07)
 - Model: opus
 - Needs: R1-26, R1-28
 - Can: An admin signs in with the password and a code from an authenticator app, so a stolen admin password alone is not enough (SEC-08; decided by Tobi: required for admins, optional for everyone else).
@@ -361,7 +361,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - `docs/DEPLOY.md`, "Creating the first admin": set the password, then set up the authenticator.
 - Test: An admin without two-factor is sent to the setup page from every admin address. Setup and confirmation. Sign-in asks for the code. A wrong code is refused and limited. A recovery code works once. A lecture team member and a plain member may switch it on and are not forced. A guest is sent to sign-in from the two-factor routes. Switching it off asks for the password after 15 minutes. An admin removes another member's two-factor; a member and a person who manages members without admin are refused with 403, a guest is sent to sign-in. The reset command and its workflow file. The launch check refuses an admin without two-factor.
 
-### [ ] R1-30 Change password and sign out other sessions
+### [x] R1-30 Change password and sign out other sessions (2026-12-07)
 - Model: opus
 - Needs: R1-12
 - Can: A signed-in member changes the password and signs out every other device; a new password ends all other sessions (SEC-09).
@@ -374,7 +374,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - New wording; list it in the hand-over note.
 - Test: Change with the right current password; refused with a wrong one. A second open session becomes a guest at its next click after a change, after "Sign out my other sessions" and after a reset; the own session stays. A guest posting is sent to sign-in. The forms carry no member id, so nobody can change another member's password.
 
-### [ ] R1-31 End membership
+### [x] R1-31 End membership (2026-12-07)
 - Model: opus
 - Needs: R1-16, R1-28, R1-30
 - Can: When the board has agreed to a member's request to leave, an admin ends the membership in the platform. The account is anonymized, signed out everywhere and can no longer sign in (SEC-09, decided by Tobi on 7 December 2026).

@@ -63,6 +63,8 @@ class ProfileTest extends TestCase
             'profile' => ['get', '/members/profile'],
             'save' => ['put', '/members/profile'],
             'email' => ['post', '/members/profile/email'],
+            'password' => ['put', '/members/profile/password'],
+            'other-sessions' => ['post', '/members/profile/other-sessions'],
             'end' => ['post', '/members/profile/end-membership'],
             'data' => ['get', '/members/profile/data'],
         ];
@@ -332,6 +334,24 @@ class ProfileTest extends TestCase
         // Once a day at most.
         $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1']);
         Mail::assertSentCount(2);
+    }
+
+    public function test_a_repeat_request_keeps_the_first_date_and_sends_nothing(): void
+    {
+        User::factory()->count(2)->withRoles(Role::Admin)->create();
+        $this->travelTo(now()->setTime(10, 0));
+
+        $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1']);
+        Mail::assertSentCount(2);
+        $first = $this->member->fresh()->membership_end_requested_at;
+
+        // R1-31: a repeat keeps the first date, even after the old once-a-day window, so the one-month clock cannot be moved.
+        $this->travel(2)->days();
+        $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1'])
+            ->assertSessionHas('status', 'Your request is sent. The board will contact you. Nothing is deleted until then.');
+
+        Mail::assertSentCount(2);
+        $this->assertTrue($first->equalTo($this->member->fresh()->membership_end_requested_at));
     }
 
     public function test_the_end_request_e_mail_holds_no_profile_details(): void

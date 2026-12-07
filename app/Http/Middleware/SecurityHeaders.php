@@ -10,6 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
  * Standard protective headers on every answer: no framing by other sites, no guessing of
  * file types, and no full addresses (which can hold signed links) passed on to other sites: they get the bare
  * site name at most, which the Twitch player needs to accept being shown here.
+ * Pages for signed-in visitors, and everything under /members, /admin and /saved, are not stored by the
+ * browser (R1-27), so that after signing out on a shared computer the Back button shows no member page.
  * HSTS only on the live site, so that staging and local use stay flexible.
  */
 class SecurityHeaders
@@ -28,6 +30,10 @@ class SecurityHeaders
         // Inline style attributes are allowed (the templates use them); inline scripts are not.
         $response->headers->set('Content-Security-Policy', self::CSP);
 
+        if (self::shouldNotBeStored($request, $response)) {
+            $response->headers->set('Cache-Control', 'no-store, private');
+        }
+
         // Only the live site may appear in search engines; staging and local copies say so.
         if (! app()->environment('production')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
@@ -38,5 +44,32 @@ class SecurityHeaders
         }
 
         return $response;
+    }
+
+    /**
+     * Signed-in visitors and the private areas get no-store, unless the controller chose its own
+     * caching on purpose: a max-age above zero (the public feeds send "public, max-age=900").
+     * The framework's own default ("no-cache, private") and the bare "public" that file responses
+     * carry are not a choice, so they are replaced.
+     */
+    private static function shouldNotBeStored(Request $request, Response $response): bool
+    {
+        $private = $request->is('members', 'members/*', 'admin', 'admin/*', 'saved', 'saved/*')
+            || self::isSignedIn($request);
+
+        if (! $private) {
+            return false;
+        }
+
+        $cacheControl = (string) $response->headers->get('Cache-Control');
+
+        return ! (preg_match('/(?:^|[\s,])(?:max-age|s-maxage)=([1-9]\d*)/i', $cacheControl) === 1
+            && stripos($cacheControl, 'no-store') === false);
+    }
+
+    private static function isSignedIn(Request $request): bool
+    {
+        // Answers without a session (the feeds) never belong to a signed-in visitor.
+        return $request->hasSession() && $request->user() !== null;
     }
 }

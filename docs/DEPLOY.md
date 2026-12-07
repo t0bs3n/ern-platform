@@ -4,7 +4,7 @@ This page explains how the platform gets from GitHub onto the server, how to go 
 
 ## What an upload does
 
-You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, it packs the platform and sends it over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
+You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, GitHub checks that its own PHP fits the platform (if not, the upload stops before anything is sent), then it packs the platform and sends it over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
 
 - connects the new folder to the shared settings and files
 - updates the database
@@ -27,11 +27,11 @@ On github.com, open the repository, then **Settings**.
 
 In the left column, choose **Environments**. Create one named `staging` and one named `live` (exactly these names, in small letters).
 
-For `live`, tick **Required reviewers** and add yourself. GitHub then asks for your approval before every live upload.
+For `live` and for `staging`, tick **Required reviewers** and add yourself. GitHub then asks for your approval before every upload, going back, restore, "Create the first admin" or "Reset two-factor sign-in".
 
 For **both** environments, under **Deployment branches and tags**, choose **Selected branches and tags**, press **Add deployment branch or tag rule**, type `main` and save. Then only the main branch can use the keys of the server. Claude's work branches never can.
 
-If staging and live use the same SSH user at the hosting, a key for staging also opens live. Tell Claude whether they are the same, so the setup can be checked.
+At all-inkl, staging and live share one SSH user, so a key for staging also opens live. This is an accepted risk (`docs/DECISIONS.md`, security decisions); live gets its own key at the cutover (R1-35).
 
 ### 2. Secrets in each environment
 
@@ -66,6 +66,21 @@ Under **Add environment variable**:
 | `SSH_PORT` | Only if the SSH port is not 22 |
 | `MAIN_DOMAIN_PROBE_URL` | Only if Claude asks for it after R0-09 step 1: the address under which the `ern-next` folder would be reached through the main domain, for example `https://esportsresearch.net/ern-next`. The upload then checks that nothing private can be opened there. |
 
+### 4. GitHub settings (tick again at the cutover)
+
+These settings make sure that nothing reaches `main` or the server without a pull request, a green test run and your approval. They have been in place since December 2026. Before the cutover (R1-23), open each one and tick it again.
+
+- [ ] **Settings, Rules, Rulesets:** one active ruleset for the branch `main`. It requires a pull request before merging. It requires the checks "composer check" and "tests on MySQL" to pass. It blocks force pushes and deletion. The bypass list is empty, so nobody can skip it, not even you.
+- [ ] **Settings, Environments, `staging` and `live`:** under "Deployment branches and tags", only `main` is allowed.
+- [ ] **Settings, Environments, `staging` and `live`:** "Required reviewers" is ticked, with you as reviewer, on both.
+- [ ] **Settings, Actions, General, Workflow permissions:** "Read repository contents and packages permissions" is chosen.
+- [ ] **The same page:** "Allow GitHub Actions to create and approve pull requests" is not ticked.
+- [ ] **The same page, approval for workflows from forks:** pull requests from outside contributors need your approval before their tests run. Choose the strictest option offered, "Require approval for all external contributors".
+
+If one of these is different, do not upload. Tell Claude what you saw.
+
+The workflow files themselves are guarded by tests: every outside action is pinned to an exact version (a commit hash), and the jobs that hold the server key use only GitHub's own actions and the PHP of a named runner image (R1-24).
+
 ## Uploading to staging
 
 1. On github.com, open the repository and choose **Actions** at the top.
@@ -82,7 +97,22 @@ Under **Add environment variable**:
 
 The same as for staging, with **Deploy to live**. In the field "Type the word live" type `live`. GitHub then asks you to approve: open the run and press **Review deployments**, tick `live`, press **Approve and deploy**.
 
-The upload refuses as long as the launch check fails, for example while the privacy policy is still the placeholder (R1-05).
+Before anything on the site changes, the upload runs the launch check. It stops the upload and lists every point that is not ready, each in one sentence that names the setting. It never shows a setting's value. It refuses while:
+
+- the privacy policy is missing or still the placeholder;
+- `APP_ENV` is not `production`, `APP_DEBUG` is on, or `APP_KEY` is empty;
+- `APP_URL` does not start with `https://` or is still the staging address;
+- `SESSION_SECURE_COOKIE` is not `true`;
+- `MAIL_MAILER` is not `smtp`, or `MAIL_FROM_ADDRESS` is empty;
+- `ERN_SCHEDULE_TOKEN` is set but shorter than 64 characters (empty is fine);
+- `LOG_LEVEL` is `debug`;
+- `SEED_PASSWORD` is set, or an account uses an address at `example.test`, `example.com`, `example.org` or `example.net`;
+- the backup folder `shared/storage/app/backups` is missing or cannot be written to;
+- `shared/.env` can be read or changed by anyone but its owner (set its permissions to 600 in the file manager);
+- `shared/.htaccess` lacks the line `Require all denied`;
+- an approved admin has not confirmed two-factor sign-in (not on the very first upload, when no admin can have signed in yet). Each admin signs in once and sets it up, or the admin role is removed first.
+
+On the very first upload to live it also notes, without stopping, that there is no admin yet and that the scheduled jobs have not run yet. Create the first admin and set up the cron job right after it. On the first upload the check reads the privacy policy from the text the upload is about to load, so the board's text must be in the repository by then.  The first upload also reminds you that the next upload to live is refused until every admin has set up two-factor sign-in.
 
 ## Going back
 
@@ -156,7 +186,23 @@ The invented test users never exist on the server. The first admin is created on
 3. Green means the admin exists. The address does not appear in the log.
 4. Open the staging site, choose **Sign in**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
 
+5. Sign in. The platform asks you to set up two-factor sign-in at once: install an authenticator app on your phone, press "Set up two-factor sign-in", scan the code, type the six-digit code and press "Confirm". Until this is done, the setup page is the only page the admin can open.
+6. Keep the eight recovery codes somewhere safe, not on the same phone (on paper, or in a password manager). Each one works once.
+
+The next upload to live is refused until every admin has done steps 5 and 6. Set up at least two admins with two-factor sign-in, so that one can help the other.
+
 The admin is called "ERN Admin". Change the name under "My details". The admin also holds the member role, so the member area and the directory work for the release check.
+
+## When an admin cannot sign in with two-factor
+
+An admin who lost the phone and the recovery codes cannot sign in. Two ways, in this order:
+
+1. Another admin opens the member under Admin, Members and presses **Remove two-factor sign-in** (the password is asked again). The locked-out admin then signs in with the password and sets it up again at once.
+2. Only when no admin can sign in: **Actions**, then **Reset two-factor sign-in**, then **Run workflow**. Leave the branch on `main`, choose the site and type the admin's e-mail address (it is masked in the log). For the live site type `live` in the last field and approve as with an upload. Then sign in with the password and set it up again.
+
+Because of this, keep at least two admins with two-factor sign-in.
+
+Never change `APP_KEY` without keeping the old key in `APP_PREVIOUS_KEYS`: the two-factor keys and recovery codes are encrypted with it, and every member with two-factor would be locked out.
 
 ## Test e-mail
 
@@ -181,6 +227,8 @@ What a restore does:
 - It replaces the whole database with the backup.
 - It updates the database to the current version.
 - It runs the automatic clean-ups again, such as deleting declined applications older than 30 days.
+
+A restore also brings back the two-factor settings of that night: an admin who set up a new phone or new codes since then uses the old ones or asks another admin to remove it.
 
 Everything entered after the backup was made is gone from the site. It is still in the safety copy.
 

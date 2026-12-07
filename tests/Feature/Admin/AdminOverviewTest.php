@@ -36,7 +36,7 @@ class AdminOverviewTest extends TestCase
             ->assertSee('3 membership applications wait for the board')
             ->assertSee('Owner: Board')
             ->assertSee('Confirm or decline')
-            ->assertSee('1 member asks to end the membership')
+            ->assertSee('1 request to end a membership waits')
             ->assertSee('2 news posts are still a draft')
             ->assertSee('Applications to confirm')
             ->assertSee('<b>3</b><span>Applications to confirm</span>', false)
@@ -59,7 +59,7 @@ class AdminOverviewTest extends TestCase
             ->assertSee('1 notice is still a draft')
             ->assertSee('<b>2</b><span>Drafts</span>', false)
             ->assertDontSee('membership application')
-            ->assertDontSee('end the membership')
+            ->assertDontSee('end a membership')
             ->assertDontSee('Applications to confirm')
             ->assertDontSee('<span>Members</span>', false);
     }
@@ -72,7 +72,7 @@ class AdminOverviewTest extends TestCase
         User::factory()->create()->forceFill(['membership_end_requested_at' => now()])->save();
 
         $this->actingAs(User::factory()->withRoles(Role::Reviewer)->create())->get('/admin')->assertOk()
-            ->assertDontSee('end the membership')
+            ->assertDontSee('end a membership')
             ->assertSee('Nothing waits for you at the moment.')
             ->assertDontSee('membership application')
             ->assertDontSee('still a draft')

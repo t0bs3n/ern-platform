@@ -70,6 +70,8 @@ class AdminAreaController extends Controller
             $data['version'] = (string) config('ern.version');
             $data['environment'] = app()->environment();
             $data['lastScheduledRun'] = SystemValue::time(SystemValue::LAST_SCHEDULED_RUN);
+            // Shown to the admin so the proxy setting can be checked (R1-22). Never logged or stored.
+            $data['address'] = (string) request()->ip();
         }
 
         return view('admin.tab', $data);

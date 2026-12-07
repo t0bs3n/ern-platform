@@ -29,6 +29,8 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicationReportController;
 use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
+use App\Http\Controllers\TwoFactorController;
+use App\Http\Middleware\ExpireTwoFactorChallenge;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Models\News;
 use App\Models\User;
@@ -38,8 +40,11 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
+use Laravel\Fortify\Http\Controllers\PasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 
 Route::get('/', HomeController::class)->name('home');
 
@@ -80,7 +85,8 @@ Route::get('feed/news.xml', [PublicNewsController::class, 'feed'])->name('feed.n
 Route::get('news/{news:slug}/image', NewsImageController::class)->name('news.image');
 
 // Sign-in, sign-out and password reset (Fortify's controllers, our addresses).
-// Reserved under /members: sign-in, sign-out, forgot-password, reset-password.
+// Reserved under /members: sign-in, sign-out, forgot-password, reset-password, confirm-password,
+// two-factor, two-factor-challenge.
 Route::prefix('members')->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('sign-in', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -101,6 +107,31 @@ Route::prefix('members')->group(function () {
 
     Route::post('sign-out', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
+    // The fresh password check (R1-28): Fortify's controller, our address. Signed-in only.
+    Route::middleware('auth')->group(function () {
+        Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])->name('password.confirm');
+        Route::post('confirm-password', [ConfirmablePasswordController::class, 'store'])
+            ->middleware('throttle:password-confirm')->name('password.confirm.store');
+    });
+
+    // Two-factor sign-in (R1-29): the code at sign-in (guests who typed the right password) ...
+    Route::middleware(['guest', ExpireTwoFactorChallenge::class])->group(function () {
+        Route::get('two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'create'])->name('two-factor.login');
+        Route::post('two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])
+            ->middleware('throttle:two-factor')->name('two-factor.login.store');
+    });
+
+    // ... and setting it up, for every signed-in member. Only 'auth': an admin must always reach these.
+    // Switching off and new recovery codes need the fresh password check (R1-28), as the last middleware.
+    Route::middleware('auth')->prefix('two-factor')->name('two-factor.')->group(function () {
+        Route::get('/', [TwoFactorController::class, 'show'])->name('show');
+        Route::post('/', [TwoFactorController::class, 'enable'])->name('enable');
+        Route::post('confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:two-factor-setup')->name('confirm');
+        Route::get('recovery-codes', [TwoFactorController::class, 'recoveryCodes'])->name('recovery-codes');
+        Route::post('recovery-codes', [TwoFactorController::class, 'regenerate'])->middleware('password.confirm')->name('regenerate-recovery-codes');
+        Route::delete('/', [TwoFactorController::class, 'disable'])->middleware('password.confirm')->name('disable');
+    });
+
     Route::get('/', [MemberAreaController::class, 'index'])->middleware(['auth', 'can:use-member-area'])->name('members');
 
     // The member's own profile (R1-12): never another member's id in these addresses.
@@ -109,6 +140,10 @@ Route::prefix('members')->group(function () {
         Route::put('/', [ProfileController::class, 'update'])->name('.update');
         Route::post('email', [ProfileController::class, 'requestEmailChange'])->middleware('throttle:5,60,email-change')->name('.email');
         Route::get('email/confirm/{user}/{hash}', [ProfileController::class, 'confirmEmailChange'])->whereNumber('user')->name('.email.confirm');
+        // Change password (R1-30): Fortify's own controller and our action. Never a member id in the address.
+        Route::put('password', [PasswordController::class, 'update'])->middleware('throttle:password-change')->name('.password');
+        // Sign out my other sessions (R1-30): the framework's logoutOtherDevices.
+        Route::post('other-sessions', [ProfileController::class, 'signOutOtherSessions'])->middleware('throttle:other-sessions')->name('.other-sessions');
         Route::post('end-membership', [ProfileController::class, 'requestEnd'])->middleware('throttle:3,1440,end-membership')->name('.end');
         Route::get('data', [ProfileController::class, 'download'])->middleware('throttle:10,1,data-download')->name('.data');
     });
@@ -153,15 +188,27 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('/', [AdminAreaController::class, 'overview'])->name('admin');
 
     // Members tab (R1-10): applications, for those who manage members (admin).
+    // Role changes and the export also need the fresh password check (R1-28), always after the gate.
     Route::middleware('can:manage-members')->group(function () {
         Route::get('members', [MembersAdminController::class, 'index'])->name('admin.members.index');
         Route::post('members/applications/{application}/approve', [MembersAdminController::class, 'approve'])->name('admin.members.applications.approve');
         Route::post('members/applications/{application}/decline', [MembersAdminController::class, 'decline'])->name('admin.members.applications.decline');
         // Member list and rights editor (R1-15). Only admins change roles.
-        Route::post('members/export', [MembersAdminController::class, 'export'])->name('admin.members.export');
+        Route::post('members/export', [MembersAdminController::class, 'export'])->middleware('password.confirm')->name('admin.members.export');
         Route::get('members/{member}', [MembersAdminController::class, 'show'])->whereNumber('member')->name('admin.members.show');
         Route::put('members/{member}/roles', [MembersAdminController::class, 'updateRoles'])->whereNumber('member')
-            ->middleware('can:administer')->name('admin.members.roles');
+            ->middleware(['can:administer', 'password.confirm'])->name('admin.members.roles');
+        // Remove a member's two-factor sign-in (R1-29): for a member who lost the phone and the recovery codes.
+        Route::delete('members/{member}/two-factor', [MembersAdminController::class, 'removeTwoFactor'])->whereNumber('member')
+            ->middleware(['can:administer', 'password.confirm'])->name('admin.members.two-factor.destroy');
+        // End a membership (R1-31): the page and the action. The gate comes before the password check.
+        Route::get('members/{member}/end', [MembersAdminController::class, 'confirmEnd'])->whereNumber('member')
+            ->middleware(['can:administer', 'password.confirm'])->name('admin.members.end');
+        Route::post('members/{member}/end', [MembersAdminController::class, 'end'])->whereNumber('member')
+            ->middleware(['can:administer', 'password.confirm'])->name('admin.members.end.store');
+        // "Mark as handled": a request to end the membership is closed, the membership continues.
+        Route::delete('members/{member}/end-request', [MembersAdminController::class, 'closeEndRequest'])->whereNumber('member')
+            ->name('admin.members.end-request.destroy');
     });
 
     // Conference tab (R1-06): the list for the tab's roles, editing for the conference team.

@@ -12,7 +12,8 @@
 #
 # Settings from the environment:
 #   PHP_BIN     the command-line PHP of version 8.3 or newer (default: php)
-#   ERN_TARGET  staging or live; live runs ern:check-launch first
+#   ERN_TARGET  staging or live; live runs ern:check-launch first,
+#              before anything on the site changes (R1-05, R1-26)
 #   KEEP        how many releases to keep (default: 5)
 #
 # It never prints the contents of .env.
@@ -45,6 +46,8 @@ prepare_shared() {
     fi
     [ -f "$ROOT/shared/.env" ] || stop "Create ern-next/shared/.env first (docs/HUMAN_TODO.md, R0-09 step 8)."
     grep -q '^APP_KEY=' "$ROOT/shared/.env" || stop "The line APP_KEY= is missing in shared/.env. Copy it from .env.staging.example."
+    # Without APP_ENV the platform would count as the live site (R1-25: member imports run on live only).
+    grep -qE '^APP_ENV=[a-z]+[[:space:]]*$' "$ROOT/shared/.env" || stop "The line APP_ENV= is missing or empty in shared/.env. Use APP_ENV=staging on staging and APP_ENV=production on live, without quotes."
 }
 
 link_shared() {
@@ -132,7 +135,9 @@ activate() {
     make_key_if_empty
 
     if [ "$TARGET" = live ]; then
-        artisan ern:check-launch || stop "The launch check failed. The site was not changed."
+        # Keep this before config:cache: until then the command reads the live shared/.env fresh.
+        # It also runs before "down" and "migrate", so a refusal leaves the site untouched.
+        artisan ern:check-launch --shared="$ROOT/shared" || stop "The launch check failed. The site was not changed."
     fi
 
     # Config and routes are cached inside the new release only, so they are built before the site

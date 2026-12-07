@@ -8,6 +8,7 @@ use App\Mail\ConfirmNewEmail;
 use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
 use App\Members\EmailChangeLink;
+use App\Members\EndSessions;
 use App\Models\MembershipDecision;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -16,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -146,6 +148,26 @@ class ProfileController extends Controller
         return redirect()->route('members.profile')->with('status', 'Your new e-mail address is saved. Use it to sign in from now on.');
     }
 
+    /** "Sign out my other sessions" (R1-30): the password is checked, then every other session of this member ends. */
+    public function signOutOtherSessions(Request $request): RedirectResponse
+    {
+        $request->validateWithBag('otherSessions', [
+            'password' => ['bail', 'required', 'string', 'current_password:web'],
+        ], [
+            'password.required' => 'Enter your password.',
+            'password.string' => 'Enter your password.',
+            'password.current_password' => 'The password is not right.',
+        ]);
+
+        // Saves the same password under a new hash: with AuthenticateSession every other session fails its hash check.
+        Auth::logoutOtherDevices((string) $request->input('password'));
+
+        $request->session()->regenerate();
+        app(EndSessions::class)->forUser($request->user(), except: $request->session()->getId());
+
+        return redirect()->route('members.profile')->with('status', 'Your other sessions are signed out.');
+    }
+
     /** Sends a request to end the membership to the people who manage members. Deletes nothing. */
     public function requestEnd(Request $request): RedirectResponse
     {
@@ -153,7 +175,8 @@ class ProfileController extends Controller
 
         $member = $request->user();
 
-        if ($member->membership_end_requested_at?->gt(now()->subDay())) {
+        // An open request stays as it is: a repeat keeps the first date (the one-month clock) and sends nothing.
+        if ($member->membership_end_requested_at !== null) {
             return redirect()->route('members.profile')->with('status', 'Your request is sent. The board will contact you. Nothing is deleted until then.');
         }
 
@@ -211,6 +234,7 @@ class ProfileController extends Controller
             'account_created_at' => $time($member->created_at),
             'last_changed_at' => $time($member->updated_at),
             'membership_end_requested_at' => $time($member->membership_end_requested_at),
+            'two_factor_sign_in_on_since' => $time($member->two_factor_confirmed_at),
             'application' => $decision ? [
                 'applied_on' => $decision->applied_at?->toDateString(),
                 'agreed_to_code_of_conduct_and_privacy_policy_at' => $time($decision->agreed_at),

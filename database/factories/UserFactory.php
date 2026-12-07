@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Fortify;
+use PragmaRX\Google2FA\Google2FA;
 
 /**
  * Invented members only. Institutions always carry "(example)".
@@ -16,6 +18,21 @@ use Illuminate\Support\Str;
 class UserFactory extends Factory
 {
     protected static ?string $password;
+
+    /** The secret every test user with two-factor has (base32, tests only). A code comes from currentCode(). */
+    public const TEST_TWO_FACTOR_SECRET = 'JBSWY3DPEHPK3PXP';
+
+    /** The eight recovery codes of every test user with two-factor (invented). */
+    public const TEST_RECOVERY_CODES = [
+        'aaaaaaaaaa-1111111111', 'bbbbbbbbbb-2222222222', 'cccccccccc-3333333333', 'dddddddddd-4444444444',
+        'eeeeeeeeee-5555555555', 'ffffffffff-6666666666', 'gggggggggg-7777777777', 'hhhhhhhhhh-8888888888',
+    ];
+
+    /** The six-digit code the authenticator app of a test user shows right now. */
+    public static function currentCode(): string
+    {
+        return app(Google2FA::class)->getCurrentOtp(self::TEST_TWO_FACTOR_SECRET);
+    }
 
     /**
      * @return array<string, mixed>
@@ -46,14 +63,35 @@ class UserFactory extends Factory
         return $this->afterCreating(fn (User $user) => $user->giveRole(Role::Member));
     }
 
-    /** Extra roles on top of member. */
+    /**
+     * Extra roles on top of member. Admins in tests have confirmed two-factor sign-in, as on the live site
+     * (R1-29); use ->withoutTwoFactor() after this to test the gate.
+     */
     public function withRoles(Role ...$roles): static
     {
-        return $this->afterCreating(function (User $user) use ($roles) {
+        $factory = $this->afterCreating(function (User $user) use ($roles) {
             foreach ($roles as $role) {
                 $user->giveRole($role);
             }
         });
+
+        return in_array(Role::Admin, $roles, true) ? $factory->withTwoFactor() : $factory;
+    }
+
+    /** Two-factor sign-in on and confirmed, with the public test secret. */
+    public function withTwoFactor(): static
+    {
+        return $this->state(fn () => [
+            'two_factor_secret' => Fortify::currentEncrypter()->encrypt(self::TEST_TWO_FACTOR_SECRET),
+            'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(self::TEST_RECOVERY_CODES)),
+            'two_factor_confirmed_at' => now(),
+        ]);
+    }
+
+    /** No two-factor sign-in at all. */
+    public function withoutTwoFactor(): static
+    {
+        return $this->state(fn () => ['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null]);
     }
 
     /** An applicant who has not been approved yet. */

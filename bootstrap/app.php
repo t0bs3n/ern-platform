@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Middleware\PreventRequestForgery;
+use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -29,7 +31,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         // A new password ends every other signed-in session (the framework's AuthenticateSession):
         // whoever knew the old password is signed out at their next click.
-        $middleware->web(append: [AuthenticateSession::class]);
+        // After it comes the two-factor gate (R1-29): an admin without two-factor reaches only the setup page.
+        // It runs right before the models of an address are looked up, so that an admin without two-factor
+        // learns nothing from a 404 either.
+        $middleware->web(append: [AuthenticateSession::class, RequireTwoFactorForAdmins::class]);
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: RequireTwoFactorForAdmins::class);
         $middleware->append(SecurityHeaders::class);
 
         // Answer only for the site's own address (APP_URL), never for the main domain or a
