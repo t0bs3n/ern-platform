@@ -480,7 +480,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - The package is built in a step without secrets. Only the transfer step receives the SSH key, so `composer install` never runs while the key is on the runner.
 - Test: A second run with another address fails and creates no user. The workflow refuses an input with a line break. A fake `curl` answering 301 and then 200 makes the script stop; the backups folder is probed. The workflow file test shows that the step running Composer has no SSH secret.
 
-### [ ] R1-41 Automatic security checks
+### [x] R1-41 Automatic security checks (2026-12-08)
 - Model: sonnet
 - Needs: R1-24
 - Can: A known weakness in a package, or a secret about to be committed, is noticed without anyone looking (SEC-21).
