@@ -111,7 +111,7 @@ Staging must never be open to the public, and nothing private may be reachable t
 - Without the directory password, the staging site must answer "401 Unauthorized". If it answers anything else, the upload stops with a message about the directory protection.
 - If `MAIN_DOMAIN_PROBE_URL` is set, the settings file, the logs and the program files must not open through the main domain. If one does, the upload stops with "Tell Claude at once".
 
-While the directory password protects all of `ern-next`, the main-domain check meets the password first and cannot prove more than that. After R0-11, Claude tells you how to test the rest once by hand.
+While the directory password protects all of `ern-next`, the main-domain check meets the password first and cannot prove more than that. So it was tested once by hand, behind the password, on 7 December 2026: through `https://alsob.de/ern-next/`, the folder itself, `shared/.env`, `shared/storage/logs/`, `shared/storage/app/backups/`, `current/.env`, `current/composer.json`, `current/storage/logs/`, `current/vendor/autoload.php` and `releases/` all answer "Forbidden" (403), and `current/public/` answers "400 Bad Request" because the platform accepts only its own address. Repeat this test after any change to the folders or the `.htaccess` files, and for live at the cutover (R1-23), with the live folder.
 
 You can test the password by hand as well: open the staging address in a private browser window. It must ask for the user name and password of the directory protection.
 
