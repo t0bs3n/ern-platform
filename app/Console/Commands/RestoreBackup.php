@@ -3,17 +3,26 @@
 namespace App\Console\Commands;
 
 use App\Backup\SqlDumper;
+use App\Members\ErasureList;
+use App\Members\ErasureListException;
+use App\Members\PrivilegedRoles;
+use App\Members\ReapplyEndedMemberships;
+use App\Models\RestoreRoleDifference;
+use App\Models\SystemValue;
+use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
- * clean-up jobs again, so a restore does not bring back data the platform had already deleted.
+ * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
+ * the list of ended memberships again (R1-32). The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -51,6 +60,20 @@ class RestoreBackup extends Command
             }
         }
 
+        // Before anything changes: a wrong key or a damaged list stops the restore here.
+        $list = app(ErasureList::class);
+        try {
+            $list->assertUsable(forWriting: false);
+            $list->entries();
+        } catch (ErasureListException $e) {
+            $this->error($e->getMessage());
+            if (! str_contains($e->getMessage(), 'Nothing was changed')) {
+                $this->error('Nothing was changed.');
+            }
+
+            return self::FAILURE;
+        }
+
         if (! $this->confirmToProceed('This replaces the whole database of the LIVE site with '.$file.'.')) {
             $this->error('Not confirmed. Nothing was changed.');
 
@@ -71,6 +94,18 @@ class RestoreBackup extends Command
         }
         $safety = collect($disk->files())->filter(fn ($f) => preg_match(self::NAME, $f))->sort()->last();
 
+        // The site is down, so the list and the roles are final now.
+        try {
+            $entries = $list->entries();
+            $rolesBefore = PrivilegedRoles::snapshot();
+        } catch (\Throwable $e) {
+            Artisan::call('up');
+            $this->error($e instanceof ErasureListException ? $e->getMessage() : 'The list of ended memberships could not be read.');
+            $this->error('Nothing was changed.');
+
+            return self::FAILURE;
+        }
+
         try {
             Artisan::call('db:wipe', ['--force' => true]);
             $in = gzopen($disk->path($file), 'rb');
@@ -84,6 +119,10 @@ class RestoreBackup extends Command
             Artisan::call('ern:clear-expired-email-changes');
             Artisan::call('ern:delete-closed-reports');
             Artisan::call('auth:clear-resets');
+
+            $reapplied = app(ReapplyEndedMemberships::class)($entries);
+            $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
+            $this->recordRestore($file, $reapplied, $differences);
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');
@@ -93,8 +132,35 @@ class RestoreBackup extends Command
         }
 
         Artisan::call('up');
+        $this->info('Ended memberships applied again: '.$reapplied.'.');
+        $this->info('Members whose admin, final editor or member-management roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
         $this->info('Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * What the System page shows about the last restore. Ids and role words only.
+     *
+     * @param  array<int, array{before: string, after: string}>  $differences
+     */
+    private function recordRestore(string $file, int $reapplied, array $differences): void
+    {
+        $existing = User::query()->whereIn('id', array_keys($differences))->pluck('id')->all();
+
+        DB::transaction(function () use ($file, $reapplied, $differences, $existing) {
+            RestoreRoleDifference::query()->delete();
+            foreach ($differences as $id => $roles) {
+                // A member made after the backup no longer exists: counted in the output, nothing to check on the page.
+                if (in_array($id, $existing, true)) {
+                    (new RestoreRoleDifference)->forceFill([
+                        'member_id' => $id, 'roles_before' => $roles['before'], 'roles_after' => $roles['after'], 'created_at' => now(),
+                    ])->save();
+                }
+            }
+            SystemValue::put(SystemValue::LAST_RESTORE_AT, now()->utc()->toIso8601String());
+            SystemValue::put(SystemValue::LAST_RESTORE_FILE, $file);
+            SystemValue::put(SystemValue::LAST_RESTORE_REAPPLIED, (string) $reapplied);
+        });
     }
 }

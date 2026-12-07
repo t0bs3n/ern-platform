@@ -47,6 +47,23 @@ Other places:
 
 The members log gets two action words, without a migration: `membership_ended` (actor: the admin, member: the id) and `end_request_closed` ("Mark as handled"). Ids only. A repeat request to end the membership keeps the first date and sends no second e-mail, so the one-month clock cannot be reset by the member.
 
+## Release 1: ended memberships after a restore (R1-32)
+
+**The list.** A text file outside the database, so that a restore cannot remove it: `storage/app/erasures/ended-memberships.txt`, which on the server is `ern-next/shared/storage/app/erasures/`. The folder has mode 700 and the file 600. It is never served. Only `App\Members\ErasureList` writes it, and only by adding lines (no truncating mode, no delete).
+
+- Line 1: `ern-ended-memberships v1 <check>`, where the check is an HMAC-SHA256 of a fixed text with the key `ERN_ERASURE_KEY`. A wrong or missing key is noticed from this line, so a restore stops instead of skipping endings.
+- An ending: `<hash> <YYYY-MM-DD>`. The hash is an HMAC-SHA256 with the same key of `member|<id>|<creation time in UTC>`. The date is the UTC day of ending. The creation time is in the hash so that a database that starts fresh (ids begin at 1 again) cannot match a line of an older account.
+- A withdrawal: `<hash> <YYYY-MM-DD> withdrawn`. Written only when the database change failed after the line was written. Applied in order: an ending adds the hash, a withdrawal removes it.
+- No plain id, name, address or role. An outsider sees the number of lines and the dates.
+- The key is its own (`ERN_ERASURE_KEY`, 32 characters or more, the upload makes 64), never `APP_KEY`. A new application key changes nothing.
+- Kept for good. The lines name nobody without the key and the database, they are tiny, and an old backup (the host's own, the off-site copy of R1-34) may still hold the person.
+
+**Table `restore_role_differences`** (R1-32): `id`, `member_id` (foreign key to `users`, cascade), `roles_before`, `roles_after` (comma-separated role words, may be empty), `created_at`. Ids and role words only. Every restore deletes all rows and writes the members whose admin, final editor or member-management roles differ between the state before the restore and the restored database. `AnonymizeMember::REFERENCES` keeps the rows.
+
+**New action word** in `member_admin_log`, without a migration: `membership_ended_again` (actor empty, member: the id). Written by a restore for each member it ended again that was not yet ended in the restored database.
+
+**New keys in `system_values`**: `last_restore_at` (ISO time), `last_restore_file` (the backup file name), `last_restore_reapplied` (a number).
+
 ## Release 2: Database
 
 Planned on 30 November 2026 by `/plan-release 2`. Eight new tables, one search interface, no change to existing tables. All migrations run on SQLite and MySQL. Times in UTC.

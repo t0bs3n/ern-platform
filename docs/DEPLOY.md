@@ -227,12 +227,18 @@ What a restore does:
 - It replaces the whole database with the backup.
 - It updates the database to the current version.
 - It runs the automatic clean-ups again, such as deleting declined applications older than 30 days.
+- It applies every ended membership on the platform's list again, before the site comes back (see below). It prints how many.
+- It compares the admin, final editor and member-management roles before and after, and prints how many members differ. If that number is not 0, an admin opens **System** and checks each change in the card "Last restore". The output of the workflow is public, so it shows numbers only, never a name or a member number.
 
 A restore also brings back the two-factor settings of that night: an admin who set up a new phone or new codes since then uses the old ones or asks another admin to remove it.
 
 Everything entered after the backup was made is gone from the site. It is still in the safety copy.
 
-Anything deleted **by hand** since the backup, for example a member's account deleted on request, is back after a restore and must be deleted again.
+**A membership ended in the platform stays ended.** The platform keeps a list of ended memberships outside the database, in `ern-next/shared/storage/app/erasures`. A restore applies every ending on that list again before the site comes back. The list holds no names and no member numbers. Never delete or edit this folder. Anything else deleted **by hand** since the backup is back after a restore and must be deleted again.
+
+After a restore, ask members who changed their password after the backup date to change it again. Release 3 adds its own clean-up to the restore (R3-26). A copy restored from the off-site place (R1-34) goes to live only, never to staging (security decision SEC-04).
+
+**The erasure key.** The list is protected by its own key, `ERN_ERASURE_KEY` in `ern-next/shared/.env`. It is not the application key. The first upload makes it (when the line is empty and no list exists yet) and never prints it. After the first live upload, copy it once from `shared/.env` in the file manager to the offline place of the key holders (R1-33), next to the backup private key. Never put it into GitHub, a chat or an e-mail. If a restore stops with "The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.", put the key from the key holders' copy back into `shared/.env`, upload once more (so the site reads the setting), then restore. Never make a new key while the list exists: the upload refuses that. On staging the list holds only invented members; if staging's key is lost, ask Claude.
 
 Before it changes anything, a restore reads the whole backup once. A backup that was cut off, for example because the disk was full, is refused with "incomplete or damaged", and nothing changes. Every backup made since December 2026 ends with a fixed last line, and the nightly backup checks its own file before it keeps it.
 

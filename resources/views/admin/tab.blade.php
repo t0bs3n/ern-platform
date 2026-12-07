@@ -22,6 +22,37 @@
                 <p class="x-small x-muted" style="margin:.5rem 0 0">It goes to your own address and shows whether the platform can send e-mail.</p>
             </form>
         </div>
+        @if ($lastRestoreAt)
+            <div class="x-card" style="margin-top:1rem">
+                <h2 class="x-card-h">Last restore</h2>
+                <p class="x-small" style="margin:0">Restored {{ $lastRestoreFile }} on {{ $lastRestoreAt->setTimezone('UTC')->format('j F Y, H:i') }} UTC.</p>
+                <p class="x-small" style="margin:.25rem 0 0">Ended memberships applied again: {{ $lastRestoreReapplied }}.</p>
+                <h3 style="margin:1rem 0 .5rem;font-size:1rem;font-weight:600">Roles that differ from before the restore</h3>
+                @if ($roleDifferences->isEmpty())
+                    <p class="x-small x-muted" style="margin:0">No admin, final editor or member-management role differs from before the restore.</p>
+                @else
+                    <ul class="x-list">
+                        @foreach ($roleDifferences as $difference)
+                            @php
+                                $labels = fn (array $words) => collect($words)->map(fn ($w) => \App\Enums\Role::tryFrom($w)?->label())->filter()->implode(', ') ?: 'none';
+                                $ended = $difference->member === null || $difference->member->membership_ended_at !== null;
+                            @endphp
+                            <li class="x-item x-slim">
+                                <div class="x-item-main">
+                                    @if ($ended)
+                                        <span class="x-item-title" style="font-size:.9375rem">A member who has since left</span>
+                                    @else
+                                        <a class="x-item-title" style="font-size:.9375rem" href="{{ route('admin.members.show', $difference->member_id) }}">{{ $difference->member->first_name }} {{ $difference->member->last_name }}</a>
+                                    @endif
+                                    <span class="x-item-by">Before: {{ $labels($difference->before()) }}. Now: {{ $labels($difference->after()) }}.</span>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="x-small x-muted" style="margin:.75rem 0 0">Check each change. Give or remove the role again under Members if it is wrong. Ask members who changed their password after the backup was made to change it again.</p>
+                @endif
+            </div>
+        @endif
     @elseif ($tab === 'overview')
         <div>
             <h2 class="x-h2">Needs attention</h2>

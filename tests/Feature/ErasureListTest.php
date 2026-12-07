@@ -1,0 +1,180 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Members\ErasureList;
+use App\Members\ErasureListException;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
+
+/** R1-32: the list of ended memberships, outside the database. */
+class ErasureListTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private ErasureList $list;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->list = new ErasureList;
+    }
+
+    private function file(): string
+    {
+        return (string) File::get(config('ern.erasure_list'));
+    }
+
+    /** @return list<string> */
+    private function lines(): array
+    {
+        return explode("\n", rtrim($this->file(), "\n"));
+    }
+
+    public function test_the_first_line_is_the_check_value_and_each_ending_is_one_line(): void
+    {
+        $member = User::factory()->create();
+        $this->list->append($member, now());
+
+        $lines = $this->lines();
+        $this->assertCount(2, $lines);
+        $this->assertSame('ern-ended-memberships v1 '.hash_hmac('sha256', 'ern-ended-memberships-check', config('ern.erasure_key')), $lines[0]);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64} \d{4}-\d{2}-\d{2}$/', $lines[1]);
+        $this->assertSame([$this->list->hash($member) => now()->utc()->format('Y-m-d')], $this->list->entries());
+    }
+
+    public function test_the_list_holds_no_plain_id_name_or_address(): void
+    {
+        $member = User::factory()->create(['id' => 4711, 'first_name' => 'Lukas', 'last_name' => 'Brandt', 'email' => 'lukas.brandt@uni-example.test', 'slug' => 'lukas-brandt']);
+        $this->list->append($member, now());
+
+        $content = $this->file();
+        foreach (['4711', 'Lukas', 'Brandt', 'lukas', 'uni-example', 'brandt'] as $text) {
+            $this->assertStringNotContainsString($text, $content);
+        }
+        $this->assertNotSame(hash('sha256', '4711'), $this->list->hash($member));
+        $this->assertNotContains(hash('sha256', 'member|4711'), explode(' ', $this->lines()[1]));
+    }
+
+    public function test_the_hash_does_not_change_when_the_application_key_changes(): void
+    {
+        $member = User::factory()->create();
+        $before = $this->list->hash($member);
+
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+
+        $this->assertSame($before, $this->list->hash($member));
+    }
+
+    public function test_the_hash_changes_with_the_erasure_key(): void
+    {
+        $member = User::factory()->create();
+        $before = $this->list->hash($member);
+
+        config(['ern.erasure_key' => str_repeat('k', 40)]);
+
+        $this->assertNotSame($before, $this->list->hash($member));
+    }
+
+    public function test_the_same_id_with_another_creation_time_gives_another_hash(): void
+    {
+        $a = User::factory()->create(['id' => 5, 'created_at' => '2027-01-01 10:00:00']);
+        $hashA = $this->list->hash($a);
+        $a->forceFill(['created_at' => '2027-03-01 10:00:00']);
+
+        $this->assertNotSame($hashA, $this->list->hash($a));
+    }
+
+    public function test_a_withdrawn_line_cancels_an_ending_and_a_later_ending_counts_again(): void
+    {
+        $member = User::factory()->create();
+        $hash = $this->list->hash($member);
+
+        $this->list->append($member, now());
+        $this->assertArrayHasKey($hash, $this->list->entries());
+
+        $this->list->withdraw($member, now());
+        $this->assertSame([], $this->list->entries());
+
+        $this->list->append($member, now());
+        $this->assertArrayHasKey($hash, $this->list->entries());
+    }
+
+    public function test_a_damaged_line_is_reported_as_damaged(): void
+    {
+        $member = User::factory()->create();
+        $this->list->append($member, now());
+        $path = config('ern.erasure_list');
+
+        foreach (["not a record\n", substr($this->lines()[1], 0, 30)] as $bad) {
+            File::put($path, $this->lines()[0]."\n".$bad);
+            try {
+                $this->list->entries();
+                $this->fail('A damaged list must stop.');
+            } catch (ErasureListException $e) {
+                $this->assertSame('The list of ended memberships is damaged. Nothing was changed. Tell Claude.', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_a_wrong_key_is_refused_for_reading_and_writing_and_the_file_is_unchanged(): void
+    {
+        $member = User::factory()->create();
+        $this->list->append($member, now());
+        $before = $this->file();
+        config(['ern.erasure_key' => str_repeat('x', 40)]);
+
+        foreach ([fn () => $this->list->entries(), fn () => $this->list->assertUsable(true), fn () => $this->list->append($member, now())] as $action) {
+            try {
+                $action();
+                $this->fail('A wrong key must stop.');
+            } catch (ErasureListException $e) {
+                $this->assertSame("The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.", $e->getMessage());
+            }
+        }
+        $this->assertSame($before, $this->file());
+    }
+
+    public function test_a_missing_key_with_an_empty_list_refuses_writing_but_allows_reading(): void
+    {
+        config(['ern.erasure_key' => '']);
+
+        $this->assertSame([], $this->list->entries());
+        $this->list->assertUsable(false);
+        $this->expectException(ErasureListException::class);
+        $this->expectExceptionMessage('The erasure key is missing. Upload the site again, then try once more.');
+        $this->list->assertUsable(true);
+    }
+
+    public function test_a_missing_key_with_a_list_is_refused_for_reading(): void
+    {
+        $this->list->append(User::factory()->create(), now());
+        config(['ern.erasure_key' => '']);
+
+        $this->expectException(ErasureListException::class);
+        $this->expectExceptionMessage('The erasure key does not match the list.');
+        $this->list->entries();
+    }
+
+    public function test_appending_never_shortens_the_file(): void
+    {
+        $this->list->append(User::factory()->create(), now());
+        $first = $this->file();
+        $this->list->append(User::factory()->create(), now());
+
+        $this->assertStringStartsWith($first, $this->file());
+        $this->assertGreaterThan(strlen($first), strlen($this->file()));
+        $this->assertCount(2, $this->list->entries());
+    }
+
+    public function test_the_file_and_folder_are_readable_by_the_owner_only(): void
+    {
+        $this->list->append(User::factory()->create(), now());
+        clearstatcache();
+
+        $this->assertSame('0600', substr(sprintf('%o', fileperms(config('ern.erasure_list'))), -4));
+        $this->assertSame('0700', substr(sprintf('%o', fileperms(dirname(config('ern.erasure_list')))), -4));
+    }
+}

@@ -24,6 +24,9 @@ class MemberAdminLog extends Model
 
     public const END_REQUEST_CLOSED = 'end_request_closed';
 
+    // After a restore (R1-32): the restored account was ended again from the list of ended memberships.
+    public const MEMBERSHIP_ENDED_AGAIN = 'membership_ended_again';
+
     public const UPDATED_AT = null;
 
     protected $table = 'member_admin_log';

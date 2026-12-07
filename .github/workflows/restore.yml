@@ -1,6 +1,7 @@
 name: Restore a backup
 
 # Started by hand only (docs/DEPLOY.md, "Backups"). Replaces the database with a nightly backup.
+# The output is public: the restore prints numbers, never a member's id or name.
 # The state before is saved first. For the live site: the word live and Tobi's approval.
 
 on:
