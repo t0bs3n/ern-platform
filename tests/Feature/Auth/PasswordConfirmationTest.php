@@ -144,7 +144,7 @@ class PasswordConfirmationTest extends TestCase
 
         $this->post('/members/confirm-password', ['password' => self::RIGHT])->assertRedirect($this->formPage());
         $this->get($this->formPage())->assertOk()
-            ->assertSee('Password confirmed. Nothing has been changed yet: please do it again.');
+            ->assertSee('Password confirmed. Nothing has happened yet: please press the button again.');
         $this->assertSame(['member'], $this->memberRoles());
 
         $this->putRoles()->assertSessionHas('status');
@@ -313,5 +313,13 @@ class PasswordConfirmationTest extends TestCase
     public function test_the_timeout_is_15_minutes(): void
     {
         $this->assertSame(900, config('auth.password_timeout'));
+    }
+
+    public function test_a_stored_address_on_another_site_is_not_followed_after_confirming(): void
+    {
+        $this->actingAs($this->admin)
+            ->withSession(['url.intended' => 'https://evil.example.test/steal'])
+            ->post('/members/confirm-password', ['password' => 'password'])
+            ->assertRedirect(route('members'));
     }
 }

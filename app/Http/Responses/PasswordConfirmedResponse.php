@@ -15,7 +15,13 @@ class PasswordConfirmedResponse implements PasswordConfirmedResponseContract
         }
 
         // The framework does not replay the form that was refused: the member presses the button again.
-        return redirect()->intended(route('members'))
-            ->with('status', 'Password confirmed. Nothing has been changed yet: please do it again.');
+        // Only an address on this site is followed (the framework would follow any stored address).
+        $intended = (string) $request->session()->pull('url.intended', '');
+        $target = $intended !== '' && parse_url($intended, PHP_URL_HOST) === $request->getHost()
+            ? $intended
+            : route('members');
+
+        return redirect()->to($target)
+            ->with('status', 'Password confirmed. Nothing has happened yet: please press the button again.');
     }
 }

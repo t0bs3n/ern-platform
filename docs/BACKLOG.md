@@ -333,7 +333,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Do: One rule in `App\Http\Middleware\SecurityHeaders`: every response to a signed-in visitor, and every response under `/members`, `/admin` and `/saved`, sends `Cache-Control: no-store, private`, unless the controller set its own caching on purpose (the public feeds). Release 3's private-link pages follow the same rule.
 - Test: For a member and for an admin, the member overview, the profile, the directory, a researcher page, `/saved`, every admin tab and a signed-in 404 send `no-store`. The sign-in page sends it too. `/feed/database.xml` keeps `public, max-age=900`, also for a signed-in visitor. A public page for a guest is unchanged.
 
-### [ ] R1-28 Fresh password check for sensitive actions
+### [x] R1-28 Fresh password check for sensitive actions (2026-12-07)
 - Model: opus
 - Needs: R1-15
 - Can: Someone who finds an admin's computer signed in cannot change roles or export the member list without typing the password again (SEC-08).
