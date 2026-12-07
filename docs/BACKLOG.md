@@ -304,7 +304,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Do: A small shared guard for console commands (for example the trait `App\Console\Concerns\RunsOnLiveOnly`) that stops a command with "This command runs on the live site only. Real member data never goes to staging." and exit code 1 unless the environment is `production`. A dry run is refused the same way. R1-19 uses it for the import and the invitation command, and its workflow offers only the environment `live`. Every later command that reads real member data from a file uses it too. Tests switch the environment to `production` for the commands they run.
 - Test: A test command with the guard refuses in `local`, `testing` and `staging`, with and without `--dry-run`, and writes nothing; it runs in `production`.
 
-### [ ] R1-26 The launch check guards the live settings
+### [x] R1-26 The launch check guards the live settings (2026-12-07)
 - Model: opus
 - Needs: R1-05
 - Can: The live upload stops with a plain sentence when the live settings are wrong, not only when the privacy policy is missing (SEC-07).
