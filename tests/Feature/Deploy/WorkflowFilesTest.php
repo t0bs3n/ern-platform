@@ -9,10 +9,38 @@ use Tests\TestCase;
 /**
  * R0-10: the GitHub workflow files are valid, are started by hand only, and never put a
  * secret or a typed-in value straight into a command (where it could reach the log).
+ * R1-24: every outside action is pinned to a commit, and the jobs that hold the server key
+ * run only GitHub's own actions on a named runner image.
  */
 class WorkflowFilesTest extends TestCase
 {
     private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'restore'];
+
+    private const PINNED = '/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(\/[A-Za-z0-9._\/-]+)?@[0-9a-f]{40}$/';
+
+    private const LOCAL = '/^\.\/\.github\/workflows\/[a-z0-9-]+\.yml$/';
+
+    /** @return list<array{0: string, 1: string, 2: array<string, mixed>, 3: array<string, mixed>}> file, job id, job, step */
+    private function steps(): array
+    {
+        $all = [];
+        foreach ($this->names() as $name) {
+            foreach ($this->workflow($name)['jobs'] as $id => $job) {
+                foreach ($job['steps'] ?? [] as $step) {
+                    $all[] = [$name, $id, $job, $step];
+                }
+            }
+        }
+
+        return $all;
+    }
+
+    /** @param array<string, mixed> $job */
+    private function holdsTheServerKey(array $job): bool
+    {
+        // An environment, or a secret anywhere in the job (job env, step env, step with).
+        return isset($job['environment']) || str_contains(json_encode($job), 'secrets.');
+    }
 
     /** @return array<string, mixed> */
     private function workflow(string $name): array
@@ -54,7 +82,8 @@ class WorkflowFilesTest extends TestCase
             $this->assertSame('./.github/workflows/check.yml', $jobs['check']['uses'], $name);
             $this->assertSame('check', $jobs['deploy']['needs'], $name);
             // The upload sends exactly the commit the check tested, not whatever main is a minute later.
-            $this->assertArrayNotHasKey('with', collect($jobs['deploy']['steps'])->firstWhere('uses', 'actions/checkout@v4'), $name);
+            $checkout = collect($jobs['deploy']['steps'])->first(fn ($step) => str_starts_with($step['uses'] ?? '', 'actions/checkout@'));
+            $this->assertSame(['persist-credentials' => false], $checkout['with'], $name);
             $this->assertStringContainsString('refs/heads/main', $jobs['guard']['steps'][0]['run'], $name);
         }
         $this->assertArrayHasKey('workflow_call', $this->workflow('check')['on']);
@@ -137,6 +166,117 @@ class WorkflowFilesTest extends TestCase
     {
         foreach (self::MANUAL as $name) {
             $this->assertFalse($this->workflow($name)['concurrency']['cancel-in-progress'], $name);
+        }
+    }
+
+    public function test_the_pin_pattern_refuses_tags_short_hashes_and_docker(): void
+    {
+        $this->assertMatchesRegularExpression(self::PINNED, 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262');
+        foreach (['actions/checkout@v4', 'actions/checkout@11d5960a326750d5838078e36cf38b85af67726', 'docker://alpine:3', './local-action'] as $bad) {
+            $this->assertDoesNotMatchRegularExpression(self::PINNED, $bad);
+        }
+    }
+
+    public function test_every_step_action_is_pinned_to_a_full_commit_hash(): void
+    {
+        $count = 0;
+        foreach ($this->steps() as [$name, $id, , $step]) {
+            if (isset($step['uses'])) {
+                $this->assertMatchesRegularExpression(self::PINNED, $step['uses'], "$name / $id");
+                $count++;
+            }
+        }
+        $this->assertGreaterThan(5, $count);
+    }
+
+    public function test_every_pinned_action_names_its_version_in_a_comment(): void
+    {
+        foreach ($this->names() as $name) {
+            foreach (file(base_path('.github/workflows/'.$name.'.yml')) as $line) {
+                if (preg_match('/uses:\s*\S+@[0-9a-f]{40}/', $line)) {
+                    $this->assertMatchesRegularExpression('/@[0-9a-f]{40}\s+#\s*v?\d+\.\d+\.\d+\s*$/', $line, $name);
+                }
+            }
+        }
+    }
+
+    public function test_only_the_local_check_workflow_is_called_as_a_job(): void
+    {
+        foreach ($this->names() as $name) {
+            foreach ($this->workflow($name)['jobs'] as $id => $job) {
+                if (isset($job['uses'])) {
+                    $this->assertMatchesRegularExpression(self::LOCAL, $job['uses'], "$name / $id");
+                    $this->assertSame('./.github/workflows/check.yml', $job['uses'], "$name / $id");
+                }
+            }
+        }
+    }
+
+    public function test_no_checkout_keeps_the_token(): void
+    {
+        $count = 0;
+        foreach ($this->steps() as [$name, $id, , $step]) {
+            if (str_starts_with($step['uses'] ?? '', 'actions/checkout@')) {
+                $this->assertFalse($step['with']['persist-credentials'] ?? null, "$name / $id");
+                $count++;
+            }
+        }
+        $this->assertSame(7, $count);
+    }
+
+    public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
+    {
+        $found = [];
+        foreach ($this->names() as $name) {
+            foreach ($this->workflow($name)['jobs'] as $id => $job) {
+                if (! $this->holdsTheServerKey($job)) {
+                    continue;
+                }
+                $found[] = "$name/$id";
+                foreach ($job['steps'] ?? [] as $step) {
+                    if (isset($step['uses'])) {
+                        $this->assertStringStartsWith('actions/', $step['uses'], "$name / $id");
+                    }
+                    $this->assertStringNotContainsString('setup-php', (string) ($step['uses'] ?? ''), "$name / $id");
+                }
+            }
+        }
+        sort($found);
+        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'restore/restore', 'rollback/rollback'], $found);
+    }
+
+    public function test_every_job_names_its_runner_image(): void
+    {
+        foreach ($this->names() as $name) {
+            $this->assertStringNotContainsString('ubuntu-latest', File::get(base_path('.github/workflows/'.$name.'.yml')), $name);
+            foreach ($this->workflow($name)['jobs'] as $id => $job) {
+                if (! isset($job['uses'])) {
+                    $this->assertSame('ubuntu-24.04', $job['runs-on'] ?? null, "$name / $id");
+                }
+            }
+        }
+    }
+
+    public function test_the_called_check_receives_no_secrets(): void
+    {
+        foreach (['deploy-staging', 'deploy-live'] as $name) {
+            $check = $this->workflow($name)['jobs']['check'];
+            $this->assertEqualsCanonicalizing(['needs', 'uses'], array_keys($check), $name);
+        }
+        $this->assertStringNotContainsString('secrets.', File::get(base_path('.github/workflows/check.yml')));
+    }
+
+    public function test_uploads_check_the_runner_php_before_the_key_is_used(): void
+    {
+        foreach (['deploy-staging', 'deploy-live'] as $name) {
+            $steps = array_values($this->workflow($name)['jobs']['deploy']['steps']);
+            $guard = collect($steps)->search(fn ($step) => str_contains($step['run'] ?? '', 'composer check-platform-reqs --lock --no-dev'));
+            $upload = collect($steps)->search(fn ($step) => ($step['name'] ?? '') === 'Upload and switch');
+            $this->assertIsInt($guard, $name);
+            $this->assertIsInt($upload, $name);
+            $this->assertLessThan($upload, $guard, $name);
+            $this->assertStringContainsString('STOPPED:', $steps[$guard]['run'], $name);
+            $this->assertArrayNotHasKey('env', $steps[$guard], $name);
         }
     }
 }

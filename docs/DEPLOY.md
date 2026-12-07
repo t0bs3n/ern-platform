@@ -4,7 +4,7 @@ This page explains how the platform gets from GitHub onto the server, how to go 
 
 ## What an upload does
 
-You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, it packs the platform and sends it over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
+You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, GitHub checks that its own PHP fits the platform (if not, the upload stops before anything is sent), then it packs the platform and sends it over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
 
 - connects the new folder to the shared settings and files
 - updates the database
@@ -27,11 +27,11 @@ On github.com, open the repository, then **Settings**.
 
 In the left column, choose **Environments**. Create one named `staging` and one named `live` (exactly these names, in small letters).
 
-For `live`, tick **Required reviewers** and add yourself. GitHub then asks for your approval before every live upload.
+For `live` and for `staging`, tick **Required reviewers** and add yourself. GitHub then asks for your approval before every upload, going back, restore or "Create the first admin".
 
 For **both** environments, under **Deployment branches and tags**, choose **Selected branches and tags**, press **Add deployment branch or tag rule**, type `main` and save. Then only the main branch can use the keys of the server. Claude's work branches never can.
 
-If staging and live use the same SSH user at the hosting, a key for staging also opens live. Tell Claude whether they are the same, so the setup can be checked.
+At all-inkl, staging and live share one SSH user, so a key for staging also opens live. This is an accepted risk (`docs/DECISIONS.md`, security decisions); live gets its own key at the cutover (R1-35).
 
 ### 2. Secrets in each environment
 
@@ -65,6 +65,21 @@ Under **Add environment variable**:
 | `SITE_URL` | `https://next.esportsresearch.net` for staging, later the live address for live. Staging must answer "401" without the directory password, live must answer normally. |
 | `SSH_PORT` | Only if the SSH port is not 22 |
 | `MAIN_DOMAIN_PROBE_URL` | Only if Claude asks for it after R0-09 step 1: the address under which the `ern-next` folder would be reached through the main domain, for example `https://esportsresearch.net/ern-next`. The upload then checks that nothing private can be opened there. |
+
+### 4. GitHub settings (tick again at the cutover)
+
+These settings make sure that nothing reaches `main` or the server without a pull request, a green test run and your approval. They have been in place since December 2026. Before the cutover (R1-23), open each one and tick it again.
+
+- [ ] **Settings, Rules, Rulesets:** one active ruleset for the branch `main`. It requires a pull request before merging. It requires the checks "composer check" and "tests on MySQL" to pass. It blocks force pushes and deletion. The bypass list is empty, so nobody can skip it, not even you.
+- [ ] **Settings, Environments, `staging` and `live`:** under "Deployment branches and tags", only `main` is allowed.
+- [ ] **Settings, Environments, `staging` and `live`:** "Required reviewers" is ticked, with you as reviewer, on both.
+- [ ] **Settings, Actions, General, Workflow permissions:** "Read repository contents and packages permissions" is chosen.
+- [ ] **The same page:** "Allow GitHub Actions to create and approve pull requests" is not ticked.
+- [ ] **The same page, approval for workflows from forks:** pull requests from outside contributors need your approval before their tests run. Choose the strictest option offered, "Require approval for all external contributors".
+
+If one of these is different, do not upload. Tell Claude what you saw.
+
+The workflow files themselves are guarded by tests: every outside action is pinned to an exact version (a commit hash), and the jobs that hold the server key use only GitHub's own actions and the PHP of a named runner image (R1-24).
 
 ## Uploading to staging
 

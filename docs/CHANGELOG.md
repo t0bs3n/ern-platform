@@ -57,3 +57,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-07 R0-11: The hosting carries the platform: the first upload to staging, the first admin, password e-mails, the test e-mail and the scheduled job every minute all work (confirmed by Tobi).
 - 2026-12-07 Protection test by hand: behind the directory password, nothing under `ern-next` opens through the main domain alsob.de (confirmed by Tobi).
 - 2026-12-07 Tobi's answers recorded (release 2 and 3 questions, the release 3 plan changes, the security decisions); the security hardening plan is in the backlog as R1-24 to R1-51 and in the release 3 tasks.
+- 2026-12-07 R1-24: Every outside GitHub action is pinned to an exact version, and the jobs that hold the server key run only GitHub's own actions on a named runner image.

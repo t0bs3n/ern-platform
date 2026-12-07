@@ -286,7 +286,7 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 
 From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-12-06.md`, section 7), approved in full by Tobi on 7 December 2026 (`docs/DECISIONS.md`, "Security decisions"). SEC numbers refer to that review. R1-24 to R1-35 block the cutover (R1-23). R1-36 to R1-42 come before the launch but do not block it. R1-43 adds the new parts to the release check. The GitHub ruleset and settings (SEC-01) are done by Tobi; the public repository (SEC-11) is decided.
 
-### [ ] R1-24 Pin the GitHub Actions
+### [x] R1-24 Pin the GitHub Actions (2026-12-07)
 - Model: opus
 - Needs: R0-10
 - Can: A third-party action that its owner, or someone who took over its account, changes later cannot reach the server key (SEC-02).

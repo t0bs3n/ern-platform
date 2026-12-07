@@ -22,7 +22,7 @@ concurrency:
 jobs:
   guard:
     name: confirmation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: The word live and the branch main
         env:
@@ -39,20 +39,22 @@ jobs:
   deploy:
     name: upload to live
     needs: check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: live
     timeout-minutes: 20
     steps:
       # The exact commit the check above tested (the guard made sure it is on main).
       - name: Check out the tested commit
-        uses: actions/checkout@v4
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          php-version: '8.3'
-          extensions: mbstring, intl, zip
-          coverage: none
+          persist-credentials: false
+
+      # The runner's own PHP builds the package; no outside action runs where the key is (R1-24).
+      - name: Check the PHP of the runner
+        run: |
+          command -v php > /dev/null && command -v composer > /dev/null || { echo "STOPPED: The GitHub runner has no PHP or no Composer. Nothing was uploaded. Tell Claude."; exit 1; }
+          php -v | head -n 1
+          composer check-platform-reqs --lock --no-dev --no-interaction || { echo "STOPPED: The PHP of the GitHub runner is older than 8.3 or lacks an extension the platform needs (listed above). Nothing was uploaded. Tell Claude."; exit 1; }
 
       - name: Upload and switch
         env:

@@ -40,7 +40,7 @@ When you are done, type `/done R0-09`. The secrets for GitHub follow in R0-10, o
 
 ## After R0-09: set up GitHub and make the first upload (part of R0-11, no `/done` needed here)
 
-1. On GitHub, set up the two environments `staging` and `live`, with yourself as the required reviewer for `live`, and both limited to the branch main, exactly as `docs/DEPLOY.md` ("Once: set up GitHub") describes. Store the five secrets and the variables in `staging` only. Leave `live` empty until the cutover (R1-23). This is the only place they are typed in. Never into a chat.
+1. On GitHub, set up the two environments `staging` and `live`, with yourself as the required reviewer for `live` and for `staging` (added by R1-24: if `staging` has no reviewer yet, add yourself there now), and both limited to the branch main, exactly as `docs/DEPLOY.md` ("Once: set up GitHub") describes. Store the five secrets and the variables in `staging` only. Leave `live` empty until the cutover (R1-23). This is the only place they are typed in. Never into a chat.
 2. On GitHub, open "Actions", choose "Deploy to staging", press "Run workflow". Green means it worked. If it is red, copy the lines that start with `STOPPED:` to Claude. The log contains no passwords.
 
 ## R0-11 Hosting test
