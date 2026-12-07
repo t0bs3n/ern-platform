@@ -39,7 +39,11 @@ class DeployScriptTest extends TestCase
                 for arg in "$@"; do case "$arg" in UserKnownHostsFile=*) echo "host $key" > "${arg#UserKnownHostsFile=}";; esac; done
                 exit 255;;
             esac
-            if [ -n "${STUB_SSH_OK:-}" ]; then echo "ssh-ok: $*" >> "$STUB_LOG"; cat > /dev/null; exit 0; fi
+            if [ -n "${STUB_SSH_OK:-}" ]; then
+              echo "ssh-ok: $*" >> "$STUB_LOG"
+              case "$*" in *"mkdir -p"*) [ -n "${STUB_SSH_EXISTS:-}" ] && exit 17; cat > "$STUB_STDIN";; *) cat > /dev/null;; esac
+              exit 0
+            fi
             echo 'REAL SSH WAS CALLED'; exit 99
             BASH);
         // Answers like a main domain: STUB_CURL_NOFOLLOW without -L, STUB_CURL_FOLLOW with -L.
@@ -60,18 +64,18 @@ class DeployScriptTest extends TestCase
     }
 
     /** @return array{0: int, 1: string} */
-    private function deploy(string $args, array $env = [], string $stdin = ''): array
+    private function deploy(string $args, array $env = [], string $stdin = '', ?string $cwd = null): array
     {
         $vars = $env + [
             'PATH' => $this->bin.':'.getenv('PATH'),
             'SSH_HOST' => 'secret-host.example', 'SSH_USER' => 'secret-user',
             'SSH_PRIVATE_KEY' => 'SECRET-KEY-DO-NOT-PRINT', 'SSH_HOST_FINGERPRINT' => self::FINGERPRINT,
             'DEPLOY_PATH' => '/www/secret path/ern-next', 'STUB_FP' => self::FINGERPRINT,
-            'GITHUB_SHA' => 'abcdef1234567890', 'RUNNER_TEMP' => sys_get_temp_dir(), 'STUB_LOG' => $this->bin.'/log',
+            'GITHUB_SHA' => 'abcdef1234567890', 'RUNNER_TEMP' => sys_get_temp_dir(), 'STUB_LOG' => $this->bin.'/log', 'STUB_STDIN' => $this->bin.'/stdin',
         ];
         $vars = array_filter($vars, fn ($v) => $v !== null);
         $process = proc_open(['bash', base_path('scripts/deploy.sh'), ...explode(' ', $args)],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, base_path(), $vars);
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $cwd ?? base_path(), $vars);
         fwrite($pipes[0], $stdin);
         fclose($pipes[0]);
         $out = stream_get_contents($pipes[1]);
@@ -202,6 +206,58 @@ class DeployScriptTest extends TestCase
         $this->assertStringContainsString('mkdir -p', $log);
         $this->assertStringContainsString('releases/20261207-120000-abcdef1', $log);
         $this->assertStringContainsString('server.sh activate 20261207-120000-abcdef1', $log);
+        // The server receives exactly the tarball of the build.
+        $this->assertSame(File::get($dir.'/release.tar.gz'), File::get($this->bin.'/stdin'));
+        $this->assertStringNotContainsString('composer', $out);
+        $this->assertStringNotContainsString('composer', $log);
+    }
+
+    public function test_an_upload_never_unpacks_over_an_existing_release_folder(): void
+    {
+        $dir = $this->packageDir();
+        [$code, $out] = $this->deploy('upload staging '.$dir, ['STUB_SSH_OK' => '1', 'STUB_SSH_EXISTS' => '1', 'MAIN_DOMAIN_PROBE_URL' => null]);
+
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('STOPPED: This package was sent already. Start a new upload.', $out);
+        $log = File::get($this->bin.'/log');
+        $this->assertStringContainsString('releases && { mkdir', $log);
+        $this->assertStringNotContainsString('server.sh activate', $log, 'Nothing is switched.');
+    }
+
+    public function test_a_bad_package_stops_before_the_key_is_written_or_the_server_is_asked(): void
+    {
+        [$code, $out] = $this->deploy('upload staging '.$this->packageDir('20261207-120000-1234567'));
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('does not belong to this commit', $out);
+        $this->assertFileDoesNotExist($this->bin.'/log');
+        $this->assertStringNotContainsString('trusted server keys', $out);
+    }
+
+    public function test_a_real_build_makes_the_package_with_composer_and_no_server_key(): void
+    {
+        File::put($this->bin.'/composer', "#!/usr/bin/env bash\necho \"composer: \$*\" >> \"\$STUB_LOG\"\n");
+        chmod($this->bin.'/composer', 0755);
+        // A small stand-in work tree, so the real tree (vendor) is not packed in a test.
+        $tree = $this->bin.'/tree';
+        File::makeDirectory($tree);
+        foreach (['app', 'bootstrap', 'config', 'database', 'lang', 'public', 'resources', 'routes', 'scripts', 'storage', 'vendor'] as $folder) {
+            File::makeDirectory($tree.'/'.$folder);
+            File::put($tree.'/'.$folder.'/x.txt', 'x');
+        }
+        foreach (['artisan', 'composer.json', 'composer.lock', '.htaccess'] as $file) {
+            File::put($tree.'/'.$file, 'x');
+        }
+        $out = $this->emptyOutDir();
+
+        [$code, $text] = $this->deploy('build '.$out, ['SSH_PRIVATE_KEY' => null], '', $tree);
+
+        $this->assertSame(0, $code, $text);
+        $this->assertMatchesRegularExpression('/^Package \d{8}-\d{6}-abcdef1 built\.$/m', $text);
+        $this->assertMatchesRegularExpression('/^\d{8}-\d{6}-abcdef1$/', trim(File::get($out.'/release')));
+        $this->assertSame(trim(File::get($out.'/release')), trim(File::get($tree.'/VERSION')));
+        $this->assertGreaterThan(0, filesize($out.'/release.tar.gz'));
+        $this->assertStringContainsString('composer: install --no-dev', File::get($this->bin.'/log'));
     }
 
     public function test_a_dry_run_never_prints_a_secret(): void

@@ -42,7 +42,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # The runner's own PHP builds the package; no outside action runs where the key is (R1-24).
+      # The runner's own PHP builds the package (R1-24).
       - name: Check the PHP of the runner
         run: |
           command -v php > /dev/null && command -v composer > /dev/null || { echo "STOPPED: The GitHub runner has no PHP or no Composer. Nothing was uploaded. Tell Claude."; exit 1; }

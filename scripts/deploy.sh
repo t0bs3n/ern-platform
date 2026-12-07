@@ -66,6 +66,21 @@ done
 PORT="${SSH_PORT:-22}"
 PHP_BIN="${PHP_BIN:-php}"
 
+# The package of an upload is checked before the key file is written and before the server is
+# contacted. The name goes into a command on the server, so only the exact form is accepted.
+RELEASE=""
+PACKAGE_DIR=""
+check_package() {
+    PACKAGE_DIR="${1:-}"
+    [ -n "$PACKAGE_DIR" ] || stop "Name the folder with the built package."
+    local sha="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+    [ -f "$PACKAGE_DIR/release" ] && RELEASE="$(head -n 1 "$PACKAGE_DIR/release")"
+    [[ "$RELEASE" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ && "$RELEASE" == *"-${sha:0:7}" ]] \
+        || stop "The package does not belong to this commit. Nothing was uploaded. Tell Claude."
+    [ -s "$PACKAGE_DIR/release.tar.gz" ] || stop "The package from the build step is missing. Nothing was uploaded. Tell Claude."
+}
+if [ "$ACTION" = upload ]; then check_package "${3:-}"; fi
+
 WORK="$(mktemp -d "${RUNNER_TEMP:-/tmp}/ern-deploy.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 (umask 077; printf '%s\n' "$SSH_PRIVATE_KEY" > "$WORK/key")
@@ -117,25 +132,22 @@ remote() {
 }
 
 # Sends the package that "build" made. Neither Composer nor the work tree is touched here.
+# The package was checked at the top of the script (check_package), before the key was written.
 upload() {
-    local dir="${3:-}"
-    [ -n "$dir" ] || stop "Name the folder with the built package."
-    local sha="${GITHUB_SHA:-$(git rev-parse HEAD)}"
-    local release=""
-    [ -f "$dir/release" ] && release="$(head -n 1 "$dir/release")"
-    # The name goes into a command on the server, so only the exact form is accepted.
-    [[ "$release" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{7}$ && "$release" == *"-${sha:0:7}" ]] \
-        || stop "The package does not belong to this commit. Nothing was uploaded. Tell Claude."
-    [ -s "$dir/release.tar.gz" ] || stop "The package from the build step is missing. Nothing was uploaded. Tell Claude."
-
     if [ "$DRY" = 1 ]; then
-        printf '+ send release.tar.gz | ssh <server> mkdir and unpack releases/%s\n' "$release"
+        printf '+ send release.tar.gz | ssh <server> mkdir and unpack releases/%s\n' "$RELEASE"
     else
+        # mkdir without -p on the release folder: a package that was sent before is never unpacked
+        # over a folder that may be the live one. Exit code 17 says "exists".
+        local rc=0
         ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" \
-            "mkdir -p $Q_PATH/releases/$release && tar xzf - -C $Q_PATH/releases/$release" < "$dir/release.tar.gz"
+            "mkdir -p $Q_PATH/releases && { mkdir $Q_PATH/releases/$RELEASE || exit 17; } && tar xzf - -C $Q_PATH/releases/$RELEASE" \
+            < "$PACKAGE_DIR/release.tar.gz" || rc=$?
+        [ "$rc" != 17 ] || stop "This package was sent already. Start a new upload."
+        [ "$rc" = 0 ] || stop "The package could not be sent (ssh answered $rc). Nothing was switched."
     fi
 
-    remote "cd $Q_PATH && ERN_TARGET=$TARGET PHP_BIN=$Q_PHP bash releases/$release/scripts/server.sh activate $release"
+    remote "cd $Q_PATH && ERN_TARGET=$TARGET PHP_BIN=$Q_PHP bash releases/$RELEASE/scripts/server.sh activate $RELEASE"
     smoke_checks
 }
 

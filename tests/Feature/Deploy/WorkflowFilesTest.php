@@ -39,7 +39,7 @@ class WorkflowFilesTest extends TestCase
     private function holdsTheServerKey(array $job): bool
     {
         // An environment, or a secret anywhere in the job (job env, step env, step with).
-        return isset($job['environment']) || str_contains(json_encode($job), 'secrets.');
+        return isset($job['environment']) || isset($job['secrets']) || str_contains(json_encode($job), 'secrets.');
     }
 
     /** @return array<string, mixed> */
@@ -382,31 +382,34 @@ class WorkflowFilesTest extends TestCase
             File::put($dir.'/scripts/deploy.sh', "#!/usr/bin/env bash\ncat > \"$dir/stdin\"\ntouch \"$dir/called\"\n");
             File::put($dir.'/step.sh', $run);
 
-            $run = function (string $address) use ($dir): array {
-                File::put($dir.'/event.json', json_encode(['inputs' => ['email' => $address, 'target' => 'staging']]));
-                @unlink($dir.'/called');
-                $env = ['PATH' => getenv('PATH'), 'GITHUB_EVENT_PATH' => $dir.'/event.json', 'TARGET' => 'staging'];
-                $p = proc_open(['bash', '--noprofile', '--norc', '-eo', 'pipefail', $dir.'/step.sh'],
-                    [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $dir, $env);
-                $out = stream_get_contents($pipes[1]);
-                fclose($pipes[1]);
+            try {
+                $run = function (string $address) use ($dir): array {
+                    File::put($dir.'/event.json', json_encode(['inputs' => ['email' => $address, 'target' => 'staging']]));
+                    @unlink($dir.'/called');
+                    $env = ['PATH' => getenv('PATH'), 'GITHUB_EVENT_PATH' => $dir.'/event.json', 'TARGET' => 'staging'];
+                    $p = proc_open(['bash', '--noprofile', '--norc', '-eo', 'pipefail', $dir.'/step.sh'],
+                        [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $dir, $env);
+                    $out = stream_get_contents($pipes[1]);
+                    fclose($pipes[1]);
 
-                return [proc_close($p), $out];
-            };
+                    return [proc_close($p), $out];
+                };
 
-            foreach (["first@example.test\n::warning::x", "first@example.test\r", "a\rb@example.test"] as $bad) {
-                [$code, $out] = $run($bad);
-                $this->assertSame(1, $code, $name);
-                $this->assertSame("Type the address on one line.\n", $out, $name);
-                $this->assertFileDoesNotExist($dir.'/called', $name);
+                foreach (["first@example.test\n::warning::x", "first@example.test\r", "a\rb@example.test"] as $bad) {
+                    [$code, $out] = $run($bad);
+                    $this->assertSame(1, $code, $name);
+                    $this->assertSame("Type the address on one line.\n", $out, $name);
+                    $this->assertFileDoesNotExist($dir.'/called', $name);
+                }
+
+                [$code, $out] = $run('  First@Example.test ');
+                $this->assertSame(0, $code, $name.' '.$out);
+                $this->assertSame("first@example.test\n", File::get($dir.'/stdin'), $name);
+                $this->assertStringContainsString('::add-mask::  First@Example.test ', $out, $name);
+
+            } finally {
+                File::deleteDirectory($dir);
             }
-
-            [$code, $out] = $run('  First@Example.test ');
-            $this->assertSame(0, $code, $name.' '.$out);
-            $this->assertSame("first@example.test\n", File::get($dir.'/stdin'), $name);
-            $this->assertStringContainsString('::add-mask::  First@Example.test ', $out, $name);
-
-            File::deleteDirectory($dir);
         }
     }
 }
