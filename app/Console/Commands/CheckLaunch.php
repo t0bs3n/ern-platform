@@ -10,6 +10,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
+use Monolog\Handler\NullHandler;
 use Throwable;
 
 /**
@@ -84,7 +85,8 @@ class CheckLaunch extends Command
         // On the first upload the page does not exist yet: check the text the upload is about to load.
         if ($body === null && $first) {
             $file = database_path('seeders/content/privacy.md');
-            $body = is_file($file) ? (string) file_get_contents($file) : null;
+            // An unreadable file counts as missing; no path or system message may reach the output.
+            $body = is_file($file) && is_readable($file) ? (string) @file_get_contents($file) : null;
         }
 
         if ($body === null || trim($body) === '') {
@@ -161,6 +163,9 @@ class CheckLaunch extends Command
             if (! is_array($channel)) {
                 continue;
             }
+            if (($channel['handler'] ?? null) === NullHandler::class) {
+                continue; // the stock "null" channel writes nothing
+            }
             if (($channel['driver'] ?? null) === 'stack') {
                 array_push($names, ...array_map('trim', (array) ($channel['channels'] ?? [])));
 
@@ -227,11 +232,11 @@ class CheckLaunch extends Command
         if (! is_file($env)) {
             $problems[] = 'shared/.env was not found.';
         } elseif ((fileperms($env) & 0077) !== 0) {
-            $problems[] = 'shared/.env can be read by others than its owner. Set its permissions to 600 (owner only).';
+            $problems[] = 'shared/.env can be read or changed by others than its owner. Set its permissions to 600 (owner only).';
         }
 
         $htaccess = $this->shared.'/.htaccess';
-        $text = is_file($htaccess) ? (string) file_get_contents($htaccess) : '';
+        $text = is_file($htaccess) && is_readable($htaccess) ? (string) @file_get_contents($htaccess) : '';
         if (! preg_match('/^\s*Require\s+all\s+denied\s*$/mi', $text)) {
             $problems[] = 'shared/.htaccess does not contain the line Require all denied.';
         }

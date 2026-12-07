@@ -315,7 +315,7 @@ class LaunchCheckTest extends TestCase
         $this->ready();
         chmod($this->shared.'/.env', $mode);
 
-        $this->assertRefusedWith('shared/.env can be read by others than its owner. Set its permissions to 600 (owner only).');
+        $this->assertRefusedWith('shared/.env can be read or changed by others than its owner. Set its permissions to 600 (owner only).');
     }
 
     public function test_it_refuses_an_htaccess_without_require_all_denied(): void
@@ -435,6 +435,64 @@ class LaunchCheckTest extends TestCase
         $this->assertSame(1, $code, $out);
         $this->assertStringContainsString('- The privacy policy is still the placeholder.', $out);
         $this->assertStringNotContainsString('SQLSTATE', $out);
+    }
+
+    public function test_a_truly_empty_database_on_the_first_upload_passes_with_both_notes(): void
+    {
+        $this->ready();
+        File::delete($this->shared.'/.content-seeded');
+        foreach (['user_roles', 'users', 'system_values', 'pages'] as $table) {
+            Schema::drop($table);
+        }
+        File::makeDirectory($this->shared.'/db/seeders/content', 0755, true);
+        File::put($this->shared.'/db/seeders/content/privacy.md', "## Controller\n\nThe board's real text.");
+        $this->app->useDatabasePath($this->shared.'/db');
+
+        [$code, $out] = $this->check();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('- There is no admin yet.', $out);
+        $this->assertStringContainsString('- The scheduled jobs have not run yet.', $out);
+    }
+
+    public function test_an_unreadable_privacy_file_is_a_missing_page_and_shows_no_path(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('Root can always read.');
+        }
+        $this->ready();
+        File::delete($this->shared.'/.content-seeded');
+        Schema::drop('pages');
+        File::makeDirectory($this->shared.'/db/seeders/content', 0755, true);
+        File::put($this->shared.'/db/seeders/content/privacy.md', 'text');
+        chmod($this->shared.'/db/seeders/content/privacy.md', 0000);
+        $this->app->useDatabasePath($this->shared.'/db');
+
+        $out = $this->assertRefusedWith('The privacy policy page is missing.');
+
+        $this->assertStringNotContainsString($this->shared, $out);
+    }
+
+    public function test_the_null_log_channel_is_not_treated_as_debug(): void
+    {
+        $this->ready();
+        config(['logging.default' => 'stack', 'logging.channels.stack.channels' => ['single', 'null']]);
+
+        [$code, $out] = $this->check();
+
+        $this->assertSame(0, $code, $out);
+    }
+
+    public function test_an_admin_who_is_not_approved_still_counts_as_no_admin(): void
+    {
+        $this->ready();
+        File::delete($this->shared.'/.content-seeded');
+        User::factory()->withRoles(Role::Admin)->unapproved()->create(['email' => 'pending@uni.invalid']);
+
+        [$code, $out] = $this->check();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('- There is no admin yet.', $out);
     }
 
     public function test_first_upload_with_an_admin_does_not_warn_about_the_admin(): void

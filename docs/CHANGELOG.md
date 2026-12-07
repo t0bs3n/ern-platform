@@ -59,3 +59,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-07 Tobi's answers recorded (release 2 and 3 questions, the release 3 plan changes, the security decisions); the security hardening plan is in the backlog as R1-24 to R1-51 and in the release 3 tasks.
 - 2026-12-07 R1-24: Every outside GitHub action is pinned to an exact version, and the jobs that hold the server key run only GitHub's own actions on a named runner image.
 - 2026-12-07 R1-25: Commands that load real member data refuse to run anywhere but the live site, and an upload stops when the settings file does not name its environment.
+- 2026-12-07 R1-26: The live upload refuses wrong live settings (debug, mailer, cookies, key, staging address, example accounts, file permissions and more), each named in one sentence; admins see on the System page which internet address the platform sees.

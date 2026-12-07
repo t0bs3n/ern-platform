@@ -108,7 +108,7 @@ Before anything on the site changes, the upload runs the launch check. It stops 
 - `LOG_LEVEL` is `debug`;
 - `SEED_PASSWORD` is set, or an account uses an address at `example.test`, `example.com`, `example.org` or `example.net`;
 - the backup folder `shared/storage/app/backups` is missing or cannot be written to;
-- `shared/.env` can be read by anyone but its owner (set its permissions to 600 in the file manager);
+- `shared/.env` can be read or changed by anyone but its owner (set its permissions to 600 in the file manager);
 - `shared/.htaccess` lacks the line `Require all denied`.
 
 On the very first upload to live it also notes, without stopping, that there is no admin yet and that the scheduled jobs have not run yet. Create the first admin and set up the cron job right after it. On the first upload the check reads the privacy policy from the text the upload is about to load, so the board's text must be in the repository by then. R1-29 adds one more point: every admin has two-factor sign-in.
