@@ -64,3 +64,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-07 R1-28: Before changing someone's roles or exporting the member list, an admin enters their password again (at most every 15 minutes).
 - 2026-12-07 R1-29: Admins sign in with their password and a code from an authenticator app; every other member can switch this on under "My details".
 - 2026-12-07 R1-30: Members change their password under "My details" and can sign out their other sessions; a new password or a reset signs them out everywhere else.
+- 2026-12-07 R1-31: After the board agrees, an admin ends a membership with one button: the account is anonymized, signed out everywhere and left out of every list; the overview warns when a request waits longer than 21 days.

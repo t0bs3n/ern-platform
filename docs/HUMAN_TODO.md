@@ -153,7 +153,7 @@ Nothing is blocked by these. Answer in Claude Code in plain words; Claude record
 - `docs/briefs/R1-15.md`: e-mail addresses in the member export; how the final editor role moves to a new holder. (How long the records are kept: decided on 7 December 2026, 2 years, team sign-ins 90 days.)
 - `docs/briefs/R2-10.md`: the label of the save button ("Save" becomes "Saved", or one fixed label).
 - `docs/briefs/R2-15.md`: the sentence in the privacy policy about the three article sources (see R2-22).
-- From the review of 4 December 2026: "Mark as handled" for a request to end the membership. Decided: part of R1-31 (End membership).
+- From the review of 4 December 2026: "Mark as handled" for a request to end the membership. Decided: part of R1-31 (End membership), built on 7 December 2026.
 - From the security review (SEC-29): should the news feed and the events calendar (`/feed/news.xml`, `/events.ics`) be cached by browsers and proxies for 15 minutes, like the database feed? It lightens the server; changes then show up to 15 minutes later. Needed by R1-51.
 - From the review of 4 December 2026: the Teaching tab in the admin area says "This part of the admin area is being built." Hide it until release 3? (Overtaken once release 3 is built: R3-02 replaces the placeholder with the real Teaching tab.)
 - From the review of 4 December 2026: small corrections to Claude's own instructions (`CLAUDE.md` and `.claude/commands`), listed in `docs/briefs/REVIEW-2026-12-04.md`. Say "apply the command changes" if you agree.

@@ -374,7 +374,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - New wording; list it in the hand-over note.
 - Test: Change with the right current password; refused with a wrong one. A second open session becomes a guest at its next click after a change, after "Sign out my other sessions" and after a reset; the own session stays. A guest posting is sent to sign-in. The forms carry no member id, so nobody can change another member's password.
 
-### [ ] R1-31 End membership
+### [x] R1-31 End membership (2026-12-07)
 - Model: opus
 - Needs: R1-16, R1-28, R1-30
 - Can: When the board has agreed to a member's request to leave, an admin ends the membership in the platform. The account is anonymized, signed out everywhere and can no longer sign in (SEC-09, decided by Tobi on 7 December 2026).
