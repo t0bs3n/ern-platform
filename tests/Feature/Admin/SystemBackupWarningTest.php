@@ -62,6 +62,14 @@ class SystemBackupWarningTest extends TestCase
         $this->page()->assertSee(self::WARNING)->assertSee('5 December 2026, 03:00 UTC');
     }
 
+    public function test_a_file_name_with_an_impossible_date_does_not_count(): void
+    {
+        $this->backup('db-2026-12-07-030000.sql.gz');
+        $this->backup('db-2026-13-45-250000.sql.gz');
+
+        $this->page()->assertSee('7 December 2026, 03:00 UTC')->assertSee(self::WARNING);
+    }
+
     public function test_the_newest_backup_row_shows_the_time_in_utc(): void
     {
         $this->backup('db-2026-12-07-030000.sql.gz');

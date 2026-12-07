@@ -19,7 +19,7 @@ class NewestBackup
         foreach (Storage::disk('backups')->files() as $file) {
             if (preg_match(BackupDatabase::FILE_PATTERN, $file, $m)) {
                 $time = CarbonImmutable::createFromFormat('Y-m-d-His', $m[1], 'UTC');
-                if ($time !== false && ($newest === null || $time->greaterThan($newest))) {
+                if ($time !== false && $time->format('Y-m-d-His') === $m[1] && ($newest === null || $time->greaterThan($newest))) {
                     $newest = $time;
                 }
             }
@@ -29,9 +29,10 @@ class NewestBackup
     }
 
     /** No backup at all, or one older than 26 hours. Exactly 26 hours is still fine. */
-    public function isOverdue(): bool
+    public function isOverdue(?CarbonImmutable $at = null, bool $known = false): bool
     {
-        $at = $this->at();
+        // Callers that already read the newest time pass it, so the folder is listed once.
+        $at = $known ? $at : $this->at();
 
         return $at === null || $at->lessThan(now()->utc()->subHours(BackupDatabase::WARN_AFTER_HOURS));
     }

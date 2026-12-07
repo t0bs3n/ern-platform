@@ -458,7 +458,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Write the new tables into `docs/DATA_MODEL.md`.
 - Test: `ern:create-admin` writes one row. Giving and removing the admin role sends the alert to all admins and the person. Saving the privacy page writes a `content_log` row. An admin's sign-in is recorded, a plain member's is not. No log row holds a name or an address.
 
-### [ ] R1-39 Logs list, keeping periods, and backup warnings
+### [x] R1-39 Logs list, keeping periods, and backup warnings (2026-12-08)
 - Model: opus
 - Needs: R1-38, R1-31
 - Can: An admin reads what happened on a "Logs" page, old records disappear after their period, and a failing backup or a silent scheduler is noticed (SEC-14, SEC-15).

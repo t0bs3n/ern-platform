@@ -127,6 +127,35 @@ class DeleteOldLogsTest extends TestCase
         rmdir($this->folder.'/laravel-2020-01-01.log.d');
     }
 
+    public function test_a_symlink_is_never_followed_or_deleted(): void
+    {
+        $outside = sys_get_temp_dir().'/ern-outside-'.bin2hex(random_bytes(6)).'.txt';
+        file_put_contents($outside, 'keep me');
+        $link = $this->folder.'/laravel-2020-01-01.log';
+        symlink($outside, $link);
+
+        $this->run_();
+
+        $this->assertFileExists($outside);
+        $this->assertTrue(is_link($link));
+        unlink($link);
+        unlink($outside);
+    }
+
+    public function test_a_log_daily_days_other_than_14_is_honored(): void
+    {
+        config(['logging.channels.daily.max_files' => 5]);
+        $old = $this->folder.'/laravel-'.today()->subDays(6)->format('Y-m-d').'.log';
+        $recent = $this->folder.'/laravel-'.today()->subDays(4)->format('Y-m-d').'.log';
+        file_put_contents($old, 'x');
+        file_put_contents($recent, 'x');
+
+        $this->run_();
+
+        $this->assertFileDoesNotExist($old);
+        $this->assertFileExists($recent);
+    }
+
     public function test_a_wrong_number_of_days_falls_back_to_14(): void
     {
         config(['logging.channels.daily.max_files' => 0]);

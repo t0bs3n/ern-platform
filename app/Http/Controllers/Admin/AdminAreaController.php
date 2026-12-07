@@ -81,7 +81,7 @@ class AdminAreaController extends Controller
             // The newest complete backup, read from the files (R1-39). The warning shows on this page only.
             $backups = app(NewestBackup::class);
             $data['newestBackup'] = $backups->at();
-            $data['backupOverdue'] = $backups->isOverdue();
+            $data['backupOverdue'] = $backups->isOverdue($data['newestBackup'], true);
             $data['roleDifferences'] = RestoreRoleDifference::with('member')->orderBy('member_id')->get();
         }
 

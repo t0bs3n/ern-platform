@@ -335,13 +335,18 @@ class BackupTest extends TestCase
         };
     }
 
-    private function failBackup(): void
+    /** Runs the backup and returns the exception it threw. The test fails if nothing was thrown. */
+    private function failBackup(): \RuntimeException
     {
+        $thrown = null;
         try {
-            $this->artisan('ern:backup-database');
-            $this->fail('The backup should have failed.');
-        } catch (\RuntimeException) {
+            $this->artisan('ern:backup-database')->run();
+        } catch (\RuntimeException $e) {
+            $thrown = $e;
         }
+        $this->assertNotNull($thrown, 'The backup should have failed.');
+
+        return $thrown;
     }
 
     public function test_a_failed_backup_e_mails_every_admin_naming_the_step(): void
@@ -408,7 +413,7 @@ class BackupTest extends TestCase
         Log::spy();
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('550 <one@example.test> rejected'));
 
-        $this->failBackup();
+        $this->assertSame('disk full', $this->failBackup()->getMessage());
 
         Log::shouldHaveReceived('warning')->once()->withArgs(fn ($message, $context) => $context === ['recipient' => $admin->id, 'error' => \RuntimeException::class]);
     }
