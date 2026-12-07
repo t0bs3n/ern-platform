@@ -421,7 +421,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Needs: none
 - Tobi: See `docs/HUMAN_TODO.md`, R1-35. Before live is set up: look again at moving `alsob.de` into its own folder, or ERN into its own hosting package (SEC-03, accepted for now as a known risk). Make a separate SSH key for live, stored only in the `live` environment, so that it can be revoked alone. Keep the WordPress of `alsob.de` updated. Confirm with `/done R1-35`; Claude records the outcome in `docs/DECISIONS.md`.
 
-### [ ] R1-36 Passwords: at least 12 characters, and the leaked-password check
+### [x] R1-36 Passwords: at least 12 characters, and the leaked-password check (2026-12-08)
 - Model: opus
 - Needs: R1-11, R1-30
 - Can: A member cannot choose a short password or one known from data leaks (SEC-12, decided by Tobi on 7 December 2026).
