@@ -42,7 +42,7 @@ class User extends Authenticatable
     ];
 
     /** Addresses under /members that a member's page (R1-13) can never use as its slug. */
-    public const RESERVED_SLUGS = ['sign-in', 'sign-out', 'forgot-password', 'reset-password', 'directory', 'profile', 'activate'];
+    public const RESERVED_SLUGS = ['sign-in', 'sign-out', 'forgot-password', 'reset-password', 'directory', 'profile', 'activate', 'confirm-password'];
 
     /** A slug made from the name that is not reserved and not taken: "Tomás Herrera" becomes "tomas-herrera". */
     public static function uniqueSlug(string $firstName, string $lastName): string

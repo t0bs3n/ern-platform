@@ -86,7 +86,7 @@ The mockup uses `#` addresses. The platform uses these:
 | `#about`, `#involved`, `#join` | `/about`, `/get-involved`, `/join` |
 | `#conduct`, `#concern`, `#imprint` | `/code-of-conduct`, `/report-a-concern`, `/imprint`, privacy policy `/privacy` |
 | `#members` | `/members`, directory `/members/directory`, researcher `/members/{slug}`, profile `/members/profile` |
-| sign-in | `/members/sign-in`, also `/members/forgot-password`, `/members/reset-password/{token}`, `/members/activate/{user}` |
+| sign-in | `/members/sign-in`, also `/members/forgot-password`, `/members/reset-password/{token}`, `/members/activate/{user}`, `/members/confirm-password` (added by R1-28 on 7 December 2026: the fresh password check) |
 | `#admin` | `/admin`, with the tabs as `/admin/{tab}`; the Database tab as `/admin/database/entries`, `/admin/database/lists`, `/admin/database/reports`; the Teaching tab as `/admin/teaching/proposals` (one proposal `/admin/teaching/proposals/{id}`, a new one `/admin/teaching/proposals/new`), `/admin/teaching/program`, `/admin/teaching/library` (one unit `/admin/teaching/units/{id}` with `/preview`, `/slides` and `/delete`). Every `{id}` address uses `whereNumber`. |
 | `#guide` | not built. It explains the mockup. |
 | (none) | `/system/run-schedule/{token}`: the scheduler's address for a hosting that can only call web addresses (docs/DEPLOY.md) |

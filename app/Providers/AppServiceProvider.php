@@ -84,5 +84,17 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(10)->by('reset-ip|'.$request->ip()),
             Limit::perHour(3)->by('reset-mail|'.sha1(Str::lower(trim(Input::text($request->input('email')))))),
         ]);
+
+        // The fresh password check (R1-28): five tries in ten minutes per signed-in member.
+        // Someone at an admin's open computer cannot guess on; only the account's own session can be slowed.
+        RateLimiter::for('password-confirm', fn (Request $request) => Limit::perMinutes(10, 5)
+            ->by('password-confirm|'.$request->user()?->id)
+            ->response(function (Request $request, array $headers) {
+                $minutes = max(1, (int) ceil(((int) ($headers['Retry-After'] ?? 60)) / 60));
+
+                return redirect()->route('password.confirm')->withErrors([
+                    'password' => 'Too many tries. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.',
+                ]);
+            }));
     }
 }

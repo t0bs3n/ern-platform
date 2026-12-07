@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Responses\FailedPasswordConfirmationResponse;
 use App\Http\Responses\LogoutResponse;
+use App\Http\Responses\PasswordConfirmedResponse;
 use App\Http\Responses\PasswordResetResponse;
 use App\Http\Responses\ResetLinkRequestedResponse;
 use App\Models\User;
@@ -15,8 +17,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Contracts\FailedPasswordConfirmationResponse as FailedPasswordConfirmationResponseContract;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
+use Laravel\Fortify\Contracts\PasswordConfirmedResponse as PasswordConfirmedResponseContract;
 use Laravel\Fortify\Contracts\PasswordResetResponse as PasswordResetResponseContract;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
@@ -25,7 +29,7 @@ class FortifyServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Our routes are in routes/web.php, so only sign-in, sign-out and password reset exist.
+        // Our routes are in routes/web.php, so only sign-in, sign-out, password reset and the fresh password check exist.
         Fortify::ignoreRoutes();
 
         // A reset request answers the same whether or not the address belongs to a member.
@@ -33,6 +37,8 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, ResetLinkRequestedResponse::class);
         $this->app->bind(PasswordResetResponseContract::class, PasswordResetResponse::class);
         $this->app->bind(LogoutResponseContract::class, LogoutResponse::class);
+        $this->app->bind(PasswordConfirmedResponseContract::class, PasswordConfirmedResponse::class);
+        $this->app->bind(FailedPasswordConfirmationResponseContract::class, FailedPasswordConfirmationResponse::class);
     }
 
     public function boot(): void
@@ -40,6 +46,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
 
         Fortify::loginView(fn () => view('auth.sign-in'));
+        Fortify::confirmPasswordView(fn () => view('auth.confirm-password'));
         Fortify::requestPasswordResetLinkView(fn () => view('auth.forgot-password'));
         Fortify::resetPasswordView(fn (Request $request) => view('auth.reset-password', [
             'token' => $request->route('token'),

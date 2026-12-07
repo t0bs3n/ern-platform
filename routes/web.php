@@ -38,6 +38,7 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 
@@ -80,7 +81,7 @@ Route::get('feed/news.xml', [PublicNewsController::class, 'feed'])->name('feed.n
 Route::get('news/{news:slug}/image', NewsImageController::class)->name('news.image');
 
 // Sign-in, sign-out and password reset (Fortify's controllers, our addresses).
-// Reserved under /members: sign-in, sign-out, forgot-password, reset-password.
+// Reserved under /members: sign-in, sign-out, forgot-password, reset-password, confirm-password.
 Route::prefix('members')->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('sign-in', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -100,6 +101,13 @@ Route::prefix('members')->group(function () {
     });
 
     Route::post('sign-out', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
+
+    // The fresh password check (R1-28): Fortify's controller, our address. Signed-in only.
+    Route::middleware('auth')->group(function () {
+        Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])->name('password.confirm');
+        Route::post('confirm-password', [ConfirmablePasswordController::class, 'store'])
+            ->middleware('throttle:password-confirm')->name('password.confirm.store');
+    });
 
     Route::get('/', [MemberAreaController::class, 'index'])->middleware(['auth', 'can:use-member-area'])->name('members');
 
@@ -153,15 +161,16 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('/', [AdminAreaController::class, 'overview'])->name('admin');
 
     // Members tab (R1-10): applications, for those who manage members (admin).
+    // Role changes and the export also need the fresh password check (R1-28), always after the gate.
     Route::middleware('can:manage-members')->group(function () {
         Route::get('members', [MembersAdminController::class, 'index'])->name('admin.members.index');
         Route::post('members/applications/{application}/approve', [MembersAdminController::class, 'approve'])->name('admin.members.applications.approve');
         Route::post('members/applications/{application}/decline', [MembersAdminController::class, 'decline'])->name('admin.members.applications.decline');
         // Member list and rights editor (R1-15). Only admins change roles.
-        Route::post('members/export', [MembersAdminController::class, 'export'])->name('admin.members.export');
+        Route::post('members/export', [MembersAdminController::class, 'export'])->middleware('password.confirm')->name('admin.members.export');
         Route::get('members/{member}', [MembersAdminController::class, 'show'])->whereNumber('member')->name('admin.members.show');
         Route::put('members/{member}/roles', [MembersAdminController::class, 'updateRoles'])->whereNumber('member')
-            ->middleware('can:administer')->name('admin.members.roles');
+            ->middleware(['can:administer', 'password.confirm'])->name('admin.members.roles');
     });
 
     // Conference tab (R1-06): the list for the tab's roles, editing for the conference team.
