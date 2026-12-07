@@ -32,7 +32,9 @@ These decisions are binding for every task. Change one only with Tobi's agreemen
 Versions recorded by R0-01:
 
 - PHP in the development environment: 8.3.6 (Claude Code in the browser, 26 November 2026). Composer 2.8.12, git 2.43.0. PHP, Composer and git come pre-installed there, with the extensions Laravel needs (including pdo_sqlite and pdo_mysql).
-- PHP on the hosting: (the Laravel release current in November 2026, version 13, needs PHP 8.3 or newer)
+- PHP on the hosting: 8.5 for the subdomain `next.esportsresearch.net`, and the command-line binary `php85` (`/usr/bin/php85`) for uploads and cron. Recorded by R0-09 on 7 December 2026. Laravel 13 needs 8.3 or newer, so this fits.
+- Database on the hosting: MariaDB 10.11.19, not MySQL. Recorded by R0-09. Laravel 13 supports it. The automatic tests on GitHub run on MySQL 8, so a test run on MariaDB 10.11 (and PHP 8.5) is proposed in the security hardening plan.
+- Hosting folders (R0-09): the staging site lives in `/www/htdocs/alsob/ern-next` (the upload path). The domain `esportsresearch.net` points to the folder `/esportsresearch.net/`. The account's main domain `alsob.de` points to the account root `/`, so `ern-next` is also reachable as `alsob.de/ern-next`; the directory password protects it, and the upload checks it through `MAIN_DOMAIN_PROBE_URL=https://alsob.de/ern-next`.
 - Laravel: 13.44.1 (installed 26 November 2026 by R0-02). It needs PHP 8.3 or newer.
 
 Decided by Tobi on 26 November 2026, after the full review:

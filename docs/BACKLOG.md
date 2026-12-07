@@ -78,7 +78,7 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 - Do: `/admin` with the tab bar and an empty page per tab. Add a "System" page for admins that shows the application version, the environment name and the time of the last scheduled run. Add a scheduled heartbeat job that stores that time. Link "Admin area" in the footer for users with an admin role only.
 - Test: Each tab is refused for a member and allowed for the fitting role. The heartbeat command stores a time.
 
-### [H] R0-09 Prepare the hosting
+### [x] R0-09 Prepare the hosting (2026-12-07, confirmed by Tobi)
 - Needs: R0-02
 - Tobi: See `docs/HUMAN_TODO.md`, R0-09. When Tobi reaches this task, explain each step in plain words and wait. You cannot check the server yourself. The check happens through the first upload in R0-10. Tobi reads the hosting's PHP version in the customer area and tells you. Record it in `docs/DECISIONS.md`. If it is too old for the installed Laravel version, stop and say so.
 
