@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** One line of the content log (R1-38): who saved or deleted which item. Ids and words only: never a title or text. */
 class ContentLog extends Model
@@ -25,11 +26,19 @@ class ContentLog extends Model
 
     public const DELETED = 'deleted';
 
+    // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
+    public const KEEP_YEARS = 2;
+
     public const UPDATED_AT = null;
 
     protected $table = 'content_log';
 
     protected $guarded = ['*'];
+
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
+    }
 
     public static function write(string $kind, string $action, ?int $actor, int $item): void
     {

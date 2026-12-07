@@ -26,6 +26,9 @@ Schedule::command('ern:clear-expired-email-changes')->daily();
 // itself after an hour at most.
 Schedule::command('ern:backup-database')->dailyAt('03:00')->withoutOverlapping(60);
 
+// Delete log lines after their keeping period and technical log files after 14 days (R1-39, docs/DATA_MODEL.md).
+Schedule::command('ern:delete-old-logs')->daily();
+
 // Delete problem reports 30 days after they were marked done (R2-14).
 Schedule::command('ern:delete-closed-reports')->daily();
 

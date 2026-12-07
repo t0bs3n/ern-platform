@@ -37,8 +37,9 @@ Other places:
 | `user_roles`, `saved_publications` | the member's rows are deleted |
 | `sessions` | the member's rows are deleted (`EndSessions`). `ip_address` and `user_agent` stay empty (R1-37) |
 | `password_reset_tokens` | the member's row is deleted, before the address is overwritten |
-| `member_admin_log`, `database_log`, `content_log`, `publication_reports` | kept: ids and action words only |
-| `team_sign_ins` | kept until their 90 days run out (R1-39 deletes them): member id, time and a keyed hash of the network |
+| `member_admin_log`, `database_log`, `content_log` | kept 2 years (R1-39), ids and action words only |
+| `publication_reports` | kept: ids and action words only (own rule) |
+| `team_sign_ins` | deleted after 90 days (R1-39): member id, time and a keyed hash of the network |
 | `membership_decisions` | kept: the board's record (application date, agreement time, deciding admin, member id). It names nobody. |
 | `membership_applications` | nothing: an application is deleted when it is approved |
 | cache, jobs, log files | nothing holds the person (limit keys are keyed hashes (HMAC with the app key), expired rows are deleted daily, no queued e-mails, ids only) |
@@ -76,7 +77,7 @@ Every successful save and every delete writes one line, in the same database tra
 
 A row is written when a session is really signed in (the framework's `Login` event) for an account with any role besides member: after a correct two-factor code or recovery code, after a sign-in without two-factor, and after the activation sign-in. A correct password alone, a wrong password or code, and plain members write nothing. Failed sign-ins are not recorded (the limits count them). The hash still counts as personal data, because anyone who holds the application key could try every IPv4 address. It is used only to see that two sign-ins came from the same network, and it is never shown as a value. The purpose is inside the hash, so it never equals the key of a limit in the cache. A new application key makes old and new values incomparable, which is harmless. Behind a hosting proxy that hides the real address (SEC-10) every sign-in shows the same network.
 
-Keeping periods (built by R1-39): `content_log` 2 years, `team_sign_ins` 90 days. Until R1-39 is live, rows only grow. When a membership ends, both tables keep their rows (ids only) until their period runs out, like `member_admin_log`. A restored backup can bring older rows back; the daily job deletes them again by age.
+Keeping periods (built by R1-39, see "Release 1: keeping periods" below): `content_log` 2 years, `team_sign_ins` 90 days. When a membership ends, both tables keep their rows (ids only) until their period runs out, like `member_admin_log`. A restored backup can bring older rows back; the daily job deletes them again by age.
 
 `member_admin_log` gets a new action word, without a migration: `admin_created` (no actor, member: the new admin, role `admin`), written by `ern:create-admin`.
 
@@ -237,6 +238,8 @@ Who did what in the Database tab. Ids and an action word only, like `member_admi
 | candidate_id | unsigned bigint, nullable | No foreign key, the candidate may be pruned. |
 | detail | string(60), nullable | For example the kept id of a merge, or a count. Never free text from a person. |
 | created_at | timestamp | |
+
+Kept 2 years (R1-39).
 
 ### Values in `system_values` (no new table)
 
@@ -460,3 +463,19 @@ Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. Th
 - Mail classes with HTML and plain text: `ProposalReceived`, `ProposalAdded`, `MyLecturesLink`, `ProposalNews`, `LectureListed`. They are fixed texts with the private link and repeat nothing a person typed.
 - Gates: `manage-teaching` (lecture team, admin) for everything under `/admin/teaching`; `administer` to delete a unit; `use-member-area` for a member's own proposals under `/teaching/my-lectures`, always looked up through `$request->user()`; the private link for speakers without an account.
 - `App\Calendar\EventCalendar` adds the lectures of published series (kind `Lecture`). `App\Admin\Attention` adds the teaching queues.
+
+## Release 1: keeping periods (R1-39)
+
+The command `ern:delete-old-logs` runs every day and once after every restore (so a restored backup does not bring expired lines back). One constant per table, "older than" means `created_at` before now minus the period:
+
+| What | Period | Constant |
+|---|---|---|
+| `member_admin_log` | 2 years | `MemberAdminLog::KEEP_YEARS` |
+| `database_log` | 2 years | `DatabaseLog::KEEP_YEARS` |
+| `content_log` | 2 years | `ContentLog::KEEP_YEARS` |
+| `team_sign_ins` | 90 days | `TeamSignIn::KEEP_DAYS` |
+| technical log files `laravel-YYYY-MM-DD.log` | 14 days | `LOG_DAILY_DAYS` (config `logging.channels.daily.max_files`) |
+
+The framework's daily log driver keeps the newest 14 files, not 14 days, so with rare errors a file could stay for months. The job therefore also deletes files of that name that are older than the days, in the configured log folder only (never `laravel.log`, never another file). `teaching_log` joins the job in release 3 (R3-01). Never touched by the job: `membership_decisions`, `restore_role_differences`, `publication_reports`, the erasure list and the backups.
+
+The Logs list (admin area, System, Logs, `/admin/system/logs/{log}`) is read-only and shows four lists: members, database, content and sign-ins, newest first, 50 a page. It shows the names of the people in the lines while their account exists, and "A member who has since left" afterwards. It never shows the network value of a sign-in.

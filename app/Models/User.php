@@ -105,6 +105,13 @@ class User extends Authenticatable
         return $this->membership_ended_at !== null;
     }
 
+    /** Admins who can still act: approved, membership not ended, holding the admin role. */
+    public function scopeApprovedAdmins(Builder $query): void
+    {
+        $query->whereNotNull('approved_at')->whereNull('membership_ended_at')
+            ->whereHas('roles', fn ($q) => $q->where('role', Role::Admin->value));
+    }
+
     /**
      * @return HasMany<UserRole, $this>
      */

@@ -2,6 +2,7 @@
 
 @section('panel')
     @if ($tab === 'system')
+        @include('admin.system._nav', ['part' => 'system'])
         <div class="x-card">
             <h2 class="x-card-h">System</h2>
             <dl class="x-facts x-small">
@@ -14,7 +15,17 @@
                         Not yet. The scheduler has not run.
                     @endif
                 </dd></div>
+                <div><dt>Newest backup</dt><dd>
+                    @if ($newestBackup)
+                        {{ $newestBackup->utc()->format('j F Y, H:i') }} UTC
+                    @else
+                        None yet.
+                    @endif
+                </dd></div>
             </dl>
+            @if ($backupOverdue)
+                <p class="x-err x-small" style="margin:.75rem 0 0">{{ $newestBackup ? 'The newest backup is older than a day. Check the scheduled job.' : 'There is no backup yet. Check the scheduled job.' }}</p>
+            @endif
             <p class="x-small" style="margin:.75rem 0 0">The platform sees your internet address as {{ $address }}.</p>
             <form method="POST" action="{{ route('admin.system.test-mail') }}" style="margin-top:1rem">
                 @csrf

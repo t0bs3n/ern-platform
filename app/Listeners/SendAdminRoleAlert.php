@@ -2,7 +2,6 @@
 
 namespace App\Listeners;
 
-use App\Enums\Role;
 use App\Events\AdminRoleChanged;
 use App\Mail\AdminRoleAlert;
 use App\Models\User;
@@ -23,9 +22,7 @@ class SendAdminRoleAlert
             return;
         }
 
-        $recipients = User::whereNotNull('approved_at')->whereNull('membership_ended_at')
-            ->whereHas('roles', fn ($q) => $q->where('role', Role::Admin->value))
-            ->get()->push($member)->unique('id');
+        $recipients = User::approvedAdmins()->get()->push($member)->unique('id');
 
         foreach ($recipients as $recipient) {
             try {

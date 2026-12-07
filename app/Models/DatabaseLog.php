@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** One line of the Database tab's log (R2-08): who did what, as ids and an action word. */
 class DatabaseLog extends Model
@@ -19,11 +20,24 @@ class DatabaseLog extends Model
 
     public const REPORT_CLOSED = 'report_closed';
 
+    // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
+    public const KEEP_YEARS = 2;
+
     public const UPDATED_AT = null;
 
     protected $table = 'database_log';
 
     protected $guarded = ['*'];
+
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
+    }
+
+    public function publication(): BelongsTo
+    {
+        return $this->belongsTo(Publication::class);
+    }
 
     public static function write(string $action, ?int $actor, ?int $publication = null, ?int $candidate = null, ?string $detail = null): void
     {

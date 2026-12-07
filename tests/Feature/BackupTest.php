@@ -3,14 +3,19 @@
 namespace Tests\Feature;
 
 use App\Backup\SqlDumper;
+use App\Enums\Role;
+use App\Mail\BackupFailed;
 use App\Models\Conference;
 use App\Models\MembershipApplication;
 use App\Models\News;
+use App\Models\TeamSignIn;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -295,6 +300,8 @@ class BackupTest extends TestCase
     {
         $this->artisan('ern:backup-database');
         $backup = $this->backups()[0];
+        Mail::fake();
+        User::factory()->withRoles(Role::Admin)->create(['email' => 'admin-alert@example.test']);
         User::factory()->create(['first_name' => 'Stays']);
         $this->app->instance(SqlDumper::class, new class extends SqlDumper
         {
@@ -308,8 +315,125 @@ class BackupTest extends TestCase
             ->expectsOutputToContain('The safety copy could not be saved')
             ->assertFailed();
 
+        Mail::assertSent(BackupFailed::class, fn (BackupFailed $m) => $m->hasTo('admin-alert@example.test'));
+
         $this->assertFalse(app()->isDownForMaintenance());
         $this->assertSame(1, User::where('first_name', 'Stays')->count());
+    }
+
+    private function failingDump(string $message = 'disk full'): SqlDumper
+    {
+        return new class($message) extends SqlDumper
+        {
+            public function __construct(private string $message) {}
+
+            public function dump($out): void
+            {
+                gzwrite($out, "INSERT INTO users VALUES ('personal data');\n");
+                throw new \RuntimeException($this->message);
+            }
+        };
+    }
+
+    private function failBackup(): void
+    {
+        try {
+            $this->artisan('ern:backup-database');
+            $this->fail('The backup should have failed.');
+        } catch (\RuntimeException) {
+        }
+    }
+
+    public function test_a_failed_backup_e_mails_every_admin_naming_the_step(): void
+    {
+        Mail::fake();
+        $admin = User::factory()->withRoles(Role::Admin)->create(['email' => 'one@example.test']);
+        $other = User::factory()->withRoles(Role::Admin)->create(['email' => 'two@example.test']);
+        $ended = User::factory()->withRoles(Role::Admin)->create(['email' => 'ended@example.test', 'membership_ended_at' => now()]);
+        $editor = User::factory()->withRoles(Role::Editor)->create(['email' => 'editor@example.test']);
+        $member = User::factory()->create(['email' => 'member@example.test']);
+        $this->app->instance(SqlDumper::class, $this->failingDump());
+
+        $this->failBackup();
+
+        Mail::assertSent(BackupFailed::class, 2);
+        Mail::assertSent(BackupFailed::class, fn (BackupFailed $m) => $m->hasTo('one@example.test') && count($m->to) === 1 && $m->cc === [] && $m->bcc === [] && $m->step === 'writing the backup file');
+        Mail::assertSent(BackupFailed::class, fn (BackupFailed $m) => $m->hasTo('two@example.test'));
+        Mail::assertNotSent(BackupFailed::class, fn (BackupFailed $m) => $m->hasTo('ended@example.test') || $m->hasTo('editor@example.test') || $m->hasTo('member@example.test'));
+        $this->assertSame([], $this->backups());
+        $this->assertSame([], array_values(array_filter(Storage::disk('backups')->allFiles(), fn ($f) => str_ends_with($f, '.part'))));
+    }
+
+    public function test_a_failed_check_names_the_checking_step(): void
+    {
+        Mail::fake();
+        User::factory()->withRoles(Role::Admin)->create();
+        $this->app->instance(SqlDumper::class, new class extends SqlDumper
+        {
+            public function verify($in): void
+            {
+                throw new \RuntimeException('cut off');
+            }
+        });
+
+        $this->failBackup();
+
+        Mail::assertSent(BackupFailed::class, fn (BackupFailed $m) => $m->step === 'checking the backup file');
+    }
+
+    public function test_the_failure_e_mail_holds_no_error_text_path_or_address(): void
+    {
+        Mail::fake();
+        User::factory()->withRoles(Role::Admin)->create(['email' => 'one@example.test']);
+        $this->app->instance(SqlDumper::class, $this->failingDump('disk full at /var/secret/storage/x.sql for root@db.test'));
+
+        $this->failBackup();
+
+        Mail::assertSent(BackupFailed::class, function (BackupFailed $m) {
+            $bodies = [$m->render(), view('mail.backup-failed-text', ['host' => $m->host, 'step' => $m->step, 'at' => $m->at])->render()];
+            foreach ($bodies as $body) {
+                foreach (['disk full', 'storage', '.sql', 'secret', '@', 'RuntimeException'] as $word) {
+                    $this->assertStringNotContainsString($word, $body);
+                }
+            }
+
+            return true;
+        });
+    }
+
+    public function test_a_mail_server_failure_does_not_hide_the_backup_failure(): void
+    {
+        $admin = User::factory()->withRoles(Role::Admin)->create(['email' => 'one@example.test']);
+        $this->app->instance(SqlDumper::class, $this->failingDump());
+        Log::spy();
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('550 <one@example.test> rejected'));
+
+        $this->failBackup();
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn ($message, $context) => $context === ['recipient' => $admin->id, 'error' => \RuntimeException::class]);
+    }
+
+    public function test_a_successful_backup_sends_nothing(): void
+    {
+        Mail::fake();
+        User::factory()->withRoles(Role::Admin)->create();
+
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_a_restore_deletes_log_lines_that_expired_since_the_backup(): void
+    {
+        $user = User::factory()->create();
+        (new TeamSignIn)->forceFill(['member_id' => $user->id, 'network_hash' => str_repeat('a', 64), 'created_at' => now()->subDays(80)])->save();
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $backup = $this->backups()[0];
+
+        $this->travelTo(now()->addDays(20));
+        $this->artisan('ern:restore-backup', ['file' => $backup, '--force' => true])->assertSuccessful();
+
+        $this->assertSame(0, TeamSignIn::count());
     }
 
     public function test_automatic_timestamps_keep_their_value_through_a_restore(): void

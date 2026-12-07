@@ -120,6 +120,8 @@ class RestoreBackup extends Command
             Artisan::call('ern:clear-expired-email-changes');
             Artisan::call('ern:delete-closed-reports');
             Artisan::call('auth:clear-resets');
+            // Lines that ran out of their keeping period since the backup do not come back (R1-39).
+            Artisan::call('ern:delete-old-logs');
 
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());

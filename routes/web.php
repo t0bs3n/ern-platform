@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\EventAdminController;
+use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
@@ -280,6 +281,12 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // System tab (R0-11): an admin sends a test e-mail to their own address.
     Route::post('system/test-mail', [SystemController::class, 'testMail'])
         ->middleware(['can:administer', 'throttle:5,1,test-mail'])->name('admin.system.test-mail');
+
+    // Logs list on the System tab (R1-39): read-only, admins only. Four lists, one address each. An unknown {log} is a 404 in the controller, after the role checks.
+    Route::middleware('can:administer')->prefix('system/logs')->name('admin.system.logs.')->group(function () {
+        Route::redirect('/', '/admin/system/logs/members')->name('index');
+        Route::get('{log}', [LogsController::class, 'index'])->name('show');
+    });
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');
 });

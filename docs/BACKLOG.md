@@ -859,6 +859,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: The platform stores teaching units with recording, chapters, transcript, materials and the speaker's permissions, and refuses any unit for the two ERNC26 talks whose presenters asked not to be uploaded.
 - Mockup: `js/27-talk.js` (`UNIT`, `LQ`, `unitOf`, `lecBody`, `lectureView`), `js/65-admin.js` (`unitEditor`)
 - Do:
+  - Add `TeachingLog::KEEP_YEARS = 2` and the table to `ern:delete-old-logs`, with a test (see `docs/briefs/R1-39.md`, question 5: the version list of old units).
   - Migrations and models `TeachingUnit`, the pivot `teaching_unit_publication` and `teaching_log`, as in `docs/DATA_MODEL.md`. Leave out the column `teaching_units.lecture_proposal_id`: `lecture_proposals` only exists from R3-14, whose migration adds the column with its foreign key (MySQL refuses a foreign key to a table that does not exist yet).
   - Constants `TeachingUnit::LEVELS` (Bachelor, Master, Bachelor and Master, Doctoral), `STATUSES` (draft, recording, ready) and `RESERVED_SLUGS` (guide, propose, my-lectures, series).
   - The slug is made from the title once, at most 80 characters, with `-2` and up on a clash, and is never reserved.

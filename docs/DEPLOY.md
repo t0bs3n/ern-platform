@@ -212,7 +212,11 @@ In the admin area, page **System**, the button **Send me a test e-mail** sends a
 
 Every night at 03:00 UTC (04:00 German time in winter, 05:00 in summer) the platform saves its whole database into a private folder on the server, `ern-next/shared/storage/app/backups`, as a file named like `db-2027-01-31-030000.sql.gz` (the time in the name is UTC too). Backups older than 30 days are deleted by themselves. They hold personal data, and the privacy policy says how long they are kept. The folder can never be opened through the web.
 
-The backup needs the scheduled job (see "Scheduled jobs"). Whether it ran shows on the server as a new file every morning.
+The backup needs the scheduled job (see "Scheduled jobs"). Whether it ran shows on the server as a new file every morning, and on the System page as "Newest backup".
+
+If a backup fails, every admin gets an e-mail that names the step that failed (never an error text). If no backup was made for more than 26 hours, for example because the scheduled job stopped, the System page shows "The newest backup is older than a day. Check the scheduled job." After a restore, the safety copy counts as the newest backup, so the warning stays away for a day even if the nightly backup is broken.
+
+The technical log files are kept 14 days. At the cutover, the live `.env` gets `LOG_DAILY_DAYS=14` next to `LOG_STACK=daily` (the staging example has both).
 
 **Restoring a backup:**
 
