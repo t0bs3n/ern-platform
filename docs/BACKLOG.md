@@ -97,7 +97,7 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
   - run `php artisan db:seed --class=ContentSeeder --force` on the first upload only, so that the legal pages, conferences and team exist; on later uploads it would bring back what editors deleted
   - make sure nothing under `ern-next` except `current/public` can be opened through the main domain (Tobi reports its folder in R0-09 step 1). Note that `.htaccess` files in parent folders also apply to the subdomain.
 
-### [H] R0-11 Hosting test
+### [x] R0-11 Hosting test (2026-12-07, confirmed by Tobi)
 - Needs: R0-10
 - Tobi: See `docs/HUMAN_TODO.md`, R0-11. Before he tests: add an admin-only button on the "System" page that sends a test e-mail to the signed-in admin, add a workflow step that creates the first admin on staging from the test data (with the Member role as well, so that the release check in `docs/checks/release-1.md`, task 15, can use the member area and the directory), and give Tobi the one cron line to enter at the hosting. He starts the first upload with the button. This task decides whether the hosting carries the platform.
 - Claude's part done on 2026-11-30 (built before R0-09 with Tobi's agreement): the test e-mail button, `ern:create-admin` with the button "Create the first admin", the scheduler's web address, and the cron instructions in `docs/DEPLOY.md`. See `docs/briefs/R0-11.md`. What remains is Tobi's test on the real hosting.
