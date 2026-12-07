@@ -70,7 +70,7 @@ Under **Add environment variable**:
 
 These settings make sure that nothing reaches `main` or the server without a pull request, a green test run and your approval. They have been in place since December 2026. Before the cutover (R1-23), open each one and tick it again.
 
-- [ ] **Settings, Rules, Rulesets:** one active ruleset for the branch `main`. It requires a pull request before merging. It requires the checks "composer check" and "tests on MySQL" to pass. It blocks force pushes and deletion. The bypass list is empty, so nobody can skip it, not even you.
+- [ ] **Settings, Rules, Rulesets:** one active ruleset for the branch `main`. It requires a pull request before merging. It requires the checks "composer check", "tests on MySQL" and "tests on MariaDB" to pass (and "composer check on PHP 8.5" if you made it required, R1-42). It blocks force pushes and deletion. The bypass list is empty, so nobody can skip it, not even you.
 - [ ] **Settings, Environments, `staging` and `live`:** under "Deployment branches and tags", only `main` is allowed.
 - [ ] **Settings, Environments, `staging` and `live`:** "Required reviewers" is ticked, with you as reviewer, on both.
 - [ ] **Settings, Actions, General, Workflow permissions:** "Read repository contents and packages permissions" is chosen.

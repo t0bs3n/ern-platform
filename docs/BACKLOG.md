@@ -492,7 +492,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Two GitHub settings for Tobi: `docs/HUMAN_TODO.md`, R1-41.
 - Test: The workflow files are valid and hold the audit step and its schedule. The secret-pattern test fails on a planted example in a temporary folder and passes on the repository.
 
-### [ ] R1-42 Tests on PHP 8.5 and MariaDB 10.11
+### [x] R1-42 Tests on PHP 8.5 and MariaDB 10.11 (2026-12-08)
 - Model: sonnet
 - Needs: R1-24
 - Can: The automatic test run proves that the platform works on the server's own versions: PHP 8.5 and MariaDB 10.11 (the server runs MariaDB 10.11.19; the tests ran on MySQL 8 only).

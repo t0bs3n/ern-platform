@@ -282,6 +282,8 @@ class WorkflowFilesTest extends TestCase
         $this->assertSame('mariadb-10.11', $maria['env']['ERN_EXPECT_DB_SERVER']);
         $this->assertSame('ern_test', $maria['services']['mariadb']['env']['MARIADB_DATABASE']);
         $this->assertSame($maria['env']['DB_PASSWORD'], $maria['services']['mariadb']['env']['MARIADB_PASSWORD']);
+        $this->assertSame($maria['env']['DB_USERNAME'], $maria['services']['mariadb']['env']['MARIADB_USER']);
+        $this->assertSame($maria['env']['DB_DATABASE'], $maria['services']['mariadb']['env']['MARIADB_DATABASE']);
 
         $run = $runs($maria);
         $this->assertStringContainsString('explicit_defaults_for_timestamp = OFF', $run);

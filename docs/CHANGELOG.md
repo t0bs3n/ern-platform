@@ -73,3 +73,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R1-40: "Create the first admin" works only once; the upload builds the package in a job without the server key, never unpacks over an existing release, and its main-domain check follows redirects.
 - 2026-12-07 Security update: three packages that come with the login framework had published security advisories; updated to the fixed versions (docs/briefs/SECURITY-UPDATE-2026-12-07.md).
 - 2026-12-08 R1-41: Every check and a weekly run look for known security advisories in the packages, Dependabot proposes routine updates, and a test stops any key or password from being committed.
+- 2026-12-08 R1-42: Every check also runs the tests on PHP 8.5 and on MariaDB 10.11, the same as the server.
