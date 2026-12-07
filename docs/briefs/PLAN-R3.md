@@ -7,7 +7,7 @@ Made with `/plan-release 3` by the `planner` agent. No application code was writ
 - `docs/DATA_MODEL.md`: a section "Release 3" with the seven new tables and how they connect to what exists.
 - `docs/HUMAN_TODO.md`: a section "Release 3" with your steps.
 
-## Proposed changes to docs/DECISIONS.md (not made yet)
+## Proposed changes to docs/DECISIONS.md (agreed by Tobi on 7 December 2026 and applied; point 4 changed by security decision 9)
 `docs/DECISIONS.md` is binding, so these wait for your agreement. Point 1 depends on open question 1. When you agree, say so and Claude applies them.
 
 1. Section 2 (address plan): replace the three rows `#lectures`, `#course` and `#propose, #mylectures` with these. This depends on question 1. If Tobi says no, keep `/teaching/series/{n}`, where it then means the series currently shown.
