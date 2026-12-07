@@ -43,6 +43,25 @@
                 </fieldset>
                 <button class="btn btn-primary" type="submit" style="margin-top:1rem">Save the rights</button>
             </form>
+            <div class="x-card">
+                <h2 class="x-card-h">Two-factor sign-in</h2>
+                @if ($member->hasEnabledTwoFactorAuthentication())
+                    <p class="x-small">On since {{ $member->two_factor_confirmed_at->format('j F Y') }}.</p>
+                @else
+                    <p class="x-small">Not set up.</p>
+                @endif
+                @if ($member->is(auth()->user()))
+                    <p class="x-small x-muted">Change your own two-factor sign-in under My details.</p>
+                    <a class="x-link" href="{{ route('two-factor.show') }}">My two-factor sign-in</a>
+                @elseif ($member->hasEnabledTwoFactorAuthentication())
+                    <form method="POST" action="{{ route('admin.members.two-factor.destroy', $member) }}">
+                        @csrf
+                        @method('DELETE')
+                        <p class="x-small x-muted">For a member who lost their phone and their recovery codes. They then sign in with the password alone. An admin sets it up again at the next sign-in.</p>
+                        <button class="btn btn-outline" type="submit">Remove two-factor sign-in</button>
+                    </form>
+                @endif
+            </div>
         @else
             <div class="x-card">
                 <h2 class="x-card-h">Rights of {{ $member->full_name }}</h2>

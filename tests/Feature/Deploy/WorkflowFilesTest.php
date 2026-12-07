@@ -14,7 +14,7 @@ use Tests\TestCase;
  */
 class WorkflowFilesTest extends TestCase
 {
-    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'restore'];
+    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'restore'];
 
     private const PINNED = '/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(\/[A-Za-z0-9._\/-]+)?@[0-9a-f]{40}$/';
 
@@ -152,6 +152,35 @@ class WorkflowFilesTest extends TestCase
         $this->assertSame('deploy-staging', $workflow['concurrency']['group']);
     }
 
+    public function test_the_two_factor_reset_address_is_masked_and_only_piped_to_the_script(): void
+    {
+        $workflow = $this->workflow('reset-two-factor');
+        $step = end($workflow['jobs']['reset']['steps']);
+        $run = $step['run'];
+
+        $this->assertArrayNotHasKey('EMAIL', $step['env']);
+        $this->assertStringContainsString('jq -r', $run);
+        // A value with a line break is refused before anything is masked: a mask covers one line only.
+        $this->assertStringContainsString('*$\'\n\'*|*$\'\r\'*) echo "Type the address on one line."; exit 1', $run);
+        $this->assertLessThan(strpos($run, '::add-mask::$raw'), strpos($run, 'Type the address on one line.'));
+        $this->assertStringContainsString('::add-mask::$raw', $run);
+        $this->assertStringContainsString('::add-mask::$email', $run);
+        // Masked in the form the platform stores, so an error that repeats it is hidden too.
+        $this->assertLessThan(strpos($run, '::add-mask::$email'), strpos($run, "tr '[:upper:]' '[:lower:]'"));
+        $this->assertStringContainsString('| bash scripts/deploy.sh reset-two-factor "$TARGET"', $run);
+        $this->assertSame('deploy-${{ inputs.target }}', $workflow['concurrency']['group']);
+    }
+
+    public function test_a_two_factor_reset_on_live_needs_the_word_live(): void
+    {
+        $reset = $this->workflow('reset-two-factor');
+
+        $this->assertSame(['staging', 'live'], $reset['on']['workflow_dispatch']['inputs']['target']['options']);
+        $this->assertStringContainsString('[ "$CONFIRM" != "live" ]', $reset['jobs']['guard']['steps'][0]['run']);
+        $this->assertSame('guard', $reset['jobs']['reset']['needs']);
+        $this->assertSame('${{ inputs.target }}', $reset['jobs']['reset']['environment']);
+    }
+
     public function test_a_restore_on_live_needs_the_word_live(): void
     {
         $restore = $this->workflow('restore');
@@ -221,7 +250,7 @@ class WorkflowFilesTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(7, $count);
+        $this->assertSame(8, $count);
     }
 
     public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
@@ -242,7 +271,7 @@ class WorkflowFilesTest extends TestCase
             }
         }
         sort($found);
-        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'restore/restore', 'rollback/rollback'], $found);
+        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback'], $found);
     }
 
     public function test_every_job_names_its_runner_image(): void

@@ -56,6 +56,17 @@
         </form>
 
         <div class="x-card">
+            <h2 class="x-card-h">Two-factor sign-in</h2>
+            @if ($member->hasEnabledTwoFactorAuthentication())
+                <p class="x-small">On since {{ $member->two_factor_confirmed_at->format('j F Y') }}.</p>
+                <a class="x-link" href="{{ route('two-factor.show') }}">Manage two-factor sign-in</a>
+            @else
+                <p class="x-small">Off. Add a code from an authenticator app to your password when you sign in.</p>
+                <a class="btn btn-outline x-btn-sm" href="{{ route('two-factor.show') }}">Set up two-factor sign-in</a>
+            @endif
+        </div>
+
+        <div class="x-card">
             <h2 class="x-card-h">Download my data</h2>
             <p class="x-small">A file with everything the platform stores about you.</p>
             <a class="btn btn-outline x-btn-sm" href="{{ route('members.profile.data') }}">Download my data</a>

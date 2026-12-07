@@ -1,0 +1,81 @@
+name: Reset two-factor sign-in
+
+# Started by hand only, when an admin lost the phone and the recovery codes and no other admin can
+# remove it (docs/DEPLOY.md). The address is masked and travels only on standard input.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which site'
+        required: true
+        type: choice
+        options:
+          - staging
+          - live
+      email:
+        description: 'E-mail address of the admin'
+        required: true
+        type: string
+      confirm:
+        description: 'For the live site, type the word live'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: confirmation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: The word live for the live site
+        env:
+          TARGET: ${{ inputs.target }}
+          CONFIRM: ${{ inputs.confirm }}
+          REF: ${{ github.ref }}
+        run: |
+          # GitHub runs the copy of this file on the chosen branch, so only main may reach the server.
+          [ "$REF" = "refs/heads/main" ] || { echo "Choose the branch main when you press Run workflow."; exit 1; }
+          if [ "$TARGET" = "live" ] && [ "$CONFIRM" != "live" ]; then
+            echo "To reset two-factor sign-in on the live site, type the word live."; exit 1
+          fi
+
+  reset:
+    name: reset two-factor sign-in
+    needs: guard
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.target }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: main
+
+      - name: Reset two-factor sign-in
+        env:
+          TARGET: ${{ inputs.target }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          PHP_BIN: ${{ vars.PHP_BIN }}
+        run: |
+          raw="$(jq -r '.inputs.email // empty' "$GITHUB_EVENT_PATH")"
+          # A value with a line break would be masked only in its first line: refuse it unseen.
+          case "$raw" in *$'\n'*|*$'\r'*) echo "Type the address on one line."; exit 1 ;; esac
+          echo "::add-mask::$raw"
+          # The same form the platform stores (no spaces, small letters), so an error message
+          # that repeats the address is masked too.
+          email="$(printf '%s' "$raw" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          echo "::add-mask::$email"
+          printf '%s\n' "$email" | bash scripts/deploy.sh reset-two-factor "$TARGET"

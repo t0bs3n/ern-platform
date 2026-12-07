@@ -85,6 +85,42 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(3)->by('reset-mail|'.sha1(Str::lower(trim(Input::text($request->input('email')))))),
         ]);
 
+        // The code at sign-in (R1-29): per account that typed the right password, 5 a minute and 50 a day.
+        // A guessed code needs about 330,000 tries; 50 a day keeps that out of reach. Someone who knows the
+        // password can slow the real member down for a day at most; a password reset clears the counter.
+        RateLimiter::for('two-factor', function (Request $request) {
+            $key = FortifyServiceProvider::twoFactorLimitKey($request);
+            $answer = function (Request $request, array $headers) {
+                $seconds = (int) ($headers['Retry-After'] ?? 60);
+                if ($seconds <= 5400) {
+                    $minutes = max(1, (int) ceil($seconds / 60));
+                    $wait = $minutes.' '.($minutes === 1 ? 'minute' : 'minutes');
+                } else {
+                    $wait = (int) ceil($seconds / 3600).' hours';
+                }
+                $recovery = $request->filled('recovery_code');
+
+                return redirect()->route('two-factor.login', $recovery ? ['recovery' => 1] : [])
+                    ->withErrors([$recovery ? 'recovery_code' : 'code' => 'Too many wrong codes. Please try again in '.$wait.'.']);
+            };
+
+            return [
+                Limit::perMinute(5)->by('minute|'.$key)->response($answer),
+                Limit::perDay(50)->by('day|'.$key)->response($answer),
+            ];
+        });
+
+        // Confirming the setup (R1-29): five tries in ten minutes per member, like the fresh password check.
+        RateLimiter::for('two-factor-setup', fn (Request $request) => Limit::perMinutes(10, 5)
+            ->by('two-factor-setup|'.$request->user()?->id)
+            ->response(function (Request $request, array $headers) {
+                $minutes = max(1, (int) ceil(((int) ($headers['Retry-After'] ?? 60)) / 60));
+
+                return redirect()->route('two-factor.show')->withErrors([
+                    'code' => 'Too many tries. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.',
+                ]);
+            }));
+
         // The fresh password check (R1-28): five tries in ten minutes per signed-in member.
         // Someone at an admin's open computer cannot guess on; only the account's own session can be slowed.
         RateLimiter::for('password-confirm', fn (Request $request) => Limit::perMinutes(10, 5)

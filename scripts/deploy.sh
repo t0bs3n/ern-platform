@@ -4,6 +4,7 @@
 #   deploy.sh [--dry-run] upload <staging|live>
 #   deploy.sh [--dry-run] rollback <staging|live>
 #   deploy.sh [--dry-run] create-admin staging       reads the e-mail address from stdin (R0-11)
+#   deploy.sh [--dry-run] reset-two-factor <staging|live>   reads the admin's e-mail address from stdin (R1-29)
 #   deploy.sh [--dry-run] restore <staging|live> <latest|db-YYYY-MM-DD-HHMMSS.sql.gz>   (R0-12)
 #
 # --dry-run prints what would run instead of running it (except the server fingerprint check).
@@ -123,6 +124,20 @@ create_admin() {
     fi
 }
 
+# Remove the two-factor sign-in of an admin who cannot sign in any more (R1-29). The address travels on
+# stdin, never as an argument, and is not printed. The workflow has asked for the word live and Tobi's
+# approval for the live site.
+reset_two_factor() {
+    local email=""
+    IFS= read -r email || true
+    [ -n "$email" ] || stop "No e-mail address was given."
+    if [ "$DRY" = 1 ]; then
+        printf '+ ssh <server> cd <deploy-path>/current && php artisan ern:reset-two-factor  (address on stdin)\n'
+    else
+        printf '%s\n' "$email" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "cd $Q_PATH/current && $Q_PHP artisan ern:reset-two-factor"
+    fi
+}
+
 # Put a backup back (R0-12). On live the workflow has already asked for the word live and for
 # Tobi's approval, so the command gets --force there.
 restore() {
@@ -161,6 +176,7 @@ case "$ACTION" in
     upload) upload ;;
     rollback) rollback ;;
     create-admin) create_admin ;;
+    reset-two-factor) reset_two_factor ;;
     restore) restore "$@" ;;
-    *) stop "Use: deploy.sh [--dry-run] upload|rollback|create-admin|restore <staging|live>" ;;
+    *) stop "Use: deploy.sh [--dry-run] upload|rollback|create-admin|reset-two-factor|restore <staging|live>" ;;
 esac

@@ -211,6 +211,7 @@ class ProfileController extends Controller
             'account_created_at' => $time($member->created_at),
             'last_changed_at' => $time($member->updated_at),
             'membership_end_requested_at' => $time($member->membership_end_requested_at),
+            'two_factor_sign_in_on_since' => $time($member->two_factor_confirmed_at),
             'application' => $decision ? [
                 'applied_on' => $decision->applied_at?->toDateString(),
                 'agreed_to_code_of_conduct_and_privacy_policy_at' => $time($decision->agreed_at),

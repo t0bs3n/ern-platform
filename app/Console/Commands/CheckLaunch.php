@@ -17,7 +17,7 @@ use Throwable;
  * Says whether the platform may go live. The live upload (scripts/server.sh) runs it before anything
  * on the site changes and stops if it fails. It lists every point that is not ready, each in one fixed
  * sentence that names the setting. It never prints a value: no sentence is built from a setting.
- * R1-29 adds one more point (every admin has two-factor sign-in) as one more private method.
+ * One of the points is that every admin has confirmed two-factor sign-in (R1-29), except on the very first upload.
  */
 #[Signature('ern:check-launch {--shared= : The folder with .env and .htaccess (default: ../../shared next to the release)}')]
 #[Description('Refuse to go live while the privacy policy or the live settings are not ready')]
@@ -42,6 +42,7 @@ class CheckLaunch extends Command
             ...$this->privacyProblems($first),
             ...$this->settingProblems(),
             ...$this->accountProblems(),
+            ...$this->twoFactorProblems($first),
             ...$this->folderProblems(),
             ...$this->fileProblems(),
         ];
@@ -205,6 +206,36 @@ class CheckLaunch extends Command
         return [];
     }
 
+    /**
+     * Every admin has confirmed two-factor sign-in (R1-29). Not on the first upload: no admin can have
+     * signed in yet. The sentence names no person and no count.
+     *
+     * @return list<string>
+     */
+    private function twoFactorProblems(bool $first): array
+    {
+        if ($first) {
+            return [];
+        }
+
+        try {
+            // The upload that brings two-factor runs this check before its migration: the columns do not
+            // exist yet, so no admin can have it. Refusing then would make the feature impossible to upload.
+            if (! Schema::hasTable('users') || ! Schema::hasTable('user_roles') || ! Schema::hasColumn('users', 'two_factor_confirmed_at')) {
+                return [];
+            }
+
+            $missing = User::query()->whereNotNull('approved_at')
+                ->whereHas('roles', fn ($roles) => $roles->where('role', Role::Admin->value))
+                ->where(fn ($q) => $q->whereNull('two_factor_secret')->orWhereNull('two_factor_confirmed_at'))
+                ->exists();
+        } catch (Throwable) {
+            return ['The database cannot be reached with the settings in shared/.env.'];
+        }
+
+        return $missing ? ['An admin has not set up two-factor sign-in. Each admin signs in once and sets it up, or the admin role is removed first.'] : [];
+    }
+
     private function exampleList(): string
     {
         return implode(', ', array_slice(self::EXAMPLE_DOMAINS, 0, -1)).', '.self::EXAMPLE_DOMAINS[count(self::EXAMPLE_DOMAINS) - 1];
@@ -257,6 +288,7 @@ class CheckLaunch extends Command
             if ($this->noAdmin()) {
                 $notes[] = '- There is no admin yet. Create the first admin after this upload (docs/DEPLOY.md, "Creating the first admin").';
             }
+            $notes[] = '- Every admin sets up two-factor sign-in at the first sign-in. The next upload to live is refused until each admin has done so.';
             if (! Schema::hasTable('system_values') || SystemValue::time(SystemValue::LAST_SCHEDULED_RUN) === null) {
                 $notes[] = '- The scheduled jobs have not run yet. Set up the cron job after this upload (docs/DEPLOY.md, "Scheduled jobs (cron)"). Until then there are no nightly backups.';
             }

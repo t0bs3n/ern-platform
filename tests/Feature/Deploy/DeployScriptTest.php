@@ -255,6 +255,25 @@ class DeployScriptTest extends TestCase
         $this->assertStringContainsString('No e-mail address was given', $out);
     }
 
+    public function test_reset_two_factor_dry_run_shows_a_placeholder_and_never_the_address(): void
+    {
+        foreach (['staging', 'live'] as $target) {
+            [$code, $out] = $this->deploy('--dry-run reset-two-factor '.$target, [], "lost.admin@example.test\n");
+
+            $this->assertSame(0, $code, $out);
+            $this->assertStringContainsString('ern:reset-two-factor  (address on stdin)', $out);
+            $this->assertStringNotContainsString('lost.admin', $out);
+        }
+    }
+
+    public function test_reset_two_factor_stops_without_an_address(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run reset-two-factor staging');
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('No e-mail address was given', $out);
+    }
+
     public function test_a_restore_names_only_real_backup_files_and_forces_only_on_live(): void
     {
         [$code, $out] = $this->deploy('--dry-run restore staging db-2027-01-31-030000.sql.gz');

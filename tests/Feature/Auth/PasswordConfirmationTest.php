@@ -293,8 +293,8 @@ class PasswordConfirmationTest extends TestCase
 
     public function test_the_sensitive_routes_check_the_gate_before_the_password(): void
     {
-        // R1-29, R1-31, R3-05 and R3-18 add their routes to this list.
-        foreach (['admin.members.roles', 'admin.members.export'] as $name) {
+        // R1-31, R3-05 and R3-18 add their routes to this list.
+        foreach (['admin.members.roles', 'admin.members.export', 'admin.members.two-factor.destroy', 'two-factor.disable', 'two-factor.regenerate-recovery-codes'] as $name) {
             $middleware = array_values(Route::getRoutes()->getByName($name)->gatherMiddleware());
             $this->assertContains('password.confirm', $middleware, $name);
             $position = array_search('password.confirm', $middleware, true);
@@ -305,7 +305,7 @@ class PasswordConfirmationTest extends TestCase
             }
         }
 
-        foreach (['admin.members.applications.approve', 'admin.members.applications.decline', 'admin.members.show', 'admin.system.test-mail', 'members.profile.email'] as $name) {
+        foreach (['admin.members.applications.approve', 'admin.members.applications.decline', 'admin.members.show', 'admin.system.test-mail', 'members.profile.email', 'two-factor.enable', 'two-factor.confirm'] as $name) {
             $this->assertNotContains('password.confirm', Route::getRoutes()->getByName($name)->gatherMiddleware(), $name);
         }
     }

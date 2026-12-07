@@ -485,9 +485,10 @@ class LaunchCheckTest extends TestCase
 
     public function test_an_admin_who_is_not_approved_still_counts_as_no_admin(): void
     {
+        // Made before ready(): that sets a fake application key, and a test admin's two-factor secret is encrypted with the real one.
+        User::factory()->withRoles(Role::Admin)->unapproved()->create(['email' => 'pending@uni.invalid']);
         $this->ready();
         File::delete($this->shared.'/.content-seeded');
-        User::factory()->withRoles(Role::Admin)->unapproved()->create(['email' => 'pending@uni.invalid']);
 
         [$code, $out] = $this->check();
 
@@ -497,9 +498,9 @@ class LaunchCheckTest extends TestCase
 
     public function test_first_upload_with_an_admin_does_not_warn_about_the_admin(): void
     {
+        User::factory()->withRoles(Role::Admin)->create(['email' => 'admin@uni.invalid']);
         $this->ready();
         File::delete($this->shared.'/.content-seeded');
-        User::factory()->withRoles(Role::Admin)->create(['email' => 'admin@uni.invalid']);
         SystemValue::query()->create(['key' => SystemValue::LAST_SCHEDULED_RUN, 'value' => now()->toIso8601String()]);
 
         [$code, $out] = $this->check();
@@ -507,5 +508,82 @@ class LaunchCheckTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertStringNotContainsString('There is no admin yet.', $out);
         $this->assertStringNotContainsString('The scheduled jobs have not run yet.', $out);
+    }
+
+    public function test_it_refuses_while_an_admin_has_no_confirmed_two_factor(): void
+    {
+        User::factory()->withRoles(Role::Admin)->withoutTwoFactor()->create(['email' => 'admin@uni.invalid']);
+        $this->ready();
+
+        $out = $this->assertRefusedWith('An admin has not set up two-factor sign-in. Each admin signs in once and sets it up, or the admin role is removed first.');
+
+        $this->assertStringNotContainsString('admin@uni.invalid', $out);
+    }
+
+    public function test_an_unconfirmed_setup_counts_as_missing(): void
+    {
+        User::factory()->withRoles(Role::Admin)->create(['two_factor_confirmed_at' => null, 'email' => 'u@uni.invalid']);
+        $this->ready();
+
+        $this->assertRefusedWith('An admin has not set up two-factor sign-in.');
+    }
+
+    public function test_an_admin_with_two_factor_passes(): void
+    {
+        User::factory()->withRoles(Role::Admin)->create(['email' => 'user1@uni.invalid']);
+        $this->ready();
+
+        [$code, $out] = $this->check();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringNotContainsString('two-factor', $out);
+    }
+
+    public function test_a_team_role_without_two_factor_does_not_fail(): void
+    {
+        User::factory()->withRoles(Role::Editor)->create(['email' => 'user2@uni.invalid']);
+        User::factory()->create(['email' => 'user3@uni.invalid']);
+        User::factory()->withRoles(Role::Admin)->create(['email' => 'user4@uni.invalid']);
+        $this->ready();
+
+        [$code, $out] = $this->check();
+
+        $this->assertSame(0, $code, $out);
+    }
+
+    public function test_an_admin_who_is_not_approved_does_not_fail_the_two_factor_point(): void
+    {
+        User::factory()->withRoles(Role::Admin)->withoutTwoFactor()->unapproved()->create(['email' => 'user5@uni.invalid']);
+        $this->ready();
+
+        [$code, $out] = $this->check();
+
+        $this->assertSame(0, $code, $out);
+    }
+
+    public function test_the_first_upload_does_not_fail_for_two_factor_and_prints_the_note(): void
+    {
+        User::factory()->withRoles(Role::Admin)->withoutTwoFactor()->create(['email' => 'user6@uni.invalid']);
+        $this->ready();
+        File::delete($this->shared.'/.content-seeded');
+
+        [$code, $out] = $this->check();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('- Every admin sets up two-factor sign-in at the first sign-in. The next upload to live is refused until each admin has done so.', $out);
+    }
+
+    public function test_the_upload_that_brings_the_columns_is_not_refused(): void
+    {
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('Dropping a column ends the test transaction on MySQL.');
+        }
+        User::factory()->withRoles(Role::Admin)->withoutTwoFactor()->create(['email' => 'user7@uni.invalid']);
+        $this->ready();
+        Schema::table('users', fn ($table) => $table->dropColumn(['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at']));
+
+        [$code, $out] = $this->check();
+
+        $this->assertSame(0, $code, $out);
     }
 }

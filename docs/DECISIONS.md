@@ -10,7 +10,7 @@ These decisions are binding for every task. Change one only with Tobi's agreemen
 | Database | MySQL on staging and live. SQLite on the developer's Mac and in the tests, so that nothing has to be installed. Migrations must run on both. |
 | Front end | Blade templates. One stylesheet, `public/css/ern.css`, made from `docs/mockup/theme.css` and `docs/mockup/app.css`. Small scripts in `public/js/` without a framework. No npm, no Vite, no Tailwind. Remove the framework's Node scaffolding. |
 | Works without scripts | Every page and every form works with JavaScript switched off. Scripts only add comfort (menus, filters without reload, copy buttons). |
-| Login | Laravel Fortify with our own Blade views: sign-in, sign-out, password reset, e-mail verification. Public registration is switched off, because membership goes through the application in release 1. If Fortify has been superseded, use the framework's current equivalent and record it here. |
+| Login | Laravel Fortify with our own Blade views: sign-in, sign-out, password reset, e-mail verification. Public registration is switched off, because membership goes through the application in release 1. If Fortify has been superseded, use the framework's current equivalent and record it here. Two-factor sign-in with an authenticator app (Fortify's own, with confirmation and eight one-time recovery codes): required for admins, offered to every other member (R1-29). |
 | Roles | One user can hold several roles: member, reviewer, final_editor, conference_team, database_lead, lecture_team, editor, admin. Checks go through policies and gates. Admin holds every right. |
 | Tests | PHPUnit, as shipped with the framework. Feature tests for every page and every action, including one test per permission check that a wrong role is refused. |
 | Code style | Laravel Pint with its default rules. |
@@ -56,6 +56,7 @@ Uploading, decided by R0-10 (details in `docs/DEPLOY.md`):
 Composer packages and why (recorded by the full review, 26 November 2026):
 
 - `laravel/framework`, `laravel/fortify`: the framework and its login parts (see Login above).
+- `pragmarx/google2fa` and `bacon/bacon-qr-code`, with their helpers `paragonie/constant_time_encoding` and `dasprid/enum` (recorded by R1-29): not required by us directly; they come with `laravel/fortify` and are its two-factor sign-in. The first checks the six-digit codes of an authenticator app (TOTP, RFC 6238), the second draws the setup QR code as SVG on the server, so no outside service, no image request and no script is needed. They are updated with Fortify.
 - `laravel/tinker`: the framework's console, shipped with it. Kept for looking into a problem on the server by hand.
 - Development only, never uploaded: `phpunit/phpunit`, `mockery/mockery`, `fakerphp/faker` (tests and invented test data), `laravel/pint` (code style), `nunomaduro/collision` and `laravel/pao` (readable test output), `laravel/pail` (reading the log while developing). All came with the framework's starter.
 - PHP extension `intl`, required by R2-01 (`composer.json`): the citation keys of the database remove accents exactly as the mockup does. The upload stops with a plain message if the server lacks it.
@@ -86,8 +87,8 @@ The mockup uses `#` addresses. The platform uses these:
 | `#about`, `#involved`, `#join` | `/about`, `/get-involved`, `/join` |
 | `#conduct`, `#concern`, `#imprint` | `/code-of-conduct`, `/report-a-concern`, `/imprint`, privacy policy `/privacy` |
 | `#members` | `/members`, directory `/members/directory`, researcher `/members/{slug}`, profile `/members/profile` |
-| sign-in | `/members/sign-in`, also `/members/forgot-password`, `/members/reset-password/{token}`, `/members/activate/{user}`, `/members/confirm-password` (added by R1-28 on 7 December 2026: the fresh password check) |
-| `#admin` | `/admin`, with the tabs as `/admin/{tab}`; the Database tab as `/admin/database/entries`, `/admin/database/lists`, `/admin/database/reports`; the Teaching tab as `/admin/teaching/proposals` (one proposal `/admin/teaching/proposals/{id}`, a new one `/admin/teaching/proposals/new`), `/admin/teaching/program`, `/admin/teaching/library` (one unit `/admin/teaching/units/{id}` with `/preview`, `/slides` and `/delete`). Every `{id}` address uses `whereNumber`. |
+| sign-in | `/members/sign-in`, also `/members/forgot-password`, `/members/reset-password/{token}`, `/members/activate/{user}`, `/members/confirm-password` (added by R1-28 on 7 December 2026: the fresh password check), `/members/two-factor-challenge` and `/members/two-factor` (with `/confirm` and `/recovery-codes`) (added by R1-29: two-factor sign-in) |
+| `#admin` | `/admin`, with the tabs as `/admin/{tab}`; a member's two-factor sign-in is removed at `/admin/members/{member}/two-factor` (added by R1-29); the Database tab as `/admin/database/entries`, `/admin/database/lists`, `/admin/database/reports`; the Teaching tab as `/admin/teaching/proposals` (one proposal `/admin/teaching/proposals/{id}`, a new one `/admin/teaching/proposals/new`), `/admin/teaching/program`, `/admin/teaching/library` (one unit `/admin/teaching/units/{id}` with `/preview`, `/slides` and `/delete`). Every `{id}` address uses `whereNumber`. |
 | `#guide` | not built. It explains the mockup. |
 | (none) | `/system/run-schedule/{token}`: the scheduler's address for a hosting that can only call web addresses (docs/DEPLOY.md) |
 | feeds | `/feed/news.xml`, `/feed/database.xml` |

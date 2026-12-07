@@ -20,10 +20,12 @@ use App\Support\Input;
 use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -126,6 +128,28 @@ class MembersAdminController extends Controller
         }
 
         return redirect()->route('admin.members.show', $member)->with('status', $message);
+    }
+
+    /** An admin removes another member's two-factor sign-in (R1-29). Fresh password check; logged without any secret. */
+    public function removeTwoFactor(Request $request, User $member, DisableTwoFactorAuthentication $disable): RedirectResponse
+    {
+        abort_unless($member->isApproved(), 404);
+
+        $back = redirect()->route('admin.members.show', $member);
+
+        if ($member->is($request->user())) {
+            return $back->with('status', 'Change your own two-factor sign-in under My details.');
+        }
+        if ($member->two_factor_secret === null) {
+            return $back->with('status', $member->full_name.' has no two-factor sign-in.');
+        }
+
+        DB::transaction(function () use ($disable, $member, $request) {
+            $disable($member);
+            MemberAdminLog::write(MemberAdminLog::TWO_FACTOR_REMOVED, $request->user()->id, $member->id);
+        });
+
+        return $back->with('status', 'Two-factor sign-in removed for '.$member->full_name.'.');
     }
 
     /** The member list as a CSV file. Logged. */

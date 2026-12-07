@@ -2,6 +2,10 @@
 
 The tables of the platform and how they connect, written release by release. Release 0 and 1 tables are described in their migrations under `database/migrations`.
 
+## Release 1: users, two-factor columns (R1-29)
+
+Three columns on `users`, the same as Fortify's own: `two_factor_secret` (text, nullable), `two_factor_recovery_codes` (text, nullable) and `two_factor_confirmed_at` (timestamp, nullable). The first two are encrypted with the application key (Fortify's design; the codes are encrypted, not hashed). Nobody sees them: they are hidden on the model and never in "Download my data" (only the "on since" time is), the member export, an admin page, a log or an e-mail. They are emptied when the member switches two-factor off, when an admin removes it, when the reset command runs and (R1-31) when a membership ends. Backups keep them for 30 days like every other column. The members log (`member_admin_log`) gets two action words, without a migration: `two_factor_removed` (actor: the admin, member: the member) and `two_factor_reset` (no actor, member: the admin; written by the command). Ids only.
+
 ## Release 2: Database
 
 Planned on 30 November 2026 by `/plan-release 2`. Eight new tables, one search interface, no change to existing tables. All migrations run on SQLite and MySQL. Times in UTC.
