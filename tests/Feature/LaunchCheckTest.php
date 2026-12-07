@@ -452,6 +452,12 @@ class LaunchCheckTest extends TestCase
 
     public function test_a_truly_empty_database_on_the_first_upload_passes_with_both_notes(): void
     {
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            // As in the column test below: on MySQL, dropping tables that others point to is
+            // refused and ends the test transaction. The check's table guards are the same on
+            // every database, so SQLite proves them.
+            $this->markTestSkipped('Dropping linked tables ends the test transaction on MySQL.');
+        }
         $this->ready();
         File::delete($this->shared.'/.content-seeded');
         foreach (['user_roles', 'users', 'system_values', 'pages'] as $table) {
