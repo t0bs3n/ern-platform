@@ -280,18 +280,25 @@ class PasswordRulesTest extends TestCase
 
     public function test_reset_email_contains_nothing_typed(): void
     {
+        Mail::fake();
         $this->travelTo('2026-12-07 14:05:09');
         [$member, $token] = $this->resetMember();
-        $mail = new PasswordWasReset($member, now()->toImmutable());
 
-        foreach ([$mail->render(), view('mail.password-was-reset-text', ['member' => $member, 'at' => $mail->at])->render()] as $body) {
-            $this->assertStringContainsString('board@esportsresearch.net', $body);
-            $this->assertStringContainsString('7 December 2026 at 14:05 UTC', $body);
-            $this->assertStringContainsString('If this was not you, write to board@esportsresearch.net.', $body);
-            foreach ([self::GOOD, $token, 'http', Hash::make(self::GOOD)] as $forbidden) {
-                $this->assertStringNotContainsString($forbidden, $body);
+        $this->reset($member, $token, self::GOOD)->assertSessionHasNoErrors();
+
+        Mail::assertSent(PasswordWasReset::class, function (PasswordWasReset $mail) use ($token) {
+            $hash = strtoupper(sha1(self::GOOD));
+            $bodies = [$mail->render(), view('mail.password-was-reset-text', ['member' => $mail->member, 'at' => $mail->at])->render()];
+            foreach ($bodies as $body) {
+                $this->assertStringContainsString('7 December 2026 at 14:05 UTC', $body);
+                $this->assertStringContainsString('If this was not you, write to board@esportsresearch.net.', $body);
+                foreach ([self::GOOD, $token, 'http', $hash, substr($hash, 0, 6)] as $forbidden) {
+                    $this->assertStringNotContainsString($forbidden, strtoupper($forbidden) === $forbidden ? strtoupper($body) : $body);
+                }
             }
-        }
+
+            return true;
+        });
     }
 
     public function test_reset_succeeds_when_the_email_cannot_be_sent(): void
@@ -325,6 +332,18 @@ class PasswordRulesTest extends TestCase
         $this->get($link)->assertSee('At least 12 characters.')->assertDontSee('At least eight');
         $this->get('/members/reset-password/'.$token.'?email='.$member->email)->assertSee('At least 12 characters.')->assertDontSee('At least eight');
         $this->actingAs($member)->get('/members/profile')->assertSee('At least 12 characters.')->assertDontSee('At least eight');
+    }
+
+    public function test_wrong_current_password_sends_nothing_out(): void
+    {
+        $member = $this->changeMember();
+
+        $this->actingAs($member)->put('/members/profile/password', [
+            'current_password' => 'not-the-old-password', 'password' => self::GOOD, 'password_confirmation' => self::GOOD,
+        ])->assertSessionHasErrors(['current_password' => 'The password is not right.'], null, 'updatePassword');
+
+        $this->assertTrue(Hash::check(self::OLD, $member->fresh()->password));
+        Http::assertNothingSent();
     }
 
     public function test_guest_cannot_change_password_and_nothing_is_sent_out(): void
