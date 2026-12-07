@@ -46,7 +46,7 @@ final class EndMembership
                 $this->erasures->append($locked, now());
             });
         } catch (\Throwable $e) {
-            if ($lineMayExist) {
+            if ($lineMayExist && $this->notEnded($member->id)) {
                 // The commit itself failed after the line was written: cancel the line, so that a restore
                 // does not end a member whose ending never happened.
                 try {
@@ -58,5 +58,27 @@ final class EndMembership
 
             throw $e instanceof ErasureListException ? new DecisionException($e->getMessage(), previous: $e) : $e;
         }
+    }
+
+    /**
+     * Read fresh, after the failure: did the ending reach the database after all (a commit that reported an
+     * error but went through)? Then the line must stay. If it cannot be read, nothing is withdrawn.
+     */
+    private function notEnded(int $id): bool
+    {
+        foreach ([false, true] as $reconnect) {
+            try {
+                if ($reconnect) {
+                    DB::reconnect();
+                }
+
+                return DB::table('users')->where('id', $id)->value('membership_ended_at') === null;
+            } catch (\Throwable) {
+                // Try once more on a new connection.
+            }
+        }
+        Log::warning('The state of an ending could not be read. Its line on the list of ended memberships was kept.');
+
+        return false;
     }
 }

@@ -564,4 +564,39 @@ class EndMembershipTest extends TestCase
         $this->assertStringEndsWith(' withdrawn', $lines[2]);
         $this->assertSame([], (new ErasureList)->entries());
     }
+
+    public function test_an_ending_that_reached_the_database_keeps_its_line_when_the_commit_reports_an_error(): void
+    {
+        $this->app->instance(ErasureList::class, new class extends ErasureList
+        {
+            public function append(User $member, CarbonInterface $at): void
+            {
+                parent::append($member, $at);
+                // The ending is written to the row inside the transaction. The error comes after the commit.
+                DB::afterCommit(fn () => throw new \RuntimeException('error after the commit'));
+            }
+        });
+
+        try {
+            app(EndMembership::class)($this->admin, $this->member);
+        } catch (\RuntimeException) {
+        }
+
+        // Whether or not the test's own transaction lets the callback run, the list must agree with the row.
+        $ended = $this->member->fresh()->membership_ended_at !== null;
+        $entries = (new ErasureList)->entries();
+        $this->assertSame($ended, $entries !== []);
+        $this->assertStringNotContainsString('withdrawn', $this->listFile());
+    }
+
+    public function test_a_line_is_only_withdrawn_when_the_row_is_not_ended(): void
+    {
+        $check = new \ReflectionMethod(EndMembership::class, 'notEnded');
+        $service = app(EndMembership::class);
+
+        $this->assertTrue($check->invoke($service, $this->member->id));
+
+        $this->member->forceFill(['membership_ended_at' => now()])->save();
+        $this->assertFalse($check->invoke($service, $this->member->id));
+    }
 }

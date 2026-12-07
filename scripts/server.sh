@@ -73,7 +73,12 @@ make_key_if_empty() {
 make_erasure_key_if_empty() {
     local env="$ROOT/shared/.env" list="$ROOT/shared/storage/app/erasures/ended-memberships.txt" key
     # Set means: a value with at least one letter or digit, with or without quotes.
-    if grep -qE "^ERN_ERASURE_KEY=[\"']?[A-Za-z0-9]" "$env"; then return; fi
+    if grep -qE "^ERN_ERASURE_KEY=[\"']?[A-Za-z0-9]" "$env"; then
+        # The platform treats a key shorter than 32 characters as missing. Say so here, before anything changes.
+        key="$(grep -E '^ERN_ERASURE_KEY=' "$env" | tail -n 1 | cut -d= -f2- | tr -d "\"' \r" || true)"
+        [ "${#key}" -ge 32 ] || stop "ERN_ERASURE_KEY in shared/.env is shorter than 32 characters. Put back the key from the key holders' copy first. Nothing was changed."
+        return
+    fi
     [ -s "$list" ] && stop "ERN_ERASURE_KEY is empty in shared/.env, but the list of ended memberships exists. Put back ERN_ERASURE_KEY from the key holders' copy first. Nothing was changed."
     key="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
     [ "${#key}" -eq 64 ] || stop "The erasure key could not be made. Nothing was changed. Tell Claude."

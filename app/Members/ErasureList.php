@@ -80,15 +80,20 @@ class ErasureList
         $path = $this->path();
         $content = is_file($path) ? file_get_contents($path) : '';
         if ($content === false) {
-            throw new ErasureListException('The list of ended memberships is damaged. Nothing was changed. Tell Claude.');
+            throw new ErasureListException('The list of ended memberships is damaged. Nothing was changed. Tell the person who maintains the platform.');
         }
         if ($content === '') {
             return [];
         }
 
         $lines = explode("\n", $content);
-        // A file that does not end with a line break was cut off in the middle of a line.
-        if (array_pop($lines) !== '' || $lines === []) {
+        // A last line without a line break was cut off by a failed write. That ending was rolled back (see
+        // EndMembership), so the line is skipped. The next write ends it with a line break.
+        $last = array_pop($lines);
+        if ($last !== '' && ! preg_match(self::RECORD, $last) && ! $this->isCutOff($last)) {
+            throw $this->damaged();
+        }
+        if ($lines === []) {
             throw $this->damaged();
         }
         $first = array_shift($lines);
@@ -103,6 +108,11 @@ class ErasureList
         $entries = [];
         foreach ($lines as $line) {
             if (! preg_match(self::RECORD, $line)) {
+                // A cut-off line that a later write ended with a line break. It never holds a real entry:
+                // only anything that is not the start of a record at all makes the list damaged.
+                if ($this->isCutOff($line)) {
+                    continue;
+                }
                 throw $this->damaged();
             }
             [$hash, $date] = explode(' ', $line);
@@ -116,9 +126,25 @@ class ErasureList
         return $entries;
     }
 
+    /** Whether the line is the beginning of a record, as a write that failed part-way leaves it. */
+    private function isCutOff(string $line): bool
+    {
+        if (preg_match('/^[0-9a-f]{0,63}$/', $line)) {
+            return true;
+        }
+        if (preg_match('/^[0-9a-f]{64}( (\d{0,4}|\d{4}-\d{0,2}|\d{4}-\d{2}-\d{0,2}))?$/', $line)) {
+            return true;
+        }
+        if (preg_match('/^[0-9a-f]{64} \d{4}-\d{2}-\d{2} (.*)$/', $line, $m)) {
+            return str_starts_with('withdrawn', $m[1]);
+        }
+
+        return false;
+    }
+
     private function damaged(): ErasureListException
     {
-        return new ErasureListException('The list of ended memberships is damaged. Nothing was changed. Tell Claude.');
+        return new ErasureListException('The list of ended memberships is damaged. Nothing was changed. Tell the person who maintains the platform.');
     }
 
     public function append(User $member, CarbonInterface $at): void
@@ -170,7 +196,9 @@ class ErasureList
                     if ($first === false || ! hash_equals($this->checkLine($key)."\n", $first)) {
                         throw new ErasureListException("The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.");
                     }
-                    $out = $line;
+                    // A write that failed part-way leaves a line without its line break: end it first.
+                    fseek($handle, -1, SEEK_END);
+                    $out = (fread($handle, 1) === "\n" ? '' : "\n").$line;
                 }
                 $written = fwrite($handle, $out);
                 if ($written !== strlen($out) || ! fflush($handle)) {

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Backup\SqlDumper;
+use App\Enums\Role;
 use App\Members\ErasureList;
 use App\Members\ErasureListException;
 use App\Members\PrivilegedRoles;
@@ -101,7 +102,7 @@ class RestoreBackup extends Command
         } catch (\Throwable $e) {
             Artisan::call('up');
             $this->error($e instanceof ErasureListException ? $e->getMessage() : 'The list of ended memberships could not be read.');
-            $this->error('Nothing was changed.');
+            $this->error('The database was not changed. The safety copy '.$safety.' was saved before.');
 
             return self::FAILURE;
         }
@@ -122,6 +123,7 @@ class RestoreBackup extends Command
 
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
+            $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
@@ -133,6 +135,9 @@ class RestoreBackup extends Command
 
         Artisan::call('up');
         $this->info('Ended memberships applied again: '.$reapplied.'.');
+        if ($noAdminLeft) {
+            $this->warn('No admin is left. Run "Create the first admin".');
+        }
         $this->info('Members whose admin, final editor or member-management roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
         $this->info('Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
 
@@ -162,5 +167,13 @@ class RestoreBackup extends Command
             SystemValue::put(SystemValue::LAST_RESTORE_FILE, $file);
             SystemValue::put(SystemValue::LAST_RESTORE_REAPPLIED, (string) $reapplied);
         });
+    }
+
+    /** Whether an approved member holds the admin role. Numbers only: nobody is named. */
+    private function anAdminRemains(): bool
+    {
+        return User::query()->whereNotNull('approved_at')->whereNull('membership_ended_at')
+            ->whereIn('id', DB::table('user_roles')->where('role', Role::Admin->value)->select('user_id'))
+            ->exists();
     }
 }

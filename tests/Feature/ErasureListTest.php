@@ -108,13 +108,13 @@ class ErasureListTest extends TestCase
         $this->list->append($member, now());
         $path = config('ern.erasure_list');
 
-        foreach (["not a record\n", substr($this->lines()[1], 0, 30)] as $bad) {
+        foreach (["not a record\n", substr($this->lines()[1], 0, 30).'!'."\n"] as $bad) {
             File::put($path, $this->lines()[0]."\n".$bad);
             try {
                 $this->list->entries();
                 $this->fail('A damaged list must stop.');
             } catch (ErasureListException $e) {
-                $this->assertSame('The list of ended memberships is damaged. Nothing was changed. Tell Claude.', $e->getMessage());
+                $this->assertSame('The list of ended memberships is damaged. Nothing was changed. Tell the person who maintains the platform.', $e->getMessage());
             }
         }
     }
@@ -176,5 +176,37 @@ class ErasureListTest extends TestCase
 
         $this->assertSame('0600', substr(sprintf('%o', fileperms(config('ern.erasure_list'))), -4));
         $this->assertSame('0700', substr(sprintf('%o', fileperms(dirname(config('ern.erasure_list')))), -4));
+    }
+
+    public function test_a_cut_off_line_does_not_block_the_list_and_the_next_write_repairs_it(): void
+    {
+        $first = User::factory()->create();
+        $second = User::factory()->create();
+        $this->list->append($first, now());
+        // A write that failed part-way: half a hash, no line break.
+        file_put_contents(config('ern.erasure_list'), substr(hash('sha256', 'x'), 0, 30), FILE_APPEND);
+
+        // Reading works before the repair, and holds the real entry only.
+        $this->assertSame([$this->list->hash($first)], array_keys($this->list->entries()));
+
+        $this->list->append($second, now());
+
+        $this->assertEqualsCanonicalizing([$this->list->hash($first), $this->list->hash($second)], array_keys($this->list->entries()));
+        $this->assertCount(4, $this->lines());
+        $this->assertStringEndsWith("\n", $this->file());
+    }
+
+    public function test_a_cut_off_line_with_a_date_or_withdrawn_word_is_also_skipped(): void
+    {
+        $member = User::factory()->create();
+        $this->list->append($member, now());
+        $hash = $this->list->hash($member);
+
+        foreach ([$hash.' 2027-0', $hash.' 2027-01-02 with', hash('sha256', 'y')] as $cut) {
+            file_put_contents(config('ern.erasure_list'), $cut, FILE_APPEND);
+            $this->assertContains($hash, array_keys($this->list->entries()));
+            $this->list->append(User::factory()->create(), now());
+        }
+        $this->assertCount(4, $this->list->entries());
     }
 }

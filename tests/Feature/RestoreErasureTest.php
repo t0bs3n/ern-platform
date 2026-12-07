@@ -117,6 +117,7 @@ class RestoreErasureTest extends TestCase
         File::ensureDirectoryExists(dirname(config('ern.erasure_list')));
         File::put(config('ern.erasure_list'), '');
 
+        $this->travel(1)->minutes();
         $this->artisan('ern:restore-backup', ['file' => $file])->assertSuccessful();
 
         $this->assertSame('', $this->listFile());
@@ -127,6 +128,7 @@ class RestoreErasureTest extends TestCase
         $file = $this->backup();
         config(['ern.erasure_key' => '']);
 
+        $this->travel(1)->minutes();
         $this->artisan('ern:restore-backup', ['file' => $file])->assertSuccessful();
 
         $this->assertSame('Lukas', $this->member->fresh()->first_name);
@@ -175,7 +177,7 @@ class RestoreErasureTest extends TestCase
         $this->end($this->member);
         file_put_contents(config('ern.erasure_list'), "garbage\n", FILE_APPEND);
 
-        $this->assertRestoreStopsAndChangesNothing($file, 'The list of ended memberships is damaged. Nothing was changed. Tell Claude.');
+        $this->assertRestoreStopsAndChangesNothing($file, 'The list of ended memberships is damaged. Nothing was changed. Tell the person who maintains the platform.');
     }
 
     public function test_a_changed_application_key_does_not_stop_the_reapplication(): void
@@ -322,5 +324,77 @@ class RestoreErasureTest extends TestCase
         }
         $this->assertDoesNotMatchRegularExpression('/[0-9a-f]{64}/', $text);
         $this->assertStringNotContainsString((string) config('ern.erasure_key'), $text);
+    }
+
+    public function test_a_list_that_fails_the_second_reading_leaves_the_site_up_and_the_database_unchanged(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+        $this->app->instance(ErasureList::class, new class extends ErasureList
+        {
+            private int $reads = 0;
+
+            public function entries(): array
+            {
+                if (++$this->reads > 1) {
+                    throw new \RuntimeException('second reading fails');
+                }
+
+                return parent::entries();
+            }
+        });
+        $count = count($this->backups());
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])
+            ->expectsOutputToContain('The database was not changed. The safety copy db-')
+            ->assertFailed();
+
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertCount($count + 1, $this->backups());
+        $this->assertSame('', $this->member->fresh()->first_name);
+        $this->assertSame('Ann', $this->admin->fresh()->first_name);
+    }
+
+    public function test_a_restore_says_when_no_admin_is_left(): void
+    {
+        // The list holds the only admin, for example after an ending that was later undone by hand.
+        $file = $this->backup();
+        (new ErasureList)->append($this->admin, now());
+
+        $this->travel(1)->minutes();
+        $output = new BufferedOutput;
+        $code = Artisan::call('ern:restore-backup', ['file' => $file], $output);
+        $text = $output->fetch();
+
+        $this->assertSame(0, $code, $text);
+        $this->assertStringContainsString('No admin is left. Run "Create the first admin".', $text);
+        $this->assertStringNotContainsString('Ann', $text);
+    }
+
+    public function test_a_restore_with_an_admin_left_does_not_say_so(): void
+    {
+        $file = $this->backup();
+
+        $this->travel(1)->minutes();
+        $output = new BufferedOutput;
+        Artisan::call('ern:restore-backup', ['file' => $file], $output);
+
+        $this->assertStringNotContainsString('No admin is left', $output->fetch());
+    }
+
+    public function test_a_restore_after_a_cut_off_write_still_works_and_applies_the_new_entry(): void
+    {
+        $file = $this->backup();
+        $list = new ErasureList;
+        $list->append($this->admin, now());
+        $list->withdraw($this->admin, now());
+        file_put_contents(config('ern.erasure_list'), substr(hash('sha256', 'x'), 0, 20), FILE_APPEND);
+        $list->append($this->member, now());
+
+        $this->restore($file);
+
+        $this->assertSame('', $this->member->fresh()->first_name);
+        $this->assertSame('Ann', $this->admin->fresh()->first_name);
     }
 }

@@ -530,4 +530,20 @@ class ServerScriptTest extends TestCase
         clearstatcache();
         $this->assertSame('0600', substr(sprintf('%o', fileperms($this->root.'/shared/.env')), -4));
     }
+
+    public function test_an_erasure_key_shorter_than_32_characters_stops_before_anything_changes(): void
+    {
+        $content = "APP_ENV=staging\nAPP_KEY=base64:existing\nERN_ERASURE_KEY=short-secret-value\n";
+        File::put($this->root.'/shared/.env', $content);
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('shorter than 32 characters', $out);
+        $this->assertStringNotContainsString('short-secret-value', $out);
+        $this->assertStringNotContainsString('down', implode("\n", $this->calls()));
+        $this->assertNull($this->current());
+        $this->assertSame($content, File::get($this->root.'/shared/.env'));
+    }
 }
