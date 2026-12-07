@@ -55,3 +55,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-07 R0-09: The hosting is prepared: subdomain next.esportsresearch.net with HTTPS and PHP 8.5, a MariaDB database, a mailbox, SSH access with a key, a directory password on `ern-next`, and the settings file on the server (confirmed by Tobi).
 - 2026-12-07 Upload fix: the fingerprint check also works with servers that do not answer ssh-keyscan (like all-inkl), and a mismatch shows which fingerprints the server offered.
 - 2026-12-07 R0-11: The hosting carries the platform: the first upload to staging, the first admin, password e-mails, the test e-mail and the scheduled job every minute all work (confirmed by Tobi).
+- 2026-12-07 Protection test by hand: behind the directory password, nothing under `ern-next` opens through the main domain alsob.de (confirmed by Tobi).
