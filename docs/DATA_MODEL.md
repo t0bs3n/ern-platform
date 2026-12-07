@@ -60,7 +60,7 @@ The members log gets two action words, without a migration: `membership_ended` (
 
 **Table `restore_role_differences`** (R1-32): `id`, `member_id` (foreign key to `users`, cascade), `roles_before`, `roles_after` (comma-separated role words, may be empty), `created_at`. Ids and role words only. Every restore deletes all rows and writes the members whose admin, final editor or member-management roles differ between the state before the restore and the restored database. `AnonymizeMember::REFERENCES` keeps the rows.
 
-**New action word** in `member_admin_log`, without a migration: `membership_ended_again` (actor empty, member: the id). Written by a restore for each member it ended again that was not yet ended in the restored database.
+**New action word** in `member_admin_log`, without a migration: `ended_again` (actor empty, member: the id). Written by a restore for each member it ended again that was not yet ended in the restored database.
 
 **New keys in `system_values`**: `last_restore_at` (ISO time), `last_restore_file` (the backup file name), `last_restore_reapplied` (a number).
 
