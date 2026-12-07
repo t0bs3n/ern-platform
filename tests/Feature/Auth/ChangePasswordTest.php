@@ -154,9 +154,11 @@ class ChangePasswordTest extends TestCase
         session()->flush();
         $this->post('/members/sign-in', ['email' => $this->member->email, 'password' => self::OLD])->assertRedirect();
         $this->get('/members')->assertOk();
+        $before = session()->getId();
         $this->put('/members/profile/password', $this->form())->assertRedirect(route('members.profile'));
 
-        // The own session stays signed in.
+        // The own session gets a new id and stays signed in.
+        $this->assertNotSame($before, session()->getId());
         $this->app['auth']->forgetGuards();
         $this->get('/members/profile')->assertOk();
 
@@ -173,9 +175,18 @@ class ChangePasswordTest extends TestCase
         $row = fn (string $id, ?int $userId) => ['id' => $id, 'user_id' => $userId, 'payload' => '', 'last_activity' => now()->getTimestamp()];
         DB::table('sessions')->insert([$row('other-device-1', $this->member->id), $row('other-device-2', $this->member->id), $row('someone-else', $other->id), $row('a-guest', null)]);
 
-        $this->actingAs($this->member)->put('/members/profile/password', $this->form())->assertRedirect(route('members.profile'));
+        // This device signs in for real, so that the session row is written with the member's id.
+        $this->post('/members/sign-in', ['email' => $this->member->email, 'password' => self::OLD])->assertRedirect();
+        $this->get('/members')->assertOk();
+        $this->put('/members/profile/password', $this->form())->assertRedirect(route('members.profile'));
 
         $this->assertSame(0, DB::table('sessions')->where('user_id', $this->member->id)->whereIn('id', ['other-device-1', 'other-device-2'])->count());
+        // Exactly one row is left for the member: this device's current session.
+        $own = DB::table('sessions')->where('user_id', $this->member->id)->pluck('id')->all();
+        $this->assertSame([session()->getId()], $own);
+        // And this device is still signed in at its next click.
+        $this->app['auth']->forgetGuards();
+        $this->get('/members/profile')->assertOk();
         $this->assertSame(1, DB::table('sessions')->where('id', 'someone-else')->count());
         $this->assertSame(1, DB::table('sessions')->where('id', 'a-guest')->count());
     }

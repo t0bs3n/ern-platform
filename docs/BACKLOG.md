@@ -361,7 +361,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - `docs/DEPLOY.md`, "Creating the first admin": set the password, then set up the authenticator.
 - Test: An admin without two-factor is sent to the setup page from every admin address. Setup and confirmation. Sign-in asks for the code. A wrong code is refused and limited. A recovery code works once. A lecture team member and a plain member may switch it on and are not forced. A guest is sent to sign-in from the two-factor routes. Switching it off asks for the password after 15 minutes. An admin removes another member's two-factor; a member and a person who manages members without admin are refused with 403, a guest is sent to sign-in. The reset command and its workflow file. The launch check refuses an admin without two-factor.
 
-### [ ] R1-30 Change password and sign out other sessions
+### [x] R1-30 Change password and sign out other sessions (2026-12-07)
 - Model: opus
 - Needs: R1-12
 - Can: A signed-in member changes the password and signs out every other device; a new password ends all other sessions (SEC-09).

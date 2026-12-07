@@ -37,10 +37,12 @@ class OtherSessionsTest extends TestCase
         $this->app['auth']->forgetGuards();
         session()->flush();
         $this->signIn();
+        $before = session()->getId();
         $this->post('/members/profile/other-sessions', ['password' => self::PASSWORD])
             ->assertRedirect(route('members.profile'))
             ->assertSessionHas('status', 'Your other sessions are signed out.');
 
+        $this->assertNotSame($before, session()->getId());
         $this->app['auth']->forgetGuards();
         $this->get('/members/profile')->assertOk();
 
@@ -92,9 +94,14 @@ class OtherSessionsTest extends TestCase
         $row = fn (string $id, ?int $userId) => ['id' => $id, 'user_id' => $userId, 'payload' => '', 'last_activity' => now()->getTimestamp()];
         DB::table('sessions')->insert([$row('device-b', $this->member->id), $row('someone-else', $other->id), $row('a-guest', null)]);
 
-        $this->actingAs($this->member)->post('/members/profile/other-sessions', ['password' => self::PASSWORD])->assertRedirect();
+        $this->signIn();
+        $this->post('/members/profile/other-sessions', ['password' => self::PASSWORD])->assertRedirect();
 
         $this->assertSame(0, DB::table('sessions')->where('id', 'device-b')->count());
+        // Exactly one row is left for the member: this device's current session, and it still works.
+        $this->assertSame([session()->getId()], DB::table('sessions')->where('user_id', $this->member->id)->pluck('id')->all());
+        $this->app['auth']->forgetGuards();
+        $this->get('/members/profile')->assertOk();
         $this->assertSame(1, DB::table('sessions')->where('id', 'someone-else')->count());
         $this->assertSame(1, DB::table('sessions')->where('id', 'a-guest')->count());
     }
