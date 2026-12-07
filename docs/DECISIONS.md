@@ -33,7 +33,7 @@ Versions recorded by R0-01:
 
 - PHP in the development environment: 8.3.6 (Claude Code in the browser, 26 November 2026). Composer 2.8.12, git 2.43.0. PHP, Composer and git come pre-installed there, with the extensions Laravel needs (including pdo_sqlite and pdo_mysql).
 - PHP on the hosting: 8.5 for the subdomain `next.esportsresearch.net`, and the command-line binary `php85` (`/usr/bin/php85`) for uploads and cron. Recorded by R0-09 on 7 December 2026. Laravel 13 needs 8.3 or newer, so this fits.
-- Database on the hosting: MariaDB 10.11.19, not MySQL. Recorded by R0-09. Laravel 13 supports it. The automatic tests on GitHub run on MySQL 8, so a test run on MariaDB 10.11 (and PHP 8.5) is proposed in the security hardening plan.
+- Database on the hosting: MariaDB 10.11.19, not MySQL. Recorded by R0-09. Laravel 13 supports it. The automatic tests on GitHub run on MySQL 8, so R1-42 adds a test run on MariaDB 10.11 and PHP 8.5.
 - Hosting folders (R0-09): the staging site lives in `/www/htdocs/alsob/ern-next` (the upload path). The domain `esportsresearch.net` points to the folder `/esportsresearch.net/`. The account's main domain `alsob.de` points to the account root `/`, so `ern-next` is also reachable as `alsob.de/ern-next`; the directory password protects it, and the upload checks it through `MAIN_DOMAIN_PROBE_URL=https://alsob.de/ern-next`.
 - Laravel: 13.44.1 (installed 26 November 2026 by R0-02). It needs PHP 8.3 or newer.
 
@@ -64,7 +64,7 @@ Composer packages and why (recorded by the full review, 26 November 2026):
 - PHP extension `intl`, required by R2-01 (`composer.json`): the citation keys of the database remove accents exactly as the mockup does. The upload stops with a plain message if the server lacks it.
 - PHP extension `zip`, required by R3-09 (`composer.json`): the teaching package is built on the server with PHP's own `ZipArchive`. No Composer package is added. The upload stops with a plain message if the server lacks it.
 - Development only, added by R0-10: `symfony/yaml`, so that a test can read the GitHub workflow files and check them without a network. Never uploaded.
-- Tests run on SQLite and, on GitHub, also on MySQL 8 with `explicit_defaults_for_timestamp` switched off, as on older servers.
+- Tests run on SQLite and, on GitHub, also on MySQL 8 (PHP 8.3) and on MariaDB 10.11 (PHP 8.5, the server's own versions), both with `explicit_defaults_for_timestamp` switched off, as on older servers. `composer check` runs on PHP 8.3 and on PHP 8.5. The jobs are "composer check", "tests on MySQL", "composer check on PHP 8.5" and "tests on MariaDB" (R1-42).
 
 ## 2. Address plan
 

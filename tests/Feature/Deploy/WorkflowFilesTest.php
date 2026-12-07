@@ -11,6 +11,7 @@ use Tests\TestCase;
  * secret or a typed-in value straight into a command (where it could reach the log).
  * R1-24: every outside action is pinned to a commit, and the jobs that hold the server key
  * run only GitHub's own actions on a named runner image.
+ * R1-42: the check also runs on PHP 8.5, and all tests run on MariaDB 10.11 with PHP 8.5.
  * R1-41: the package audit is part of the check and runs once a week, and Dependabot is set up.
  */
 class WorkflowFilesTest extends TestCase
@@ -248,11 +249,44 @@ class WorkflowFilesTest extends TestCase
 
         // The weekly run does only the audit: the long jobs are skipped, the audit never is.
         $this->assertArrayNotHasKey('if', $audit);
-        foreach (['check', 'mysql'] as $job) {
+        foreach (['check', 'mysql', 'check-php85', 'mariadb'] as $job) {
             $this->assertSame("github.event_name != 'schedule'", $check['jobs'][$job]['if'], $job);
         }
         // Every upload runs the audit, because it calls this workflow.
         $this->assertArrayHasKey('workflow_call', $check['on']);
+    }
+
+    public function test_the_tests_also_run_on_php_85_and_on_mariadb_10_11(): void
+    {
+        $jobs = $this->workflow('check')['jobs'];
+
+        // The two names the ruleset on main requires must not change.
+        $this->assertSame('composer check', $jobs['check']['name']);
+        $this->assertSame('tests on MySQL', $jobs['mysql']['name']);
+        $this->assertSame('8.3', $jobs['check']['steps'][1]['with']['php-version']);
+        $this->assertSame('mysql:8.0', $jobs['mysql']['services']['mysql']['image']);
+
+        $php = fn (array $job) => collect($job['steps'])->first(fn ($s) => str_contains($s['uses'] ?? '', 'shivammathur/setup-php@'))['with']['php-version'];
+        $runs = fn (array $job) => implode("\n", array_column($job['steps'], 'run'));
+
+        $this->assertSame('composer check on PHP 8.5', $jobs['check-php85']['name']);
+        $this->assertSame('8.5', $php($jobs['check-php85']));
+        $this->assertStringContainsString('composer check', $runs($jobs['check-php85']));
+
+        $maria = $jobs['mariadb'];
+        $this->assertSame('tests on MariaDB', $maria['name']);
+        $this->assertSame('mariadb:10.11', $maria['services']['mariadb']['image']);
+        $this->assertSame('8.5', $php($maria));
+        $this->assertSame('mysql', $maria['env']['DB_CONNECTION']);
+        $this->assertSame('mysql', $maria['env']['ERN_EXPECT_DB']);
+        $this->assertSame('mariadb-10.11', $maria['env']['ERN_EXPECT_DB_SERVER']);
+        $this->assertSame('ern_test', $maria['services']['mariadb']['env']['MARIADB_DATABASE']);
+        $this->assertSame($maria['env']['DB_PASSWORD'], $maria['services']['mariadb']['env']['MARIADB_PASSWORD']);
+
+        $run = $runs($maria);
+        $this->assertStringContainsString('explicit_defaults_for_timestamp = OFF', $run);
+        // The same steps, in the same order, as the MySQL job.
+        $this->assertSame(1, preg_match('/migrate --force\n.*migrate:rollback --force\n.*migrate --force\n.*php artisan test/s', $run));
     }
 
     public function test_dependabot_keeps_the_actions_monthly_and_composer_quarterly_in_one_group(): void
@@ -295,7 +329,7 @@ class WorkflowFilesTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(11, $count);
+        $this->assertSame(13, $count);
     }
 
     public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
