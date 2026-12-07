@@ -470,7 +470,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - The hosting parts of SEC-15 are in `docs/HUMAN_TODO.md` (R1-23).
 - Test: The list for an admin; a member, an editor and a person who manages members without admin are refused with 403, a guest is sent to sign-in. For each table, rows older than its period are deleted and newer ones kept. `LOG_DAILY_DAYS` in `.env.staging.example` is 14. The failure e-mail when the backup fails. The 26-hour warning with a fake clock.
 
-### [ ] R1-40 First admin and the upload script
+### [x] R1-40 First admin and the upload script (2026-12-08)
 - Model: opus
 - Needs: R1-24
 - Can: The first-admin button and the upload do only what they must, even when an input or a package is hostile (SEC-16, SEC-17, SEC-18).
