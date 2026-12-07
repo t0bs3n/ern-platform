@@ -93,6 +93,47 @@ class AdminAreaTest extends TestCase
         $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/nothing')->assertNotFound();
     }
 
+    public function test_the_system_page_shows_the_address_the_platform_sees(): void
+    {
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+
+        $this->actingAs($admin)->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->get('/admin/system')
+            ->assertOk()
+            ->assertSee('The platform sees your internet address as 203.0.113.9.');
+    }
+
+    public function test_a_forwarded_address_header_does_not_change_the_address_shown(): void
+    {
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+
+        $this->actingAs($admin)
+            ->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+            ->withHeader('X-Forwarded-For', '198.51.100.7')
+            ->get('/admin/system')
+            ->assertSee('203.0.113.9')
+            ->assertDontSee('198.51.100.7');
+    }
+
+    public function test_a_member_is_refused_the_system_page_and_its_address_line(): void
+    {
+        $this->actingAs(User::factory()->create())->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+            ->get('/admin/system')
+            ->assertForbidden()
+            ->assertDontSee('internet address');
+    }
+
+    public function test_a_team_role_without_admin_is_refused_the_system_page(): void
+    {
+        $this->actingAs(User::factory()->withRoles(Role::ConferenceTeam)->create())->get('/admin/system')
+            ->assertForbidden()
+            ->assertDontSee('internet address');
+    }
+
+    public function test_a_guest_is_sent_to_sign_in_from_the_system_page(): void
+    {
+        $this->get('/admin/system')->assertRedirect('/members/sign-in');
+    }
+
     public function test_the_system_page_shows_version_environment_and_last_run(): void
     {
         config(['ern.version' => '2026.11.26-test']);

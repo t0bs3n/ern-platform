@@ -2,7 +2,8 @@ name: Deploy to live
 
 # Started by hand only: Actions > "Deploy to live" > Run workflow, type live (docs/DEPLOY.md).
 # The GitHub environment "live" asks Tobi to approve before anything is uploaded.
-# The server refuses while the launch check fails (ern:check-launch, R1-05).
+# The server refuses while the launch check fails (ern:check-launch, R1-05, R1-26):
+# the privacy policy and the live settings in shared/.env, and nothing on the site changes before it passes.
 
 on:
   workflow_dispatch:

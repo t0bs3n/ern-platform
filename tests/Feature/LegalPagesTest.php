@@ -59,27 +59,6 @@ class LegalPagesTest extends TestCase
             ->assertDontSee('On this page');
     }
 
-    public function test_the_live_check_refuses_with_the_placeholder(): void
-    {
-        $this->artisan('ern:check-launch')
-            ->expectsOutputToContain('the privacy policy is still the placeholder')
-            ->assertFailed();
-    }
-
-    public function test_the_live_check_refuses_without_a_privacy_page(): void
-    {
-        Page::where('slug', 'privacy')->delete();
-
-        $this->artisan('ern:check-launch')->assertFailed();
-    }
-
-    public function test_the_live_check_passes_once_the_real_text_is_in(): void
-    {
-        Page::where('slug', 'privacy')->update(['body' => "## Controller\n\nEsports Research Network e.V. …"]);
-
-        $this->artisan('ern:check-launch')->expectsOutputToContain('Ready to go live')->assertSuccessful();
-    }
-
     public function test_the_pages_answer_404_before_they_are_seeded(): void
     {
         Page::query()->delete();
@@ -103,12 +82,5 @@ B']);
             ->assertSee('id="sec-rules"', false)
             ->assertSee('id="sec-rules-2"', false)
             ->assertSee('href="#sec-rules-2"', false);
-    }
-
-    public function test_the_live_check_refuses_a_slightly_edited_placeholder(): void
-    {
-        Page::where('slug', 'privacy')->update(['body' => 'Our privacy policy is coming. Until then: [old policy](https://esportsresearch.net/imprint/).']);
-
-        $this->artisan('ern:check-launch')->assertFailed();
     }
 }

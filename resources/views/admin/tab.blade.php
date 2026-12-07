@@ -15,6 +15,7 @@
                     @endif
                 </dd></div>
             </dl>
+            <p class="x-small" style="margin:.75rem 0 0">The platform sees your internet address as {{ $address }}.</p>
             <form method="POST" action="{{ route('admin.system.test-mail') }}" style="margin-top:1rem">
                 @csrf
                 <button class="btn btn-outline x-btn-sm" type="submit">Send me a test e-mail</button>

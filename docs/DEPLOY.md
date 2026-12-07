@@ -97,7 +97,21 @@ The workflow files themselves are guarded by tests: every outside action is pinn
 
 The same as for staging, with **Deploy to live**. In the field "Type the word live" type `live`. GitHub then asks you to approve: open the run and press **Review deployments**, tick `live`, press **Approve and deploy**.
 
-The upload refuses as long as the launch check fails, for example while the privacy policy is still the placeholder (R1-05).
+Before anything on the site changes, the upload runs the launch check. It stops the upload and lists every point that is not ready, each in one sentence that names the setting. It never shows a setting's value. It refuses while:
+
+- the privacy policy is missing or still the placeholder;
+- `APP_ENV` is not `production`, `APP_DEBUG` is on, or `APP_KEY` is empty;
+- `APP_URL` does not start with `https://` or is still the staging address;
+- `SESSION_SECURE_COOKIE` is not `true`;
+- `MAIL_MAILER` is not `smtp`, or `MAIL_FROM_ADDRESS` is empty;
+- `ERN_SCHEDULE_TOKEN` is set but shorter than 64 characters (empty is fine);
+- `LOG_LEVEL` is `debug`;
+- `SEED_PASSWORD` is set, or an account uses an address at `example.test`, `example.com`, `example.org` or `example.net`;
+- the backup folder `shared/storage/app/backups` is missing or cannot be written to;
+- `shared/.env` can be read by anyone but its owner (set its permissions to 600 in the file manager);
+- `shared/.htaccess` lacks the line `Require all denied`.
+
+On the very first upload to live it also notes, without stopping, that there is no admin yet and that the scheduled jobs have not run yet. Create the first admin and set up the cron job right after it. On the first upload the check reads the privacy policy from the text the upload is about to load, so the board's text must be in the repository by then. R1-29 adds one more point: every admin has two-factor sign-in.
 
 ## Going back
 

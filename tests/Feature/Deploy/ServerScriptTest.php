@@ -252,6 +252,18 @@ class ServerScriptTest extends TestCase
         $this->assertStringNotContainsString(' down', implode("\n", $this->calls()));
     }
 
+    public function test_live_runs_the_launch_check_with_the_shared_folder(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['ERN_TARGET' => 'live']);
+
+        $this->assertSame(0, $code, $out);
+        $calls = implode("\n", $this->calls());
+        $this->assertStringContainsString('ern:check-launch --shared='.$this->root.'/shared', $calls);
+        $this->assertLessThan(strpos($calls, 'config:cache'), strpos($calls, 'ern:check-launch'));
+    }
+
     public function test_staging_does_not_run_the_launch_check(): void
     {
         $this->release('20270101-100000-aaaaaaa');

@@ -12,7 +12,8 @@
 #
 # Settings from the environment:
 #   PHP_BIN     the command-line PHP of version 8.3 or newer (default: php)
-#   ERN_TARGET  staging or live; live runs ern:check-launch first
+#   ERN_TARGET  staging or live; live runs ern:check-launch first,
+#              before anything on the site changes (R1-05, R1-26)
 #   KEEP        how many releases to keep (default: 5)
 #
 # It never prints the contents of .env.
@@ -134,7 +135,9 @@ activate() {
     make_key_if_empty
 
     if [ "$TARGET" = live ]; then
-        artisan ern:check-launch || stop "The launch check failed. The site was not changed."
+        # Keep this before config:cache: until then the command reads the live shared/.env fresh.
+        # It also runs before "down" and "migrate", so a refusal leaves the site untouched.
+        artisan ern:check-launch --shared="$ROOT/shared" || stop "The launch check failed. The site was not changed."
     fi
 
     # Config and routes are cached inside the new release only, so they are built before the site
