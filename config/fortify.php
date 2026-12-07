@@ -40,6 +40,8 @@ return [
 
     'features' => [
         Features::resetPasswords(),
+        // The password change under My details (R1-30). Our route is in routes/web.php (Fortify's are ignored).
+        Features::updatePasswords(),
         // Two-factor sign-in (R1-29): required for admins, optional for everyone else. 'confirm' makes
         // a new setup count only after the member typed one right code. 'confirmPassword' only documents
         // intent: our routes in routes/web.php add 'password.confirm' themselves, because Fortify's own

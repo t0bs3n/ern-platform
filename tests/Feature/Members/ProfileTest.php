@@ -63,6 +63,8 @@ class ProfileTest extends TestCase
             'profile' => ['get', '/members/profile'],
             'save' => ['put', '/members/profile'],
             'email' => ['post', '/members/profile/email'],
+            'password' => ['put', '/members/profile/password'],
+            'other-sessions' => ['post', '/members/profile/other-sessions'],
             'end' => ['post', '/members/profile/end-membership'],
             'data' => ['get', '/members/profile/data'],
         ];

@@ -55,6 +55,25 @@
             <button class="btn btn-outline" type="submit">Change e-mail address</button>
         </form>
 
+        <form class="x-card x-profile" method="POST" action="{{ route('members.profile.password') }}" novalidate>
+            @csrf
+            @method('PUT')
+            <h2 class="x-card-h">Change password</h2>
+            <p class="x-small">Afterwards you stay signed in here and are signed out everywhere else.</p>
+            <x-field name="current_password" id="f-pw-current" bag="updatePassword" label="Current password" type="password" autocomplete="current-password" />
+            <x-field name="password" id="f-pw-new" bag="updatePassword" label="New password" type="password" autocomplete="new-password" help="At least eight characters." />
+            <x-field name="password_confirmation" id="f-pw-repeat" bag="updatePassword" label="Repeat the password" type="password" autocomplete="new-password" />
+            <button class="btn btn-outline" type="submit">Change password</button>
+        </form>
+
+        <form class="x-card x-profile" method="POST" action="{{ route('members.profile.other-sessions') }}" novalidate>
+            @csrf
+            <h2 class="x-card-h">Signed in elsewhere</h2>
+            <p class="x-small">Signed in on a shared or lost computer? Sign out there from here. You stay signed in on this device.</p>
+            <x-field name="password" id="f-so-password" bag="otherSessions" label="Current password" type="password" autocomplete="current-password" />
+            <button class="btn btn-outline" type="submit">Sign out my other sessions</button>
+        </form>
+
         <div class="x-card">
             <h2 class="x-card-h">Two-factor sign-in</h2>
             @if ($member->hasEnabledTwoFactorAuthentication())

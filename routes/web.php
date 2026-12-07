@@ -42,6 +42,7 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
+use Laravel\Fortify\Http\Controllers\PasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 
@@ -139,6 +140,10 @@ Route::prefix('members')->group(function () {
         Route::put('/', [ProfileController::class, 'update'])->name('.update');
         Route::post('email', [ProfileController::class, 'requestEmailChange'])->middleware('throttle:5,60,email-change')->name('.email');
         Route::get('email/confirm/{user}/{hash}', [ProfileController::class, 'confirmEmailChange'])->whereNumber('user')->name('.email.confirm');
+        // Change password (R1-30): Fortify's own controller and our action. Never a member id in the address.
+        Route::put('password', [PasswordController::class, 'update'])->middleware('throttle:password-change')->name('.password');
+        // Sign out my other sessions (R1-30): the framework's logoutOtherDevices.
+        Route::post('other-sessions', [ProfileController::class, 'signOutOtherSessions'])->middleware('throttle:other-sessions')->name('.other-sessions');
         Route::post('end-membership', [ProfileController::class, 'requestEnd'])->middleware('throttle:3,1440,end-membership')->name('.end');
         Route::get('data', [ProfileController::class, 'download'])->middleware('throttle:10,1,data-download')->name('.data');
     });

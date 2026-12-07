@@ -8,6 +8,7 @@ use App\Mail\ConfirmNewEmail;
 use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
 use App\Members\EmailChangeLink;
+use App\Members\EndSessions;
 use App\Models\MembershipDecision;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -16,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -144,6 +146,26 @@ class ProfileController extends Controller
         }
 
         return redirect()->route('members.profile')->with('status', 'Your new e-mail address is saved. Use it to sign in from now on.');
+    }
+
+    /** "Sign out my other sessions" (R1-30): the password is checked, then every other session of this member ends. */
+    public function signOutOtherSessions(Request $request): RedirectResponse
+    {
+        $request->validateWithBag('otherSessions', [
+            'password' => ['bail', 'required', 'string', 'current_password:web'],
+        ], [
+            'password.required' => 'Enter your password.',
+            'password.string' => 'Enter your password.',
+            'password.current_password' => 'The password is not right.',
+        ]);
+
+        // Saves the same password under a new hash: with AuthenticateSession every other session fails its hash check.
+        Auth::logoutOtherDevices((string) $request->input('password'));
+
+        $request->session()->regenerate();
+        app(EndSessions::class)->forUser($request->user(), except: $request->session()->getId());
+
+        return redirect()->route('members.profile')->with('status', 'Your other sessions are signed out.');
     }
 
     /** Sends a request to end the membership to the people who manage members. Deletes nothing. */

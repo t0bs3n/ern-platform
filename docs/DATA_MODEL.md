@@ -180,7 +180,7 @@ Personal data in this release:
 - Slides files hold the speaker's own work.
 - Actor ids in `teaching_log`.
 
-Public by the speaker's choice: `teaching_units.speaker_line`, the transcript (the speaker's words), and `series_lectures.public_speaker`. No internet address and no browser data is stored anywhere (true once R1-37 has emptied the session table columns). Rate limits live in the cache only.
+Public by the speaker's choice: `teaching_units.speaker_line`, the transcript (the speaker's words), and `series_lectures.public_speaker`. No internet address and no browser data is stored anywhere (true once R1-37 has emptied the session table columns). Rate limits live in the cache only. A member's rows in `sessions` are deleted when the password is reset, changed, or "Sign out my other sessions" is used (R1-30, except the own session), and when the membership ends (R1-31).
 
 ### lecture_series
 

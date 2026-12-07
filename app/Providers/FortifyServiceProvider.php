@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
+use App\Actions\Fortify\UpdateUserPassword;
 use App\Http\Responses\FailedPasswordConfirmationResponse;
 use App\Http\Responses\FailedTwoFactorLoginResponse;
 use App\Http\Responses\LogoutResponse;
 use App\Http\Responses\PasswordConfirmedResponse;
 use App\Http\Responses\PasswordResetResponse;
+use App\Http\Responses\PasswordUpdatedResponse;
 use App\Http\Responses\ResetLinkRequestedResponse;
 use App\Models\User;
 use App\Support\Input;
@@ -25,6 +27,7 @@ use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse as FailedTwoFactorLog
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Contracts\PasswordConfirmedResponse as PasswordConfirmedResponseContract;
 use Laravel\Fortify\Contracts\PasswordResetResponse as PasswordResetResponseContract;
+use Laravel\Fortify\Contracts\PasswordUpdateResponse as PasswordUpdateResponseContract;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Fortify\Fortify;
@@ -34,13 +37,14 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         // Our routes are in routes/web.php, so only sign-in, sign-out, password reset, the fresh password check
-        // and two-factor sign-in (the code at sign-in and its setup, R1-29) exist.
+        // two-factor sign-in (the code at sign-in and its setup, R1-29) and the password change (R1-30) exist.
         Fortify::ignoreRoutes();
 
         // A reset request answers the same whether or not the address belongs to a member.
         $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, ResetLinkRequestedResponse::class);
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, ResetLinkRequestedResponse::class);
         $this->app->bind(PasswordResetResponseContract::class, PasswordResetResponse::class);
+        $this->app->bind(PasswordUpdateResponseContract::class, PasswordUpdatedResponse::class);
         $this->app->bind(LogoutResponseContract::class, LogoutResponse::class);
         $this->app->bind(PasswordConfirmedResponseContract::class, PasswordConfirmedResponse::class);
         $this->app->bind(FailedPasswordConfirmationResponseContract::class, FailedPasswordConfirmationResponse::class);
@@ -50,6 +54,7 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+        Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
 
         // The code form lives only ten minutes (ExpireTwoFactorChallenge): note when the challenge began.
         Event::listen(TwoFactorAuthenticationChallenged::class, fn () => session()->put('login.challenged_at', now()->getTimestamp()));

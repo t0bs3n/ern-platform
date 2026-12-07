@@ -132,5 +132,24 @@ class AppServiceProvider extends ServiceProvider
                     'password' => 'Too many tries. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.',
                 ]);
             }));
+
+        // Change password and "Sign out my other sessions" (R1-30): five tries in ten minutes per signed-in member,
+        // so that someone at an open computer cannot guess the current password on. Never blocks sign-in.
+        RateLimiter::for('password-change', fn (Request $request) => Limit::perMinutes(10, 5)
+            ->by('password-change|'.$request->user()?->id)
+            ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
+                ->withErrors(['current_password' => self::tooMany($headers)], 'updatePassword')));
+        RateLimiter::for('other-sessions', fn (Request $request) => Limit::perMinutes(10, 5)
+            ->by('other-sessions|'.$request->user()?->id)
+            ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
+                ->withErrors(['password' => self::tooMany($headers)], 'otherSessions')));
+    }
+
+    /** @param  array<string, mixed>  $headers */
+    private static function tooMany(array $headers): string
+    {
+        $minutes = max(1, (int) ceil(((int) ($headers['Retry-After'] ?? 60)) / 60));
+
+        return 'Too many tries. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.';
     }
 }

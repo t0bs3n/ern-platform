@@ -2,6 +2,7 @@
 
 namespace App\Actions\Fortify;
 
+use App\Members\EndSessions;
 use App\Models\User;
 use App\Providers\FortifyServiceProvider;
 use Illuminate\Support\Facades\RateLimiter;
@@ -30,5 +31,8 @@ class ResetUserPassword implements ResetsUserPasswords
         foreach (FortifyServiceProvider::twoFactorLimitCacheKeys($user->id) as $key) {
             RateLimiter::clear($key);
         }
+
+        // Every session of this member ends (R1-30): the reset runs as a guest, so none of them is the person's own.
+        app(EndSessions::class)->forUser($user);
     }
 }
