@@ -6,6 +6,47 @@ The tables of the platform and how they connect, written release by release. Rel
 
 Three columns on `users`, the same as Fortify's own: `two_factor_secret` (text, nullable), `two_factor_recovery_codes` (text, nullable) and `two_factor_confirmed_at` (timestamp, nullable). The first two are encrypted with the application key (Fortify's design; the codes are encrypted, not hashed). Nobody sees them: they are hidden on the model and never in "Download my data" (only the "on since" time is), the member export, an admin page, a log or an e-mail. They are emptied when the member switches two-factor off, when an admin removes it, when the reset command runs and (R1-31) when a membership ends. Backups keep them for 30 days like every other column. The members log (`member_admin_log`) gets two action words, without a migration: `two_factor_removed` (actor: the admin, member: the member) and `two_factor_reset` (no actor, member: the admin; written by the command). Ids only.
 
+## Release 1: ending a membership (R1-31)
+
+Security decision SEC-09: a membership ends by anonymizing, not by deleting the row, so that ids in logs stay valid. A member asks, the board decides outside the platform, then an admin presses "End membership" (gate `administer`, fresh password check). An admin can also end a membership when the request came by letter or e-mail. One transaction does everything; `App\Members\AnonymizeMember` does the work (R1-32 runs it again after a restore) and `App\Members\EndMembership` checks the rules and writes the log line. Nothing is sent to the former member.
+
+A new column `users.membership_ended_at` (timestamp, nullable, indexed) holds the time. An ended account also has `approved_at` empty, so every query and gate that needs an approved member leaves it out (directory, member list, export, counts, messages, sign-in, activation, password reset). `User::isApproved()` is false while `membership_ended_at` is set, even if `approved_at` is ever restored.
+
+What happens to the `users` row:
+
+| Columns | After ending |
+|---|---|
+| id, created_at | kept |
+| updated_at | now |
+| first_name, last_name | empty text (the columns are not null) |
+| slug | `ended-{id}` |
+| email | `ended-{id}@members.invalid` (`.invalid` can never receive mail, and the launch check allows it) |
+| password | a new hash of a random value that is never stored: nobody knows it, every running session fails its hash check |
+| remember_token | new random value |
+| email_verified_at, institution, country, city, career_stage, interests, orcid, discord_name | empty |
+| listed_in_directory, open_to_collaboration, show_discord_in_directory | false |
+| pending_email, pending_email_requested_at, membership_end_requested_at | empty |
+| two_factor_secret, two_factor_recovery_codes, two_factor_confirmed_at | empty |
+| approved_at | empty |
+| membership_ended_at | the time of ending |
+
+Other places:
+
+| Place | What happens |
+|---|---|
+| `user_roles`, `saved_publications` | the member's rows are deleted |
+| `sessions` | the member's rows are deleted (`EndSessions`) |
+| `password_reset_tokens` | the member's row is deleted, before the address is overwritten |
+| `member_admin_log`, `database_log`, `publication_reports` | kept: ids and action words only |
+| `membership_decisions` | kept: the board's record (application date, agreement time, deciding admin, member id). It names nobody. |
+| `membership_applications` | nothing: an application is deleted when it is approved |
+| cache, jobs, log files | nothing holds the person (hashed limit keys, no queued e-mails, ids only) |
+| nightly backups | keep the old row up to 30 days; R1-32 applies the anonymization again after any restore |
+
+`AnonymizeMember::CLEARED_COLUMNS` and `REPLACED_COLUMNS` together name every column of `users`, and `REFERENCES` names every foreign key to `users`. A test fails when a new column or key is in none of them, so whoever adds one has to decide what ending a membership does to it.
+
+The members log gets two action words, without a migration: `membership_ended` (actor: the admin, member: the id) and `end_request_closed` ("Mark as handled"). Ids only. A repeat request to end the membership keeps the first date and sends no second e-mail, so the one-month clock cannot be reset by the member.
+
 ## Release 2: Database
 
 Planned on 30 November 2026 by `/plan-release 2`. Eight new tables, one search interface, no change to existing tables. All migrations run on SQLite and MySQL. Times in UTC.

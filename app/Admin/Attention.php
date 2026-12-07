@@ -27,9 +27,16 @@ final class Attention
             if ($open > 0) {
                 $items[] = ['text' => $open.' membership application'.($open > 1 ? 's wait' : ' waits').' for the board', 'owner' => 'Board', 'action' => 'Confirm or decline', 'url' => route('admin.members.index')];
             }
-            $leaving = User::whereNotNull('approved_at')->whereNotNull('membership_end_requested_at')->count();
+            $waiting = User::whereNotNull('approved_at')->whereNull('membership_ended_at')->whereNotNull('membership_end_requested_at');
+            $leaving = (clone $waiting)->count();
             if ($leaving > 0) {
-                $items[] = ['text' => $leaving.' member'.($leaving > 1 ? 's ask' : ' asks').' to end the membership', 'owner' => 'Board', 'action' => 'See the member list', 'url' => route('admin.members.index')];
+                $oldest = $waiting->orderBy('membership_end_requested_at')->orderBy('id')->first();
+                $url = route('admin.members.show', $oldest);
+                $items[] = ['text' => $leaving.' request'.($leaving > 1 ? 's' : '').' to end a membership '.($leaving > 1 ? 'wait' : 'waits'), 'owner' => 'Admin', 'action' => 'Open the member', 'url' => $url];
+                if ($oldest->membership_end_requested_at->lt(now()->subDays(21))) {
+                    // Data protection law allows one month: the warning goes first.
+                    array_unshift($items, ['text' => 'A request to end a membership has waited more than 21 days. Data protection law allows one month.', 'owner' => 'Admin', 'action' => 'Open the member', 'url' => $url]);
+                }
             }
         }
 

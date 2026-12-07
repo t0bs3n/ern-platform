@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Members\AnonymizeMember;
 use App\Models\Page;
 use App\Models\SystemValue;
 use App\Models\User;
@@ -264,6 +265,18 @@ class LaunchCheckTest extends TestCase
 
         $out = $this->assertRefusedWith('Some accounts use an address at an example domain');
         $this->assertStringNotContainsString($address, $out);
+    }
+
+    public function test_the_placeholder_address_of_an_ended_member_is_accepted(): void
+    {
+        $this->ready();
+        $member = User::factory()->create();
+        app(AnonymizeMember::class)($member, now());
+        $this->assertStringEndsWith('@members.invalid', $member->fresh()->email);
+
+        [$code, $out] = $this->check();
+
+        $this->assertSame(0, $code, $out);
     }
 
     public function test_it_accepts_real_looking_addresses(): void

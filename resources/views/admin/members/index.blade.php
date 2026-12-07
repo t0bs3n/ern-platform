@@ -39,7 +39,7 @@
                         <div class="x-item-row x-admrow">
                             <div class="x-item-main">
                                 <span class="x-item-meta">Applied on {{ $decision->applied_at->format('j F Y') }}</span>
-                                <span class="x-item-title">{{ $decision->member?->full_name ?? 'A member who has since left' }}</span>
+                                <span class="x-item-title">{{ filled($decision->member?->full_name) ? $decision->member->full_name : 'A member who has since left' }}</span>
                             </div>
                             <span class="x-tag"><x-icon name="check" />{{ $decision->email_sent_at ? 'Approved, welcome e-mail sent' : 'Approved, welcome e-mail not sent' }}</span>
                         </div>

@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Members;
+
+use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+
+/**
+ * Anonymizes one member (R1-31; R1-32 runs it again after a restore). The row stays, so that ids in logs
+ * stay valid. Idempotent, and it does not care whether the row is still approved: a restored row has
+ * its roles, sessions and saved items back. It writes no log line: the caller does.
+ *
+ * Two lists keep this honest. Every column of `users` is named in CLEARED_COLUMNS or REPLACED_COLUMNS,
+ * and every foreign key to `users` is named in REFERENCES. A test fails when a new column or key is in neither.
+ */
+final class AnonymizeMember
+{
+    /** Emptied: the profile, contact and security fields. */
+    public const CLEARED_COLUMNS = [
+        'first_name', 'last_name', 'email_verified_at', 'institution', 'country', 'city', 'career_stage',
+        'interests', 'orcid', 'discord_name', 'listed_in_directory', 'open_to_collaboration',
+        'show_discord_in_directory', 'pending_email', 'pending_email_requested_at',
+        'membership_end_requested_at', 'two_factor_secret', 'two_factor_recovery_codes',
+        'two_factor_confirmed_at', 'approved_at',
+    ];
+
+    /** Kept as they are, or set to a new value that holds nothing about the person. */
+    public const REPLACED_COLUMNS = [
+        'id', 'created_at', 'updated_at', 'membership_ended_at', 'password', 'remember_token', 'slug', 'email',
+    ];
+
+    /** Every reference to `users` from another table, and what happens to it. */
+    public const REFERENCES = [
+        'user_roles.user_id' => 'delete',
+        'saved_publications.user_id' => 'delete',
+        'member_admin_log.actor_id' => 'keep',
+        'member_admin_log.member_id' => 'keep',
+        'membership_decisions.decided_by' => 'keep',
+        'membership_decisions.member_id' => 'keep',
+        'database_log.actor_id' => 'keep',
+        'publication_reports.closed_by' => 'keep',
+    ];
+
+    public function __construct(private readonly EndSessions $sessions) {}
+
+    public function __invoke(User $member, CarbonInterface $endedAt): void
+    {
+        DB::transaction(function () use ($member, $endedAt) {
+            // The reset links are keyed by the address, so they go before the address does.
+            Password::broker()->deleteToken($member);
+            $this->sessions->forUser($member);
+
+            $member->roles()->delete();
+            $member->savedPublications()->detach();
+
+            $cleared = array_fill_keys(self::CLEARED_COLUMNS, null);
+            foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory'] as $flag) {
+                $cleared[$flag] = false;
+            }
+            $cleared['first_name'] = '';
+            $cleared['last_name'] = '';
+
+            // A new hash of a random string that is never stored: nobody knows this password, and every
+            // session that is still running fails its hash check. Not null, because the framework skips
+            // users with an empty password.
+            $member->forceFill($cleared + [
+                'slug' => 'ended-'.$member->id,
+                'email' => 'ended-'.$member->id.'@members.invalid',
+                'password' => Hash::make(Str::random(64)),
+                'membership_ended_at' => $endedAt,
+            ])->save();
+            $member->unsetRelation('roles');
+        });
+    }
+}

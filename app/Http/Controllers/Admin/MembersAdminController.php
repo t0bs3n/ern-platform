@@ -11,6 +11,7 @@ use App\Members\ApproveApplication;
 use App\Members\ChangeRoles;
 use App\Members\DecisionException;
 use App\Members\DeclineApplication;
+use App\Members\EndMembership;
 use App\Members\MemberListCsv;
 use App\Models\MemberAdminLog;
 use App\Models\MembershipApplication;
@@ -150,6 +151,49 @@ class MembersAdminController extends Controller
         });
 
         return $back->with('status', 'Two-factor sign-in removed for '.$member->full_name.'.');
+    }
+
+    /** The page that asks "End this membership?" (R1-31). Gate and fresh password check are on the route. */
+    public function confirmEnd(User $member): View
+    {
+        abort_unless($member->isApproved(), 404);
+
+        return view('admin.members.end', ['member' => $member->load('roles')]);
+    }
+
+    /** Ends the membership: anonymized and signed out everywhere. Never names the member in the answer. */
+    public function end(Request $request, User $member, EndMembership $end): RedirectResponse
+    {
+        abort_unless($member->isApproved(), 404);
+
+        try {
+            $end($request->user(), $member);
+        } catch (DecisionException $e) {
+            return redirect()->route('admin.members.show', $member)->withErrors(['end' => $e->getMessage()]);
+        }
+
+        return redirect()->route('admin.members.index')->with('status', 'The membership has ended. The account is anonymized and signed out everywhere.');
+    }
+
+    /** Clears a request to end the membership without ending it (the board said no, or the member changed their mind). Logged. */
+    public function closeEndRequest(Request $request, User $member): RedirectResponse
+    {
+        abort_unless($member->isApproved(), 404);
+
+        $back = redirect()->route('admin.members.show', $member);
+
+        $closed = DB::transaction(function () use ($member, $request) {
+            $locked = User::whereKey($member->id)->lockForUpdate()->first();
+            if ($locked === null || ! $locked->isApproved() || $locked->membership_end_requested_at === null) {
+                return false;
+            }
+            $locked->forceFill(['membership_end_requested_at' => null])->save();
+            MemberAdminLog::write(MemberAdminLog::END_REQUEST_CLOSED, $request->user()->id, $member->id);
+
+            return true;
+        });
+
+        return $back->with('status', $closed ? 'The request is marked as handled. The membership continues.' : 'There is no open request.');
     }
 
     /** The member list as a CSV file. Logged. */

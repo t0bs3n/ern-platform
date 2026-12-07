@@ -175,7 +175,8 @@ class ProfileController extends Controller
 
         $member = $request->user();
 
-        if ($member->membership_end_requested_at?->gt(now()->subDay())) {
+        // An open request stays as it is: a repeat keeps the first date (the one-month clock) and sends nothing.
+        if ($member->membership_end_requested_at !== null) {
             return redirect()->route('members.profile')->with('status', 'Your request is sent. The board will contact you. Nothing is deleted until then.');
         }
 

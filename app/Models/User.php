@@ -71,6 +71,7 @@ class User extends Authenticatable
             'show_discord_in_directory' => 'boolean',
             'pending_email_requested_at' => 'datetime',
             'membership_end_requested_at' => 'datetime',
+            'membership_ended_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
@@ -95,7 +96,13 @@ class User extends Authenticatable
 
     public function isApproved(): bool
     {
-        return $this->approved_at !== null;
+        return $this->approved_at !== null && $this->membership_ended_at === null;
+    }
+
+    /** The membership was ended by an admin (R1-31). The row is anonymized. */
+    public function isEnded(): bool
+    {
+        return $this->membership_ended_at !== null;
     }
 
     /**

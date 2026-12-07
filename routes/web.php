@@ -201,6 +201,14 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         // Remove a member's two-factor sign-in (R1-29): for a member who lost the phone and the recovery codes.
         Route::delete('members/{member}/two-factor', [MembersAdminController::class, 'removeTwoFactor'])->whereNumber('member')
             ->middleware(['can:administer', 'password.confirm'])->name('admin.members.two-factor.destroy');
+        // End a membership (R1-31): the page and the action. The gate comes before the password check.
+        Route::get('members/{member}/end', [MembersAdminController::class, 'confirmEnd'])->whereNumber('member')
+            ->middleware(['can:administer', 'password.confirm'])->name('admin.members.end');
+        Route::post('members/{member}/end', [MembersAdminController::class, 'end'])->whereNumber('member')
+            ->middleware(['can:administer', 'password.confirm'])->name('admin.members.end.store');
+        // "Mark as handled": a request to end the membership is closed, the membership continues.
+        Route::delete('members/{member}/end-request', [MembersAdminController::class, 'closeEndRequest'])->whereNumber('member')
+            ->name('admin.members.end-request.destroy');
     });
 
     // Conference tab (R1-06): the list for the tab's roles, editing for the conference team.

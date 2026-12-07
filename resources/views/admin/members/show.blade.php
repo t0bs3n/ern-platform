@@ -10,10 +10,31 @@
                 <div><dt>Country</dt><dd>{{ $member->country ?: 'Not given' }}</dd></div>
                 <div><dt>City</dt><dd>{{ $member->city ?: 'Not given' }}</dd></div>
                 <div><dt>Member since</dt><dd>{{ $member->approved_at->format('j F Y') }}</dd></div>
-                @if ($member->membership_end_requested_at)
-                    <div><dt>End of membership</dt><dd>Asked to end the membership on {{ $member->membership_end_requested_at->format('j F Y') }}</dd></div>
-                @endif
             </dl>
+        </div>
+
+        <div class="x-card">
+            <h2 class="x-card-h">End of membership</h2>
+            @if ($errors->first('end'))
+                <p class="x-err" role="alert">{{ $errors->first('end') }}</p>
+            @endif
+            @if ($member->membership_end_requested_at)
+                <p class="x-small">Asked to end the membership on {{ $member->membership_end_requested_at->format('j F Y') }}</p>
+                <form method="POST" action="{{ route('admin.members.end-request.destroy', $member) }}">
+                    @csrf
+                    @method('DELETE')
+                    <p class="x-small x-muted">For when the board said no, or the member changed their mind. The membership continues.</p>
+                    <button class="btn btn-outline" type="submit">Mark as handled</button>
+                </form>
+            @endif
+            @can('administer')
+                @if ($member->hasRole(\App\Enums\Role::Admin, \App\Enums\Role::FinalEditor))
+                    <p class="x-small">Give the role to someone else first.</p>
+                @else
+                    <p class="x-small x-muted">Only after the board has agreed.</p>
+                    <a class="btn btn-outline" href="{{ route('admin.members.end', $member) }}">End membership</a>
+                @endif
+            @endcan
         </div>
 
         @can('administer')

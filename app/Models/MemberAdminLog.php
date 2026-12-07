@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * One line of the members log (R1-15): a role given or removed, the list exported, or (R1-29) a member's
- * two-factor sign-in removed by an admin or reset from the server. Ids only: never a secret or a code.
+ * two-factor sign-in removed by an admin or reset from the server, (R1-31) a membership ended or an end request closed. Ids only: never a secret or a code.
  */
 class MemberAdminLog extends Model
 {
@@ -19,6 +19,10 @@ class MemberAdminLog extends Model
     public const TWO_FACTOR_REMOVED = 'two_factor_removed';
 
     public const TWO_FACTOR_RESET = 'two_factor_reset';
+
+    public const MEMBERSHIP_ENDED = 'membership_ended';
+
+    public const END_REQUEST_CLOSED = 'end_request_closed';
 
     public const UPDATED_AT = null;
 
