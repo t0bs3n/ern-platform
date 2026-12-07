@@ -390,7 +390,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Write the rule into `docs/DATA_MODEL.md`. The line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05).
 - Test: The ended member cannot sign in or reset the password. An open session becomes a guest at the next click. No name, address or profile field is left in the row. The member is gone from the directory and the export. The last admin and a final editor cannot be ended. Without a fresh password check the password is asked first. A member, an editor and a person who manages members without admin are refused with 403 on both addresses, a guest is sent to sign-in. "Mark as handled" for a person who manages members, refused for a member. The attention line and the 21-day warning (fake clock). The log line holds ids only.
 
-### [x] R1-32 An ended membership stays ended after a restore (2026-12-08)
+### [ ] R1-32 An ended membership stays ended after a restore
 - Model: opus
 - Needs: R1-31, R0-12
 - Can: Restoring an older backup never brings back the data of a member whose membership was ended, and a changed admin role after a restore is noticed (SEC-06).
