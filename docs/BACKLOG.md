@@ -262,11 +262,11 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 ### [H] R1-19 Member import
 - Also (decided 26 November 2026): members have a city now. Import it when the export has one.
 - Model: opus
-- Needs: R1-15
-- Tobi: See `docs/HUMAN_TODO.md`, R1-19.
+- Needs: R1-15, R1-25
+- Tobi: See `docs/HUMAN_TODO.md`, R1-19. Real member data goes to live only (security decision of 7 December 2026): Tobi runs the import on live as a step of the cutover (R1-23), never on staging.
 - Can: The current members are in the platform without anyone typing them in.
-- Do: A command that reads a spreadsheet export (CSV) with a documented column layout, creates approved members without passwords, reports duplicates and unreadable rows by row number only, without any personal data in its output, and has a dry-run option. A workflow started by hand runs the command on the server against a file that Tobi has placed there himself, first as a dry run. The file never passes through GitHub and is deleted from the server after a successful import. Members then set a password through "Forgotten password" or through an invitation e-mail that a second command sends in batches. Build and test it with an invented file only. The real file is handled by Tobi on the server.
-- Test: Import of an invented file, duplicates, broken rows, dry run, the invitation batches.
+- Do: A command that reads a spreadsheet export (CSV) with a documented column layout, creates approved members without passwords, reports duplicates and unreadable rows by row number only, without any personal data in its output, and has a dry-run option. A workflow started by hand runs the command on the live server only (environment `live`), against a file that Tobi has placed there himself, first as a dry run. Both commands use the guard of R1-25 and refuse outside production. The file never passes through GitHub and is deleted from the server after a successful import. Members then set a password through "Forgotten password" or through an invitation e-mail that a second command sends in batches. Build and test it with an invented file only. The real file is handled by Tobi on the server.
+- Test: Import of an invented file, duplicates, broken rows, dry run, the invitation batches. Both commands refuse outside production (R1-25), also as a dry run. The workflow offers only `live`.
 
 ### [x] R1-20 Accessibility and phone pass (2026-11-26)
 - Model: sonnet
@@ -281,15 +281,317 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 - Can: A person who did not build the release can check it.
 - Do: Write `docs/checks/release-1.md`: twenty concrete tasks for a visitor, an applicant, a member and an admin, each with the expected result and the mockup page to compare with. Plain words, no technical terms.
 
+### Security hardening before the cutover
+
+From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-12-06.md`, section 7), approved in full by Tobi on 7 December 2026 (`docs/DECISIONS.md`, "Security decisions"). SEC numbers refer to that review. R1-24 to R1-35 block the cutover (R1-23). R1-36 to R1-42 come before the launch but do not block it. R1-43 adds the new parts to the release check. The GitHub ruleset and settings (SEC-01) are done by Tobi; the public repository (SEC-11) is decided.
+
+### [ ] R1-24 Pin the GitHub Actions
+- Model: opus
+- Needs: R0-10
+- Can: A third-party action that its owner, or someone who took over its account, changes later cannot reach the server key (SEC-02).
+- Do:
+  - Pin every `uses:` in `.github/workflows/` to its full 40-character commit hash, with the version as a comment (`# v4.2.2`). Take each hash from the action's own release page and note the source in the hand-over note.
+  - `persist-credentials: false` on every checkout.
+  - The jobs that receive the SSH key (`deploy-staging.yml`, `deploy-live.yml`, `rollback.yml`, `restore.yml`, `create-admin.yml`) use no action outside `actions/`: drop `shivammathur/setup-php` there and use the PHP of the runner image. Every job names its image exactly (`ubuntu-24.04`), never `ubuntu-latest`. If the image's PHP cannot run a step, stop and say so.
+  - Add the "GitHub settings" checklist of SEC-01 to `docs/DEPLOY.md`: ruleset on `main` with pull request and the checks "composer check" and "tests on MySQL" required, no force push, no deletion, no bypass; both environments limited to `main`; a reviewer on `live` and on `staging`; workflow permissions "read"; Actions may not approve pull requests; pull requests from outside contributors need approval. Tobi ticks it again at the cutover.
+- Test: `WorkflowFilesTest`: every `uses:` ends in a 40-character hash; every checkout sets `persist-credentials: false`; the jobs with the SSH secrets use no action outside `actions/`; no job runs on `ubuntu-latest`.
+
+### [ ] R1-25 Member imports run on live only
+- Model: sonnet
+- Needs: R0-07
+- Can: Real member data can only be loaded into the live site, never into staging or a developer's copy (SEC-04, decided by Tobi on 7 December 2026).
+- Do: A small shared guard for console commands (for example the trait `App\Console\Concerns\RunsOnLiveOnly`) that stops a command with "This command runs on the live site only. Real member data never goes to staging." and exit code 1 unless the environment is `production`. A dry run is refused the same way. R1-19 uses it for the import and the invitation command, and its workflow offers only the environment `live`. Every later command that reads real member data from a file uses it too. Tests switch the environment to `production` for the commands they run.
+- Test: A test command with the guard refuses in `local`, `testing` and `staging`, with and without `--dry-run`, and writes nothing; it runs in `production`.
+
+### [ ] R1-26 The launch check guards the live settings
+- Model: opus
+- Needs: R1-05
+- Can: The live upload stops with a plain sentence when the live settings are wrong, not only when the privacy policy is missing (SEC-07).
+- Do:
+  - `ern:check-launch` keeps its privacy check and also refuses, each with one plain sentence that names the setting:
+    - `APP_ENV` is not `production`; `APP_DEBUG` is on; no application key;
+    - `APP_URL` is not `https://`, or is still the staging host;
+    - the secure session cookie is off;
+    - the mailer is not `smtp` (so never `log` or `array`, which would write private links into a file), or there is no sender address;
+    - `ERN_SCHEDULE_TOKEN` is set and shorter than 64 characters (empty is fine) (SEC-15);
+    - the log level is `debug`;
+    - a seed password is set, or any user has an address on an example domain (`example.test`, `example.com`, `example.org`);
+    - the backup folder is missing or not writable;
+    - `shared/.env` can be read by others than its owner;
+    - `shared/.htaccess` lacks `Require all denied`.
+  - Warnings only, and only on the very first live upload: no admin yet; no scheduled run yet.
+  - All failures are listed together. The output never contains the value of a setting.
+  - R1-29 adds the two-factor condition. Write the list into `docs/DEPLOY.md` ("Uploading to live").
+  - Also, for the proxy check in R1-22 (SEC-10): the System page shows the signed-in admin "The platform sees your internet address as <address>." It is shown, never stored.
+- Test: One failing case per condition, each with its sentence. A ready case passes. Warnings do not fail. A fake key and a fake password never appear in the output. The System page line for an admin; a member is refused with 403 and a guest is sent to sign-in.
+
+### [ ] R1-27 Signed-in pages are not stored by the browser
+- Model: sonnet
+- Needs: R1-12
+- Can: After signing out at a shared computer, the next person cannot press Back into a member or admin page (SEC-24).
+- Do: One rule in `App\Http\Middleware\SecurityHeaders`: every response to a signed-in visitor, and every response under `/members`, `/admin` and `/saved`, sends `Cache-Control: no-store, private`, unless the controller set its own caching on purpose (the public feeds). Release 3's private-link pages follow the same rule.
+- Test: For a member and for an admin, the member overview, the profile, the directory, a researcher page, `/saved`, every admin tab and a signed-in 404 send `no-store`. The sign-in page sends it too. `/feed/database.xml` keeps `public, max-age=900`, also for a signed-in visitor. A public page for a guest is unchanged.
+
+### [ ] R1-28 Fresh password check for sensitive actions
+- Model: opus
+- Needs: R1-15
+- Can: Someone who finds an admin's computer signed in cannot change roles or export the member list without typing the password again (SEC-08).
+- Do:
+  - The framework's `password.confirm` middleware with Fortify's confirm-password route and our own Blade view: "Confirm your password", "Enter your password again before you go on.", button "Confirm" (new wording, list it in the hand-over note).
+  - The check holds for 15 minutes (`password_timeout` 900).
+  - Required for: role changes, the member export, two-factor changes (R1-29), "End membership" (R1-31), and later the destructive teaching actions (R3-05, R3-18).
+  - Not for the test e-mail, approvals, or the e-mail change (it asks for the password already).
+  - The check never replaces a gate: the gate is checked first.
+- Test: Role change and export ask for the password when the check is older than 15 minutes, and go through within it. A wrong password is refused. A member without the right is still refused with 403, and a guest is sent to sign-in. Approvals and the test e-mail do not ask.
+
+### [ ] R1-29 Two-factor sign-in for admins
+- Model: opus
+- Needs: R1-26, R1-28
+- Can: An admin signs in with the password and a code from an authenticator app, so a stolen admin password alone is not enough (SEC-08; decided by Tobi: required for admins, optional for the other team roles).
+- Do:
+  - Fortify's own two-factor sign-in (authenticator codes, TOTP) with confirmation, and eight one-time recovery codes. No new direct Composer package. Record in `docs/DECISIONS.md` the two libraries that come with Fortify (`pragmarx/google2fa`, `bacon/bacon-qr-code`) and why. A migration adds Fortify's columns.
+  - Our own Blade views, working without scripts: setup (the QR code as inline SVG and the key as text), confirmation, the code form at sign-in with "Use a recovery code instead", and the recovery codes shown once with "Keep these codes somewhere safe. Each one works once." (new wording, list it in the hand-over note).
+  - Required for admins: an admin without confirmed two-factor reaches only the setup page until it is done. Offered to the other team roles under "My details". Not offered to plain members, and the server refuses Fortify's two-factor routes for them.
+  - Switching it off and new recovery codes need the fresh password check (R1-28).
+  - An admin removes another member's two-factor on the member's page in the admin area (fresh password check, logged as `two_factor_removed`).
+  - A command `ern:reset-two-factor` for a locked-out last admin, started by a workflow button from `main` only, like "Create the first admin". The address typed in never appears in the Actions log.
+  - A wrong code is refused and limited by Fortify's `two-factor` limiter.
+  - `ern:check-launch` (R1-26) refuses while an admin has no confirmed two-factor, except on the very first upload.
+  - `docs/DEPLOY.md`, "Creating the first admin": set the password, then set up the authenticator.
+- Test: An admin without two-factor is sent to the setup page from every admin address. Setup and confirmation. Sign-in asks for the code. A wrong code is refused and limited. A recovery code works once. A lecture team member may switch it on and is not forced. A plain member gets 403 on the two-factor routes. Switching it off asks for the password after 15 minutes. An admin removes another member's two-factor; a member and a person who manages members without admin are refused with 403, a guest is sent to sign-in. The reset command and its workflow file. The launch check refuses an admin without two-factor.
+
+### [ ] R1-30 Change password and sign out other sessions
+- Model: opus
+- Needs: R1-12
+- Can: A signed-in member changes the password and signs out every other device; a new password ends all other sessions (SEC-09).
+- Mockup: `js/60-members.js` (profile; the two forms are new)
+- Do:
+  - Under "My details", "Change password": the current password and the new one twice, with the rules of `PasswordValidationRules`, through Fortify's own password update. Afterwards the member's other sessions end.
+  - "Sign out my other sessions" with the password, through the framework's `Auth::logoutOtherDevices()` and its `auth.session` middleware. Message: "Your other sessions are signed out."
+  - A reset through "Forgot your password?" ends every session of that member.
+  - One helper that ends all sessions of a user, used again by R1-31.
+  - New wording; list it in the hand-over note.
+- Test: Change with the right current password; refused with a wrong one. A second open session becomes a guest at its next click after a change, after "Sign out my other sessions" and after a reset; the own session stays. A guest posting is sent to sign-in. The forms carry no member id, so nobody can change another member's password.
+
+### [ ] R1-31 End membership
+- Model: opus
+- Needs: R1-16, R1-28, R1-30
+- Can: When the board has agreed to a member's request to leave, an admin ends the membership in the platform. The account is anonymized, signed out everywhere and can no longer sign in (SEC-09, decided by Tobi on 7 December 2026).
+- Mockup: `js/65-admin.js` (Members tab; the button, the confirmation page and the overview line are new)
+- Do:
+  - The member asks with the existing "End my membership" (R1-12). The board decides outside the platform. Then an admin presses "End membership" on the member's page (gate `administer`, fresh password check of R1-28) and confirms on `/admin/members/{member}/end`: "End this membership? The name and contact details are removed and the account can no longer sign in. This cannot be undone." (new wording).
+  - Refused while the member holds the admin or final editor role: "Give the role to someone else first."
+  - In one transaction: remove the name, the e-mail address (replaced by a placeholder that can receive no mail) and every other profile field, the password, two-factor and the remember token; delete roles, saved items, a pending e-mail change, sessions and reset links; set `membership_ended_at`; keep the row, so that log ids stay valid. The planner lists every table that holds personal data about a member and says what happens to each.
+  - Log `membership_ended` with ids only, and record the erasure for R1-32.
+  - Ended accounts are left out of the directory, the member export, messages and every count.
+  - "Mark as handled" (gate `manage-members`) clears a request without ending the membership (the board said no, or the member changed their mind), and is logged.
+  - `App\Admin\Attention`: "N requests to end a membership wait" (owner "Admin", action "Open the member"), and a warning when one is older than 21 days: "A request to end a membership has waited more than 21 days. Data protection law allows one month." (new wording).
+  - Write the rule into `docs/DATA_MODEL.md`. The line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05).
+- Test: The ended member cannot sign in or reset the password. An open session becomes a guest at the next click. No name, address or profile field is left in the row. The member is gone from the directory and the export. The last admin and a final editor cannot be ended. Without a fresh password check the password is asked first. A member, an editor and a person who manages members without admin are refused with 403 on both addresses, a guest is sent to sign-in. "Mark as handled" for a person who manages members, refused for a member. The attention line and the 21-day warning (fake clock). The log line holds ids only.
+
+### [ ] R1-32 An ended membership stays ended after a restore
+- Model: opus
+- Needs: R1-31, R0-12
+- Can: Restoring an older backup never brings back the data of a member whose membership was ended, and a changed admin role after a restore is noticed (SEC-06).
+- Do:
+  - An append-only list in the shared storage folder, outside the database, so a restore cannot remove it: one line per ended membership with a keyed hash (HMAC with the application key) of the member id and the date. No plain id.
+  - `ern:restore-backup` applies the anonymization of R1-31 again to every restored member on that list before the site comes back up, and prints the member ids whose admin, final editor or manage-members roles differ between the safety copy and the restored database.
+  - `docs/DEPLOY.md`, "Backups": ended memberships are applied again by themselves; after a restore, ask members who changed their password after the backup date to change it again. Release 3 adds its own clean-up to the restore (R3-26).
+- Test: End a membership, restore an older backup: the member is anonymized again. The list survives the database wipe of a restore and holds no plain id. A role difference is printed. A restore with an empty or missing list works.
+
+### [H] R1-33 Place for the encrypted backup copy
+- Needs: none
+- Tobi: See `docs/HUMAN_TODO.md`, R1-33. Name the place in ERN's cloud storage for the weekly encrypted copy of the database, and say whether the server can send it there or someone fetches it by hand. Decide with the board who keeps the private key offline (recommended: Tobi and one board member). Never GitHub. Confirm with `/done R1-33`; Claude records the answers in `docs/DECISIONS.md`.
+
+### [ ] R1-34 Encrypted weekly backup copy
+- Model: opus
+- Needs: R0-12, R1-33
+- Can: If the hosting account is lost, ERN still has a recent copy of its database, which nobody without the private key can read (SEC-05).
+- Do:
+  - The nightly backup also writes an encrypted copy, sealed with libsodium's sealed box (`sodium_crypto_box_seal`, part of PHP, no Composer package) to the public key in `ERN_BACKUP_PUBLIC_KEY`. Without that key no copy is written and the plain backup works as before. Add `ERN_BACKUP_PUBLIC_KEY=` (empty) to `.env.staging.example`; staging keeps it empty.
+  - Once a week the newest encrypted copy goes to the place named in R1-33, in the way chosen there. Never into GitHub artifacts or caches. The same 30-day rule applies there.
+  - The private key never touches the server. `docs/DEPLOY.md` explains in plain words how to make the key pair on one's own computer, where the public half goes, how the key holders keep the private half, and how to decrypt a copy and restore it with `ern:restore-backup`.
+  - The System page shows the time of the last encrypted copy and of the last transfer. `App\Admin\Attention` warns admins when the last transfer is older than 8 days.
+- Test: An encrypted copy decrypts with the private key to a dump that `SqlDumper::verify` accepts. Without a public key no copy is written and the plain backup still works. A malformed key is refused with a plain message. The transfer with a fake target (no network in tests). The attention line after 8 days. No private key in the repository, the log or the output.
+
+### [H] R1-35 Live on the hosting: its own key, and the folder question
+- Needs: none
+- Tobi: See `docs/HUMAN_TODO.md`, R1-35. Before live is set up: look again at moving `alsob.de` into its own folder, or ERN into its own hosting package (SEC-03, accepted for now as a known risk). Make a separate SSH key for live, stored only in the `live` environment, so that it can be revoked alone. Keep the WordPress of `alsob.de` updated. Confirm with `/done R1-35`; Claude records the outcome in `docs/DECISIONS.md`.
+
+### [ ] R1-36 Passwords: at least 12 characters, and the leaked-password check
+- Model: opus
+- Needs: R1-11, R1-30
+- Can: A member cannot choose a short password or one known from data leaks (SEC-12, decided by Tobi on 7 December 2026).
+- Mockup: `js/60-members.js` (activate mode: "At least eight characters." becomes "At least 12 characters.")
+- Do:
+  - `PasswordValidationRules`: `Password::min(12)->uncompromised()`, the framework's check against Have I Been Pwned, where only the first five characters of a hash leave the server. If the service cannot be reached, the password is accepted.
+  - Messages: "Choose a password of at least 12 characters." and "This password has appeared in a data leak. Choose another one." (new wording).
+  - Applies at activation, reset and change (R1-30). Existing passwords are not checked. The sign-in limits stay as they are.
+  - After a reset, a fixed e-mail "A new password was set for your account", with the time and "If this was not you, write to board@esportsresearch.net." (new wording). It repeats nothing typed.
+  - Record in `docs/DECISIONS.md` that this is the one outside request when a password is set. The line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05).
+- Test: An 11-character password is refused at activation, reset and change. A password that the faked service reports as leaked is refused (`Http::fake`, no network). An unreachable service lets a good password through. The reset e-mail is sent and contains nothing typed.
+
+### [ ] R1-37 No internet addresses in the session table and the cache
+- Model: opus
+- Needs: R1-13
+- Can: The platform keeps no internet address or browser details in its database, and no readable address or e-mail address in its cache (SEC-13; decided by Tobi: the session table stores neither).
+- Do:
+  - The database session handler leaves `ip_address` and `user_agent` empty (a small extension of the framework's handler, not a new one).
+  - Every limiter key is a keyed hash (HMAC with the application key) of the network and, where used, the e-mail address, as the problem-report limit already does: join, reset, activation and its resend, messages, the sign-in network counter, and the framework's sign-in lock (`email|ip`). One helper, reused by release 3.
+  - A daily clean-up of expired cache rows, scheduled in `routes/console.php`.
+  - The sign-in limits of `docs/DECISIONS.md` section 4 stay exactly as they are.
+- Test: After a sign-in the session row has no address and no browser details. After each limited form is used, no cache key contains "@" or a plain IPv4 or IPv6 address. No expired cache row is left after the clean-up. The existing sign-in limit tests still pass.
+
+### [ ] R1-38 Logs of admin actions, and an alert for the admin role
+- Model: opus
+- Needs: R1-15, R1-01
+- Can: Admins learn at once when someone gets or loses the admin role, and every content change and every sign-in of a team account is recorded (SEC-14).
+- Do:
+  - `ern:create-admin` writes a `member_admin_log` line.
+  - A fixed e-mail to every admin and to the person when the admin role is given or removed, naming the account and the time (new wording).
+  - Migration for `content_log`: actor id, kind (page, news, person, notice, event, conference), item id, action, time. Every save and delete in the Content and Conference tabs writes a line, including the privacy policy and the imprint.
+  - A sign-in record for accounts with any role besides member: member id, time, keyed hash of the network. Plain members are not recorded.
+  - Ids and action words only, never content, names or addresses.
+  - Write the new tables into `docs/DATA_MODEL.md`.
+- Test: `ern:create-admin` writes one row. Giving and removing the admin role sends the alert to all admins and the person. Saving the privacy page writes a `content_log` row. An admin's sign-in is recorded, a plain member's is not. No log row holds a name or an address.
+
+### [ ] R1-39 Logs list, keeping periods, and backup warnings
+- Model: opus
+- Needs: R1-38, R1-31
+- Can: An admin reads what happened on a "Logs" page, log files disappear after 14 days, and a failing backup or a silent scheduler is noticed (SEC-14, SEC-15).
+- Do:
+  - A read-only "Logs" list on the System tab (gate `administer`): the lines of `member_admin_log`, `database_log`, `content_log` and the sign-in record, newest first, 50 a page, the actor by name while the account exists.
+  - The technical log files (errors and warnings) keep 14 days (decided by Tobi on 7 December 2026: `LOG_DAILY_DAYS=14` in `.env.staging.example`). The record tables `member_admin_log`, `database_log`, `content_log`, the sign-in record and, from release 3, `teaching_log` are not covered by that decision: they keep their rows until the board sets a period (open question in `docs/HUMAN_TODO.md`). Build the daily clean-up job with one constant per table, set to "keep" until then. Write the rule into `docs/DATA_MODEL.md`; the line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05).
+  - A fixed e-mail to the admins when the nightly backup fails, naming the step, never an error text with data.
+  - The System page warns when the newest backup is older than 26 hours: "The newest backup is older than a day. Check the scheduled job." (new wording).
+  - The hosting parts of SEC-15 are in `docs/HUMAN_TODO.md` (R1-23).
+- Test: The list for an admin; a member, an editor and a person who manages members without admin are refused with 403, a guest is sent to sign-in. Log files older than 14 days are removed; with a period set in a table's constant, older rows of that table are deleted and newer ones kept, and with "keep" nothing is deleted. The failure e-mail when the backup fails. The 26-hour warning with a fake clock.
+
+### [ ] R1-40 First admin and the upload script
+- Model: opus
+- Needs: R1-24
+- Can: The first-admin button and the upload do only what they must, even when an input or a package is hostile (SEC-16, SEC-17, SEC-18).
+- Do:
+  - `ern:create-admin` refuses when any admin exists: "An admin exists already. Give further admin roles in the rights editor." `create-admin.yml` refuses an input with a line break before masking it.
+  - `scripts/deploy.sh`: the main-domain check follows redirects and accepts only 401, 403 or 404, and also checks the backups folder.
+  - The package is built in a step without secrets. Only the transfer step receives the SSH key, so `composer install` never runs while the key is on the runner.
+- Test: A second run with another address fails and creates no user. The workflow refuses an input with a line break. A fake `curl` answering 301 and then 200 makes the script stop; the backups folder is probed. The workflow file test shows that the step running Composer has no SSH secret.
+
+### [ ] R1-41 Automatic security checks
+- Model: sonnet
+- Needs: R1-24
+- Can: A known weakness in a package, or a secret about to be committed, is noticed without anyone looking (SEC-21).
+- Do:
+  - `composer audit --locked` in `check.yml`, failing on an advisory, and a weekly scheduled run of it.
+  - `.github/dependabot.yml`: GitHub Actions monthly (keeps the hashes of R1-24 current), Composer quarterly and grouped, matching the four update dates in `CLAUDE.md`.
+  - A test that fails if a tracked file contains a private key, a real-looking application key or a mail password, or if a `.env`, `.sql`, `.sql.gz` or `.sqlite` file is tracked.
+  - Larastan stays out (it would need a reason in `docs/DECISIONS.md`); write it as an idea in the hand-over note.
+  - Two GitHub settings for Tobi: `docs/HUMAN_TODO.md`, R1-41.
+- Test: The workflow files are valid and hold the audit step and its schedule. The secret-pattern test fails on a planted example in a temporary folder and passes on the repository.
+
+### [ ] R1-42 Tests on PHP 8.5 and MariaDB 10.11
+- Model: sonnet
+- Needs: R1-24
+- Can: The automatic test run proves that the platform works on the server's own versions: PHP 8.5 and MariaDB 10.11 (the server runs MariaDB 10.11.19; the tests ran on MySQL 8 only).
+- Do: In `check.yml`, a job "tests on MariaDB" with the service `mariadb:10.11` and PHP 8.5, doing what the MySQL job does (migrate, roll back, migrate, all tests). `composer check` runs on PHP 8.5 as well. MySQL 8 and PHP 8.3 (the development environment) stay. Fix what fails; if a failure needs a decision, stop and say so. Update the line about the test databases in `docs/DECISIONS.md`. Tobi adds the new job to the required checks (`docs/HUMAN_TODO.md`, R1-42).
+- Test: The workflow file is valid. `WorkflowFilesTest` checks that the job exists with `mariadb:10.11` and PHP 8.5. The test that the run really uses the expected database (`ERN_EXPECT_DB`) covers MariaDB.
+
+### [ ] R1-43 Check sheet for the security tasks
+- Model: sonnet
+- Needs: R1-27, R1-29, R1-30, R1-31
+- Can: The release check on staging covers the new security parts.
+- Do: Add tasks to `docs/checks/release-1.md` in its form: an admin sets up two-factor, signs in with a code and once with a recovery code; a member changes the password and a second browser is signed out; after signing out, Back shows no member page; an admin ends a test membership after a request, and that person can no longer sign in and is gone from the directory. Add a task for each of R1-36 to R1-39 that is done by then. Plain words.
+- Test: none. The check sheet is a document; the person who checks it in R1-22 is the test.
+
 ### [H] R1-22 Release check on staging
-- Needs: R1-21
+- Needs: R1-21, R1-43
 - Tobi: Start the upload to staging. A person who did not build it works through `docs/checks/release-1.md`. Findings go back to Claude as new tasks at the end of this release.
+- Also (security review, SEC-10): before the check, Tobi and Claude find out whether the hosting puts a proxy in front of the site (`docs/HUMAN_TODO.md`, R1-22). If the System page shows an address that is not Tobi's own, Claude adds a task that trusts only the hosting's proxy range, never every address, and the cutover waits for it.
 
 ### [H] R1-23 Cutover
 - Model: opus
-- Needs: R1-22, R1-19, R1-17, R1-05
+- Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35
 - Tobi: After the ERNC27 decisions are out. Claude writes `docs/CUTOVER.md` with the steps for the day, the test of every redirect, the way back, and the archive of the old site. Tobi carries it out.
+- Also (security decisions, 7 December 2026): `docs/CUTOVER.md` sets live up first and runs the member import (R1-19) on live as a step of the day; real member data never goes to staging. Tobi ticks the "GitHub settings" checklist in `docs/DEPLOY.md` again, stores live's own SSH key (R1-35), gives live its own scheduler token of 64 characters, puts the backup public key into the live `.env` (R1-34), and does the hosting steps in `docs/HUMAN_TODO.md`, R1-23.
 - Also (full review, 2026-11-26): `public/.htaccess` strips a trailing slash before Laravel redirects, so an old address like `/conference/` takes two redirects. Test every redirect on staging and, if needed, answer the old addresses in one step.
+
+---
+
+## Release 1 after the launch: security tasks
+
+The smaller points of the security review of 6 December 2026, approved by Tobi on 7 December 2026. They wait for the cutover (R1-23) and are then built as normal tasks. SEC-22 is closed: Tobi confirmed that the people named in `config/ern.php` and the team list agreed to be named.
+
+### [ ] R1-44 Role changes: check the admin again inside the lock
+- Model: opus
+- Needs: R1-23
+- Can: An admin who is being demoted at the same moment cannot still change roles (SEC-19).
+- Do: In `App\Members\ChangeRoles`, after the row lock, check the actor's own admin role again inside the transaction, and refuse with the existing message when it is gone.
+- Test: An actor whose admin row was removed beforehand gets a refusal and nothing changes. A normal change still works. A member is refused with 403, a guest is sent to sign-in.
+
+### [ ] R1-45 Limits for e-mails, search and feeds
+- Model: opus
+- Needs: R1-23, R1-37
+- Can: Nobody can use up the mailbox's daily sending limit with join, reset or activation e-mails, and a scraper cannot tie up the server with search pages and feeds (SEC-20).
+- Do:
+  - A site-wide daily cap on the e-mails sent by join, password reset and activation together, below the mailbox's sending limit (Tobi reads it in the customer area: `docs/HUMAN_TODO.md`, R1-45). Above the cap, the forms answer as usual and no e-mail is sent; the admin overview says so.
+  - A generous limit per network (keyed, as in R1-37) on `/database`, the feeds and `/events.ics`. The planner proposes the number.
+- Test: The cap stops the next e-mail and the answer stays the same. The overview line for admins only. The search limit answers 429 with a plain page. No limiter key holds a plain address.
+
+### [ ] R1-46 Small operational fixes
+- Model: sonnet
+- Needs: R1-23
+- Can: A few small gaps of the review are closed (SEC-20).
+- Do:
+  - Remove the two trusted Composer plugins that are not installed (`pestphp/pest-plugin`, `php-http/discovery`) from `composer.json`.
+  - Log files are readable by their owner only.
+  - A limit on `POST /members/reset-password` per network (keyed, as in R1-37).
+  - One line in the admin help of the Members tab: "The platform does not check who an applicant is. Before approving a well-known name, make sure the address belongs to that person." (new wording, a board procedure).
+  - The hosting checks are in `docs/HUMAN_TODO.md`, R1-46. If a lost SSH connection can stop `artisan migrate` halfway, Claude adds a task to run the server step detached.
+- Test: `composer.json` has no unused plugin entry. A new log file is readable by its owner only. The reset limit. The help line on the Members tab.
+
+### [ ] R1-47 "Members may write to me"
+- Model: opus
+- Needs: R1-23, R1-13
+- Can: A listed member refuses messages from other members and stays listed, and whoever gets an unwanted message knows how to report it (SEC-25, decided by Tobi on 7 December 2026).
+- Mockup: `js/60-members.js` (profile and researcher page; the switch and the line are new)
+- Do:
+  - A profile switch "Members may write to me" (migration). Members keep today's behavior until they switch it off. The profile says that a listed member with the switch on can be written to by other members.
+  - The gate that allows a message checks it: with the switch off, the contact form on the researcher page is gone and a send is refused.
+  - Every member-message e-mail has one line on how to report misuse: "To report misuse, write to board@esportsresearch.net." Once the concern form (R1-17) is live, the line points to it instead.
+- Test: With the switch off, the form is gone and a send is refused with 403 and nothing is sent. With it on, as before. The line is in the HTML and the plain text. A member cannot change another member's switch. A guest is sent to sign-in.
+
+### [ ] R1-48 Directory read limit
+- Model: sonnet
+- Needs: R1-23, R1-37
+- Can: One member account cannot copy the whole directory quickly (SEC-26).
+- Do: At most 120 directory and researcher pages a minute per member, with a keyed limiter key and a plain message after it. Write one sentence for the privacy policy, on what listed members show, into the hand-over note for Tobi.
+- Test: The 121st page in a minute answers 429 with the message. Another member is not affected. A guest is still sent to sign-in.
+
+### [ ] R1-49 Role history in "Download my data"
+- Model: sonnet
+- Needs: R1-23, R1-39
+- Can: A member finds their own role history in "Download my data" (SEC-27).
+- Do: The download adds the member's own lines from `member_admin_log`: role, given or removed, date, never the actor. The download holds what the log still keeps (R1-39). Which short-lived technical data is not in it goes into the privacy policy (R2-22).
+- Test: After a role change, the download contains it and nothing about other members or the actor. Another member's data never appears. A guest is sent to sign-in.
+
+### [ ] R1-50 News images without photo metadata
+- Model: sonnet
+- Needs: R1-23
+- Can: A news image never gives away where or with which camera it was taken (SEC-28).
+- Do: `App\Http\Controllers\Admin\NewsController` saves every uploaded image again with PHP's GD, which drops the metadata. Add `"ext-gd": "*"` to `composer.json`, the same check as for `intl` in `scripts/server.sh` with a plain message, and the reason in `docs/DECISIONS.md`.
+- Test: A JPEG with a GPS block is stored without it. The other allowed types still upload. An editor passes, a member is refused with 403, a guest is sent to sign-in.
+
+### [ ] R1-51 Smaller application points
+- Model: sonnet
+- Needs: R1-23
+- Can: Four small points of the review are closed (SEC-29).
+- Do:
+  - The news feed removes control characters as the database feed does.
+  - The Crossref lookup refuses redirects.
+  - The reset link carries only the token; the reset form asks for the e-mail address, so the address no longer lands in the hosting's access log.
+  - Whether `/feed/news.xml` and `/events.ics` become publicly cacheable like the database feed: Tobi decides (`docs/HUMAN_TODO.md`, small decisions). Not built before he answers.
+  - That error log files can hold the values of a failed database request goes into the privacy policy (R2-22).
+- Test: A news title with a control character gives a valid feed. A Crossref redirect is refused (`Http::fake`). A reset works with the address typed into the form, and the reset e-mail's link holds no address.
 
 ---
 
@@ -303,7 +605,7 @@ Applies to every task of this release:
 - "Suggest it" (a member suggests a publication) and "Suggested by members" are marked as ideas in the mockup and are not part of this release.
 - No e-mail is sent by anything in this release. Saved-search e-mails come in release 6.
 - Every page works without JavaScript. Copy buttons and saving in the browser are comfort added by `public/js/ern.js`.
-- No request to an outside service while a public page loads. Outside services (Crossref, OpenAlex, PubMed, the Claude API) are called only by scheduled commands and by the Database Lead's "Add a publication".
+- No request to an outside service while a public page loads. Outside services (Crossref, OpenAlex, PubMed, the Claude API) are called only by scheduled commands and by the Database Lead's "Add a publication". (The leaked-password check of R1-36 belongs to release 1 and runs only when someone sets a password.)
 
 ### Open questions for Tobi
 
@@ -477,12 +779,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: Saves, list rows and reports move without duplicates; the old address redirects; the kept entry gains missing fields; self-merge and merge into a merged entry refused; nothing is deleted. A member and an editor are refused with 403, a guest is sent to sign-in.
 
 ### [H] R2-21 Settings for the article search and the article check
-- Needs: R2-15 for the contact address and the OpenAlex key ("Add a publication by DOI", R2-19, uses them already); the Anthropic key part waits for R2-18 and question 5.
-- Tobi: See `docs/HUMAN_TODO.md`, R2-21. A contact address for the public sources and, if question 5 is yes, an Anthropic API key with a spending limit, both only in the server's `.env`. Then a new upload to staging, because the settings are read at upload. Never paste the key into the chat or GitHub. Confirm with `/done R2-21`.
+- Needs: R2-15 for the contact address and the OpenAlex key ("Add a publication by DOI", R2-19, uses them already).
+- Deferred: the Anthropic key. Question 5 was answered "not yet", so no key is set now and the article check stays off. The key part stays in `docs/HUMAN_TODO.md` and is done when Tobi switches the check on.
+- Tobi: See `docs/HUMAN_TODO.md`, R2-21. A contact address for the public sources and the OpenAlex key, only in the server's `.env`. Then a new upload to staging, because the settings are read at upload. Never paste the key into the chat or GitHub. Confirm with `/done R2-21`.
 
 ### [H] R2-22 Privacy policy for the database
 - Needs: R2-11, R2-12, R2-14, R2-18
-- Tobi: See `docs/HUMAN_TODO.md`, R2-22. The board adds the saved library, saved searches, the browser list for visitors, problem reports, the article check, and the requests to Crossref, OpenAlex and PubMed (search words, dates, ERN's contact address and, from R2-19, a DOI typed by the Database Lead) to the privacy policy. Claude gives Tobi a plain list of what is stored, for how long and who sees it, taken from `docs/DATA_MODEL.md`. Must be done before the live upload of this release.
+- Tobi: See `docs/HUMAN_TODO.md`, R2-22. The board adds the saved library, saved searches, the browser list for visitors, problem reports, the article check (only once it is switched on: question 5 was answered "not yet"), and the requests to Crossref, OpenAlex and PubMed (search words, dates, ERN's contact address and, from R2-19, a DOI typed by the Database Lead) to the privacy policy. From the security review, also for release 1: the session table and the cache keep no internet address and no browser details, only keyed hashes for limits that expire within hours (SEC-13); which short-lived technical data is not in "Download my data" (SEC-27); that the hosting's access log records the addresses visited, and that error log files, kept 14 days, can hold the values of a failed database request (SEC-29). Claude gives Tobi a plain list of what is stored, for how long and who sees it, taken from `docs/DATA_MODEL.md`. Must be done before the live upload of this release.
 
 ### [ ] R2-23 Accessibility and phone pass
 - Model: sonnet
@@ -509,7 +812,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 Mockup: `js/27-talk.js` (Teaching library, teaching units, course guide, lecture pages, propose a lecture, My lectures), `js/28-zip.js` (the package), `js/65-admin.js` (Teaching tab and its overview lines), `js/60-members.js` (rows "Autumn lecture series" and "My lectures" on the member overview), `js/45-events.js` (lectures in the calendar), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 3". The release adds seven tables and changes no existing table.
 
-Release 3 needs release 1 and, from release 2, only what is built: publications, their pages and citations (R2-01, R2-04), for the readings of a unit. It does not wait for the open tasks of release 2.
+Release 3 needs release 1 and, from release 2, only what is built: publications, their pages and citations (R2-01, R2-04), for the readings of a unit. It does not wait for the open tasks of release 2. From the security tasks of release 1 it uses the fresh password check (R1-28), the keyed limiter keys (R1-37) and the restore (R1-32), named under Needs where used.
 
 Applies to every task of this release:
 
@@ -522,6 +825,15 @@ Applies to every task of this release:
 - Every address under `/admin/teaching` uses `can:manage-teaching` (lecture team, admin). Every admin task tests, for each of its addresses: a lecture team member and an admin pass; a member, an editor, a Database Lead and a reviewer are refused with 403; a guest is sent to sign-in.
 - Every page works without JavaScript. Copy buttons, filtering without reload and the player are comfort in `public/js/ern.js`.
 - Times are stored in UTC and shown in the series' time zone with the zone named ("16:00 (Oslo time)").
+- Security criteria for every task (security review of 6 December 2026, section 4, approved by Tobi):
+  - Text from people is printed only with `{{ }}`. No `{!!` in the teaching views or mails.
+  - Every form keeps CSRF protection. A forged list instead of a value gives a validation error, not an error page.
+  - Every limit counts by network (an IPv4 address, or an IPv6 /64 block, as sign-in does) with a keyed hash (R1-37). "Per internet address" in older notes means this. No plain address or e-mail address in the cache.
+  - Every page with a private link or personal data sends `Cache-Control: no-store` (R1-27). Private-link pages also send `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`.
+  - E-mails are fixed texts without any typed field, sent after the answer, to the address only (never with a display name). Their links are built on the host of `config('app.url')`, never on the request's host.
+  - Every e-mail and page with a private link says: "Anyone with this link can see and change this proposal. Do not forward it."
+  - The private-link token is made by a secure random generator and stored only as its sha256 hash (security decision 9: no encrypted copy). It is never logged, flashed or shown in the admin area. A new link makes the old one fail at once.
+  - Destructive actions (deleting a unit, deleting a proposal) also need the fresh password check of R1-28, a confirmation page and the right role.
 
 ### Open questions for Tobi
 
@@ -540,7 +852,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [ ] R3-01 Teaching units: data and the two withheld talks
 - Model: opus
-- Needs: R1-20, R2-04, question 2, Tobi's agreement to change 4 in `docs/briefs/PLAN-R3.md`
+- Needs: R1-20, R2-04, question 2
 - Can: The platform stores teaching units with recording, chapters, transcript, materials and the speaker's permissions, and refuses any unit for the two ERNC26 talks whose presenters asked not to be uploaded.
 - Mockup: `js/27-talk.js` (`UNIT`, `LQ`, `unitOf`, `lecBody`, `lectureView`), `js/65-admin.js` (`unitEditor`)
 - Do:
@@ -554,8 +866,9 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A factory with invented titles and speaker lines that end in "(example)".
   - `TeachingSeeder`, called by `DatabaseSeeder` only (never by `ContentSeeder`): three units with invented titles and invented speaker lines whose institutions end in "(example)". The mockup's units are real ERNC26 talks with real presenters, so no title or name comes from `data.json`. Only the teaching texts (outcomes, questions, activity, chapters) may come from `UNIT` and `LQ`, in US spelling. Two are `ready`, one is `recording`. Permission source `paper`, with a comment "Example data for development. Not a real permission." Seeders already refuse to run on staging and live.
   - When R2-20 merges duplicate publications, it must move `teaching_unit_publication` rows to the publication that is kept (a line is added to R2-20).
+  - Two columns on `teaching_units` beyond the data model of today (security review P10, P11): `permissions_text_version` (the version of the permission wording that was agreed to) and `permission_withdrawn_at` (the time of the speaker's last online withdrawal). Write both into `docs/DATA_MODEL.md`.
 - Test:
-  - The migrations run on SQLite (and on MySQL in the GitHub run).
+  - The migrations run on SQLite (and on MySQL in the GitHub run), with the two new columns.
   - The seeder creates three units, and no seeded title or speaker line matches a title or an author line (`aus`) in `docs/mockup/data.json`.
   - Slug clash and reserved slugs.
   - Both withheld titles are refused on create, on update and inside the draft, in variants: the full Book of Abstracts titles with their subtitles ("Being an Esports Fan Across Borders: An IPA Exploration of Transnational LCK Fandom", "Equality Work in Esports: Between Inclusion, Tokenism, and Structural Change"), other case, curly quotes, without the subtitle, with extra spaces.
@@ -618,7 +931,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: The lecture team links the recording, gives its length, marks chapters by time and pastes the transcript.
 - Mockup: `js/65-admin.js` (`unitEditor`, fieldset "Recording"), `js/27-talk.js` (`transcript`, `trBlock`, `mmss`)
 - Do:
-  - "Link to the recording": `App\Teaching\Recording::parse()` accepts `https://www.youtube.com/watch?v=`, `https://youtu.be/`, `https://www.youtube.com/live/` and `https://www.twitch.tv/videos/<digits>`. It stores provider and id only, and only when the id has the right shape: `^[A-Za-z0-9_-]{11}$` for YouTube, `^[0-9]{1,12}$` for Twitch. Error: "Enter a link to a video on YouTube or Twitch."
+  - "Link to the recording": `App\Teaching\Recording::parse()` accepts `https://www.youtube.com/watch?v=`, `https://youtu.be/`, `https://www.youtube.com/live/` and `https://www.twitch.tv/videos/<digits>`. It stores provider and id only, never the address, and only when the id has the right shape: `^[A-Za-z0-9_-]{11}$` for YouTube, `^[0-9]{1,12}$` for Twitch. It accepts exactly these hosts over https and refuses lookalike hosts, a user part (`https://x@www.youtube.com/...`), backslashes, percent-encoded ids and line breaks. Error: "Enter a link to a video on YouTube or Twitch."
   - `watchUrl($seconds)` gives `&t=570s` for YouTube and `?t=9m30s` for Twitch. `embedUrl($seconds, $host)` gives `https://www.youtube-nocookie.com/embed/<id>?start=` or `https://player.twitch.tv/?video=v<id>&parent=<host>&time=...&autoplay=false`. The Twitch `parent` is the host of `config('app.url')`, never taken from the request.
   - "Length in minutes": 1 to 180, with the mockup's help text.
   - "Chapters (optional)": one per line, a time and a title, placeholder "0:00 Introduction", help text from the mockup. `App\Teaching\Chapters::parse()` takes `m:ss` or `h:mm:ss`, needs the times ascending and inside the length, at most 30 chapters, titles of at most 80 characters. Errors name the line: "Line 3: write a time and a title, for example 9:30 Laboratory and field."
@@ -626,7 +939,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Recorded on" (date) and "Where" (for example "at ERNC26").
   - All of these live in the draft.
 - Test:
-  - Each address form is accepted. Refused: `http:`, other hosts, playlists, `javascript:`, and ids of the wrong shape (too long, with other characters).
+  - Each address form is accepted. Refused: `http:`, other hosts, lookalike hosts (`www.youtube.com.example.org`), a user part, a backslash, a percent-encoded id, a line break, playlists, `javascript:`, and ids of the wrong shape (too long, with other characters).
   - Watch and embed addresses for both providers.
   - Chapters: valid ones, errors with line numbers, a time beyond the length.
   - Transcript from VTT, from SRT, from plain lines, and refused when it is garbage. The normalized form is stored.
@@ -635,7 +948,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [ ] R3-05 Speaker permissions, slides and deleting a unit
 - Model: opus
-- Needs: R3-03, question 2
+- Needs: R3-03, question 2, R1-28
 - Can: The lecture team records what the speaker allowed and adds the slides. When a speaker withdraws permission, the unit goes offline at once. An admin can delete a unit.
 - Mockup: `js/65-admin.js` (`unitEditor`, fieldset "Permissions of the speaker", list "Materials")
 - Do:
@@ -644,22 +957,27 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
     - the source, either "Given by the speaker in My lectures on <date>" (read only, set by R3-22 and R3-24) or "Given on paper" with a required date;
     - "Save the permissions" logs `permissions`.
     - Unticking the recording takes the unit out of `public()` at once: "The unit is offline until the recording may be shown again."
-    - When the permissions came from the speaker online (`permissions_source = online`), this fieldset can only take permissions away. Giving one back needs the speaker in "My lectures", or "Given on paper" with a date later than the speaker's withdrawal, and is logged. So the lecture team never overrides the speaker's latest recorded choice.
+    - After a speaker withdrew a permission online (`permission_withdrawn_at` is set), the lecture team can only take permissions away. Giving one back needs the speaker in "My lectures", or an admin (gate `administer`) recording "Given on paper" with a date that is after the withdrawal and not in the future (security review P3). The speaker then gets a fixed notice with the private link, when the proposal still exists: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording). It is logged. So the lecture team never overrides the speaker's latest recorded choice.
+    - Every change runs under a row lock and is compared with the stored row, not the loaded form. The rules between the three permissions hold ("Teachers may adapt the slides" only together with "The slides may be shared"). Every change is logged with the values, the source, the date and `permissions_text_version`, never free text. A withdrawal takes effect on the next request.
+    - When both slide permissions are withdrawn, the unit's slides files (published and draft) are deleted after the commit (security decision 9).
   - Slides, in the draft:
-    - upload (pdf, pptx or odp, at most 25 MB, checked by the `mimes` rule, which reads the content, and by the extension), stored on the private disk under a random name;
+    - upload (pdf, pptx or odp, at most 25 MB, checked by the `mimes` rule, which reads the content, and by the extension), stored on the private disk under a random name whose extension comes from the detected type, never from the upload; the original file name is never stored or shown;
+    - files are not virus-scanned (shared hosting has no scanner): a help line tells the lecture team to open them with up-to-date software. They are only ever downloads;
     - "Replace" and "Remove the slides";
     - publishing swaps the file and deletes the old one after the commit;
-    - `GET /admin/teaching/units/{unit}/slides` lets the team download the draft file to check it.
+    - `GET /admin/teaching/units/{unit}/slides` lets the team download the draft file to check it, as an attachment with `nosniff`, `no-store` and `Content-Security-Policy: sandbox`.
     - Too large for the server: "The file is too large. At most 25 MB."
   - Hand-over note: the mockup's per-file "Replace" list in the editor is replaced by the generated package files plus the speaker's slides (a deviation from the mockup).
-  - "Delete this teaching unit" (gate `administer` only), on a confirmation page `/admin/teaching/units/{unit}/delete`: "Delete this teaching unit? Its page, its package and its slides are deleted. Lectures of the series that point to it lose the link. This cannot be undone." DELETE removes the row, its readings and its files, and logs `unit_deleted` with the id only.
+  - "Delete this teaching unit" (gate `administer` only, with the fresh password check of R1-28), on a confirmation page `/admin/teaching/units/{unit}/delete`: "Delete this teaching unit? Its page, its package and its slides are deleted. Lectures of the series that point to it lose the link. This cannot be undone." DELETE removes the row and its readings, then its files after the commit, and logs `unit_deleted` with the id only.
 - Test:
   - Permissions are saved and logged. Unticking the recording hides the unit at once.
-  - After the speaker withdrew the recording permission online, the lecture team cannot tick it again; "Given on paper" with a date before the withdrawal is refused, with a later date it is accepted and logged.
+  - After the speaker withdrew the recording permission online, the lecture team cannot tick it again, and nothing changes. An admin's "Given on paper" with a date before the withdrawal or in the future is refused; with a valid date it is accepted, logged, and the speaker gets the notice.
+  - "Adapt" without "share" is refused. A save from a form loaded before another save is checked against the stored row. The log line holds the text version.
+  - Withdrawing both slide permissions deletes the slides files.
   - "Given on paper" needs a date.
   - Upload: the allowed types pass; svg, html, an exe and an exe renamed to `.pdf` are refused; more than 25 MB is refused.
-  - The file lies in private storage, not under `public/`. Publishing deletes the replaced file.
-  - An admin deletes a unit with its files. A lecture team member is refused the deletion with 403.
+  - The file lies in private storage, not under `public/`. Its stored name carries the detected extension, and the original name appears nowhere. The download sends attachment, `nosniff`, `no-store` and the sandbox policy. Publishing deletes the replaced file.
+  - An admin deletes a unit with its files, after the fresh password check. A lecture team member is refused the deletion with 403.
   - Access as stated for the release, on every address (the deletion additionally refuses the lecture team).
 
 ### [ ] R3-06 Teaching library page
@@ -687,7 +1005,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [ ] R3-07 Unit page: student materials
 - Model: opus
-- Needs: R3-04, R3-06, Tobi's agreement to change 4 in `docs/briefs/PLAN-R3.md` (the security policy entry)
+- Needs: R3-04, R3-06
 - Can: A student or teacher opens a unit, plays the recording after a click, jumps by chapter or transcript, searches what was said, and reads the readings, questions and reflection prompts.
 - Mockup: `js/27-talk.js` (`lectureView`, `lecBody` "watch", `trBlock`, `trHtml`), `js/20-conf.js` (`videoBlock`), `js/90-router.js` (`trgo`, `lectab`, `lecpreview`)
 - Do:
@@ -697,7 +1015,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Tabs as links: "Student materials" (this page) and "Teacher guide" (`/teaching/{slug}/teacher-guide`).
   - Watch:
     - a player box with the local `img/hall.jpg`;
-    - a "Play here" button (scripts only) that inserts the frame from `Recording::embedUrl`;
+    - a "Play here" button (scripts only) that inserts the frame from `Recording::embedUrl`; the script builds a frame only for addresses that start with `https://www.youtube-nocookie.com/embed/` or `https://player.twitch.tv/`;
     - always a link "Watch on YouTube" or "Watch on Twitch" (new tab);
     - the line "The player comes from YouTube. It loads only when you start it, and YouTube then sets its own cookies." (Twitch accordingly, as on ERN Live).
   - "Chapters" with the mockup's help line. Each chapter is a link to `watchUrl`. With scripts and a running player, `ern.js` reloads the player at that moment.
@@ -743,7 +1061,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [ ] R3-09 Teaching materials and the package
 - Model: opus
-- Needs: R3-08, R3-05, question 2, Tobi's agreement to change 3 in `docs/briefs/PLAN-R3.md` (the PHP extension zip)
+- Needs: R3-08, R3-05, question 2
 - Can: A teacher looks inside each file of a unit, downloads one file or the whole package as a zip, and copies the questions and the link for students.
 - Mockup: `js/27-talk.js` (`materials`, `FILES`, `pkgFiles`, `pkgName`, `qText`), `js/28-zip.js`, `js/90-router.js` (`pkglook`, `pkgsave`, `pkgzip`, `copyq`, `copylec`)
 - Do:
@@ -756,15 +1074,18 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
     - Version "1.N, last reviewed <Month Year>".
     - At status `recording`: only the transcript and the reading list. The other lines say "In preparation" ("3 of 6 files ready").
   - Per file: label, type, "Look inside" as a `<details>` with a `<pre>` (not for slides), and "Download".
+  - The rights are checked on every request, so a draft, an offline unit, a withheld unit, a unit without recording permission and a unit right after a withdrawal all answer 404. Downloads set no session and no cookie.
   - `GET /teaching/{slug}/files/{file}`:
     - the file names come from a fixed list;
     - `Content-Disposition: attachment; filename="ern-unit-<first 30 characters of the slug>-<file>"`;
     - text as `text/plain; charset=utf-8`;
     - slides are streamed from the private disk.
   - `GET /teaching/{slug}/package.zip`:
-    - built with `ZipArchive` into a temporary file under `storage/app/private/tmp`, with the folder `ern-unit-<slug30>/` inside;
-    - sent with `deleteFileAfterSend`;
-    - throttled to 20 a minute per internet address (cache only).
+    - built with `ZipArchive` into a temporary file with a random name under `storage/app/private/tmp`, with the folder `ern-unit-<slug30>/` inside; names inside the zip follow the fixed pattern and never come from a speaker's file name;
+    - uploaded files are never opened as archives (no zip-slip, no zip bomb); no CSV file; the Markdown files have tags removed;
+    - sent with `deleteFileAfterSend`; a daily job removes temporary files older than an hour;
+    - throttled to 20 a minute per network (keyed, cache only), with a site-wide cap on packages built per minute (the planner proposes the number).
+  - Without the zip extension, the package address answers a plain 503 page: "The package cannot be made right now. Please try again later." (new wording).
   - Add `"ext-zip": "*"` to `composer.json`. Add the same check as for `intl` to `scripts/server.sh`, with the message "PHP_BIN has no zip extension. Switch it on in the customer area (PHP settings) and upload again."
   - Buttons "Copy questions and prompts" and "Copy the link for students" (scripts only). Without scripts, a `<details>` "Questions and prompts as text".
   - Keep "Links and downloads are all you need." and leave out the sentence about learning platforms.
@@ -774,7 +1095,9 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The zip opens with `ZipArchive` and holds exactly the expected names in its folder.
   - Slides are included only with the permission and a file. `files/slides.<ext>` answers 404 when slides exist but `permission_slides_share` is off.
   - An unknown file name gives 404. Files and zip of a draft, offline or withheld unit give 404.
-  - The attachment header. No temporary file is left after the answer. The throttle.
+  - Files and zip answer 404 for a unit without recording permission and right after a withdrawal. No `Set-Cookie` header.
+  - A slides file uploaded as `../../x.pdf` is `slides.pdf` inside the zip. Tags are removed from the Markdown files.
+  - The attachment header. No temporary file is left after the answer, and the daily job removes leftovers. The throttle and the site-wide cap. The 503 page without the zip extension (faked).
 
 ### [ ] R3-10 Course guide
 - Model: sonnet
@@ -803,7 +1126,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - Migrations and models `LectureSeries` and `SeriesLecture`. Leave out `series_lectures.proposal_id` and `public_proposal_id`: R3-14's migration adds them with their foreign keys, once `lecture_proposals` exists.
   - `/admin/teaching/program`: choose the series by year.
-  - "New series": year; schedule note (default "Wednesdays, 16:00 (Oslo time), live on ERN Live"); time zone (default Europe/Oslo); call dates (Proposals until, Selection, Your answer by, Dates agreed by); "Across the series" questions.
+  - "New series": year; schedule note (default "Wednesdays, 16:00 (Oslo time), live on ERN Live"); time zone (default Europe/Oslo, checked against the official list `DateTimeZone::listIdentifiers()`); call dates (Proposals until, Selection, Your answer by, Dates agreed by); "Across the series" questions.
   - Lectures:
     - add or edit: number (unique in the series); date and start time in the series' zone (stored in UTC); length (default 45); topic; one-line description; questions to discuss;
     - "Remove" (R3-21 adds the rule that a lecture with a scheduled proposal cannot be removed);
@@ -815,7 +1138,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test:
   - Create a series and its lectures.
   - Times stored in UTC and shown in Oslo time across the clock change (8 September and 3 November).
-  - The number is unique.
+  - The number is unique. An unknown time zone is refused.
   - A lecture without a proposal can be removed.
   - The rules for publishing and going back to draft. Only one series takes proposals.
   - Access as stated for the release.
@@ -856,22 +1179,22 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor adds a lecture to their calendar and finds the lectures in the events list; a member sees the next lecture on the member overview.
 - Mockup: `js/45-events.js` (the lecture entries), `js/60-members.js` (row "Autumn lecture series"), `js/27-talk.js` (`lecPage`, "Add to calendar")
 - Do:
-  - "Add to calendar" on the lecture page: `/teaching/series/{year}/{n}.ics` through `IcsWriter`, one entry, no session or cookie.
+  - "Add to calendar" on the lecture page: `/teaching/series/{year}/{n}.ics` through `IcsWriter`, one entry, no session or cookie. Calendar output escapes text and strips control characters.
   - `EventCalendar` adds the lectures of published series: kind `Lecture`, title "Lecture n: <title>", link to the lecture page.
   - Member overview (`members/index`): the row "Autumn lecture series" with the next lecture, when one is upcoming.
 - Test:
-  - The .ics file is valid, carries the series' `TZID` (`Europe/Oslo` by default) and sets no cookie.
+  - The .ics file is valid, carries the series' `TZID` (`Europe/Oslo` by default) and sets no cookie. A title with a control character, a comma and a semicolon gives a valid file.
   - The events list holds the lectures of published series with their links, and none of a draft series.
   - The member overview row.
 
 ### [ ] R3-14 Propose a lecture
 - Model: opus
-- Needs: R3-11, question 3
+- Needs: R3-11, question 3, R1-37
 - Can: Anyone, with or without an account, proposes a lecture and gets a confirmation e-mail with a private link to "My lectures".
 - Mockup: `js/27-talk.js` (`propose`), `js/90-router.js` (`propose`)
 - Do:
-  - Migrations and models `LectureProposal` and `ProposalFeedback`. The same migration adds the columns left out before, with their foreign keys: `teaching_units.lecture_proposal_id`, `series_lectures.proposal_id` and `series_lectures.public_proposal_id`.
-  - `GET /teaching/propose`. `POST` with the limiter `lecture-proposal`: 3 an hour per internet address (key hashed with the app key, as in R2-14) and 3 a day per e-mail address (hashed). The cache only.
+  - Migrations and models `LectureProposal` and `ProposalFeedback`, without a column for the token itself (security decision 9), and with `permissions_text_version` and `permission_withdrawn_at` as on the unit (P10, P11). The same migration adds the columns left out before, with their foreign keys: `teaching_units.lecture_proposal_id` (unique, so one unit belongs to at most one proposal: P7), `series_lectures.proposal_id` and `series_lectures.public_proposal_id`.
+  - `GET /teaching/propose`. `POST` with the limiter `lecture-proposal`: 3 an hour per network, 3 a day per e-mail address and 3 a day per signed-in member, all keyed (R1-37), and at most 30 proposals a day across the site (P2). The cache only.
   - The form as in the mockup:
     - "1. The lecture": Topic or working title*, Short description* (with its help text), Intended students*, Format and length*, What should students be able to do afterwards?
     - "2. You": Name*, E-mail address* (placeholder "you@university.edu"), Your expertise on the topic, Availability in autumn, Your time zone.
@@ -886,17 +1209,18 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
     - "You do not need a finished package".
   - On sending:
     - Robot, or the same address and title within 24 hours: nothing is stored and the answer is the same.
-    - Otherwise store: series, step 0, token through `App\Teaching\ProposalLink::issue()`. Log `proposed`.
+    - Otherwise store: series, step 0, the token hash through `App\Teaching\ProposalLink::issue()`. Log `proposed`.
     - After the answer (`defer`), send `ProposalReceived`: a fixed text and the link, with nothing typed. On failure, log without the address.
     - Redirect with the thank-you card of the mockup: "Thank you, your proposal is with the lecture team", the title (escaped), "Status: Proposed. You hear from us by e-mail after the review."
   - The lecture team gets no e-mail (R3-25 adds the overview line).
 - Test:
-  - A guest's proposal is stored with the token hash and the encrypted token. The e-mail goes to that address with a link of the right form, and its body contains neither title, description nor name.
+  - A guest's proposal is stored with the token hash only; no column holds the token. The e-mail goes to that address, without a display name, with a link of the right form on the configured host, and its body contains neither title, description nor name.
   - A member's proposal gets `user_id` and the account's address.
   - Each required field and each length.
   - The honeypot stores nothing and answers the same. The duplicate within 24 hours.
-  - Both rate limits.
-  - No internet address is stored in any table.
+  - The rate limits and the site-wide cap of 30 a day.
+  - No internet address or browser detail is stored in `lecture_proposals`, `proposal_feedback`, `teaching_log` or `sessions`, and no cache key holds a plain address or e-mail address (P6).
+  - A second unit linked to the same proposal is refused by the database.
   - A post without the CSRF token is refused.
   - With no series taking proposals, the form shows "The dates of the next call follow.", still accepts a proposal, and stores it without a series.
 
@@ -907,12 +1231,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/27-talk.js` (`mylectures`, `OUTMSG`, `DUE`), `js/90-router.js` (`wswithdraw`)
 - Do:
   - `GET /teaching/my-lectures/{token}`:
-    - the token pattern `[A-Za-z0-9]{48}`; throttled to 60 a minute per address; found through `ProposalLink`;
+    - the token pattern `[A-Za-z0-9]{48}`; throttled to 60 a minute per network (keyed); found through `ProposalLink`;
+    - a GET changes nothing (e-mail scanners open links); actions through the link find the proposal by the token only, never by an id in the form;
     - unknown: a 404 page "This link does not work anymore." with the form "Send me my link again" (R3-16);
     - headers `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`.
   - `GET /teaching/my-lectures`:
     - a guest sees "This page opens from the link in your confirmation e-mail, or from the member area.", the form "Send me my link again" and the button "Propose a lecture";
-    - a member sees every proposal with their `user_id`, or the same text without the form when there is none.
+    - a member sees every proposal with their `user_id`, or the same text without the form when there is none. A guest proposal is never shown to a member just because the e-mail address matches.
   - A card per proposal:
     - "Proposal · <level>", the title as h2;
     - the status notice: the outcome label with its `OUTMSG` sentence, or the step label with its `DUE` sentence, filled from the series' dates (without dates, the same sentence without the date);
@@ -926,7 +1251,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The member's own actions work under `/teaching/my-lectures/proposals/{id}/...` (`{id}` with `whereNumber`) with `auth` and `can:use-member-area`, looked up through `$request->user()`.
   - Member overview: the row "My lectures" with the newest proposal and its status.
 - Test:
-  - A token opens its proposal. A wrong token gives 404 with the form. The `no-store` and `X-Robots-Tag: noindex, nofollow` headers.
+  - A token opens its proposal. A wrong token gives 404 with the form. The `no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow` headers. A GET changes no row. A proposal id posted through the link is ignored.
+  - A member whose address matches a guest proposal does not see it.
   - Withdraw is allowed and refused by step. The revision flow, and a posted `name` or `email` in a revision is ignored.
   - A member sees their own proposals. Another member's proposal answers 404 and stays unchanged.
   - On every member route, a guest is sent to sign-in, and a signed-in user without the member role (for example lecture team only) is refused with 403.
@@ -940,12 +1266,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/27-talk.js` (`mylectures`), `js/90-router.js` (`wsresend`)
 - Do:
   - `POST /teaching/my-lectures/link`:
-    - an address field and a honeypot; throttled to 5 an hour per internet address and 2 an hour per e-mail address;
-    - when proposals exist for that address, one `MyLecturesLink` e-mail lists their links by date ("Proposal sent on 3 January 2027"), without titles. It is sent after the answer (`defer`), as in R3-14, so the answer takes as long for a known address as for an unknown one;
+    - an address field and a honeypot with an identical answer; throttled to 5 an hour per network and 2 an hour per e-mail address (keyed), and at most 50 link e-mails a day across the site (P2);
+    - when proposals exist for that address, each gets a new private link and its old link stops working at once (security decision 9: no copy of a token is kept). One `MyLecturesLink` e-mail lists the new links by date ("Proposal sent on 3 January 2027"), without titles, with the line "Links you received earlier no longer work." (new wording). The lookup, the new links and the e-mail all run after the answer (`defer`), so the answer takes as long for a known address as for an unknown one (P13);
     - the same answer always: "If we have a proposal from this address, we sent you the link." (new wording).
   - "Download my data" (`ProfileController::download`): the member's proposals with title, texts, status, dates and feedback, never the internal notes.
 - Test:
-  - "Send me my link again" mails a known address, mails nothing to an unknown one, and answers the same. The e-mail is sent after the answer. Its rate limits and the honeypot.
+  - "Send me my link again" mails a known address with new links, mails nothing to an unknown one, and answers the same. The old links answer 404 afterwards, the new ones work. The lookup and the e-mail run after the answer. Its rate limits, the site-wide cap and the honeypot.
   - The data download contains the member's proposals and no internal notes, and no other member's proposals.
 
 ### [ ] R3-17 Teaching tab: proposals and the eight steps
@@ -976,17 +1302,19 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The owner select offers only the lecture team and admins. A posted id of a plain member is refused and nothing changes.
   - The log lines. Access as stated for the release, on every address.
 
-### [ ] R3-18 Teaching tab: a new private link, and deleting spam
+### [ ] R3-18 Teaching tab: a new private link, a changed address, and deleting spam
 - Model: opus
-- Needs: R3-17, question 3
-- Can: The lecture team renews a leaked private link and deletes spam proposals.
+- Needs: R3-17, question 3, R1-28
+- Can: The lecture team renews a leaked private link, changes a speaker's name or e-mail address on request, and deletes spam proposals.
 - Mockup: `js/65-admin.js` (`propDetail`)
 - Do:
   - "Make a new private link": the old link stops working and the speaker gets the new one by `MyLecturesLink`. Logs `link_renewed`.
-  - "Delete this proposal", only at step 0 without an outcome, or after "Declined" or "Withdrawn". Confirmation page: "Delete this proposal? Use this for spam. The proposal, its feedback and its files are deleted. This cannot be undone." It deletes, and logs `proposal_deleted` with the id only.
+  - "Change name or e-mail address" (security review P5): a new address renews the private link, sends the new link to the new address by `MyLecturesLink`, and sends a fixed notice to the old address, without the new one: "The e-mail address of your lecture proposal was changed by the ERN lecture team. If you did not ask for this, write to <lecture team address>." (new wording). A changed name alone renews nothing. Logs `contact_changed` with the id only.
+  - "Delete this proposal", only at step 0 without an outcome, or after "Declined" or "Withdrawn", with the fresh password check of R1-28. Confirmation page: "Delete this proposal? Use this for spam. The proposal, its feedback and its files are deleted. This cannot be undone." It deletes, removes the files after the commit, and logs `proposal_deleted` with the id only. Spam is deleted one by one; a bulk delete is not part of this release (accepted in the review, P17).
 - Test:
   - The new link works and the old one gives 404. The e-mail goes to the proposal's address.
-  - The delete rules, including the files.
+  - A changed address: the new link works and the old one gives 404, the new address gets the link, the old address gets the notice without the new address, the log line.
+  - The delete rules, including the files. Deleting asks for the password when the check has expired.
   - The log lines. Access as stated for the release, on every address.
 
 ### [ ] R3-19 Feedback and news to the speaker
@@ -1019,7 +1347,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: none beyond the proposal form (question 5)
 - Do:
   - `/admin/teaching/proposals/new`: the proposal fields, "Start at step" (Proposed, Selected, Scheduled), and "Send the speaker the link now".
-  - `source` is `manual`. The same address with the same title shows a warning with a link to the existing proposal.
+  - `source` is `manual`. The token is issued as in R3-14 (hash only). The same address with the same title shows a warning with a link to the existing proposal.
   - E-mail `ProposalAdded`, a fixed text ("The ERN lecture team has added your lecture to the platform. Use this link to see it, give your permissions and send your materials.") with the link. Sent only when ticked.
   - Logs `added`.
 - Test:
@@ -1063,16 +1391,21 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/65-admin.js` (`WFTODO`: "Permissions for recording and slides signed"; `unitEditor`, the permissions fieldset)
 - Do:
   - From "Scheduled", a section "Permissions" in "My lectures": the three checkboxes in the wording of question 2 (marked in the code as waiting for the board's approval in R3-27), "Give these permissions", later "Save my permissions", and "You gave these permissions on <date>."
-  - When a unit is linked, its permission fields follow at once, with source `online` and the time.
-  - Withdrawing the recording permission takes a linked unit offline at once, logs, and adds the overview line of R3-25.
+  - Above the boxes: "Packages that teachers have already downloaded cannot be called back." (new wording, part of the text the board approves in R3-27).
+  - When a unit is linked, its permission fields follow at once, with source `online`, the time and `permissions_text_version`.
+  - Every change runs under a row lock and is compared with the stored row, not the loaded form. The rules between the three permissions hold, as in R3-05. Every change is logged with the values, the source, the date and the text version, never free text.
+  - Withdrawing the recording permission takes a linked unit offline at once (on the next request), sets `permission_withdrawn_at` on the proposal and the unit, logs, and adds the overview line of R3-25.
+  - Withdrawing both slide permissions deletes the speaker's uploaded slides and the linked unit's slides files after the commit (security decision 9).
   - Message: "Thank you. Your permissions are saved."
   - Works through the private link and the member route.
 - Test:
-  - Give, change, withdraw; the unit goes offline at once.
+  - Give, change, withdraw; the unit goes offline at once and `permission_withdrawn_at` is set.
+  - Withdrawing both slide permissions deletes both slides files, and the package has no slides afterwards.
+  - A save from a form loaded before another save is checked against the stored row.
   - Refused before "Scheduled".
   - Both routes. Another member's proposal answers 404.
   - On every member route, a guest is sent to sign-in, and a signed-in user without the member role (for example lecture team only) is refused with 403.
-  - Log lines.
+  - Log lines with the values, the source and the text version.
 
 ### [ ] R3-23 Speaker materials
 - Model: opus
@@ -1081,7 +1414,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/27-talk.js` (`mylectures`, `MYMAT`), `js/90-router.js` (`wsup`, `wssend`)
 - Do:
   - From "Scheduled" without an outcome: "My teaching materials".
-    - "Slides" is a file: pdf, pptx or odp, at most 25 MB, on the private disk under a random name.
+    - "Slides" is a file: pdf, pptx or odp, at most 25 MB, checked by content and extension, on the private disk under a random name whose extension comes from the detected type. The original file name is never stored or shown. A replaced file is deleted after the commit. Files are not virus-scanned: the lecture team opens them with up-to-date software.
     - "Reading list", "Two questions to prepare" and "An idea for the activity" are text fields of at most 3,000 characters (a deviation from the mockup's uploads, to keep files to a minimum; say so in the hand-over note).
     - The state per item: "Missing", "Uploaded <time>, not yet sent for review" or "Sent for review". Buttons "Upload" or "Replace".
   - "Submit changes for review": with nothing changed, "Upload or replace a file first." Otherwise it sets `materials_sent_at` and says "Sent for review. The lecture team checks your changes before they go public." The line "Last sent <date>. The lecture team checks it before anything goes public." (new wording: the mockup says "an editor", but only the lecture team and admins check speaker materials in this plan)
@@ -1089,7 +1422,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Files are never public.
 - Test:
   - The allowed types; refused: svg, html, exe, and an exe renamed to `.pdf`; the size limit.
-  - Stored privately. "Replace" deletes the old file.
+  - Stored privately, with the detected extension; the original file name appears nowhere. "Replace" deletes the old file.
   - The states.
   - Refused before "Scheduled".
   - Both routes. Another member's proposal answers 404.
@@ -1110,7 +1443,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The speaker sees "Accepted on <date>".
   - The admin line from the mockup "after an editor has accepted it here" reads "It goes public only after the lecture team has accepted it here." (new wording).
 - Test:
-  - Creating the unit copies fields and permissions and sets the links.
+  - Creating the unit copies fields and permissions and sets the links. A second unit from the same proposal is refused.
   - Accepting copies the slides into the draft, and the public unit is unchanged until publishing.
   - The speaker's texts never reach a public page without publishing.
   - Access as stated for the release.
@@ -1135,7 +1468,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [ ] R3-26 Deleting old proposals
 - Model: opus
-- Needs: R3-18, R3-21, R3-23, question 4
+- Needs: R3-18, R3-21, R3-23, question 4, R1-32
 - Can: Proposals are deleted when the privacy policy says so, without anyone remembering to.
 - Mockup: none (`docs/DATA_MODEL.md`, Release 3, Retention)
 - Do:
@@ -1145,15 +1478,17 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Logs one `deleted_by_rule` line with the count. The command's output holds counts only.
   - Including the two gap rules: "Selected" (not yet scheduled) unchanged for 12 months, and "Needs changes" never revised, 12 months after the outcome.
   - Once a proposal is deleted, its speaker can change or withdraw a permission only by writing to the lecture team (the unit keeps the permission record). Say so in the hand-over note and in the privacy list of R3-27.
+  - After a restore (`ern:restore-backup`, R1-32), the command runs too, and the restore prints a warning that permission withdrawals and renewed private links after the backup date are lost and must be checked by hand (security review P4). Write it into `docs/DEPLOY.md`.
 - Test:
   - Each rule on the day before and the day after its limit, including the "Selected" and "Needs changes" gap rules.
   - Open proposals stay. Files are removed.
   - The linked unit and the public program are unchanged.
   - The log line holds no personal data.
+  - A restore runs the clean-up and prints the warning.
 
 ### [H] R3-27 Privacy policy and the permission text
 - Needs: R3-22, R3-26
-- Tobi: See `docs/HUMAN_TODO.md`, R3-27. The board approves the wording of the three speaker permissions and adds the teaching library to the privacy policy (including that, once a proposal is deleted, a speaker changes or withdraws a permission by writing to the lecture team). Claude gives Tobi a plain list taken from `docs/DATA_MODEL.md`, and afterwards replaces the draft permission text with the approved one in a small follow-up commit. Must be done before the live upload of this release.
+- Tobi: See `docs/HUMAN_TODO.md`, R3-27. The board approves the wording of the three speaker permissions (including that packages already downloaded cannot be called back; the approved text gets a version number, stored with every permission) and adds the teaching library to the privacy policy (including that, once a proposal is deleted, a speaker changes or withdraws a permission by writing to the lecture team, and that the slides file is deleted when both slide permissions are withdrawn). Claude gives Tobi a plain list taken from `docs/DATA_MODEL.md`, and afterwards replaces the draft permission text with the approved one in a small follow-up commit. Must be done before the live upload of this release.
 
 ### [ ] R3-28 Accessibility and phone pass
 - Model: sonnet
@@ -1166,6 +1501,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test:
   - Every new public address answers 200 with exactly one h1 and a title.
   - The unit page and the lecture page contain no external script or frame in their first response.
+  - No `{!!` in the teaching views, the Teaching tab views or the teaching mails.
 
 ### [ ] R3-29 Release notes and check sheet
 - Model: sonnet

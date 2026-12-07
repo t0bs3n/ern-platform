@@ -12,6 +12,8 @@ When a run ends, Claude gives you a link to a pull request on GitHub. Wait for t
 
 The three clicks are in `docs/briefs/R0-03.md`, section "For Tobi: protect the main branch". Afterwards nothing can reach main without a green test run.
 
+Done: the ruleset on `main` and the GitHub settings of the security review (SEC-01) are in place. At the cutover you tick the "GitHub settings" list in `docs/DEPLOY.md` once more (R1-23, written by R1-24).
+
 ## R0-09 Prepare the hosting (about 45 minutes)
 
 Before you start, type `/next` in Claude Code. Claude then walks you through these steps one at a time and waits for you after each one. You never type a password into the chat.
@@ -56,16 +58,41 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 
 ## Release 1
 
-- **R1-05 Privacy policy.** The text has to come from the board. It must also say that members keep the city from their application, seen only by the member and the admins, that nightly backups of the database are kept for 30 days (so deleted data stays in them for up to 30 more days), that membership applications are deleted 30 days after a decline, and that the log of role changes and exports is kept until the board sets a period. Until then the page says that it is being prepared, and the platform must not go live.
+- **R1-05 Privacy policy.** The text has to come from the board. It must also say that members keep the city from their application, seen only by the member and the admins, that nightly backups of the database are kept for 30 days (so deleted data stays in them for up to 30 more days), that membership applications are deleted 30 days after a decline, that the technical error logs are kept 14 days, and for how long the records of role changes, exports, content changes and sign-ins of team accounts are kept (the board sets that period). From the security decisions of 7 December 2026, it must also say:
+  - a member who leaves asks the board; once the board agrees, the account is anonymized (name and contact details removed) within one month of the request, and this is applied again if an older backup is ever restored;
+  - once a week an encrypted copy of the database backup goes to ERN's cloud storage (the place named in R1-33), kept 30 days, readable only with a key that is kept offline;
+  - when someone sets a password, the first five characters of a code made from it are sent to the Have I Been Pwned service to check for leaked passwords; nothing about the person leaves the server;
+  - how long the hosting's own backups keep data (ask all-inkl for their period).
 - **R1-17 Concern form.** Get the Ombudsperson's agreement and type `/done R1-17`. After Claude has built the form, put the address in the line `ERN_CONCERN_ADDRESS=` of `ern-next/shared/.env` and start the upload to staging once more.
 - **Old addresses (before R1-23).** Save the page list of the old site (from the WordPress export or Google Search Console, the addresses only) and give it to Claude as `docs/old-site-addresses.txt`. Claude then adds a forwarding for each one (R1-18).
-- **R1-19 Member import.** Export the current member list. Place the file on the server yourself, with the hosting's file manager. Start the import with its button on GitHub, first as a trial run. The file never touches the repository or the chat.
-- **R1-22 Release check.** You, or better someone who did not build it, click through staging next to the mockup, on a computer and on a phone.
-- **R1-23 Cutover.** After the ERNC27 decisions are out. Claude gives you the checklist.
+- **R1-19 Member import.** Real member data goes to the live site only, never to staging (security decision of 7 December 2026). On the day of the cutover, once live is set up: export the current member list, place the file on the live server yourself with the hosting's file manager, and start the import with its button on GitHub (environment `live`), first as a trial run. The import refuses to run anywhere else. The file never touches the repository or the chat. `docs/CUTOVER.md` lists it as a step.
+- **R1-22 Release check.**
+  1. Proxy check (SEC-10, about 15 minutes, with Claude). After R1-26 is on staging, sign in as admin and open the System page. It says which internet address the platform sees for you. Compare it with your own address (Claude tells you where to look it up). If they differ, the hosting puts a proxy in front of the site: tell Claude, who adds a task before the cutover.
+  2. You, or better someone who did not build it, click through staging next to the mockup, on a computer and on a phone.
+- **R1-33 Place for the encrypted backup copy (about 20 minutes, plus the board).** Name the folder in ERN's cloud storage for the weekly encrypted copy (not a personal folder), and say whether it accepts files sent by a server or someone copies the file there by hand. With the board, decide who keeps the private key offline (recommended: you and one board member). Tell Claude the place and the names of the roles, never a password. Type `/done R1-33`.
+- **R1-35 Live on the hosting (before live is set up).**
+  1. Look again at moving `alsob.de` into its own folder, or ERN into its own hosting package, so that the old WordPress shares less with the live site (SEC-03; the shared SSH user is accepted for now as a known risk). Tell Claude what you decide.
+  2. Make a separate SSH key pair for live, as for staging in R0-09, and store it only in the `live` environment on GitHub. Then it can be revoked alone.
+  3. Keep the WordPress of `alsob.de` updated.
+  4. Type `/done R1-35`.
+- **R1-41 Two GitHub settings (5 minutes, after R1-41 is built).** In the repository's settings under "Code security", switch on "Dependabot security updates", and in secret scanning switch on "non-provider patterns".
+- **R1-42 Required check (2 minutes, after R1-42 is built).** Add the check "tests on MariaDB" to the required checks of the ruleset on `main`.
+- **R1-23 Cutover.** After the ERNC27 decisions are out. Claude gives you the checklist. From the security review, it also has you:
+  1. tick the "GitHub settings" list in `docs/DEPLOY.md` again;
+  2. store live's own SSH key (R1-35) in the `live` environment;
+  3. give live its own scheduler token of 64 characters, different from staging's;
+  4. make the backup key pair on your own computer as `docs/DEPLOY.md` explains (R1-34), put the public half into the live `.env`, and give the private half to its keepers, offline only;
+  5. at all-inkl: web statistics not public, cron result e-mails off or only to you;
+  6. run the member import on live (R1-19).
+
+### Release 1 after the launch
+
+- **R1-45 Mailbox limit.** Read the daily sending limit of the platform's mailbox in the customer area and tell Claude the number (it is not a secret).
+- **R1-46 Two hosting checks.** Ask all-inkl, or check in the customer area: whether an SSH command keeps running when the connection drops (Claude needs the answer for the database step of an upload), and that HTTPS is forced for the live domain.
 
 ## Release 2
 
-Answer the five open questions at the top of release 2 in `docs/BACKLOG.md`. Type the answers in Claude Code, for example `Release 2 questions: 1 yes, 2 yes, 3 yes, 4 yes, 5 not yet`. Claude records them in `docs/BACKLOG.md` and `docs/DECISIONS.md`. Questions 2, 3 and 4 block the next tasks, so answer them first.
+The five open questions at the top of release 2 in `docs/BACKLOG.md` were answered on 7 December 2026 (1 to 4 yes, 5 not yet).
 
 - **R2-05 Export from papers.esportsresearch.net (about 20 minutes).**
   1. Sign in to the old database site and look for an export (often called "Export", "Download" or "Backup"). Choose a spreadsheet file (CSV) if offered, otherwise BibTeX or RIS.
@@ -74,12 +101,12 @@ Answer the five open questions at the top of release 2 in `docs/BACKLOG.md`. Typ
   4. Type `/done R2-05`.
 - **R2-21 Settings for the article search and the article check (about 30 minutes).**
   1. **Contact address.** Crossref and PubMed ask automated programs for a contact address, so they can write if something goes wrong. Use a shared address of ERN, for example `database@esportsresearch.net`, not a personal one. It is sent with every request. If it does not exist yet, create it as a forwarding address in the customer area.
-  2. **Anthropic key (only if your answer to question 5 is yes).** In the Anthropic console, under ERN's organization, create one key named "ERN staging" and later one named "ERN live". Set a monthly spending limit, for example 10 US dollars. Copy the key straight into the file in the next step. Never paste it into Claude Code, a chat, an e-mail or GitHub.
+  2. **Anthropic key: deferred, skip this step for now.** Question 5 was answered "not yet", so the article check stays off. When you decide to switch it on, do this step then: in the Anthropic console, under ERN's organization, create one key named "ERN staging" and later one named "ERN live". Set a monthly spending limit, for example 10 US dollars. Copy the key straight into the file in the next step. Never paste it into Claude Code, a chat, an e-mail or GitHub.
   3. **OpenAlex key (recommended).** Register at OpenAlex for the free key with the contact address from step 1. Optional: a free NCBI key for PubMed (more requests per second).
-  4. In the hosting's file manager, open `ern-next/shared/.env` and add these lines with your values: `ERN_API_CONTACT_EMAIL=...`, `OPENALEX_API_KEY=...`, and if you have them `NCBI_API_KEY=...`, `ANTHROPIC_API_KEY=...`. Save.
+  4. In the hosting's file manager, open `ern-next/shared/.env` and add these lines with your values: `ERN_API_CONTACT_EMAIL=...`, `OPENALEX_API_KEY=...`, and if you have it `NCBI_API_KEY=...`. Leave `ANTHROPIC_API_KEY` out for now (step 2). Save.
   5. Start the upload to staging once more with its button on GitHub, because the platform reads these settings during an upload.
-  6. Next morning, open the Database tab in the admin area. It shows when each source was last searched and whether the article check is on. Type `/done R2-21`.
-- **R2-22 Privacy policy.** Claude gives you a plain list of what the database part stores, for how long and who sees it. The board adds it to the privacy policy: members' saved publications and searches (seen only by the member, deleted when removed or with the account, included in "Download my data"); if question 2 is yes, the list a visitor keeps in their own browser after pressing "Save" (never sent to ERN unless they move it into their account); problem reports (stored without name or address, deleted 30 days after they are dealt with); that titles and abstracts of public articles, never member data, are sent to Anthropic for the article check; and that the server asks Crossref, OpenAlex and PubMed for new articles with fixed search words and, when the Database Lead adds an entry, its DOI. Nothing about visitors or members is sent. Done before the live upload of release 2. Type `/done R2-22`.
+  6. Next morning, open the Database tab in the admin area. It shows when each source was last searched, and that the article check is off. Type `/done R2-21`.
+- **R2-22 Privacy policy.** Claude gives you a plain list of what the database part stores, for how long and who sees it. The board adds it to the privacy policy: members' saved publications and searches (seen only by the member, deleted when removed or with the account, included in "Download my data"); if question 2 is yes, the list a visitor keeps in their own browser after pressing "Save" (never sent to ERN unless they move it into their account); problem reports (stored without name or address, deleted 30 days after they are dealt with); only once the article check is switched on (question 5 was answered "not yet"), that titles and abstracts of public articles, never member data, are sent to Anthropic for it; and that the server asks Crossref, OpenAlex and PubMed for new articles with fixed search words and, when the Database Lead adds an entry, its DOI. Nothing about visitors or members is sent. From the security review, also for release 1: the session table and the cache keep no internet address and no browser details, only coded values for limits that expire within hours (SEC-13); which short-lived technical data is not in "Download my data" (SEC-27); that the hosting's access log records the addresses visited, and that error log files, kept 14 days, can hold the values of a failed database request (SEC-29). Done before the live upload of release 2. Type `/done R2-22`.
 - **R2-25 Release check.**
   1. Start the upload to staging.
   2. With the hosting's file manager, create the folder `imports` in `ern-next/shared/storage/app/private/` if it is not there, and place the export from R2-05 in it.
@@ -89,18 +116,18 @@ Answer the five open questions at the top of release 2 in `docs/BACKLOG.md`. Typ
 
 ## Release 3
 
-Answer the five open questions at the top of release 3 in `docs/BACKLOG.md`. Type the answers in Claude Code, for example `Release 3 questions: 1 yes, 2 yes, 3 yes, 4 yes, 5 yes`. Claude records them in `docs/BACKLOG.md` and `docs/DECISIONS.md`. Question 2 blocks the very first task (R3-01) and question 1 an early one (R3-11), so answer those two first. The first tasks also need your agreement to the proposed changes in `docs/briefs/PLAN-R3.md`.
+The five open questions at the top of release 3 in `docs/BACKLOG.md` were answered on 7 December 2026 (all yes), and you agreed to the changes in `docs/briefs/PLAN-R3.md` the same day. The security criteria of the review (section 4) are written into the tasks.
 
 The board still owes two decisions for this release (section 7 of `docs/PRODUCTION_PLAN.md`): who forms the lecture team, and the real dates of the call for the autumn series. Nothing is built on guesses: the lecture team types the dates into the admin area itself.
 
 - **R3-27 Privacy policy and the permission text (about 30 minutes for you, plus the board).**
-  1. Claude gives you two short texts. The first is the three permissions a speaker gives (showing the recording, sharing the slides, letting teachers adapt the slides). The second is a plain list of what the teaching library stores.
-  2. The board reads the permission text, changes it if needed and approves it. Give Claude the approved text. Claude puts it into the platform.
+  1. Claude gives you two short texts. The first is the three permissions a speaker gives (showing the recording, sharing the slides, letting teachers adapt the slides), with the sentence that packages teachers have already downloaded cannot be called back. The second is a plain list of what the teaching library stores.
+  2. The board reads the permission text, changes it if needed and approves it. Give Claude the approved text. Claude puts it into the platform with a version number, which is stored with every permission a speaker gives.
   3. The board adds to the privacy policy:
      - proposals for lectures: name, e-mail address and what the speaker writes, seen by the speaker and the lecture team only, and deleted as decided in question 4;
      - that a speaker's name becomes public when their lecture is listed;
      - the speaker's permissions, kept as long as the teaching unit exists;
-     - uploaded slides;
+     - uploaded slides, and that the slides file is deleted when a speaker withdraws both slide permissions;
      - that once a proposal is deleted, a speaker changes or withdraws a permission by writing to the lecture team;
      - that recordings come from YouTube or Twitch and load only when a visitor presses "Play here", after which YouTube or Twitch sets its own cookies.
   4. Type `/done R3-27`. This must be done before release 3 goes live.
@@ -123,10 +150,11 @@ Nothing is blocked by these. Answer in Claude Code in plain words; Claude record
 
 - `docs/briefs/R0-06.md`, "Questions for Tobi": should editors also manage teaching; do board members get the admin role; may the admin stand in for the final editor.
 - `docs/briefs/R1-13.md`: should the "Send through ERN" form be shown only for members who are open to collaboration?
-- `docs/briefs/R1-15.md`: e-mail addresses in the member export; how long the members log is kept; how the final editor role moves to a new holder.
+- `docs/briefs/R1-15.md`: e-mail addresses in the member export; how the final editor role moves to a new holder. How long the record tables are kept (role changes, exports, content changes, team sign-ins, later the teaching log): the board sets a period; the 14 days decided on 7 December 2026 apply to the technical error logs only.
 - `docs/briefs/R2-10.md`: the label of the save button ("Save" becomes "Saved", or one fixed label).
 - `docs/briefs/R2-15.md`: the sentence in the privacy policy about the three article sources (see R2-22).
-- From the review of 4 December 2026: a member's request to end the membership stays on the admin overview until someone handles it, and nobody can mark it as handled yet. Should Claude add "Mark as handled" (a small new task)?
+- From the review of 4 December 2026: "Mark as handled" for a request to end the membership. Decided: part of R1-31 (End membership).
+- From the security review (SEC-29): should the news feed and the events calendar (`/feed/news.xml`, `/events.ics`) be cached by browsers and proxies for 15 minutes, like the database feed? It lightens the server; changes then show up to 15 minutes later. Needed by R1-51.
 - From the review of 4 December 2026: the Teaching tab in the admin area says "This part of the admin area is being built." Hide it until release 3? (Overtaken once release 3 is built: R3-02 replaces the placeholder with the real Teaching tab.)
 - From the review of 4 December 2026: small corrections to Claude's own instructions (`CLAUDE.md` and `.claude/commands`), listed in `docs/briefs/REVIEW-2026-12-04.md`. Say "apply the command changes" if you agree.
 

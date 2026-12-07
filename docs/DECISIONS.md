@@ -14,7 +14,7 @@ These decisions are binding for every task. Change one only with Tobi's agreemen
 | Roles | One user can hold several roles: member, reviewer, final_editor, conference_team, database_lead, lecture_team, editor, admin. Checks go through policies and gates. Admin holds every right. |
 | Tests | PHPUnit, as shipped with the framework. Feature tests for every page and every action, including one test per permission check that a wrong role is refused. |
 | Code style | Laravel Pint with its default rules. |
-| Repository | A private GitHub repository. The main branch is protected: changes arrive only through pull requests, and a pull request can only be merged when the automatic test run is green. |
+| Repository | A public GitHub repository (security decision of 7 December 2026, section 4); it never holds a secret. The main branch is protected: changes arrive only through pull requests, and a pull request can only be merged when the automatic test run is green. |
 | Quality gate | `composer check` runs Pint in test mode and all tests. It runs in the session before every commit, and again on GitHub for every pull request (GitHub Actions). |
 | Content | Pages and news are stored as Markdown and rendered with the framework's own Markdown converter, with raw HTML switched off. |
 | Search | Behind one interface, `App\Search\PublicationSearch`. On MySQL it uses FULLTEXT indexes. On SQLite it uses a simple LIKE fallback, which is enough for tests. |
@@ -145,7 +145,7 @@ Security decisions, taken by Tobi on 7 December 2026 (review in `docs/briefs/SEC
 - **Passwords (SEC-12).** At least 12 characters, and the framework's check against known leaked passwords (Have I Been Pwned, where only the first five characters of a hash leave the server).
 - **The repository stays public (SEC-11)**, with its protections kept: the ruleset on `main`, required checks, secret scanning and push protection. Going private would switch off environments and protections on the free plan. No secret is ever committed.
 - **Sessions (SEC-13).** The session table stores no internet address and no browser details.
-- **Logs (SEC-14)** are kept for 14 days.
+- **Logs (SEC-14).** The technical log files (errors and warnings) are kept for 14 days. How long the record tables (role changes, exports, content changes, team sign-ins) are kept is still for the board to set.
 - **Member messages (SEC-25).** A profile switch "Members may write to me" lets a listed member refuse messages, and every message e-mail has one line on how to report misuse (the board address now, the concern form once it exists).
 - **Named people (SEC-22).** Tobi confirmed that the people named in `config/ern.php` and the seeded team list agreed to be named publicly.
 - **This review** stays in the public repository (decision 13).
