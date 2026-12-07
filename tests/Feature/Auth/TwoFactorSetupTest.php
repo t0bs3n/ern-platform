@@ -196,7 +196,7 @@ class TwoFactorSetupTest extends TestCase
         $secret = $this->secretOf($member);
 
         $this->actingAs($member)->get('/members/two-factor')->assertOk()
-            ->assertSee('Two-factor sign-in is on since '.now()->format('j F Y').'.')
+            ->assertSee('Two-factor sign-in has been on since '.now()->format('j F Y').'.')
             ->assertDontSee($secret)
             ->assertDontSee('aria-label="QR code for your authenticator app"', false)
             ->assertDontSee('Or type this key into the app:');

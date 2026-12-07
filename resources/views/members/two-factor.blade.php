@@ -61,7 +61,7 @@
         @else
             <div class="x-card">
                 <h2 class="x-card-h">Two-factor sign-in is on</h2>
-                <p class="x-small">Two-factor sign-in is on since {{ $member->two_factor_confirmed_at->format('j F Y') }}.</p>
+                <p class="x-small">Two-factor sign-in has been on since {{ $member->two_factor_confirmed_at->format('j F Y') }}.</p>
                 <a class="x-link" href="{{ route('members.profile') }}">Back to My details</a>
             </div>
             <form class="x-card" method="POST" action="{{ route('two-factor.regenerate-recovery-codes') }}" style="max-width:28rem">

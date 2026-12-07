@@ -345,7 +345,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - The check never replaces a gate: the gate is checked first.
 - Test: Role change and export ask for the password when the check is older than 15 minutes, and go through within it. A wrong password is refused. A member without the right is still refused with 403, and a guest is sent to sign-in. Approvals and the test e-mail do not ask.
 
-### [ ] R1-29 Two-factor sign-in for admins
+### [x] R1-29 Two-factor sign-in for admins (2026-12-07)
 - Model: opus
 - Needs: R1-26, R1-28
 - Can: An admin signs in with the password and a code from an authenticator app, so a stolen admin password alone is not enough (SEC-08; decided by Tobi: required for admins, optional for everyone else).
