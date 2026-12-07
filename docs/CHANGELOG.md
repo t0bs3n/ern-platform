@@ -67,3 +67,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-07 R1-31: After the board agrees, an admin ends a membership with one button: the account is anonymized, signed out everywhere and left out of every list; the overview warns when a request waits longer than 21 days.
 - 2026-12-08 R1-32: Restoring an older backup never brings back the data of an ended membership; the System page shows which admin roles differ after a restore.
 - 2026-12-08 R1-36: New passwords need at least 12 characters and are refused when they appear in a known data leak; after a password reset the member gets a short notice e-mail.
+- 2026-12-08 R1-37: The platform's database no longer stores anyone's internet address or browser details: sessions keep only the account, limits count by a keyed code, and expired cache rows are cleared daily.

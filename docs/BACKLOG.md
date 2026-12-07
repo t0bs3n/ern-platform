@@ -434,7 +434,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Record in `docs/DECISIONS.md` that this is the one outside request when a password is set. The line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05).
 - Test: An 11-character password is refused at activation, reset and change. A password that the faked service reports as leaked is refused (`Http::fake`, no network). An unreachable service lets a good password through. The reset e-mail is sent and contains nothing typed.
 
-### [ ] R1-37 No internet addresses in the session table and the cache
+### [x] R1-37 No internet addresses in the session table and the cache (2026-12-08)
 - Model: opus
 - Needs: R1-13
 - Can: The platform keeps no internet address or browser details in its database, and no readable address or e-mail address in its cache (SEC-13; decided by Tobi: the session table stores neither).
