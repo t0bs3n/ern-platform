@@ -347,7 +347,7 @@ Who did what in the Teaching tab and in "My lectures". Ids and an action word on
 | Teaching unit | Never by rule. "Take offline" hides it at once. An admin can delete it (page, readings, slides). |
 | Permission record on the unit | As long as the unit exists (proof of consent). After its proposal is deleted, the speaker changes or withdraws a permission by writing to the lecture team. |
 | Public program copy (`public_*`) | Stays when the proposal is deleted: it is what was published |
-| teaching_log | Ids and action words only. Kept like the other logs, until the board sets a period. |
+| teaching_log | Ids and action words only. Kept 2 years, like the other record tables (decided 7 December 2026, built by R1-39). |
 | A proposal spam-deleted by the lecture team | At once |
 
 Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. The proposal keeps its own name and address and follows the rules above.

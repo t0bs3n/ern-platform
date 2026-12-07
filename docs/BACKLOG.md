@@ -259,10 +259,11 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 - Do: A redirect table in a configuration file, filled from the page list in `docs/old-site-addresses.txt`, which Tobi supplies before R1-23 (see `docs/HUMAN_TODO.md`). Until then, cover the known ones: `/about`, `/conference`, `/get-involved`, `/news`, the concern form, the imprint. Permanent redirects.
 - Test: Each listed address redirects once to a page that answers 200.
 
-### [H] R1-19 Member import
+### [ ] R1-19 Member import
 - Also (decided 26 November 2026): members have a city now. Import it when the export has one.
 - Model: opus
-- Needs: R1-15, R1-25
+- Needs: R1-15, R1-25, R1-36, R1-37
+- Done when built and tested with an invented file; the run on live is a step of R1-23.
 - Tobi: See `docs/HUMAN_TODO.md`, R1-19. Real member data goes to live only (security decision of 7 December 2026): Tobi runs the import on live as a step of the cutover (R1-23), never on staging.
 - Can: The current members are in the platform without anyone typing them in.
 - Do: A command that reads a spreadsheet export (CSV) with a documented column layout, creates approved members without passwords, reports duplicates and unreadable rows by row number only, without any personal data in its output, and has a dry-run option. A workflow started by hand runs the command on the live server only (environment `live`), against a file that Tobi has placed there himself, first as a dry run. Both commands use the guard of R1-25 and refuse outside production. The file never passes through GitHub and is deleted from the server after a successful import. Members then set a password through "Forgotten password" or through an invitation e-mail that a second command sends in batches. Build and test it with an invented file only. The real file is handled by Tobi on the server.
@@ -347,18 +348,18 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 ### [ ] R1-29 Two-factor sign-in for admins
 - Model: opus
 - Needs: R1-26, R1-28
-- Can: An admin signs in with the password and a code from an authenticator app, so a stolen admin password alone is not enough (SEC-08; decided by Tobi: required for admins, optional for the other team roles).
+- Can: An admin signs in with the password and a code from an authenticator app, so a stolen admin password alone is not enough (SEC-08; decided by Tobi: required for admins, optional for everyone else).
 - Do:
   - Fortify's own two-factor sign-in (authenticator codes, TOTP) with confirmation, and eight one-time recovery codes. No new direct Composer package. Record in `docs/DECISIONS.md` the two libraries that come with Fortify (`pragmarx/google2fa`, `bacon/bacon-qr-code`) and why. A migration adds Fortify's columns.
   - Our own Blade views, working without scripts: setup (the QR code as inline SVG and the key as text), confirmation, the code form at sign-in with "Use a recovery code instead", and the recovery codes shown once with "Keep these codes somewhere safe. Each one works once." (new wording, list it in the hand-over note).
-  - Required for admins: an admin without confirmed two-factor reaches only the setup page until it is done. Offered to the other team roles under "My details". Not offered to plain members, and the server refuses Fortify's two-factor routes for them.
+  - Required for admins: an admin without confirmed two-factor reaches only the setup page until it is done. Offered as an option to every other member under "My details", team roles and plain members alike (decided by Tobi: optional for everyone else).
   - Switching it off and new recovery codes need the fresh password check (R1-28).
   - An admin removes another member's two-factor on the member's page in the admin area (fresh password check, logged as `two_factor_removed`).
   - A command `ern:reset-two-factor` for a locked-out last admin, started by a workflow button from `main` only, like "Create the first admin". The address typed in never appears in the Actions log.
   - A wrong code is refused and limited by Fortify's `two-factor` limiter.
   - `ern:check-launch` (R1-26) refuses while an admin has no confirmed two-factor, except on the very first upload.
   - `docs/DEPLOY.md`, "Creating the first admin": set the password, then set up the authenticator.
-- Test: An admin without two-factor is sent to the setup page from every admin address. Setup and confirmation. Sign-in asks for the code. A wrong code is refused and limited. A recovery code works once. A lecture team member may switch it on and is not forced. A plain member gets 403 on the two-factor routes. Switching it off asks for the password after 15 minutes. An admin removes another member's two-factor; a member and a person who manages members without admin are refused with 403, a guest is sent to sign-in. The reset command and its workflow file. The launch check refuses an admin without two-factor.
+- Test: An admin without two-factor is sent to the setup page from every admin address. Setup and confirmation. Sign-in asks for the code. A wrong code is refused and limited. A recovery code works once. A lecture team member and a plain member may switch it on and are not forced. A guest is sent to sign-in from the two-factor routes. Switching it off asks for the password after 15 minutes. An admin removes another member's two-factor; a member and a person who manages members without admin are refused with 403, a guest is sent to sign-in. The reset command and its workflow file. The launch check refuses an admin without two-factor.
 
 ### [ ] R1-30 Change password and sign out other sessions
 - Model: opus
@@ -394,10 +395,10 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Needs: R1-31, R0-12
 - Can: Restoring an older backup never brings back the data of a member whose membership was ended, and a changed admin role after a restore is noticed (SEC-06).
 - Do:
-  - An append-only list in the shared storage folder, outside the database, so a restore cannot remove it: one line per ended membership with a keyed hash (HMAC with the application key) of the member id and the date. No plain id.
-  - `ern:restore-backup` applies the anonymization of R1-31 again to every restored member on that list before the site comes back up, and prints the member ids whose admin, final editor or manage-members roles differ between the safety copy and the restored database.
-  - `docs/DEPLOY.md`, "Backups": ended memberships are applied again by themselves; after a restore, ask members who changed their password after the backup date to change it again. Release 3 adds its own clean-up to the restore (R3-26).
-- Test: End a membership, restore an older backup: the member is anonymized again. The list survives the database wipe of a restore and holds no plain id. A role difference is printed. A restore with an empty or missing list works.
+  - An append-only list in the shared storage folder, outside the database, so a restore cannot remove it: one line per ended membership with a keyed hash of the member id and the date. No plain id. The hash uses its own key `ERN_ERASURE_KEY` from `.env`, not the application key, so a new application key does not break the list (add `ERN_ERASURE_KEY=` to `.env.staging.example`; the upload creates it when empty, like `APP_KEY`); the key holders of R1-33 keep a copy of it offline with the backup private key.
+  - `ern:restore-backup` applies the anonymization of R1-31 again to every restored member on that list before the site comes back up, and finds the members whose admin, final editor or manage-members roles differ between the safety copy and the restored database. The workflow output (public, the repository is public) prints only their number; the System page lists them for admins.
+  - `docs/DEPLOY.md`, "Backups": ended memberships are applied again by themselves; after a restore, ask members who changed their password after the backup date to change it again. Release 3 adds its own clean-up to the restore (R3-26). A copy restored from the off-site place goes to live only, never staging (security decision SEC-04).
+- Test: End a membership, restore an older backup: the member is anonymized again. The list survives the database wipe of a restore and holds no plain id. A role difference shows as a number in the output and as members on the System page; the output holds no member id. A restore with an empty or missing list works. A changed application key does not change the hashes.
 
 ### [H] R1-33 Place for the encrypted backup copy
 - Needs: none
@@ -409,10 +410,12 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Can: If the hosting account is lost, ERN still has a recent copy of its database, which nobody without the private key can read (SEC-05).
 - Do:
   - The nightly backup also writes an encrypted copy, sealed with libsodium's sealed box (`sodium_crypto_box_seal`, part of PHP, no Composer package) to the public key in `ERN_BACKUP_PUBLIC_KEY`. Without that key no copy is written and the plain backup works as before. Add `ERN_BACKUP_PUBLIC_KEY=` (empty) to `.env.staging.example`; staging keeps it empty.
-  - Once a week the newest encrypted copy goes to the place named in R1-33, in the way chosen there. Never into GitHub artifacts or caches. The same 30-day rule applies there.
+  - Once a week the newest encrypted copy goes to the place named in R1-33, in the way chosen there. Never into GitHub artifacts or caches. The same 30-day rule applies there. Each copy also holds the current list of ended memberships of R1-32, so a restore on a new hosting can apply it.
+  - If R1-33 chose "fetched by hand": a download of the newest encrypted copy on the System page, gate `administer`.
+  - If the server sends it: the access it uses may only add files, not read or delete them, where the storage allows it. No new Composer package; if the chosen place needs one, stop and record the reason in `docs/DECISIONS.md` first.
   - The private key never touches the server. `docs/DEPLOY.md` explains in plain words how to make the key pair on one's own computer, where the public half goes, how the key holders keep the private half, and how to decrypt a copy and restore it with `ern:restore-backup`.
   - The System page shows the time of the last encrypted copy and of the last transfer. `App\Admin\Attention` warns admins when the last transfer is older than 8 days.
-- Test: An encrypted copy decrypts with the private key to a dump that `SqlDumper::verify` accepts. Without a public key no copy is written and the plain backup still works. A malformed key is refused with a plain message. The transfer with a fake target (no network in tests). The attention line after 8 days. No private key in the repository, the log or the output.
+- Test: An encrypted copy decrypts with the private key to a dump that `SqlDumper::verify` accepts. Without a public key no copy is written and the plain backup still works. A malformed key is refused with a plain message. The transfer with a fake target (no network in tests). The encrypted copy contains the ended-memberships list. If there is a download: an admin gets the file; a member, an editor and a person who manages members without admin are refused with 403, a guest is sent to sign-in. The attention line after 8 days. No private key in the repository, the log or the output.
 
 ### [H] R1-35 Live on the hosting: its own key, and the folder question
 - Needs: none
@@ -450,7 +453,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - `ern:create-admin` writes a `member_admin_log` line.
   - A fixed e-mail to every admin and to the person when the admin role is given or removed, naming the account and the time (new wording).
   - Migration for `content_log`: actor id, kind (page, news, person, notice, event, conference), item id, action, time. Every save and delete in the Content and Conference tabs writes a line, including the privacy policy and the imprint.
-  - A sign-in record for accounts with any role besides member: member id, time, keyed hash of the network. Plain members are not recorded.
+  - A sign-in record for accounts with any role besides member: member id, time, keyed hash of the network. Plain members are not recorded. Kept 90 days (R1-39).
   - Ids and action words only, never content, names or addresses.
   - Write the new tables into `docs/DATA_MODEL.md`.
 - Test: `ern:create-admin` writes one row. Giving and removing the admin role sends the alert to all admins and the person. Saving the privacy page writes a `content_log` row. An admin's sign-in is recorded, a plain member's is not. No log row holds a name or an address.
@@ -458,14 +461,14 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 ### [ ] R1-39 Logs list, keeping periods, and backup warnings
 - Model: opus
 - Needs: R1-38, R1-31
-- Can: An admin reads what happened on a "Logs" page, log files disappear after 14 days, and a failing backup or a silent scheduler is noticed (SEC-14, SEC-15).
+- Can: An admin reads what happened on a "Logs" page, old records disappear after their period, and a failing backup or a silent scheduler is noticed (SEC-14, SEC-15).
 - Do:
   - A read-only "Logs" list on the System tab (gate `administer`): the lines of `member_admin_log`, `database_log`, `content_log` and the sign-in record, newest first, 50 a page, the actor by name while the account exists.
-  - The technical log files (errors and warnings) keep 14 days (decided by Tobi on 7 December 2026: `LOG_DAILY_DAYS=14` in `.env.staging.example`). The record tables `member_admin_log`, `database_log`, `content_log`, the sign-in record and, from release 3, `teaching_log` are not covered by that decision: they keep their rows until the board sets a period (open question in `docs/HUMAN_TODO.md`). Build the daily clean-up job with one constant per table, set to "keep" until then. Write the rule into `docs/DATA_MODEL.md`; the line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05).
+  - Keeping periods (decided by Tobi on 7 December 2026): a daily job deletes rows of `member_admin_log`, `database_log` and `content_log` (and `teaching_log` from release 3) older than 2 years, and rows of the sign-in record older than 90 days, one constant per table. The technical log files keep 14 days (`LOG_DAILY_DAYS=14` in `.env.staging.example`). Write the periods into `docs/DATA_MODEL.md`; the line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05). Write the rule into `docs/DATA_MODEL.md`; the line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05).
   - A fixed e-mail to the admins when the nightly backup fails, naming the step, never an error text with data.
   - The System page warns when the newest backup is older than 26 hours: "The newest backup is older than a day. Check the scheduled job." (new wording).
   - The hosting parts of SEC-15 are in `docs/HUMAN_TODO.md` (R1-23).
-- Test: The list for an admin; a member, an editor and a person who manages members without admin are refused with 403, a guest is sent to sign-in. Log files older than 14 days are removed; with a period set in a table's constant, older rows of that table are deleted and newer ones kept, and with "keep" nothing is deleted. The failure e-mail when the backup fails. The 26-hour warning with a fake clock.
+- Test: The list for an admin; a member, an editor and a person who manages members without admin are refused with 403, a guest is sent to sign-in. For each table, rows older than its period are deleted and newer ones kept. `LOG_DAILY_DAYS` in `.env.staging.example` is 14. The failure e-mail when the backup fails. The 26-hour warning with a fake clock.
 
 ### [ ] R1-40 First admin and the upload script
 - Model: opus
@@ -530,7 +533,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 
 ### [ ] R1-45 Limits for e-mails, search and feeds
 - Model: opus
-- Needs: R1-23, R1-37
+- Needs: R1-23, R1-37, the mailbox limit from Tobi (`docs/HUMAN_TODO.md`, R1-45)
 - Can: Nobody can use up the mailbox's daily sending limit with join, reset or activation e-mails, and a scraper cannot tie up the server with search pages and feeds (SEC-20).
 - Do:
   - A site-wide daily cap on the e-mails sent by join, password reset and activation together, below the mailbox's sending limit (Tobi reads it in the customer area: `docs/HUMAN_TODO.md`, R1-45). Above the cap, the forms answer as usual and no e-mail is sent; the admin overview says so.
@@ -959,7 +962,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
     - Unticking the recording takes the unit out of `public()` at once: "The unit is offline until the recording may be shown again."
     - After a speaker withdrew a permission online (`permission_withdrawn_at` is set), the lecture team can only take permissions away. Giving one back needs the speaker in "My lectures", or an admin (gate `administer`) recording "Given on paper" with a date that is after the withdrawal and not in the future (security review P3). The speaker then gets a fixed notice with the private link, when the proposal still exists: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording). It is logged. So the lecture team never overrides the speaker's latest recorded choice.
     - Every change runs under a row lock and is compared with the stored row, not the loaded form. The rules between the three permissions hold ("Teachers may adapt the slides" only together with "The slides may be shared"). Every change is logged with the values, the source, the date and `permissions_text_version`, never free text. A withdrawal takes effect on the next request.
-    - When both slide permissions are withdrawn, the unit's slides files (published and draft) are deleted after the commit (security decision 9).
+    - When both slide permissions are withdrawn, by the speaker or recorded by the lecture team for a paper permission, the unit's slides files (published and draft) are deleted after the commit (security decision 9).
   - Slides, in the draft:
     - upload (pdf, pptx or odp, at most 25 MB, checked by the `mimes` rule, which reads the content, and by the extension), stored on the private disk under a random name whose extension comes from the detected type, never from the upload; the original file name is never stored or shown;
     - files are not virus-scanned (shared hosting has no scanner): a help line tells the lecture team to open them with up-to-date software. They are only ever downloads;
@@ -1526,14 +1529,14 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 Run `/plan-release 4`. Mockup: `js/20-conf.js`, `js/25-pdf.js`, `js/27-talk.js` (transcripts).
 
-- Sessions, slots and rooms. Programme by day
+- Sessions, slots and rooms. Program by day
 - Import of the accepted ERNC27 abstracts from the old site's export, tested with an invented file
 - Abstract pages. Books of Abstracts as pages and as files
 - Personal agenda for members and, in the browser only, for guests, with clash notice
 - Sponsors: levels, logos, links, the Sponsors tab
 - Registration tab: handoff to the host's registration, no payment on the platform
 - Recordings and transcripts on abstract pages, except the two talks named in `docs/DECISIONS.md`
-- Conference tab: conferences list, add a conference, programme editor
+- Conference tab: conferences list, add a conference, program editor
 - Check sheet and release check `[H]`
 
 ## Release 5: Submissions and review (outline)
