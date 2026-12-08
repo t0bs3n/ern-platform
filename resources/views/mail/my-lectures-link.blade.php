@@ -10,8 +10,8 @@
         <p style="word-break: break-all;">{{ $link['url'] }}</p>
     @endforeach
     <p>Links you received earlier no longer work.</p>
-    <p>Anyone with this link can see and change this proposal. Do not forward it.</p>
-    <p>If you did not ask for a new link, nothing else has changed. Use the link above from now on. Questions? Write to the lecture team at {{ $team }}.</p>
+    <p>{{ count($links) > 1 ? 'Anyone with these links can see and change your proposals. Do not forward them.' : 'Anyone with this link can see and change this proposal. Do not forward it.' }}</p>
+    <p>If you did not ask for a new link, nothing else has changed. Use {{ count($links) > 1 ? 'the new links' : 'the new link' }} from now on. Questions? Write to the lecture team at {{ $team }}.</p>
     <p>Esports Research Network</p>
 </body>
 </html>

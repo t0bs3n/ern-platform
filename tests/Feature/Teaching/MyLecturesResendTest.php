@@ -46,6 +46,14 @@ class MyLecturesResendTest extends TestCase
         return $sent->first()->links;
     }
 
+    /** @return list<string> the HTML and the plain-text part of a mail */
+    private function bothParts(MyLecturesLink $mail): array
+    {
+        $team = (string) config('ern.lecture_team_email');
+
+        return [$mail->render(), view('mail.my-lectures-link-text', ['links' => $mail->links, 'team' => $team])->render()];
+    }
+
     private function tokenOf(string $url): string
     {
         return substr($url, strlen(rtrim((string) config('app.url'), '/').'/teaching/my-lectures/'));
@@ -258,12 +266,28 @@ class MyLecturesResendTest extends TestCase
         $this->post('/teaching/my-lectures/link', ['email' => 'speaker@example.test']);
         $token = $this->tokenOf($this->sentLinks()[0]['url']);
 
-        $stores = json_encode(session()->all()).json_encode(DB::table('cache')->pluck('key')->all())
-            .json_encode(DB::table('sessions')->get()).json_encode(DB::table('jobs')->get());
+        // The limit keys in the cache are checked on the real store in NoAddressesStoredTest.
+        $stores = json_encode(session()->all()).json_encode(DB::table('sessions')->get()).json_encode(DB::table('jobs')->get());
         $this->assertStringNotContainsString($token, $stores);
         $this->assertStringNotContainsString('speaker@example.test', $stores);
         $this->assertStringNotContainsString('speaker%40', $stores);
         $this->assertSame($before, is_file($logFile) ? filesize($logFile) : 0);
+    }
+
+    public function test_the_mail_says_link_or_links_by_their_number(): void
+    {
+        $one = [['sent_on' => '3 January 2027', 'url' => 'https://example.test/teaching/my-lectures/'.str_repeat('a', 48)]];
+        $two = [...$one, ['sent_on' => '4 January 2027', 'url' => 'https://example.test/teaching/my-lectures/'.str_repeat('b', 48)]];
+
+        foreach ($this->bothParts(new MyLecturesLink($one)) as $text) {
+            $this->assertStringContainsString('Anyone with this link can see and change this proposal. Do not forward it.', $text);
+            $this->assertStringContainsString('Use the new link from now on.', $text);
+        }
+        foreach ($this->bothParts(new MyLecturesLink($two)) as $text) {
+            $this->assertStringContainsString('Anyone with these links can see and change your proposals. Do not forward them.', $text);
+            $this->assertStringContainsString('Use the new links from now on.', $text);
+            $this->assertStringNotContainsString('this proposal', $text);
+        }
     }
 
     public function test_the_honeypot_sends_nothing_and_answers_the_same(): void
