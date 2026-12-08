@@ -60,8 +60,8 @@ class AdminAreaTest extends TestCase
 
         $response->assertOk();
         foreach (['members', 'conference', 'database', 'teaching', 'content', 'system'] as $tab) {
-            // The Database tab opens on its entries (R2-08).
-            $response->assertSee('class="x-tab" href="'.url('/admin/'.$tab.($tab === 'database' ? '/entries' : '')).'"', false);
+            // The Database tab opens on its queue (R2-17).
+            $response->assertSee('class="x-tab" href="'.url('/admin/'.$tab.($tab === 'database' ? '/queue' : '')).'"', false);
         }
         $response->assertSee('Board and admins only')
             ->assertSee('Back to the member area');
@@ -74,7 +74,7 @@ class AdminAreaTest extends TestCase
         $response->assertSee('class="x-tab" href="'.url('/admin').'"', false)
             ->assertSee('class="x-tab" href="'.url('/admin/content').'"', false);
         foreach (['members', 'conference', 'database', 'teaching', 'system'] as $tab) {
-            $response->assertDontSee('class="x-tab" href="'.url('/admin/'.$tab.($tab === 'database' ? '/entries' : '')).'"', false);
+            $response->assertDontSee('class="x-tab" href="'.url('/admin/'.$tab.($tab === 'database' ? '/queue' : '')).'"', false);
         }
 
         $this->actingAs(User::factory()->withRoles(Role::Reviewer)->create())->get('/admin')

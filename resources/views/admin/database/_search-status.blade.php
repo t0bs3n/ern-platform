@@ -1,4 +1,4 @@
-{{-- The nightly search for new articles (R2-16): one block per source. R2-17 moves it to the queue page. --}}
+{{-- The nightly search for new articles (R2-16): one block per source. Shown on the queue page (R2-17); `$sources` comes from SearchStatus::all(). --}}
 <section aria-labelledby="adm-search" style="margin-top:2rem">
     <h2 class="x-h2" id="adm-search">Search for new articles</h2>
     <p class="x-small x-muted">Every night at 04:00 UTC, Crossref, OpenAlex and PubMed are searched for new esports articles. Nothing appears in the database before the Database Lead publishes it.</p>

@@ -32,7 +32,7 @@ class SearchStatusAdminTest extends TestCase
         SearchStatus::put('crossref', 'last_found', '4');
         SearchStatus::put('openalex', 'last_error', 'OpenAlex did not answer in time.');
 
-        $this->actingAs($this->lead())->get('/admin/database/entries')->assertOk()
+        $this->actingAs($this->lead())->get('/admin/database/queue')->assertOk()
             ->assertSee('Search for new articles')
             ->assertSee('Every night at 04:00 UTC, Crossref, OpenAlex and PubMed are searched for new esports articles.')
             ->assertSee('Crossref')->assertSee('OpenAlex')->assertSee('PubMed')
@@ -44,7 +44,7 @@ class SearchStatusAdminTest extends TestCase
 
     public function test_admin_sees_the_status(): void
     {
-        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/database/entries')
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/database/queue')
             ->assertOk()->assertSee('Search for new articles');
     }
 
@@ -67,7 +67,7 @@ class SearchStatusAdminTest extends TestCase
     {
         config(['services.sources.contact_email' => null]);
 
-        $this->actingAs($this->lead())->get('/admin/database/entries')
+        $this->actingAs($this->lead())->get('/admin/database/queue')
             ->assertSee('The search is off until the contact address for the public sources is set in the server');
     }
 
@@ -100,7 +100,7 @@ class SearchStatusAdminTest extends TestCase
     {
         SearchStatus::put('crossref', 'last_error', '<b>bold</b> & <script>x</script>');
 
-        $this->actingAs($this->lead())->get('/admin/database/entries')
+        $this->actingAs($this->lead())->get('/admin/database/queue')
             ->assertSee('&lt;b&gt;bold&lt;/b&gt;', false)->assertDontSee('<script>x', false);
     }
 

@@ -10,6 +10,8 @@
     <x-field name="venue" label="Journal, publisher or book" :value="old('venue', $entry?->venue)" help="With volume and issue, as in the citation: Journal Name, 12(1)" mark="required" />
     <x-field name="doi" label="DOI" :value="old('doi', $entry?->doi)" help="For example 10.1186/s40798-026-01134-6" />
     <x-field name="url" label="Address" :value="old('url', $entry?->url)" help="Only when there is no DOI. https:// only." />
-    <x-select name="topic" label="Topic" :options="Publication::TOPICS" :value="old('topic', $entry?->topic)" placeholder="Not sorted yet" />
+    <x-select name="topic" label="Topic" :options="Publication::TOPICS" :value="old('topic', $entry?->topic)" :placeholder="($noSummary ?? false) ? 'Choose a topic' : 'Not sorted yet'" :mark="($noSummary ?? false) ? 'required' : null" />
     <label class="x-check" for="f-open_access"><input type="checkbox" id="f-open_access" name="open_access" value="1" @checked(old('open_access', $entry?->open_access))><span>Open access</span></label>
+    @unless ($noSummary ?? false)
     <x-textarea name="summary" label="Summary" :value="old('summary', $entry?->summary)" rows="4" help="Written by the ERN database team, at most 1,500 characters. Plain text." />
+    @endunless

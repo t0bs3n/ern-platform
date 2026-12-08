@@ -2,6 +2,7 @@
 
 namespace App\Admin;
 
+use App\Database\CandidateQueue;
 use App\Database\SearchStatus;
 use App\Models\MembershipApplication;
 use App\Models\News;
@@ -42,13 +43,17 @@ final class Attention
         }
 
         if (Gate::allows('manage-database')) {
+            $queued = CandidateQueue::openCount();
+            if ($queued > 0) {
+                $items[] = ['text' => $queued.' new '.($queued > 1 ? 'articles wait' : 'article waits').' for a check', 'owner' => 'Database Lead', 'action' => 'Check', 'url' => route('admin.database.queue')];
+            }
             $reports = PublicationReport::where('status', PublicationReport::OPEN)->count();
             if ($reports > 0) {
                 $items[] = ['text' => $reports.' problem report'.($reports > 1 ? 's wait' : ' waits'), 'owner' => 'Database Lead', 'action' => 'Read the notes', 'url' => route('admin.database.reports')];
             }
             $failing = SearchStatus::longestFailure();
             if ($failing >= SearchStatus::WARN_AFTER_DAYS) {
-                $items[] = ['text' => 'The search for new articles has failed for '.$failing.' days', 'owner' => 'Database Lead', 'action' => 'Open the queue', 'url' => route('admin.database.index')];
+                $items[] = ['text' => 'The search for new articles has failed for '.$failing.' days', 'owner' => 'Database Lead', 'action' => 'Open the queue', 'url' => route('admin.database.queue')];
             }
         }
 
@@ -76,6 +81,11 @@ final class Attention
         $tiles = [];
         if (Gate::allows('manage-members')) {
             $tiles[] = ['count' => MembershipApplication::where('status', MembershipApplication::OPEN)->count(), 'label' => 'Applications to confirm', 'url' => route('admin.members.index')];
+        }
+        if (Gate::allows('manage-database')) {
+            $tiles[] = ['count' => CandidateQueue::openCount(), 'label' => 'Articles to check', 'url' => route('admin.database.queue')];
+        }
+        if (Gate::allows('manage-members')) {
             $tiles[] = ['count' => User::whereNotNull('approved_at')->count(), 'label' => 'Members', 'url' => route('admin.members.index')];
         }
         if (Gate::allows('edit-content')) {

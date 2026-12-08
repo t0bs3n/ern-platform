@@ -20,6 +20,15 @@ class DatabaseLog extends Model
 
     public const REPORT_CLOSED = 'report_closed';
 
+    // The queue of found articles (R2-17).
+    public const PUBLISHED = 'published';
+
+    public const REJECTED = 'rejected';
+
+    public const UNDONE = 'undone';
+
+    public const DUPLICATE = 'duplicate';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

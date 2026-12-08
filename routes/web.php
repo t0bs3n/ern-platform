@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
+use App\Http\Controllers\Admin\DatabaseQueueController;
 use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\MembersAdminController;
@@ -253,7 +254,15 @@ Route::prefix('admin')->middleware('admin')->group(function () {
 
     // Database tab (R2-08): the Database Lead and admins correct, hide and show entries.
     Route::middleware('can:manage-database')->prefix('database')->name('admin.database.')->group(function () {
-        Route::redirect('/', '/admin/database/entries')->name('index');
+        Route::redirect('/', '/admin/database/queue')->name('index');
+
+        // The queue of found articles (R2-17).
+        Route::get('queue', [DatabaseQueueController::class, 'index'])->name('queue');
+        Route::get('queue/{candidate}', [DatabaseQueueController::class, 'check'])->whereNumber('candidate')->name('queue.check');
+        Route::post('queue/{candidate}/publish', [DatabaseQueueController::class, 'publish'])->whereNumber('candidate')->name('queue.publish');
+        Route::post('queue/{candidate}/reject', [DatabaseQueueController::class, 'reject'])->whereNumber('candidate')->name('queue.reject');
+        Route::post('queue/{candidate}/undo', [DatabaseQueueController::class, 'undo'])->whereNumber('candidate')->name('queue.undo');
+
         Route::get('entries', [DatabaseAdminController::class, 'entries'])->name('entries');
         // Add a publication by DOI or by hand (R2-19).
         Route::get('entries/new', [DatabaseAdminController::class, 'create'])->name('create');

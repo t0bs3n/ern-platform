@@ -28,25 +28,44 @@ class DatabaseEntryRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        $publication = $this->route('publication');
+        return self::fieldRules($this->route('publication')?->id);
+    }
 
-        return [
+    /**
+     * The rules of the entry fields, also used by the queue (R2-17), which publishes from a
+     * candidate and has no summary.
+     *
+     * @return array<string, mixed>
+     */
+    public static function fieldRules(?int $ignoreId, bool $withSummary = true): array
+    {
+        $rules = [
             'type' => ['required', Rule::in(array_keys(Publication::TYPES))],
             'title' => ['required', 'string', 'max:1000'],
             'authors' => ['required', 'string', 'max:2000'],
             'year' => ['required', 'integer', 'between:1950,'.(now()->year + 1)],
             'venue' => ['required', 'string', 'max:500'],
-            'doi' => ['nullable', 'string', 'max:255', 'regex:#^10\.\d{4,9}/\S+$#', Rule::unique('publications', 'doi')->ignore($publication?->id)],
+            'doi' => ['nullable', 'string', 'max:255', 'regex:#^10\.\d{4,9}/\S+$#', Rule::unique('publications', 'doi')->ignore($ignoreId)],
             'url' => ['nullable', 'string', 'max:2048', 'regex:#^https://[^\s<>"]+$#i', 'url'],
             'language' => ['required', Rule::in(array_keys(Publication::LANGUAGES))],
             'topic' => ['nullable', Rule::in(Publication::TOPICS)],
             'open_access' => ['boolean'],
-            'summary' => ['nullable', 'string', 'max:1500'],
         ];
+        if ($withSummary) {
+            $rules['summary'] = ['nullable', 'string', 'max:1500'];
+        }
+
+        return $rules;
     }
 
     /** @return array<string, string> */
     public function messages(): array
+    {
+        return self::fieldMessages();
+    }
+
+    /** @return array<string, string> */
+    public static function fieldMessages(): array
     {
         return [
             'title.required' => 'Enter the title.',
@@ -62,6 +81,7 @@ class DatabaseEntryRequest extends FormRequest
             'summary.max' => 'Keep the summary to 1,500 characters.',
             'type.*' => 'Please choose one.',
             'language.*' => 'Please choose one.',
+            'topic.required' => 'Choose a topic.',
             'topic.in' => 'Please choose one.',
             '*.max' => 'This is too long.',
         ];

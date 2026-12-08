@@ -1,0 +1,229 @@
+<?php
+
+namespace App\Database;
+
+use App\Http\Requests\Admin\DatabaseEntryRequest;
+use App\Models\DatabaseLog;
+use App\Models\Publication;
+use App\Models\PublicationCandidate;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+
+/**
+ * The queue of found articles (R2-17). Every rule is here; the controller only passes on. Nothing
+ * is published without a call to publish(), and that is only made by a press of "Publish".
+ */
+final class CandidateQueue
+{
+    /** A decision can be undone for this many days. */
+    public const UNDO_DAYS = 7;
+
+    private const ALREADY_DECIDED = 'Nothing changed: this article was already decided.';
+
+    /** The entry fields a candidate brings, and the ones the check page may change. */
+    private const TEXT_FIELDS = ['type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language'];
+
+    /** How many articles wait. Counted once per request: the overview, its tile and the tab bar all show it. */
+    public static function openCount(): int
+    {
+        $attributes = request()->attributes;
+        if (! $attributes->has('queue_open_count')) {
+            $attributes->set('queue_open_count', PublicationCandidate::where('status', PublicationCandidate::NEW)->count());
+        }
+
+        return (int) $attributes->get('queue_open_count');
+    }
+
+    /**
+     * The waiting articles: classified as esports first, then unclassified, then probably not,
+     * each oldest first. Fixed SQL, no input.
+     *
+     * @return Builder<PublicationCandidate>
+     */
+    public static function waiting(): Builder
+    {
+        return PublicationCandidate::query()->where('status', PublicationCandidate::NEW)
+            ->orderByRaw('CASE WHEN esports = 1 THEN 0 WHEN esports IS NULL THEN 1 ELSE 2 END')
+            ->orderBy('found_at')->orderBy('id');
+    }
+
+    /**
+     * What was decided in the last days, newest first.
+     *
+     * @return Builder<PublicationCandidate>
+     */
+    public static function decidedRecently(): Builder
+    {
+        return PublicationCandidate::query()->where('status', '!=', PublicationCandidate::NEW)
+            ->where('decided_at', '>=', now()->subDays(self::UNDO_DAYS))
+            ->orderByDesc('decided_at')->orderByDesc('id');
+    }
+
+    /**
+     * "Publish": makes the entry, or finds that the database has it already, or says what must be checked first.
+     *
+     * @param  array<string, mixed>  $input  What the form sent: any of the fields and the topic.
+     */
+    public function publish(PublicationCandidate $candidate, array $input, User $user): QueueOutcome
+    {
+        try {
+            return DB::transaction(fn () => $this->publishLocked($candidate->getKey(), $input, $user));
+        } catch (UniqueConstraintViolationException $e) {
+            // "Add by DOI" took the same DOI at the same moment. The next press marks this one as a duplicate.
+            if (! str_contains($e->getMessage(), 'doi')) {
+                throw $e;
+            }
+
+            return new QueueOutcome('Not published: the database has this DOI already.');
+        }
+    }
+
+    /** @param array<string, mixed> $input */
+    private function publishLocked(mixed $id, array $input, User $user): QueueOutcome
+    {
+        $candidate = PublicationCandidate::whereKey($id)->lockForUpdate()->first();
+        if ($candidate === null || $candidate->status !== PublicationCandidate::NEW) {
+            return new QueueOutcome(self::ALREADY_DECIDED);
+        }
+
+        $existing = $this->existingEntry($candidate);
+        if ($existing !== null) {
+            $candidate->forceFill(['status' => PublicationCandidate::DUPLICATE, 'publication_id' => $existing->id, 'decided_by' => $user->id, 'decided_at' => now()])->save();
+            DatabaseLog::write(DatabaseLog::DUPLICATE, $user->id, $existing->id, $candidate->id);
+
+            return new QueueOutcome('Not published: the database has this article already.');
+        }
+
+        $fields = $this->fields($candidate, $input);
+        $rules = DatabaseEntryRequest::fieldRules($candidate->publication_id, withSummary: false);
+        $rules['topic'] = ['required', Rule::in(Publication::TOPICS)];
+        $validator = Validator::make($fields, $rules, DatabaseEntryRequest::fieldMessages());
+        if ($validator->fails()) {
+            return new QueueOutcome('Not published: check the marked fields first.', $validator->errors()->toArray(), $fields);
+        }
+        $data = $validator->validated();
+
+        $entry = $candidate->publication_id ? Publication::find($candidate->publication_id) : null;
+        if ($entry !== null) {
+            // Published once, undone, and published again: the same entry comes back with the same address.
+            $entry->fill($data);
+            $entry->forceFill(['status' => Publication::PUBLISHED, 'checked_at' => now()])->save();
+        } else {
+            $entry = Publication::createWithUniqueSlug($data + [
+                'source' => $candidate->source, 'source_id' => $candidate->source_id,
+                'added_at' => now(), 'checked_at' => now(),
+            ]);
+        }
+
+        $candidate->forceFill(['status' => PublicationCandidate::PUBLISHED, 'publication_id' => $entry->id, 'decided_by' => $user->id, 'decided_at' => now()])->save();
+        DatabaseLog::write(DatabaseLog::PUBLISHED, $user->id, $entry->id, $candidate->id);
+
+        return new QueueOutcome('Published in the database.');
+    }
+
+    public function reject(PublicationCandidate $candidate, User $user): QueueOutcome
+    {
+        return DB::transaction(function () use ($candidate, $user) {
+            $locked = PublicationCandidate::whereKey($candidate->getKey())->lockForUpdate()->first();
+            if ($locked === null || $locked->status !== PublicationCandidate::NEW) {
+                return new QueueOutcome(self::ALREADY_DECIDED);
+            }
+            $locked->forceFill(['status' => PublicationCandidate::REJECTED, 'decided_by' => $user->id, 'decided_at' => now()])->save();
+            DatabaseLog::write(DatabaseLog::REJECTED, $user->id, null, $locked->id);
+
+            return new QueueOutcome('Discarded.');
+        });
+    }
+
+    /** Back to "waits for a check". A published entry is hidden, never deleted. The link to it stays, so publishing again shows the same entry. */
+    public function undo(PublicationCandidate $candidate, User $user): QueueOutcome
+    {
+        return DB::transaction(function () use ($candidate, $user) {
+            $locked = PublicationCandidate::whereKey($candidate->getKey())->lockForUpdate()->first();
+            if ($locked === null || $locked->status === PublicationCandidate::NEW) {
+                return new QueueOutcome('Nothing changed: this article waits for a check.');
+            }
+            if ($locked->decided_at !== null && $locked->decided_at->lt(now()->subDays(self::UNDO_DAYS))) {
+                return new QueueOutcome('Not undone: a decision can be undone for '.self::UNDO_DAYS.' days. Use Entries to hide or show the entry.');
+            }
+
+            $was = $locked->status;
+            $entry = $locked->publication_id ? Publication::find($locked->publication_id) : null;
+            $hid = false;
+            if ($was === PublicationCandidate::PUBLISHED && $entry !== null) {
+                if ($entry->status === Publication::MERGED) {
+                    return new QueueOutcome('Not undone: the entry was merged into another. Open it under Entries.');
+                }
+                if ($entry->status === Publication::PUBLISHED) {
+                    $entry->forceFill(['status' => Publication::HIDDEN, 'checked_at' => now()])->save();
+                    $hid = true;
+                }
+            }
+
+            // The entry of a duplicate belongs to someone else's decision: the link is dropped, so a new press cannot rewrite it.
+            $locked->forceFill([
+                'status' => PublicationCandidate::NEW, 'decided_by' => null, 'decided_at' => null,
+                'publication_id' => $was === PublicationCandidate::DUPLICATE ? null : $locked->publication_id,
+            ])->save();
+            DatabaseLog::write(DatabaseLog::UNDONE, $user->id, $entry?->id, $locked->id, $was);
+
+            return new QueueOutcome($hid
+                ? 'Undone. The entry is hidden and the article waits for a check again.'
+                : 'Undone. The article waits for a check again.');
+        });
+    }
+
+    /** An entry that is the same article: the DOI or the id at the source is taken, or the linked entry was merged. */
+    private function existingEntry(PublicationCandidate $candidate): ?Publication
+    {
+        $linked = $candidate->publication_id ? Publication::find($candidate->publication_id) : null;
+        if ($linked !== null && $linked->status === Publication::MERGED) {
+            return $linked;
+        }
+
+        return Publication::query()
+            ->when($candidate->publication_id, fn ($q) => $q->where('id', '!=', $candidate->publication_id))
+            ->where(function ($q) use ($candidate) {
+                $q->where(fn ($w) => $w->where('source', $candidate->source)->where('source_id', $candidate->source_id));
+                if ($candidate->doi !== null) {
+                    $q->orWhere('doi', $candidate->doi);
+                }
+            })
+            ->orderBy('id')->first();
+    }
+
+    /**
+     * The candidate's own values, replaced by what the form sent.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private function fields(PublicationCandidate $candidate, array $input): array
+    {
+        $url = (string) $candidate->url;
+        $fields = [
+            'type' => $candidate->type, 'title' => $candidate->title, 'authors' => $candidate->authors, 'year' => $candidate->year,
+            'venue' => $candidate->venue, 'doi' => Publication::normalizeDoi($candidate->doi),
+            // A found address that is not https is dropped, as the entry model does.
+            'url' => preg_match('#^https://[^\s<>"]+$#i', $url) ? $url : null,
+            'language' => $candidate->language, 'open_access' => (bool) $candidate->open_access,
+            'topic' => null,
+        ];
+        foreach ([...self::TEXT_FIELDS, 'topic'] as $key) {
+            if (array_key_exists($key, $input)) {
+                $value = is_scalar($input[$key]) ? trim((string) $input[$key]) : null;
+                $fields[$key] = $value === '' ? null : $value;
+            }
+        }
+        if (array_key_exists('open_access', $input)) {
+            $fields['open_access'] = filter_var($input['open_access'], FILTER_VALIDATE_BOOLEAN);
+        }
+        $fields['doi'] = Publication::normalizeDoi($fields['doi']);
+
+        return $fields;
+    }
+}

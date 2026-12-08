@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Database\SearchStatus;
 use App\Database\Sources\Crossref;
 use App\Database\Sources\SourceError;
 use App\Http\Controllers\Controller;
@@ -43,7 +42,7 @@ class DatabaseAdminController extends Controller
             ->orderByDesc('updated_at')->orderByDesc('id')
             ->paginate(30)->withQueryString();
 
-        return view('admin.database.entries', ['entries' => $entries, 'q' => $q, 'status' => $status, 'search' => SearchStatus::all()]);
+        return view('admin.database.entries', ['entries' => $entries, 'q' => $q, 'status' => $status]);
     }
 
     /** "Add a publication" (R2-19): a DOI field above the empty, or filled-in, entry form. */

@@ -95,8 +95,8 @@ class DatabaseEntriesTest extends TestCase
         $this->entry->forceFill(['status' => Publication::HIDDEN])->save();
         $lead = $this->lead();
 
-        $this->actingAs($lead)->get('/admin')->assertSee('href="'.route('admin.database.entries').'"', false);
-        $this->actingAs($lead)->get('/admin/database')->assertRedirect('/admin/database/entries');
+        $this->actingAs($lead)->get('/admin')->assertSee('href="'.route('admin.database.queue').'"', false);
+        $this->actingAs($lead)->get('/admin/database')->assertRedirect('/admin/database/queue');
         $this->actingAs($lead)->get('/admin/database/entries')->assertOk()
             ->assertSee('Entries')->assertSee('Esports psychology and stress')->assertSee('Hidden');
         $this->actingAs($lead)->get('/admin/database/entries?q=stress&status=hidden')->assertSee('1 entry');

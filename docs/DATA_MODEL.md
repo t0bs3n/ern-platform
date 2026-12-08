@@ -242,7 +242,7 @@ Who did what in the Database tab. Ids and an action word only, like `member_admi
 |---|---|---|
 | id | bigint | |
 | actor_id | foreignId → users, nullable, nullOnDelete | Null for the scheduler. |
-| action | string(24) | `published`, `rejected`, `undone`, `edited`, `hidden`, `shown`, `added`, `merged`, `imported`, `report_closed`, `list_changed` |
+| action | string(24) | `published`, `rejected`, `undone`, `edited`, `hidden`, `shown`, `added`, `merged`, `imported`, `report_closed`, `list_changed`, `duplicate` (a found article that the database had already, R2-17) |
 | publication_id | foreignId, nullable, nullOnDelete | |
 | candidate_id | unsigned bigint, nullable | No foreign key, the candidate may be pruned. |
 | detail | string(60), nullable | For example the kept id of a merge, or a count. Never free text from a person. |
