@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Members\ActivationLink;
 use App\Models\Conference;
 use App\Models\News;
+use App\Models\TeachingUnit;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
 use Database\Seeders\EventSeeder;
@@ -34,6 +35,7 @@ class PublicPagesTest extends TestCase
         foreach (News::published()->pluck('slug') as $slug) {
             $addresses[] = '/news/'.$slug;
         }
+        $addresses[] = '/teaching/'.TeachingUnit::factory()->ready()->create(['title' => 'An invented unit for the address list'])->slug;
         foreach (Conference::all() as $conference) {
             $addresses[] = '/conferences/'.$conference->slug;
             $addresses[] = '/conferences/'.$conference->slug.'/'.($conference->status === Conference::UPCOMING ? 'call' : 'summary');

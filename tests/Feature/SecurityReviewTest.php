@@ -180,7 +180,7 @@ class SecurityReviewTest extends TestCase
 
         $this->assertSame(SecurityHeaders::CSP, $policy);
         $this->assertStringContainsString("script-src 'self';", $policy);
-        $this->assertStringContainsString('frame-src https://player.twitch.tv;', $policy);
+        $this->assertStringContainsString('frame-src https://player.twitch.tv https://www.youtube-nocookie.com;', $policy);
         $this->assertStringContainsString("frame-ancestors 'none'", $policy);
     }
 }

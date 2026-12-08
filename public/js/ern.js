@@ -90,6 +90,105 @@
             );
         });
     });
+    // Teaching unit page (R3-07): the recording loads only after "Play here". The frame is built with the
+    // DOM, only for the two player addresses. A chapter or passage link jumps inside a running frame and
+    // otherwise opens the video on YouTube or Twitch in a new tab.
+    (function () {
+        var box = document.getElementById('unit-player');
+        var embed = box && box.getAttribute('data-embed');
+        var YT = 'https://www.youtube-nocookie.com/embed/';
+        var TW = 'https://player.twitch.tv/?';
+        var allowed = function (address) {
+            return typeof address === 'string' && (address.indexOf(YT) === 0 || address.indexOf(TW) === 0);
+        };
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        var clock = function (t) {
+            var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+            return h > 0 ? h + ':' + pad(m) + ':' + pad(s) : Math.floor(t / 60) + ':' + pad(s);
+        };
+        var twitchTime = function (t) {
+            var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+            return h > 0 ? h + 'h' + m + 'm' + s + 's' : (m > 0 ? m + 'm' + s + 's' : s + 's');
+        };
+        var addressAt = function (address, t) {
+            if (address.indexOf(YT) === 0) { return address.replace(/start=\d+/, 'start=' + t); }
+            return address.replace(/time=[^&]*/, 'time=' + twitchTime(t));
+        };
+        var frame = null;
+        var play = box && box.querySelector('[data-unit-play]');
+        if (box && play && allowed(embed)) {
+            play.hidden = false;
+            play.addEventListener('click', function () {
+                frame = document.createElement('iframe');
+                frame.src = embed;
+                frame.title = box.getAttribute('data-title') || 'Recording';
+                frame.allowFullscreen = true;
+                frame.setAttribute('allow', 'fullscreen; picture-in-picture; encrypted-media');
+                frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+                while (box.firstChild) { box.removeChild(box.firstChild); }
+                box.appendChild(frame);
+                frame.focus();
+            });
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('a[data-t]'), function (link) {
+            link.addEventListener('click', function (event) {
+                if (!frame || !frame.parentNode) { return; }
+                var t = parseInt(link.getAttribute('data-t'), 10);
+                var address = addressAt(embed, t);
+                if (isNaN(t) || !allowed(address)) { return; }
+                event.preventDefault();
+                frame.src = address;
+                box.scrollIntoView({ block: 'center' });
+                say('The recording jumps to ' + clock(t) + '.');
+            });
+        });
+
+        // Transcript: the list narrows as you type, with the same rules as the server (folded words, all must match).
+        var input = document.getElementById('tr-q');
+        var list = document.getElementById('tr-list');
+        var count = document.getElementById('tr-count');
+        var none = document.getElementById('tr-empty');
+        var form = document.getElementById('tr-form');
+        if (input && list && count && none) {
+            var fold = function (text) { return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+            var items = Array.prototype.map.call(list.children, function (li) {
+                var span = li.querySelector('span');
+                return { li: li, span: span, text: span.textContent, folded: fold(span.textContent) };
+            });
+            var words = function () {
+                return fold(input.value.trim().slice(0, 100)).split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w.length > 1; }).slice(0, 10);
+            };
+            var show = function (item, found, long) {
+                while (item.span.firstChild) { item.span.removeChild(item.span.firstChild); }
+                if (long.length === 0) { item.span.appendChild(document.createTextNode(item.text)); return; }
+                var pattern = new RegExp('(' + long.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'i');
+                item.text.split(pattern).forEach(function (part, i) {
+                    if (i % 2 === 1) {
+                        var mark = document.createElement('mark');
+                        mark.appendChild(document.createTextNode(part));
+                        item.span.appendChild(mark);
+                    } else if (part !== '') {
+                        item.span.appendChild(document.createTextNode(part));
+                    }
+                });
+            };
+            var filter = function () {
+                var found = words();
+                var long = found.filter(function (w) { return w.length >= 3; });
+                var shown = 0;
+                items.forEach(function (item) {
+                    var ok = found.every(function (w) { return item.folded.indexOf(w) >= 0; });
+                    item.li.hidden = !ok;
+                    if (ok) { shown++; }
+                    show(item, ok, ok ? long : []);
+                });
+                count.firstChild.textContent = found.length ? shown + ' of ' + items.length + ' passages' : count.getAttribute('data-all');
+                none.hidden = shown > 0;
+            };
+            input.addEventListener('input', filter);
+            if (form) { form.addEventListener('submit', function (event) { event.preventDefault(); filter(); }); }
+        }
+    })();
     // Browser list (R2-11): visitors without an account keep saved publications in this browser.
     // Only public citation data, only after "Save" is pressed. Nothing is sent anywhere. A member
     // with items here may move them into the account with a button; this script never submits it.

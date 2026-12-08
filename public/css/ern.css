@@ -2605,3 +2605,9 @@ a.x-chip[aria-current="page"] { background: hsl(var(--primary)); border-color: h
 label.x-chip input[type=checkbox] { width: 1rem; height: 1rem; margin: 0; accent-color: hsl(var(--primary)); }
 label.x-chip:has(input:checked) { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 label.x-chip:has(input:focus-visible) { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+
+/* Unit page (R3-07): passages and chapters are links; without a recording they are plain text. */
+a.x-tr-seg { text-decoration: none; }
+.x-tr-plain { cursor: default; }
+.x-tr-plain:hover { background: none; }
+#tr-list li[hidden], #tr-empty[hidden] { display: none; }

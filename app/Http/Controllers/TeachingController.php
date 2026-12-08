@@ -3,6 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\TeachingUnit;
+use App\Support\Input;
+use App\Teaching\Chapters;
+use App\Teaching\Recording;
+use App\Teaching\Transcript;
+use App\Teaching\TranscriptSearch;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -55,5 +60,47 @@ class TeachingController extends Controller
             ->first(['id', 'slug', 'title']);
 
         return view('teaching.guide', ['example' => $example]);
+    }
+
+    /** The columns the unit page may read. Never the draft, the slides path, the permission source or the dates of the permissions. */
+    private const UNIT_COLUMNS = [
+        'id', 'slug', 'title', 'speaker_line', 'topic', 'level', 'prerequisites', 'brief_start', 'brief_purpose',
+        'brief_conclusion', 'outcomes', 'questions_before', 'questions_seminar', 'recording_provider', 'recording_id',
+        'recording_minutes', 'chapters', 'recorded_on', 'recorded_where', 'transcript', 'transcript_checked', 'status',
+        'version_minor', 'published_at', 'permission_recording',
+    ];
+
+    /**
+     * The unit page for students (R3-07). Only public units: everything else answers 404, so nobody learns that a
+     * withheld, withdrawn or draft unit exists. Nothing is cached. The search words come from `?q=`.
+     */
+    public function show(Request $request, string $slug): View
+    {
+        $unit = TeachingUnit::public()->where('slug', $slug)->firstOrFail(self::UNIT_COLUMNS);
+        abort_unless($unit->isPublic(), 404);
+
+        $recording = Recording::fromStored($unit->recording_provider, $unit->recording_id);
+        $minutes = $unit->recording_minutes === null ? null : (int) $unit->recording_minutes;
+        $chapters = Chapters::isValidStored($unit->chapters, $minutes) && is_array($unit->chapters) ? $unit->chapters : [];
+
+        $query = mb_substr(trim(Input::text($request->query('q'))), 0, TranscriptSearch::QUERY_MAX);
+        $words = TranscriptSearch::words($query);
+        $passages = Transcript::passages($unit->transcript);
+        $matches = TranscriptSearch::filter($passages, $words);
+
+        $readings = $unit->publications()->published()
+            ->get(['publications.id', 'publications.slug', 'publications.title', 'publications.authors', 'publications.year', 'publications.open_access']);
+
+        return view('teaching.unit', [
+            'unit' => $unit,
+            'recording' => $recording,
+            'chapters' => $chapters,
+            'passages' => $passages,
+            'matches' => $matches,
+            'matchCount' => count(array_filter($matches)),
+            'words' => $words,
+            'query' => $query,
+            'readings' => $readings,
+        ]);
     }
 }

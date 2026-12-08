@@ -1086,6 +1086,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/27-talk.js` (`materials`, `FILES`, `pkgFiles`, `pkgName`, `qText`), `js/28-zip.js`, `js/90-router.js` (`pkglook`, `pkgsave`, `pkgzip`, `copyq`, `copylec`)
 - Do:
   - Section "Teaching materials" (`id="materials"`) on the unit page, always open.
+  - Add the button "Get teaching materials" (to `#materials`) in the unit header of `resources/views/teaching/unit.blade.php`. R3-07 left it out, because a button that jumps nowhere is an empty shell.
   - `App\Teaching\Package::files(TeachingUnit): array` gives the files with the texts of `pkgFiles`, without the mockup's "sample" sentences:
     - `README.md`, `teacher-guide.md`, `student-handout.md`, `worksheet.md`;
     - `transcript.txt` when there is a transcript;
