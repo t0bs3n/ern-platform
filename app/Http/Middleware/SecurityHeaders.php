@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Teaching\UnitSlides;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,9 +29,9 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         // Only the site's own scripts, styles and images; the Twitch player is the one outside frame.
         // Inline style attributes are allowed (the templates use them); inline scripts are not.
-        // A file download may carry its own, stricter policy that starts with `sandbox` (the speaker's slides, R3-05):
-        // the site's policy never replaces it.
-        if (! str_starts_with(ltrim((string) $response->headers->get('Content-Security-Policy')), 'sandbox')) {
+        // The slides download (R3-05) keeps its own, stricter policy. Only that one fixed value is kept;
+        // any other policy a response carries is replaced by the site's.
+        if ($response->headers->get('Content-Security-Policy') !== UnitSlides::DOWNLOAD_CSP) {
             $response->headers->set('Content-Security-Policy', self::CSP);
         }
 

@@ -37,8 +37,10 @@ check_php() {
     "$PHP_BIN" -r 'exit(extension_loaded("intl") ? (extension_loaded("fileinfo") ? 0 : 3) : 1);' || extensions=$?
     [ "$extensions" -ne 1 ] \
         || stop "PHP_BIN ($PHP_BIN) has no intl extension. Switch it on in the customer area (PHP settings) and upload again."
-    [ "$extensions" -eq 0 ] \
+    [ "$extensions" -ne 3 ] \
         || stop "PHP_BIN ($PHP_BIN) has no fileinfo extension. Switch it on in the customer area (PHP settings) and upload again."
+    [ "$extensions" -eq 0 ] \
+        || stop "PHP_BIN ($PHP_BIN) could not check its extensions (exit code $extensions)."
 }
 
 prepare_shared() {

@@ -72,6 +72,9 @@ final class UnitSlides
     }
 
     /** True for a path this class made: only these are ever read or deleted. */
+    /** The only policy a response may carry instead of the site's own (see SecurityHeaders). */
+    public const DOWNLOAD_CSP = "sandbox; default-src 'none'";
+
     public static function isStoredPath(mixed $path): bool
     {
         return is_string($path) && preg_match('#\Ateaching/units/\d+/slides-[A-Za-z0-9]{40}\.(?:pdf|pptx|odp)\z#', $path) === 1;

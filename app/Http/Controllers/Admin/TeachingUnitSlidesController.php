@@ -121,7 +121,7 @@ class TeachingUnitSlidesController extends Controller
             'Content-Type' => UnitSlides::contentType($found['ext']),
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'no-store, private',
-            'Content-Security-Policy' => "sandbox; default-src 'none'",
+            'Content-Security-Policy' => UnitSlides::DOWNLOAD_CSP,
         ]);
     }
 

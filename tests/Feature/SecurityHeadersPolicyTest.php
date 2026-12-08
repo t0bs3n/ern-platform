@@ -34,8 +34,10 @@ class SecurityHeadersPolicyTest extends TestCase
     {
         Route::middleware('web')->get('/test-loose-policy', fn () => response('x', 200, ['Content-Security-Policy' => 'default-src *; script-src *']));
         Route::middleware('web')->get('/test-hidden-sandbox', fn () => response('x', 200, ['Content-Security-Policy' => 'default-src *; sandbox']));
+        Route::middleware('web')->get('/test-loose-sandbox', fn () => response('x', 200, ['Content-Security-Policy' => 'sandbox allow-scripts allow-same-origin']));
 
         $this->assertSame(SecurityHeaders::CSP, $this->get('/test-loose-policy')->headers->get('Content-Security-Policy'));
         $this->assertSame(SecurityHeaders::CSP, $this->get('/test-hidden-sandbox')->headers->get('Content-Security-Policy'));
+        $this->assertSame(SecurityHeaders::CSP, $this->get('/test-loose-sandbox')->headers->get('Content-Security-Policy'));
     }
 }

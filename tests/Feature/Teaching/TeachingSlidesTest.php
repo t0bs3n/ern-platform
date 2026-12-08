@@ -166,10 +166,15 @@ class TeachingSlidesTest extends TestCase
     public function test_the_413_page_says_the_file_is_too_large(): void
     {
         // The framework answers before the session starts when the whole request is over post_max_size.
-        $limit = (int) ini_get('post_max_size');
-        $this->assertGreaterThan(0, $limit);
+        $raw = trim((string) ini_get('post_max_size'));
+        $bytes = (int) $raw * match (strtoupper(substr($raw, -1))) {
+            'G' => 1024 ** 3, 'M' => 1024 ** 2, 'K' => 1024, default => 1
+        };
+        if ($bytes <= 0) {
+            $this->markTestSkipped('post_max_size has no limit on this machine.');
+        }
 
-        $this->actingAs($this->team)->call('POST', $this->url(), [], [], [], ['CONTENT_LENGTH' => ($limit + 1) * 1024 * 1024])
+        $this->actingAs($this->team)->call('POST', $this->url(), [], [], [], ['CONTENT_LENGTH' => $bytes + 1])
             ->assertStatus(413)
             ->assertSee('The file is too large. At most 25 MB.')
             ->assertSee('Back to the teaching library');
@@ -186,6 +191,34 @@ class TeachingSlidesTest extends TestCase
         $this->actingAs($this->team)->get('/admin/teaching/units/'.$this->unit->id)
             ->assertSee('The speaker has not allowed the slides to be shared. Record the permission first.')
             ->assertDontSee('Add the slides');
+    }
+
+    public function test_the_share_permission_is_checked_again_on_the_locked_row(): void
+    {
+        // The permission is taken away after the first check, as by a second person at the same moment.
+        $loads = 0;
+        TeachingUnit::retrieved(function (TeachingUnit $unit) use (&$loads): void {
+            if (++$loads > 1) {
+                DB::table('teaching_units')->where('id', $unit->id)->update(['permission_slides_share' => false]);
+                $unit->setRawAttributes(array_merge($unit->getAttributes(), ['permission_slides_share' => false]), true);
+            }
+        });
+
+        $this->add($this->pdfFile())->assertSessionHasErrors(['slides' => 'The speaker has not allowed the slides to be shared. Record the permission first.']);
+
+        $this->assertGreaterThan(1, $loads);
+        $this->assertSame([], $this->files());
+        $this->assertNull($this->unit->fresh()->draft);
+    }
+
+    public function test_the_413_page_elsewhere_is_general(): void
+    {
+        $editor = User::factory()->withRoles(Role::Editor)->create();
+        $this->actingAs($editor)->call('POST', '/admin/news', [], [], [], ['CONTENT_LENGTH' => 4 * 1024 ** 3])
+            ->assertStatus(413)
+            ->assertSee('The file is too large. Go back and choose a smaller file.')
+            ->assertDontSee('25 MB')
+            ->assertDontSee('teaching library');
     }
 
     public function test_the_file_is_in_private_storage_with_the_detected_extension_and_a_random_name(): void
