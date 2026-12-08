@@ -862,7 +862,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 5. **The call for autumn 2027 ends before the platform is live.** The mockup's example call closes on 28 February 2027, and release 1 goes live in May 2027. Recommended: the 2027 call runs as it does now. Afterwards the lecture team enters the selected 2027 speakers by hand in the Teaching tab, and each speaker gets the private link for permissions and materials. The proposal form is first used for the autumn 2028 call. (Needed by R3-20.)
    Answered 2026-12-07: yes, as recommended.
 
-### [ ] R3-01 Teaching units: data and the two withheld talks
+### [x] R3-01 Teaching units: data and the two withheld talks (2026-12-08)
 - Model: opus
 - Needs: R1-20, R2-04, question 2
 - Can: The platform stores teaching units with recording, chapters, transcript, materials and the speaker's permissions, and refuses any unit for the two ERNC26 talks whose presenters asked not to be uploaded.
