@@ -50,7 +50,8 @@ class TeachingLibraryPageTest extends TestCase
     /** @return list<string> */
     private function cardTitles(string $html): array
     {
-        preg_match_all('#<a href="[^"]*/teaching/[^"]*" class="action-card focus-ring">.*?<h3>(.*?)</h3>#s', $html, $m);
+        // The unit cards only: the "Propose a lecture" card (R3-14) is not a unit.
+        preg_match_all('#<a href="(?![^"]*/teaching/propose")[^"]*/teaching/[^"]*" class="action-card focus-ring">.*?<h3>(.*?)</h3>#s', $html, $m);
 
         return array_map(fn ($t) => html_entity_decode($t), $m[1]);
     }

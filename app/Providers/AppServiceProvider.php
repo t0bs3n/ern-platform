@@ -80,6 +80,14 @@ class AppServiceProvider extends ServiceProvider
             Limit::perDay(3)->by(LimitKey::for('join-mail', LimitKey::email($request->input('email')))),
         ]);
 
+        // The proposal form (R3-14): a flood guard of 20 posts an hour per network, counting every post. The real limits
+        // (3 an hour per network, 3 a day per address and member, 30 a day on the site) are counted by the controller
+        // after validation, so that typing mistakes do not use them up. A refusal keeps what was typed.
+        RateLimiter::for('lecture-proposal', fn (Request $request) => Limit::perHour(20)
+            ->by(LimitKey::for('proposal-flood', LimitKey::network($request)))
+            ->response(fn (Request $request, array $headers) => redirect()->route('teaching.propose')
+                ->withInput()->withErrors(['limit' => self::tooMany($headers)])));
+
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [
             Limit::perHour(5)->by('contact-hour|'.$request->user()?->id),

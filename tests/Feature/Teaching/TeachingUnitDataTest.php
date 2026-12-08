@@ -48,7 +48,7 @@ class TeachingUnitDataTest extends TestCase
             'transcript_checked', 'slides_path', 'slides_ext', 'permission_recording', 'permission_slides_share',
             'permission_slides_adapt', 'permissions_at', 'permissions_text_version', 'permission_withdrawn_at',
             'permissions_source', 'status', 'version_minor', 'published_at', 'draft', 'draft_saved_at',
-            'draft_saved_by', 'created_at', 'updated_at',
+            'draft_saved_by', 'created_at', 'updated_at', 'lecture_proposal_id',
         ], Schema::getColumnListing('teaching_units'));
         $this->assertEqualsCanonicalizing(['teaching_unit_id', 'publication_id', 'position'], Schema::getColumnListing('teaching_unit_publication'));
         $this->assertEqualsCanonicalizing(
@@ -57,9 +57,15 @@ class TeachingUnitDataTest extends TestCase
         );
     }
 
-    public function test_lecture_proposal_id_is_not_there_yet(): void
+    public function test_lecture_proposal_id_is_there_nullable_with_its_foreign_key(): void
     {
-        $this->assertFalse(Schema::hasColumn('teaching_units', 'lecture_proposal_id'));
+        // R3-14 added the column with its foreign key, once lecture_proposals existed.
+        $this->assertTrue(Schema::hasColumn('teaching_units', 'lecture_proposal_id'));
+        $column = collect(Schema::getColumns('teaching_units'))->firstWhere('name', 'lecture_proposal_id');
+        $this->assertTrue($column['nullable']);
+        $foreign = collect(Schema::getForeignKeys('teaching_units'))->first(fn ($key) => $key['columns'] === ['lecture_proposal_id']);
+        $this->assertNotNull($foreign);
+        $this->assertSame('lecture_proposals', $foreign['foreign_table']);
     }
 
     public function test_the_constants_are_the_decided_ones(): void

@@ -84,7 +84,7 @@ The mockup uses `#` addresses. The platform uses these:
 | `#live` | `/live` |
 | `#lectures` | `/teaching`; unit `/teaching/{slug}` with its teacher guide `/teaching/{slug}/teacher-guide`, the package `/teaching/{slug}/package.zip` and one file `/teaching/{slug}/files/{file}`; lecture of the autumn series `/teaching/series/{year}/{n}` with its calendar file `/teaching/series/{year}/{n}.ics`. Unit slugs never take the words guide, propose, my-lectures or series. The old address `/lectures` redirects to `/teaching`. |
 | `#course` | `/teaching/guide` |
-| `#propose`, `#mylectures` | `/teaching/propose`; `/teaching/my-lectures` (a member's own proposals, with their actions under `/teaching/my-lectures/proposals/{id}/...`); the speaker's private link `/teaching/my-lectures/{token}`; "Send me my link again" `/teaching/my-lectures/link` |
+| `#propose`, `#mylectures` | `/teaching/propose` (the form as GET and the send as POST, added by R3-14 on 8 December 2026); `/teaching/my-lectures` (a member's own proposals, with their actions under `/teaching/my-lectures/proposals/{id}/...`); the speaker's private link `/teaching/my-lectures/{token}`; "Send me my link again" `/teaching/my-lectures/link` |
 | `#podcast` | `/podcast` |
 | `#events` | `/events`, feed `/events.ics` |
 | `#about`, `#involved`, `#join` | `/about`, `/get-involved`, `/join` |

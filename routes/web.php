@@ -29,6 +29,7 @@ use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\JoinController;
+use App\Http\Controllers\LectureProposalController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MemberAreaController;
@@ -82,6 +83,9 @@ Route::get('live', [MediaController::class, 'live'])->name('live');
 // Teaching library (R3-06). Fixed addresses under teaching/ must stay above teaching/{slug} (R3-07).
 Route::get('teaching', [TeachingController::class, 'index'])->name('teaching.index');
 Route::get('teaching/guide', [TeachingController::class, 'guide'])->name('teaching.guide');
+// Propose a lecture (R3-14): anyone, with or without an account. The limits are counted in the controller after validation.
+Route::get('teaching/propose', [LectureProposalController::class, 'show'])->name('teaching.propose');
+Route::post('teaching/propose', [LectureProposalController::class, 'store'])->middleware('throttle:lecture-proposal')->name('teaching.propose.store');
 // The permanent page of one lecture of the autumn series (R3-12). No leading zero, so there is one address per lecture.
 Route::get('teaching/series/{year}/{n}', [TeachingSeriesController::class, 'lecture'])
     ->where(['year' => '20[0-9]{2}', 'n' => '[1-9][0-9]?'])->name('teaching.series.lecture');

@@ -109,6 +109,9 @@ return [
     'erasure_key' => env('ERN_ERASURE_KEY', ''),
     'erasure_list' => storage_path('app/erasures/ended-memberships.txt'),
 
+    // The lecture team's address (R3-14): named in the confirmation e-mail of a proposal and in the form's messages.
+    'lecture_team_email' => env('ERN_LECTURE_TEAM_EMAIL', 'board@esportsresearch.net'),
+
     // Password of the invented test users (database/seeders). Local only: empty on the server.
     'seed_password' => env('SEED_PASSWORD'),
 

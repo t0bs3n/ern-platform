@@ -155,6 +155,16 @@
                 @endif
             </section>
         @endif
-        {{-- Give a lecture: R3-14 --}}
+        <section id="sec-give">
+            <h2 class="x-h2">Give a lecture</h2>
+            <div class="x-two" style="gap:1.5rem;align-items:stretch">
+                <a href="{{ route('teaching.propose') }}" class="action-card focus-ring">
+                    <span class="action-icon"><x-icon name="mic" /></span>
+                    <h3>Propose a lecture</h3>
+                    <p>You have a topic for the next autumn series. Tell us about it. The lecture team reviews every proposal, and ERN helps you build the teaching package.</p>
+                    <span class="action-link">To the proposal form <x-icon name="arrow" class="x-ic-sm" /></span>
+                </a>
+            </div>
+        </section>
     </div>
 @endsection

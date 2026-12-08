@@ -143,6 +143,22 @@ class NoAddressesStoredTest extends TestCase
     }
 
     #[DataProvider('addresses')]
+    public function test_the_proposal_form_leaves_no_plain_address_in_the_cache(string $ip): void
+    {
+        $this->fromAddress($ip)->post('/teaching/propose', [
+            'title' => 'An invented lecture', 'description' => 'An invented description.', 'level' => 'Master', 'format' => 'Other',
+            'name' => 'Nora Test', 'email' => self::EMAIL,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertNoReadableKeys($ip, [
+            md5('lecture-proposal'.LimitKey::for('proposal-flood', $this->network($ip))),
+            LimitKey::for('proposal-net', $this->network($ip)),
+            LimitKey::for('proposal-mail', strtolower(self::EMAIL)),
+            'proposal-site',
+        ]);
+    }
+
+    #[DataProvider('addresses')]
     public function test_nothing_readable_in_the_cache_after_forgot_password(string $ip): void
     {
         User::factory()->create(['email' => self::EMAIL]);

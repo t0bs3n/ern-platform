@@ -16,11 +16,17 @@ class LectureSeriesDataTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_migrations_have_no_proposal_columns(): void
+    public function test_the_proposal_columns_are_there_nullable_with_their_foreign_keys(): void
     {
-        // R3-14 adds them with their foreign keys, once lecture_proposals exists.
+        // R3-14 added them with their foreign keys, once lecture_proposals existed.
+        $columns = collect(Schema::getColumns('series_lectures'))->keyBy('name');
+        $keys = collect(Schema::getForeignKeys('series_lectures'));
         foreach (['proposal_id', 'public_proposal_id'] as $column) {
-            $this->assertFalse(Schema::hasColumn('series_lectures', $column));
+            $this->assertTrue(Schema::hasColumn('series_lectures', $column), $column);
+            $this->assertTrue($columns[$column]['nullable'], $column);
+            $foreign = $keys->first(fn ($key) => $key['columns'] === [$column]);
+            $this->assertNotNull($foreign, $column);
+            $this->assertSame('lecture_proposals', $foreign['foreign_table'], $column);
         }
         foreach (['lecture_series_id', 'number', 'starts_at', 'minutes', 'topic', 'topic_description', 'questions', 'public_title', 'public_speaker', 'public_description', 'public_level', 'teaching_unit_id'] as $column) {
             $this->assertTrue(Schema::hasColumn('series_lectures', $column), $column);

@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\LectureProposalFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+/**
+ * A lecture proposal (R3-14, docs/DATA_MODEL.md). Personal data. Nothing is fillable: the controller sets every
+ * field with forceFill(). The token_hash and the internal notes never leave the model through toArray() or JSON.
+ */
+class LectureProposal extends Model
+{
+    /** @use HasFactory<LectureProposalFactory> */
+    use HasFactory;
+
+    public const SOURCE_FORM = 'form';
+
+    public const SOURCE_MANUAL = 'manual';
+
+    public const LEVELS = TeachingUnit::LEVELS;
+
+    public const FORMATS = ['Lecture, 45 minutes', 'Lecture, 30 minutes plus discussion', 'Conversation or panel', 'Other'];
+
+    public const STEPS = [
+        'Proposed', 'Under review', 'Selected', 'Scheduled', 'Materials in preparation',
+        'Ready for live delivery', 'Recording ready', 'Teaching unit published',
+    ];
+
+    public const OUTCOMES = ['needs_changes', 'declined', 'deferred', 'withdrawn', 'canceled'];
+
+    protected $table = 'lecture_proposals';
+
+    protected $guarded = ['*'];
+
+    protected $hidden = ['token_hash', 'internal_notes'];
+
+    protected function casts(): array
+    {
+        return [
+            'step' => 'integer',
+            'perm_recording' => 'boolean',
+            'perm_slides_share' => 'boolean',
+            'perm_slides_adapt' => 'boolean',
+            'outcome_at' => 'immutable_datetime',
+            'permissions_at' => 'immutable_datetime',
+            'permission_withdrawn_at' => 'immutable_datetime',
+            'slides_uploaded_at' => 'immutable_datetime',
+            'materials_changed_at' => 'immutable_datetime',
+            'materials_sent_at' => 'immutable_datetime',
+            'materials_accepted_at' => 'immutable_datetime',
+        ];
+    }
+
+    /** @return BelongsTo<LectureSeries, $this> */
+    public function series(): BelongsTo
+    {
+        return $this->belongsTo(LectureSeries::class, 'lecture_series_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /** @return HasMany<ProposalFeedback, $this> */
+    public function feedback(): HasMany
+    {
+        return $this->hasMany(ProposalFeedback::class, 'lecture_proposal_id')->orderBy('created_at')->orderBy('id');
+    }
+
+    /** @return HasOne<TeachingUnit, $this> */
+    public function teachingUnit(): HasOne
+    {
+        return $this->hasOne(TeachingUnit::class, 'lecture_proposal_id');
+    }
+}
