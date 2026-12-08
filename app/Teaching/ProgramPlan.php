@@ -92,8 +92,9 @@ final class ProgramPlan
     }
 
     /**
-     * Publishes the draft of the lectures ahead. The series is locked first, then its lectures (by id); proposals are
-     * read without a lock. `$seenPlan` is the fingerprint the page showed.
+     * Publishes the draft of the lectures ahead. Lock order: the series, the listed proposals (by id), then the
+     * lectures (by id), the same proposal-before-lectures order as every proposal change. A deadlock that still
+     * happens (InnoDB picks a victim) is retried: three attempts. `$seenPlan` is the fingerprint the page showed.
      *
      * @return array{changed: int, listed: list<int>} The lectures written and the ids of the proposals that are newly listed. 0 changed: nothing was written.
      *
@@ -106,8 +107,21 @@ final class ProgramPlan
             if (! $series->isPublished()) {
                 throw new SeriesRefused('series', self::NOT_PUBLISHED);
             }
-            $series->setRelation('lectures', SeriesLecture::query()->where('lecture_series_id', $series->id)
-                ->orderBy('id')->lockForUpdate()->get()->sortBy('number')->values());
+            // Lock order: series, the proposals the lectures list (by id), then the lectures (by id). The foreign key
+            // `public_proposal_id` takes a shared lock on the proposal when a lecture is written, and a proposal change
+            // locks the proposal first, so the proposals must come before the lectures here.
+            $proposalIds = SeriesLecture::query()->where('lecture_series_id', $series->id)
+                ->get(['proposal_id', 'public_proposal_id'])
+                ->flatMap(fn (SeriesLecture $l) => [$l->proposal_id, $l->public_proposal_id])
+                ->filter()->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+            $proposals = $proposalIds === [] ? collect() : LectureProposal::query()->whereIn('id', $proposalIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $lectures = SeriesLecture::query()->where('lecture_series_id', $series->id)
+                ->orderBy('id')->lockForUpdate()->get()->sortBy('number')->values();
+            $lectures->each(function (SeriesLecture $lecture) use ($proposals): void {
+                // A proposal that was attached after the first read is read now, without a lock (it is not written here).
+                $lecture->setRelation('proposal', $lecture->proposal_id === null ? null : ($proposals->get((int) $lecture->proposal_id) ?? LectureProposal::query()->find($lecture->proposal_id)));
+            });
+            $series->setRelation('lectures', $lectures);
             $series->lectures->each(fn (SeriesLecture $lecture) => $lecture->setRelation('series', $series));
             if (! hash_equals(self::fingerprint($series, $now), $seenPlan)) {
                 throw new SeriesRefused('series', self::STALE);
@@ -139,7 +153,7 @@ final class ProgramPlan
             }
 
             return ['changed' => $changed, 'listed' => array_values($listed)];
-        });
+        }, 3);
     }
 
     /** The proposal, if it counts as listed: "Scheduled" or later, no outcome. */

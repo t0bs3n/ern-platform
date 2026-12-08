@@ -38,6 +38,10 @@ final class ProposalDeleter
             if (! self::canDelete($row)) {
                 throw new ProposalRefused('proposal', self::NOT_ALLOWED);
             }
+            // A proposal that was listed and stepped back below "Scheduled" can still be named in the public copy of a
+            // lecture ahead (only publishing or a withdrawal clears it). Clear it before the row goes, or the foreign key
+            // would null the id and leave title, name and text public. Past lectures keep their copy (R3-21 rule).
+            ProgramDates::clearPublic($row, $actor, now());
             $row->delete();
             TeachingLog::write(TeachingLog::PROPOSAL_DELETED, $actor, proposal: $id);
         });

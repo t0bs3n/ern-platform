@@ -131,7 +131,8 @@ class ProposalDeleteTest extends TestCase
     public function test_the_linked_lecture_and_unit_stay_and_the_public_copy_is_unchanged(): void
     {
         $proposal = LectureProposal::factory()->create(['step' => 3, 'outcome' => 'withdrawn', 'outcome_at' => now()]);
-        $lecture = SeriesLecture::factory()->withPublicSpeaker()->create();
+        // A lecture that has taken place keeps its public copy (R3-21). A lecture ahead is cleared: ProgramPublicClearTest.
+        $lecture = SeriesLecture::factory()->withPublicSpeaker()->create(['starts_at' => now()->subDays(10)]);
         $lecture->forceFill(['proposal_id' => $proposal->id, 'public_proposal_id' => $proposal->id])->save();
         $unit = TeachingUnit::factory()->create();
         $unit->forceFill(['lecture_proposal_id' => $proposal->id])->save();

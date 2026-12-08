@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\DB;
  * withdraws or a lecture is canceled, the public copy of that lecture goes at once (clearPublic()).
  *
  * Lock order everywhere: the proposal first, then its lectures in the order of their ids. The publication locks the
- * series, then the lectures, and reads proposals without a lock, so the two orders never wait on each other.
+ * series, then the listed proposals (by id), then the lectures (by id), so it follows the same order. It also retries
+ * once or twice if InnoDB still picks it as a deadlock victim.
  * Log lines hold the year, the number of the lecture and fixed words, never a title or a name.
  */
 final class ProgramDates
@@ -89,7 +90,8 @@ final class ProgramDates
         }
         $candidates = SeriesLecture::query()->where('lecture_series_id', $locked->lecture_series_id)
             ->ahead($now)->whereNull('proposal_id')
-            ->orderBy('starts_at')->orderBy('id')->lockForUpdate()->get();
+            ->orderBy('id')->lockForUpdate()->get()
+            ->sortBy([['starts_at', 'asc'], ['id', 'asc']])->values();
         foreach ($candidates as $lecture) {
             if (self::claim($lecture->id, $locked->id)) {
                 self::log($locked->id, $lecture, $actorId);
@@ -179,7 +181,7 @@ final class ProgramDates
     /**
      * Withdrawn or Canceled (R3-21, decided by Claude on 8 December 2026 in the safe direction, Tobi to confirm): the
      * public copy of the lecture that lists this proposal goes at once, inside the same change, without waiting for
-     * "Publish the program". Only lectures that lie ahead; a past lecture keeps its copy. Returns whether one was cleared.
+     * "Publish the program". Only lectures that lie ahead; a past lecture keeps its copy (also when the proposal is deleted later, R3-26). Returns whether one was cleared.
      */
     public static function clearPublic(LectureProposal $locked, ?int $actorId, CarbonInterface $now): bool
     {

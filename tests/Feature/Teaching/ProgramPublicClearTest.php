@@ -8,6 +8,7 @@ use App\Models\SeriesLecture;
 use App\Models\TeachingLog;
 use App\Models\User;
 use App\Teaching\ProgramDates;
+use App\Teaching\ProposalDeleter;
 use App\Teaching\ProposalLink;
 use App\Teaching\ProposalSpeaker;
 use App\Teaching\ProposalWorkflow;
@@ -200,5 +201,40 @@ class ProgramPublicClearTest extends TestCase
 
         $this->assertSame('Ola Staying', $this->lectureOf($series, 2)->public_speaker);
         $this->assertSame(0, TeachingLog::where('detail', 'public cleared')->count());
+    }
+
+    public function test_deleting_a_stepped_back_proposal_leaves_nothing_public_on_the_lecture(): void
+    {
+        [$series, $proposal] = $this->published();
+        // Stepped back to 0 (no outcome): the draft date is freed, the public copy still names the proposal.
+        $proposal->forceFill(['step' => 0])->save();
+        SeriesLecture::query()->where('proposal_id', $proposal->id)->update(['proposal_id' => null]);
+        $this->assertSame('Zora Publicname', $this->lectureOf($series, 1)->public_speaker);
+
+        ProposalDeleter::delete($proposal->id, '0', null, $this->team->id);
+
+        $this->assertNull(LectureProposal::find($proposal->id));
+        $this->assertCleared($this->lectureOf($series, 1));
+        $this->assertSame('Ola Staying', $this->lectureOf($series, 2)->public_speaker);
+        foreach (['/teaching/series/2031/1', '/teaching'] as $url) {
+            $page = $this->get($url)->assertOk()->getContent();
+            $this->assertStringNotContainsString('Zora Publicname', $page);
+            $this->assertStringNotContainsString('An invented public lecture', $page);
+        }
+        $this->assertStringContainsString('Speaker to be announced', $this->get('/teaching/series/2031/1')->getContent());
+        $this->assertStringContainsString('Speaker to be announced', $this->get('/teaching')->getContent());
+    }
+
+    public function test_deleting_a_proposal_keeps_the_public_copy_of_a_lecture_that_has_taken_place(): void
+    {
+        [$series, $proposal] = $this->published();
+        $proposal->forceFill(['step' => 0])->save();
+        SeriesLecture::query()->where('proposal_id', $proposal->id)->update(['proposal_id' => null, 'starts_at' => now()->subDays(10)]);
+
+        ProposalDeleter::delete($proposal->id, '0', null, $this->team->id);
+
+        $lecture = $this->lectureOf($series, 1);
+        $this->assertSame('Zora Publicname', $lecture->public_speaker);
+        $this->assertNull($lecture->public_proposal_id);
     }
 }
