@@ -1248,7 +1248,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A post without the CSRF token is refused.
   - With no series taking proposals, the form shows "The dates of the next call follow.", still accepts a proposal, and stores it without a series.
 
-### [ ] R3-15 My lectures
+### [x] R3-15 My lectures (2026-12-08)
 - Model: opus
 - Needs: R3-14
 - Can: A speaker opens their proposal through the private link, or as a member from the account. They read status and feedback, withdraw the proposal, and send a revised version when asked.
@@ -1283,7 +1283,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The guest page.
   - Internal notes are absent from the page.
 
-### [ ] R3-16 Send my link again, and the proposals in "Download my data"
+### [x] R3-16 Send my link again, and the proposals in "Download my data" (2026-12-08)
 - Model: opus
 - Needs: R3-15, question 3
 - Can: A speaker who lost the link asks for it again by e-mail address, and a member finds their proposals in "Download my data".
