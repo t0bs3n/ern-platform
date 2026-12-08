@@ -69,14 +69,17 @@ class MyLecturesLinkTest extends TestCase
     public function test_the_private_page_sends_no_store_no_referrer_and_noindex(): void
     {
         [, $token] = $this->proposalWithToken();
+        $this->withSession([]);
 
         foreach (['local', 'production'] as $env) {
             $this->app['env'] = $env;
+            $nonsense = $this->post($this->path($token), ['do' => 'nonsense', '_token' => csrf_token()]);
+            $nonsense->assertRedirect();
             $answers = [
                 $this->get($this->path($token)),
                 $this->get($this->path(str_repeat('b', 48))),
                 $this->get('/teaching/my-lectures'),
-                $this->post($this->path($token), ['do' => 'nonsense']),
+                $nonsense,
             ];
             foreach ($answers as $response) {
                 $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'), $env);

@@ -14,9 +14,17 @@ class StartSessionWithoutPrivateLinks extends StartSession
 {
     public const PRIVATE_ROUTE = 'teaching.my-lectures.private';
 
+    public const PRIVATE_ACT_ROUTE = 'teaching.my-lectures.private.act';
+
     protected function storeCurrentUrl(Request $request, $session)
     {
-        if ($request->route()?->getName() === self::PRIVATE_ROUTE) {
+        if (in_array($request->route()?->getName(), [self::PRIVATE_ROUTE, self::PRIVATE_ACT_ROUTE], true)) {
+            // A stale session (password changed elsewhere) makes the framework's AuthenticateSession refuse the request, and the
+            // handler then keeps the full address as the page to return to after sign-in. Drop it before the session is saved.
+            if (str_contains((string) $session->get('url.intended'), '/teaching/my-lectures/')) {
+                $session->forget('url.intended');
+            }
+
             return;
         }
 
