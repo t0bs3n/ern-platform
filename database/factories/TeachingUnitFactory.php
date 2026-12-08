@@ -23,4 +23,22 @@ class TeachingUnitFactory extends Factory
             'prerequisites' => 'None',
         ];
     }
+
+    /** A published unit with a teaching package (tests only). */
+    public function ready(): static
+    {
+        return $this->recordingOnly()->state(fn () => ['status' => TeachingUnit::READY]);
+    }
+
+    /** A published recording whose unit is still in preparation (tests only). */
+    public function recordingOnly(): static
+    {
+        return $this->state(fn () => [
+            'status' => TeachingUnit::RECORDING,
+            'permission_recording' => true,
+            'recording_minutes' => 40,
+            'version_minor' => 0,
+            'published_at' => now()->subDay(),
+        ]);
+    }
 }

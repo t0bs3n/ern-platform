@@ -2600,3 +2600,8 @@ a.x-chip[aria-current="page"] { background: hsl(var(--primary)); border-color: h
 
 /* The hidden attribute always wins, also over the display of a component (R2-11). */
 [hidden] { display: none !important; }
+
+/* Teaching library (R3-06): a chip that holds a checkbox. */
+label.x-chip input[type=checkbox] { width: 1rem; height: 1rem; margin: 0; accent-color: hsl(var(--primary)); }
+label.x-chip:has(input:checked) { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+label.x-chip:has(input:focus-visible) { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }

@@ -33,6 +33,7 @@ use App\Http\Controllers\PublicationReportController;
 use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Controllers\SavedSearchController;
+use App\Http\Controllers\TeachingController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\ExpireTwoFactorChallenge;
 use App\Http\Middleware\PreventRequestForgery;
@@ -69,6 +70,9 @@ Route::get('events.ics', [EventController::class, 'feed'])->name('events.feed')
 // Podcast and ERN Live (R1-07).
 Route::get('podcast', [MediaController::class, 'podcast'])->name('podcast');
 Route::get('live', [MediaController::class, 'live'])->name('live');
+
+// Teaching library (R3-06). Fixed addresses under teaching/ must stay above teaching/{slug} (R3-07).
+Route::get('teaching', [TeachingController::class, 'index'])->name('teaching.index');
 
 // Code of Conduct, Imprint and Privacy Policy (R1-05).
 Route::get('code-of-conduct', [LegalPageController::class, 'conduct'])->name('conduct');

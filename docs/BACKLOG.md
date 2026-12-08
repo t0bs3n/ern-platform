@@ -1165,6 +1165,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - Library section "Autumn series <year>":
     - shows the published series whose last lecture is at most 60 days past, otherwise the next published one; without one, the section and its hero button are hidden;
+    - the hero button "Autumn series <year>" and the card "Follow the autumn series" ("Two ways to use it") are shown only when a series is shown; R3-06 builds both without that check.
     - schedule note, intro text, and the buttons "Run it as a course: the guide" and "Dates in the calendar" (`/events?kind=Lecture`, filled by R3-13);
     - numbered list: "Lecture n · <weekday, day month year>", the public title or the topic, the speaker or "Speaker to be announced", the tag "Live lecture scheduled", and either the questions in a `<details>` or "Questions to discuss follow with the teaching materials.";
     - the card "Across the series: questions for the essay", without the mockup's "examples" sentence.
