@@ -41,7 +41,7 @@ class ManualProposalController extends Controller
         $email = mb_strtolower(trim((string) $values['email']));
 
         $existing = ManualProposal::duplicateOf($email, (string) $values['title']);
-        if ($existing !== null && $request->input('confirm_duplicate') !== '1') {
+        if ($existing !== null && (int) $request->input('confirm_duplicate') !== $existing->id) {
             return redirect()->route('admin.teaching.proposals.create')->withInput()->with('duplicate', $existing->id);
         }
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Teaching;
 
 use App\Enums\Role;
+use App\Http\Requests\Admin\ManualProposalRequest;
 use App\Models\LectureProposal;
 use App\Models\TeachingLog;
 use App\Models\User;
@@ -118,5 +119,19 @@ class ManualProposalAccessTest extends TestCase
         }
         $this->actingAs($user)->post('/admin/teaching/proposals', [])->assertStatus(429);
         $this->actingAs($other)->post('/admin/teaching/proposals', [])->assertStatus(302);
+    }
+
+    public function test_the_form_request_itself_refuses_a_plain_member(): void
+    {
+        $member = User::factory()->create();
+        $team = User::factory()->withRoles(Role::LectureTeam)->create();
+
+        $refused = ManualProposalRequest::create('/admin/teaching/proposals', 'POST');
+        $refused->setUserResolver(fn () => $member);
+        $this->assertFalse($refused->authorize());
+
+        $allowed = ManualProposalRequest::create('/admin/teaching/proposals', 'POST');
+        $allowed->setUserResolver(fn () => $team);
+        $this->assertTrue($allowed->authorize());
     }
 }

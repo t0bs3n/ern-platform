@@ -211,9 +211,29 @@ class ManualProposalTest extends TestCase
             ->assertSee('To add it anyway, press “Add the proposal” again.')->assertSee('name="confirm_duplicate"', false);
         $page->assertSee('value="an invented lecture"', false);
 
-        $this->add(['title' => ' an invented lecture ', 'email' => 'ZORA@example.test', 'confirm_duplicate' => '1'])->assertSessionHasNoErrors();
+        $this->add(['title' => ' an invented lecture ', 'email' => 'ZORA@example.test', 'confirm_duplicate' => (string) $existing->id])->assertSessionHasNoErrors();
         $this->assertSame(2, LectureProposal::count());
         $this->assertSame(1, TeachingLog::where('action', 'added')->count());
+    }
+
+    public function test_a_confirmation_only_counts_for_the_proposal_it_was_given_for(): void
+    {
+        $a = LectureProposal::factory()->create(['email' => 'zora@example.test', 'title' => 'Lecture A']);
+        $b = LectureProposal::factory()->create(['email' => 'other@example.test', 'title' => 'Lecture B']);
+
+        $this->add(['title' => 'Lecture A'])->assertSessionHas('duplicate', $a->id);
+        $this->get('/admin/teaching/proposals/new')->assertSee('name="confirm_duplicate" value="'.$a->id.'"', false);
+        $this->add(['title' => 'Lecture A', 'confirm_duplicate' => (string) $a->id])->assertSessionMissing('duplicate');
+        $this->assertSame(3, LectureProposal::count());
+
+        // The team member now changes the form to match proposal B and presses again with A's confirmation.
+        $this->add(['title' => 'Lecture B', 'email' => 'other@example.test', 'confirm_duplicate' => (string) $a->id])
+            ->assertRedirect('/admin/teaching/proposals/new')->assertSessionHas('duplicate', $b->id);
+        $this->assertSame(3, LectureProposal::count());
+        $this->get('/admin/teaching/proposals/new')->assertSee('name="confirm_duplicate" value="'.$b->id.'"', false);
+
+        $this->add(['title' => 'Lecture B', 'email' => 'other@example.test', 'confirm_duplicate' => 'x'])->assertSessionHasErrors('confirm_duplicate');
+        $this->assertSame(3, LectureProposal::count());
     }
 
     public function test_no_warning_for_the_same_address_with_another_title_or_another_address_with_the_same_title(): void
@@ -247,7 +267,10 @@ class ManualProposalTest extends TestCase
 
     public function test_the_token_is_never_in_the_session_the_flash_or_the_log(): void
     {
-        config(['logging.default' => 'buffer', 'logging.channels.buffer' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
+        config([
+            'session.driver' => 'database',
+            'logging.default' => 'buffer', 'logging.channels.buffer' => ['driver' => 'monolog', 'handler' => TestHandler::class],
+        ]);
 
         $response = $this->add(['send_link' => '1']);
         $token = $this->sentToken();
@@ -255,9 +278,12 @@ class ManualProposalTest extends TestCase
         $this->assertStringNotContainsString($token, json_encode(session()->all()));
         $this->assertStringNotContainsString($token, (string) $response->headers->get('Location'));
         $this->assertStringNotContainsString($token, $response->getContent());
+        $this->assertGreaterThan(0, DB::table('sessions')->count());
         $this->assertStringNotContainsString($token, json_encode(DB::table('sessions')->get()));
         $this->assertSame(0, DB::table('jobs')->count());
-        foreach (Log::channel('buffer')->getHandlers()[0]->getRecords() as $record) {
+        $records = Log::channel('buffer')->getHandlers()[0]->getRecords();
+        $this->assertCount(0, $records); // A successful save logs nothing to the application log.
+        foreach ($records as $record) {
             $this->assertStringNotContainsString($token, json_encode($record->toArray()));
         }
         $this->get($response->headers->get('Location'))->assertOk()->assertDontSee($token);

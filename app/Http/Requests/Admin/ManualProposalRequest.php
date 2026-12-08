@@ -28,7 +28,7 @@ class ManualProposalRequest extends FormRequest
             'start_step' => ['required', 'in:0,2,3'],
             'lecture_series_id' => ['nullable', 'integer', 'exists:lecture_series,id'],
             'send_link' => ['nullable', 'in:1'],
-            'confirm_duplicate' => ['nullable', 'in:1'],
+            'confirm_duplicate' => ['nullable', 'integer'],
         ];
     }
 

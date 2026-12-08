@@ -4,7 +4,7 @@
     use App\Models\LectureProposal;
     $startSteps = [0 => LectureProposal::STEPS[0], 2 => LectureProposal::STEPS[2], 3 => LectureProposal::STEPS[3]];
     $startChosen = (string) old('start_step', '2');
-    $confirm = $duplicate !== null || old('confirm_duplicate') === '1';
+    $confirmId = $duplicate !== null ? (int) $duplicate : old('confirm_duplicate');
 @endphp
 
 @section('panel')
@@ -18,11 +18,11 @@
         @if ($duplicate !== null)
             <div class="x-notice" style="padding:0" role="alert">
                 <x-icon name="x" />
-                <div>A proposal with this e-mail address and this title exists already. <a href="{{ route('admin.teaching.proposals.show', (int) $duplicate) }}">Open the existing proposal</a> To add it anyway, press “Add the proposal” again.</div>
+                <div>A proposal with this e-mail address and this title exists already. <a href="{{ route('admin.teaching.proposals.show', (int) $duplicate) }}">Open the existing proposal</a>. To add it anyway, press “Add the proposal” again.</div>
             </div>
         @endif
-        @if ($confirm)
-            <input type="hidden" name="confirm_duplicate" value="1">
+        @if (filled($confirmId))
+            <input type="hidden" name="confirm_duplicate" value="{{ $confirmId }}">
         @endif
 
         @include('teaching.partials.proposal-fields', ['part' => 'lecture', 'prefix' => 'p-', 'bag' => 'default', 'values' => null])
