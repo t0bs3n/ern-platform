@@ -146,7 +146,7 @@
             var clean = {};
             for (var i = 0; i < names.length; i++) {
                 var value = params[names[i]];
-                if (!Object.prototype.hasOwnProperty.call(PARAMS, names[i]) || typeof value !== 'string' || value.length > PARAMS[names[i]]) { return null; }
+                if (!Object.prototype.hasOwnProperty.call(PARAMS, names[i]) || typeof value !== 'string' || Array.from(value).length > PARAMS[names[i]]) { return null; }
                 clean[names[i]] = value;
             }
             return clean;
@@ -158,7 +158,7 @@
             (Array.isArray(state.searches) ? state.searches : []).forEach(function (entry) {
                 if (out.length >= SEARCH_LIMIT || !entry || typeof entry !== 'object') { return; }
                 var params = cleanParams(entry.params);
-                if (typeof entry.key === 'string' && HASH.test(entry.key) && !keys[entry.key] && typeof entry.label === 'string' && entry.label.length <= 600 && params) {
+                if (typeof entry.key === 'string' && HASH.test(entry.key) && !keys[entry.key] && typeof entry.label === 'string' && Array.from(entry.label).length <= 600 && params) {
                     keys[entry.key] = true;
                     out.push({ key: entry.key, label: entry.label, params: params });
                 }

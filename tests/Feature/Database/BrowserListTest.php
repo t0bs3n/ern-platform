@@ -545,14 +545,31 @@ class BrowserListTest extends TestCase
 
         $this->actingAs($this->member)->from('/saved')->followingRedirects()->post('/saved/move', ['searches' => $searches])
             ->assertSee('The list in this browser holds more than 50 searches. Nothing was moved.');
+        // The refused words and slugs are never kept as old input in the session (it stays empty).
+        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => $searches, 'slugs' => ['scholz-2022']])
+            ->assertSessionHasErrors()->assertSessionHas('_old_input', []);
         $this->assertSame(0, $this->searchRows());
     }
 
     public function test_move_refuses_a_search_that_is_too_long_or_not_text(): void
     {
-        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => [str_repeat('d', 64) => str_repeat('q', 4001)]])->assertSessionHasErrors();
-        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => [str_repeat('d', 64) => ['q' => 'x']]])->assertSessionHasErrors();
+        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => [str_repeat('d', 64) => str_repeat('q', 4001)]])
+            ->assertSessionHasErrors()->assertSessionHas('_old_input', []);
+        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => [str_repeat('d', 64) => ['q' => 'x']]])
+            ->assertSessionHasErrors()->assertSessionHas('_old_input', []);
         $this->assertSame(0, $this->searchRows());
+    }
+
+    public function test_move_skips_a_search_with_too_many_parameters(): void
+    {
+        $many = 'q=stress'.str_repeat('&x=1', 25);
+        $good = $this->entry(['q' => 'fine']);
+
+        $response = $this->actingAs($this->member)->post('/saved/move', ['searches' => [str_repeat('e', 64) => $many] + $good]);
+
+        $response->assertRedirect(route('saved').'#publications');
+        $this->assertSame(1, $this->searchRows());
+        $this->assertDatabaseHas('saved_searches', ['params_hash' => array_key_first($good)]);
     }
 
     public function test_move_with_searches_sends_a_guest_to_sign_in_and_refuses_a_non_member(): void

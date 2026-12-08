@@ -287,7 +287,11 @@ class SavedSearchesTest extends TestCase
 
     public function test_a_rejected_save_flashes_no_old_input(): void
     {
-        $this->save(['q' => 'secret words', 'topic' => 'nonsense', 'new' => '1'], $this->member)->assertSessionMissing('_old_input');
+        // Really refused: the library is full.
+        $this->saveMany($this->member, 50);
+        $this->save(['q' => 'secret words', 'topic' => 'nonsense', 'new' => '1'])
+            ->assertSessionHas('status', 'Your library is full at 50 searches. Remove one to save another.')->assertSessionMissing('_old_input');
+        $this->assertSame(50, $this->rows());
         $this->save([])->assertSessionMissing('_old_input')->assertSessionHasNoErrors();
         $this->save(['q' => 'secret words'], User::factory()->unapproved()->create())->assertSessionMissing('_old_input');
     }
