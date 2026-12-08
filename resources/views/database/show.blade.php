@@ -1,4 +1,4 @@
-@extends('layouts.site', ['nav' => 'database', 'title' => $publication->title, 'description' => $publication->summary ?: \Illuminate\Support\Str::limit($publication->authors.' ('.$publication->year.'). '.$publication->venue, 150)])
+@extends('layouts.site', ['formerr' => 'sent', 'nav' => 'database', 'title' => $publication->title, 'description' => $publication->summary ?: \Illuminate\Support\Str::limit($publication->authors.' ('.$publication->year.'). '.$publication->venue, 150)])
 
 @php
     use App\Database\Citation;
@@ -94,9 +94,7 @@
                                 <label class="x-field" for="rep-in" style="margin-bottom:.5rem">
                                     <span>What is wrong?</span>
                                     <textarea class="x-input" id="rep-in" name="note" rows="3" maxlength="1000" required placeholder="For example a wrong year, a broken link, a missing author."{!! $errors->report->has('note') ? ' aria-invalid="true" aria-describedby="rep-in-err"' : '' !!}>{{ is_scalar(old('note')) ? old('note') : '' }}</textarea>
-                                    @if ($errors->report->has('note'))
-                                        <span class="x-err" id="rep-in-err">{{ $errors->report->first('note') }}</span>
-                                    @endif
+                                    <x-field-error name="note" id="rep-in" bag="report" />
                                 </label>
                                 {{-- For spam robots only: people never see or fill this field. --}}
                                 <div class="x-hp" aria-hidden="true">

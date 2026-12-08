@@ -21,9 +21,9 @@
     @if (! empty($description))
         <meta name="description" content="{{ $description }}">
     @endif
-    <link rel="stylesheet" href="{{ asset('css/ern.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/ern.css') }}?v={{ @filemtime(public_path('css/ern.css')) ?: 0 }}">
     <link rel="icon" href="{{ asset('favicon.ico') }}">
-    <script src="{{ asset('js/ern.js') }}" defer></script>
+    <script src="{{ asset('js/ern.js') }}?v={{ @filemtime(public_path('js/ern.js')) ?: 0 }}" defer></script>
     @stack('head')
 </head>
 <body>
@@ -65,6 +65,7 @@
 </header>
 
 <main class="site-main" id="main" tabindex="-1">
+    <x-form-errors :kind="$formerr ?? 'saved'" />
     @yield('content')
 </main>
 {{-- Messages of the copy buttons. The answer to "Save" or "Remove" stands next to its button. --}}

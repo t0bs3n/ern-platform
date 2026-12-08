@@ -2583,3 +2583,19 @@ a.x-chip[aria-current="page"] { background: hsl(var(--primary)); border-color: h
 .x-input[aria-invalid="true"] { border-color: hsl(var(--danger)); }
 ::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
 .x-member .x-av { color: hsl(var(--primary)); font-size: .875rem; }
+/* Form errors (R1-52): stronger than the mockup on purpose, docs/DECISIONS.md section 4. */
+/* The label rule `.x-field > span` colored the messages grey; this rule is as specific and comes later. */
+.x-err { font-size: .875rem; font-weight: 600; color: hsl(var(--danger)); }
+.x-field > .x-err { font-size: .875rem; font-weight: 600; color: hsl(var(--danger)); }
+/* A line on the left marks a wrong field, a wrong group of choices and a wrong checkbox. */
+.x-field:has(> [aria-invalid="true"]), .x-fieldset:has(> .x-err), .x-check:has(> input[aria-invalid="true"]) { border-left: 3px solid hsl(var(--danger)); padding-left: .75rem; }
+/* The edge of a wrong field gets a second line inside, so the layout does not move. */
+.x-input[aria-invalid="true"]:not(:focus) { box-shadow: inset 0 0 0 1px hsl(var(--danger)); }
+/* The notice at the top of the page. */
+.x-formerr-wrap { padding-top: 1.5rem; }
+.x-formerr { border: 1px solid hsl(var(--danger)); border-left-width: 4px; padding: 1rem 1.25rem; }
+.x-formerr p { margin: 0; }
+.x-formerr strong, .x-formerr a { color: hsl(var(--danger)); }
+.x-formerr a { font-weight: 600; text-decoration: underline; }
+/* A jump to a field stops below the sticky header. */
+:target { scroll-margin-top: calc(var(--hh, 5rem) + env(safe-area-inset-top, 0px) + 1.5rem); }

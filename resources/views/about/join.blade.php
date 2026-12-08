@@ -1,4 +1,4 @@
-@extends('layouts.site', ['nav' => 'involved', 'title' => 'Become a member', 'description' => 'Apply online to become a member of the Esports Research Network. Membership is free.'])
+@extends('layouts.site', ['formerr' => 'sent', 'nav' => 'involved', 'title' => 'Become a member', 'description' => 'Apply online to become a member of the Esports Research Network. Membership is free.'])
 
 @section('content')
     <section class="hero-section x-short">
@@ -36,9 +36,6 @@
                 @else
                     <form class="x-card x-form" method="POST" action="{{ route('join.store') }}" novalidate>
                         @csrf
-                        @if ($errors->any())
-                            <p class="x-err" role="alert" style="margin:0">Please check the marked fields.</p>
-                        @endif
                         <p class="x-small x-muted" style="margin:0">Fields marked with <span class="x-req">*</span> are required.</p>
                         <div class="x-two">
                             <x-field name="first_name" label="First name" mark="required" :value="old('first_name')" autocomplete="given-name" />
@@ -65,7 +62,7 @@
                                 <input type="checkbox" id="f-agree" name="agree" value="1" aria-required="true" @error('agree') aria-invalid="true" aria-describedby="f-agree-err" @enderror>
                                 <span>I have read the <a href="{{ route('conduct') }}">Code of Conduct</a> and the <a href="{{ route('privacy') }}">privacy policy</a>. <span class="x-req" aria-hidden="true">*</span></span>
                             </label>
-                            @error('agree') <span class="x-err" id="f-agree-err">{{ $message }}</span> @enderror
+                            <x-field-error name="agree" id="f-agree" />
                         </div>
                         <div><button class="btn btn-primary" type="submit">Send application</button></div>
                     </form>

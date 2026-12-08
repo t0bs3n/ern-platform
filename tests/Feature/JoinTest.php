@@ -170,7 +170,7 @@ class JoinTest extends TestCase
         $this->from('/join')->post('/join', $this->valid(['country' => '']));
 
         $this->get('/join')
-            ->assertSee('Please check the marked fields.')
+            ->assertSee('Please check the marked field.')
             ->assertSee('value="Ada"', false)
             ->assertSee('aria-invalid="true"', false)
             ->assertSee('aria-describedby="f-country-err"', false)
