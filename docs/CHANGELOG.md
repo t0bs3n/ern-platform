@@ -102,3 +102,5 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-15: Speakers see their proposals under "My lectures", through their private link or their member account, and can withdraw or revise them; the private link never lands in a log or the session.
 - 2026-12-08 R3-16: "Send me my link again" mails new private links to the address of a proposal (with the same answer for every address), and "Download my data" now includes a member's own proposals.
 - 2026-12-08 R3-17: The lecture team sees all lecture proposals in the Teaching tab, moves them through the eight steps or sets an outcome, and keeps an owner and internal notes the speaker never sees.
+- 2026-12-08 R3-18: The lecture team sends a speaker a new private link, changes a speaker's name or e-mail address (the old address gets a notice), and deletes spam proposals after entering the password again.
+- 2026-12-08 R3-19: The lecture team writes feedback to the speaker; the speaker gets a short e-mail about new feedback, selection and outcomes, without a link, and reads the details in "My lectures".

@@ -1327,7 +1327,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The owner select offers only the lecture team and admins. A posted id of a plain member is refused and nothing changes.
   - The log lines. Access as stated for the release, on every address.
 
-### [ ] R3-18 Teaching tab: a new private link, a changed address, and deleting spam
+### [x] R3-18 Teaching tab: a new private link, a changed address, and deleting spam (2026-12-08)
 - Model: opus
 - Needs: R3-17, question 3, R1-28
 - Can: The lecture team renews a leaked private link, changes a speaker's name or e-mail address on request, and deletes spam proposals.
@@ -1342,7 +1342,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The delete rules, including the files. Deleting asks for the password when the check has expired.
   - The log lines. Access as stated for the release, on every address.
 
-### [ ] R3-19 Feedback and news to the speaker
+### [x] R3-19 Feedback and news to the speaker (2026-12-08)
 - Model: opus
 - Needs: R3-17, question 3
 - Can: The lecture team sends feedback and outcomes. The speaker gets an e-mail that there is news and reads it in "My lectures".
