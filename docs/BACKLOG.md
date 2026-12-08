@@ -942,7 +942,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A log line with the actor's id for each change.
   - Access as stated for the release, on every address.
 
-### [ ] R3-04 Recording, chapters and transcript in the editor
+### [x] R3-04 Recording, chapters and transcript in the editor (2026-12-08)
+- Decided 2026-12-08 during the build (for Tobi to confirm): links copied from a playlist keep only the video; only www.youtube.com, youtu.be and www.twitch.tv links are accepted; transcript times are not checked against the length.
 - Model: opus
 - Needs: R3-02
 - Can: The lecture team links the recording, gives its length, marks chapters by time and pastes the transcript.
