@@ -1138,7 +1138,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The example card appears only when a ready unit exists.
   - One h1 and a title.
 
-### [ ] R3-11 Autumn series: dates and topics in the Teaching tab
+### [x] R3-11 Autumn series: dates and topics in the Teaching tab (2026-12-08)
+- Decided 2026-12-08 during the build (for Tobi to confirm): year and time zone change only in a draft series without lectures; a lecture's number is fixed once the series is published; only one series takes proposals at a time; no button deletes a whole series.
 - Model: opus
 - Needs: R3-02, question 1
 - Can: The lecture team sets up an autumn series with its dates, topics, questions and call dates, and publishes it.
