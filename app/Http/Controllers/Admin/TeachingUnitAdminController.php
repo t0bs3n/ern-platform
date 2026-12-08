@@ -1,0 +1,409 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\TeachingUnitCreateRequest;
+use App\Http\Requests\Admin\TeachingUnitDraftRequest;
+use App\Models\Publication;
+use App\Models\TeachingLog;
+use App\Models\TeachingUnit;
+use App\Support\Like;
+use App\Teaching\UnitDraft;
+use App\Teaching\UnitPublisher;
+use App\Teaching\WithheldTalkException;
+use App\Teaching\WithheldTalks;
+use Closure;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+/**
+ * The teaching library in the Teaching tab (R3-02): the list, "New teaching unit", the editor with
+ * its drafts, the essential readings, publishing, taking a unit offline, and the preview (R3-02, R3-03). Every route sits behind `can:manage-teaching` (the lecture team and
+ * admins). Saving a draft never touches the published columns.
+ */
+class TeachingUnitAdminController extends Controller
+{
+    private const STALE = 'Someone else saved this draft in the meantime. Reload the page.';
+
+    private const CHOOSE_PUBLICATION = 'Choose a publication from the search.';
+
+    public function library(): View
+    {
+        // Never the draft or the transcript: the page stays small however long they grow.
+        $units = TeachingUnit::query()
+            ->select(['id', 'title', 'status', 'version_minor', 'permission_recording', 'recording_id', 'recording_minutes', 'draft_saved_at'])
+            ->orderBy('title')->orderBy('id')
+            ->paginate(50);
+
+        return view('admin.teaching.library', ['units' => $units]);
+    }
+
+    public function store(TeachingUnitCreateRequest $request): RedirectResponse
+    {
+        try {
+            $unit = DB::transaction(function () use ($request): TeachingUnit {
+                // The three text columns have no default in the table, so they are set to empty on purpose.
+                $unit = TeachingUnit::createWithUniqueSlug(
+                    ['title' => $request->validated('title'), 'speaker_line' => '', 'topic' => '', 'level' => ''],
+                    ['status' => TeachingUnit::DRAFT],
+                );
+                TeachingLog::write(TeachingLog::UNIT_CREATED, $request->user()->id, $unit->id);
+
+                return $unit;
+            });
+        } catch (WithheldTalkException) {
+            return back()->withInput()->withErrors(['title' => WithheldTalks::MESSAGE]);
+        }
+
+        return redirect()->route('admin.teaching.units.edit', $unit)
+            ->with('status', 'The teaching unit is created. Nothing is public until you publish.');
+    }
+
+    public function edit(Request $request, TeachingUnit $unit): View
+    {
+        return view('admin.teaching.edit', $this->editorData($unit) + $this->readingsData($request, $unit) + $this->versionsData($unit));
+    }
+
+    public function update(TeachingUnitDraftRequest $request, TeachingUnit $unit): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        try {
+            $error = $this->saveDraft($request, $unit, $validated['draft_saved_at'] ?? null, fn (TeachingUnit $locked): array => UnitDraft::merge($locked, $validated));
+        } catch (WithheldTalkException) {
+            return back()->withInput()->withErrors(['title' => WithheldTalks::MESSAGE]);
+        }
+
+        if ($error !== null) {
+            return back()->withInput()->withErrors(['draft_saved_at' => $error]);
+        }
+
+        return redirect()->route('admin.teaching.units.edit', $unit)->with('status', 'Draft saved. Nothing is public until you publish.');
+    }
+
+    /**
+     * The one way to change a draft, shared by the editor and the readings: the row is locked, a form
+     * loaded before someone else saved is refused, and the stored time always moves forward. The
+     * closure gets the locked unit and returns the new draft, or a message that refuses the change.
+     * Returns null when saved, else the message. Throws WithheldTalkException for a withheld title.
+     */
+    private function saveDraft(Request $request, TeachingUnit $unit, mixed $submitted, Closure $change): ?string
+    {
+        return DB::transaction(function () use ($request, $unit, $submitted, $change): ?string {
+            $locked = TeachingUnit::query()->whereKey($unit->getKey())->lockForUpdate()->firstOrFail();
+            if (UnitDraft::isWithheld($locked)) {
+                throw new WithheldTalkException;
+            }
+            // A form loaded before someone else saved is refused, so nobody's work is overwritten.
+            if (UnitDraft::stamp($locked) !== ($submitted === null ? null : (int) $submitted)) {
+                return self::STALE;
+            }
+
+            $draft = $change($locked);
+            if (is_string($draft)) {
+                return $draft;
+            }
+
+            // Strictly later than the stored time, so a form loaded in the same second still counts as old.
+            $now = now();
+            if ($locked->draft_saved_at !== null && $now->getTimestamp() <= $locked->draft_saved_at->getTimestamp()) {
+                $now = $locked->draft_saved_at->copy()->addSecond();
+            }
+
+            $locked->forceFill([
+                'draft' => $draft,
+                'draft_saved_at' => $now,
+                'draft_saved_by' => $request->user()->id,
+            ])->save();
+            TeachingLog::write(TeachingLog::DRAFT_SAVED, $request->user()->id, $locked->id);
+
+            return null;
+        });
+    }
+
+    public function addReading(Request $request, TeachingUnit $unit): RedirectResponse
+    {
+        $input = Validator::make($request->all(), [
+            'publication_id' => ['bail', 'required', 'integer', Rule::exists('publications', 'id')->where('status', Publication::PUBLISHED)],
+            'draft_saved_at' => ['present', 'nullable', 'integer'],
+        ], ['publication_id.*' => self::CHOOSE_PUBLICATION, 'draft_saved_at.*' => self::STALE]);
+        if ($input->fails()) {
+            return $this->readingsBack($request, $unit)->withErrors(['readings' => $input->errors()->first()]);
+        }
+        $id = (int) $input->validated()['publication_id'];
+
+        return $this->changeReadings($request, $unit, $input->validated()['draft_saved_at'], function (TeachingUnit $locked) use ($id) {
+            $ids = UnitDraft::readingIds($locked);
+            if (in_array($id, $ids, true)) {
+                return 'It is in the readings already.';
+            }
+            if (count($ids) >= UnitDraft::READINGS_MAX) {
+                return 'At most '.UnitDraft::READINGS_MAX.' essential readings.';
+            }
+
+            return $this->draftWithReadings($locked, [...$ids, $id]);
+        }, 'Added to the readings of the draft.');
+    }
+
+    public function moveReading(Request $request, TeachingUnit $unit): RedirectResponse
+    {
+        $input = Validator::make($request->all(), [
+            'publication_id' => ['bail', 'required', 'integer'],
+            'direction' => ['required', 'string', Rule::in(['up', 'down'])],
+            'draft_saved_at' => ['present', 'nullable', 'integer'],
+        ], ['publication_id.*' => self::CHOOSE_PUBLICATION, 'direction.*' => 'Please choose one.', 'draft_saved_at.*' => self::STALE]);
+        if ($input->fails()) {
+            return $this->readingsBack($request, $unit)->withErrors(['readings' => $input->errors()->first()]);
+        }
+        $id = (int) $input->validated()['publication_id'];
+        $step = $input->validated()['direction'] === 'up' ? -1 : 1;
+
+        return $this->changeReadings($request, $unit, $input->validated()['draft_saved_at'], function (TeachingUnit $locked) use ($id, $step) {
+            $ids = UnitDraft::readingIds($locked);
+            $from = array_search($id, $ids, true);
+            if ($from === false) {
+                return 'Nothing changed: it was not in the readings.';
+            }
+            $to = $from + $step;
+            if ($to < 0 || $to >= count($ids)) {
+                return 'Nothing changed: it cannot move further.';
+            }
+            [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
+
+            return $this->draftWithReadings($locked, $ids);
+        }, 'The order is saved in the draft.');
+    }
+
+    public function removeReading(Request $request, TeachingUnit $unit, int $publication): RedirectResponse
+    {
+        $input = Validator::make($request->all(), ['draft_saved_at' => ['present', 'nullable', 'integer']], ['draft_saved_at.*' => self::STALE]);
+        if ($input->fails()) {
+            return $this->readingsBack($request, $unit)->withErrors(['readings' => $input->errors()->first()]);
+        }
+
+        return $this->changeReadings($request, $unit, $input->validated()['draft_saved_at'], function (TeachingUnit $locked) use ($publication) {
+            $ids = UnitDraft::readingIds($locked);
+            if (! in_array($publication, $ids, true)) {
+                return 'Nothing changed: it was not in the readings.';
+            }
+
+            return $this->draftWithReadings($locked, array_values(array_diff($ids, [$publication])));
+        }, 'Removed from the readings of the draft.');
+    }
+
+    /** @param  Closure(TeachingUnit): (array<string, mixed>|string)  $change */
+    private function changeReadings(Request $request, TeachingUnit $unit, mixed $stamp, Closure $change, string $done): RedirectResponse
+    {
+        try {
+            $error = $this->saveDraft($request, $unit, $stamp, $change);
+        } catch (WithheldTalkException) {
+            $error = WithheldTalks::MESSAGE;
+        }
+
+        return $error === null
+            ? $this->readingsBack($request, $unit)->with('status', $done)
+            : $this->readingsBack($request, $unit)->withErrors(['readings' => $error]);
+    }
+
+    /**
+     * The draft with this list of readings: an existing draft keeps all its keys, a unit without a
+     * draft gets one from its published values and readings.
+     *
+     * @param  list<int>  $ids
+     * @return array<string, mixed>
+     */
+    private function draftWithReadings(TeachingUnit $locked, array $ids): array
+    {
+        $draft = UnitDraft::merge($locked, []);
+        $draft['publication_ids'] = array_values($ids);
+
+        return $draft;
+    }
+
+    /** Back to the readings card of the editor, with the search kept. */
+    private function readingsBack(Request $request, TeachingUnit $unit): RedirectResponse
+    {
+        $q = self::cleanQuery($request->input('q'));
+
+        return redirect()->to(route('admin.teaching.units.edit', ['unit' => $unit] + ($q === '' ? [] : ['q' => $q])).'#readings');
+    }
+
+    /** What the editor shows below the form is chosen here, so it works on a page that kept its search. */
+    private static function cleanQuery(mixed $q): string
+    {
+        if (! is_string($q) || ! mb_check_encoding($q, 'UTF-8')) {
+            return '';
+        }
+
+        return mb_substr(trim($q), 0, 200);
+    }
+
+    public function publish(Request $request, TeachingUnit $unit): RedirectResponse
+    {
+        $back = redirect()->to(route('admin.teaching.units.edit', $unit).'#unit-publish');
+        $input = Validator::make($request->all(), [
+            'status' => ['required', 'string', Rule::in(TeachingUnit::STATUSES)],
+            'draft_saved_at' => ['present', 'nullable', 'integer'],
+        ], ['status.*' => 'Please choose one.', 'draft_saved_at.*' => self::STALE]);
+        if ($input->fails()) {
+            $status = $request->input('status');
+
+            return $back->withErrors($input->errors())->withInput(is_string($status) ? ['status' => $status] : []);
+        }
+        $status = $input->validated()['status'];
+        $submitted = $input->validated()['draft_saved_at'];
+        $actor = $request->user()->id;
+
+        $minor = null;
+        try {
+            $errors = DB::transaction(function () use ($unit, $status, $submitted, $actor, &$minor): array {
+                $locked = TeachingUnit::query()->whereKey($unit->getKey())->lockForUpdate()->firstOrFail();
+                if (UnitDraft::isWithheld($locked)) {
+                    return ['title' => WithheldTalks::MESSAGE];
+                }
+                // A second press, or a unit that never had a draft, finds nothing to publish.
+                if (! is_array($locked->draft)) {
+                    return ['draft' => UnitPublisher::NEEDS_DRAFT];
+                }
+                if (UnitDraft::stamp($locked) !== ($submitted === null ? null : (int) $submitted)) {
+                    return ['draft_saved_at' => self::STALE];
+                }
+                $errors = UnitPublisher::check($locked, $status);
+                if ($errors !== []) {
+                    return $errors;
+                }
+
+                $minor = UnitPublisher::publish($locked, $status, $actor);
+                TeachingLog::write(TeachingLog::PUBLISHED, $actor, $locked->id, null, '1.'.$minor);
+
+                return [];
+            });
+        } catch (WithheldTalkException) {
+            $errors = ['title' => WithheldTalks::MESSAGE];
+        }
+
+        if ($errors !== []) {
+            return $back->withErrors($errors)->withInput(['status' => $status]);
+        }
+
+        if ($status === TeachingUnit::DRAFT) {
+            return $back->with('status', 'Version 1.'.$minor.' is saved. Nothing is public.');
+        }
+
+        return $back->with('status', 'Version 1.'.$minor.' is published. Teachers see it on the unit page and in the package.');
+    }
+
+    public function offline(Request $request, TeachingUnit $unit): RedirectResponse
+    {
+        $back = redirect()->to(route('admin.teaching.units.edit', $unit).'#unit-publish');
+        $actor = $request->user()->id;
+
+        try {
+            $message = DB::transaction(function () use ($unit, $actor): ?string {
+                $locked = TeachingUnit::query()->whereKey($unit->getKey())->lockForUpdate()->firstOrFail();
+                if (WithheldTalks::isWithheld($locked->title)) {
+                    throw new WithheldTalkException;
+                }
+                if ($locked->status === TeachingUnit::DRAFT) {
+                    return 'The unit is offline already.';
+                }
+                $locked->forceFill(['status' => TeachingUnit::DRAFT]);
+                // A draft with a withheld title (raw data) must not stop the unit from going offline: it is dropped.
+                if (UnitDraft::isWithheld($locked)) {
+                    $locked->forceFill(['draft' => null, 'draft_saved_at' => null, 'draft_saved_by' => null]);
+                }
+                $locked->save();
+                TeachingLog::write(TeachingLog::OFFLINE, $actor, $locked->id, null, $locked->version_minor === null ? null : '1.'.$locked->version_minor);
+
+                return null;
+            });
+        } catch (WithheldTalkException) {
+            return $back->withErrors(['draft' => WithheldTalks::MESSAGE]);
+        }
+
+        return $back->with('status', $message ?? 'The unit is offline. Nothing is deleted.');
+    }
+
+    public function preview(TeachingUnit $unit): View
+    {
+        return view('admin.teaching.preview', [
+            'unit' => $unit,
+            'withheld' => UnitDraft::isWithheld($unit),
+            'content' => UnitDraft::current($unit),
+            'next' => UnitDraft::nextMinor($unit),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function editorData(TeachingUnit $unit): array
+    {
+        return [
+            'unit' => $unit,
+            'withheld' => UnitDraft::isWithheld($unit),
+            'content' => UnitDraft::current($unit),
+            'stamp' => UnitDraft::stamp($unit),
+            'next' => UnitDraft::nextMinor($unit),
+            'topics' => TeachingUnit::query()->whereNotNull('topic')->where('topic', '!=', '')->distinct()->orderBy('topic')->pluck('topic'),
+        ];
+    }
+
+    /**
+     * The search and the list of the readings card. The search looks only at published publications,
+     * as the reading lists of the Database tab do, and leaves out those already chosen.
+     *
+     * @return array<string, mixed>
+     */
+    private function readingsData(Request $request, TeachingUnit $unit): array
+    {
+        if (UnitDraft::isWithheld($unit)) {
+            return [];
+        }
+        $q = self::cleanQuery($request->query('q'));
+        $ids = UnitDraft::readingIds($unit);
+
+        $found = collect();
+        if ($q !== '') {
+            $pattern = Like::contains($q);
+            $found = Publication::published()
+                ->whereNotIn('id', $ids)
+                ->where(fn ($w) => $w->whereRaw("title LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("authors LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("doi LIKE ? ESCAPE '!'", [$pattern]))
+                ->orderByDesc('year')->orderBy('id')->limit(10)->get(['id', 'title', 'authors', 'year']);
+        }
+        $known = Publication::query()->whereIn('id', $ids)->get(['id', 'title', 'authors', 'year', 'status'])->keyBy('id');
+
+        return [
+            'q' => $q,
+            'found' => $found,
+            'readings' => array_map(fn (int $id): array => ['id' => $id, 'publication' => $known->get($id)], $ids),
+        ];
+    }
+
+    /**
+     * The "Versions" list: the current version from the unit itself, then the log lines of earlier
+     * publishing, newest first. Log lines go after two years, so the list can say that older
+     * versions are not listed (docs/DECISIONS.md, "Teaching archive").
+     *
+     * @return array<string, mixed>
+     */
+    private function versionsData(TeachingUnit $unit): array
+    {
+        if ($unit->version_minor === null || UnitDraft::isWithheld($unit)) {
+            return ['versions' => null];
+        }
+        $lines = TeachingLog::query()
+            ->where('teaching_unit_id', $unit->id)->where('action', TeachingLog::PUBLISHED)
+            ->where('detail', '!=', '1.'.$unit->version_minor)
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(21)->get(['id', 'detail', 'created_at']);
+        $hasFirst = $unit->version_minor === 0 || TeachingLog::query()
+            ->where('teaching_unit_id', $unit->id)->where('action', TeachingLog::PUBLISHED)->where('detail', '1.0')->exists();
+
+        return ['versions' => ['older' => $lines->take(20), 'notAllListed' => $lines->count() > 20 || ! $hasFirst]];
+    }
+}

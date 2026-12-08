@@ -8,7 +8,6 @@
 |
 | Not here yet, because their new page does not exist:
 |   concern/     -> /report-a-concern   (R1-17)
-|   lectures/    -> /teaching           (release 3)
 |   submission/  stays on the old site until our own submission form exists (release 5)
 |
 | Old addresses that are the same on the new site (about, news, imprint, get-involved)
@@ -16,6 +15,7 @@
 */
 
 return [
+    'lectures' => '/teaching',
     'conference' => '/conferences',
     'getinvolved' => '/get-involved',
     'ernc21-summary' => '/conferences/ernc21',

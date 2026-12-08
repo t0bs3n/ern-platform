@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
+use App\Http\Controllers\Admin\DatabaseQueueController;
 use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\MembersAdminController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SystemController;
+use App\Http\Controllers\Admin\TeachingUnitAdminController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
@@ -31,6 +33,7 @@ use App\Http\Controllers\PublicationReportController;
 use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Controllers\SavedSearchController;
+use App\Http\Controllers\TeachingController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\ExpireTwoFactorChallenge;
 use App\Http\Middleware\PreventRequestForgery;
@@ -67,6 +70,9 @@ Route::get('events.ics', [EventController::class, 'feed'])->name('events.feed')
 // Podcast and ERN Live (R1-07).
 Route::get('podcast', [MediaController::class, 'podcast'])->name('podcast');
 Route::get('live', [MediaController::class, 'live'])->name('live');
+
+// Teaching library (R3-06). Fixed addresses under teaching/ must stay above teaching/{slug} (R3-07).
+Route::get('teaching', [TeachingController::class, 'index'])->name('teaching.index');
 
 // Code of Conduct, Imprint and Privacy Policy (R1-05).
 Route::get('code-of-conduct', [LegalPageController::class, 'conduct'])->name('conduct');
@@ -253,7 +259,15 @@ Route::prefix('admin')->middleware('admin')->group(function () {
 
     // Database tab (R2-08): the Database Lead and admins correct, hide and show entries.
     Route::middleware('can:manage-database')->prefix('database')->name('admin.database.')->group(function () {
-        Route::redirect('/', '/admin/database/entries')->name('index');
+        Route::redirect('/', '/admin/database/queue')->name('index');
+
+        // The queue of found articles (R2-17).
+        Route::get('queue', [DatabaseQueueController::class, 'index'])->name('queue');
+        Route::get('queue/{candidate}', [DatabaseQueueController::class, 'check'])->whereNumber('candidate')->name('queue.check');
+        Route::post('queue/{candidate}/publish', [DatabaseQueueController::class, 'publish'])->whereNumber('candidate')->name('queue.publish');
+        Route::post('queue/{candidate}/reject', [DatabaseQueueController::class, 'reject'])->whereNumber('candidate')->name('queue.reject');
+        Route::post('queue/{candidate}/undo', [DatabaseQueueController::class, 'undo'])->whereNumber('candidate')->name('queue.undo');
+
         Route::get('entries', [DatabaseAdminController::class, 'entries'])->name('entries');
         // Add a publication by DOI or by hand (R2-19).
         Route::get('entries/new', [DatabaseAdminController::class, 'create'])->name('create');
@@ -280,6 +294,22 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('lists/{list}/draft', [ReadingListAdminController::class, 'draft'])->whereNumber('list')->name('lists.draft');
         Route::get('lists/{list}/delete', [ReadingListAdminController::class, 'confirmDelete'])->whereNumber('list')->name('lists.delete');
         Route::delete('lists/{list}', [ReadingListAdminController::class, 'destroy'])->whereNumber('list')->name('lists.destroy');
+    });
+
+    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. Proposals (R3-17) and the autumn program (R3-11) come later.
+    Route::middleware('can:manage-teaching')->prefix('teaching')->name('admin.teaching.')->group(function () {
+        Route::redirect('/', '/admin/teaching/library')->name('index');
+        Route::get('library', [TeachingUnitAdminController::class, 'library'])->name('library');
+        Route::post('library', [TeachingUnitAdminController::class, 'store'])->name('store');
+        Route::get('units/{unit}', [TeachingUnitAdminController::class, 'edit'])->whereNumber('unit')->name('units.edit');
+        Route::put('units/{unit}', [TeachingUnitAdminController::class, 'update'])->whereNumber('unit')->name('units.update');
+        Route::get('units/{unit}/preview', [TeachingUnitAdminController::class, 'preview'])->whereNumber('unit')->name('units.preview');
+        // Readings in the draft, publishing and taking offline (R3-03). Every {unit} and {publication} is numeric.
+        Route::post('units/{unit}/readings', [TeachingUnitAdminController::class, 'addReading'])->whereNumber('unit')->name('units.readings.add');
+        Route::post('units/{unit}/readings/move', [TeachingUnitAdminController::class, 'moveReading'])->whereNumber('unit')->name('units.readings.move');
+        Route::delete('units/{unit}/readings/{publication}', [TeachingUnitAdminController::class, 'removeReading'])->whereNumber(['unit', 'publication'])->name('units.readings.remove');
+        Route::post('units/{unit}/publish', [TeachingUnitAdminController::class, 'publish'])->whereNumber('unit')->name('units.publish');
+        Route::post('units/{unit}/offline', [TeachingUnitAdminController::class, 'offline'])->whereNumber('unit')->name('units.offline');
     });
 
     // System tab (R0-11): an admin sends a test e-mail to their own address.

@@ -43,7 +43,7 @@ class NoStoreTest extends TestCase
     {
         $admin = User::factory()->withRoles(Role::Admin)->create();
 
-        $addresses = ['/admin', '/admin/members', '/admin/conference', '/admin/system', '/admin/teaching', '/admin/content', '/admin/database', '/admin/database/entries', '/admin/nothing-here'];
+        $addresses = ['/admin', '/admin/members', '/admin/conference', '/admin/system', '/admin/teaching', '/admin/teaching/library', '/admin/content', '/admin/database', '/admin/database/entries', '/admin/nothing-here'];
         foreach ($addresses as $address) {
             $this->assertNoStore($this->actingAs($admin)->get($address), $address);
         }

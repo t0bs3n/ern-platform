@@ -758,7 +758,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Migration and model for `publication_candidates`. Command `ern:find-new-articles`: for each source, from `last_success` minus 3 days (first run: 14 days back) until now, with the terms of question 4 in one constant; keep only works whose title or abstract contains a term; skip works whose DOI or `(source, source_id)` is already a publication or a candidate; insert as `new`. One source failing does not stop the others. `last_success` moves only when a source finished; count failing days in `system_values`. The whole run stops after 5 minutes (checked between pages). Schedule `dailyAt('04:00')->withoutOverlapping(60)` in `routes/console.php`. Command `ern:prune-candidates` (daily) deletes candidates 180 days after their decision. `App\Admin\Attention`: "The search for new articles has failed for N days" when a source failed 3 days in a row (owner "Database Lead", action "Open the queue"). The Database tab shows per source: last success, number found, last error.
 - Test: With faked sources: new works become candidates, duplicates by DOI and by source id are skipped, works without a term are skipped, a failing source leaves the others and its `last_success` unchanged, the overlap of 3 days, the 5-minute stop (with a fake clock), the prune job, the attention line after 3 failing days only for `manage-database`. No candidate is ever public.
 
-### [ ] R2-17 Database tab: the queue
+### [x] R2-17 Database tab: the queue (2026-12-08)
 - Model: opus
 - Needs: R2-08, R2-16
 - Can: The Database Lead checks each article that was found, publishes it with a topic or discards it as not esports, and can undo either.
@@ -787,7 +787,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R2-10, R2-14, R2-17
 - Can: The Database Lead finds entries that are the same publication and merges them into one, without breaking links or anyone's saved library.
 - Mockup: none beyond the outline ("merge duplicates")
-- Do: `/admin/database/duplicates` (`can:manage-database`): pairs of published entries with the same folded title and year, or the same title and first author surname, at most 50 pairs. For a pair, a comparison page with both entries side by side and "Keep this one" for each, then a confirmation page. Merging, in one transaction: move saved rows (without duplicates), reading list rows (without duplicates, keeping the position), reports and, once release 3 exists, `teaching_unit_publication` rows (without duplicates) to the kept entry; fill empty fields of the kept entry from the other; set the other to `merged` with `merged_into_id`; log `merged` with both ids. Nothing is deleted. `/database/{old}` redirects to the kept entry (R2-04). Merging an entry with itself, or into a merged or hidden entry, is refused.
+- Do: `/admin/database/duplicates` (`can:manage-database`): pairs of published entries with the same folded title and year, or the same title and first author surname, at most 50 pairs. For a pair, a comparison page with both entries side by side and "Keep this one" for each, then a confirmation page. Merging, in one transaction: move saved rows (without duplicates), reading list rows (without duplicates, keeping the position), reports and, once release 3 exists, `teaching_unit_publication` rows (without duplicates) to the kept entry, and the same id in `teaching_units.draft.publication_ids` (R3-03; rewritten through the model, without duplicates, keeping the order, at most 10); fill empty fields of the kept entry from the other; set the other to `merged` with `merged_into_id`; log `merged` with both ids. Nothing is deleted. `/database/{old}` redirects to the kept entry (R2-04). Merging an entry with itself, or into a merged or hidden entry, is refused.
 - Test: Saves, list rows and reports move without duplicates; the old address redirects; the kept entry gains missing fields; self-merge and merge into a merged entry refused; nothing is deleted. A member and an editor are refused with 403, a guest is sent to sign-in.
 
 ### [H] R2-21 Settings for the article search and the article check
@@ -888,7 +888,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `public()` leaves out drafts, units without recording permission, and a withheld row inserted with a raw query.
   - Deleting a publication removes its pivot row.
 
-### [ ] R3-02 Teaching tab: library list, editor and drafts
+### [x] R3-02 Teaching tab: library list, editor and drafts (2026-12-08)
 - Model: opus
 - Needs: R3-01
 - Can: The lecture team sees the teaching library, creates a teaching unit, fills it in, saves drafts and previews them.
@@ -914,7 +914,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A log line with the actor's id for each change.
   - Access as stated for the release, on every address.
 
-### [ ] R3-03 Teaching tab: readings, publishing and taking offline
+### [x] R3-03 Teaching tab: readings, publishing and taking offline (2026-12-08)
+- Decided by Tobi on 8 December 2026: at most 10 essential readings per unit; publishing uses the saved draft, with the line "Publishing uses the saved draft. Save your changes first."
 - Decided by Tobi on 8 December 2026: units stay online as an archive while the permission stands; teaching log lines go after 2 years, so the "Versions" list shows what is left and ends with "Older versions are not listed." when older lines are gone (docs/DECISIONS.md, "Teaching archive").
 - Model: opus
 - Needs: R3-02
@@ -994,7 +995,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - An admin deletes a unit with its files, after the fresh password check. A lecture team member is refused the deletion with 403.
   - Access as stated for the release, on every address (the deletion additionally refuses the lecture team).
 
-### [ ] R3-06 Teaching library page
+### [x] R3-06 Teaching library page (2026-12-08)
+- Decided by Tobi on 8 December 2026: the filters apply only when the visitor presses "Show"; the list does not reload by itself on change (accessibility). The "Show" button stays visible.
 - Model: sonnet
 - Needs: R3-01
 - Can: A visitor opens the Teaching library, reads the two ways to use it, and filters the teaching units by topic, level and readiness.
@@ -1165,6 +1167,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - Library section "Autumn series <year>":
     - shows the published series whose last lecture is at most 60 days past, otherwise the next published one; without one, the section and its hero button are hidden;
+    - the hero button "Autumn series <year>" and the card "Follow the autumn series" ("Two ways to use it") are shown only when a series is shown; R3-06 builds both without that check.
     - schedule note, intro text, and the buttons "Run it as a course: the guide" and "Dates in the calendar" (`/events?kind=Lecture`, filled by R3-13);
     - numbered list: "Lecture n · <weekday, day month year>", the public title or the topic, the speaker or "Speaker to be announced", the tag "Live lecture scheduled", and either the questions in a `<details>` or "Questions to discuss follow with the teaching materials.";
     - the card "Across the series: questions for the essay", without the mockup's "examples" sentence.

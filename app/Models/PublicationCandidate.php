@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Database\Factories\PublicationCandidateFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -11,6 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class PublicationCandidate extends Model
 {
+    /** @use HasFactory<PublicationCandidateFactory> */
+    use HasFactory;
+
     public const NEW = 'new';
 
     public const PUBLISHED = 'published';
@@ -50,5 +55,20 @@ class PublicationCandidate extends Model
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /** Where "Open at the publisher" leads: the DOI, or else an https address, or nowhere. */
+    public function publisherUrl(): ?string
+    {
+        if ($this->doi) {
+            return 'https://doi.org/'.implode('/', array_map('rawurlencode', explode('/', $this->doi)));
+        }
+
+        return $this->url && str_starts_with(strtolower($this->url), 'https://') ? $this->url : null;
+    }
+
+    public function sourceLabel(): string
+    {
+        return ['crossref' => 'Crossref', 'openalex' => 'OpenAlex', 'pubmed' => 'PubMed'][$this->source] ?? ucfirst((string) $this->source);
     }
 }

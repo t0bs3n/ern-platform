@@ -81,3 +81,7 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R2-12: Members save searches in their library, each with a feed address; visitors keep saved searches in their browser. E-mails for new matches come later.
 - 2026-12-08 R2-16: Every night the platform looks for new esports articles in Crossref, OpenAlex and PubMed and puts them in a queue for the Database Lead; the Database tab shows how each source did.
 - 2026-12-08 R3-01: The platform has teaching units with their readings and a log; a unit titled like one of the two withheld ERNC26 talks can never be saved or shown (their abstracts stay).
+- 2026-12-08 R2-17: The Database Lead checks found articles in a queue, publishes them with a topic or discards them, and can undo either within 7 days.
+- 2026-12-08 R3-02: The lecture team and admins have a Teaching tab with the list of teaching units, an editor that saves drafts (two people cannot overwrite each other) and a preview.
+- 2026-12-08 R3-06: Visitors browse the public teaching library at /teaching and filter it by topic, level and ready units; the old address /lectures leads there.
+- 2026-12-08 R3-03: The lecture team adds up to 10 essential readings to a teaching unit, publishes the saved draft as a new version, takes a unit offline with one click, and sees its versions.
