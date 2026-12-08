@@ -79,3 +79,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R1-43: The release check sheet has 16 more tasks for the security features (36 in all).
 - 2026-12-08 R2-11: Visitors without an account save publications in their own browser (nothing is sent to ERN) and move them into their account after signing in.
 - 2026-12-08 R2-12: Members save searches in their library, each with a feed address; visitors keep saved searches in their browser. E-mails for new matches come later.
+- 2026-12-08 R2-16: Every night the platform looks for new esports articles in Crossref, OpenAlex and PubMed and puts them in a queue for the Database Lead; the Database tab shows how each source did.
