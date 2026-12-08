@@ -279,7 +279,12 @@ class TeachingPublishTest extends TestCase
         $p->forceFill(['status' => Publication::HIDDEN])->save();
 
         $this->publish($unit)->assertSessionHasErrors(['publication_ids' => 'A reading is no longer in the research database. Remove it before publishing.']);
+        $this->assertUnchanged($unit);
 
+        $merged = Publication::factory()->create();
+        DB::table('publications')->where('id', $merged->id)->update(['status' => Publication::MERGED]);
+        $unit = $this->drafted(['publication_ids' => [$merged->id]]);
+        $this->publish($unit)->assertSessionHasErrors('publication_ids');
         $this->assertUnchanged($unit);
         $this->assertSame(0, DB::table('teaching_unit_publication')->count());
     }
@@ -476,7 +481,7 @@ class TeachingPublishTest extends TestCase
     {
         $unit = TeachingUnit::factory()->create();
 
-        $html = $this->actingAs($this->team)->get('/admin/teaching/units/'.$unit->id)->assertSee('Save a draft first.')->getContent();
+        $html = $this->actingAs($this->team)->get('/admin/teaching/units/'.$unit->id)->assertSee('Save a draft first.')->assertSee('Publishing uses the saved draft. Save your changes first.')->getContent();
 
         $this->assertMatchesRegularExpression('/<button[^>]*type="submit"[^>]*disabled[^>]*>\s*Publish version 1\.0\s*<\/button>/', $html);
         $this->assertStringContainsString('Publishing changes the unit page, the class plans and the package. Nobody is notified. Teachers see the new version number.', $html);
@@ -504,5 +509,55 @@ class TeachingPublishTest extends TestCase
         $html = $this->actingAs($this->team)->get('/admin/teaching/units/'.$unit->id)->getContent();
 
         $this->assertMatchesRegularExpression('/class="btn btn-outline x-btn-sm" type="submit">Save the draft</', $html);
+    }
+
+    public function test_a_deleted_reading_can_be_removed_and_then_the_unit_publishes(): void
+    {
+        $p = Publication::factory()->create();
+        $unit = $this->drafted(['publication_ids' => [$p->id]]);
+        DB::table('publications')->where('id', $p->id)->delete();
+        $this->publish($unit)->assertSessionHasErrors('publication_ids');
+
+        $this->actingAs($this->team)->delete('/admin/teaching/units/'.$unit->id.'/readings/'.$p->id, ['draft_saved_at' => (string) $unit->fresh()->draft_saved_at->getTimestamp()])
+            ->assertSessionHasNoErrors();
+        $this->publish($unit)->assertSessionHasNoErrors();
+
+        $this->assertSame(0, $unit->fresh()->version_minor);
+    }
+
+    public function test_a_draft_with_more_than_ten_readings_is_refused(): void
+    {
+        $ids = Publication::factory()->count(11)->create()->pluck('id')->all();
+        $unit = $this->drafted(['publication_ids' => $ids]);
+
+        $this->publish($unit)->assertSessionHasErrors(['publication_ids' => 'At most 10 essential readings.']);
+
+        $this->assertUnchanged($unit);
+    }
+
+    public function test_nothing_yet_on_a_live_unit_takes_it_out_of_public_with_a_new_version(): void
+    {
+        $unit = TeachingUnit::factory()->ready()->create();
+        $unit->forceFill(['draft' => UnitDraft::merge($unit, []), 'draft_saved_at' => now()->subMinute()])->save();
+        $this->assertCount(1, TeachingUnit::public()->get());
+
+        $this->publish($unit, 'draft')->assertSessionHas('status', 'Version 1.1 is saved. Nothing is public.');
+
+        $this->assertCount(0, TeachingUnit::public()->get());
+        $this->assertSame(1, $unit->fresh()->version_minor);
+        $this->assertSame('1.1', TeachingLog::where('action', TeachingLog::PUBLISHED)->sole()->detail);
+    }
+
+    public function test_take_offline_works_when_the_draft_holds_a_withheld_title(): void
+    {
+        $unit = TeachingUnit::factory()->ready()->create();
+        DB::table('teaching_units')->where('id', $unit->id)->update(['draft' => json_encode(['title' => 'Equality Work in Esports']), 'draft_saved_at' => now()]);
+
+        $this->actingAs($this->team)->post('/admin/teaching/units/'.$unit->id.'/offline')->assertSessionHasNoErrors();
+
+        $unit->refresh();
+        $this->assertSame(TeachingUnit::DRAFT, $unit->status);
+        $this->assertNull($unit->draft);
+        $this->assertSame(1, TeachingLog::where('action', TeachingLog::OFFLINE)->count());
     }
 }

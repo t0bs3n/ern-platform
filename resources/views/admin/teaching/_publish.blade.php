@@ -28,6 +28,7 @@
                 <span class="x-small x-muted">Save a draft first.</span>
             @endunless
         </div>
+        <p class="x-small x-muted" style="margin:0">Publishing uses the saved draft. Save your changes first.</p>
         <p class="x-small x-muted" style="margin:0">Publishing changes the unit page, the class plans and the package. Nobody is notified. Teachers see the new version number.</p>
     </form>
 

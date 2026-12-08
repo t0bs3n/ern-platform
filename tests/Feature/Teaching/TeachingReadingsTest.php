@@ -133,7 +133,10 @@ class TeachingReadingsTest extends TestCase
         $hidden = $this->publication();
         $hidden->forceFill(['status' => Publication::HIDDEN])->save();
 
-        foreach ([$hidden->id, 999999, 'abc', ''] as $bad) {
+        $merged = $this->publication();
+        DB::table('publications')->where('id', $merged->id)->update(['status' => Publication::MERGED]);
+
+        foreach ([$hidden->id, $merged->id, 999999, 'abc', ''] as $bad) {
             $this->add($bad)->assertSessionHasErrors(['readings' => 'Choose a publication from the search.']);
         }
         $this->assertNull($this->unit->fresh()->draft);
@@ -340,5 +343,18 @@ class TeachingReadingsTest extends TestCase
 
         $this->assertNull(DB::table('teaching_units')->where('id', $id)->value('draft'));
         $this->assertSame(0, TeachingLog::count());
+    }
+
+    public function test_a_reading_whose_publication_row_is_gone_can_be_removed(): void
+    {
+        $p = $this->publication();
+        $this->add($p->id);
+        DB::table('teaching_unit_publication')->where('publication_id', $p->id)->delete();
+        DB::table('publications')->where('id', $p->id)->delete();
+
+        $this->actingAs($this->team)->get($this->url())->assertOk()->assertSee('No longer in the database');
+        $this->remove($p->id)->assertSessionHasNoErrors()->assertSessionHas('status', 'Removed from the readings of the draft.');
+
+        $this->assertSame([], $this->ids());
     }
 }

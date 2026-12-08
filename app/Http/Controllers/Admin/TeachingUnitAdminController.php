@@ -179,7 +179,7 @@ class TeachingUnitAdminController extends Controller
         }, 'The order is saved in the draft.');
     }
 
-    public function removeReading(Request $request, TeachingUnit $unit, Publication $publication): RedirectResponse
+    public function removeReading(Request $request, TeachingUnit $unit, int $publication): RedirectResponse
     {
         $input = Validator::make($request->all(), ['draft_saved_at' => ['present', 'nullable', 'integer']], ['draft_saved_at.*' => self::STALE]);
         if ($input->fails()) {
@@ -188,11 +188,11 @@ class TeachingUnitAdminController extends Controller
 
         return $this->changeReadings($request, $unit, $input->validated()['draft_saved_at'], function (TeachingUnit $locked) use ($publication) {
             $ids = UnitDraft::readingIds($locked);
-            if (! in_array($publication->id, $ids, true)) {
+            if (! in_array($publication, $ids, true)) {
                 return 'Nothing changed: it was not in the readings.';
             }
 
-            return $this->draftWithReadings($locked, array_values(array_diff($ids, [$publication->id])));
+            return $this->draftWithReadings($locked, array_values(array_diff($ids, [$publication])));
         }, 'Removed from the readings of the draft.');
     }
 
@@ -291,6 +291,10 @@ class TeachingUnitAdminController extends Controller
             return $back->withErrors($errors)->withInput(['status' => $status]);
         }
 
+        if ($status === TeachingUnit::DRAFT) {
+            return $back->with('status', 'Version 1.'.$minor.' is saved. Nothing is public.');
+        }
+
         return $back->with('status', 'Version 1.'.$minor.' is published. Teachers see it on the unit page and in the package.');
     }
 
@@ -308,7 +312,12 @@ class TeachingUnitAdminController extends Controller
                 if ($locked->status === TeachingUnit::DRAFT) {
                     return 'The unit is offline already.';
                 }
-                $locked->forceFill(['status' => TeachingUnit::DRAFT])->save();
+                $locked->forceFill(['status' => TeachingUnit::DRAFT]);
+                // A draft with a withheld title (raw data) must not stop the unit from going offline: it is dropped.
+                if (UnitDraft::isWithheld($locked)) {
+                    $locked->forceFill(['draft' => null, 'draft_saved_at' => null, 'draft_saved_by' => null]);
+                }
+                $locked->save();
                 TeachingLog::write(TeachingLog::OFFLINE, $actor, $locked->id, null, $locked->version_minor === null ? null : '1.'.$locked->version_minor);
 
                 return null;

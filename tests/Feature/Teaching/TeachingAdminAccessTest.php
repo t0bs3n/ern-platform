@@ -237,9 +237,10 @@ class TeachingAdminAccessTest extends TestCase
             }
             $this->actingAs($user)->delete('/admin/teaching/units/'.$u.'/readings/'.$pubs[0]->id, $body)->assertNotFound();
         }
-        foreach (['abc', '999999'] as $p) {
-            $this->actingAs($user)->delete('/admin/teaching/units/'.$unit->id.'/readings/'.$p, $body)->assertNotFound();
-        }
+        $this->actingAs($user)->delete('/admin/teaching/units/'.$unit->id.'/readings/abc', $body)->assertNotFound();
+        // An id with no publication is not a 404: a reading whose row is gone must still be removable. It just changes nothing.
+        $this->actingAs($user)->delete('/admin/teaching/units/'.$unit->id.'/readings/999999', $body)
+            ->assertSessionHasErrors(['readings' => 'Nothing changed: it was not in the readings.']);
     }
 
     public function test_the_editor_with_a_search_is_not_stored(): void
