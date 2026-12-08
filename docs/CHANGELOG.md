@@ -81,3 +81,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R2-12: Members save searches in their library, each with a feed address; visitors keep saved searches in their browser. E-mails for new matches come later.
 - 2026-12-08 R2-16: Every night the platform looks for new esports articles in Crossref, OpenAlex and PubMed and puts them in a queue for the Database Lead; the Database tab shows how each source did.
 - 2026-12-08 R3-01: The platform has teaching units with their readings and a log; a unit titled like one of the two withheld ERNC26 talks can never be saved or shown (their abstracts stay).
+- 2026-12-08 R2-17: The Database Lead checks found articles in a queue, publishes them with a topic or discards them, and can undo either within 7 days.
