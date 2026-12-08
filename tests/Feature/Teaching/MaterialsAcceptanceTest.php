@@ -217,7 +217,8 @@ class MaterialsAcceptanceTest extends TestCase
             ->assertDontSee('<script>alert(1)</script>', false)->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertSee('Line two &amp; more', false);
         $this->assertStringContainsString('white-space:pre-line', $page->getContent());
-        $this->assertSame(['reading', 'questions', 'activity', 'accepted_at'], array_keys($unit->fresh()->draft['from_speaker']));
+        // MySQL keeps JSON keys in its own order: compare the set of keys, not their order.
+        $this->assertEqualsCanonicalizing(['reading', 'questions', 'activity', 'accepted_at'], array_keys($unit->fresh()->draft['from_speaker']));
         $this->assertNull($unit->fresh()->draft['from_speaker']['activity']);
     }
 
