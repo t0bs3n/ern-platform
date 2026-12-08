@@ -45,7 +45,8 @@ Other places:
 | `user_roles`, `saved_publications` | the member's rows are deleted |
 | `sessions` | the member's rows are deleted (`EndSessions`). `ip_address` and `user_agent` stay empty (R1-37) |
 | `password_reset_tokens` | the member's row is deleted, before the address is overwritten |
-| `member_admin_log`, `database_log`, `content_log` | kept 2 years (R1-39), ids and action words only |
+| `member_admin_log`, `database_log`, `content_log`, `teaching_log` | kept 2 years (R1-39, R3-01), ids and action words only |
+| `teaching_units.draft_saved_by` | kept: an id only (R3-01). Set to null if the user row is ever deleted |
 | `publication_reports` | kept: ids and action words only (own rule) |
 | `team_sign_ins` | deleted after 90 days (R1-39): member id, time and a keyed hash of the network |
 | `membership_decisions` | kept: the board's record (application date, agreement time, deciding admin, member id). It names nobody. |
@@ -385,7 +386,7 @@ A teaching unit. The published content lives in the columns. The editor works on
 | Field | Type | Notes |
 |---|---|---|
 | id | bigint | |
-| slug | string(90), unique | Made once from the title, at most 80 characters, `-2` and up on a clash. Never `guide`, `propose`, `my-lectures` or `series`. |
+| slug | string(90), unique | Made once from the title, at most 80 characters, `-2` and up on a clash. Never `guide`, `propose`, `my-lectures` or `series`: a reserved word or a taken address moves on to the next number. |
 | title | string(250) | Never one of the two withheld ERNC26 talks (see below). |
 | speaker_line | string(500) | As the abstracts' "by" line: names and institutions. |
 | topic | string(60) | Free text. The library's topic filter lists the topics of public units. |
@@ -417,7 +418,7 @@ A teaching unit. The published content lives in the columns. The editor works on
 | draft | json, nullable | Every content field above, plus `publication_ids`, the new `slides_path` and the chosen `status`. |
 | draft_saved_at | timestamp, nullable | Also guards against two people saving over each other. |
 | draft_saved_by | foreignId → users, nullable, nullOnDelete | |
-| lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Added by the migration of R3-14, once `lecture_proposals` exists. Unique: one unit per proposal. |
+| lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Not there as built by R3-01. Added by the migration of R3-14, once `lecture_proposals` exists. Unique: one unit per proposal. |
 | created_at, updated_at | timestamps | |
 
 Indexes: `slug` unique, `(status, topic)`, `(status, level)`.
@@ -426,7 +427,7 @@ Public means: `status` is `recording` or `ready`, `permission_recording` is true
 
 ### teaching_unit_publication
 
-The essential readings: `teaching_unit_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `position` (smallint unsigned). Primary key `(teaching_unit_id, publication_id)`. Hidden or merged publications are left out when shown.
+The essential readings: `teaching_unit_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `position` (smallint unsigned). Primary key `(teaching_unit_id, publication_id)`, plus an index on `publication_id` (the cascade and the move of rows look up by publication). R2-20 moves these rows to the publication that is kept when it merges duplicates. Hidden or merged publications are left out when shown.
 
 ### teaching_log
 
@@ -441,6 +442,8 @@ Who did what in the Teaching tab and in "My lectures". Ids and an action word on
 | teaching_unit_id | unsigned bigint, nullable | No foreign key, for the same reason. |
 | detail | string(60), nullable | A step name, a version "1.3", a count. Never free text from a person. |
 | created_at | timestamp | |
+
+Indexes: `created_at` (the 2-year job), `(teaching_unit_id, created_at)` (the "Versions" list), `lecture_proposal_id`. The action words are at most 20 characters and are listed in `TeachingLog::ACTIONS`. R3-01 builds the table and the model and writes no line.
 
 ### Retention (subject to open question 4)
 
@@ -463,7 +466,10 @@ Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. Th
 
 ### Code that connects it
 
-- `App\Teaching\WithheldTalks::isWithheld(string $title): bool`. It folds the title to lower-case ASCII, turns everything that is not a letter or digit into single spaces, and refuses when the result *starts with* "being an esports fan across borders" or "equality work in esports", so the full titles with their subtitles are caught too. It is used by a `saving` listener on `TeachingUnit` (which throws, for the title and for the draft title), by the editor's validation, and by `scopePublic()` as a second guard. Release 4 uses it for recordings and transcripts on abstract pages. It quotes `docs/DECISIONS.md` section 3.
+- `App\Teaching\WithheldTalks::isWithheld(?string $title): bool`. It folds the title: full-width letters and ligatures become plain letters (Unicode form KC), invisible format characters are removed, accents become ASCII, the text goes to lower case, every run of characters that is not a letter or digit becomes one space, and "e sports" becomes "esports". It refuses when the folded title *contains* "being an esports fan across borders" or "equality work in esports" as whole words, so full titles with subtitles, a prefix such as "ERNC26 talk:", other case, quotes and dashes are all caught, and "Inequality Work in Esports" is not. (The backlog text said "starts with"; this is stricter and waits for Tobi's confirmation.) It is used by a `saving` listener on `TeachingUnit` (which throws `WithheldTalkException`, for the title and for the draft title), by the editor's validation, and by `scopePublic()` and `isPublic()` as a second guard. Release 4 uses it for recordings and transcripts on abstract pages. It quotes `docs/DECISIONS.md` section 3. It reads titles only: a unit about one of these talks under a neutral title is not caught.
+- Teaching units are never written past the model: no `saveQuietly`, `updateQuietly`, `withoutEvents` and no query-builder `insert`, `update` or `upsert` on `teaching_units` in `app/` (a test enforces it). Deleting is allowed, so a stray row can be removed.
+- What later tasks must do with units: (1) every public read starts from `TeachingUnit::public()` (library list, filter values, counts, unit page, teacher guide, package, single files, series lecture links, calendar, feeds, sitemap, member overview, search); a unit reached through a relation is checked with `isPublic()`. (2) Public routes never use implicit route-model binding for `TeachingUnit`; they look up `TeachingUnit::public()->where('slug', $slug)->firstOrFail()`, so a withheld, draft, offline or unpermitted unit gives the same 404 as an unknown address. (3) Admin lists may show a withheld row so that an admin can delete it, marked with `WithheldTalks::MESSAGE`; it can never be saved or published. (4) Every public teaching page keeps a test that a withheld row written with a raw query is absent or gives 404. (5) Log lines never hold a title: `detail` holds a version, a step word or a count.
+- `App\Teaching\Lines`: `split`, `join` and `fits` for the line fields (one item per line, empty lines dropped, at most 10 lines of 300 characters).
 - `App\Teaching\Recording`: parses a YouTube or Twitch address into provider and id, and gives `watchUrl($seconds)` and `embedUrl($seconds, $host)` (youtube-nocookie.com, player.twitch.tv).
 - `App\Teaching\Chapters`, `App\Teaching\Transcript`: parse the editor's text (WebVTT, SRT or `m:ss` lines) and search passages.
 - `App\Teaching\ClassPlan`: the 45, 60 and 90 minute plans of the mockup's `planFor`.
@@ -482,9 +488,10 @@ The command `ern:delete-old-logs` runs every day and once after every restore (s
 | `member_admin_log` | 2 years | `MemberAdminLog::KEEP_YEARS` |
 | `database_log` | 2 years | `DatabaseLog::KEEP_YEARS` |
 | `content_log` | 2 years | `ContentLog::KEEP_YEARS` |
+| `teaching_log` | 2 years | `TeachingLog::KEEP_YEARS` |
 | `team_sign_ins` | 90 days | `TeamSignIn::KEEP_DAYS` |
 | technical log files `laravel-YYYY-MM-DD.log` | 14 days | `LOG_DAILY_DAYS` (config `logging.channels.daily.max_files`) |
 
-The framework's daily log driver keeps the newest 14 files, not 14 days, so with rare errors a file could stay for months. The job therefore also deletes files of that name that are older than the days, in the configured log folder only (never `laravel.log`, never another file). `teaching_log` joins the job in release 3 (R3-01). Never touched by the job: `membership_decisions`, `restore_role_differences`, `publication_reports`, the erasure list and the backups.
+The framework's daily log driver keeps the newest 14 files, not 14 days, so with rare errors a file could stay for months. The job therefore also deletes files of that name that are older than the days, in the configured log folder only (never `laravel.log`, never another file). `teaching_log` joined the job in release 3 (R3-01). Never touched by the job: `membership_decisions`, `restore_role_differences`, `publication_reports`, the erasure list and the backups.
 
 The Logs list (admin area, System, Logs, `/admin/system/logs/{log}`) is read-only and shows four lists: members, database, content and sign-ins, newest first, 50 a page. It shows the names of the people in the lines while their account exists, and "A member who has since left" afterwards. It never shows the network value of a sign-in.

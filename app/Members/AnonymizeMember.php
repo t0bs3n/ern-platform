@@ -48,6 +48,8 @@ final class AnonymizeMember
         'restore_role_differences.member_id' => 'keep',
         'content_log.actor_id' => 'keep',
         'team_sign_ins.member_id' => 'keep',
+        'teaching_units.draft_saved_by' => 'keep',
+        'teaching_log.actor_id' => 'keep',
     ];
 
     public function __construct(private readonly EndSessions $sessions) {}

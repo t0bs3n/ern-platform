@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\ContentLog;
 use App\Models\DatabaseLog;
 use App\Models\MemberAdminLog;
+use App\Models\TeachingLog;
 use App\Models\TeamSignIn;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -13,7 +14,7 @@ use Illuminate\Console\Command;
 /**
  * Deletes log lines after their keeping period and technical log files after their days (R1-39).
  * The list of tables is fixed on purpose: nothing else is ever touched (not the board's decisions,
- * not the backups, not the erasure list). R3-01 adds `teaching_log` here. Reports numbers only.
+ * not the backups, not the erasure list). `teaching_log` is on the list since R3-01. Reports numbers only.
  */
 #[Signature('ern:delete-old-logs')]
 #[Description('Delete log lines and technical log files after their keeping period')]
@@ -27,10 +28,11 @@ class DeleteOldLogs extends Command
         $members = MemberAdminLog::where('created_at', '<', now()->subYears(MemberAdminLog::KEEP_YEARS))->delete();
         $database = DatabaseLog::where('created_at', '<', now()->subYears(DatabaseLog::KEEP_YEARS))->delete();
         $content = ContentLog::where('created_at', '<', now()->subYears(ContentLog::KEEP_YEARS))->delete();
+        $teaching = TeachingLog::where('created_at', '<', now()->subYears(TeachingLog::KEEP_YEARS))->delete();
         $signIns = TeamSignIn::where('created_at', '<', now()->subDays(TeamSignIn::KEEP_DAYS))->delete();
         $files = $this->deleteOldFiles();
 
-        $this->info("Deleted {$members} line(s) of the members log, {$database} of the database log, {$content} of the content log, {$signIns} sign-in(s) and {$files} log file(s).");
+        $this->info("Deleted {$members} line(s) of the members log, {$database} of the database log, {$content} of the content log, {$teaching} of the teaching log, {$signIns} sign-in(s) and {$files} log file(s).");
 
         return self::SUCCESS;
     }
