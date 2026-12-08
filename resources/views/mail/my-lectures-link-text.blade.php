@@ -13,8 +13,10 @@ Proposal sent on {{ $link['sent_on'] }}:
 {{ $link['url'] }}
 
 @endforeach
+@if (($reason ?? 'requested') !== 'address')
 Links you received earlier no longer work.
 
+@endif
 @if (count($links) > 1)
 Anyone with these links can see and change your proposals. Do not forward them.
 @else

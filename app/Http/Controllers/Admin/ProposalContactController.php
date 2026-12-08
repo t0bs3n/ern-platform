@@ -22,6 +22,7 @@ use Throwable;
  * A new private link and a changed name or address of a proposal (R3-18). The routes sit behind `can:manage-teaching`.
  * The new link is stored first and mailed after the commit, at once and never queued, to the bare address. The token
  * is never flashed, logged, put in the session or shown. A failed mail is logged with the error class only.
+ * A failure message is a plain `status` note, not a validation error, because the change itself was saved.
  */
 class ProposalContactController extends Controller
 {
@@ -30,7 +31,7 @@ class ProposalContactController extends Controller
         [$token, $email] = ProposalContact::renewLink($proposal->id, $request->user()->id);
 
         if (! $this->sendLink($proposal, $email, $token, MyLecturesLink::RENEWED)) {
-            return $this->toProposal($proposal)->withErrors(['link' => 'The old link no longer works, but the e-mail could not be sent. Try again later.']);
+            return $this->toProposal($proposal)->with('status', 'The old link no longer works, but the e-mail could not be sent. Try again later.');
         }
 
         return $this->toProposal($proposal)->with('status', 'A new private link was sent to the speaker. The old link no longer works.');
@@ -72,10 +73,10 @@ class ProposalContactController extends Controller
         $noticeSent = $this->send($proposal, $change->oldEmail, new ProposalAddressChanged);
 
         if (! $linkSent) {
-            return $this->toProposal($proposal)->withErrors(['contact' => 'The address is saved, but the e-mail with the new link could not be sent. Press “Make a new private link” to try again.']);
+            return $this->toProposal($proposal)->with('status', 'The address is saved, but the e-mail with the new link could not be sent. Press “Make a new private link” to try again.');
         }
         if (! $noticeSent) {
-            return $this->toProposal($proposal)->withErrors(['contact' => 'The address is saved and the new link was sent, but the notice to the old address could not be sent.']);
+            return $this->toProposal($proposal)->with('status', 'The address is saved and the new link was sent, but the notice to the old address could not be sent.');
         }
 
         return $this->toProposal($proposal)->with('status', 'Saved. The new address got a new private link, and the old address got a notice.');

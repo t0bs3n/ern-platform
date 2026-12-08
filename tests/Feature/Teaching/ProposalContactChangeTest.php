@@ -207,7 +207,10 @@ class ProposalContactChangeTest extends TestCase
             public function send(): void {}
         });
         $this->change($proposal, ['email' => 'new@example.test'])
-            ->assertSessionHasErrors(['contact' => 'The address is saved, but the e-mail with the new link could not be sent. Press “Make a new private link” to try again.']);
+            ->assertSessionHas('status', 'The address is saved, but the e-mail with the new link could not be sent. Press “Make a new private link” to try again.')
+            ->assertSessionHasNoErrors();
+        $this->actingAs($this->team)->get('/admin/teaching/proposals/'.$proposal->id)
+            ->assertSee('The address is saved, but the e-mail with the new link could not be sent.')->assertDontSee('Not saved.');
         $this->assertSame('new@example.test', $proposal->fresh()->email);
 
         $this->assertSame([['An e-mail from the Teaching tab could not be sent.', ['error' => \RuntimeException::class]]], $logged);
@@ -225,6 +228,35 @@ class ProposalContactChangeTest extends TestCase
         Mail::shouldReceive('to')->once()->with('old@example.test')->andThrow(new \RuntimeException('no to old@example.test'));
 
         $this->change($proposal, ['email' => 'new@example.test'])
-            ->assertSessionHasErrors(['contact' => 'The address is saved and the new link was sent, but the notice to the old address could not be sent.']);
+            ->assertSessionHas('status', 'The address is saved and the new link was sent, but the notice to the old address could not be sent.')
+            ->assertSessionHasNoErrors();
+        $this->actingAs($this->team)->get('/admin/teaching/proposals/'.$proposal->id)
+            ->assertSee('The address is saved and the new link was sent, but the notice to the old address could not be sent.')->assertDontSee('Not saved.');
+    }
+
+    public function test_name_and_address_changed_together_save_both(): void
+    {
+        [$proposal] = $this->proposalWithToken(['email' => 'old@example.test', 'name' => 'Zora Invented']);
+
+        $this->change($proposal, ['name' => 'Nina Newname', 'email' => 'new@example.test'])->assertSessionHasNoErrors();
+
+        $this->assertSame('Nina Newname', $proposal->fresh()->name);
+        $this->assertSame('new@example.test', $proposal->fresh()->email);
+        Mail::assertSent(MyLecturesLink::class, 1);
+    }
+
+    public function test_the_address_link_mail_does_not_say_earlier_links_stopped_but_the_requested_mail_still_does(): void
+    {
+        $links = [['sent_on' => '3 January 2027', 'url' => 'https://example.test/teaching/my-lectures/'.str_repeat('a', 48)]];
+        $team = (string) config('ern.lecture_team_email');
+        $sentence = 'Links you received earlier no longer work.';
+        $render = fn (string $reason) => [(new MyLecturesLink($links, $reason))->render(), view('mail.my-lectures-link-text', ['links' => $links, 'team' => $team, 'reason' => $reason])->render()];
+
+        foreach ($render('address') as $text) {
+            $this->assertStringNotContainsString($sentence, $text);
+        }
+        foreach ([...$render('requested'), ...$render('renewed')] as $text) {
+            $this->assertStringContainsString($sentence, $text);
+        }
     }
 }

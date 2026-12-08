@@ -145,8 +145,10 @@ class ProposalLinkRenewTest extends TestCase
             $logged[] = [$message, $context];
         });
 
-        $this->renew($proposal)->assertSessionHasErrors(['link' => 'The old link no longer works, but the e-mail could not be sent. Try again later.'])
-            ->assertSessionMissing('status');
+        $this->renew($proposal)->assertSessionHas('status', 'The old link no longer works, but the e-mail could not be sent. Try again later.')
+            ->assertSessionHasNoErrors();
+        $this->actingAs($this->team)->get('/admin/teaching/proposals/'.$proposal->id)
+            ->assertSee('The old link no longer works, but the e-mail could not be sent. Try again later.')->assertDontSee('Not saved.');
 
         $this->assertNotSame($hash, $proposal->fresh()->token_hash);
         $this->get('/teaching/my-lectures/'.$old)->assertNotFound();

@@ -15,7 +15,9 @@
         <p>Proposal sent on {{ $link['sent_on'] }}: <a href="{{ $link['url'] }}">Open My lectures</a></p>
         <p style="word-break: break-all;">{{ $link['url'] }}</p>
     @endforeach
-    <p>Links you received earlier no longer work.</p>
+    @if (($reason ?? 'requested') !== 'address')
+        <p>Links you received earlier no longer work.</p>
+    @endif
     <p>{{ count($links) > 1 ? 'Anyone with these links can see and change your proposals. Do not forward them.' : 'Anyone with this link can see and change this proposal. Do not forward it.' }}</p>
     @if (($reason ?? 'requested') === 'renewed')
         <p>Questions? Write to the lecture team at {{ $team }}.</p>

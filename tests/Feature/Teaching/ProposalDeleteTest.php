@@ -9,6 +9,7 @@ use App\Models\SeriesLecture;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Models\User;
+use App\Teaching\ProposalDeleter;
 use App\Teaching\ProposalWorkflow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -234,5 +235,25 @@ class ProposalDeleteTest extends TestCase
         $this->destroy($gone);
 
         $this->assertSame(2, DB::table('lecture_proposals')->count());
+    }
+
+    public function test_the_folder_is_deleted_only_after_the_commit(): void
+    {
+        $proposal = LectureProposal::factory()->create(['step' => 0]);
+        Storage::disk('local')->put('teaching/proposals/'.$proposal->id.'/invented.pdf', 'invented');
+        // The log line is written after the row delete, inside the transaction: if it fails, everything rolls back.
+        TeachingLog::creating(function (): void {
+            throw new \RuntimeException('The log line failed.');
+        });
+
+        try {
+            ProposalDeleter::delete($proposal->id, (string) $proposal->step, (string) $proposal->outcome, $this->team->id);
+            $this->fail('The deletion should have failed.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('The log line failed.', $e->getMessage());
+        }
+
+        $this->assertNotNull($proposal->fresh());
+        Storage::disk('local')->assertExists('teaching/proposals/'.$proposal->id.'/invented.pdf');
     }
 }
