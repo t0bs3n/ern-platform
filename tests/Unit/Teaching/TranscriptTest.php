@@ -63,6 +63,15 @@ class TranscriptTest extends TestCase
     {
         $this->assertSame("0:01 One\n0:02 Two", Transcript::parse("\u{FEFF}0:01 One\r\n0:02 Two\r\n"));
         $this->assertSame('0:01 One', Transcript::parse("\u{FEFF}WEBVTT\r\n\r\n00:01.000 --> 00:02.000\r\nOne\r\n"));
+        // Only a whole byte order mark is removed, never the first byte of a character such as U+FF01.
+        $this->assertSame("0:01 \u{FF01}wow", Transcript::parse("\u{FEFF}0:01 \u{FF01}wow"));
+        $this->assertSame("\u{FF01}", mb_substr(Transcript::parse("0:01 \u{FF01}"), 5));
+    }
+
+    public function test_seconds_and_minutes_above_59_are_refused_in_vtt_times(): void
+    {
+        $this->expectException(TeachingInputException::class);
+        Transcript::parse("WEBVTT\n\n00:00:99.000 --> 00:01:00.000\nOne\n");
     }
 
     public function test_entities_decode_to_text_not_markup(): void

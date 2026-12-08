@@ -180,6 +180,32 @@ class TeachingRecordingEditorTest extends TestCase
         $this->save(['recording_minutes' => '10', 'chapters' => '9:59 Almost'])->assertSessionHasNoErrors();
     }
 
+    public function test_chapters_without_a_sent_length_are_checked_against_the_stored_length(): void
+    {
+        $withoutLength = function (string $chapters): TestResponse {
+            $form = $this->form(['chapters' => $chapters]);
+            unset($form['recording_minutes']);
+
+            return $this->actingAs($this->team)->from($this->address())->put($this->address(), $form);
+        };
+
+        $this->unit->forceFill(['recording_minutes' => null, 'draft' => null])->save();
+        $withoutLength('0:00 A')->assertSessionHasErrors(['chapters' => 'Enter the length in minutes first.']);
+        $this->assertNull($this->unit->fresh()->draft);
+
+        $this->save(['recording_minutes' => '10', 'chapters' => '0:00 A'])->assertSessionHasNoErrors();
+        $withoutLength('10:00 End')->assertSessionHasErrors(['chapters' => 'Line 1: this time is after the end of the recording.']);
+        $withoutLength('9:59 Almost')->assertSessionHasNoErrors();
+        $this->assertSame([[599, 'Almost']], $this->draft()['chapters']);
+        $this->assertSame(10, $this->draft()['recording_minutes']);
+    }
+
+    public function test_control_characters_are_removed_from_where(): void
+    {
+        $this->save(['recorded_where' => "at\u{202E} ERNC26\u{200B}"])->assertSessionHasNoErrors();
+        $this->assertSame('at ERNC26', $this->draft()['recorded_where']);
+    }
+
     public function test_transcript_from_vtt_srt_and_plain_is_stored_normalized(): void
     {
         $this->save(['transcript' => "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000 align:start\n<v A>Hello <i>there</i>\n\n00:00:04.000 --> 00:00:06.000\nSecond\n"]);

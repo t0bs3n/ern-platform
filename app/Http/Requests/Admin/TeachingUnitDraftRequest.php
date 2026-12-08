@@ -194,8 +194,10 @@ class TeachingUnitDraftRequest extends FormRequest
 
             foreach (['recorded_on', 'recorded_where'] as $key) {
                 if ($sent($key) && ! $errors->has($key)) {
+                    // Invisible and control characters (for example right-to-left marks) are removed, as in chapters and transcript.
                     $value = $text($key);
-                    $this->recording[$key] = $value === null || trim($value) === '' ? null : trim($value);
+                    $value = $value === null ? null : trim((string) preg_replace('/[\p{Cc}\p{Cf}]/u', '', $value));
+                    $this->recording[$key] = $value === null || $value === '' ? null : $value;
                 }
             }
             if ($sent('transcript_checked') && ! $errors->has('transcript_checked')) {

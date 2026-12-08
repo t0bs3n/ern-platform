@@ -30,7 +30,7 @@ final class Transcript
             throw self::tooLong();
         }
 
-        $text = str_replace(["\r\n", "\r"], "\n", ltrim($text, "\u{FEFF}"));
+        $text = str_replace(["\r\n", "\r"], "\n", (str_starts_with($text, "\u{FEFF}") ? substr($text, 3) : $text));
         $lines = explode("\n", $text);
 
         $passages = match (self::format($lines)) {
@@ -136,7 +136,7 @@ final class Transcript
                 throw new TeachingInputException('Line '.($block[min(1, count($block) - 1)][0]).': this is not a time line of WebVTT or SRT.');
             }
             [$number, $timing] = $block[$at];
-            if (preg_match('/\A\s*(?:(\d{1,3}):)?(\d{1,2}):(\d{2})[.,]\d{1,3}\s+-->/', $timing, $m) !== 1) {
+            if (preg_match('/\A\s*(?:(\d{1,3}):)?(\d{1,2}):([0-5]\d)[.,]\d{1,3}\s+-->/', $timing, $m) !== 1) {
                 throw new TeachingInputException("Line {$number}: this is not a time line of WebVTT or SRT.");
             }
             $seconds = $m[1] === '' ? Time::seconds($m[2], $m[3]) : Time::seconds($m[1], $m[2], $m[3]);
