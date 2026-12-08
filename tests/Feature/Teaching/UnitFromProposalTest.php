@@ -195,6 +195,52 @@ class UnitFromProposalTest extends TestCase
         $this->assertSame(1, TeachingUnit::count());
     }
 
+    public function test_a_competing_unit_made_after_the_check_is_refused_and_nothing_else_is_written(): void
+    {
+        $proposal = $this->proposalAtMaterials();
+        $logs = TeachingLog::count();
+        $fired = false;
+        // A second press at the same moment: the other unit lands after the exists() check, before ours is saved.
+        TeachingUnit::creating(function () use ($proposal, &$fired): void {
+            if ($fired) {
+                return;
+            }
+            $fired = true;
+            DB::table('teaching_units')->insert([
+                'title' => 'The competing invented unit', 'slug' => 'the-competing-invented-unit', 'status' => TeachingUnit::DRAFT,
+                'speaker_line' => '', 'topic' => '', 'level' => '', 'lecture_proposal_id' => $proposal->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+
+        $this->createUnit($proposal)->assertRedirect('/admin/teaching/library')
+            ->assertSessionHasErrors(['unit' => 'This proposal has a teaching unit already.']);
+
+        $this->assertTrue($fired);
+        // The competing row was inserted inside our own transaction, so the refusal rolls it back with everything else.
+        $this->assertSame(0, TeachingUnit::count());
+        $this->assertSame($logs, TeachingLog::count());
+    }
+
+    public function test_a_refusal_message_is_shown_on_the_library_page(): void
+    {
+        $proposal = $this->proposalAtMaterials();
+        $this->unitFor($proposal);
+
+        $this->actingAs($this->team)->followingRedirects()->post('/admin/teaching/proposals/'.$proposal->id.'/unit')
+            ->assertOk()->assertSee('This proposal has a teaching unit already.');
+    }
+
+    public function test_a_withheld_title_has_no_create_button_in_the_library(): void
+    {
+        $this->proposalAtMaterials(['title' => WithheldTalks::TITLES[0].': an invented subtitle']);
+        $this->proposalAtMaterials(['title' => 'A normal invented lecture']);
+
+        $page = $this->actingAs($this->team)->get('/admin/teaching/library')->assertOk();
+
+        $this->assertSame(1, substr_count($page->getContent(), 'action="'.url('/admin/teaching/proposals/').'/'), 'only the normal proposal has a button');
+    }
+
     public function test_creating_is_refused_before_materials_in_preparation_and_with_each_outcome(): void
     {
         foreach ([0, 1, 2, 3] as $step) {

@@ -42,10 +42,12 @@
                                 <td>Draft</td>
                                 <td>{{ ProposalStatus::label($proposal) }}</td>
                                 <td>
-                                    <form method="POST" action="{{ route('admin.teaching.proposals.unit', $proposal) }}">
-                                        @csrf
-                                        <button class="btn btn-outline x-btn-sm" type="submit">Create the teaching unit<span class="x-vh"> from {{ $proposal->title }}</span></button>
-                                    </form>
+                                    @unless (WithheldTalks::isWithheld($proposal->title))
+                                        <form method="POST" action="{{ route('admin.teaching.proposals.unit', $proposal) }}">
+                                            @csrf
+                                            <button class="btn btn-outline x-btn-sm" type="submit">Create the teaching unit<span class="x-vh"> from {{ $proposal->title }}</span></button>
+                                        </form>
+                                    @endunless
                                 </td>
                             </tr>
                         @endforeach

@@ -285,7 +285,7 @@ final class SpeakerMaterials
                 return self::fail('refused', ['materials' => self::NOTHING_TO_SEND]);
             }
             // At least one second after the acceptance, so that a send in the same second still counts as new (R3-24).
-            $moment = CarbonImmutable::instance(now());
+            $moment = CarbonImmutable::instance(now()->startOfSecond());
             $accepted = $locked->materials_accepted_at;
             if ($accepted !== null && $moment <= $accepted) {
                 $moment = CarbonImmutable::instance($accepted)->addSecond();

@@ -1502,6 +1502,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - Command `ern:delete-old-proposals`, scheduled daily in `routes/console.php`, with the rules of question 4.
   - Deletes rows, their feedback and their files.
+  - Also remove `from_speaker` (the texts accepted in R3-24) from the draft of the linked unit.
   - The public program copies and the units keep their speaker line and permission record.
   - Logs one `deleted_by_rule` line with the count. The command's output holds counts only.
   - Including the two gap rules: "Selected" (not yet scheduled) unchanged for 12 months, and "Needs changes" never revised, 12 months after the outcome.

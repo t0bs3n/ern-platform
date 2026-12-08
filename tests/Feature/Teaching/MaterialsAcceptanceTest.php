@@ -306,6 +306,23 @@ class MaterialsAcceptanceTest extends TestCase
         $this->assertFalse(MaterialsAcceptance::waiting($proposal->fresh()));
     }
 
+    public function test_a_send_a_fraction_of_a_second_after_the_acceptance_waits_again(): void
+    {
+        $member = User::factory()->create();
+        [$proposal, $unit] = $this->sentUnit(['user_id' => $member->id]);
+        Carbon::setTestNow(Carbon::parse('2026-12-08 12:00:00', 'UTC'));
+        $this->accept($unit)->assertSessionHasNoErrors();
+        $this->actingAs($member)->post('/teaching/my-lectures/proposals/'.$proposal->id.'/materials', ['mat_reading' => 'Yet another invented reading list.', 'mat_questions' => self::QUESTIONS, 'mat_activity' => self::ACTIVITY])
+            ->assertSessionHasNoErrors();
+        // The send comes 0.4 seconds later: the same stored second, but still after the acceptance.
+        Carbon::setTestNow(Carbon::parse('2026-12-08 12:00:00.400000', 'UTC'));
+        $this->actingAs($member)->post('/teaching/my-lectures/proposals/'.$proposal->id.'/materials/send')->assertSessionHasNoErrors();
+
+        $fresh = $proposal->fresh();
+        $this->assertGreaterThan($fresh->materials_accepted_at->getTimestamp(), $fresh->materials_sent_at->getTimestamp());
+        $this->assertTrue(MaterialsAcceptance::waiting($fresh));
+    }
+
     public function test_a_change_in_the_same_second_as_the_acceptance_is_not_taken_as_accepted(): void
     {
         $member = User::factory()->create();
