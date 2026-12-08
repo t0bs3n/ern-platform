@@ -133,6 +133,8 @@ Release 2 questions, answered by Tobi on 7 December 2026:
 - The daily search looks for "esports", "e-sports", "electronic sports" and "competitive gaming" in title or abstract, all types and languages. The board names a Database Lead and one stand-in. No e-mail per article; the admin overview shows the count.
 - The Haiku check of new articles is not switched on yet. It stays off without a key and the queue works by hand.
 
+- Saving in the browser for visitors (R2-11, decided by Tobi on 8 December 2026): the browser keeps the public details of each saved publication itself, and nothing is sent to ERN until the visitor presses "Move into my account" after signing in. The note "Kept in this browser only" appears once per page and on the saved list.
+
 Release 3 questions, answered by Tobi on 7 December 2026:
 
 - Lectures of the autumn series have addresses with the year, `/teaching/series/{year}/{n}` (section 2).

@@ -259,7 +259,7 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 - Do: A redirect table in a configuration file, filled from the page list in `docs/old-site-addresses.txt`, which Tobi supplies before R1-23 (see `docs/HUMAN_TODO.md`). Until then, cover the known ones: `/about`, `/conference`, `/get-involved`, `/news`, the concern form, the imprint. Permanent redirects.
 - Test: Each listed address redirects once to a page that answers 200.
 
-### [ ] R1-19 Member import
+### [x] R1-19 Member import (2026-12-08)
 - Also (decided 26 November 2026): members have a city now. Import it when the export has one.
 - Model: opus
 - Needs: R1-15, R1-25, R1-36, R1-37
@@ -499,7 +499,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Do: In `check.yml`, a job "tests on MariaDB" with the service `mariadb:10.11` and PHP 8.5, doing what the MySQL job does (migrate, roll back, migrate, all tests). `composer check` runs on PHP 8.5 as well. MySQL 8 and PHP 8.3 (the development environment) stay. Fix what fails; if a failure needs a decision, stop and say so. Update the line about the test databases in `docs/DECISIONS.md`. Tobi adds the new job to the required checks (`docs/HUMAN_TODO.md`, R1-42).
 - Test: The workflow file is valid. `WorkflowFilesTest` checks that the job exists with `mariadb:10.11` and PHP 8.5. The test that the run really uses the expected database (`ERN_EXPECT_DB`) covers MariaDB.
 
-### [ ] R1-52 Form errors are easy to miss
+### [x] R1-52 Form errors are easy to miss (2026-12-08)
 - Model: opus
 - Needs: R1-30
 - Found by Tobi on 8 December 2026 while testing staging in Safari: after a refused form ("Change password", "Sign out my other sessions"), he several times saw no message; other times "The password is not right." or "The two passwords differ." appeared. He noted that the message was not red when it did show and was easy not to catch. The checks themselves always worked: nothing was wrongly saved. Locally the messages always arrive (SQLite and MariaDB, database sessions with JSON and encryption, admin with two-factor, route and view cache).
@@ -507,7 +507,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Can: A member always sees at once that a form was not saved, and why.
 - Do: On every page with forms, a refused form shows a notice at the top of the main content: "Not saved. Please check the marked field." (new wording) with a link to the first field with an error, `role="alert"`, so screen readers announce it. Stronger error styling in the one stylesheet: the message in the danger color with enough contrast in light and dark mode (check the dark theme), an icon-free marker such as a left border on the field, and the field border. The page scrolls to the first error field without scripts (link with the field's id as target); keep `autofocus`. This deviates from the mockup on purpose: record it in docs/DECISIONS.md section 4 with the reason (Tobi's test). Wording of the existing messages stays.
 - Test: For the profile forms, the join form and the admin forms: a refused send shows the top notice with a working link to the first error field, the field message, and `aria-invalid`; an accepted send shows no notice. Contrast of the error color is at least 4.5:1 against the page background in light and dark mode.
-### [ ] R1-43 Check sheet for the security tasks
+### [x] R1-43 Check sheet for the security tasks (2026-12-08)
 - Model: sonnet
 - Needs: R1-27, R1-29, R1-30, R1-31
 - Can: The release check on staging covers the new security parts.
@@ -710,6 +710,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: Save, save twice (one row), remove. The limit of 500. A member sees only their own library. A guest posting is sent to sign-in and nothing is stored. A user who is not approved is refused. The member's data download contains the saved publications. Deleting a user deletes their saved rows. The header count matches.
 
 ### [ ] R2-11 Saved library for visitors in the browser
+- Decided by Tobi on 8 December 2026 (planning found a conflict with question 2): the browser keeps the public details of each saved publication itself (title, authors, citation, address); nothing is sent to the server until the visitor presses "Move into my account" (no `GET /saved/entries`). A corrected entry may show its old details in a visitor's own list. The note appears once per page above the results and on the saved list, not next to every Save button. Wording: "Sign in and move it into your account" (not "it moves"); nothing moves without a press.
 - Model: opus
 - Needs: R2-10, question 2
 - Can: A visitor without an account saves publications in the browser, finds them in the saved library, and after signing in moves them into the account.
