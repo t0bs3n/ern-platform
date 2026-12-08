@@ -227,6 +227,8 @@ A spreadsheet export saved as **CSV UTF-8** (in Excel: "CSV UTF-8 (comma delimit
 | `discord_name` | no | up to 100 characters | Discord name |
 | `member_since` | no | a date as `YYYY-MM-DD`, not in the future, not before 2000-01-01. Empty means the day of the import. | member since |
 
+**Before you export:** remove every person whose membership was ended on the platform before the import but who is still in the old list. The import cannot see them (the address of an ended member is gone from the platform) and would create them again.
+
 Short names that also work: `e_mail` for `email`, `research_interests` for `interests`, `discord` for `discord_name`.
 
 Every imported member is approved, has the role Member only, has no password, and is **not shown in the member directory** until the member switches it on under "My details". No other role and no other setting comes from the file. The file holds at most 2 MB and 5000 rows.

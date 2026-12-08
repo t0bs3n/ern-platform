@@ -7,9 +7,11 @@ use App\Members\MemberImportFile;
 use App\Models\MemberAdminLog;
 use App\Models\SystemValue;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
@@ -410,7 +412,7 @@ class ImportMembersTest extends TestCase
         symlink($target, $path);
         [$code, $out] = $this->importRun();
         $this->assertSame(1, $code);
-        $this->assertStringContainsString('The file is a link, not a file.', $out);
+        $this->assertStringContainsString('The file or its folder is a link, not a real file.', $out);
         $this->assertSame(0, User::count());
         @unlink($path);
         @unlink($target);
@@ -453,7 +455,7 @@ class ImportMembersTest extends TestCase
 
     public function test_addresses_that_the_database_treats_as_equal_roll_the_whole_import_back(): void
     {
-        if (config('database.default') === 'sqlite') {
+        if (getenv('ERN_EXPECT_DB') !== 'mysql') {
             $this->markTestSkipped('Needs the utf8mb4_unicode_ci collation of MySQL or MariaDB.');
         }
         // PHP sees two addresses, the database sees one.
@@ -461,9 +463,6 @@ class ImportMembersTest extends TestCase
 
         [$code, $out] = $this->importRun();
 
-        if ($code === 1 && str_contains($out, 'e-mail address not valid')) {
-            $this->markTestSkipped('The address check refuses the second address before the database sees it.');
-        }
         $this->assertSame(1, $code, $out);
         $this->assertStringContainsString('Row 3: same e-mail address as row 2. Nothing was imported.', $out);
         $this->assertSame(0, User::count());
@@ -518,5 +517,85 @@ class ImportMembersTest extends TestCase
         $this->assertNull($log->role);
         $this->assertSame('rows:12', $log->detail);
         $this->assertSame(1, MemberAdminLog::count());
+    }
+
+    public function test_the_guard_runs_before_the_once_only_branch(): void
+    {
+        SystemValue::put(SystemValue::MEMBERS_IMPORTED_AT, '2026-12-20');
+        $this->place($this->fixture());
+        $this->env('staging');
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('This command runs on the live site only.', $out);
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_an_address_the_database_treats_as_the_same_is_reported_as_already_on_the_platform_in_the_trial_run_too(): void
+    {
+        if (getenv('ERN_EXPECT_DB') !== 'mysql') {
+            $this->markTestSkipped('Needs the collation of MySQL or MariaDB.');
+        }
+        User::factory()->create(['email' => 'a@strasse.example.test']);
+        $this->place(self::HEADER."\n".$this->line(['email' => 'a@straße.example.test'])."\n");
+
+        [, $trial] = $this->importRun(['--dry-run' => true]);
+        $this->assertStringContainsString('Already on the platform (skipped): rows 2', $trial);
+        [, $out] = $this->importRun();
+        $this->assertStringContainsString('Imported 0 members. Skipped 1 already on the platform.', $out);
+    }
+
+    public function test_an_address_the_mailer_cannot_use_is_not_valid(): void
+    {
+        $this->place(self::HEADER."\n".$this->line(['email' => 'bad..address@example.test'])."\n");
+
+        [, $out] = $this->importRun(['--dry-run' => true]);
+
+        $this->assertStringContainsString('Row 2: e-mail address not valid', $out);
+    }
+
+    public function test_a_database_error_while_reading_shows_the_class_only_in_the_output_and_the_log(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $log) use (&$logged) {
+            $logged[] = $log->message.' '.json_encode($log->context);
+        });
+        $this->place($this->fixture());
+        $failing = true;
+        DB::listen(function ($query) use (&$failing) {
+            if ($failing && (str_contains($query->sql, 'from "users"') || str_contains($query->sql, 'from `users`'))) {
+                throw new QueryException('testing', $query->sql, $query->bindings, new \RuntimeException('failed for '.implode(',', $query->bindings)));
+            }
+        });
+
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+        $failing = false;
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The database or the file could not be used (QueryException). Nothing was imported.', $out);
+        $this->assertStringNotContainsString('example.test', $out.implode("\n", $logged));
+        $this->assertTrue($this->fileIsThere());
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_a_folder_that_is_a_link_is_refused(): void
+    {
+        $dir = Storage::disk('local')->path('imports');
+        $real = sys_get_temp_dir().'/ern-imports-'.bin2hex(random_bytes(4));
+        mkdir($real);
+        file_put_contents($real.'/members.csv', $this->fixture());
+        File::deleteDirectory($dir);
+        symlink($real, $dir);
+
+        try {
+            [$code, $out] = $this->importRun(['--dry-run' => true]);
+        } finally {
+            @unlink($dir);
+            File::deleteDirectory($real);
+        }
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('is a link, not a real file', $out);
     }
 }

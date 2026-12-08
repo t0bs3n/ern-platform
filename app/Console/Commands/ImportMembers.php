@@ -39,20 +39,27 @@ class ImportMembers extends Command
             return self::FAILURE;
         }
 
-        $done = SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT);
-        if ($done !== null) {
-            // A second file could bring back a member whose membership was ended: the address is gone from
-            // that row, so no duplicate check could see it.
-            $this->error('The members were imported on '.$done->toDateString().' already. The import runs once. The file was deleted.');
-            MemberImportFile::delete();
-
-            return self::FAILURE;
-        }
-
+        // A database error would print the values of the query (up to 500 addresses), so only fixed texts and the
+        // class name are shown, and nothing goes to the log.
         try {
+            $done = SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT);
+            if ($done !== null) {
+                // A second file could bring back a member whose membership was ended: the address is gone from
+                // that row, so no duplicate check could see it.
+                $gone = MemberImportFile::delete() && ! MemberImportFile::exists();
+                $this->error('The members were imported on '.$done->toDateString().' already. The import runs once.'
+                    .($gone ? ' The file was deleted.' : ' The file could not be deleted: delete it now with the file manager.'));
+
+                return self::FAILURE;
+            }
+
             $file = MemberImportFile::read();
         } catch (MemberImportException $e) {
             $this->error($e->getMessage());
+
+            return self::FAILURE;
+        } catch (Throwable $e) {
+            $this->error('The database or the file could not be used ('.class_basename($e).'). Nothing was imported.');
 
             return self::FAILURE;
         }

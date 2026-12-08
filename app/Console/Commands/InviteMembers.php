@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Sleep;
+use Symfony\Component\Mime\Exception\ExceptionInterface as MimeException;
 use Throwable;
 
 /**
@@ -29,6 +30,14 @@ class InviteMembers extends Command
     public function handle(): int
     {
         if ($this->refusesOutsideLive()) {
+            return self::FAILURE;
+        }
+
+        // The pause and the batch sizes are made for the hosting's mail server. Any other mailer would
+        // swallow the invitations (log) or send them somewhere else.
+        if (config('mail.default') !== 'smtp') {
+            $this->error('MAIL_MAILER in shared/.env is not smtp. Nothing was sent.');
+
             return self::FAILURE;
         }
 
@@ -50,14 +59,28 @@ class InviteMembers extends Command
         }
 
         $sent = 0;
-        foreach ($this->waiting()->orderBy('id')->limit($batch)->get() as $member) {
+        $unaddressed = 0;
+        foreach ($this->waiting()->orderBy('id')->pluck('id') as $id) {
+            if ($sent >= $batch) {
+                break;
+            }
+            $member = User::find($id);
+            if ($member === null) {
+                continue;
+            }
             try {
                 Mail::to($member->email)->send(new MemberInvitation($member));
+            } catch (MimeException $e) {
+                // This one address cannot be used. It must not block the others: skip it, id and class only.
+                Log::warning('An invitation could not be addressed.', ['member' => $member->id, 'error' => $e::class]);
+                $unaddressed++;
+
+                continue;
             } catch (Throwable $e) {
                 // Most likely the mailbox limit. Stop here: the rest waits for the next run. No address in the log.
                 Log::warning('An invitation could not be sent.', ['member' => $member->id, 'error' => $e::class]);
                 $this->logRun($sent);
-                $this->error('Sent '.$sent.' invitations. The mail server refused the next one, so nothing more was sent. Wait, then run again. Still waiting: '.($waiting - $sent).'.');
+                $this->error('Sent '.$sent.' invitations. The mail server refused the next one, so nothing more was sent. Wait, then run again. Still waiting: '.($waiting - $sent - $unaddressed).'.'.$this->unaddressed($unaddressed));
 
                 return self::FAILURE;
             }
@@ -68,10 +91,17 @@ class InviteMembers extends Command
         }
 
         $this->logRun($sent);
-        $left = $waiting - $sent;
-        $this->info($left > 0 ? 'Sent '.$sent.' invitations. Still waiting: '.$left.'.' : ($sent > 0 ? 'Sent '.$sent.' invitations. ' : '').'Every imported member has an invitation now.');
+        $left = $waiting - $sent - $unaddressed;
+        $text = $left > 0 ? 'Sent '.$sent.' invitations. Still waiting: '.$left.'.'
+            : ($unaddressed > 0 ? 'Sent '.$sent.' invitations. No more can be sent.' : ($sent > 0 ? 'Sent '.$sent.' invitations. ' : '').'Every imported member has an invitation now.');
+        $this->info($text.$this->unaddressed($unaddressed));
 
         return self::SUCCESS;
+    }
+
+    private function unaddressed(int $count): string
+    {
+        return $count > 0 ? ' '.$count.' could not be addressed (see the log, member ids only) and stay without an invitation.' : '';
     }
 
     /**

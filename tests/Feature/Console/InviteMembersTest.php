@@ -25,6 +25,8 @@ class InviteMembersTest extends TestCase
         parent::setUp();
         Mail::fake();
         Sleep::fake();
+        // The hosting sends by SMTP. Tests keep the fake or the array transport behind the same name.
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp' => ['transport' => 'array']]);
         $this->env('production');
     }
 
@@ -124,7 +126,6 @@ class InviteMembersTest extends TestCase
         // The real mailer with the array transport, so that the event of an e-mail going out can fail.
         $this->app->forgetInstance('mail.manager');
         Mail::clearResolvedInstance('mail.manager');
-        config(['mail.default' => 'array']);
         $members = $this->imported(4);
         $sent = 0;
         Event::listen(MessageSending::class, function () use (&$sent) {
@@ -206,5 +207,44 @@ class InviteMembersTest extends TestCase
                 $this->assertStringNotContainsString($value, $out.$again);
             }
         }
+    }
+
+    public function test_invitations_refuse_unless_the_mailer_is_smtp(): void
+    {
+        $this->imported(2);
+        foreach (['log', 'array'] as $mailer) {
+            config(['mail.default' => $mailer]);
+            foreach ([[], ['--dry-run' => true]] as $options) {
+                [$code, $out] = $this->invite($options);
+                $this->assertSame(1, $code, $mailer);
+                $this->assertStringContainsString('MAIL_MAILER in shared/.env is not smtp. Nothing was sent.', $out);
+            }
+        }
+        Mail::assertNothingSent();
+        $this->assertSame(0, User::whereNotNull('invited_at')->count());
+    }
+
+    public function test_one_address_the_mailer_refuses_is_skipped_and_does_not_block_the_others(): void
+    {
+        $this->app->forgetInstance('mail.manager');
+        Mail::clearResolvedInstance('mail.manager');
+        $members = $this->imported(3);
+        $members[0]->forceFill(['email' => 'bad..address@example.test'])->save();
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $log) use (&$logged) {
+            $logged[] = $log->message.' '.json_encode($log->context);
+        });
+
+        [$code, $out] = $this->invite(['--batch' => 2]);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Sent 2 invitations.', $out);
+        $this->assertStringContainsString('1 could not be addressed', $out);
+        $this->assertNull($members[0]->fresh()->invited_at);
+        $this->assertNotNull($members[1]->fresh()->invited_at);
+        $this->assertNotNull($members[2]->fresh()->invited_at);
+        $line = collect($logged)->first(fn ($l) => str_contains($l, 'could not be addressed'));
+        $this->assertStringContainsString('"member":'.$members[0]->id, $line);
+        $this->assertStringNotContainsString('example.test', $line.$out);
     }
 }

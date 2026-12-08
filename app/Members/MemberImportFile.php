@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\Mime\Address;
+use Throwable;
 
 /**
  * Reads and checks the member file of the old list (R1-19). It writes nothing. Used by the trial run and by the
@@ -118,16 +120,11 @@ final class MemberImportFile
         }
         ksort($problems);
 
-        // Already on the platform (any account, also an ended one): skipped, not a problem.
-        $known = [];
-        foreach (array_chunk(array_values(array_map(fn ($r) => Str::lower(trim($r['email'])), $rows)), 500) as $chunk) {
-            foreach (User::whereIn('email', $chunk)->pluck('email') as $email) {
-                $known[Str::lower($email)] = true;
-            }
-        }
+        // Already on the platform (any account, also an ended one): skipped, not a problem. Asked of the database
+        // row by row, so that its own comparison (collation) decides, as in the import itself.
         $existing = [];
         foreach ($rows as $number => $values) {
-            if (isset($known[Str::lower(trim($values['email']))])) {
+            if (User::where('email', Str::lower(trim($values['email'])))->exists()) {
                 $existing[] = $number;
                 unset($rows[$number]);
             }
@@ -152,8 +149,8 @@ final class MemberImportFile
     {
         $path = Storage::disk('local')->path(self::PATH);
 
-        if (is_link($path)) {
-            throw new MemberImportException('The file is a link, not a file. Nothing was imported.');
+        if (is_link($path) || is_link(dirname($path))) {
+            throw new MemberImportException('The file or its folder is a link, not a real file. Nothing was imported. Nothing was imported.');
         }
         if (! is_file($path)) {
             throw new MemberImportException('There is no file at '.self::SHOWN_PATH.'. Place it there with the file manager.');
@@ -251,6 +248,11 @@ final class MemberImportFile
             'member_since' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:today'],
         ]);
 
+        // The mailer must be able to address it too (a stricter check than the validation rule).
+        if (! $validator->fails() && ! self::addressable((string) $values['email'])) {
+            return 'e-mail address not valid';
+        }
+
         if ($validator->fails()) {
             $failed = $validator->failed();
             foreach (self::COLUMNS as $field) {
@@ -263,5 +265,16 @@ final class MemberImportFile
         }
 
         return $values;
+    }
+
+    private static function addressable(string $email): bool
+    {
+        try {
+            new Address($email);
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
     }
 }
