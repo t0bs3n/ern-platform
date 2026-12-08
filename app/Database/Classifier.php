@@ -101,6 +101,10 @@ TXT;
         if ($status === 401 || $status === 403) {
             return ClassifierResult::failed(self::E_KEY, true, false);
         }
+        if ($status === 404) {
+            // Usually a mistyped model name: the same for every article, so stop and count nothing.
+            return ClassifierResult::failed('The article check answered with error 404.', true, false);
+        }
         if ($status >= 500) {
             return ClassifierResult::failed('The article check answered with error '.$status.'.', true, true);
         }

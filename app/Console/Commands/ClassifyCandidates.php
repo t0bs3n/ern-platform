@@ -45,13 +45,14 @@ class ClassifyCandidates extends Command
             ->where('status', PublicationCandidate::NEW)->whereNull('classified_at')->where('classify_attempts', '<', self::MAX_ATTEMPTS)
             ->orderBy('found_at')->orderBy('id')->limit($budget)->get();
 
-        $esports = $not = $failed = 0;
+        $esports = $not = $failed = $sent = 0;
         $error = null;
         foreach ($candidates as $candidate) {
             if (CarbonImmutable::now()->greaterThanOrEqualTo($deadline)) {
                 break;
             }
             ClassifierStatus::countCall();
+            $sent++;
             $result = $classifier->classify($candidate);
 
             if ($result->ok) {
@@ -79,7 +80,10 @@ class ClassifyCandidates extends Command
             }
         }
 
-        ClassifierStatus::setError($error);
+        // A run that sent nothing proves nothing: the last problem stays until a request is answered.
+        if ($sent > 0) {
+            ClassifierStatus::setError($error);
+        }
         ClassifierStatus::markRun();
         if ($error !== null) {
             $this->warn($error);

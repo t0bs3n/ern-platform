@@ -42,7 +42,7 @@ return [
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
         'model' => env('ERN_CLASSIFIER_MODEL') ?: 'claude-haiku-5-5',
-        'daily_limit' => (int) (env('ERN_CLASSIFIER_DAILY_LIMIT') ?: 200),   // empty means 200; "0" means nothing is sent
+        'daily_limit' => is_numeric(env('ERN_CLASSIFIER_DAILY_LIMIT')) ? (int) env('ERN_CLASSIFIER_DAILY_LIMIT') : 200,   // empty means 200; "0" means nothing is sent
     ],
 
     'slack' => [

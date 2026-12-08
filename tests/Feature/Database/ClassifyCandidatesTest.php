@@ -326,6 +326,51 @@ class ClassifyCandidatesTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_the_daily_limit_is_read_from_the_environment_and_zero_stays_zero(): void
+    {
+        $read = function (?string $value): int {
+            foreach (['putenv', 'server', 'env'] as $where) {
+                match ($where) {
+                    'putenv' => putenv($value === null ? 'ERN_CLASSIFIER_DAILY_LIMIT' : 'ERN_CLASSIFIER_DAILY_LIMIT='.$value),
+                    'server' => $value === null ? $_SERVER = array_diff_key($_SERVER, ['ERN_CLASSIFIER_DAILY_LIMIT' => 1]) : $_SERVER['ERN_CLASSIFIER_DAILY_LIMIT'] = $value,
+                    'env' => $value === null ? $_ENV = array_diff_key($_ENV, ['ERN_CLASSIFIER_DAILY_LIMIT' => 1]) : $_ENV['ERN_CLASSIFIER_DAILY_LIMIT'] = $value,
+                };
+            }
+
+            return (require base_path('config/services.php'))['anthropic']['daily_limit'];
+        };
+
+        try {
+            $this->assertSame(0, $read('0'));
+            $this->assertSame(50, $read('50'));
+            $this->assertSame(200, $read(''));
+            $this->assertSame(200, $read(null));
+        } finally {
+            $read(null);
+        }
+    }
+
+    public function test_a_run_that_sends_nothing_keeps_the_last_problem(): void
+    {
+        $this->on();
+        Http::fake();
+        ClassifierStatus::setError(Classifier::E_KEY);
+        $this->artisan('ern:classify-candidates')->assertSuccessful();
+        Http::assertNothingSent();
+        $this->assertSame(Classifier::E_KEY, ClassifierStatus::lastError());
+    }
+
+    public function test_a_404_stops_the_run_and_counts_no_attempt(): void
+    {
+        $this->on();
+        Http::fake(['api.anthropic.com/*' => Http::response(['error' => ['message' => 'model not found']], 404)]);
+        PublicationCandidate::factory()->count(3)->create();
+        $this->artisan('ern:classify-candidates')->assertSuccessful();
+        Http::assertSentCount(1);
+        $this->assertSame(0, (int) PublicationCandidate::query()->sum('classify_attempts'));
+        $this->assertSame('The article check answered with error 404.', ClassifierStatus::lastError());
+    }
+
     public function test_the_run_stops_after_three_minutes(): void
     {
         $this->on();
