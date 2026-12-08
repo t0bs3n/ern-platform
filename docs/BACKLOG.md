@@ -1435,7 +1435,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - On every member route, a guest is sent to sign-in, and a signed-in user without the member role (for example lecture team only) is refused with 403.
   - Log lines with the values, the source and the text version.
 
-### [ ] R3-23 Speaker materials
+### [x] R3-23 Speaker materials (2026-12-08)
 - Model: opus
 - Needs: R3-22
 - Can: A scheduled speaker uploads the slides, writes the reading list, two questions to prepare and an idea for the activity, and submits the changes for review.
