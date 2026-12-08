@@ -383,6 +383,8 @@ As built by R3-18 (no migration): "Make a new private link" writes `token_hash` 
 
 As built by R3-19 (no migration): the feedback form writes one `proposal_feedback` row (`body`, `sent_by`, `created_at`; the same text as the newest row of that proposal is stored once) and a `feedback` line in `teaching_log` without text. The news e-mail writes nothing: no token, no log line, no stored failure flag.
 
+As built by R3-22 (no migration): a speaker's save writes the three `perm_*` flags and, when something is given, `permissions_at` and `permissions_text_version`; when something is taken away, `permission_withdrawn_at` (never cleared). Giving needs step 3 or later and no outcome; taking away works at any step. When "The slides may be shared" is off afterwards, `slides_path`, `slides_ext` and `slides_uploaded_at` are emptied and the file is deleted after the commit. A linked unit follows (flags, source `online`, time, version, withdrawal time, slides files). The other way round, a change the lecture team records on a linked unit is copied to the proposal's flags, `permissions_at` and version, never to `permission_withdrawn_at`. Lock order: proposal, then unit. The `permissions` line holds ids, the three flags, `online`, the day and the version; the new action word `paper_notice` (detail `sent` or `failed`) records the e-mail of the lecture team's paper permission.
+
 ### proposal_feedback (personal data)
 
 | Field | Type | Notes |
@@ -451,7 +453,7 @@ Who did what in the Teaching tab and in "My lectures". Ids and an action word on
 |---|---|---|
 | id | bigint | |
 | actor_id | foreignId → users, nullable, nullOnDelete | Null for a speaker using the private link, and for the scheduler. |
-| action | string(24) | `unit_created`, `draft_saved`, `published`, `offline`, `permissions`, `unit_deleted`, `proposed`, `added`, `revised`, `withdrawn`, `step`, `outcome`, `reopened`, `owner`, `feedback`, `notes`, `link_renewed`, `contact_changed`, `series_changed`, `program_published`, `materials_sent`, `materials_accepted`, `proposal_deleted`, `deleted_by_rule` |
+| action | string(24) | `unit_created`, `draft_saved`, `published`, `offline`, `permissions`, `unit_deleted`, `proposed`, `added`, `revised`, `withdrawn`, `step`, `outcome`, `reopened`, `owner`, `feedback`, `notes`, `link_renewed`, `contact_changed`, `series_changed`, `program_published`, `materials_sent`, `materials_accepted`, `proposal_deleted`, `deleted_by_rule`, `paper_notice` |
 | lecture_proposal_id | unsigned bigint, nullable | No foreign key, because proposals are deleted by rule. |
 | teaching_unit_id | unsigned bigint, nullable | No foreign key, for the same reason. |
 | detail | string(60), nullable | A step name, a version "1.3", a count. Never free text from a person. |

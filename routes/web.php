@@ -102,6 +102,7 @@ Route::get('teaching/my-lectures', [MyLecturesController::class, 'index'])->name
 Route::middleware(['auth', 'can:use-member-area', 'throttle:my-lectures-member'])->prefix('teaching/my-lectures/proposals/{id}')->group(function () {
     Route::post('withdraw', [MyLecturesController::class, 'withdraw'])->whereNumber('id')->name('teaching.my-lectures.withdraw');
     Route::post('revise', [MyLecturesController::class, 'revise'])->whereNumber('id')->name('teaching.my-lectures.revise');
+    Route::post('permissions', [MyLecturesController::class, 'permissions'])->whereNumber('id')->name('teaching.my-lectures.permissions');
 });
 // "Send me my link again" (R3-16): anyone, no GET. The limits are counted before the address is read or looked up.
 Route::post('teaching/my-lectures/link', [MyLecturesResendController::class, 'store'])

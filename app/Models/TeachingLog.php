@@ -60,6 +60,8 @@ class TeachingLog extends Model
 
     public const DELETED_BY_RULE = 'deleted_by_rule';
 
+    public const PAPER_NOTICE = 'paper_notice';
+
     /** The action words of docs/DATA_MODEL.md, each at most 20 characters. */
     public const ACTIONS = [
         self::UNIT_CREATED,
@@ -86,6 +88,7 @@ class TeachingLog extends Model
         self::MATERIALS_ACCEPTED,
         self::PROPOSAL_DELETED,
         self::DELETED_BY_RULE,
+        self::PAPER_NOTICE,
     ];
 
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).

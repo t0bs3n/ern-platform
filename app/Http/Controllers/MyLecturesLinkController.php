@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LectureProposalRequest;
 use App\Teaching\ProposalLink;
 use App\Teaching\ProposalSpeaker;
+use App\Teaching\SpeakerPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -41,7 +42,7 @@ class MyLecturesLinkController extends Controller
             return $this->invalid();
         }
 
-        // Only the word "do" and the seven revision fields are read. An id, a step, an outcome, a name or an address in the post is ignored.
+        // Only the word "do", the seven revision fields and the permission fields are read. An id, a step, an outcome, a name or an address in the post is ignored.
         $do = $request->input('do');
         $own = $this->own($token);
 
@@ -66,6 +67,19 @@ class MyLecturesLinkController extends Controller
             }
 
             return $own->with('status', 'Sent again. The lecture team reviews the revised proposal.');
+        }
+
+        if ($do === 'permissions') {
+            // The proposal is the one of the token. An id in the post is never read.
+            $done = SpeakerPermissions::submit($proposal->id, $request->all(), null);
+            $bag = 'permissions'.$proposal->id;
+
+            return match ($done['result']) {
+                'invalid' => $own->withErrors($done['validator'], $bag)->withInput($request->only(SpeakerPermissions::FIELDS))
+                    ->with('permissions_card', $proposal->id),
+                'refused' => $own->withErrors($done['errors'], $bag),
+                default => $own->with('status', SpeakerPermissions::SAVED),
+            };
         }
 
         return $own->withErrors(['do' => 'This field is needed.']);

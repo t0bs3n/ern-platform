@@ -7,6 +7,9 @@ namespace App\Teaching;
  * version of that wording. The version is stored with every permission that is recorded. The board
  * approves the exact text before the platform goes live (R3-27), and changes the version then.
  * The speaker's page (R3-22) uses the same texts.
+ *
+ * R3-22 added the sentence above the boxes. Like the three labels, it waits for the board's approval in R3-27, which
+ * also sets the new version. VERSION stays as it is until then: nothing goes live before R3-27.
  */
 final class PermissionTexts
 {
@@ -18,6 +21,9 @@ final class PermissionTexts
     public const SLIDES_SHARE = 'The slides may be shared in the teaching package';
 
     public const SLIDES_ADAPT = 'Teachers may adapt the slides';
+
+    /** The line above the boxes on the speaker's page (R3-22, new wording). */
+    public const NOT_CALLED_BACK = 'Packages that teachers have already downloaded cannot be called back.';
 
     /** The three columns, each with its label. */
     public const LABELS = [

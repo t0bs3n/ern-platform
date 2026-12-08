@@ -5,7 +5,7 @@ namespace App\Teaching;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
-/** The files of a proposal on the private disk (R3-18). No file exists before R3-22 and R3-23; the folder name is fixed here. */
+/** The files of a proposal on the private disk (R3-18). R3-23 stores the speaker's slides here; R3-22 deletes them when sharing is withdrawn. */
 final class ProposalFiles
 {
     private const DISK = 'local';
@@ -13,6 +13,32 @@ final class ProposalFiles
     public static function folder(int $proposalId): string
     {
         return 'teaching/proposals/'.$proposalId;
+    }
+
+    /** True for a path R3-23 will make: only these are ever deleted by name. */
+    public static function isSlidesPath(mixed $path): bool
+    {
+        return is_string($path) && preg_match('#\Ateaching/proposals/\d+/slides-[A-Za-z0-9]{40}\.(?:pdf|pptx|odp)\z#', $path) === 1;
+    }
+
+    /**
+     * Deletes slides files after the change that dropped them was saved. Other paths are skipped, a failure is
+     * reported and never stops the caller.
+     *
+     * @param  array<int, string|null>  $paths
+     */
+    public static function deleteFiles(array $paths): void
+    {
+        foreach ($paths as $path) {
+            if (! self::isSlidesPath($path)) {
+                continue;
+            }
+            try {
+                Storage::disk(self::DISK)->delete($path);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
     }
 
     /** Removes the folder. A failure is reported and never stops the caller. */

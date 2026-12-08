@@ -107,13 +107,7 @@ final class UnitPermissions
         // Taking a permission away keeps the source, the date and the version: they prove what is left.
         $files = [];
         if (! $wanted['permission_slides_share']) {
-            $files = self::slidesFiles($locked);
-            $draft = is_array($locked->draft) ? $locked->draft : null;
-            if ($draft !== null) {
-                unset($draft['slides_path'], $draft['slides_ext']);
-                $locked->forceFill(['draft' => $draft]);
-            }
-            $locked->forceFill(['slides_path' => null, 'slides_ext' => null]);
+            $files = self::dropSlides($locked);
         }
         $locked->forceFill($wanted)->save();
 
@@ -126,13 +120,23 @@ final class UnitPermissions
     }
 
     /**
-     * Every slides file of the unit, read before the columns are cleared.
+     * Clears the unit's slides (the published columns and the draft's keys) on the locked row, without saving, and
+     * returns every file they pointed to, so that the caller deletes them after the commit. Used by the lecture team
+     * (R3-05) and by the speaker (R3-22).
      *
      * @return list<string>
      */
-    private static function slidesFiles(TeachingUnit $unit): array
+    public static function dropSlides(TeachingUnit $unit): array
     {
-        return UnitSlides::paths($unit);
+        $files = UnitSlides::paths($unit);
+        $draft = is_array($unit->draft) ? $unit->draft : null;
+        if ($draft !== null) {
+            unset($draft['slides_path'], $draft['slides_ext']);
+            $unit->forceFill(['draft' => $draft]);
+        }
+        $unit->forceFill(['slides_path' => null, 'slides_ext' => null]);
+
+        return $files;
     }
 
     /** The values for the log line: only flags, a source word, a date and a version. At most 60 characters. */

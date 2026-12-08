@@ -32,6 +32,7 @@ final class ProposalNews
         'declined' => ['sentence' => 'The proposal was not selected for this autumn. Thank you for offering it. The feedback in My lectures says why.', 'status' => ProposalStatus::OUTCOME_LABELS['declined']],
         'deferred' => ['sentence' => ProposalStatus::OUTCOME_MESSAGES['deferred'], 'status' => ProposalStatus::OUTCOME_LABELS['deferred']],
         'canceled' => ['sentence' => ProposalStatus::OUTCOME_MESSAGES['canceled'], 'status' => ProposalStatus::OUTCOME_LABELS['canceled']],
+        'paper_permission' => ['sentence' => 'The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures.', 'status' => null],
     ];
 
     public static function isKind(string $kind): bool

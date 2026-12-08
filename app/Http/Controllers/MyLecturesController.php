@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LectureProposalRequest;
 use App\Models\User;
 use App\Teaching\ProposalSpeaker;
+use App\Teaching\SpeakerPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -66,6 +67,23 @@ class MyLecturesController extends Controller
         }
 
         return $this->fixed($proposal->id)->with('status', 'Sent again. The lecture team reviews the revised proposal.');
+    }
+
+    public function permissions(Request $request, int $id): RedirectResponse
+    {
+        $user = $request->user();
+        $proposal = $user->lectureProposals()->whereKey($id)->firstOrFail();
+
+        $done = SpeakerPermissions::submit($proposal->id, $request->all(), $user->id);
+        $bag = 'permissions'.$proposal->id;
+
+        return match ($done['result']) {
+            'invalid' => $this->fixed($proposal->id)->withErrors($done['validator'], $bag)
+                ->withInput($request->only(SpeakerPermissions::FIELDS))
+                ->with('permissions_card', $proposal->id),
+            'refused' => $this->fixed($proposal->id)->withErrors($done['errors'], $bag),
+            default => $this->fixed($proposal->id)->with('status', SpeakerPermissions::SAVED),
+        };
     }
 
     /** A fixed address, never the page the visitor came from. */
