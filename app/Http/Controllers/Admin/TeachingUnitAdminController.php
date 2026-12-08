@@ -9,6 +9,8 @@ use App\Models\Publication;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Support\Like;
+use App\Teaching\Chapters;
+use App\Teaching\Recording;
 use App\Teaching\UnitDraft;
 use App\Teaching\UnitPublisher;
 use App\Teaching\WithheldTalkException;
@@ -74,7 +76,7 @@ class TeachingUnitAdminController extends Controller
         $validated = $request->validated();
 
         try {
-            $error = $this->saveDraft($request, $unit, $validated['draft_saved_at'] ?? null, fn (TeachingUnit $locked): array => UnitDraft::merge($locked, $validated));
+            $error = $this->saveDraft($request, $unit, $validated['draft_saved_at'] ?? null, fn (TeachingUnit $locked): array => UnitDraft::merge($locked, $validated, $request->recordingValues()));
         } catch (WithheldTalkException) {
             return back()->withInput()->withErrors(['title' => WithheldTalks::MESSAGE]);
         }
@@ -339,13 +341,23 @@ class TeachingUnitAdminController extends Controller
         ]);
     }
 
+    private static function text(mixed $value): ?string
+    {
+        return is_string($value) ? $value : null;
+    }
+
     /** @return array<string, mixed> */
     private function editorData(TeachingUnit $unit): array
     {
+        $content = UnitDraft::current($unit);
+        // The link is shown back as the plain address of the video, never as what was typed.
+        $content['recording_url'] = Recording::fromStored(self::text($content['recording_provider']), self::text($content['recording_id']))?->canonicalUrl();
+        $content['chapters_text'] = Chapters::format($content['chapters']);
+
         return [
             'unit' => $unit,
             'withheld' => UnitDraft::isWithheld($unit),
-            'content' => UnitDraft::current($unit),
+            'content' => $content,
             'stamp' => UnitDraft::stamp($unit),
             'next' => UnitDraft::nextMinor($unit),
             'topics' => TeachingUnit::query()->whereNotNull('topic')->where('topic', '!=', '')->distinct()->orderBy('topic')->pluck('topic'),

@@ -41,7 +41,7 @@ class TeachingPublishTest extends TestCase
         $unit->forceFill([
             'draft' => array_replace(UnitDraft::merge($unit, []), [
                 'outcomes' => "Explain one thing\nCompare two things", 'questions_before' => 'What do you expect?', 'questions_seminar' => 'What did you find?',
-                'activity' => 'Discuss in pairs.', 'recording_id' => 'abc12345', 'recording_provider' => 'youtube', 'recording_minutes' => 45,
+                'activity' => 'Discuss in pairs.', 'recording_id' => 'abcDEF12345', 'recording_provider' => 'youtube', 'recording_minutes' => 45,
             ], $draft),
             'draft_saved_at' => now()->subMinute(), 'draft_saved_by' => $this->team->id,
         ])->save();

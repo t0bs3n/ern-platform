@@ -196,7 +196,7 @@ class TeachingUnitEditorTest extends TestCase
     /** @return array<string, array{string}> */
     public static function fields(): array
     {
-        return array_map(fn (string $f) => [$f], ['title', 'speaker_line', 'topic', 'level', 'prerequisites', 'brief_start', 'brief_purpose', 'brief_conclusion', 'outcomes', 'questions_before', 'questions_seminar', 'activity', 'draft_saved_at']);
+        return array_map(fn (string $f) => [$f], ['title', 'speaker_line', 'topic', 'level', 'prerequisites', 'brief_start', 'brief_purpose', 'brief_conclusion', 'outcomes', 'questions_before', 'questions_seminar', 'activity', 'draft_saved_at', 'recording_url', 'recording_minutes', 'recorded_on', 'recorded_where', 'chapters', 'transcript', 'transcript_checked']);
     }
 
     #[DataProvider('fields')]

@@ -65,6 +65,30 @@
 
             <x-textarea name="activity" label="Activity" rows="3" :value="old('activity', $content['activity'])" />
 
+            <fieldset class="x-fieldset">
+                <legend>Recording</legend>
+                <div>
+                    <x-field name="recording_url" label="Link to the recording" :value="old('recording_url', $content['recording_url'])" autocomplete="off" />
+                    @if ($content['recording_url'])
+                        <p class="x-small" style="margin:.25rem 0 0"><a class="x-link" href="{{ $content['recording_url'] }}" target="_blank" rel="noopener noreferrer">Open the recording</a></p>
+                    @endif
+                </div>
+                <x-field name="recording_minutes" label="Length in minutes" type="number" min="1" max="180" style="max-width:8rem" :value="old('recording_minutes', $content['recording_minutes'])" help="The class plans and the unit page are built from this number." />
+                <div class="x-two">
+                    <x-field name="recorded_on" label="Recorded on" type="date" :value="old('recorded_on', $content['recorded_on'])" />
+                    <x-field name="recorded_where" label="Where" :value="old('recorded_where', $content['recorded_where'])" help='For example "at ERNC26".' />
+                </div>
+                <x-textarea name="chapters" label="Chapters" mark="optional" rows="4" placeholder="0:00 Introduction" :value="old('chapters', $content['chapters_text'])" help="One per line: a time and a title. They only help to jump. The recording is never cut." />
+            </fieldset>
+
+            <fieldset class="x-fieldset">
+                <legend>Transcript</legend>
+                <x-textarea name="transcript" label="Transcript" mark="optional" rows="8" :value="old('transcript', $content['transcript'])" help="Paste WebVTT, SRT, or lines with a time and the text, for example 0:12 Welcome. Tags, settings and the repeated lines of automatic captions are removed." />
+                <input type="hidden" name="transcript_checked" value="0">
+                <label class="x-check" for="f-transcript_checked"><input type="checkbox" id="f-transcript_checked" name="transcript_checked" value="1" @checked(old('transcript_checked', $content['transcript_checked']) == '1') @error('transcript_checked') aria-invalid="true" aria-describedby="f-transcript_checked-err" @enderror><span>A person has checked the transcript</span></label>
+                <x-field-error name="transcript_checked" id="f-transcript_checked" />
+            </fieldset>
+
             <div class="x-row">
                 <button class="btn btn-outline x-btn-sm" type="submit">Save the draft</button>
                 <a class="btn btn-outline x-btn-sm" href="{{ route('admin.teaching.units.preview', $unit) }}">Preview</a>

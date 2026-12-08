@@ -48,7 +48,11 @@ class TeachingAdminAccessTest extends TestCase
             return ['title' => 'A new invented lecture'];
         }
         if ($method === 'put') {
-            return ['title' => 'A renamed invented lecture', 'draft_saved_at' => ''];
+            return [
+                'title' => 'A renamed invented lecture', 'draft_saved_at' => '',
+                'recording_url' => 'https://youtu.be/AbC_dEf-123', 'recording_minutes' => '45', 'recorded_on' => '2026-11-05', 'recorded_where' => 'at ERNC26',
+                'chapters' => '0:00 Introduction', 'transcript' => '0:12 Welcome', 'transcript_checked' => '1',
+            ];
         }
 
         return [];

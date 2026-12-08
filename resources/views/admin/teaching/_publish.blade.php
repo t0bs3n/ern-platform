@@ -16,7 +16,7 @@
         <input type="hidden" name="draft_saved_at" value="{{ $stamp }}">
         <x-select name="status" label="What is public after publishing" :options="[TeachingUnit::DRAFT => 'Nothing yet', TeachingUnit::RECORDING => 'The recording, the transcript and the reading list', TeachingUnit::READY => 'The whole teaching unit']" :value="$chosen" />
         @php $shown = []; @endphp
-        @foreach (['draft', 'draft_saved_at', 'recording_id', 'recording_provider', 'recording_minutes', 'permission_recording', 'publication_ids'] as $key)
+        @foreach (['draft', 'draft_saved_at', 'permission_recording', 'publication_ids'] as $key)
             @if ($errors->first($key) && ! in_array($errors->first($key), $shown, true))
                 @php $shown[] = $errors->first($key); @endphp
                 <x-field-error :name="$key" :id="'unit-publish-'.$key" target="unit-publish" />

@@ -79,11 +79,54 @@ final class UnitPublisher
             $errors['permission_recording'] = self::RECORDING_NOT_ALLOWED;
         }
 
+        $errors += self::checkRecordingShapes($values);
+        // The link field answers to the link errors of the three stored columns too.
+        if (! isset($errors['recording_url']) && (isset($errors['recording_id']) || isset($errors['recording_provider']))) {
+            $errors['recording_url'] = $errors['recording_id'] ?? $errors['recording_provider'];
+        }
+
         $ids = UnitDraft::readingIds($locked);
         if (count($ids) > UnitDraft::READINGS_MAX) {
             $errors['publication_ids'] = self::TOO_MANY_READINGS;
         } elseif ($ids !== [] && Publication::published()->whereIn('id', $ids)->count() !== count($ids)) {
             $errors['publication_ids'] = self::READING_GONE;
+        }
+
+        return $errors;
+    }
+
+    /**
+     * The stored shape of the recording, the chapters and the transcript (R3-04), for every level: a hand-edited
+     * draft with a bad id, bad chapters or a too long text never reaches the columns. The link errors sit on the
+     * link field, which has the key recording_url.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, string>
+     */
+    private static function checkRecordingShapes(array $values): array
+    {
+        $errors = [];
+        $provider = is_string($values['recording_provider'] ?? null) ? $values['recording_provider'] : null;
+        $id = is_string($values['recording_id'] ?? null) ? $values['recording_id'] : null;
+        if ($id !== null && $id !== '' && Recording::fromStored($provider, $id) === null) {
+            $errors['recording_url'] = Recording::MESSAGE;
+        }
+
+        $minutes = $values['recording_minutes'] ?? null;
+        if (! Chapters::isValidStored($values['chapters'] ?? null, is_int($minutes) ? $minutes : null)) {
+            $errors['chapters'] = 'The chapters do not fit the recording. Save them again.';
+        }
+        $transcript = $values['transcript'] ?? null;
+        if ($transcript !== null && (! is_string($transcript) || mb_strlen($transcript) > Transcript::MAX)) {
+            $errors['transcript'] = 'The transcript is too long: at most 150,000 characters.';
+        }
+        $where = $values['recorded_where'] ?? null;
+        if ($where !== null && (! is_string($where) || mb_strlen($where) > 150)) {
+            $errors['recorded_where'] = 'This is too long.';
+        }
+        $on = $values['recorded_on'] ?? null;
+        if ($on !== null && (! is_string($on) || preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $on, $d) !== 1 || ! checkdate((int) $d[2], (int) $d[3], (int) $d[1]))) {
+            $errors['recorded_on'] = 'Enter a valid date.';
         }
 
         return $errors;
@@ -131,7 +174,8 @@ final class UnitPublisher
         $draft = is_array($unit->draft) ? $unit->draft : [];
         $values = [];
         foreach (UnitDraft::copyKeys() as $key) {
-            $values[$key] = array_key_exists($key, $draft) ? $draft[$key] : $unit->getAttribute($key);
+            $value = array_key_exists($key, $draft) ? $draft[$key] : $unit->getAttribute($key);
+            $values[$key] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : $value;
         }
 
         return $values;
