@@ -200,7 +200,7 @@ class TeachingPackageTest extends TestCase
         $response = $this->get($this->zipUrl($unit))->assertOk();
 
         $this->assertSame('application/zip', $response->headers->get('Content-Type'));
-        $this->assertSame('attachment; filename='.Package::folder($unit->slug).'.zip', str_replace('"', '', (string) $response->headers->get('Content-Disposition')));
+        $this->assertSame('attachment; filename="'.Package::folder($unit->slug).'.zip"', $response->headers->get('Content-Disposition'));
         $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         $this->assertStringNotContainsString('public', (string) $response->headers->get('Cache-Control'));

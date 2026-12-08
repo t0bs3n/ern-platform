@@ -56,7 +56,7 @@ class TeachingMaterialsTest extends TestCase
         $this->assertStringContainsString('>Teaching materials</h2>', $html);
         $this->assertStringContainsString('Links and downloads are all you need.', $html);
         $this->assertStringNotContainsStringIgnoringCase('learning platform', $html);
-        $this->assertStringContainsString('6 files: guide, handout, worksheet, transcript, reading list · Version 1.0 · The ERN guide, handout and worksheet may be adapted.', $html);
+        $this->assertStringContainsString('6 files: guide, handout, worksheet, slides, transcript, reading list · Version 1.0 · The ERN guide, handout and worksheet may be adapted.', $html);
         $this->assertStringContainsString('href="'.url('/teaching/'.$unit->slug.'/package.zip').'" class="btn btn-primary x-btn-sm">Download the whole package</a>', $html);
         $this->assertStringNotContainsString('>Close<', $html);
     }

@@ -104,10 +104,8 @@ final class Package
             return (count($rows) + 1).' of '.self::ROWS.' files ready: recording, '.($hasTranscript ? 'transcript, ' : '').'reading list';
         }
 
-        $listed = ['guide', 'handout', 'worksheet'];
-        if (array_filter($rows, fn (array $f): bool => $f['slides']) !== []) {
-            $listed[] = 'slides';
-        }
+        // The slides row is always counted (the real file or the note about it), so it is always named, as in the mockup.
+        $listed = ['guide', 'handout', 'worksheet', 'slides'];
         if ($hasTranscript) {
             $listed[] = 'transcript';
         }

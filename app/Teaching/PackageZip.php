@@ -46,11 +46,13 @@ class PackageZip
         $folder = Package::folder((string) $unit->slug);
 
         $zip = null;
+        $open = false;
         try {
             $zip = new ZipArchive;
             if ($zip->open($absolute, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
                 throw new RuntimeException('The package file could not be opened.');
             }
+            $open = true;
             foreach ($files as $file) {
                 if (! $file['ready']) {
                     continue;
@@ -65,14 +67,21 @@ class PackageZip
                     throw new RuntimeException('A file could not be added.');
                 }
             }
-            if (! $zip->close()) {
+            $closed = $zip->close();
+            $open = false;
+            if (! $closed) {
                 throw new RuntimeException('The package file could not be written.');
             }
         } catch (Throwable $e) {
             // An archive still open would write its file when it is destroyed, after the removal below.
-            if ($zip instanceof ZipArchive) {
-                @$zip->unchangeAll();
-                @$zip->close();
+            // Only an archive that is still open may be closed: closing it twice throws and would skip the removal.
+            if ($open && $zip instanceof ZipArchive) {
+                try {
+                    $zip->unchangeAll();
+                    $zip->close();
+                } catch (Throwable) {
+                    // The removal below runs all the same.
+                }
             }
             self::remove($absolute);
             throw $e instanceof RuntimeException ? $e : new RuntimeException($e->getMessage(), 0, $e);

@@ -75,7 +75,7 @@ class PackageTest extends TestCase
         $this->assertSame('2 of 6 files ready: recording, reading list', Package::summary($unit, Package::files($unit)));
 
         $ready = $this->unit(['version_minor' => 2]);
-        $this->assertSame('6 files: guide, handout, worksheet, transcript, reading list · Version 1.2 · The ERN guide, handout and worksheet may be adapted. For slides and recording, see the permissions in the teacher guide.', Package::summary($ready, Package::files($ready)));
+        $this->assertSame('6 files: guide, handout, worksheet, slides, transcript, reading list · Version 1.2 · The ERN guide, handout and worksheet may be adapted. For slides and recording, see the permissions in the teacher guide.', Package::summary($ready, Package::files($ready)));
 
         $this->withSlides($ready, 'odp');
         $shared = $ready->fresh();

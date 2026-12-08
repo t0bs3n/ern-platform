@@ -79,6 +79,8 @@ class TeachingMaterialsController extends Controller
         $name = Package::folder((string) $unit->slug).'.zip';
 
         $response = response()->download($temp, $name, self::headers('application/zip'))->deleteFileAfterSend(true);
+        // The same quoted form as the single files (the framework leaves the quotes out for a plain name).
+        $response->headers->set('Content-Disposition', self::disposition($name));
         // A file response asks for "public" by itself. A package is never kept by a shared cache.
         $response->headers->set('Cache-Control', 'no-store, private');
 
