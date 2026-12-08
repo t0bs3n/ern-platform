@@ -17,11 +17,14 @@
     @else
         @php
             $saved = $unit->draft_saved_at?->copy()->setTimezone(UnitDraft::TIMEZONE);
+            // A forged list in the stamp shows as empty, never as an error page.
+            $oldStamp = old('draft_saved_at', $stamp);
+            $oldStamp = is_scalar($oldStamp) ? $oldStamp : '';
         @endphp
         <form class="x-card x-stack" style="gap:1rem;max-width:44rem" method="POST" novalidate action="{{ route('admin.teaching.units.update', $unit) }}">
             @csrf
             @method('PUT')
-            <input type="hidden" name="draft_saved_at" value="{{ old('draft_saved_at', $stamp) }}">
+            <input type="hidden" name="draft_saved_at" value="{{ $oldStamp }}">
             <div class="x-row x-between">
                 <div>
                     <span class="x-item-meta">Edit teaching unit · {{ $unit->version_minor === null ? 'not published yet' : 'published version 1.'.$unit->version_minor }}@if ($saved) · draft for 1.{{ $next }} saved {{ $saved->format('j F Y, H:i') }} ({{ CalendarEntry::zoneName(UnitDraft::TIMEZONE) }})@endif</span>

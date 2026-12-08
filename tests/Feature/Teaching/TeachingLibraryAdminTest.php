@@ -92,6 +92,20 @@ class TeachingLibraryAdminTest extends TestCase
 
         $this->actingAs($this->team())->get('/admin/teaching/library')->assertOk()
             ->assertDontSee('SECRET-DRAFT-TEXT')->assertDontSee('SECRET-TRANSCRIPT');
+
+        // The query itself leaves both columns out.
+        $queries = [];
+        DB::listen(function ($q) use (&$queries) {
+            $queries[] = $q->sql;
+        });
+        $this->actingAs($this->team())->get('/admin/teaching/library')->assertOk();
+        $listing = array_values(array_filter($queries, fn ($sql) => str_contains($sql, 'from `teaching_units`') || str_contains($sql, 'from "teaching_units"')));
+        $this->assertNotEmpty($listing);
+        foreach ($listing as $sql) {
+            $this->assertStringNotContainsString('draft`', str_replace('draft_saved_at', '', $sql));
+            $this->assertStringNotContainsString('transcript', $sql);
+            $this->assertStringNotContainsString('select *', $sql);
+        }
     }
 
     public function test_a_withheld_row_written_raw_is_marked_in_the_list(): void

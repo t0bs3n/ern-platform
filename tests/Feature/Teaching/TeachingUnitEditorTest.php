@@ -205,6 +205,9 @@ class TeachingUnitEditorTest extends TestCase
         $unit = $this->ready();
 
         $this->save($unit, [$field => ['a', 'b']])->assertSessionHasErrors($field)->assertRedirect();
+        // The editor opens again with the refused input, whatever was forged.
+        $this->actingAs($this->team)->followingRedirects()->from('/admin/teaching/units/'.$unit->id)
+            ->put('/admin/teaching/units/'.$unit->id, $this->form($unit, [$field => ['a', 'b']]))->assertOk();
         $this->assertNull($unit->fresh()->draft);
     }
 

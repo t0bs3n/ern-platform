@@ -74,7 +74,7 @@ class AdminAreaTest extends TestCase
         $response->assertSee('class="x-tab" href="'.url('/admin').'"', false)
             ->assertSee('class="x-tab" href="'.url('/admin/content').'"', false);
         foreach (['members', 'conference', 'database', 'teaching', 'system'] as $tab) {
-            $response->assertDontSee('class="x-tab" href="'.url('/admin/'.$tab.($tab === 'database' ? '/queue' : '')).'"', false);
+            $response->assertDontSee('class="x-tab" href="'.url('/admin/'.$tab.(['database' => '/queue', 'teaching' => '/library'][$tab] ?? '')).'"', false);
         }
 
         $this->actingAs(User::factory()->withRoles(Role::Reviewer)->create())->get('/admin')

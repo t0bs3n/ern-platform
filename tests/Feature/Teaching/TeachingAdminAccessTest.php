@@ -93,13 +93,13 @@ class TeachingAdminAccessTest extends TestCase
     #[DataProvider('addresses')]
     public function test_the_lecture_team_passes(string $method, string $address, int $status): void
     {
-        $this->asUser(User::factory()->withRoles(Role::LectureTeam)->create(), $method, $address)->assertStatus($status);
+        $this->asUser(User::factory()->withRoles(Role::LectureTeam)->create(), $method, $address)->assertStatus($status)->assertSessionHasNoErrors();
     }
 
     #[DataProvider('addresses')]
     public function test_an_admin_passes(string $method, string $address, int $status): void
     {
-        $this->asUser(User::factory()->withRoles(Role::Admin)->create(), $method, $address)->assertStatus($status);
+        $this->asUser(User::factory()->withRoles(Role::Admin)->create(), $method, $address)->assertStatus($status)->assertSessionHasNoErrors();
     }
 
     public function test_a_non_numeric_or_unknown_unit_answers_404(): void
