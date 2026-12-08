@@ -1299,7 +1299,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Send me my link again" mails a known address with new links, mails nothing to an unknown one, and answers the same. The old links answer 404 afterwards, the new ones work. The lookup and the e-mail run after the answer. Its rate limits, the site-wide cap and the honeypot.
   - The data download contains the member's proposals and no internal notes, and no other member's proposals.
 
-### [ ] R3-17 Teaching tab: proposals and the eight steps
+### [x] R3-17 Teaching tab: proposals and the eight steps (2026-12-08)
 - Model: opus
 - Needs: R3-15
 - Can: The lecture team reads every proposal, moves it through the eight steps or sets another outcome, keeps internal notes and names an ERN owner.
