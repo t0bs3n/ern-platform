@@ -10,15 +10,19 @@ use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Support\Like;
 use App\Teaching\Chapters;
+use App\Teaching\DraftSaver;
 use App\Teaching\Recording;
 use App\Teaching\UnitDraft;
+use App\Teaching\UnitPermissions;
 use App\Teaching\UnitPublisher;
+use App\Teaching\UnitSlides;
 use App\Teaching\WithheldTalkException;
 use App\Teaching\WithheldTalks;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -30,8 +34,6 @@ use Illuminate\View\View;
  */
 class TeachingUnitAdminController extends Controller
 {
-    private const STALE = 'Someone else saved this draft in the meantime. Reload the page.';
-
     private const CHOOSE_PUBLICATION = 'Choose a publication from the search.';
 
     public function library(): View
@@ -76,7 +78,7 @@ class TeachingUnitAdminController extends Controller
         $validated = $request->validated();
 
         try {
-            $error = $this->saveDraft($request, $unit, $validated['draft_saved_at'] ?? null, fn (TeachingUnit $locked): array => UnitDraft::merge($locked, $validated, $request->recordingValues()));
+            $error = DraftSaver::save($request, $unit, $validated['draft_saved_at'] ?? null, fn (TeachingUnit $locked): array => UnitDraft::merge($locked, $validated, $request->recordingValues()));
         } catch (WithheldTalkException) {
             return back()->withInput()->withErrors(['title' => WithheldTalks::MESSAGE]);
         }
@@ -88,52 +90,12 @@ class TeachingUnitAdminController extends Controller
         return redirect()->route('admin.teaching.units.edit', $unit)->with('status', 'Draft saved. Nothing is public until you publish.');
     }
 
-    /**
-     * The one way to change a draft, shared by the editor and the readings: the row is locked, a form
-     * loaded before someone else saved is refused, and the stored time always moves forward. The
-     * closure gets the locked unit and returns the new draft, or a message that refuses the change.
-     * Returns null when saved, else the message. Throws WithheldTalkException for a withheld title.
-     */
-    private function saveDraft(Request $request, TeachingUnit $unit, mixed $submitted, Closure $change): ?string
-    {
-        return DB::transaction(function () use ($request, $unit, $submitted, $change): ?string {
-            $locked = TeachingUnit::query()->whereKey($unit->getKey())->lockForUpdate()->firstOrFail();
-            if (UnitDraft::isWithheld($locked)) {
-                throw new WithheldTalkException;
-            }
-            // A form loaded before someone else saved is refused, so nobody's work is overwritten.
-            if (UnitDraft::stamp($locked) !== ($submitted === null ? null : (int) $submitted)) {
-                return self::STALE;
-            }
-
-            $draft = $change($locked);
-            if (is_string($draft)) {
-                return $draft;
-            }
-
-            // Strictly later than the stored time, so a form loaded in the same second still counts as old.
-            $now = now();
-            if ($locked->draft_saved_at !== null && $now->getTimestamp() <= $locked->draft_saved_at->getTimestamp()) {
-                $now = $locked->draft_saved_at->copy()->addSecond();
-            }
-
-            $locked->forceFill([
-                'draft' => $draft,
-                'draft_saved_at' => $now,
-                'draft_saved_by' => $request->user()->id,
-            ])->save();
-            TeachingLog::write(TeachingLog::DRAFT_SAVED, $request->user()->id, $locked->id);
-
-            return null;
-        });
-    }
-
     public function addReading(Request $request, TeachingUnit $unit): RedirectResponse
     {
         $input = Validator::make($request->all(), [
             'publication_id' => ['bail', 'required', 'integer', Rule::exists('publications', 'id')->where('status', Publication::PUBLISHED)],
             'draft_saved_at' => ['present', 'nullable', 'integer'],
-        ], ['publication_id.*' => self::CHOOSE_PUBLICATION, 'draft_saved_at.*' => self::STALE]);
+        ], ['publication_id.*' => self::CHOOSE_PUBLICATION, 'draft_saved_at.*' => DraftSaver::STALE]);
         if ($input->fails()) {
             return $this->readingsBack($request, $unit)->withErrors(['readings' => $input->errors()->first()]);
         }
@@ -158,7 +120,7 @@ class TeachingUnitAdminController extends Controller
             'publication_id' => ['bail', 'required', 'integer'],
             'direction' => ['required', 'string', Rule::in(['up', 'down'])],
             'draft_saved_at' => ['present', 'nullable', 'integer'],
-        ], ['publication_id.*' => self::CHOOSE_PUBLICATION, 'direction.*' => 'Please choose one.', 'draft_saved_at.*' => self::STALE]);
+        ], ['publication_id.*' => self::CHOOSE_PUBLICATION, 'direction.*' => 'Please choose one.', 'draft_saved_at.*' => DraftSaver::STALE]);
         if ($input->fails()) {
             return $this->readingsBack($request, $unit)->withErrors(['readings' => $input->errors()->first()]);
         }
@@ -183,7 +145,7 @@ class TeachingUnitAdminController extends Controller
 
     public function removeReading(Request $request, TeachingUnit $unit, int $publication): RedirectResponse
     {
-        $input = Validator::make($request->all(), ['draft_saved_at' => ['present', 'nullable', 'integer']], ['draft_saved_at.*' => self::STALE]);
+        $input = Validator::make($request->all(), ['draft_saved_at' => ['present', 'nullable', 'integer']], ['draft_saved_at.*' => DraftSaver::STALE]);
         if ($input->fails()) {
             return $this->readingsBack($request, $unit)->withErrors(['readings' => $input->errors()->first()]);
         }
@@ -202,7 +164,7 @@ class TeachingUnitAdminController extends Controller
     private function changeReadings(Request $request, TeachingUnit $unit, mixed $stamp, Closure $change, string $done): RedirectResponse
     {
         try {
-            $error = $this->saveDraft($request, $unit, $stamp, $change);
+            $error = DraftSaver::save($request, $unit, $stamp, $change);
         } catch (WithheldTalkException) {
             $error = WithheldTalks::MESSAGE;
         }
@@ -251,7 +213,7 @@ class TeachingUnitAdminController extends Controller
         $input = Validator::make($request->all(), [
             'status' => ['required', 'string', Rule::in(TeachingUnit::STATUSES)],
             'draft_saved_at' => ['present', 'nullable', 'integer'],
-        ], ['status.*' => 'Please choose one.', 'draft_saved_at.*' => self::STALE]);
+        ], ['status.*' => 'Please choose one.', 'draft_saved_at.*' => DraftSaver::STALE]);
         if ($input->fails()) {
             $status = $request->input('status');
 
@@ -262,8 +224,9 @@ class TeachingUnitAdminController extends Controller
         $actor = $request->user()->id;
 
         $minor = null;
+        $replacedFile = null;
         try {
-            $errors = DB::transaction(function () use ($unit, $status, $submitted, $actor, &$minor): array {
+            $errors = DB::transaction(function () use ($unit, $status, $submitted, $actor, &$minor, &$replacedFile): array {
                 $locked = TeachingUnit::query()->whereKey($unit->getKey())->lockForUpdate()->firstOrFail();
                 if (UnitDraft::isWithheld($locked)) {
                     return ['title' => WithheldTalks::MESSAGE];
@@ -273,14 +236,14 @@ class TeachingUnitAdminController extends Controller
                     return ['draft' => UnitPublisher::NEEDS_DRAFT];
                 }
                 if (UnitDraft::stamp($locked) !== ($submitted === null ? null : (int) $submitted)) {
-                    return ['draft_saved_at' => self::STALE];
+                    return ['draft_saved_at' => DraftSaver::STALE];
                 }
                 $errors = UnitPublisher::check($locked, $status);
                 if ($errors !== []) {
                     return $errors;
                 }
 
-                $minor = UnitPublisher::publish($locked, $status, $actor);
+                $minor = UnitPublisher::publish($locked, $status, $actor, $replacedFile);
                 TeachingLog::write(TeachingLog::PUBLISHED, $actor, $locked->id, null, '1.'.$minor);
 
                 return [];
@@ -292,6 +255,9 @@ class TeachingUnitAdminController extends Controller
         if ($errors !== []) {
             return $back->withErrors($errors)->withInput(['status' => $status]);
         }
+
+        // The file that the published slides replaced goes after the commit (R3-05).
+        UnitSlides::deleteFiles([$replacedFile]);
 
         if ($status === TeachingUnit::DRAFT) {
             return $back->with('status', 'Version 1.'.$minor.' is saved. Nothing is public.');
@@ -360,6 +326,9 @@ class TeachingUnitAdminController extends Controller
             'content' => $content,
             'stamp' => UnitDraft::stamp($unit),
             'next' => UnitDraft::nextMinor($unit),
+            'permissionStamp' => UnitPermissions::fingerprint($unit),
+            'slides' => UnitSlides::state($unit),
+            'isAdmin' => Gate::allows('administer'),
             'topics' => TeachingUnit::query()->whereNotNull('topic')->where('topic', '!=', '')->distinct()->orderBy('topic')->pluck('topic'),
         ];
     }

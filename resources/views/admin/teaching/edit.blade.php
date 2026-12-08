@@ -95,6 +95,11 @@
             </div>
         </form>
         @include('admin.teaching._readings')
+        @include('admin.teaching._permissions')
+        @include('admin.teaching._slides')
         @include('admin.teaching._publish')
+        @can('administer')
+            <p style="margin:0;max-width:44rem"><a class="x-link" href="{{ route('admin.teaching.units.delete', $unit) }}">Delete this teaching unit</a></p>
+        @endcan
     @endif
 @endsection

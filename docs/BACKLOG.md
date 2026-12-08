@@ -1417,6 +1417,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Withdrawing the recording permission takes a linked unit offline at once (on the next request), sets `permission_withdrawn_at` on the proposal and the unit, logs, and adds the overview line of R3-25.
   - Withdrawing both slide permissions deletes the speaker's uploaded slides and the linked unit's slides files after the commit (security decision 9).
   - Message: "Thank you. Your permissions are saved."
+  - Moved here from R3-05 (decided 8 December 2026): when the lecture team records a permission "Given on paper" (an admin, after the speaker withdrew online), the speaker gets a fixed notice with a private link: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording), when the proposal still exists, and it is logged. Links are stored only as a hash, so this notice must issue a new link (the old one stops working); this task's planner decides how. The notice never holds the unit title, the speaker's name, permission values or a file name. It needs `lecture_proposals` (R3-14) and the proposal link on the unit, which do not exist in R3-05. Its test belongs here.
   - Works through the private link and the member route.
 - Test:
   - Give, change, withdraw; the unit goes offline at once and `permission_withdrawn_at` is set.

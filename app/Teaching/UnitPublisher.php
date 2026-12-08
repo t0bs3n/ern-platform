@@ -5,12 +5,14 @@ namespace App\Teaching;
 use App\Http\Requests\Admin\TeachingUnitDraftRequest;
 use App\Models\Publication;
 use App\Models\TeachingUnit;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 /**
  * Publishing a teaching unit (R3-03): the checks for the chosen level, and the copy of the saved
  * draft into the columns. Both run inside the controller's transaction, on the row that is locked.
- * The permissions, the address and the slides are never touched here.
+ * The permissions and the address are never touched here. The slides are copied from the draft only when
+ * the draft has the key (R3-05), and only while the speaker allows sharing them.
  */
 final class UnitPublisher
 {
@@ -21,6 +23,10 @@ final class UnitPublisher
     public const TOO_MANY_READINGS = 'At most 10 essential readings.';
 
     public const RECORDING_NOT_ALLOWED = 'The speaker has not allowed the recording to be shown yet.';
+
+    public const SLIDES_NOT_ALLOWED = 'The speaker has not allowed the slides to be shared.';
+
+    public const SLIDES_BROKEN = 'The slides file of the draft is missing. Add the slides again.';
 
     /** The text columns that can never be empty: the publishing check refuses an empty value. */
     private const MUST_HAVE = ['title', 'speaker_line', 'topic', 'level'];
@@ -80,6 +86,7 @@ final class UnitPublisher
         }
 
         $errors += self::checkRecordingShapes($values);
+        $errors += self::checkSlides($locked);
         // The link field answers to the link errors of the three stored columns too.
         if (! isset($errors['recording_url']) && (isset($errors['recording_id']) || isset($errors['recording_provider']))) {
             $errors['recording_url'] = $errors['recording_id'] ?? $errors['recording_provider'];
@@ -93,6 +100,32 @@ final class UnitPublisher
         }
 
         return $errors;
+    }
+
+    /**
+     * A new slides file in the draft needs the permission to share, read from the locked row, and a file that is there.
+     * A value in the draft that UnitSlides never made is ignored here and by publish().
+     *
+     * @return array<string, string>
+     */
+    private static function checkSlides(TeachingUnit $locked): array
+    {
+        $draft = is_array($locked->draft) ? $locked->draft : [];
+        $path = $draft['slides_path'] ?? null;
+        // Null removes the slides, and a value that is not a path made by UnitSlides never counts (it is never copied).
+        if (! UnitSlides::isStoredPath($path)) {
+            return [];
+        }
+        if ($locked->permission_slides_share !== true) {
+            return ['slides' => self::SLIDES_NOT_ALLOWED];
+        }
+        $extension = $draft['slides_ext'] ?? null;
+        if (! in_array($extension, UnitSlides::TYPES, true) || ! str_ends_with($path, '.'.$extension)
+            || ! Storage::disk('local')->exists($path)) {
+            return ['slides' => self::SLIDES_BROKEN];
+        }
+
+        return [];
     }
 
     /**
@@ -136,8 +169,10 @@ final class UnitPublisher
      * Copies the draft into the columns, writes the readings with their positions, sets the version
      * and the time, and clears the draft. Returns the new minor version. The saving listener of the
      * model is the last guard against a withheld title (it throws WithheldTalkException).
+     * When the draft has the slides key, the slides are swapped too, and the file they replace is put in
+     * $replacedFile: the caller deletes it after the commit.
      */
-    public static function publish(TeachingUnit $locked, string $status, int $actor): int
+    public static function publish(TeachingUnit $locked, string $status, int $actor, ?string &$replacedFile = null): int
     {
         $draft = is_array($locked->draft) ? $locked->draft : [];
         $minor = UnitDraft::nextMinor($locked);
@@ -146,6 +181,14 @@ final class UnitPublisher
             if (array_key_exists($key, $draft)) {
                 $locked->forceFill([$key => self::column($key, $draft[$key])]);
             }
+        }
+
+        // Absent: the slides stay as they are. Null: they are removed. A path: the new file replaces the old one.
+        if (array_key_exists('slides_path', $draft) && ($draft['slides_path'] === null || UnitSlides::isStoredPath($draft['slides_path']))) {
+            $new = is_string($draft['slides_path']) ? $draft['slides_path'] : null;
+            $old = $locked->slides_path;
+            $replacedFile = is_string($old) && $old !== $new ? $old : null;
+            $locked->forceFill(['slides_path' => $new, 'slides_ext' => $new === null ? null : $draft['slides_ext']]);
         }
 
         if (array_key_exists('publication_ids', $draft)) {

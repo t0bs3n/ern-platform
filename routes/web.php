@@ -17,6 +17,9 @@ use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeachingUnitAdminController;
+use App\Http\Controllers\Admin\TeachingUnitDeleteController;
+use App\Http\Controllers\Admin\TeachingUnitPermissionsController;
+use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
@@ -319,6 +322,15 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('units/{unit}/readings/{publication}', [TeachingUnitAdminController::class, 'removeReading'])->whereNumber(['unit', 'publication'])->name('units.readings.remove');
         Route::post('units/{unit}/publish', [TeachingUnitAdminController::class, 'publish'])->whereNumber('unit')->name('units.publish');
         Route::post('units/{unit}/offline', [TeachingUnitAdminController::class, 'offline'])->whereNumber('unit')->name('units.offline');
+        // Speaker permissions, slides and deleting a unit (R3-05). The two delete addresses are for admins only: the gate comes first, then the fresh password check.
+        Route::put('units/{unit}/permissions', [TeachingUnitPermissionsController::class, 'update'])->whereNumber('unit')->name('units.permissions');
+        Route::get('units/{unit}/slides', [TeachingUnitSlidesController::class, 'download'])->whereNumber('unit')->name('units.slides.download');
+        Route::post('units/{unit}/slides', [TeachingUnitSlidesController::class, 'store'])->whereNumber('unit')->name('units.slides.store');
+        Route::delete('units/{unit}/slides', [TeachingUnitSlidesController::class, 'destroy'])->whereNumber('unit')->name('units.slides.destroy');
+        Route::get('units/{unit}/delete', [TeachingUnitDeleteController::class, 'confirm'])->whereNumber('unit')
+            ->middleware(['can:administer', 'password.confirm'])->name('units.delete');
+        Route::delete('units/{unit}', [TeachingUnitDeleteController::class, 'destroy'])->whereNumber('unit')
+            ->middleware(['can:administer', 'password.confirm'])->name('units.destroy');
     });
 
     // System tab (R0-11): an admin sends a test e-mail to their own address.

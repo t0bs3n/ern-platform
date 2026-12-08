@@ -412,14 +412,14 @@ A teaching unit. The published content lives in the columns. The editor works on
 | permission_recording | boolean, default false | Without it the unit is never public. |
 | permission_slides_share | boolean, default false | Slides go into the package only with it. |
 | permission_slides_adapt | boolean, default false | "Teachers may adapt the slides". |
-| permissions_at | timestamp, nullable | |
-| permissions_text_version | string(16), nullable | The version of the permission wording the speaker agreed to (R3-27). |
-| permission_withdrawn_at | timestamp, nullable | When the speaker last withdrew a permission online; then only an admin can put one back (R3-05). |
-| permissions_source | string(8), nullable | `online` (given in "My lectures") or `paper`. |
+| permissions_at | timestamp, nullable | When the permissions were given. For source `paper` it is the date on the paper, at midnight in Oslo, stored in UTC (R3-05). |
+| permissions_text_version | string(16), nullable | The version of the permission wording the speaker agreed to (R3-27). R3-05 stores `PermissionTexts::VERSION` (now `q2-2026-12-07`). |
+| permission_withdrawn_at | timestamp, nullable | When the speaker last withdrew a permission online; then only an admin can put one back, with a paper date on a later day (R3-05). Set by R3-22 only. |
+| permissions_source | string(8), nullable | `online` (given in "My lectures") or `paper`. Taking a permission away keeps source, date and version. |
 | status | string(10), default `draft` | `draft`, `recording` (recording, transcript, reading list), `ready` (the whole unit). |
 | version_minor | smallint unsigned, nullable | Null means never published. Shown as "1.N". |
 | published_at | timestamp, nullable | "reviewed <Month Year>". |
-| draft | json, nullable | Every content field above, plus `publication_ids` (the essential readings, in order) and the new `slides_path`. The status is chosen when publishing and is not stored in the draft. |
+| draft | json, nullable | Every content field above, plus `publication_ids` (the essential readings, in order) and the keys `slides_path` and `slides_ext` (R3-05): absent means the published slides stay, null means remove them when publishing, a path means a new file. The status is chosen when publishing and is not stored in the draft. |
 | draft_saved_at | timestamp, nullable | Also guards against two people saving over each other. |
 | draft_saved_by | foreignId → users, nullable, nullOnDelete | |
 | lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Not there as built by R3-01. Added by the migration of R3-14, once `lecture_proposals` exists. Unique: one unit per proposal. |
