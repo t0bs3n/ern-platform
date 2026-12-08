@@ -15,7 +15,7 @@
                 <a href="{{ $recording->watchUrl(0) }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline x-btn-sm">Watch on {{ $providerName }}<span class="x-vh"> (opens in a new tab)</span></a>
             </div>
         @else
-            <strong>The recording of this unit is in preparation.</strong>
+            <strong>{{ $preparationText ?? 'The recording of this unit is in preparation.' }}</strong>
         @endif
     </div>
 </div>

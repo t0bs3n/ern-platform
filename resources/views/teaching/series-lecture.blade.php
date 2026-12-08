@@ -68,7 +68,7 @@
                         </div>
                     </div>
                 @elseif ($stage === LectureStage::RECORDING)
-                    @include('teaching.partials.watch')
+                    @include('teaching.partials.watch', ['preparationText' => 'The recording appears on this page soon.'])
                 @elseif ($stage === LectureStage::UNIT)
                     <div class="x-card x-notice" role="status">
                         <x-icon name="check" />

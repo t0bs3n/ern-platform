@@ -188,6 +188,10 @@ class TeachingSeriesSectionTest extends TestCase
         $this->lecture($series, 2, '2027-09-02 14:00:00', ['teaching_unit_id' => $ready->id]);
         $this->lecture($series, 3, '2027-09-03 14:00:00');
         $this->lecture($series, 4, '2027-09-10 14:00:00');
+        // A past lecture linked to a unit that is not public gets no tag.
+        $hidden = TeachingUnit::factory()->ready()->create(['title' => 'An invented hidden unit']);
+        $hidden->forceFill(['permission_recording' => false])->save();
+        $this->lecture($series, 5, '2027-09-04 14:00:00', ['teaching_unit_id' => $hidden->id]);
         $this->travelTo('2027-09-10 14:10:00');
 
         $html = $this->page();

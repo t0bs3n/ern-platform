@@ -313,18 +313,27 @@ class TeachingSeriesLecturePageTest extends TestCase
 
     public function test_team_text_is_escaped_on_the_page(): void
     {
-        $this->lecture($this->series(), 1, [
+        $series = $this->series();
+        $this->lecture($series, 1, [
             'topic' => '<script>alert(1)</script>', 'topic_description' => '<b>bold</b>', 'questions' => '<u>q</u>',
             'public_speaker' => '<i>speaker</i>', 'public_level' => '<s>level</s>',
+            'public_title' => '<em>title</em>', 'public_description' => '<mark>described</mark>',
         ]);
+        // An open slot shows its questions: they are escaped too.
+        $this->lecture($series, 2, ['questions' => '<u>q</u>', 'topic' => '<script>alert(1)</script>']);
         $this->travelTo('2027-06-01 12:00');
 
         $html = $this->page();
 
-        foreach (['<script>alert(1)', '<b>bold</b>', '<u>q</u>', '<i>speaker</i>', '<s>level</s>'] as $raw) {
+        foreach (['<script>alert(1)', '<b>bold</b>', '<i>speaker</i>', '<s>level</s>', '<em>title</em>', '<mark>described</mark>'] as $raw) {
             $this->assertStringNotContainsString($raw, $html);
         }
-        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
+        $this->assertStringContainsString('&lt;em&gt;title&lt;/em&gt;', $html);
+        $open = $this->page(2027, 2);
+        $this->assertStringNotContainsString('<u>q</u>', $open);
+        $this->assertStringContainsString('&lt;u&gt;q&lt;/u&gt;', $open);
+        $this->assertStringNotContainsString('<script>alert(1)', $open);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $open);
     }
 
     public function test_exactly_one_h1_and_no_iframe_or_external_script(): void
