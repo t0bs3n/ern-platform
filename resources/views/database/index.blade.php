@@ -85,11 +85,15 @@
                 <span>{{ ($active ? $found.' of '.$total.' entries' : 'All '.$total.' entries').($query->author !== '' ? ' by '.$query->author : '') }}</span>
                 @if ($active)
                     <span class="x-row">
-                        {{-- R2-12: "Save this search" goes here. --}}
+                        @include('database._save_search')
                         <a class="x-link" href="{{ route('database.index') }}">Clear search and filters</a>
                     </span>
                 @endif
             </p>
+
+            @if (session('search_status') && session('status'))
+                <p id="save-search" class="x-small" role="status" style="margin:0">{{ session('status') }}</p>
+            @endif
 
             @if ($results->isEmpty())
                 <div class="x-empty">Nothing found. Try another word or remove a filter.</div>

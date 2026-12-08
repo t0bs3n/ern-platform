@@ -178,7 +178,7 @@ Indexes: `slug` unique, `doi` unique, `legacy_id` unique, `(status, added_at)`, 
 
 Primary key `(user_id, publication_id)`. At most 500 per member. Seen only by the member. In "Download my data". Deleted when the member removes it, and with the user row (cascade). A merge moves rows to the kept entry without duplicates.
 
-### saved_searches (personal data) (task R2-12, not built yet)
+### saved_searches (personal data)
 
 | Field | Type | Notes |
 |---|---|---|
@@ -188,9 +188,9 @@ Primary key `(user_id, publication_id)`. At most 500 per member. Seen only by th
 | params_hash | char(64) | sha256 of the normalized params. Unique with `user_id`, so the same search is saved once. |
 | created_at, updated_at | timestamps | |
 
-At most 50 per member. Seen only by the member. In "Download my data". Deleted on "Remove" and with the user row. The search terms never go into a log line or an e-mail. Release 6 adds the e-mail frequency column.
+At most 50 per member. Seen only by the member. In "Download my data". Deleted on "Remove" and with the user row. The search terms never go into a log line or an e-mail. Release 6 adds the e-mail frequency column. Built by R2-12: the label is made from the parameters each time and is not stored; the hash is made from the cleaned parameters in a fixed order (never from JSON read back from the database); a member can also be refused at 50 ("Your library is full"); a membership that ends deletes the rows (`AnonymizeMember`).
 
-Guests: saved publications and searches of a visitor without an account live in the browser's local storage only (key `ern.saved.v1`, written only when the visitor presses a save button; the value is `{"publications":[{"slug","title","authors","meta","reference"}]}`, newest first, at most 200, public citation data only; subject to open question 2 of release 2). The server never stores them until a signed-in member presses "Move into my account".
+Guests: saved publications and searches of a visitor without an account live in the browser's local storage only (key `ern.saved.v1`, written only when the visitor presses a save button; the value is `{"publications":[{"slug","title","authors","meta","reference"}],"searches":[{"key","label","params"}]}`, newest first, publications at most 200, searches at most 50 (`key` is the 64-character hash of the cleaned parameters, `params` holds only q, type, topic, years, oa, author, lang), public data only; subject to open question 2 of release 2). The server never stores them until a signed-in member presses "Move into my account".
 
 ### publication_reports (may hold personal data in the text)
 

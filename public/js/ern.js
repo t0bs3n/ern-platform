@@ -93,22 +93,30 @@
     // Browser list (R2-11): visitors without an account keep saved publications in this browser.
     // Only public citation data, only after "Save" is pressed. Nothing is sent anywhere. A member
     // with items here may move them into the account with a button; this script never submits it.
+    // R2-12: the same for saved searches ("searches" in the same stored object).
     (function () {
         var KEY = 'ern.saved.v1';
         var LIMIT = 200;
         var SLUG = /^[a-z0-9-]{1,120}$/;
+        var HASH = /^[0-9a-f]{64}$/;
+        var SEARCH_LIMIT = 50;
+        // The parameters of a saved search and the longest value of each (as the server cleans them).
+        var PARAMS = { q: 200, type: 20, topic: 20, years: 20, oa: 20, author: 80, lang: 20 };
         var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
         var one = function (selector) { return document.querySelector(selector); };
         var saveBoxes = all('[data-browser-save]');
         var listBox = one('[data-browser-list]');
         var moveForm = one('[data-browser-move]');
         var forgetBox = one('[data-browser-forget]');
+        var forgetSearchesBox = one('[data-browser-forget-searches]');
+        var searchButtons = all('[data-browser-search]');
+        var searchBox = one('[data-browser-searches]');
         var countHooks = all('[data-browser-count]');
-        if (!saveBoxes.length && !listBox && !moveForm && !forgetBox && !countHooks.length) { return; }
+        if (!saveBoxes.length && !listBox && !moveForm && !forgetBox && !forgetSearchesBox && !searchButtons.length && !searchBox && !countHooks.length) { return; }
         var texts = document.getElementById('browser-list-text');
         var text = function (name) { return texts ? texts.getAttribute('data-' + name) : ''; };
 
-        // The stored object keeps other keys (R2-12 adds searches). Returns null if storage is not usable.
+        // The stored object keeps other keys (publications and searches). Returns null if storage is not usable.
         var state = null;
         var load = function () {
             var raw;
@@ -131,10 +139,35 @@
             });
             return list;
         };
-        var store = function (list) {
+        // Searches: the parameters must be an object of the known keys with short text values, else the entry is dropped.
+        var cleanParams = function (params) {
+            if (!params || typeof params !== 'object' || Array.isArray(params)) { return null; }
+            var names = Object.keys(params);
+            if (!names.length) { return null; }
+            var clean = {};
+            for (var i = 0; i < names.length; i++) {
+                var value = params[names[i]];
+                if (!Object.prototype.hasOwnProperty.call(PARAMS, names[i]) || typeof value !== 'string' || value.length > PARAMS[names[i]]) { return null; }
+                clean[names[i]] = value;
+            }
+            return clean;
+        };
+        // Read after load(): the searches of the stored object, checked entry by entry.
+        var loadSearches = function () {
+            var out = [];
+            var keys = {};
+            (Array.isArray(state.searches) ? state.searches : []).forEach(function (entry) {
+                if (out.length >= SEARCH_LIMIT || !entry || typeof entry !== 'object') { return; }
+                var params = cleanParams(entry.params);
+                if (typeof entry.key === 'string' && HASH.test(entry.key) && !keys[entry.key] && typeof entry.label === 'string' && entry.label.length <= 600 && params) {
+                    keys[entry.key] = true;
+                    out.push({ key: entry.key, label: entry.label, params: params });
+                }
+            });
+            return out;
+        };
+        var write = function () {
             try {
-                state.publications = list;
-                if (!list.length) { delete state.publications; }
                 if (Object.keys(state).length) {
                     window.localStorage.setItem(KEY, JSON.stringify(state));
                 } else {
@@ -143,6 +176,20 @@
                 return true;
             } catch (e) { return false; }
         };
+        var store = function (list) {
+            state.publications = list;
+            if (!list.length) { delete state.publications; }
+            return write();
+        };
+        var storeSearches = function (found) {
+            state.searches = found;
+            if (!found.length) { delete state.searches; }
+            return write();
+        };
+        var findKey = function (found, key) {
+            for (var i = 0; i < found.length; i++) { if (found[i].key === key) { return i; } }
+            return -1;
+        };
         var find = function (list, slug) {
             for (var i = 0; i < list.length; i++) { if (list[i].slug === slug) { return i; } }
             return -1;
@@ -150,6 +197,7 @@
 
         var list = load();
         if (list === null) { return; }
+        var searches = loadSearches();
 
         var showCount = function () {
             var n = list.length;
@@ -265,6 +313,72 @@
             drawList();
         }
 
+        // The saved page for visitors: the searches from this browser, written with textContent only.
+        var drawSearches = null;
+        if (searchBox) {
+            var searchTemplate = searchBox.querySelector('template');
+            var searchItems = searchBox.querySelector('[data-browser-search-items]');
+            var searchHeading = searchBox.querySelector('h2');
+            var searchEmpty = searchBox.querySelector('[data-browser-search-empty]');
+            var addressOf = function (base, params) {
+                var rest = new URLSearchParams(params).toString();
+                return base + (rest ? '?' + rest : '');
+            };
+            drawSearches = function (focusAt) {
+                searchItems.textContent = '';
+                searches.forEach(function (entry) {
+                    var row = searchTemplate.content.cloneNode(true);
+                    row.querySelector('.x-item-title').textContent = entry.label;
+                    row.querySelector('[data-run]').setAttribute('href', addressOf(searchTemplate.getAttribute('data-run-base'), entry.params));
+                    row.querySelector('[data-feed]').setAttribute('href', addressOf(searchTemplate.getAttribute('data-feed-base'), entry.params));
+                    var remove = row.querySelector('button');
+                    remove.setAttribute('aria-label', searchTemplate.getAttribute('data-aria').replace(':label', entry.label));
+                    remove.addEventListener('click', function () {
+                        if (load() === null) { say(text('blocked'), true); return; }
+                        var current = loadSearches();
+                        var at = findKey(current, entry.key);
+                        if (at >= 0) { current.splice(at, 1); }
+                        if (!storeSearches(current)) { say(text('blocked'), true); return; }
+                        searches = current;
+                        drawSearches(at);
+                        say(text('search-removed'));
+                    });
+                    searchItems.appendChild(row);
+                });
+                searchHeading.querySelector('[data-browser-search-count]').textContent = String(searches.length);
+                searchEmpty.hidden = searches.length > 0;
+                if (typeof focusAt === 'number') {
+                    var buttons = searchItems.querySelectorAll('.x-rm');
+                    var next = buttons[focusAt] || buttons[buttons.length - 1];
+                    (next || searchHeading).focus();
+                }
+            };
+            searchBox.hidden = false;
+            drawSearches();
+        }
+
+        // "Save this search" on the search page: the link to sign in gives way to the button.
+        if (searchButtons.length) {
+            all('[data-search-guest]').forEach(function (link) { link.hidden = true; });
+            searchButtons.forEach(function (button) {
+                button.hidden = false;
+                button.addEventListener('click', function () {
+                    if (load() === null) { say(text('blocked'), true); return; }
+                    var current = loadSearches();
+                    var key = button.getAttribute('data-key');
+                    var params = null;
+                    try { params = cleanParams(JSON.parse(button.getAttribute('data-params'))); } catch (e) { params = null; }
+                    if (!HASH.test(key || '') || !params) { return; }
+                    if (findKey(current, key) >= 0) { say(text('search-already')); return; }
+                    if (current.length >= SEARCH_LIMIT) { say(text('search-full'), true); return; }
+                    current.unshift({ key: key, label: button.getAttribute('data-label') || '', params: params });
+                    if (!storeSearches(current)) { say(text('blocked'), true); return; }
+                    searches = current;
+                    say(text('search-saved'));
+                });
+            });
+        }
+
         // After a move the server names the slugs it took care of: forget exactly those.
         if (forgetBox) {
             var gone = [];
@@ -279,9 +393,22 @@
             }
         }
 
+        // The same for the searches: forget exactly the keys the server named.
+        if (forgetSearchesBox) {
+            var goneKeys = [];
+            try { goneKeys = JSON.parse(forgetSearchesBox.getAttribute('data-browser-forget-searches')); } catch (e) { goneKeys = []; }
+            if (Array.isArray(goneKeys) && goneKeys.length) {
+                var staying = searches.filter(function (entry) { return goneKeys.indexOf(entry.key) < 0; });
+                if (storeSearches(staying)) {
+                    searches = staying;
+                    if (drawSearches) { drawSearches(); }
+                }
+            }
+        }
+
         // A member with items in this browser: the form to move them. It is never submitted here.
-        if (moveForm && list.length) {
-            all('input[data-browser-slug]').forEach(function (input) { input.parentNode.removeChild(input); });
+        if (moveForm && (list.length || searches.length)) {
+            all('input[data-browser-slug], input[data-browser-search-key]').forEach(function (input) { input.parentNode.removeChild(input); });
             list.forEach(function (entry) {
                 var input = document.createElement('input');
                 input.type = 'hidden';
@@ -290,9 +417,18 @@
                 input.setAttribute('data-browser-slug', '');
                 moveForm.appendChild(input);
             });
-            moveForm.querySelector('[data-browser-move-label]').textContent = list.length === 1
+            searches.forEach(function (entry) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'searches[' + entry.key + ']';
+                input.value = new URLSearchParams(entry.params).toString();
+                input.setAttribute('data-browser-search-key', '');
+                moveForm.appendChild(input);
+            });
+            var total = list.length + searches.length;
+            moveForm.querySelector('[data-browser-move-label]').textContent = total === 1
                 ? moveForm.getAttribute('data-label-one')
-                : moveForm.getAttribute('data-label').replace(':n', String(list.length));
+                : moveForm.getAttribute('data-label').replace(':n', String(total));
             moveForm.hidden = false;
         }
 

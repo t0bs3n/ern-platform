@@ -75,7 +75,7 @@
 <div class="x-toast x-toast-off" id="toast" role="status"></div>
 @if ($guest)
     {{-- The messages of the browser list (R2-11): the wording lives here, the script only shows it. --}}
-    <div hidden id="browser-list-text" data-saved="Saved to your library. It is kept in this browser. Sign in to keep it in your account." data-removed="Removed from your library." data-full="Your browser keeps at most {{ \App\Database\SavedLibrary::BROWSER_LIMIT }} publications. Sign in to keep more in your account." data-blocked="This browser does not let the site keep your list. Sign in to save."></div>
+    <div hidden id="browser-list-text" data-saved="Saved to your library. It is kept in this browser. Sign in to keep it in your account." data-removed="Removed from your library." data-full="Your browser keeps at most {{ \App\Database\SavedLibrary::BROWSER_LIMIT }} publications. Sign in to keep more in your account." data-blocked="This browser does not let the site keep your list. Sign in to save." data-search-saved="Search saved in your library. It is kept in this browser. Sign in to keep it in your account." data-search-already="This search is already in your library." data-search-full="This browser keeps at most {{ \App\Database\SavedSearches::BROWSER_LIMIT }} saved searches. Remove one to save another." data-search-removed="Search removed from your library."></div>
 @endif
 
 @include('partials.footer')

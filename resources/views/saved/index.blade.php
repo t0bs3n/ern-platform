@@ -1,4 +1,4 @@
-@extends('layouts.site', ['nav' => 'saved', 'title' => 'Saved library', 'description' => 'The publications you want to come back to.'])
+@extends('layouts.site', ['nav' => 'saved', 'title' => 'Saved library', 'description' => 'The publications and searches you want to come back to.'])
 
 @php use App\Database\Citation; @endphp
 
@@ -7,7 +7,7 @@
         <div class="container-ern">
             <div style="max-width:64rem">
                 <h1>Saved library</h1>
-                <p>The publications you want to come back to.</p>
+                <p>The publications and searches you want to come back to.</p>
             </div>
         </div>
     </section>
@@ -45,6 +45,28 @@
                                 <span class="x-item-by"></span>
                             </a>
                             <button type="button" class="x-link x-rm">Remove</button>
+                        </div>
+                    </li>
+                </template>
+            </section>
+
+            <section id="searches" class="x-stack" style="gap:.875rem" data-browser-searches hidden>
+                <h2 class="x-h2" style="margin:0" tabindex="-1">Saved searches (<span data-browser-search-count>0</span>)</h2>
+                <div class="x-empty" data-browser-search-empty>No saved search yet. Search or filter the <a href="{{ route('database.index') }}">database</a>, then choose “Save this search”.</div>
+                <ul class="x-list" data-browser-search-items></ul>
+                <template data-run-base="{{ route('database.index') }}" data-feed-base="{{ route('feed.database') }}" data-aria="Remove the search :label from my library">
+                    <li class="x-item">
+                        <div class="x-item-row x-admrow">
+                            <div class="x-item-main">
+                                <span class="x-item-meta">Search in the database</span>
+                                <span class="x-item-title"></span>
+                                <span class="x-item-by">E-mails for new matches come later.</span>
+                            </div>
+                            <div class="x-row">
+                                <a class="btn btn-outline x-btn-sm" href="#" data-run>Run it</a>
+                                <a class="x-link" type="application/rss+xml" href="#" data-feed>Follow with a feed</a>
+                                <button type="button" class="x-link x-rm">Remove</button>
+                            </div>
                         </div>
                     </li>
                 </template>
@@ -92,6 +114,8 @@
                     </details>
                 @endif
             </section>
+
+            @include('saved._searches')
         @endif
     </div>
 @endsection

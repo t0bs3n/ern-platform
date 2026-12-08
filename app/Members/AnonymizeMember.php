@@ -37,6 +37,7 @@ final class AnonymizeMember
     public const REFERENCES = [
         'user_roles.user_id' => 'delete',
         'saved_publications.user_id' => 'delete',
+        'saved_searches.user_id' => 'delete',
         'member_admin_log.actor_id' => 'keep',
         'member_admin_log.member_id' => 'keep',
         'membership_decisions.decided_by' => 'keep',
@@ -59,6 +60,7 @@ final class AnonymizeMember
 
             $member->roles()->delete();
             $member->savedPublications()->detach();
+            $member->savedSearches()->delete();
 
             $cleared = array_fill_keys(self::CLEARED_COLUMNS, null);
             foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory'] as $flag) {

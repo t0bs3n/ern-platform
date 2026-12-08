@@ -79,7 +79,7 @@ The mockup uses `#` addresses. The platform uses these:
 | abstract view | `/conferences/{slug}/abstracts/{id}` |
 | `#submission` | `/submissions/{token}`; until release 5, `/conferences/{slug}/submit` leads to the form on the current website |
 | `#database` | `/database`, publication `/database/{slug}`, lists `/database/lists`, one list `/database/lists/{slug}` |
-| `#saved` | `/saved` |
+| `#saved` | `/saved`; a member's saved searches `/saved/searches` (save) and `/saved/searches/{id}` (remove, `whereNumber`), added by R2-12 |
 | `#live` | `/live` |
 | `#lectures` | `/teaching`; unit `/teaching/{slug}` with its teacher guide `/teaching/{slug}/teacher-guide`, the package `/teaching/{slug}/package.zip` and one file `/teaching/{slug}/files/{file}`; lecture of the autumn series `/teaching/series/{year}/{n}` with its calendar file `/teaching/series/{year}/{n}.ics`. Unit slugs never take the words guide, propose, my-lectures or series. The old address `/lectures` redirects to `/teaching`. |
 | `#course` | `/teaching/guide` |
@@ -135,6 +135,7 @@ Release 2 questions, answered by Tobi on 7 December 2026:
 
 - Saving in the browser for visitors (R2-11, decided by Tobi on 8 December 2026): the browser keeps the public details of each saved publication itself, and nothing is sent to ERN until the visitor presses "Move into my account" after signing in. The note "Kept in this browser only" appears once per page and on the saved list.
   - Technical details: the browser key is `ern.saved.v1`, a JSON object with `publications` (newest first, at most 200: slug, title, authors, type and year, APA line). Only public citation data is stored, nothing about the visitor. The list is written only after "Save" is pressed and the key is removed when the list is empty. It is sent only by the move button (`POST /saved/move`, CSRF, throttled, not logged), and the browser forgets only the slugs the server took care of. The page note "Saving keeps publications in this browser only." shows once per page and only when browser saving is active. The script reads storage with `textContent` and checks every slug, so changed storage cannot inject markup. The content security policy is unchanged.
+  - Saved searches (R2-12): the same object holds `searches` (newest first, at most 50): `key` (the server's sha256 of the cleaned parameters, written into the page), `label`, and `params` (only q, type, topic, years, oa, author, lang, as short text). The server never stores a visitor's search. A member's searches live in `saved_searches` (50 at most, the same search once). "Save this search" sends the words in the body of a POST, never in an address. The move button sends them as `searches[key]` with the same press as the publications; the browser forgets the keys the server named (`browser_forget_searches`), and keeps those a full library refused. Nothing is logged.
 
 Release 3 questions, answered by Tobi on 7 December 2026:
 

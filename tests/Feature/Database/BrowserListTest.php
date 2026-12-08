@@ -3,9 +3,12 @@
 namespace Tests\Feature\Database;
 
 use App\Database\SavedLibrary;
+use App\Database\SavedSearches;
 use App\Models\Publication;
 use App\Models\ReadingList;
+use App\Models\SavedSearch;
 use App\Models\User;
+use App\Search\PublicationQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -340,6 +343,225 @@ class BrowserListTest extends TestCase
             (string) $this->get('/')->headers->get('Content-Security-Policy'),
             (string) $this->get('/saved')->headers->get('Content-Security-Policy')
         );
+    }
+
+    /** What the browser sends for one search: [key => address parameters as text]. @param array<string, string> $params */
+    private function entry(array $params): array
+    {
+        return [SavedSearches::hash($params) => http_build_query($params)];
+    }
+
+    private function searchRows(?User $user = null): int
+    {
+        return DB::table('saved_searches')->where('user_id', ($user ?? $this->member)->id)->count();
+    }
+
+    public function test_guest_search_control_carries_key_label_and_params(): void
+    {
+        $key = SavedSearches::hash(['q' => 'stress', 'type' => 'article']);
+
+        $this->get('/database?q=stress&type=article&new=1&sort=old')->assertOk()
+            ->assertSee('Sign in to save this search')
+            ->assertSee('data-search-guest', false)
+            ->assertSee('data-browser-search', false)
+            ->assertSee('data-key="'.$key.'"', false)
+            ->assertSee('data-label="“stress” · Journal articles"', false)
+            ->assertSee('data-params="{&quot;q&quot;:&quot;stress&quot;,&quot;type&quot;:&quot;article&quot;}"', false);
+        $this->get('/database')->assertDontSee('data-browser-search', false)->assertDontSee('Sign in to save this search');
+        $this->get('/database?sort=old')->assertDontSee('data-browser-search', false);
+        $this->actingAs($this->member)->get('/database?q=stress')->assertDontSee('data-browser-search', false)->assertDontSee('data-search-guest', false);
+        $this->actingAs(User::factory()->unapproved()->create())->get('/database?q=stress')
+            ->assertDontSee('data-browser-search', false)->assertDontSee('Save this search');
+    }
+
+    public function test_guest_search_data_is_escaped(): void
+    {
+        $html = $this->get('/database?'.http_build_query(['q' => '"><script>alert(1)</script>']))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('<script>alert(1)', $html);
+        $this->assertStringContainsString('data-label="“&quot;&gt;&lt;script&gt;alert(1)', $html);
+    }
+
+    public function test_the_guest_saved_page_has_the_hidden_searches_section_and_template(): void
+    {
+        $html = $this->get('/saved')->assertOk()
+            ->assertSee('Saved searches (<span data-browser-search-count>0</span>)', false)
+            ->assertSee('No saved search yet.')
+            ->assertSee('E-mails for new matches come later.')
+            ->assertSee('data-run-base="'.route('database.index').'"', false)
+            ->assertSee('data-feed-base="'.route('feed.database').'"', false)
+            ->assertSee('data-aria="Remove the search :label from my library"', false)
+            ->assertSee('Follow with a feed')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/<section[^>]*data-browser-searches[^>]*\shidden/', $html);
+        $this->assertStringContainsString('data-search-saved="Search saved in your library. It is kept in this browser. Sign in to keep it in your account."', $html);
+        $this->get('/saved')->assertDontSee('action="'.route('saved.searches.store').'"', false);
+    }
+
+    public function test_move_saves_searches_from_the_browser(): void
+    {
+        $response = $this->actingAs($this->member)->post('/saved/move', [
+            'searches' => $this->entry(['q' => 'stress', 'type' => 'article']) + $this->entry(['author' => 'Scholz']),
+        ]);
+
+        $this->assertSame(2, $this->searchRows());
+        $this->assertSame(['q' => 'stress', 'type' => 'article'], SavedSearch::where('params_hash', SavedSearches::hash(['q' => 'stress', 'type' => 'article']))->firstOrFail()->params);
+        $response->assertSessionHas('status', 'Your 2 saved items are now in your account.');
+        $response->assertSessionHas('browser_forget', []);
+        $response->assertSessionHas('browser_forget_searches', array_keys($this->entry(['q' => 'stress', 'type' => 'article']) + $this->entry(['author' => 'Scholz'])));
+    }
+
+    public function test_move_with_only_searches_is_accepted_and_with_both_counts_both(): void
+    {
+        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => $this->entry(['q' => 'stress'])])
+            ->assertRedirect(route('saved').'#publications')->assertSessionHasNoErrors()->assertSessionHas('status', 'Your saved item is now in your account.');
+
+        $this->actingAs($this->member)->post('/saved/move', ['slugs' => ['scholz-2022'], 'searches' => $this->entry(['q' => 'other'])])
+            ->assertSessionHas('status', 'Your 2 saved items are now in your account.');
+        $this->assertSame(1, $this->rows());
+        $this->assertSame(2, $this->searchRows());
+    }
+
+    public function test_move_refuses_a_list_with_nothing_in_it(): void
+    {
+        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => []])->assertSessionHasErrors();
+        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => 'x'])->assertSessionHasErrors();
+    }
+
+    public function test_move_drops_bad_keys_and_empty_searches(): void
+    {
+        $good = $this->entry(['q' => 'stress']);
+        $empty = [str_repeat('a', 64) => 'sort=old&new=1&more=3'];
+        $junk = [str_repeat('A', 64) => 'q=x', 'not-a-hash' => 'q=y', str_repeat('b', 63) => 'q=z'];
+
+        $response = $this->actingAs($this->member)->post('/saved/move', ['searches' => $good + $empty + $junk]);
+
+        $this->assertSame(1, $this->searchRows());
+        // Empty searches are handled (forgotten); keys that are no hash are left alone.
+        $response->assertSessionHas('browser_forget_searches', array_merge(array_keys($good), array_keys($empty)));
+        $response->assertSessionHas('status', 'Your saved item is now in your account.');
+    }
+
+    public function test_move_cleans_what_it_stores(): void
+    {
+        $key = str_repeat('c', 64);
+        $this->actingAs($this->member)->post('/saved/move', ['searches' => [$key => 'q=stress&new=1&sort=old&topic=Nope&evil=1&type=book']]);
+
+        $this->assertSame(['q' => 'stress', 'type' => 'book'], SavedSearch::firstOrFail()->params);
+    }
+
+    public function test_move_accepts_long_searches_in_other_scripts(): void
+    {
+        $params = ['q' => str_repeat('Ж', 200), 'author' => str_repeat('ü', 80)];
+
+        $this->actingAs($this->member)->post('/saved/move', ['searches' => $this->entry($params)])->assertSessionHasNoErrors();
+
+        $this->assertSame($params, SavedSearch::firstOrFail()->params);
+    }
+
+    public function test_move_twice_keeps_one_row_per_search(): void
+    {
+        $body = ['searches' => $this->entry(['q' => 'stress']) + $this->entry(['q' => 'other'])];
+
+        $this->actingAs($this->member)->post('/saved/move', $body);
+        $second = $this->actingAs($this->member)->post('/saved/move', $body);
+
+        $this->assertSame(2, $this->searchRows());
+        $second->assertSessionHas('browser_forget_searches', array_keys($body['searches']));
+    }
+
+    public function test_move_keeps_one_row_for_the_same_search_under_two_keys(): void
+    {
+        $this->actingAs($this->member)->post('/saved/move', ['searches' => [str_repeat('1', 64) => 'q=stress&type=book', str_repeat('2', 64) => 'type=book&q=stress']]);
+
+        $this->assertSame(1, $this->searchRows());
+    }
+
+    public function test_move_keeps_existing_searches_and_gives_the_newest_the_highest_id(): void
+    {
+        app(SavedSearches::class)->add($this->member, PublicationQuery::fromArray(['q' => 'old one']));
+        // The browser lists the newest first.
+        $this->actingAs($this->member)->post('/saved/move', ['searches' => $this->entry(['q' => 'newest']) + $this->entry(['q' => 'older'])]);
+
+        $this->assertSame(3, $this->searchRows());
+        $ids = SavedSearch::pluck('id', 'params_hash');
+        $this->assertGreaterThan($ids[SavedSearches::hash(['q' => 'older'])], $ids[SavedSearches::hash(['q' => 'newest'])]);
+    }
+
+    public function test_move_respects_the_limit_of_50_searches_and_keeps_the_rest_in_the_browser(): void
+    {
+        for ($i = 1; $i <= 49; $i++) {
+            app(SavedSearches::class)->add($this->member, PublicationQuery::fromArray(['q' => 'word'.$i]));
+        }
+        $first = $this->entry(['q' => 'new one']);
+        $second = $this->entry(['q' => 'new two']);
+        $third = $this->entry(['q' => 'word1']);
+
+        $response = $this->actingAs($this->member)->post('/saved/move', ['searches' => $first + $second + $third]);
+
+        $this->assertSame(50, $this->searchRows());
+        $this->assertDatabaseHas('saved_searches', ['params_hash' => array_key_first($first)]);
+        $this->assertDatabaseMissing('saved_searches', ['params_hash' => array_key_first($second)]);
+        $response->assertSessionHas('status', 'Your 2 saved items are now in your account. Your library is full at 50 searches. 1 stay in this browser.');
+        $response->assertSessionHas('browser_forget_searches', [array_key_first($first), array_key_first($third)]);
+    }
+
+    public function test_move_refuses_more_than_50_searches_and_saves_nothing(): void
+    {
+        $searches = [];
+        for ($i = 1; $i <= 51; $i++) {
+            $searches += $this->entry(['q' => 'word'.$i]);
+        }
+
+        $this->actingAs($this->member)->from('/saved')->followingRedirects()->post('/saved/move', ['searches' => $searches])
+            ->assertSee('The list in this browser holds more than 50 searches. Nothing was moved.');
+        $this->assertSame(0, $this->searchRows());
+    }
+
+    public function test_move_refuses_a_search_that_is_too_long_or_not_text(): void
+    {
+        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => [str_repeat('d', 64) => str_repeat('q', 4001)]])->assertSessionHasErrors();
+        $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['searches' => [str_repeat('d', 64) => ['q' => 'x']]])->assertSessionHasErrors();
+        $this->assertSame(0, $this->searchRows());
+    }
+
+    public function test_move_with_searches_sends_a_guest_to_sign_in_and_refuses_a_non_member(): void
+    {
+        $body = ['searches' => $this->entry(['q' => 'stress'])];
+
+        $this->post('/saved/move', $body)->assertRedirect('/members/sign-in');
+        $this->actingAs(User::factory()->unapproved()->create())->post('/saved/move', $body)->assertForbidden();
+        $this->assertDatabaseCount('saved_searches', 0);
+    }
+
+    public function test_move_with_searches_writes_no_log_line(): void
+    {
+        Log::spy();
+
+        $this->actingAs($this->member)->post('/saved/move', ['searches' => $this->entry(['q' => 'secret words'])]);
+
+        foreach (['info', 'debug', 'notice', 'warning', 'error'] as $level) {
+            Log::shouldNotHaveReceived($level);
+        }
+    }
+
+    public function test_the_search_forget_list_is_escaped_and_next_to_the_publication_one(): void
+    {
+        $html = $this->actingAs($this->member)->withSession(['browser_forget_searches' => ['a"><script>alert(1)</script>']])->get('/saved')->getContent();
+
+        $this->assertStringNotContainsString('<script>alert(1)', $html);
+        $this->assertStringContainsString('data-browser-forget-searches="', $html);
+        $this->assertStringNotContainsString('data-browser-forget="', $html);
+    }
+
+    public function test_the_script_keeps_its_search_promises(): void
+    {
+        $script = file_get_contents(public_path('js/ern.js'));
+
+        foreach (['searches', 'HASH', 'URLSearchParams', 'SEARCH_LIMIT = 50'] as $needle) {
+            $this->assertStringContainsString($needle, $script, $needle);
+        }
     }
 
     public function test_the_script_keeps_its_promises(): void

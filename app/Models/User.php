@@ -175,6 +175,12 @@ class User extends Authenticatable
         return $this->belongsToMany(Publication::class, 'saved_publications')->withPivot('created_at');
     }
 
+    /** The member's saved searches (R2-12). */
+    public function savedSearches(): HasMany
+    {
+        return $this->hasMany(SavedSearch::class);
+    }
+
     /** Give the user a role. Does nothing if they hold it already. */
     public function giveRole(Role $role): void
     {

@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Members;
 
+use App\Database\SavedSearches;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
 use App\Models\ContentLog;
 use App\Models\Publication;
 use App\Models\TeamSignIn;
 use App\Models\User;
+use App\Search\PublicationQuery;
 use App\Support\LimitKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +55,7 @@ class AnonymizeMemberTest extends TestCase
         $member = User::factory()->withRoles(Role::Editor)->create(['first_name' => 'Rita', 'institution' => 'Somewhere University (example)']);
         $publication = Publication::factory()->create();
         $member->savedPublications()->attach($publication->id);
+        app(SavedSearches::class)->add($member, PublicationQuery::fromArray(['q' => 'stress']));
         $at = now();
 
         app(AnonymizeMember::class)($member, $at);
@@ -62,6 +65,7 @@ class AnonymizeMemberTest extends TestCase
         $member->forceFill(['first_name' => 'Rita', 'approved_at' => now(), 'institution' => 'Somewhere University (example)'])->save();
         $member->giveRole(Role::Member);
         $member->savedPublications()->attach($publication->id);
+        app(SavedSearches::class)->add($member, PublicationQuery::fromArray(['q' => 'stress']));
         DB::table('sessions')->insert(['id' => 's-1', 'user_id' => $member->id, 'payload' => '', 'last_activity' => now()->getTimestamp()]);
 
         app(AnonymizeMember::class)($member->fresh(), $at);
@@ -69,6 +73,7 @@ class AnonymizeMemberTest extends TestCase
 
         $this->assertSame(0, DB::table('user_roles')->where('user_id', $member->id)->count());
         $this->assertSame(0, DB::table('saved_publications')->where('user_id', $member->id)->count());
+        $this->assertSame(0, DB::table('saved_searches')->where('user_id', $member->id)->count());
         $this->assertSame(0, DB::table('sessions')->where('user_id', $member->id)->count());
         foreach (['first_name', 'last_name', 'email', 'slug', 'institution', 'approved_at', 'membership_ended_at'] as $column) {
             $this->assertSame($once[$column], $twice[$column], $column);
