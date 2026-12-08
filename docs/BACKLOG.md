@@ -1504,6 +1504,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Logs one `deleted_by_rule` line with the count. The command's output holds counts only.
   - Including the two gap rules: "Selected" (not yet scheduled) unchanged for 12 months, and "Needs changes" never revised, 12 months after the outcome.
   - Once a proposal is deleted, its speaker can change or withdraw a permission only by writing to the lecture team (the unit keeps the permission record). Say so in the hand-over note and in the privacy list of R3-27.
+  - When a membership ends (R1-32, `App\Members\AnonymizeMember`), the member's proposals stay but are unlinked from the account: `lecture_proposals.user_id` becomes empty (today `REFERENCES` says `keep`). The speaker keeps access through the private link. Decided by Tobi on 8 December 2026. Test: after the end of a membership, the proposals still exist, have no `user_id`, and their private link still works.
+  - Change the sentence under "Download my data" on the profile page (`resources/views/members/profile.blade.php`) to "A file with everything the platform stores about you, except the lecture team's internal notes. Ask the board for those." Decided by Tobi on 8 December 2026.
   - After a restore (`ern:restore-backup`, R1-32), the command runs too, and the restore prints a warning that permission withdrawals and renewed private links after the backup date are lost and must be checked by hand (security review P4). Write it into `docs/DEPLOY.md`.
 - Test:
   - Each rule on the day before and the day after its limit, including the "Selected" and "Needs changes" gap rules.

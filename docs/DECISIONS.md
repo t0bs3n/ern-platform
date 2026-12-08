@@ -150,6 +150,16 @@ Release 2 questions, answered by Tobi on 7 December 2026:
   - R3-04: video links are accepted only from www.youtube.com, youtu.be and www.twitch.tv; a link from a playlist keeps only the video.
   - R3-11: year and time zone of a series change only while it is a draft without lectures; a lecture's number is fixed once the series is published; only one series takes proposals at a time; a whole series cannot be deleted.
   - Hosting: all-inkl generates no access logs for the site (checked by Tobi on 8 December 2026), so private links and password reset links are not recorded there. If logging is ever switched on, private links must be considered again.
+- **Answers on release 3 questions (decided by Tobi on 8 December 2026).**
+  - When a membership ends, the member's lecture proposals stay but are unlinked from the account; the speaker keeps the private link (built in R3-26).
+  - "Download my data" leaves out the lecture team's internal notes; the profile sentence says so and points to the board (changed in R3-26).
+  - A lecture lasts its length plus 30 minutes in calendar files and the events list. The speaker's name is not shown in the events list and never goes into a calendar file.
+  - Withdrawing a proposal needs no "Are you sure?" step; the lecture team can reopen it. A revision changes the lecture itself, not part 2 (expertise, availability, time zone).
+  - A call whose closing date has passed still accepts proposals until the lecture team switches "Takes proposals" off.
+  - At "Recording available", the transcript and the reading list can already be opened and downloaded.
+  - Without a shown autumn series, the whole "Two ways to use it" section on /teaching is hidden. Each lecture in the series list carries a tag by its state.
+  - There are no hand-made "Lecture" events, so nothing shows twice.
+  - The new wording of the build runs of 8 December 2026 (listed in docs/briefs/R2-18 to R3-16) is approved as written; anything odd is reported during the release check on staging.
 
 Release 3 questions, answered by Tobi on 7 December 2026:
 
