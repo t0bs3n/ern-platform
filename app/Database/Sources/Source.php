@@ -30,6 +30,9 @@ abstract class Source
 
     private int $requests = 0;
 
+    /** The time after which no further request is sent (the nightly search, R2-16). Null: no limit. */
+    private ?CarbonImmutable $deadline = null;
+
     /** The source's name in messages: "Crossref". */
     abstract public function name(): string;
 
@@ -45,6 +48,14 @@ abstract class Source
      * @throws SourceError
      */
     abstract public function findSince(CarbonImmutable $from, array $terms): iterable;
+
+    /** No request is sent at or after this time (checked before every attempt). Null removes the limit. */
+    public function stopAt(?CarbonImmutable $deadline): static
+    {
+        $this->deadline = $deadline;
+
+        return $this;
+    }
 
     public function isConfigured(): bool
     {
@@ -103,6 +114,9 @@ abstract class Source
         $tries = $retry ? count(self::RETRY_SECONDS) + 1 : 1;
 
         for ($attempt = 1; ; $attempt++) {
+            if ($this->deadline !== null && CarbonImmutable::now()->greaterThanOrEqualTo($this->deadline)) {
+                throw SourceError::outOfTime($this->name());
+            }
             if ($pace && $this->requests > 0) {
                 Sleep::for($this->paceMs())->milliseconds();
             }

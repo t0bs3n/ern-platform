@@ -208,7 +208,7 @@ Guests: saved publications and searches of a visitor without an account live in 
 
 Index `(status, created_at)`. Deleted by a daily job 30 days after `closed_at`.
 
-### publication_candidates (task R2-16, not built yet)
+### publication_candidates (built in R2-16)
 
 The queue of articles found automatically. Nothing here is public.
 
@@ -217,7 +217,7 @@ The queue of articles found automatically. Nothing here is public.
 | id | bigint | |
 | source | string(16) | `crossref`, `openalex`, `pubmed` |
 | source_id | string(64) | Unique with `source`. |
-| doi | string(255), nullable, index | Lower case. |
+| doi | string(255), nullable, unique | Lower case. Many rows may have no DOI. |
 | type, title, authors, year, venue, language, open_access, url | as in publications | As delivered by the source, cleaned. |
 | abstract | text, nullable | The source's abstract, for the Database Lead and the classifier only. Never published. |
 | status | string(12), default `new` | `new`, `published`, `rejected`, `duplicate` |
@@ -227,11 +227,11 @@ The queue of articles found automatically. Nothing here is public.
 | classify_attempts | unsigned tinyint, default 0 | Stops after 3. |
 | classified_at | timestamp, nullable | |
 | publication_id | foreignId → publications, nullable, nullOnDelete | Set when published. |
-| decided_by | foreignId → users, nullable, nullOnDelete | |
+| decided_by | foreignId → users, nullable, nullOnDelete | Set by R2-17. Kept when a membership ends (`AnonymizeMember::REFERENCES`); goes with the row 180 days after `decided_at`. |
 | decided_at | timestamp, nullable | |
 | found_at | timestamp | |
 
-Indexes: `(source, source_id)` unique, `doi`, `(status, found_at)`. A daily job deletes candidates 180 days after `decided_at`, so the queue does not grow forever; the publications keep `source` and `source_id`.
+As built: the table has no `created_at` or `updated_at`; `found_at` has a default of now, so the other timestamps are nullable (MySQL and MariaDB trap, see `2026_11_27_000000_make_agreed_at_safe_on_mysql.php`). A work with no language is stored as `en`; the Database Lead corrects it when publishing. Indexes: `(source, source_id)` unique, `doi` unique, `(status, found_at)`, `decided_at`. A daily job deletes candidates 180 days after `decided_at`, so the queue does not grow forever; the publications keep `source` and `source_id`.
 
 ### database_log
 
@@ -251,13 +251,14 @@ Kept 2 years (R1-39).
 
 ### Values in `system_values` (no new table)
 
-`db_fetch.<source>.last_success` (time), `db_fetch.<source>.last_error` (short text without addresses or keys), `db_fetch.<source>.failures` (count of days in a row), `db_fetch.<source>.last_found` (count).
+`db_fetch.<source>.last_success` (time), `db_fetch.<source>.last_error` (short text without addresses or keys), `db_fetch.<source>.failures` (count of days in a row), `db_fetch.<source>.last_found` (count), `db_fetch.<source>.last_attempt` (time of the last attempt, so a second run on the same day does not count a second failing day). `<source>` is `crossref`, `openalex` or `pubmed`. Only `App\Database\SearchStatus` reads and writes them (R2-16).
 
 ### Code that connects it
 
 - `App\Search\PublicationSearch` (interface), `App\Search\FulltextPublicationSearch` (MySQL, MATCH ... AGAINST in boolean mode), `App\Search\LikePublicationSearch` (SQLite, uses `App\Support\Like`). Bound by database driver in `AppServiceProvider`. Release 4 adds ERNC abstracts behind the same interface.
 - `App\Search\PublicationQuery`: one validated value object for the search page, the saved searches and the feeds. URL parameters: `q`, `type`, `topic`, `years`, `oa`, `author`, `lang`, `sort`, `new`, `more`.
 - `App\Database\Citation`: APA line and BibTeX entry, as `apa()` and `bibtex()` in `js/30-db.js`.
+- `App\Database\ArticleSearch` (the nightly search, R2-16) and the commands `ern:find-new-articles` and `ern:prune-candidates`.
 - `App\Database\Sources\{Crossref,OpenAlex,PubMed}`: the framework's HTTP client with timeouts and polite headers. `App\Database\Classifier` (task R2-18, not built yet): Haiku through the framework's HTTP client, no extra package.
 - Gates: `manage-database` (Database Lead, Admin) for everything under `/admin/database`; `use-member-area` for everything under `/saved/*` that writes. Saved rows are always looked up through `$request->user()`, so another member's id answers 404.
 

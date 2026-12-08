@@ -52,5 +52,6 @@
                 </nav>
             @endif
         @endif
+        @include('admin.database._search-status', ['sources' => $search])
     </div>
 @endsection
