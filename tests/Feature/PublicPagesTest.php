@@ -21,7 +21,7 @@ class PublicPagesTest extends TestCase
 
     private const FIXED = [
         '/', '/news', '/about', '/get-involved', '/join', '/conferences', '/events', '/database', '/database/lists',
-        '/teaching', '/podcast', '/live', '/code-of-conduct', '/imprint', '/privacy',
+        '/teaching', '/teaching/guide', '/podcast', '/live', '/code-of-conduct', '/imprint', '/privacy',
         '/members/sign-in', '/members/forgot-password', '/members/reset-password/some-token',
     ];
 

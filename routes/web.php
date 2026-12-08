@@ -77,6 +77,7 @@ Route::get('live', [MediaController::class, 'live'])->name('live');
 
 // Teaching library (R3-06). Fixed addresses under teaching/ must stay above teaching/{slug} (R3-07).
 Route::get('teaching', [TeachingController::class, 'index'])->name('teaching.index');
+Route::get('teaching/guide', [TeachingController::class, 'guide'])->name('teaching.guide');
 
 // Code of Conduct, Imprint and Privacy Policy (R1-05).
 Route::get('code-of-conduct', [LegalPageController::class, 'conduct'])->name('conduct');

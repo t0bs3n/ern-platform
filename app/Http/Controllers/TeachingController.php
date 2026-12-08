@@ -42,4 +42,18 @@ class TeachingController extends Controller
             'ready' => $ready,
         ]);
     }
+
+    /**
+     * The course guide (R3-10): fixed texts in the view. Only the "See one lecture" card reads data: the newest
+     * public unit with status ready, with just the columns the link needs.
+     */
+    public function guide(): View
+    {
+        $example = TeachingUnit::public()
+            ->where('status', TeachingUnit::READY)
+            ->orderByDesc('published_at')->orderBy('title')->orderBy('id')
+            ->first(['id', 'slug', 'title']);
+
+        return view('teaching.guide', ['example' => $example]);
+    }
 }
