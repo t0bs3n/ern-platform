@@ -148,8 +148,13 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
   1. Upload to live with its button on GitHub.
   2. In the admin area on live, give the lecture team members the role "Lecture team" in the rights editor.
   3. The lecture team opens Admin area, Teaching, "Autumn program", creates the 2027 series with the real dates and topics, and publishes it.
+     Tell the lecture team: link recordings on YouTube, or as a Twitch upload or highlight, not as a past broadcast. Twitch deletes past broadcasts after some weeks, and the link then stops working.
   4. If your answer to question 5 is yes, the lecture team adds each selected 2027 speaker with "Add a proposal by hand". Each speaker gets a link to give permissions and send materials.
   5. Type `/done R3-31`.
+
+### Release 3 after the launch
+
+- **When a speaker withdraws the recording permission:** the unit page on the site disappears at once by itself. The video itself stays on YouTube or Twitch. On the same day, set it to "unlisted" or delete it there (decided 8 December 2026: this is your step).
 
 ## Small decisions from the hand-over notes
 
