@@ -17,6 +17,12 @@ final class UnitDraft
         'brief_conclusion', 'outcomes', 'questions_before', 'questions_seminar', 'activity',
     ];
 
+    /** The draft keys of the recording (R3-04). The columns have the same names. */
+    public const RECORDING_KEYS = [
+        'recording_provider', 'recording_id', 'recording_minutes', 'chapters', 'recorded_on', 'recorded_where',
+        'transcript', 'transcript_checked',
+    ];
+
     /** The fields that hold one item per line. */
     public const LINE_FIELDS = ['outcomes', 'questions_before', 'questions_seminar'];
 
@@ -60,13 +66,14 @@ final class UnitDraft
         return $unit->publications()->pluck('publications.id')->map(fn ($id) => (int) $id)->all();
     }
 
-    /** The draft if there is one, otherwise the published columns (the keys of R3-02 only). @return array<string, mixed> */
+    /** The draft if there is one, otherwise the published columns (the keys of R3-02 and the recording). @return array<string, mixed> */
     public static function current(TeachingUnit $unit): array
     {
         $draft = is_array($unit->draft) ? $unit->draft : [];
         $out = [];
-        foreach (self::FIELDS as $key) {
-            $out[$key] = array_key_exists($key, $draft) ? $draft[$key] : $unit->getAttribute($key);
+        foreach ([...self::FIELDS, ...self::RECORDING_KEYS] as $key) {
+            $value = array_key_exists($key, $draft) ? $draft[$key] : $unit->getAttribute($key);
+            $out[$key] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : $value;
         }
 
         return $out;
@@ -77,9 +84,10 @@ final class UnitDraft
      * only the validated keys of R3-02 written over it. A new draft also starts with the published readings.
      *
      * @param  array<string, mixed>  $validated
+     * @param  array<string, mixed>  $recording  the parsed recording values of the form (R3-04); only the keys the form sent
      * @return array<string, mixed>
      */
-    public static function merge(TeachingUnit $unit, array $validated): array
+    public static function merge(TeachingUnit $unit, array $validated, array $recording = []): array
     {
         if (is_array($unit->draft)) {
             $draft = $unit->draft;
@@ -105,6 +113,16 @@ final class UnitDraft
                 $value = $key === 'prerequisites' ? 'None' : null;
             }
             $draft[$key] = $value;
+        }
+
+        foreach (self::RECORDING_KEYS as $key) {
+            if (array_key_exists($key, $recording)) {
+                $draft[$key] = $recording[$key];
+            }
+        }
+        // A transcript that nobody has is never "checked by a person".
+        if (array_key_exists('transcript_checked', $draft) && ! (is_string($draft['transcript'] ?? null) && $draft['transcript'] !== '')) {
+            $draft['transcript_checked'] = false;
         }
 
         return $draft;

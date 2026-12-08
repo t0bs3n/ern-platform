@@ -29,6 +29,9 @@ class DatabaseLog extends Model
 
     public const DUPLICATE = 'duplicate';
 
+    // Merging duplicates (R2-20): the detail holds "into entry <id>".
+    public const MERGED = 'merged';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

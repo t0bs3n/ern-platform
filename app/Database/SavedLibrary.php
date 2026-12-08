@@ -121,15 +121,9 @@ final class SavedLibrary
         );
     }
 
-    /** For merging duplicates (R2-20): every member who saved $from now has $kept saved instead. */
+    /** For merging duplicates (R2-20): every member who saved $from now has $kept saved instead (a member who saved both keeps one row). */
     public function moveTo(Publication $from, Publication $kept): void
     {
-        DB::transaction(function () use ($from, $kept) {
-            DB::table('saved_publications')->insertOrIgnoreUsing(
-                ['user_id', 'publication_id', 'created_at'],
-                DB::table('saved_publications')->where('publication_id', $from->id)->select('user_id', DB::raw((int) $kept->id), 'created_at')
-            );
-            DB::table('saved_publications')->where('publication_id', $from->id)->delete();
-        });
+        DB::transaction(fn () => MoveRows::move('saved_publications', 'user_id', $from->id, $kept->id));
     }
 }

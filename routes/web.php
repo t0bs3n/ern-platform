@@ -6,16 +6,22 @@ use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
+use App\Http\Controllers\Admin\DatabaseDuplicatesController;
 use App\Http\Controllers\Admin\DatabaseQueueController;
 use App\Http\Controllers\Admin\EventAdminController;
+use App\Http\Controllers\Admin\LectureSeriesAdminController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
+use App\Http\Controllers\Admin\SeriesLectureAdminController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeachingUnitAdminController;
+use App\Http\Controllers\Admin\TeachingUnitDeleteController;
+use App\Http\Controllers\Admin\TeachingUnitPermissionsController;
+use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
@@ -38,6 +44,7 @@ use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\ExpireTwoFactorChallenge;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Models\News;
+use App\Models\TeachingUnit;
 use App\Models\User;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -73,6 +80,9 @@ Route::get('live', [MediaController::class, 'live'])->name('live');
 
 // Teaching library (R3-06). Fixed addresses under teaching/ must stay above teaching/{slug} (R3-07).
 Route::get('teaching', [TeachingController::class, 'index'])->name('teaching.index');
+Route::get('teaching/guide', [TeachingController::class, 'guide'])->name('teaching.guide');
+Route::get('teaching/{slug}', [TeachingController::class, 'show'])->name('teaching.show')
+    ->where('slug', '(?!(?:'.implode('|', array_map(fn (string $w): string => preg_quote($w, '/'), TeachingUnit::RESERVED_SLUGS)).')(?![a-z0-9-]))[a-z0-9-]{1,90}');
 
 // Code of Conduct, Imprint and Privacy Policy (R1-05).
 Route::get('code-of-conduct', [LegalPageController::class, 'conduct'])->name('conduct');
@@ -282,6 +292,14 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('reports', [DatabaseAdminController::class, 'reports'])->name('reports');
         Route::post('reports/{report}/done', [DatabaseAdminController::class, 'closeReport'])->whereNumber('report')->name('reports.done');
 
+        // Merge duplicates (R2-20). The confirmation and the merge ask for the password; the gate above comes first.
+        Route::get('duplicates', [DatabaseDuplicatesController::class, 'index'])->name('duplicates');
+        Route::get('duplicates/{first}/{second}', [DatabaseDuplicatesController::class, 'compare'])->whereNumber(['first', 'second'])->name('duplicates.compare');
+        Route::get('duplicates/{duplicate}/into/{kept}', [DatabaseDuplicatesController::class, 'confirm'])->whereNumber(['duplicate', 'kept'])
+            ->middleware('password.confirm')->name('duplicates.confirm');
+        Route::post('duplicates/{duplicate}/into/{kept}', [DatabaseDuplicatesController::class, 'merge'])->whereNumber(['duplicate', 'kept'])
+            ->middleware('password.confirm')->name('duplicates.merge');
+
         // Reading lists (R2-09).
         Route::get('lists', [ReadingListAdminController::class, 'index'])->name('lists');
         Route::get('lists/new', [ReadingListAdminController::class, 'create'])->name('lists.create');
@@ -296,9 +314,19 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('lists/{list}', [ReadingListAdminController::class, 'destroy'])->whereNumber('list')->name('lists.destroy');
     });
 
-    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. Proposals (R3-17) and the autumn program (R3-11) come later.
+    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. The autumn program is in the same group (R3-11). Proposals (R3-17) come later.
     Route::middleware('can:manage-teaching')->prefix('teaching')->name('admin.teaching.')->group(function () {
         Route::redirect('/', '/admin/teaching/library')->name('index');
+        // The autumn program (R3-11): series, their lectures, publishing. Every {series} and {lecture} is numeric.
+        Route::get('program', [LectureSeriesAdminController::class, 'show'])->name('program');
+        Route::post('program', [LectureSeriesAdminController::class, 'store'])->name('program.store');
+        Route::put('program/series/{series}', [LectureSeriesAdminController::class, 'update'])->whereNumber('series')->name('program.update');
+        Route::post('program/series/{series}/publish', [LectureSeriesAdminController::class, 'publish'])->whereNumber('series')->name('program.publish');
+        Route::post('program/series/{series}/draft', [LectureSeriesAdminController::class, 'draft'])->whereNumber('series')->name('program.draft');
+        Route::post('program/series/{series}/lectures', [SeriesLectureAdminController::class, 'store'])->whereNumber('series')->name('program.lectures.store');
+        Route::get('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'edit'])->whereNumber('lecture')->name('program.lectures.edit');
+        Route::put('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'update'])->whereNumber('lecture')->name('program.lectures.update');
+        Route::delete('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'destroy'])->whereNumber('lecture')->name('program.lectures.destroy');
         Route::get('library', [TeachingUnitAdminController::class, 'library'])->name('library');
         Route::post('library', [TeachingUnitAdminController::class, 'store'])->name('store');
         Route::get('units/{unit}', [TeachingUnitAdminController::class, 'edit'])->whereNumber('unit')->name('units.edit');
@@ -310,6 +338,15 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('units/{unit}/readings/{publication}', [TeachingUnitAdminController::class, 'removeReading'])->whereNumber(['unit', 'publication'])->name('units.readings.remove');
         Route::post('units/{unit}/publish', [TeachingUnitAdminController::class, 'publish'])->whereNumber('unit')->name('units.publish');
         Route::post('units/{unit}/offline', [TeachingUnitAdminController::class, 'offline'])->whereNumber('unit')->name('units.offline');
+        // Speaker permissions, slides and deleting a unit (R3-05). The two delete addresses are for admins only: the gate comes first, then the fresh password check.
+        Route::put('units/{unit}/permissions', [TeachingUnitPermissionsController::class, 'update'])->whereNumber('unit')->name('units.permissions');
+        Route::get('units/{unit}/slides', [TeachingUnitSlidesController::class, 'download'])->whereNumber('unit')->name('units.slides.download');
+        Route::post('units/{unit}/slides', [TeachingUnitSlidesController::class, 'store'])->whereNumber('unit')->name('units.slides.store');
+        Route::delete('units/{unit}/slides', [TeachingUnitSlidesController::class, 'destroy'])->whereNumber('unit')->name('units.slides.destroy');
+        Route::get('units/{unit}/delete', [TeachingUnitDeleteController::class, 'confirm'])->whereNumber('unit')
+            ->middleware(['can:administer', 'password.confirm'])->name('units.delete');
+        Route::delete('units/{unit}', [TeachingUnitDeleteController::class, 'destroy'])->whereNumber('unit')
+            ->middleware(['can:administer', 'password.confirm'])->name('units.destroy');
     });
 
     // System tab (R0-11): an admin sends a test e-mail to their own address.

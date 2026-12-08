@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Teaching\UnitSlides;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 class SecurityHeaders
 {
     public const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-        ."frame-src https://player.twitch.tv; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+        ."frame-src https://player.twitch.tv https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -26,9 +27,13 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        // Only the site's own scripts, styles and images; the Twitch player is the one outside frame.
+        // Only the site's own scripts, styles and images; the Twitch and the YouTube (no-cookie) players are the only outside frames.
         // Inline style attributes are allowed (the templates use them); inline scripts are not.
-        $response->headers->set('Content-Security-Policy', self::CSP);
+        // The slides download (R3-05) keeps its own, stricter policy. Only that one fixed value is kept;
+        // any other policy a response carries is replaced by the site's.
+        if ($response->headers->get('Content-Security-Policy') !== UnitSlides::DOWNLOAD_CSP) {
+            $response->headers->set('Content-Security-Policy', self::CSP);
+        }
 
         if (self::shouldNotBeStored($request, $response)) {
             $response->headers->set('Cache-Control', 'no-store, private');

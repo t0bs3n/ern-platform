@@ -85,3 +85,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-02: The lecture team and admins have a Teaching tab with the list of teaching units, an editor that saves drafts (two people cannot overwrite each other) and a preview.
 - 2026-12-08 R3-06: Visitors browse the public teaching library at /teaching and filter it by topic, level and ready units; the old address /lectures leads there.
 - 2026-12-08 R3-03: The lecture team adds up to 10 essential readings to a teaching unit, publishes the saved draft as a new version, takes a unit offline with one click, and sees its versions.
+- 2026-12-08 R2-18: Found articles can get an automatic suggestion (esports or not, and a topic); it stays off until a key is set up, and the Database tab shows whether it is on.
+- 2026-12-08 R2-20: The Database Lead sees pairs of entries that look like duplicates, compares them side by side and merges them; saves, lists and readings move to the entry that is kept, and the old address leads there.
+- 2026-12-08 R3-04: The lecture team adds the recording link, its length, chapters and a transcript to a teaching unit; links are checked and only the video id is kept.
+- 2026-12-08 R3-05: The lecture team records the speaker's permissions, adds the slides once sharing is allowed, and an admin can delete a teaching unit after entering the password again.
+- 2026-12-08 R3-10: Teachers read at /teaching/guide how to run the autumn series as a 5 ECTS course and copy the course description.
+- 2026-12-08 R3-11: The lecture team plans the autumn series in the Teaching tab: the year, the time zone, and each lecture with its date, time and topic.
+- 2026-12-08 R3-07: Visitors open a teaching unit at /teaching/<name> with its details, chapters, transcript search and readings; the video only loads from YouTube or Twitch after "Play here".
+- 2026-12-08 R2-23: The database pages were checked at phone width, with the keyboard and without scripts; long titles and journal names no longer make pages scroll sideways, and highlighted words stay visible in high-contrast mode.

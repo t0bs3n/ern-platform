@@ -29,7 +29,7 @@ class ServerScriptTest extends TestCase
         File::put($this->root.'/fake-php', <<<'SH'
             #!/usr/bin/env bash
             echo "$(basename "$PWD") $*" >> "$STUB_LOG"
-            if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ]; exit $?; fi
+            if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ] || exit 1; [ -z "${STUB_NO_FILEINFO:-}" ] || exit 3; exit 0; fi
             if [ "$1" = "-r" ]; then [ -z "${STUB_PHP_OLD:-}" ]; exit $?; fi
             if [ "$2" = "up" ] && [ -n "${STUB_VIEWS:-}" ]; then echo "views-at-up $(ls "$STUB_VIEWS" 2>/dev/null | wc -l | tr -d ' ')" >> "$STUB_LOG"; fi
             if [[ ",${STUB_FAIL:-}," == *",$2,"* ]]; then echo "failed" >&2; exit 1; fi
@@ -159,6 +159,17 @@ class ServerScriptTest extends TestCase
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('has no intl extension', $out);
+        $this->assertNull($this->current());
+    }
+
+    public function test_php_without_the_fileinfo_extension_stops_before_anything_changes(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['STUB_NO_FILEINFO' => '1']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('has no fileinfo extension', $out);
         $this->assertNull($this->current());
     }
 

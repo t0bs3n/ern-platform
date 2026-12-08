@@ -90,6 +90,8 @@
             @endif
         @endif
 
+        @include('admin.database._classifier-status', ['classifier' => $classifier])
+
         @include('admin.database._search-status', ['sources' => $search])
     </div>
 @endsection

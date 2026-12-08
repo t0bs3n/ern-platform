@@ -1,0 +1,384 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Database\CandidateQueue;
+use App\Database\PublicationMerger;
+use App\Database\SavedLibrary;
+use App\Enums\Role;
+use App\Models\DatabaseLog;
+use App\Models\Publication;
+use App\Models\PublicationCandidate;
+use App\Models\ReadingList;
+use App\Models\TeachingUnit;
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Tests\TestCase;
+
+/** R2-20: what a merge moves, fills and refuses. All data is invented. */
+class DatabaseMergeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Publication $dup;
+
+    private Publication $kept;
+
+    private User $lead;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->dup = Publication::factory()->create(['title' => 'Stress in esports', 'authors' => 'Scholz, T.', 'year' => 2022, 'doi' => null, 'topic' => null, 'summary' => null]);
+        $this->kept = Publication::factory()->create(['title' => 'Stress in esports', 'authors' => 'Scholz, T.', 'year' => 2022, 'doi' => null, 'topic' => 'Psychology', 'summary' => 'Kept summary.']);
+        $this->lead = User::factory()->withRoles(Role::DatabaseLead)->create();
+    }
+
+    private function merge(?Publication $dup = null, ?Publication $kept = null): ?string
+    {
+        return app(PublicationMerger::class)->merge(($dup ?? $this->dup)->id, ($kept ?? $this->kept)->id, $this->lead);
+    }
+
+    private function save(User $user, Publication $publication, ?string $at = null): void
+    {
+        DB::table('saved_publications')->insert(['user_id' => $user->id, 'publication_id' => $publication->id, 'created_at' => $at ?? now()]);
+    }
+
+    private function list(string $slug, string $order = ReadingList::NEWEST_FIRST): ReadingList
+    {
+        $list = new ReadingList(['slug' => $slug, 'name' => 'List '.$slug, 'note' => 'Invented.', 'order' => $order, 'position' => 10]);
+        $list->forceFill(['status' => ReadingList::PUBLISHED])->save();
+
+        return $list;
+    }
+
+    /** @param  list<int>  $ids */
+    private function unit(array $ids, bool $draft = false, array $over = []): TeachingUnit
+    {
+        $unit = TeachingUnit::factory()->create($over);
+        foreach ($ids as $i => $id) {
+            DB::table('teaching_unit_publication')->insert(['teaching_unit_id' => $unit->id, 'publication_id' => $id, 'position' => $i + 1]);
+        }
+        if ($draft) {
+            $unit->forceFill(['draft' => ['title' => $unit->title, 'publication_ids' => $ids], 'draft_saved_at' => now()->subDay(), 'draft_saved_by' => $this->lead->id])->save();
+        }
+
+        return $unit;
+    }
+
+    public function test_saves_move_without_duplicates_and_keep_their_dates(): void
+    {
+        [$a, $b, $c] = User::factory()->count(3)->create()->all();
+        $this->save($a, $this->dup, '2026-01-01 10:00:00');
+        $this->save($b, $this->dup, '2026-02-01 10:00:00');
+        $this->save($b, $this->kept, '2026-03-01 10:00:00');
+        $this->save($c, $this->kept, '2026-04-01 10:00:00');
+
+        $this->assertNull($this->merge());
+
+        $rows = DB::table('saved_publications')->orderBy('user_id')->get();
+        $this->assertCount(3, $rows);
+        $this->assertSame([$this->kept->id], $rows->pluck('publication_id')->unique()->all());
+        $this->assertSame('2026-01-01 10:00:00', $rows->firstWhere('user_id', $a->id)->created_at);
+        $this->assertSame('2026-03-01 10:00:00', $rows->firstWhere('user_id', $b->id)->created_at);
+    }
+
+    public function test_a_merge_never_raises_a_library_above_500(): void
+    {
+        $user = User::factory()->create();
+        for ($i = 1; $i <= 498; $i++) {
+            $p = new Publication(['type' => 'article', 'title' => 'Invented filler '.$i, 'authors' => 'Filler'.$i.', A.', 'year' => 2020, 'venue' => 'Journal (example)', 'language' => 'en', 'source' => 'manual']);
+            $p->save();
+            $this->save($user, $p);
+        }
+        $this->save($user, $this->dup);
+        $this->save($user, $this->kept);
+        $library = new SavedLibrary;
+        $this->assertSame(500, $library->count($user));
+
+        $this->assertNull($this->merge());
+
+        $this->assertSame(499, (new SavedLibrary)->count($user));
+        $this->assertLessThanOrEqual(SavedLibrary::LIMIT, DB::table('saved_publications')->where('user_id', $user->id)->count());
+    }
+
+    public function test_reading_list_rows_move_without_duplicates(): void
+    {
+        $both = $this->list('both');
+        $only = $this->list('only', ReadingList::OLDEST_FIRST);
+        $both->publications()->attach([$this->dup->id => ['added_at' => '2026-01-01 00:00:00'], $this->kept->id => ['added_at' => '2026-02-02 00:00:00']]);
+        $only->publications()->attach($this->dup->id, ['added_at' => '2026-03-03 00:00:00']);
+
+        $this->assertNull($this->merge());
+
+        $this->assertSame(0, DB::table('reading_list_publication')->where('publication_id', $this->dup->id)->count());
+        $rows = DB::table('reading_list_publication')->orderBy('reading_list_id')->get();
+        $this->assertCount(2, $rows);
+        $this->assertSame('2026-02-02 00:00:00', $rows->firstWhere('reading_list_id', $both->id)->added_at);
+        $this->assertSame('2026-03-03 00:00:00', $rows->firstWhere('reading_list_id', $only->id)->added_at);
+        $this->assertSame([$this->kept->id], $both->fresh()->entries()->pluck('id')->all());
+    }
+
+    public function test_reports_move_to_the_kept_entry(): void
+    {
+        foreach (['open', 'done'] as $status) {
+            DB::table('publication_reports')->insert(['publication_id' => $this->dup->id, 'note' => 'Invented note.', 'status' => $status, 'created_at' => now()]);
+        }
+
+        $this->assertNull($this->merge());
+
+        $this->assertSame(2, DB::table('publication_reports')->where('publication_id', $this->kept->id)->count());
+        $this->assertSame(0, DB::table('publication_reports')->where('publication_id', $this->dup->id)->count());
+    }
+
+    public function test_candidates_marked_duplicate_move_and_published_ones_stay(): void
+    {
+        $dupe = PublicationCandidate::factory()->create(['status' => PublicationCandidate::DUPLICATE]);
+        $dupe->forceFill(['publication_id' => $this->dup->id])->save();
+        $published = PublicationCandidate::factory()->create(['status' => PublicationCandidate::PUBLISHED]);
+        $published->forceFill(['publication_id' => $this->dup->id])->save();
+        $new = PublicationCandidate::factory()->create(['status' => PublicationCandidate::NEW]);
+        $new->forceFill(['publication_id' => $this->dup->id])->save();
+
+        $this->assertNull($this->merge());
+
+        $this->assertSame($this->kept->id, $dupe->fresh()->publication_id);
+        $this->assertSame($this->dup->id, $published->fresh()->publication_id);
+        $this->assertSame($this->dup->id, $new->fresh()->publication_id);
+    }
+
+    public function test_queue_undo_of_a_merged_entry_is_refused_and_the_kept_entry_stays_public(): void
+    {
+        $published = PublicationCandidate::factory()->create(['status' => PublicationCandidate::PUBLISHED, 'decided_at' => now(), 'decided_by' => $this->lead->id]);
+        $published->forceFill(['publication_id' => $this->dup->id])->save();
+
+        $this->assertNull($this->merge());
+
+        $outcome = app(CandidateQueue::class)->undo($published->fresh(), $this->lead);
+        $this->assertSame('Not undone: the entry was merged into another. Open it under Entries.', $outcome->message);
+        $this->assertSame(Publication::PUBLISHED, $this->kept->fresh()->status);
+    }
+
+    public function test_a_found_article_matching_a_merged_entry_points_to_the_kept_one(): void
+    {
+        $this->dup->forceFill(['source' => 'crossref', 'source_id' => 'invented-merged-1'])->save();
+        $candidate = PublicationCandidate::factory()->create(['source' => 'crossref', 'source_id' => 'invented-merged-1', 'doi' => null, 'esports' => true]);
+
+        $this->assertNull($this->merge());
+        $outcome = app(CandidateQueue::class)->publish($candidate, ['topic' => 'Psychology'], $this->lead);
+
+        $this->assertSame('Not published: the database has this article already.', $outcome->message);
+        $this->assertSame($this->kept->id, $candidate->fresh()->publication_id);
+        $this->assertSame(PublicationCandidate::DUPLICATE, $candidate->fresh()->status);
+    }
+
+    public function test_teaching_readings_move_keeping_order_and_positions(): void
+    {
+        $x = Publication::factory()->create();
+        $y = Publication::factory()->create();
+        $only = $this->unit([$x->id, $this->dup->id, $y->id]);
+        $both = $this->unit([$this->kept->id, $x->id, $this->dup->id]);
+
+        $this->assertNull($this->merge());
+
+        $this->assertSame([$x->id, $this->kept->id, $y->id], $only->publications()->pluck('publications.id')->all());
+        $this->assertSame([1, 2, 3], $only->publications()->pluck('position')->all());
+        $this->assertSame([$this->kept->id, $x->id], $both->publications()->pluck('publications.id')->all());
+        $this->assertSame([1, 2], $both->publications()->pluck('position')->all());
+        $this->assertSame(0, DB::table('teaching_unit_publication')->where('publication_id', $this->dup->id)->count());
+    }
+
+    public function test_teaching_drafts_are_rewritten_without_duplicates_and_keep_their_stamp(): void
+    {
+        $x = Publication::factory()->create();
+        $unit = $this->unit([], false);
+        $stamp = now()->subDays(2)->startOfSecond();
+        $unit->forceFill(['draft' => ['title' => 'Kept title', 'publication_ids' => [$this->dup->id, $x->id, $this->kept->id]], 'draft_saved_at' => $stamp, 'draft_saved_by' => $this->lead->id])->save();
+        $other = $this->unit([], false);
+        $other->forceFill(['draft' => ['title' => 'Other', 'publication_ids' => [$x->id]]])->save();
+
+        $this->assertNull($this->merge());
+
+        $draft = $unit->fresh()->draft;
+        $this->assertSame([$this->kept->id, $x->id], $draft['publication_ids']);
+        $this->assertSame('Kept title', $draft['title']);
+        $this->assertTrue($stamp->equalTo($unit->fresh()->draft_saved_at));
+        $this->assertSame($this->lead->id, $unit->fresh()->draft_saved_by);
+        $this->assertSame([$x->id], $other->fresh()->draft['publication_ids']);
+    }
+
+    public function test_a_withheld_unit_does_not_stop_the_merge(): void
+    {
+        $unit = $this->unit([$this->dup->id], false);
+        // Written past the model on purpose: a withheld title cannot be saved through it.
+        DB::table('teaching_units')->where('id', $unit->id)->update(['title' => 'Equality Work in Esports', 'draft' => json_encode(['title' => 'Equality Work in Esports', 'publication_ids' => [$this->dup->id]])]);
+
+        $this->assertNull($this->merge());
+
+        $this->assertSame([$this->kept->id], DB::table('teaching_unit_publication')->where('teaching_unit_id', $unit->id)->pluck('publication_id')->map(fn ($i) => (int) $i)->all());
+        $this->assertSame(Publication::MERGED, $this->dup->fresh()->status);
+        $this->assertSame([$this->dup->id], json_decode(DB::table('teaching_units')->where('id', $unit->id)->value('draft'), true)['publication_ids']);
+    }
+
+    public function test_the_kept_entry_gains_only_missing_fields(): void
+    {
+        $this->dup->forceFill(['topic' => 'Law and governance', 'summary' => 'Other summary.', 'doi' => '10.9999/dup', 'language' => 'de', 'venue' => 'Other journal', 'url' => 'https://example.test/dup'])->save();
+        $this->kept->forceFill(['checked_at' => null])->save();
+
+        $this->assertNull($this->merge());
+
+        $kept = $this->kept->fresh();
+        $this->assertSame('Psychology', $kept->topic);
+        $this->assertSame('Kept summary.', $kept->summary);
+        $this->assertSame('10.9999/dup', $kept->doi);
+        $this->assertSame('en', $kept->language);
+        $this->assertNotSame('Other journal', $kept->venue);
+        $this->assertNull($kept->url);
+        $this->assertNotNull($kept->checked_at);
+    }
+
+    public function test_the_link_is_filled_only_when_the_kept_entry_has_no_doi(): void
+    {
+        $this->dup->forceFill(['url' => 'https://example.test/dup'])->save();
+        $this->assertNull($this->merge());
+        $this->assertSame('https://example.test/dup', $this->kept->fresh()->url);
+    }
+
+    public function test_the_doi_moves_to_the_kept_entry_without_a_clash(): void
+    {
+        $this->dup->forceFill(['doi' => '10.9999/same'])->save();
+
+        $this->assertNull($this->merge());
+
+        $this->assertSame('10.9999/same', $this->kept->fresh()->doi);
+        $this->assertNull($this->dup->fresh()->doi);
+    }
+
+    public function test_differing_dois_both_stay(): void
+    {
+        $this->dup->forceFill(['doi' => '10.9999/one'])->save();
+        $this->kept->forceFill(['doi' => '10.9999/two'])->save();
+
+        $this->assertNull($this->merge());
+
+        $this->assertSame('10.9999/two', $this->kept->fresh()->doi);
+        $this->assertSame('10.9999/one', $this->dup->fresh()->doi);
+    }
+
+    public function test_older_merges_now_point_to_the_kept_entry(): void
+    {
+        $old = Publication::factory()->create();
+        $old->forceFill(['status' => Publication::MERGED, 'merged_into_id' => $this->dup->id])->save();
+
+        $this->assertNull($this->merge());
+
+        $this->assertSame($this->kept->id, $old->fresh()->merged_into_id);
+        $this->get('/database/'.$old->slug)->assertStatus(301)->assertRedirect(route('database.show', $this->kept->slug));
+    }
+
+    public function test_the_old_address_redirects_301_to_the_kept_entry(): void
+    {
+        $this->assertNull($this->merge());
+
+        $this->get('/database/'.$this->dup->slug)->assertStatus(301)->assertRedirect(route('database.show', $this->kept->slug));
+        $this->assertSame(Publication::MERGED, $this->dup->fresh()->status);
+        $this->assertSame($this->kept->id, $this->dup->fresh()->merged_into_id);
+    }
+
+    public function test_merging_an_entry_with_itself_is_refused(): void
+    {
+        $this->assertSame('Not merged: an entry cannot be merged with itself.', $this->merge($this->kept, $this->kept));
+        $this->assertSame(Publication::PUBLISHED, $this->kept->fresh()->status);
+    }
+
+    public function test_merging_into_a_merged_or_hidden_entry_is_refused(): void
+    {
+        $this->kept->forceFill(['status' => Publication::HIDDEN])->save();
+        $this->assertSame('Not merged: the entry to keep is hidden. Show it again under Entries first.', $this->merge());
+        $this->kept->forceFill(['status' => Publication::MERGED])->save();
+        $this->assertSame('Not merged: the entry to keep was merged into another entry.', $this->merge());
+        $this->assertSame(Publication::PUBLISHED, $this->dup->fresh()->status);
+    }
+
+    public function test_merging_a_hidden_or_already_merged_entry_is_refused(): void
+    {
+        $this->dup->forceFill(['status' => Publication::HIDDEN])->save();
+        $this->assertSame('Not merged: the other entry is hidden. Show it again under Entries first.', $this->merge());
+        $this->dup->forceFill(['status' => Publication::MERGED])->save();
+        $this->assertSame('Nothing changed: this entry was merged already.', $this->merge());
+        $this->assertDatabaseCount('database_log', 0);
+    }
+
+    public function test_a_second_press_changes_nothing(): void
+    {
+        $user = User::factory()->create();
+        $this->save($user, $this->dup);
+
+        $this->assertNull($this->merge());
+        $this->assertSame('Nothing changed: this entry was merged already.', $this->merge());
+
+        $this->assertSame(1, DB::table('saved_publications')->count());
+        $this->assertSame(1, DatabaseLog::where('action', DatabaseLog::MERGED)->count());
+    }
+
+    public function test_nothing_is_deleted_except_double_saves_and_list_rows(): void
+    {
+        [$a, $b] = User::factory()->count(2)->create()->all();
+        $this->save($a, $this->dup);
+        $this->save($b, $this->dup);
+        $this->save($b, $this->kept);
+        $list = $this->list('l');
+        $list->publications()->attach([$this->dup->id, $this->kept->id], ['added_at' => now()]);
+        $this->unit([$this->dup->id], true);
+        DB::table('publication_reports')->insert(['publication_id' => $this->dup->id, 'note' => 'Invented.', 'status' => 'open', 'created_at' => now()]);
+        $counts = fn () => [
+            'publications' => Publication::count(), 'users' => User::count(), 'lists' => ReadingList::count(), 'units' => TeachingUnit::count(),
+            'reports' => DB::table('publication_reports')->count(), 'saved' => DB::table('saved_publications')->count(), 'rows' => DB::table('reading_list_publication')->count(),
+            'unit_rows' => DB::table('teaching_unit_publication')->count(),
+        ];
+        $before = $counts();
+
+        $this->assertNull($this->merge());
+
+        $expected = $before;
+        $expected['saved']--;
+        $expected['rows']--;
+        $this->assertSame($expected, $counts());
+    }
+
+    public function test_one_log_line_with_ids_only_reads_in_plain_words(): void
+    {
+        $this->assertNull($this->merge());
+
+        $line = DatabaseLog::where('action', DatabaseLog::MERGED)->sole();
+        $this->assertSame($this->dup->id, $line->publication_id);
+        $this->assertSame($this->lead->id, $line->actor_id);
+        $this->assertSame('into entry '.$this->kept->id, $line->detail);
+
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+        $this->actingAs($admin)->get('/admin/system/logs/database')->assertOk()
+            ->assertSee('Merged')->assertSee('into another entry')->assertSee('into entry '.$this->kept->id);
+    }
+
+    public function test_a_database_clash_changes_nothing_and_logs_only_the_class(): void
+    {
+        $user = User::factory()->create();
+        $this->save($user, $this->dup);
+        Log::spy();
+        Publication::saving(function (Publication $p) {
+            if ($p->id === $this->kept->id) {
+                throw new UniqueConstraintViolationException('sqlite', 'insert into publications (title) values (?)', ['Secret title'], new \Exception('Secret title'));
+            }
+        });
+
+        $this->assertSame('Not merged: the database refused the change. Nothing was changed.', $this->merge());
+
+        $this->assertSame(Publication::PUBLISHED, $this->dup->fresh()->status);
+        $this->assertSame($this->dup->id, DB::table('saved_publications')->value('publication_id'));
+        $this->assertDatabaseCount('database_log', 0);
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn ($m) => str_contains($m, UniqueConstraintViolationException::class) && ! str_contains($m, 'Secret'));
+    }
+}

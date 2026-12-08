@@ -766,7 +766,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `/admin/database/queue` (`can:manage-database`), the first item of the Database tab's sub-navigation (`resources/views/admin/database/_nav.blade.php`); change the redirect of `/admin/database` to the queue. Heading "Found automatically, waiting for a check" and its help line. Each candidate: venue, year, title, authors, the source, the abstract in a `<details>`, the classifier's suggestion if any ("Suggested: esports, Psychology" or "Suggested: probably not esports" with the reason; nothing if not classified), a topic select (preselected with the suggestion), "Publish" and "Not esports". Order: classified as esports first, then unclassified, then probably not, each oldest first. Publish creates a publication (`source` and `source_id` from the candidate, `added_at` and `checked_at` now, no summary) in a transaction, refuses if the DOI exists meanwhile (marks the candidate `duplicate`), and logs. "Not esports" sets `rejected`. Decided candidates of the last 7 days are listed below with "Undo": undo of a publish hides the publication and sets the candidate back to `new`; publishing again shows the same publication. Both POST with CSRF. Overview: the tile "Articles to check" and "N new articles wait for a check" (owner "Database Lead", action "Check") in `App\Admin\Attention` for `manage-database` only. The tab's count in the tab bar.
 - Test: Publish creates exactly one public entry with the chosen topic; "Not esports" creates none; undo of both; a DOI that exists meanwhile; two quick clicks do not create two entries. A member, an editor and a reviewer are refused with 403 on every queue address, a guest is sent to sign-in. Counts on the overview match. Nothing is published without a person's press.
 
-### [ ] R2-18 Haiku check of found articles
+### [x] R2-18 Haiku check of found articles (2026-12-08)
+- Decided 2026-12-08 during the build (for Tobi to confirm): only title and abstract are sent, not the venue; a topic is suggested only when the answer is "esports"; a run stops after 3 minutes.
 - Model: opus
 - Needs: R2-17, question 5
 - Can: Each found article comes with a suggestion: esports or not, and which topic. The Database Lead still decides.
@@ -782,7 +783,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `/admin/database/entries/new` (`can:manage-database`): a DOI field and "Fill in the details". The controller calls `Crossref::byDoi` (timeout 10 seconds). Found: the edit form of R2-08, filled in, with "Add to the database". Not found, timeout or no contact address configured: the empty form with the message "The details could not be fetched. Enter them by hand." A DOI that is already in the database: a link to that entry instead. `source` is `crossref` when fetched, `manual` otherwise; `added_at` and `checked_at` now; log `added`. Throttle 20 a minute per user.
 - Test: Fetched and saved, not found, timeout, existing DOI, entered by hand without DOI. A member and an editor are refused with 403, a guest is sent to sign-in. No real network request in tests.
 
-### [ ] R2-20 Merge duplicates
+### [x] R2-20 Merge duplicates (2026-12-08)
+- Decided 2026-12-08 during the build (for Tobi to confirm): a merge cannot be undone and asks for the password; only published entries can be merged; found articles already published stay on the merged entry.
 - Model: opus
 - Needs: R2-10, R2-14, R2-17
 - Can: The Database Lead finds entries that are the same publication and merges them into one, without breaking links or anyone's saved library.
@@ -799,7 +801,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R2-11, R2-12, R2-14, R2-18
 - Tobi: See `docs/HUMAN_TODO.md`, R2-22. The board adds the saved library, saved searches, the browser list for visitors, problem reports, the article check (only once it is switched on: question 5 was answered "not yet"), and the requests to Crossref, OpenAlex and PubMed (search words, dates, ERN's contact address and, from R2-19, a DOI typed by the Database Lead) to the privacy policy. From the security review, also for release 1: the session table and the cache keep no internet address and no browser details, only keyed hashes for limits that expire within hours (SEC-13); which short-lived technical data is not in "Download my data" (SEC-27); that the hosting's access log records the addresses visited, and that error log files, kept 14 days, can hold the values of a failed database request (SEC-29). Claude gives Tobi a plain list of what is stored, for how long and who sees it, taken from `docs/DATA_MODEL.md`. Must be done before the live upload of this release.
 
-### [ ] R2-23 Accessibility and phone pass
+### [x] R2-23 Accessibility and phone pass (2026-12-08)
 - Model: sonnet
 - Needs: R2-20
 - Can: Every page of release 2 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
@@ -940,7 +942,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A log line with the actor's id for each change.
   - Access as stated for the release, on every address.
 
-### [ ] R3-04 Recording, chapters and transcript in the editor
+### [x] R3-04 Recording, chapters and transcript in the editor (2026-12-08)
+- Decided 2026-12-08 during the build (for Tobi to confirm): links copied from a playlist keep only the video; only www.youtube.com, youtu.be and www.twitch.tv links are accepted; transcript times are not checked against the length.
 - Model: opus
 - Needs: R3-02
 - Can: The lecture team links the recording, gives its length, marks chapters by time and pastes the transcript.
@@ -961,7 +964,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The Twitch embed address carries the host of `config('app.url')`, also when the request names another host.
   - Access as stated for the release, on every address.
 
-### [ ] R3-05 Speaker permissions, slides and deleting a unit
+### [x] R3-05 Speaker permissions, slides and deleting a unit (2026-12-08)
+- Decided 2026-12-08 during the build (for Tobi to confirm): the paper notice e-mail is proposed for R3-22; slides only after "The slides may be shared" is recorded; after an online withdrawal only an admin gives a permission back, with a paper dated on a later day.
 - Model: opus
 - Needs: R3-03, question 2, R1-28
 - Can: The lecture team records what the speaker allowed and adds the slides. When a speaker withdraws permission, the unit goes offline at once. An admin can delete a unit.
@@ -1019,7 +1023,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `/lectures` redirects once to `/teaching`.
   - Exactly one h1. No external script or frame.
 
-### [ ] R3-07 Unit page: student materials
+### [x] R3-07 Unit page: student materials (2026-12-08)
 - Model: opus
 - Needs: R3-04, R3-06
 - Can: A student or teacher opens a unit, plays the recording after a click, jumps by chapter or transcript, searches what was said, and reads the readings, questions and reflection prompts.
@@ -1082,6 +1086,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/27-talk.js` (`materials`, `FILES`, `pkgFiles`, `pkgName`, `qText`), `js/28-zip.js`, `js/90-router.js` (`pkglook`, `pkgsave`, `pkgzip`, `copyq`, `copylec`)
 - Do:
   - Section "Teaching materials" (`id="materials"`) on the unit page, always open.
+  - Add the button "Get teaching materials" (to `#materials`) in the unit header of `resources/views/teaching/unit.blade.php`. R3-07 left it out, because a button that jumps nowhere is an empty shell (proposed 8 December 2026, waiting for Tobi's answer in docs/briefs/R3-07.md).
   - `App\Teaching\Package::files(TeachingUnit): array` gives the files with the texts of `pkgFiles`, without the mockup's "sample" sentences:
     - `README.md`, `teacher-guide.md`, `student-handout.md`, `worksheet.md`;
     - `transcript.txt` when there is a transcript;
@@ -1115,7 +1120,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A slides file uploaded as `../../x.pdf` is `slides.pdf` inside the zip. Tags are removed from the Markdown files.
   - The attachment header. No temporary file is left after the answer, and the daily job removes leftovers. The throttle and the site-wide cap. The 503 page without the zip extension (faked).
 
-### [ ] R3-10 Course guide
+### [x] R3-10 Course guide (2026-12-08)
 - Model: sonnet
 - Needs: R3-06
 - Can: A teacher reads how to run the autumn series as a 5 ECTS course and copies the course description.
@@ -1134,7 +1139,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The example card appears only when a ready unit exists.
   - One h1 and a title.
 
-### [ ] R3-11 Autumn series: dates and topics in the Teaching tab
+### [x] R3-11 Autumn series: dates and topics in the Teaching tab (2026-12-08)
+- Decided 2026-12-08 during the build (for Tobi to confirm): year and time zone change only in a draft series without lectures; a lecture's number is fixed once the series is published; only one series takes proposals at a time; no button deletes a whole series.
 - Model: opus
 - Needs: R3-02, question 1
 - Can: The lecture team sets up an autumn series with its dates, topics, questions and call dates, and publishes it.
@@ -1165,6 +1171,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor sees the autumn series on the Teaching page and opens each lecture's permanent page.
 - Mockup: `js/27-talk.js` (`lectures` "sec-autumn", `lecPage`, `STAGES`), `js/90-router.js` (`copylink`)
 - Do:
+  - Point the essay link in `resources/views/teaching/guide.blade.php` to `/teaching#sec-autumn` when the section can be shown (left as `/teaching` by R3-10).
   - Library section "Autumn series <year>":
     - shows the published series whose last lecture is at most 60 days past, otherwise the next published one; without one, the section and its hero button are hidden;
     - the hero button "Autumn series <year>" and the card "Follow the autumn series" ("Two ways to use it") are shown only when a series is shown; R3-06 builds both without that check.
@@ -1414,6 +1421,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Withdrawing the recording permission takes a linked unit offline at once (on the next request), sets `permission_withdrawn_at` on the proposal and the unit, logs, and adds the overview line of R3-25.
   - Withdrawing both slide permissions deletes the speaker's uploaded slides and the linked unit's slides files after the commit (security decision 9).
   - Message: "Thank you. Your permissions are saved."
+  - Proposed by R3-05 on 8 December 2026, waiting for Tobi's answer (docs/briefs/R3-05.md, question 1): when the lecture team records a permission "Given on paper" (an admin, after the speaker withdrew online), the speaker gets a fixed notice with a private link: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording), when the proposal still exists, and it is logged. Links are stored only as a hash, so this notice must issue a new link (the old one stops working); this task's planner decides how. The notice never holds the unit title, the speaker's name, permission values or a file name. It needs `lecture_proposals` (R3-14) and the proposal link on the unit, which do not exist in R3-05. Its test belongs here.
   - Works through the private link and the member route.
 - Test:
   - Give, change, withdraw; the unit goes offline at once and `permission_withdrawn_at` is set.

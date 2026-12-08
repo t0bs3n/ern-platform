@@ -52,6 +52,13 @@
                     <p class="x-small" style="margin:0 0 .25rem"><strong>Activity</strong></p>
                     <p class="x-small" style="margin:0 0 .5rem">{{ $content['activity'] }}</p>
                 @endif
+                @php
+                    $chapterCount = is_array($content['chapters']) ? count($content['chapters']) : 0;
+                    $length = is_numeric($content['recording_minutes']) ? (int) $content['recording_minutes'] : 0;
+                @endphp
+                @if ($length > 0)
+                    <p class="x-small" style="margin:0 0 .5rem">Recording: {{ $length }} {{ $length === 1 ? 'minute' : 'minutes' }}, {{ $chapterCount }} {{ $chapterCount === 1 ? 'chapter' : 'chapters' }}.</p>
+                @endif
                 <p class="x-small" style="margin:0">Version 1.{{ $next }}</p>
             </div>
         </div>

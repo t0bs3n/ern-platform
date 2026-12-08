@@ -5,10 +5,14 @@ namespace Tests\Feature;
 use App\Members\ActivationLink;
 use App\Models\Conference;
 use App\Models\News;
+use App\Models\Publication;
+use App\Models\ReadingList;
+use App\Models\TeachingUnit;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
 use Database\Seeders\EventSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -21,7 +25,7 @@ class PublicPagesTest extends TestCase
 
     private const FIXED = [
         '/', '/news', '/about', '/get-involved', '/join', '/conferences', '/events', '/database', '/database/lists',
-        '/teaching', '/podcast', '/live', '/code-of-conduct', '/imprint', '/privacy',
+        '/teaching', '/teaching/guide', '/podcast', '/live', '/code-of-conduct', '/imprint', '/privacy',
         '/members/sign-in', '/members/forgot-password', '/members/reset-password/some-token',
     ];
 
@@ -34,6 +38,14 @@ class PublicPagesTest extends TestCase
         foreach (News::published()->pluck('slug') as $slug) {
             $addresses[] = '/news/'.$slug;
         }
+        // R2-23: the pages of the database, the reading lists and the saved library.
+        $publication = Publication::factory()->create(['title' => 'An invented study for the address list', 'slug' => 'invented-address-list']);
+        $list = new ReadingList(['slug' => 'invented-list', 'name' => 'An invented list', 'note' => 'Invented, for the address list.', 'order' => 'newest_first']);
+        $list->forceFill(['status' => ReadingList::PUBLISHED])->save();
+        $list->publications()->attach($publication->id);
+        array_push($addresses, '/database/'.$publication->slug, '/database/lists/'.$list->slug, '/database?q=invented', '/database?q=nothingmatchesthis', '/saved');
+
+        $addresses[] = '/teaching/'.TeachingUnit::factory()->ready()->create(['title' => 'An invented unit for the address list'])->slug;
         foreach (Conference::all() as $conference) {
             $addresses[] = '/conferences/'.$conference->slug;
             $addresses[] = '/conferences/'.$conference->slug.'/'.($conference->status === Conference::UPCOMING ? 'call' : 'summary');
@@ -61,6 +73,56 @@ class PublicPagesTest extends TestCase
             $this->assertSame(200, $response->status(), $address.' should answer 200');
             $this->assertOneHeadingAndTitle($response, $address);
         }
+    }
+
+    public function test_the_database_pages_load_nothing_from_outside(): void
+    {
+        // R2-23: no script, frame, embed or style sheet from another host on the search page or a publication page.
+        $this->seed([ContentSeeder::class]);
+        $publication = Publication::factory()->create(['slug' => 'invented-outside-check']);
+
+        foreach (['/database', '/database?q=invented', '/database/'.$publication->slug, '/database/lists', '/saved'] as $address) {
+            $html = (string) $this->get($address)->assertOk()->getContent();
+
+            $this->assertDoesNotMatchRegularExpression('/<(iframe|frame|frameset|embed|object)\b/i', $html, $address.' should have no frame');
+            preg_match_all('/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]*)"/i', $html, $matches);
+            foreach ($matches[0] as $i => $tag) {
+                if (preg_match('/^<link\b(?![^>]*rel="(?:stylesheet|modulepreload|preload)")/i', $tag) || str_contains($tag, 'rel="alternate"') || str_contains($tag, 'rel="canonical"')) {
+                    continue;
+                }
+                $this->assertDoesNotMatchRegularExpression('#^(?:https?:)?//(?!'.preg_quote(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost', '#').'[/:])#i', $matches[1][$i], $address.' loads from outside: '.$tag);
+            }
+        }
+    }
+
+    public function test_the_search_page_has_its_label_its_live_line_and_the_publication_page_a_labeled_report_field(): void
+    {
+        $publication = Publication::factory()->create(['title' => 'Invented study of labels', 'slug' => 'invented-labels']);
+
+        $search = (string) $this->get('/database')->assertOk()->getContent();
+        $this->assertStringContainsString('<label class="x-vh" for="db-q">Search the database</label>', $search);
+        $this->assertStringContainsString('<p class="x-filterline" aria-live="polite">', $search);
+        // The save button of a visitor without an account says whether the entry is saved (the script sets it).
+        $this->assertStringContainsString('aria-pressed="false" aria-describedby="browser-note"', $search);
+        // MySQL's full-text index does not see rows written inside the test's transaction, so the hit is checked on SQLite.
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $this->get('/database?q=invented')->assertSee('<mark>', false);
+        }
+
+        $page = (string) $this->get('/database/'.$publication->slug)->assertOk()->getContent();
+        $this->assertStringContainsString('<label class="x-field" for="rep-in"', $page);
+        $this->assertStringContainsString('aria-pressed="false"', $page);
+    }
+
+    public function test_the_stylesheet_wraps_long_words_and_keeps_marks_readable(): void
+    {
+        $css = (string) file_get_contents(public_path('css/ern.css'));
+
+        $this->assertMatchesRegularExpression('/\.x-pre\s*\{[^}]*white-space:\s*pre-wrap[^}]*overflow-wrap:\s*anywhere/', $css);
+        $this->assertMatchesRegularExpression('/\.x-abstract h1\s*\{[^}]*overflow-wrap:\s*anywhere/', $css);
+        $this->assertMatchesRegularExpression('/\.x-pub mark[^{]*\{[^}]*color:\s*hsl\(var\(--foreground\)\)/', $css);
+        $this->assertMatchesRegularExpression('/\.x-item-main,\s*\.x-detail,\s*\.x-card\s*\{[^}]*overflow-wrap:\s*anywhere/', $css);
+        $this->assertMatchesRegularExpression('/@media \(forced-colors: active\)\s*\{[^{]*\.x-pub mark[^{]*\{[^}]*background:\s*Mark/', $css);
     }
 
     public function test_public_pages_use_us_spelling(): void
@@ -94,11 +156,11 @@ class PublicPagesTest extends TestCase
         }
 
         // Pages of one step share a title: the tabs of a conference, and the two halves of
-        // "Set a new password" (asking for the link and using it). All others have their own.
+        // "Set a new password" (asking for the link and using it), and the search page with a search. All others have their own.
         $groups = [];
         foreach ($titles as $address => $title) {
             $this->assertNotSame('', $title, $address);
-            $group = preg_replace(['#/(call|summary)$#', '#^/members/reset-password/.*$#'], ['', '/members/forgot-password'], $address);
+            $group = preg_replace(['#/(call|summary)$#', '#^/members/reset-password/.*$#', '#\?.*$#'], ['', '/members/forgot-password', ''], $address);
             $groups[$title][$group] = true;
         }
         foreach ($groups as $title => $members) {
