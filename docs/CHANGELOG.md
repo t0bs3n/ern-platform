@@ -104,3 +104,5 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-17: The lecture team sees all lecture proposals in the Teaching tab, moves them through the eight steps or sets an outcome, and keeps an owner and internal notes the speaker never sees.
 - 2026-12-08 R3-18: The lecture team sends a speaker a new private link, changes a speaker's name or e-mail address (the old address gets a notice), and deletes spam proposals after entering the password again.
 - 2026-12-08 R3-19: The lecture team writes feedback to the speaker; the speaker gets a short e-mail about new feedback, selection and outcomes, without a link, and reads the details in "My lectures".
+- 2026-12-08 R3-22: Speakers give or withdraw their recording and slide permissions in "My lectures"; a withdrawal takes the unit offline and deletes shared slides, and a permission an admin records on paper sends the speaker a notice without a link.
+- 2026-12-08 R3-20: The lecture team adds a proposal by hand for an invited speaker and can mail the speaker their first private link.

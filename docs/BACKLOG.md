@@ -1365,7 +1365,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Empty feedback gives the error.
   - Access as stated for the release, on every address.
 
-### [ ] R3-20 Add a proposal by hand
+### [x] R3-20 Add a proposal by hand (2026-12-08)
 - Model: opus
 - Needs: R3-19, question 5
 - Can: The lecture team enters a speaker who was selected outside the platform, and the speaker gets a private link for permissions and materials.
@@ -1410,7 +1410,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - After a past lecture's proposal is deleted by rule, the notice does not report a difference for it, and publishing again keeps its public copy.
   - Access as stated for the release.
 
-### [ ] R3-22 Speaker permissions in My lectures
+### [x] R3-22 Speaker permissions in My lectures (2026-12-08)
 - Model: opus
 - Needs: R3-17, R3-05, question 2
 - Can: A scheduled speaker gives, changes or withdraws the permissions for the recording and the slides.
