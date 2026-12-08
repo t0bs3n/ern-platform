@@ -1,4 +1,4 @@
-@extends('layouts.site', ['nav' => 'members', 'title' => 'Two-factor sign-in'])
+@extends('layouts.site', ['formerr' => 'confirmed', 'nav' => 'members', 'title' => 'Two-factor sign-in'])
 
 @section('content')
     <section class="hero-section x-short">

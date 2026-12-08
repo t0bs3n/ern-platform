@@ -55,6 +55,8 @@ final class LogLines
             MemberAdminLog::END_REQUEST_CLOSED => 'Marked the request of {member} to end the membership as handled',
             MemberAdminLog::MEMBERSHIP_ENDED_AGAIN => 'Ended the membership of {member} again after a restore',
             MemberAdminLog::ADMIN_CREATED => 'Created the first admin: {member}',
+            MemberAdminLog::MEMBERS_IMPORTED => 'Imported members from the old member list',
+            MemberAdminLog::INVITATIONS_SENT => 'Sent invitations to imported members',
             default => (string) $row->action,
         };
     }

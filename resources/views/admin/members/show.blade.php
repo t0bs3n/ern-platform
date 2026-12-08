@@ -16,7 +16,8 @@
         <div class="x-card">
             <h2 class="x-card-h">End of membership</h2>
             @if ($errors->first('end'))
-                <p class="x-err" role="alert">{{ $errors->first('end') }}</p>
+                @php \App\Support\FormErrorTargets::mark('f-end-err') @endphp
+                <p class="x-err" id="f-end-err">{{ $errors->first('end') }}</p>
             @endif
             @if ($member->membership_end_requested_at)
                 <p class="x-small">Asked to end the membership on {{ $member->membership_end_requested_at->format('j F Y') }}</p>
@@ -49,7 +50,7 @@
                     $held = $member->roles->map(fn ($r) => $r->role)->all();
                     $rolesError = $errors->first('roles') ?: $errors->first('roles.*');
                 @endphp
-                <fieldset class="x-fieldset" @if ($rolesError) aria-describedby="f-roles-err" @endif>
+                <fieldset class="x-fieldset" id="f-roles" @if ($rolesError) aria-describedby="f-roles-err" @endif>
                     <legend class="x-vh">Roles</legend>
                     @foreach (\App\Enums\Role::cases() as $role)
                         <label class="x-check" for="role-{{ $role->value }}">
@@ -59,7 +60,8 @@
                         </label>
                     @endforeach
                     @if ($rolesError)
-                        <p class="x-err" id="f-roles-err" role="alert">{{ $rolesError }}</p>
+                        @php \App\Support\FormErrorTargets::mark('f-roles') @endphp
+                        <p class="x-err" id="f-roles-err">{{ $rolesError }}</p>
                     @endif
                 </fieldset>
                 <button class="btn btn-primary" type="submit" style="margin-top:1rem">Save the rights</button>

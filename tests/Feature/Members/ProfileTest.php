@@ -423,4 +423,18 @@ class ProfileTest extends TestCase
             $this->assertStringNotContainsString($never, $raw);
         }
     }
+
+    public function test_the_download_names_the_import_and_the_invitation_of_an_imported_member(): void
+    {
+        $this->member->forceFill(['imported_at' => '2026-12-20 09:00:00', 'invited_at' => '2026-12-21 10:30:00'])->save();
+
+        $data = $this->actingAs($this->member)->get('/members/profile/data')->assertOk()->json();
+
+        $this->assertSame('2026-12-20T09:00:00+00:00', $data['imported_from_old_member_list_at']);
+        $this->assertSame('2026-12-21T10:30:00+00:00', $data['invitation_sent_at']);
+
+        $plain = $this->actingAs(User::factory()->create())->get('/members/profile/data')->json();
+        $this->assertNull($plain['imported_from_old_member_list_at']);
+        $this->assertNull($plain['invitation_sent_at']);
+    }
 }

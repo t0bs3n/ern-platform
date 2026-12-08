@@ -72,6 +72,6 @@ class FormErrorsTest extends TestCase
             ->put(route('admin.members.roles', $member), ['roles' => ['not-a-role']])
             ->assertOk()
             ->assertSee('aria-describedby="f-roles-err"', false)
-            ->assertSee('id="f-roles-err" role="alert"', false);
+            ->assertSee('id="f-roles-err"', false);
     }
 }

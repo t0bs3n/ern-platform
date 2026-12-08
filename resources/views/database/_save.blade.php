@@ -18,4 +18,8 @@
     @endif
 @elseif (! $viewer)
     <a class="btn btn-outline x-btn-sm" href="{{ route('login') }}" data-save-guest><x-icon name="save" />Sign in to save</a>
+    {{-- R2-11: with scripts, the link above gives way to this button. It carries only what the page shows to everyone. --}}
+    <span hidden data-browser-save data-slug="{{ $publication->slug }}" data-title="{{ $publication->title }}" data-authors="{{ $publication->authors }}" data-meta="{{ $publication->typeLabel() }} · {{ $publication->year }}" data-reference="{{ \App\Database\Citation::apa($publication) }}" data-variant="{{ $variant }}" data-off="{{ $labels[0] }}" data-on="{{ $labels[1] }}">
+        <button type="button" class="btn {{ $variant === 'page' ? 'btn-primary' : 'btn-outline' }} x-btn-sm" aria-pressed="false" aria-describedby="browser-note"><x-icon name="save" /><span data-browser-label>{{ $labels[0] }}</span><span class="x-vh" data-browser-vh>{{ $variant === 'row' ? ' '.$publication->title : '' }}</span></button>
+    </span>
 @endif

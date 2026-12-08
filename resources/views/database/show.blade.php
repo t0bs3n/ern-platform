@@ -1,4 +1,4 @@
-@extends('layouts.site', ['nav' => 'database', 'title' => $publication->title, 'description' => $publication->summary ?: \Illuminate\Support\Str::limit($publication->authors.' ('.$publication->year.'). '.$publication->venue, 150)])
+@extends('layouts.site', ['formerr' => 'sent', 'nav' => 'database', 'title' => $publication->title, 'description' => $publication->summary ?: \Illuminate\Support\Str::limit($publication->authors.' ('.$publication->year.'). '.$publication->venue, 150)])
 
 @php
     use App\Database\Citation;
@@ -54,6 +54,7 @@
                     <h2 class="x-card-h">Keep and share</h2>
                     <div class="x-stack" style="gap:.625rem;align-items:flex-start">
                         @include('database._save', ['publication' => $publication, 'variant' => 'page'])
+                        @include('database._browser_note')
                         <span hidden id="{{ $id }}-link">{{ route('database.show', $publication->slug) }}</span>
                         <button type="button" class="btn btn-outline x-btn-sm" data-copy="{{ $id }}-link" data-copied="The link is copied." data-blocked="Copying is blocked here. Copy the address from the address bar." hidden>Copy the link to this page</button>
                     </div>
@@ -94,9 +95,7 @@
                                 <label class="x-field" for="rep-in" style="margin-bottom:.5rem">
                                     <span>What is wrong?</span>
                                     <textarea class="x-input" id="rep-in" name="note" rows="3" maxlength="1000" required placeholder="For example a wrong year, a broken link, a missing author."{!! $errors->report->has('note') ? ' aria-invalid="true" aria-describedby="rep-in-err"' : '' !!}>{{ is_scalar(old('note')) ? old('note') : '' }}</textarea>
-                                    @if ($errors->report->has('note'))
-                                        <span class="x-err" id="rep-in-err">{{ $errors->report->first('note') }}</span>
-                                    @endif
+                                    <x-field-error name="note" id="rep-in" bag="report" />
                                 </label>
                                 {{-- For spam robots only: people never see or fill this field. --}}
                                 <div class="x-hp" aria-hidden="true">

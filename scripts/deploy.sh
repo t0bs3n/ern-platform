@@ -6,6 +6,7 @@
 #   deploy.sh [--dry-run] rollback <staging|live>
 #   deploy.sh [--dry-run] create-admin staging       reads the e-mail address from stdin (R0-11)
 #   deploy.sh [--dry-run] reset-two-factor <staging|live>   reads the admin's e-mail address from stdin (R1-29)
+#   deploy.sh [--dry-run] import-members live <trial|import|invite-25|invite-50|invite-100>   (R1-19)
 #   deploy.sh [--dry-run] restore <staging|live> <latest|db-YYYY-MM-DD-HHMMSS.sql.gz>   (R0-12)
 #
 # --dry-run prints what would run instead of running it (except the server fingerprint check).
@@ -183,6 +184,21 @@ reset_two_factor() {
     fi
 }
 
+# The member import and the invitations (R1-19), on the live site only. The word is matched against a fixed
+# list and becomes a fixed command: nothing typed by a person reaches the server. The commands refuse to run
+# anywhere but live themselves, and print counts and row numbers only.
+import_members() {
+    [ "$TARGET" = live ] || stop "Member imports run on the live site only."
+    local word="${3:-}" cmd
+    case "$word" in
+        trial) cmd="ern:import-members --dry-run" ;;
+        import) cmd="ern:import-members" ;;
+        invite-25|invite-50|invite-100) cmd="ern:invite-members --batch=${word#invite-}" ;;
+        *) stop "Name the step: trial, import, invite-25, invite-50 or invite-100." ;;
+    esac
+    remote "cd $Q_PATH/current && $Q_PHP artisan $cmd --no-interaction"
+}
+
 # Put a backup back (R0-12). On live the workflow has already asked for the word live and for
 # Tobi's approval, so the command gets --force there.
 restore() {
@@ -228,6 +244,7 @@ case "$ACTION" in
     rollback) rollback ;;
     create-admin) create_admin ;;
     reset-two-factor) reset_two_factor ;;
+    import-members) import_members "$@" ;;
     restore) restore "$@" ;;
-    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|restore <staging|live>" ;;
+    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|import-members|restore <staging|live>" ;;
 esac

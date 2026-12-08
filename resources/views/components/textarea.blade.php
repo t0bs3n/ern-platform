@@ -6,6 +6,9 @@
     $error = $errors->first($name);
     // "key_dates.0.label" (for errors) is sent as "key_dates[0][label]".
     $htmlName = str_contains($name, '.') ? preg_replace('/\.([^.]+)/', '[$1]', $name) : $name;
+    if ($error) {
+        \App\Support\FormErrorTargets::mark($id);
+    }
     $describedBy = trim(($help ? $id.'-help ' : '').($error ? $id.'-err' : ''));
 @endphp
 <label class="x-field" for="{{ $id }}">

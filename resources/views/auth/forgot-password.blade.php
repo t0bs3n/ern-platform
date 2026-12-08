@@ -1,4 +1,4 @@
-@extends('layouts.site', ['nav' => 'members', 'title' => 'Set a new password'])
+@extends('layouts.site', ['formerr' => 'sent', 'nav' => 'members', 'title' => 'Set a new password'])
 
 @section('content')
     <x-member-gate>

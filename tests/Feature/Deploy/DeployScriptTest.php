@@ -440,6 +440,35 @@ class DeployScriptTest extends TestCase
         }
     }
 
+    public function test_deploy_script_runs_the_member_import_on_live_only(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run import-members staging trial');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Member imports run on the live site only.', $out);
+        $this->assertStringNotContainsString('artisan', $out);
+
+        [$code, $out] = $this->deploy('--dry-run import-members live trial');
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('artisan ern:import-members --dry-run --no-interaction', $out);
+
+        [$code, $out] = $this->deploy('--dry-run import-members live import');
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('artisan ern:import-members --no-interaction', $out);
+        $this->assertStringNotContainsString('--dry-run --no-interaction', $out);
+
+        foreach (['25', '50', '100'] as $size) {
+            [$code, $out] = $this->deploy('--dry-run import-members live invite-'.$size);
+            $this->assertSame(0, $code, $out);
+            $this->assertStringContainsString('artisan ern:invite-members --batch='.$size.' --no-interaction', $out);
+        }
+
+        foreach (['invite-500', 'invite-50;id', 'trial;id', 'IMPORT', ''] as $bad) {
+            [$code, $out] = $this->deploy(trim('--dry-run import-members live '.$bad));
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString('Name the step', $out);
+        }
+    }
+
     public function test_reset_two_factor_stops_without_an_address(): void
     {
         [$code, $out] = $this->deploy('--dry-run reset-two-factor staging');

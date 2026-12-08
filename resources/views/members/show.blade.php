@@ -1,4 +1,4 @@
-@extends('layouts.site', ['nav' => 'members', 'title' => $person->full_name])
+@extends('layouts.site', ['formerr' => 'sent', 'nav' => 'members', 'title' => $person->full_name])
 
 @section('content')
     <div class="container-ern content-wrap x-abstract">
@@ -47,7 +47,7 @@
                         <label class="x-field" for="rmsg-in" style="margin-bottom:.75rem">
                             <span>Your message</span>
                             <textarea class="x-input" id="rmsg-in" name="contact_message" rows="4" maxlength="5000" placeholder="Introduce yourself and say what you have in mind." @error('contact_message') aria-invalid="true" aria-describedby="rmsg-err" @enderror>{{ $draft ?? '' }}</textarea>
-                            @error('contact_message') <span class="x-err" id="rmsg-err">{{ $message }}</span> @enderror
+                            <x-field-error name="contact_message" id="rmsg" target="rmsg-in" />
                         </label>
                         <button class="btn btn-primary x-btn-sm" type="submit">Send through ERN</button>
                         <p class="x-small x-muted" style="margin:.75rem 0 0">ERN forwards your message by e-mail. Your address is shown, theirs stays private until they answer.</p>

@@ -228,8 +228,12 @@ class ProfileController extends Controller
             'show_my_discord_name_in_the_member_directory' => $member->show_discord_in_directory,
             'saved_publications' => $member->savedPublications()->orderByPivot('created_at')->get()
                 ->map(fn ($p) => ['slug' => $p->slug, 'title' => $p->title, 'saved_at' => $time($p->pivot->created_at ? Carbon::parse($p->pivot->created_at) : null)])->values()->all(),
+            'saved_searches' => $member->savedSearches()->orderBy('created_at')->orderBy('id')->get()
+                ->map(fn ($s) => ['label' => $s->toQuery()->label(), 'params' => $s->toQuery()->toParams(), 'saved_at' => $time($s->created_at)])->values()->all(),
             'roles' => $member->roles->map(fn ($role) => $role->role->label())->values()->all(),
             'member_since' => $time($member->approved_at),
+            'imported_from_old_member_list_at' => $time($member->imported_at),
+            'invitation_sent_at' => $time($member->invited_at),
             'email_confirmed_at' => $time($member->email_verified_at),
             'account_created_at' => $time($member->created_at),
             'last_changed_at' => $time($member->updated_at),

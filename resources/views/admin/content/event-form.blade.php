@@ -18,12 +18,12 @@
             <p class="x-small x-muted" style="margin:0">Conference days and their key dates appear by themselves. Add everything else here.</p>
 
             <x-field name="title" label="Title" :value="old('title', $event->title)" mark="required" />
-            <fieldset class="x-fieldset" @error('kind') aria-describedby="f-kind-err" @enderror>
+            <fieldset class="x-fieldset" id="f-kind" @error('kind') aria-describedby="f-kind-err" @enderror>
                 <legend>Kind</legend>
                 @foreach (\App\Models\Event::KINDS as $value)
                     <label class="x-check" for="f-kind-{{ $value }}"><input type="radio" id="f-kind-{{ $value }}" name="kind" value="{{ $value }}" @checked(old('kind', $event->kind) === $value)><span>{{ $value }}</span></label>
                 @endforeach
-                @error('kind') <span class="x-err" id="f-kind-err">{{ $message }}</span> @enderror
+                <x-field-error name="kind" id="f-kind" />
             </fieldset>
             <x-field name="date" label="Date" type="date" :value="old('date', $event->date?->format('Y-m-d'))" mark="required" />
             <div class="x-two">
@@ -38,7 +38,7 @@
                     @endforeach
                 </select>
                 <small id="f-timezone-help">The time is shown in this zone, with its name.</small>
-                @error('timezone') <span class="x-err" id="f-timezone-err">{{ $message }}</span> @enderror
+                <x-field-error name="timezone" id="f-timezone" />
             </label>
             <x-field name="place" label="Place" :value="old('place', $event->place)" help="For example: On Zoom, or NC State University, Raleigh, USA" />
             <x-field name="link" label="Link" :value="old('link', $event->link)" help="Optional: https://… or an address on this site, such as /members" />

@@ -96,7 +96,7 @@
             <h2 class="x-card-h">End my membership</h2>
             <p class="x-small">Your request goes to the board. Nothing is deleted until the board has spoken with you.</p>
             <label class="x-check" for="f-confirm"><input type="checkbox" id="f-confirm" name="confirm" value="1" @error('confirm') aria-invalid="true" aria-describedby="f-confirm-err" @enderror><span>I want to end my ERN membership</span></label>
-            @error('confirm') <span class="x-err" id="f-confirm-err">{{ $message }}</span> @enderror
+            <x-field-error name="confirm" id="f-confirm" />
             <div style="margin-top:.75rem"><button class="btn btn-outline" type="submit">Send the request</button></div>
         </form>
     </div>

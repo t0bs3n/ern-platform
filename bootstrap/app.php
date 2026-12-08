@@ -43,8 +43,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustHosts();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // A message between members is never kept in the session (R1-13).
-        $exceptions->dontFlash(['contact_message']);
+        // A message between members is never kept in the session (R1-13), nor the lists a visitor moves from the browser (R2-11, R2-12).
+        $exceptions->dontFlash(['contact_message', 'searches', 'slugs']);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

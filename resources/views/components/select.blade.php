@@ -2,6 +2,9 @@
 @php
     $id = $id ?? 'f-'.$name;
     $error = $errors->first($name);
+    if ($error) {
+        \App\Support\FormErrorTargets::mark($id);
+    }
     $describedBy = trim(($help ? $id.'-help ' : '').($error ? $id.'-err' : ''));
 @endphp
 <label class="x-field" for="{{ $id }}">

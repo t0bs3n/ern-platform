@@ -80,6 +80,18 @@ class LogsListTest extends TestCase
             ->assertSee('Created the first admin:');
     }
 
+    public function test_the_import_and_invitation_lines_read_in_plain_words_with_their_counts(): void
+    {
+        MemberAdminLog::write(MemberAdminLog::MEMBERS_IMPORTED, null, null, null, 'rows:300');
+        MemberAdminLog::write(MemberAdminLog::INVITATIONS_SENT, null, null, null, 'rows:50');
+
+        $this->actingAs($this->admin)->get('/admin/system/logs/members')->assertOk()
+            ->assertSee('Imported members from the old member list')
+            ->assertSee('(300 rows)')
+            ->assertSee('Sent invitations to imported members')
+            ->assertSee('(50 rows)');
+    }
+
     public function test_an_ended_actor_and_an_ended_member_show_as_a_member_who_has_since_left(): void
     {
         $actor = User::factory()->create(['first_name' => 'Oldactor', 'last_name' => 'Name']);

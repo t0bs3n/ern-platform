@@ -17,6 +17,7 @@
         </div>
 
         @if ($entries->isNotEmpty())
+            @include('database._browser_note')
             <ul class="x-list">
                 @foreach ($entries as $publication)
                     @include('database._row', ['publication' => $publication, 'words' => [], 'member' => $member, 'newSince' => $newSince])

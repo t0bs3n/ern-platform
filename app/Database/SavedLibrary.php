@@ -4,6 +4,7 @@ namespace App\Database;
 
 use App\Models\Publication;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -13,6 +14,9 @@ use Illuminate\Support\Facades\DB;
 final class SavedLibrary
 {
     public const LIMIT = 500;
+
+    /** The most publications a visitor's browser keeps (R2-11). */
+    public const BROWSER_LIMIT = 200;
 
     /** @return 'added'|'already'|'full' */
     public function add(User $user, Publication $publication): string
@@ -35,6 +39,38 @@ final class SavedLibrary
             unset($this->counts[$user->id], $this->savedIds[$user->id]);
 
             return 'added';
+        });
+    }
+
+    /**
+     * Moves the publications a visitor kept in the browser into a member's library (R2-11).
+     * One transaction, the same lock and limit as add(). A second run changes nothing.
+     *
+     * @param  Collection<int, Publication>  $publications  published entries, one each
+     * @return array{added: int, already: int, full: int, refused: array<int, int>} refused: ids the full library could not take
+     */
+    public function addMany(User $user, Collection $publications): array
+    {
+        return DB::transaction(function () use ($user, $publications) {
+            User::whereKey($user->id)->lockForUpdate()->first();
+            $rows = DB::table('saved_publications')->where('user_id', $user->id);
+            $ids = $publications->pluck('id')->unique()->values();
+
+            $have = (clone $rows)->whereIn('publication_id', $ids)->pluck('publication_id')->all();
+            $new = $ids->reject(fn ($id) => in_array($id, $have, true))->values();
+            $visible = (clone $rows)->join('publications', 'publications.id', '=', 'saved_publications.publication_id')
+                ->where('publications.status', Publication::PUBLISHED)->count();
+            $room = max(0, self::LIMIT - $visible);
+            $take = $new->take($room);
+            $refused = $new->slice($room)->values();
+
+            $now = now();
+            foreach ($take as $id) {
+                DB::table('saved_publications')->insertOrIgnore(['user_id' => $user->id, 'publication_id' => $id, 'created_at' => $now]);
+            }
+            unset($this->counts[$user->id], $this->savedIds[$user->id]);
+
+            return ['added' => $take->count(), 'already' => count($have), 'full' => $refused->count(), 'refused' => $refused->all()];
         });
     }
 

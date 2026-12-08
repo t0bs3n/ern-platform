@@ -90,4 +90,339 @@
             );
         });
     });
+    // Browser list (R2-11): visitors without an account keep saved publications in this browser.
+    // Only public citation data, only after "Save" is pressed. Nothing is sent anywhere. A member
+    // with items here may move them into the account with a button; this script never submits it.
+    // R2-12: the same for saved searches ("searches" in the same stored object).
+    (function () {
+        var KEY = 'ern.saved.v1';
+        var LIMIT = 200;
+        var SLUG = /^[a-z0-9-]{1,120}$/;
+        var HASH = /^[0-9a-f]{64}$/;
+        var SEARCH_LIMIT = 50;
+        // The parameters of a saved search and the longest value of each (as the server cleans them).
+        var PARAMS = { q: 200, type: 20, topic: 20, years: 20, oa: 20, author: 80, lang: 20 };
+        var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
+        var one = function (selector) { return document.querySelector(selector); };
+        var saveBoxes = all('[data-browser-save]');
+        var listBox = one('[data-browser-list]');
+        var moveForm = one('[data-browser-move]');
+        var keepBox = one('[data-browser-keep]');
+        var searchButtons = all('[data-browser-search]');
+        var searchBox = one('[data-browser-searches]');
+        var countHooks = all('[data-browser-count]');
+        if (!saveBoxes.length && !listBox && !moveForm && !keepBox && !searchButtons.length && !searchBox && !countHooks.length) { return; }
+        var texts = document.getElementById('browser-list-text');
+        var text = function (name) { return texts ? texts.getAttribute('data-' + name) : ''; };
+
+        // The stored object keeps other keys (publications and searches). Returns null if storage is not usable.
+        var state = null;
+        var load = function () {
+            var raw;
+            try { raw = window.localStorage.getItem(KEY); } catch (e) { return null; }
+            state = {};
+            try {
+                var parsed = raw ? JSON.parse(raw) : {};
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) { state = parsed; }
+            } catch (e) { state = {}; }
+            var list = [];
+            (Array.isArray(state.publications) ? state.publications : []).forEach(function (entry) {
+                if (list.length >= LIMIT || !entry || typeof entry !== 'object') { return; }
+                var ok = typeof entry.slug === 'string' && SLUG.test(entry.slug);
+                ['title', 'authors', 'meta', 'reference'].forEach(function (field) {
+                    if (typeof entry[field] !== 'string') { ok = false; }
+                });
+                if (ok) {
+                    list.push({ slug: entry.slug, title: entry.title, authors: entry.authors, meta: entry.meta, reference: entry.reference });
+                }
+            });
+            return list;
+        };
+        // Searches: the parameters must be an object of the known keys with short text values, else the entry is dropped.
+        var cleanParams = function (params) {
+            if (!params || typeof params !== 'object' || Array.isArray(params)) { return null; }
+            var names = Object.keys(params);
+            if (!names.length) { return null; }
+            var clean = {};
+            for (var i = 0; i < names.length; i++) {
+                var value = params[names[i]];
+                if (!Object.prototype.hasOwnProperty.call(PARAMS, names[i]) || typeof value !== 'string' || Array.from(value).length > PARAMS[names[i]]) { return null; }
+                clean[names[i]] = value;
+            }
+            return clean;
+        };
+        // Read after load(): the searches of the stored object, checked entry by entry.
+        var loadSearches = function () {
+            var out = [];
+            var keys = {};
+            (Array.isArray(state.searches) ? state.searches : []).forEach(function (entry) {
+                if (out.length >= SEARCH_LIMIT || !entry || typeof entry !== 'object') { return; }
+                var params = cleanParams(entry.params);
+                if (typeof entry.key === 'string' && HASH.test(entry.key) && !keys[entry.key] && typeof entry.label === 'string' && Array.from(entry.label).length <= 600 && params) {
+                    keys[entry.key] = true;
+                    out.push({ key: entry.key, label: entry.label, params: params });
+                }
+            });
+            return out;
+        };
+        var write = function () {
+            try {
+                if (Object.keys(state).length) {
+                    window.localStorage.setItem(KEY, JSON.stringify(state));
+                } else {
+                    window.localStorage.removeItem(KEY);
+                }
+                return true;
+            } catch (e) { return false; }
+        };
+        var store = function (list) {
+            state.publications = list;
+            if (!list.length) { delete state.publications; }
+            return write();
+        };
+        var storeSearches = function (found) {
+            state.searches = found;
+            if (!found.length) { delete state.searches; }
+            return write();
+        };
+        var findKey = function (found, key) {
+            for (var i = 0; i < found.length; i++) { if (found[i].key === key) { return i; } }
+            return -1;
+        };
+        var find = function (list, slug) {
+            for (var i = 0; i < list.length; i++) { if (list[i].slug === slug) { return i; } }
+            return -1;
+        };
+
+        var list = load();
+        if (list === null) { return; }
+        var searches = loadSearches();
+
+        var showCount = function () {
+            var n = list.length;
+            countHooks.forEach(function (hook) {
+                var kind = hook.getAttribute('data-browser-count');
+                if (kind === 'badge') { hook.textContent = n ? String(n) : ''; hook.hidden = !n; }
+                if (kind === 'label') { hook.textContent = n ? 'Saved library, ' + n + (n === 1 ? ' item' : ' items') : 'Saved library'; }
+                if (kind === 'menu') { hook.textContent = n ? 'Saved library (' + n + ')' : 'Saved library'; }
+            });
+        };
+
+        // Save buttons on the database pages.
+        if (saveBoxes.length) {
+            all('[data-save-guest]').forEach(function (link) { link.hidden = true; });
+            all('[data-browser-note]').forEach(function (note) { note.hidden = false; });
+            var paint = function () {
+                saveBoxes.forEach(function (box) {
+                    var saved = find(list, box.getAttribute('data-slug')) >= 0;
+                    var button = box.querySelector('button');
+                    button.setAttribute('aria-pressed', saved ? 'true' : 'false');
+                    button.classList.toggle('x-saved', saved);
+                    if (box.getAttribute('data-variant') === 'page') {
+                        button.classList.toggle('btn-primary', !saved);
+                        button.classList.toggle('btn-outline', saved);
+                    }
+                    button.querySelector('[data-browser-label]').textContent = box.getAttribute(saved ? 'data-on' : 'data-off');
+                    button.querySelector('[data-browser-vh]').textContent = (saved ? ': remove from my library' : '') +
+                        (box.getAttribute('data-variant') === 'row' ? ' ' + box.getAttribute('data-title') : '');
+                    box.hidden = false;
+                });
+            };
+            saveBoxes.forEach(function (box) {
+                box.querySelector('button').addEventListener('click', function () {
+                    var current = load();
+                    if (current === null) { say(text('blocked'), true); return; }
+                    var slug = box.getAttribute('data-slug');
+                    var at = find(current, slug);
+                    var message;
+                    if (at >= 0) {
+                        current.splice(at, 1);
+                        message = text('removed');
+                    } else if (current.length >= LIMIT) {
+                        say(text('full'), true);
+                        return;
+                    } else {
+                        current.unshift({
+                            slug: slug,
+                            title: box.getAttribute('data-title'),
+                            authors: box.getAttribute('data-authors'),
+                            meta: box.getAttribute('data-meta'),
+                            reference: box.getAttribute('data-reference')
+                        });
+                        message = text('saved');
+                    }
+                    if (!store(current)) { say(text('blocked'), true); return; }
+                    list = current;
+                    paint();
+                    showCount();
+                    say(message);
+                });
+            });
+            paint();
+        }
+
+        // The saved page for visitors: the list from this browser, written with textContent only.
+        var drawList = null;
+        if (listBox) {
+            var template = listBox.querySelector('template');
+            var items = listBox.querySelector('[data-browser-items]');
+            var heading = listBox.querySelector('h2');
+            var reference = document.getElementById('saved-references');
+            var copyButton = listBox.querySelector('[data-copy]');
+            var empty = listBox.querySelector('[data-browser-empty]');
+            var details = listBox.querySelector('[data-browser-details]');
+            var base = template.getAttribute('data-href-base');
+            drawList = function (focusAt) {
+                items.textContent = '';
+                list.forEach(function (entry) {
+                    var row = template.content.cloneNode(true);
+                    var link = row.querySelector('a');
+                    link.setAttribute('href', base + '/' + entry.slug);
+                    link.querySelector('.x-item-meta').textContent = entry.meta;
+                    link.querySelector('.x-item-title').textContent = entry.title;
+                    link.querySelector('.x-item-by').textContent = entry.authors;
+                    var remove = row.querySelector('button');
+                    remove.setAttribute('aria-label', template.getAttribute('data-aria').replace(':title', function () { return entry.title; }));
+                    remove.addEventListener('click', function () {
+                        var current = load();
+                        if (current === null) { say(text('blocked'), true); return; }
+                        var at = find(current, entry.slug);
+                        if (at >= 0) { current.splice(at, 1); }
+                        if (!store(current)) { say(text('blocked'), true); return; }
+                        list = current;
+                        drawList(at);
+                        showCount();
+                        say(text('removed'));
+                    });
+                    items.appendChild(row);
+                });
+                heading.querySelector('[data-browser-count-heading]').textContent = String(list.length);
+                reference.textContent = list.map(function (entry) { return entry.reference; }).join('\n');
+                empty.hidden = list.length > 0;
+                details.hidden = !list.length;
+                if (copyButton) { copyButton.hidden = !list.length || !navigator.clipboard; }
+                if (typeof focusAt === 'number') {
+                    var buttons = items.querySelectorAll('.x-rm');
+                    var next = buttons[focusAt] || buttons[buttons.length - 1];
+                    (next || heading).focus();
+                }
+            };
+            all('[data-browser-noscript]').forEach(function (box) { box.hidden = true; });
+            listBox.hidden = false;
+            drawList();
+        }
+
+        // The saved page for visitors: the searches from this browser, written with textContent only.
+        var drawSearches = null;
+        if (searchBox) {
+            var searchTemplate = searchBox.querySelector('template');
+            var searchItems = searchBox.querySelector('[data-browser-search-items]');
+            var searchHeading = searchBox.querySelector('h2');
+            var searchEmpty = searchBox.querySelector('[data-browser-search-empty]');
+            var addressOf = function (base, params) {
+                var rest = new URLSearchParams(params).toString();
+                return base + (rest ? '?' + rest : '');
+            };
+            drawSearches = function (focusAt) {
+                searchItems.textContent = '';
+                searches.forEach(function (entry) {
+                    var row = searchTemplate.content.cloneNode(true);
+                    row.querySelector('.x-item-title').textContent = entry.label;
+                    row.querySelector('[data-run]').setAttribute('href', addressOf(searchTemplate.getAttribute('data-run-base'), entry.params));
+                    row.querySelector('[data-feed]').setAttribute('href', addressOf(searchTemplate.getAttribute('data-feed-base'), entry.params));
+                    var remove = row.querySelector('button');
+                    remove.setAttribute('aria-label', searchTemplate.getAttribute('data-aria').replace(':label', function () { return entry.label; }));
+                    remove.addEventListener('click', function () {
+                        if (load() === null) { say(text('blocked'), true); return; }
+                        var current = loadSearches();
+                        var at = findKey(current, entry.key);
+                        if (at >= 0) { current.splice(at, 1); }
+                        if (!storeSearches(current)) { say(text('blocked'), true); return; }
+                        searches = current;
+                        drawSearches(at);
+                        say(text('search-removed'));
+                    });
+                    searchItems.appendChild(row);
+                });
+                searchHeading.querySelector('[data-browser-search-count]').textContent = String(searches.length);
+                searchEmpty.hidden = searches.length > 0;
+                if (typeof focusAt === 'number') {
+                    var buttons = searchItems.querySelectorAll('.x-rm');
+                    var next = buttons[focusAt] || buttons[buttons.length - 1];
+                    (next || searchHeading).focus();
+                }
+            };
+            searchBox.hidden = false;
+            drawSearches();
+        }
+
+        // "Save this search" on the search page: the link to sign in gives way to the button.
+        if (searchButtons.length) {
+            all('[data-search-guest]').forEach(function (link) { link.hidden = true; });
+            searchButtons.forEach(function (button) {
+                button.hidden = false;
+                button.addEventListener('click', function () {
+                    if (load() === null) { say(text('blocked'), true); return; }
+                    var current = loadSearches();
+                    var key = button.getAttribute('data-key');
+                    var params = null;
+                    try { params = cleanParams(JSON.parse(button.getAttribute('data-params'))); } catch (e) { params = null; }
+                    if (!HASH.test(key || '') || !params) { return; }
+                    if (findKey(current, key) >= 0) { say(text('search-already')); return; }
+                    if (current.length >= SEARCH_LIMIT) { say(text('search-full'), true); return; }
+                    current.unshift({ key: key, label: button.getAttribute('data-label') || '', params: params });
+                    if (!storeSearches(current)) { say(text('blocked'), true); return; }
+                    searches = current;
+                    say(text('search-saved'));
+                });
+            });
+        }
+
+        // After a move the server names what the browser keeps (what a full library refused): forget the rest.
+        if (keepBox) {
+            var keep = null;
+            try { keep = JSON.parse(keepBox.getAttribute('data-browser-keep')); } catch (e) { keep = null; }
+            if (keep && Array.isArray(keep.slugs) && Array.isArray(keep.searches)) {
+                var remaining = list.filter(function (entry) { return keep.slugs.indexOf(entry.slug) >= 0; });
+                if (store(remaining)) {
+                    list = remaining;
+                    if (drawList) { drawList(); }
+                    showCount();
+                }
+                var staying = searches.filter(function (entry) { return keep.searches.indexOf(entry.key) >= 0; });
+                if (storeSearches(staying)) {
+                    searches = staying;
+                    if (drawSearches) { drawSearches(); }
+                }
+            }
+        }
+
+        // A member with items in this browser: the form to move them. It is never submitted here.
+        if (moveForm && (list.length || searches.length)) {
+            all('input[data-browser-slug], input[data-browser-search-key]').forEach(function (input) { input.parentNode.removeChild(input); });
+            list.forEach(function (entry) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'slugs[]';
+                input.value = entry.slug;
+                input.setAttribute('data-browser-slug', '');
+                moveForm.appendChild(input);
+            });
+            searches.forEach(function (entry) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'searches[' + entry.key + ']';
+                input.value = new URLSearchParams(entry.params).toString();
+                input.setAttribute('data-browser-search-key', '');
+                moveForm.appendChild(input);
+            });
+            var total = list.length + searches.length;
+            moveForm.querySelector('[data-browser-move-label]').textContent = total === 1
+                ? moveForm.getAttribute('data-label-one')
+                : moveForm.getAttribute('data-label').replace(':n', String(total));
+            moveForm.hidden = false;
+        }
+
+        showCount();
+    })();
 })();

@@ -31,6 +31,11 @@ final class SourceError extends RuntimeException
         return new self($source.' asked us to wait; trying again on the next run.');
     }
 
+    public static function outOfTime(string $source): self
+    {
+        return new self($source.' was stopped at the 5-minute limit; the search goes on in the next run.');
+    }
+
     public static function unreadable(string $source): self
     {
         return new self($source.' sent an answer that could not be read.');

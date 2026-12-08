@@ -6,6 +6,7 @@ use App\Console\Commands\DeleteOldLogs;
 use App\Models\ContentLog;
 use App\Models\DatabaseLog;
 use App\Models\MemberAdminLog;
+use App\Models\TeachingLog;
 use App\Models\TeamSignIn;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
@@ -73,6 +74,14 @@ class DeleteOldLogsTest extends TestCase
         $this->run_();
         $this->assertSame(1, ContentLog::count());
         $this->assertTrue(ContentLog::first()->created_at->greaterThan(now()->subYears(2)));
+    }
+
+    public function test_teaching_log_lines_older_than_two_years_are_deleted_and_newer_kept(): void
+    {
+        $this->pair(TeachingLog::class, ['action' => TeachingLog::PUBLISHED], fn () => now()->subYears(2));
+        $this->run_();
+        $this->assertSame(1, TeachingLog::count());
+        $this->assertTrue(TeachingLog::first()->created_at->greaterThan(now()->subYears(2)));
     }
 
     public function test_sign_ins_older_than_90_days_are_deleted_and_newer_kept(): void
@@ -176,7 +185,7 @@ class DeleteOldLogsTest extends TestCase
         file_put_contents($this->folder.'/laravel-2020-01-01.log', 'x');
 
         $this->artisan('ern:delete-old-logs')
-            ->expectsOutput('Deleted 1 line(s) of the members log, 0 of the database log, 0 of the content log, 0 sign-in(s) and 1 log file(s).')
+            ->expectsOutput('Deleted 1 line(s) of the members log, 0 of the database log, 0 of the content log, 0 of the teaching log, 0 sign-in(s) and 1 log file(s).')
             ->assertSuccessful();
     }
 
@@ -193,6 +202,7 @@ class DeleteOldLogsTest extends TestCase
         $this->assertSame(2, MemberAdminLog::KEEP_YEARS);
         $this->assertSame(2, DatabaseLog::KEEP_YEARS);
         $this->assertSame(2, ContentLog::KEEP_YEARS);
+        $this->assertSame(2, TeachingLog::KEEP_YEARS);
         $this->assertSame(90, TeamSignIn::KEEP_DAYS);
         $this->assertTrue(class_exists(DeleteOldLogs::class));
     }

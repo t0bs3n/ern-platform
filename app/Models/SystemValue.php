@@ -21,6 +21,9 @@ class SystemValue extends Model
 
     public const LAST_RESTORE_REAPPLIED = 'last_restore_reapplied';
 
+    // The old member list was imported (R1-19): the date. The import runs once.
+    public const MEMBERS_IMPORTED_AT = 'members_imported_at';
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;

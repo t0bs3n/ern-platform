@@ -30,6 +30,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicationReportController;
 use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
+use App\Http\Controllers\SavedSearchController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\ExpireTwoFactorChallenge;
 use App\Http\Middleware\PreventRequestForgery;
@@ -168,7 +169,10 @@ Route::get('feed/database.xml', [DatabaseController::class, 'feed'])->name('feed
 Route::get('saved', [SavedController::class, 'index'])->name('saved');
 Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1,saved-library'])->group(function () {
     Route::post('saved/publications/{slug}', [SavedController::class, 'store'])->where('slug', '[a-z0-9-]+')->name('saved.store');
+    Route::post('saved/move', [SavedController::class, 'move'])->name('saved.move');
     Route::delete('saved/publications/{slug}', [SavedController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->name('saved.destroy');
+    Route::post('saved/searches', [SavedSearchController::class, 'store'])->name('saved.searches.store');
+    Route::delete('saved/searches/{search}', [SavedSearchController::class, 'destroy'])->whereNumber('search')->name('saved.searches.destroy');
 });
 // The reading lists come before the entries, so that "lists" never counts as an entry (R2-07).
 Route::get('database/lists', [ReadingListController::class, 'index'])->name('database.lists');

@@ -25,7 +25,7 @@ final class AnonymizeMember
         'interests', 'orcid', 'discord_name', 'listed_in_directory', 'open_to_collaboration',
         'show_discord_in_directory', 'pending_email', 'pending_email_requested_at',
         'membership_end_requested_at', 'two_factor_secret', 'two_factor_recovery_codes',
-        'two_factor_confirmed_at', 'approved_at',
+        'two_factor_confirmed_at', 'approved_at', 'imported_at', 'invited_at',
     ];
 
     /** Kept as they are, or set to a new value that holds nothing about the person. */
@@ -37,15 +37,19 @@ final class AnonymizeMember
     public const REFERENCES = [
         'user_roles.user_id' => 'delete',
         'saved_publications.user_id' => 'delete',
+        'saved_searches.user_id' => 'delete',
         'member_admin_log.actor_id' => 'keep',
         'member_admin_log.member_id' => 'keep',
         'membership_decisions.decided_by' => 'keep',
         'membership_decisions.member_id' => 'keep',
         'database_log.actor_id' => 'keep',
         'publication_reports.closed_by' => 'keep',
+        'publication_candidates.decided_by' => 'keep',
         'restore_role_differences.member_id' => 'keep',
         'content_log.actor_id' => 'keep',
         'team_sign_ins.member_id' => 'keep',
+        'teaching_units.draft_saved_by' => 'keep',
+        'teaching_log.actor_id' => 'keep',
     ];
 
     public function __construct(private readonly EndSessions $sessions) {}
@@ -59,6 +63,7 @@ final class AnonymizeMember
 
             $member->roles()->delete();
             $member->savedPublications()->detach();
+            $member->savedSearches()->delete();
 
             $cleared = array_fill_keys(self::CLEARED_COLUMNS, null);
             foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory'] as $flag) {
