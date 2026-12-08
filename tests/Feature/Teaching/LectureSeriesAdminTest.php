@@ -246,6 +246,78 @@ class LectureSeriesAdminTest extends TestCase
         $this->assertSame(0, SeriesLecture::count());
     }
 
+    public function test_the_proposals_box_stays_ticked_after_a_refused_lecture_add(): void
+    {
+        $series = LectureSeries::factory()->create(['year' => 2027, 'takes_proposals' => true]);
+
+        $this->actingAs($this->team)->from('/admin/teaching/program?year=2027')
+            ->post('/admin/teaching/program/series/'.$series->id.'/lectures', $this->lectureBody('2027-09-08', 1, ['topic' => '']))
+            ->assertSessionHasErrors('topic');
+        $this->actingAs($this->team)->get('/admin/teaching/program?year=2027')
+            ->assertSee('id="f-takes_proposals"', false)
+            ->assertSeeInOrder(['name="takes_proposals" value="1" checked', 'Takes proposals'], false);
+    }
+
+    public function test_the_date_and_the_time_are_also_checked_when_a_lecture_is_saved(): void
+    {
+        $series = LectureSeries::factory()->create(['year' => 2027, 'timezone' => 'Europe/Oslo']);
+        $lecture = SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'starts_at' => '2027-09-08 14:00:00']);
+
+        $this->actingAs($this->team)->put('/admin/teaching/program/lectures/'.$lecture->id, $this->lectureBody('2028-01-05'))
+            ->assertSessionHasErrors(['date' => 'Choose a date in 2027.']);
+        $this->actingAs($this->team)->put('/admin/teaching/program/lectures/'.$lecture->id, $this->lectureBody('2027-03-28', 1, ['time' => '02:30']))
+            ->assertSessionHasErrors(['time' => 'This time does not exist in Oslo time: the clocks change that night.']);
+        $this->assertSame('2027-09-08 14:00:00', DB::table('series_lectures')->value('starts_at'));
+    }
+
+    public function test_a_lecture_can_be_removed_from_a_published_series(): void
+    {
+        $series = LectureSeries::factory()->published()->create(['year' => 2027]);
+        $lecture = SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1]);
+
+        $this->actingAs($this->team)->delete('/admin/teaching/program/lectures/'.$lecture->id)
+            ->assertRedirect('/admin/teaching/program?year=2027')->assertSessionHas('status', 'The lecture is removed.');
+        $this->assertSame(0, SeriesLecture::count());
+        $this->assertTrue($series->fresh()->isPublished());
+    }
+
+    public function test_an_error_under_series_shows_on_the_page_after_the_redirect(): void
+    {
+        $this->newSeries(2027);
+        $this->actingAs($this->team)->followingRedirects()->from('/admin/teaching/program?year=2027')
+            ->post('/admin/teaching/program/series/'.$this->series()->id.'/publish')
+            ->assertSee('Add a lecture first.');
+    }
+
+    public function test_a_series_changed_during_the_request_refuses_the_lecture(): void
+    {
+        $series = LectureSeries::factory()->create(['year' => 2027, 'timezone' => 'Europe/Oslo']);
+        $lecture = SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'starts_at' => '2027-09-08 14:00:00']);
+
+        // The first load of the series sees the old row. Then another person changes the zone.
+        $change = function () use ($series): void {
+            $done = false;
+            LectureSeries::retrieved(function () use (&$done, $series): void {
+                if (! $done) {
+                    $done = true;
+                    DB::table('lecture_series')->where('id', $series->id)->update(['timezone' => 'America/New_York']);
+                }
+            });
+        };
+
+        $change();
+        $this->actingAs($this->team)->post('/admin/teaching/program/series/'.$series->id.'/lectures', $this->lectureBody('2027-09-15', 2))
+            ->assertSessionHasErrors(['series' => 'The series changed in the meantime. Reload the page.']);
+        $this->assertSame(1, SeriesLecture::count());
+
+        DB::table('lecture_series')->where('id', $series->id)->update(['timezone' => 'Europe/Oslo']);
+        LectureSeries::flushEventListeners();
+        $change();
+        $this->actingAs($this->team)->put('/admin/teaching/program/lectures/'.$lecture->id, $this->lectureBody('2027-09-15', 1, ['topic' => 'Changed']))
+            ->assertSessionHasErrors(['series' => 'The series changed in the meantime. Reload the page.']);
+        $this->assertSame('2027-09-08 14:00:00', DB::table('series_lectures')->value('starts_at'));
+    }
+
     public function test_a_lecture_without_a_proposal_can_be_removed(): void
     {
         $series = LectureSeries::factory()->create(['year' => 2027]);

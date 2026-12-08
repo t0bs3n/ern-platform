@@ -25,11 +25,14 @@ class SeriesLectureAdminController extends Controller
         try {
             DB::transaction(function () use ($request, $series): void {
                 $locked = LectureSeries::query()->lockForUpdate()->findOrFail($series->id);
+                $this->refuseIfChanged($locked, $series);
                 $values = $request->lectureValues();
                 $lecture = (new SeriesLecture)->forceFill($values + ['lecture_series_id' => $locked->id]);
                 $lecture->save();
                 TeachingLog::write(TeachingLog::SERIES_CHANGED, $request->user()->id, null, null, $locked->year.' lecture '.$values['number'].' added');
             });
+        } catch (SeriesRefused $e) {
+            return back()->withInput()->withErrors([$e->field => $e->getMessage()]);
         } catch (UniqueConstraintViolationException) {
             return back()->withInput()->withErrors(['number' => SeriesLectureRequest::NUMBER_TAKEN]);
         }
@@ -53,9 +56,11 @@ class SeriesLectureAdminController extends Controller
         $series = $lecture->series;
         try {
             DB::transaction(function () use ($request, $lecture, $series): void {
+                $lockedSeries = LectureSeries::query()->lockForUpdate()->findOrFail($series->id);
+                $this->refuseIfChanged($lockedSeries, $series);
                 $locked = SeriesLecture::query()->lockForUpdate()->findOrFail($lecture->id);
                 $values = $request->lectureValues();
-                if ($series->fresh()->isPublished() && $values['number'] !== $locked->number) {
+                if ($lockedSeries->isPublished() && $values['number'] !== $locked->number) {
                     throw new SeriesRefused('number', SeriesLectureRequest::NUMBER_FIXED);
                 }
                 $locked->forceFill($values)->save();
@@ -89,5 +94,13 @@ class SeriesLectureAdminController extends Controller
         $to = redirect()->route('admin.teaching.program', ['year' => $series->year]);
 
         return $error === null ? $to->with('status', 'The lecture is removed.') : $to->withErrors(['series' => $error]);
+    }
+
+    /** The request checked the date and the time against the series as loaded before the lock. */
+    private function refuseIfChanged(LectureSeries $locked, LectureSeries $loaded): void
+    {
+        if ($locked->timezone !== $loaded->timezone || $locked->year !== $loaded->year) {
+            throw new SeriesRefused('series', 'The series changed in the meantime. Reload the page.');
+        }
     }
 }

@@ -114,7 +114,6 @@ class LectureSeriesRequest extends FormRequest
     }
 
     /**
-    /**
      * The values to store. The year and the zone are left out of a locked series.
      *
      * @return array<string, mixed>

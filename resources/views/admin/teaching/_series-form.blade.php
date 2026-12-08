@@ -21,7 +21,7 @@
     @endif
     <x-field name="schedule_note" label="Schedule note" :value="old('schedule_note', $series?->schedule_note ?? LectureSeries::DEFAULT_NOTE)" mark="required" />
     <label class="x-check" for="f-takes_proposals">
-        <input type="checkbox" id="f-takes_proposals" name="takes_proposals" value="1" @checked($errors->any() ? (bool) old('takes_proposals') : ($series?->takes_proposals ?? false))>
+        <input type="checkbox" id="f-takes_proposals" name="takes_proposals" value="1" @checked(old('schedule_note') !== null ? (bool) old('takes_proposals') : ($series?->takes_proposals ?? false))>
         <span>Takes proposals</span>
     </label>
     @error('takes_proposals')<span class="x-err">{{ $message }}</span>@enderror
