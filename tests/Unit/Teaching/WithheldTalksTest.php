@@ -29,8 +29,10 @@ class WithheldTalksTest extends TestCase
             'E-Sports' => ['Being an E-Sports Fan Across Borders'],
             'e sports' => ['Equality Work in e sports'],
             'eSports' => ['Equality Work in eSports'],
-            'a prefix' => ['ERNC26 talk: Equality Work in Esports'],
-            'a recording prefix' => ['Recording: Being an E-Sports Fan Across Borders'],
+            'trademark sign' => ["Equality Work in Esports\u{2122}"],
+            'service mark sign' => ["Equality Work in Esports\u{2120}"],
+            'superscript digit' => ["Equality Work in Esports\u{00B9}"],
+            'superscript digits and subtitle' => ["Being an Esports Fan Across Borders\u{00B2}\u{00B3}: A Study"],
             'zero-width space' => ["Equality\u{200B} Work in Esports"],
             'soft hyphen' => ["Equal\u{00AD}ity Work in Esports"],
             'full-width letters' => ["\u{FF25}\u{FF51}\u{FF55}\u{FF41}\u{FF4C}\u{FF49}\u{FF54}\u{FF59} Work in Esports"],
@@ -54,6 +56,8 @@ class WithheldTalksTest extends TestCase
     public static function allowedTitles(): array
     {
         return [
+            'Gender Equality Work in Esports Clubs' => ['Gender Equality Work in Esports Clubs'],
+            'ERNC26 talk: Equality Work in Esports' => ['ERNC26 talk: Equality Work in Esports'],
             'Inequality Work in Esports Clubs' => ['Inequality Work in Esports Clubs'],
             'Being an Esports Fan' => ['Being an Esports Fan'],
             'Equality in Esports' => ['Equality in Esports'],

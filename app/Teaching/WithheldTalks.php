@@ -13,8 +13,8 @@ use Normalizer;
  * Borders" and "Equality Work in Esports". Their abstracts stay, as in the published Book of
  * Abstracts. This is final."
  *
- * A title is withheld when, after folding, it contains either phrase as whole words (so the full
- * titles with subtitles, other case, quotes, dashes and a prefix are all caught). This is a title
+ * A title is withheld when, after folding, it starts with either phrase (so the full titles with
+ * subtitles, other case, quotes, dashes and trademark signs are all caught). This is a title
  * check only: a unit about one of these talks under a neutral title is not caught, and neither are
  * look-alike digits. It prevents mistakes; it is not proof against someone acting on purpose.
  * No presenter is named here, and none may be named anywhere in code, tests or docs.
@@ -34,9 +34,9 @@ final class WithheldTalks
         if ($folded === '') {
             return false;
         }
-        $haystack = ' '.$folded.' ';
         foreach (self::TITLES as $phrase) {
-            if (str_contains($haystack, ' '.self::fold($phrase).' ')) {
+            $phrase = self::fold($phrase);
+            if ($folded === $phrase || str_starts_with($folded, $phrase.' ')) {
                 return true;
             }
         }
@@ -47,6 +47,8 @@ final class WithheldTalks
     /** Lower-case ASCII words separated by single spaces; "e sports" is read as "esports". */
     public static function fold(string $text): string
     {
+        // Symbols and no-letter numbers (a trademark sign, superscript digits) must not glue onto a word.
+        $text = preg_replace('/[\p{S}\p{No}]+/u', ' ', $text) ?? $text;
         $normalized = Normalizer::normalize($text, Normalizer::FORM_KC);
         if ($normalized !== false) {
             $text = $normalized;

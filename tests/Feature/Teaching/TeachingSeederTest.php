@@ -45,7 +45,8 @@ class TeachingSeederTest extends TestCase
             $this->assertTrue($unit->permission_recording);
             $this->assertFalse($unit->permission_slides_share);
             $this->assertFalse(WithheldTalks::isWithheld($unit->title));
-            $this->assertMatchesRegularExpression('/^example[A-Z]\d{3}$/', $unit->recording_id);
+            $this->assertMatchesRegularExpression('/^example[A-Z]\d{2}$/', $unit->recording_id);
+            $this->assertSame(10, strlen($unit->recording_id));
         }
     }
 

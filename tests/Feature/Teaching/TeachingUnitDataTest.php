@@ -145,23 +145,23 @@ class TeachingUnitDataTest extends TestCase
         $this->assertSame(0, TeachingUnit::count());
     }
 
-    public function test_a_withheld_title_is_refused_on_update(): void
+    #[DataProvider('withheldTitles')]
+    public function test_a_withheld_title_is_refused_on_update(string $title): void
     {
         $unit = $this->unit();
-        foreach (WithheldTalks::TITLES as $title) {
-            try {
-                $unit->update(['title' => $title]);
-                $this->fail('Saved a withheld title.');
-            } catch (WithheldTalkException) {
-                $this->assertSame('An invented lecture', $unit->fresh()->title);
-            }
+        try {
+            $unit->update(['title' => $title]);
+            $this->fail('Saved a withheld title.');
+        } catch (WithheldTalkException) {
+            $this->assertSame('An invented lecture', $unit->fresh()->title);
         }
     }
 
-    public function test_a_withheld_title_inside_the_draft_is_refused(): void
+    #[DataProvider('withheldTitles')]
+    public function test_a_withheld_title_inside_the_draft_is_refused(string $title): void
     {
         try {
-            $this->unit([], ['draft' => ['title' => 'Equality Work in Esports: A draft']]);
+            $this->unit([], ['draft' => ['title' => $title]]);
             $this->fail('Created a unit with a withheld draft title.');
         } catch (WithheldTalkException) {
             $this->assertSame(0, TeachingUnit::count());
@@ -169,7 +169,7 @@ class TeachingUnitDataTest extends TestCase
 
         $unit = $this->unit();
         try {
-            $unit->forceFill(['draft' => ['title' => "\u{201C}Being an Esports Fan Across Borders\u{201D}"]])->save();
+            $unit->forceFill(['draft' => ['title' => $title]])->save();
             $this->fail('Saved a withheld draft title.');
         } catch (WithheldTalkException) {
             $this->assertNull($unit->fresh()->draft);
@@ -316,6 +316,8 @@ class TeachingUnitDataTest extends TestCase
                 $this->assertStringNotContainsString($word, $code, $file->getPathname());
             }
             $this->assertDoesNotMatchRegularExpression('/DB::table\(\s*[\'"]teaching_units[\'"]\s*\)[^;]*->(insert|update|upsert)/s', $code, $file->getPathname());
+            $this->assertDoesNotMatchRegularExpression('/TeachingUnit::(insert|upsert|insertOrIgnore|insertGetId|insertUsing)\b/', $code, $file->getPathname());
+            $this->assertDoesNotMatchRegularExpression('/TeachingUnit::[^;]*->(update|upsert|insert|insertOrIgnore|increment|decrement)\(/s', $code, $file->getPathname());
         }
         $this->assertGreaterThan(0, $checked);
     }
