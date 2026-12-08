@@ -60,6 +60,9 @@ class TeachingLibraryPageTest extends TestCase
         $html = $this->page();
 
         $this->assertStringContainsString('aria-current="page">Teaching library</a>', $html);
+        $cache = (string) $this->get('/teaching')->headers->get('Cache-Control');
+        $this->assertStringNotContainsString('public', $cache);
+        $this->assertStringNotContainsString('max-age', $cache);
     }
 
     public function test_member_and_lecture_team_see_the_same_public_list_and_no_store(): void
@@ -111,6 +114,27 @@ class TeachingLibraryPageTest extends TestCase
         }
         $this->assertStringNotContainsString('Raw Speaker', $html);
         $this->assertSame(['Normal unit'], $this->cardTitles($html));
+    }
+
+    public function test_the_page_never_selects_draft_transcript_permission_or_slides_columns(): void
+    {
+        $this->ready('A unit');
+        $queries = [];
+        DB::listen(function ($q) use (&$queries) {
+            $queries[] = $q->sql;
+        });
+
+        $this->page();
+
+        $listing = array_values(array_filter($queries, fn ($sql) => preg_match('/^select .* from [`"]teaching_units[`"]/i', $sql)));
+        $this->assertNotEmpty($listing);
+        foreach ($listing as $sql) {
+            $this->assertStringNotContainsString('select *', $sql);
+            foreach (['draft', 'transcript', 'slides'] as $word) {
+                $this->assertStringNotContainsString($word, $sql);
+            }
+            $this->assertDoesNotMatchRegularExpression('/select [^()]*permission_/i', $sql);
+        }
     }
 
     public function test_draft_values_never_appear(): void
@@ -168,8 +192,9 @@ class TeachingLibraryPageTest extends TestCase
     public function test_cards_are_ordered_newest_published_first_then_by_title(): void
     {
         $this->ready('Old', ['published_at' => now()->subDays(10)]);
-        $this->ready('Beta same day', ['published_at' => now()->subDay()->startOfSecond()]);
-        $this->ready('Alpha same day', ['published_at' => now()->subDay()->startOfSecond()]);
+        $t = now()->subDay()->startOfSecond();
+        $this->ready('Beta same day', ['published_at' => $t]);
+        $this->ready('Alpha same day', ['published_at' => $t]);
         $this->ready('Newest', ['published_at' => now()->subHour()]);
 
         $this->assertSame(['Newest', 'Alpha same day', 'Beta same day', 'Old'], $this->cardTitles($this->page()));

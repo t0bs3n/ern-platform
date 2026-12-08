@@ -995,7 +995,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - An admin deletes a unit with its files, after the fresh password check. A lecture team member is refused the deletion with 403.
   - Access as stated for the release, on every address (the deletion additionally refuses the lecture team).
 
-### [ ] R3-06 Teaching library page
+### [x] R3-06 Teaching library page (2026-12-08)
 - Decided by Tobi on 8 December 2026: the filters apply only when the visitor presses "Show"; the list does not reload by itself on change (accessibility). The "Show" button stays visible.
 - Model: sonnet
 - Needs: R3-01
