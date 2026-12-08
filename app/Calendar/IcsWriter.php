@@ -15,7 +15,7 @@ final class IcsWriter
     /**
      * @param  Collection<int, CalendarEntry>  $entries
      */
-    public function write(Collection $entries, string $calendarName, string $host): string
+    public function write(Collection $entries, ?string $calendarName, string $host): string
     {
         $lines = [
             'BEGIN:VCALENDAR',
@@ -23,8 +23,11 @@ final class IcsWriter
             'PRODID:-//Esports Research Network//Platform//EN',
             'CALSCALE:GREGORIAN',
             'METHOD:PUBLISH',
-            'X-WR-CALNAME:'.$this->text($calendarName),
         ];
+        // A one-off file carries no calendar name: some apps (Outlook among them) would open it as a separate calendar.
+        if ($calendarName !== null) {
+            $lines[] = 'X-WR-CALNAME:'.$this->text($calendarName);
+        }
 
         $timed = $entries->reject(fn (CalendarEntry $entry) => $entry->allDay);
         foreach ($timed->groupBy(fn (CalendarEntry $entry) => $entry->timezone) as $timezone => $group) {
@@ -60,6 +63,12 @@ final class IcsWriter
         $lines[] = 'END:VCALENDAR';
 
         return implode("\r\n", array_map(fn (string $line) => $this->fold($line), $lines))."\r\n";
+    }
+
+    /** The host name used in the UID of every entry (the same in the feed and in the single files). */
+    public static function host(): string
+    {
+        return parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'esportsresearch.net';
     }
 
     /**
@@ -114,9 +123,15 @@ final class IcsWriter
         return sprintf('%s%02d%02d', $sign, intdiv($seconds, 3600), intdiv($seconds % 3600, 60));
     }
 
-    /** Escapes text values: backslash, semicolon, comma and line breaks. */
+    /**
+     * Escapes text values: backslash, semicolon, comma and line breaks. Control characters (also the C1
+     * range, such as U+0085) are dropped, a tab stays, and bytes that are not valid UTF-8 are replaced.
+     */
     private function text(string $value): string
     {
+        $value = str_replace(["\r\n", "\r"], "\n", mb_scrub($value));
+        $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]|[\x{80}-\x{9F}]/u', '', $value) ?? '';
+
         return str_replace(['\\', ';', ',', "\r\n", "\n", "\r"], ['\\\\', '\;', '\\,', '\\n', '\\n', '\\n'], $value);
     }
 

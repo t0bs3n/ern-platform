@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Calendar\EventCalendar;
 use App\Models\News;
 use App\Models\Notice;
+use App\Models\SeriesLecture;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -16,9 +17,14 @@ class MemberAreaController extends Controller
 {
     public function index(Request $request, EventCalendar $calendar): View
     {
+        $me = $request->user();
+
         return view('members.index', [
-            'me' => $request->user(),
+            'me' => $me,
+            // The newest proposal of this member (R3-15), only through the member's own account.
+            'newestProposal' => $me->lectureProposals()->with('series')->orderByDesc('created_at')->orderByDesc('id')->first(),
             'notices' => Notice::published()->limit(6)->get(),
+            'nextLecture' => SeriesLecture::nextUpcoming(now()),
             'events' => $calendar->upcoming()->take(3)->values(),
             'news' => News::published()->orderByDesc('published_at')->orderByDesc('id')->limit(3)->get(),
         ]);

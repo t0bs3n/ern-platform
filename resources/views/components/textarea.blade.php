@@ -1,9 +1,10 @@
-@props(['mark' => null, 'name', 'label', 'value' => null, 'help' => null, 'rows' => 6, 'id' => null])
+@props(['mark' => null, 'name', 'label', 'value' => null, 'help' => null, 'rows' => 6, 'id' => null, 'bag' => 'default'])
 @php
     // A list sent where one value belongs (a forged form) is shown as empty, never as an error.
     $value = is_scalar($value) ? $value : null;
     $id = $id ?? 'f-'.$name;
-    $error = $errors->first($name);
+    $bagErrors = $errors->getBag($bag);
+    $error = $bagErrors->first($name);
     // "key_dates.0.label" (for errors) is sent as "key_dates[0][label]".
     $htmlName = str_contains($name, '.') ? preg_replace('/\.([^.]+)/', '[$1]', $name) : $name;
     if ($error) {
@@ -17,7 +18,7 @@
         @if ($describedBy !== '') aria-describedby="{{ $describedBy }}" @endif
         @if ($error) aria-invalid="true" @endif
         {{-- After a failed send the first field with an error gets the focus, so its message is read out. --}}
-        @if ($error && ($errors->keys()[0] ?? null) === $name) autofocus @endif
+        @if ($error && ($bagErrors->keys()[0] ?? null) === $name) autofocus @endif
         @if ($mark === 'required') aria-required="true" @endif
         {{ $attributes }}>{{ $value }}</textarea>
     @if ($help)

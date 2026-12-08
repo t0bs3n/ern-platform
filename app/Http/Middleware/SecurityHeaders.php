@@ -26,7 +26,8 @@ class SecurityHeaders
 
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        // "My lectures" (R3-15): its addresses can hold a speaker's private token, so a page there passes on no address at all.
+        $response->headers->set('Referrer-Policy', self::isMyLectures($request) ? 'no-referrer' : 'strict-origin-when-cross-origin');
         // Only the site's own scripts, styles and images; the Twitch and the YouTube (no-cookie) players are the only outside frames.
         // Inline style attributes are allowed (the templates use them); inline scripts are not.
         // The slides download (R3-05) keeps its own, stricter policy. Only that one fixed value is kept;
@@ -39,8 +40,8 @@ class SecurityHeaders
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 
-        // Only the live site may appear in search engines; staging and local copies say so.
-        if (! app()->environment('production')) {
+        // Only the live site may appear in search engines; staging and local copies say so. "My lectures" never does.
+        if (! app()->environment('production') || self::isMyLectures($request)) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
 
@@ -60,6 +61,7 @@ class SecurityHeaders
     private static function shouldNotBeStored(Request $request, Response $response): bool
     {
         $private = $request->is('members', 'members/*', 'admin', 'admin/*', 'saved', 'saved/*')
+            || self::isMyLectures($request)
             || self::isSignedIn($request);
 
         if (! $private) {
@@ -70,6 +72,12 @@ class SecurityHeaders
 
         return ! (preg_match('/(?:^|[\s,])(?:max-age|s-maxage)=([1-9]\d*)/i', $cacheControl) === 1
             && stripos($cacheControl, 'no-store') === false);
+    }
+
+    /** The speaker's page and the private link behind it (R3-15). Set by path, so the 404, 419, 429 and redirect answers carry it too. */
+    private static function isMyLectures(Request $request): bool
+    {
+        return $request->is('teaching/my-lectures', 'teaching/my-lectures/*');
     }
 
     private static function isSignedIn(Request $request): bool

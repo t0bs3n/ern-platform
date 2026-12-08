@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LectureSeries;
 use App\Models\TeachingUnit;
 use App\Support\Input;
 use App\Teaching\Chapters;
+use App\Teaching\ClassPlan;
+use App\Teaching\LectureStage;
+use App\Teaching\Package;
 use App\Teaching\Recording;
 use App\Teaching\Transcript;
 use App\Teaching\TranscriptSearch;
@@ -38,7 +42,25 @@ class TeachingController extends Controller
             && ($level === '' || str_contains((string) $u->level, $level))
             && (! $ready || $u->status === TeachingUnit::READY))->values();
 
+        // The autumn series (R3-12): only published copies of the lectures, and only public units for the tag.
+        $series = LectureSeries::shownOnSite(now());
+        $lectures = collect();
+        $stages = [];
+        if ($series !== null) {
+            $lectures = $series->lectures()->get();
+            $linked = TeachingUnit::public()->whereIn('id', $lectures->pluck('teaching_unit_id')->filter()->all())
+                ->get(['id', 'title', 'status', 'permission_recording'])
+                ->filter(fn (TeachingUnit $u) => $u->isPublic())->keyBy('id');
+            foreach ($lectures as $lecture) {
+                $lecture->setRelation('series', $series);
+                $stages[$lecture->number] = LectureStage::of($lecture, $linked->get($lecture->teaching_unit_id), now());
+            }
+        }
+
         return view('teaching.index', [
+            'series' => $series,
+            'lectures' => $lectures,
+            'stages' => $stages,
             'units' => $shown,
             'anyUnit' => $units->isNotEmpty(),
             'topics' => $topics,
@@ -59,7 +81,7 @@ class TeachingController extends Controller
             ->orderByDesc('published_at')->orderBy('title')->orderBy('id')
             ->first(['id', 'slug', 'title']);
 
-        return view('teaching.guide', ['example' => $example]);
+        return view('teaching.guide', ['example' => $example, 'series' => LectureSeries::shownOnSite(now())]);
     }
 
     /** The columns the unit page may read. Never the draft, the slides path, the permission source or the dates of the permissions. */
@@ -67,7 +89,7 @@ class TeachingController extends Controller
         'id', 'slug', 'title', 'speaker_line', 'topic', 'level', 'prerequisites', 'brief_start', 'brief_purpose',
         'brief_conclusion', 'outcomes', 'questions_before', 'questions_seminar', 'recording_provider', 'recording_id',
         'recording_minutes', 'chapters', 'recorded_on', 'recorded_where', 'transcript', 'transcript_checked', 'status',
-        'version_minor', 'published_at', 'permission_recording',
+        'version_minor', 'published_at', 'permission_recording', 'activity', 'permission_slides_share', 'permission_slides_adapt', 'slides_ext',
     ];
 
     /**
@@ -91,6 +113,9 @@ class TeachingController extends Controller
         $readings = $unit->publications()->published()
             ->get(['publications.id', 'publications.slug', 'publications.title', 'publications.authors', 'publications.year', 'publications.open_access']);
 
+        // The teaching materials (R3-09). Whether a real slides file exists is checked at download, never on this page.
+        $package = Package::files($unit);
+
         return view('teaching.unit', [
             'unit' => $unit,
             'recording' => $recording,
@@ -101,6 +126,40 @@ class TeachingController extends Controller
             'words' => $words,
             'query' => $query,
             'readings' => $readings,
+            'package' => $package,
+            'packageSummary' => Package::summary($unit, $package),
+            'questionsText' => Package::questionsText($unit),
+        ]);
+    }
+
+    /** The columns the teacher guide may read. Never the draft, the slides path or the dates and source of the permissions. */
+    private const GUIDE_COLUMNS = [
+        'id', 'slug', 'title', 'speaker_line', 'topic', 'level', 'activity', 'recording_minutes', 'status',
+        'permission_recording', 'permission_slides_share', 'permission_slides_adapt',
+    ];
+
+    /**
+     * The teacher guide of a unit (R3-08). The same rule as the unit page: only public units, everything else is
+     * a 404. Nothing is stored and nothing is cached. `?plan=45|60|90` picks the class length (60 if unknown).
+     */
+    public function teacherGuide(Request $request, string $slug): View
+    {
+        $unit = TeachingUnit::public()->where('slug', $slug)->firstOrFail(self::GUIDE_COLUMNS);
+        abort_unless($unit->isPublic(), 404);
+
+        $length = ClassPlan::length($request->query('plan'));
+        $minutes = $unit->recording_minutes === null ? 0 : (int) $unit->recording_minutes;
+        $readings = $unit->publications()->published()->count();
+
+        return view('teaching.teacher-guide', [
+            'unit' => $unit,
+            'length' => $length,
+            'plan' => ClassPlan::for($length, $minutes),
+            'minutes' => $minutes,
+            'readings' => $readings,
+            'slides' => $unit->permission_slides_share === true
+                ? ($unit->permission_slides_adapt === true ? 'adapt' : 'use')
+                : 'none',
         ]);
     }
 }

@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Auth\HashedLoginRateLimiter;
 use App\Members\ActivationLink;
 use App\Members\EndSessions;
+use App\Models\LectureProposal;
 use App\Models\Publication;
 use App\Models\User;
 use App\Support\LimitKey;
+use App\Teaching\ProposalLink;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
@@ -139,6 +141,62 @@ class NoAddressesStoredTest extends TestCase
         $this->assertNoReadableKeys($ip, [
             md5('join'.LimitKey::for('join-ip', $ip)),
             md5('join'.LimitKey::for('join-mail', strtolower(self::EMAIL))),
+        ]);
+    }
+
+    #[DataProvider('addresses')]
+    public function test_the_proposal_form_leaves_no_plain_address_in_the_cache(string $ip): void
+    {
+        $this->fromAddress($ip)->post('/teaching/propose', [
+            'title' => 'An invented lecture', 'description' => 'An invented description.', 'level' => 'Master', 'format' => 'Other',
+            'name' => 'Nora Test', 'email' => self::EMAIL,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertNoReadableKeys($ip, [
+            md5('lecture-proposal'.LimitKey::for('proposal-flood', $this->network($ip))),
+            LimitKey::for('proposal-net', $this->network($ip)),
+            LimitKey::for('proposal-mail', strtolower(self::EMAIL)),
+            'proposal-site',
+        ]);
+    }
+
+    #[DataProvider('addresses')]
+    public function test_the_private_link_limit_leaves_no_plain_address_or_token_in_the_cache(string $ip): void
+    {
+        $proposal = LectureProposal::factory()->create();
+        $token = ProposalLink::issue($proposal);
+
+        $this->fromAddress($ip)->get('/teaching/my-lectures/'.$token)->assertOk();
+
+        $this->assertNoReadableKeys($ip, [
+            md5('my-lectures-link'.LimitKey::for('my-lectures-net', $this->network($ip))),
+        ], [$token]);
+    }
+
+    #[DataProvider('addresses')]
+    public function test_send_me_my_link_again_leaves_no_plain_address_or_token_in_the_cache(string $ip): void
+    {
+        LectureProposal::factory()->create(['email' => self::EMAIL]);
+
+        $this->fromAddress($ip)->post('/teaching/my-lectures/link', ['email' => self::EMAIL])->assertSessionHasNoErrors();
+
+        $this->assertNoReadableKeys($ip, [
+            md5('my-lectures-resend'.LimitKey::for('my-lectures-resend-net', $this->network($ip))),
+            md5('my-lectures-resend'.LimitKey::for('my-lectures-resend-mail', strtolower(self::EMAIL))),
+            LimitKey::for('my-lectures-resend-site'),
+        ]);
+    }
+
+    #[DataProvider('addresses')]
+    public function test_the_member_limit_of_my_lectures_leaves_no_plain_address_in_the_cache(string $ip): void
+    {
+        $member = User::factory()->create();
+        $proposal = LectureProposal::factory()->create(['user_id' => $member->id, 'step' => 4]);
+
+        $this->actingAs($member)->fromAddress($ip)->post('/teaching/my-lectures/proposals/'.$proposal->id.'/withdraw')->assertRedirect();
+
+        $this->assertNoReadableKeys($ip, [
+            md5('my-lectures-member'.LimitKey::for('my-lectures-member', (string) $member->id)),
         ]);
     }
 

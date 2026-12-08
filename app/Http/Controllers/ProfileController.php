@@ -9,8 +9,10 @@ use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
 use App\Members\EmailChangeLink;
 use App\Members\EndSessions;
+use App\Models\LectureProposal;
 use App\Models\MembershipDecision;
 use App\Models\User;
+use App\Teaching\ProposalStatus;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -230,6 +232,7 @@ class ProfileController extends Controller
                 ->map(fn ($p) => ['slug' => $p->slug, 'title' => $p->title, 'saved_at' => $time($p->pivot->created_at ? Carbon::parse($p->pivot->created_at) : null)])->values()->all(),
             'saved_searches' => $member->savedSearches()->orderBy('created_at')->orderBy('id')->get()
                 ->map(fn ($s) => ['label' => $s->toQuery()->label(), 'params' => $s->toQuery()->toParams(), 'saved_at' => $time($s->created_at)])->values()->all(),
+            'lecture_proposals' => $this->proposalsForDownload($member, $time),
             'roles' => $member->roles->map(fn ($role) => $role->role->label())->values()->all(),
             'member_since' => $time($member->approved_at),
             'imported_from_old_member_list_at' => $time($member->imported_at),
@@ -249,5 +252,53 @@ class ProfileController extends Controller
             'Content-Disposition' => 'attachment; filename="ern-my-data-'.now()->toDateString().'.json"',
             'Cache-Control' => 'no-store, private',
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * The member's own lecture proposals (R3-16), found through the account only (never through the e-mail address) and
+     * built from a fixed list of fields. Never: ids, the token, the lecture team's internal notes, the owner, who wrote a
+     * feedback, the source, the slides path or file, other people's proposals.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function proposalsForDownload(User $member, callable $time): array
+    {
+        return $member->lectureProposals()->with(['series', 'feedback', 'seriesLecture.series'])
+            ->orderBy('created_at')->orderBy('id')->get()
+            ->map(fn (LectureProposal $p) => [
+                'sent_at' => $time($p->created_at),
+                'series' => $p->series !== null ? 'Autumn '.$p->series->year : null,
+                'status' => ProposalStatus::label($p),
+                'status_changed_at' => $time($p->outcome_at),
+                'lecture_date' => $time($p->seriesLecture?->starts_at),
+                'title' => $p->title,
+                'short_description' => $p->description,
+                'intended_students' => $p->level,
+                'format_and_length' => $p->format,
+                'what_students_can_do_afterwards' => $p->outcomes,
+                'name' => $p->name,
+                'email' => $p->email,
+                'your_expertise' => $p->expertise,
+                'availability_in_autumn' => $p->availability,
+                'your_time_zone' => $p->timezone_note,
+                'materials_you_offer' => $p->materials_offer,
+                'support_you_wish' => $p->support_wish,
+                'permissions' => [
+                    'recording_allowed' => (bool) $p->perm_recording,
+                    'sharing_slides_allowed' => (bool) $p->perm_slides_share,
+                    'adapting_slides_allowed' => (bool) $p->perm_slides_adapt,
+                    'given_at' => $time($p->permissions_at),
+                    'text_version' => $p->permissions_text_version,
+                    'withdrawn_at' => $time($p->permission_withdrawn_at),
+                ],
+                'materials' => [
+                    'reading_list' => $p->mat_reading,
+                    'two_questions_to_prepare' => $p->mat_questions,
+                    'idea_for_the_activity' => $p->mat_activity,
+                    'slides_uploaded_at' => $time($p->slides_uploaded_at),
+                ],
+                'last_changed_at' => $time($p->updated_at),
+                'feedback' => $p->feedback->map(fn ($f) => ['date' => $time($f->created_at), 'text' => $f->body])->values()->all(),
+            ])->values()->all();
     }
 }

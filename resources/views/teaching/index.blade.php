@@ -8,30 +8,33 @@
                 <p>Lectures on esports research, prepared for the classroom. Free to use, for one seminar or a whole course.</p>
                 <div class="hero-buttons">
                     <a href="#sec-units" class="btn btn-primary btn-lg">Browse teaching units</a>
-                    {{-- Autumn series: R3-12 (#sec-autumn). R3-12 takes the year from the series and hides this button when no series is shown. --}}
-                    <a href="#sec-autumn" class="btn btn-outline btn-lg">Autumn series 2027</a>
+                    @if ($series)
+                        <a href="#sec-autumn" class="btn btn-outline btn-lg">Autumn series {{ $series->year }}</a>
+                    @endif
                 </div>
             </div>
         </div>
     </section>
     <div class="container-ern content-wrap x-stack" style="gap:3rem">
-        <section>
-            <h2 class="x-h2">Two ways to use it</h2>
-            <div class="x-two" style="gap:1.5rem;align-items:stretch">
-                <a href="#sec-units" class="action-card focus-ring">
-                    <span class="action-icon"><x-icon name="book" /></span>
-                    <h3>Pick a single teaching unit</h3>
-                    <p>One lecture for your next seminar, at any time of the year. Recording, readings, questions and a teacher guide in one package.</p>
-                    <span class="action-link">Browse the units <x-icon name="arrow" class="x-ic-sm" /></span>
-                </a>
-                <a href="#sec-autumn" class="action-card focus-ring">
-                    <span class="action-icon"><x-icon name="cal" /></span>
-                    <h3>Follow the autumn series</h3>
-                    <p>Every autumn, six live lectures, one every two weeks. Join with your class and, if you like, run it as a 5 ECTS course.</p>
-                    <span class="action-link">See the autumn series <x-icon name="arrow" class="x-ic-sm" /></span>
-                </a>
-            </div>
-        </section>
+        @if ($series)
+            <section>
+                <h2 class="x-h2">Two ways to use it</h2>
+                <div class="x-two" style="gap:1.5rem;align-items:stretch">
+                    <a href="#sec-units" class="action-card focus-ring">
+                        <span class="action-icon"><x-icon name="book" /></span>
+                        <h3>Pick a single teaching unit</h3>
+                        <p>One lecture for your next seminar, at any time of the year. Recording, readings, questions and a teacher guide in one package.</p>
+                        <span class="action-link">Browse the units <x-icon name="arrow" class="x-ic-sm" /></span>
+                    </a>
+                    <a href="#sec-autumn" class="action-card focus-ring">
+                        <span class="action-icon"><x-icon name="cal" /></span>
+                        <h3>Follow the autumn series</h3>
+                        <p>Every autumn, six live lectures, one every two weeks. Join with your class and, if you like, run it as a 5 ECTS course.</p>
+                        <span class="action-link">See the autumn series <x-icon name="arrow" class="x-ic-sm" /></span>
+                    </a>
+                </div>
+            </section>
+        @endif
 
         <section id="sec-units" class="x-anchor">
             @if ($anyUnit)
@@ -98,7 +101,71 @@
             </div>
         </section>
 
-        {{-- Autumn series: R3-12 (#sec-autumn) --}}
-        {{-- Give a lecture: R3-14 --}}
+        @if ($series)
+            @php
+                $tags = [
+                    \App\Teaching\LectureStage::UPCOMING => ['Live lecture scheduled', false],
+                    \App\Teaching\LectureStage::LIVE => ['Live', true],
+                    \App\Teaching\LectureStage::RECORDING => ['Recording available', true],
+                    \App\Teaching\LectureStage::UNIT => ['Teaching unit ready', true],
+                ];
+                $across = $series->acrossLines();
+            @endphp
+            <section id="sec-autumn" class="x-anchor">
+                <div class="x-row x-between" style="margin-bottom:.5rem">
+                    <h2 class="x-h2" style="margin:0">Autumn series {{ $series->year }}</h2>
+                    <span class="x-small x-muted">{{ $series->schedule_note }}</span>
+                </div>
+                <p class="x-muted" style="max-width:46rem">For bachelor and master students. A class watches live and puts questions in the chat, or watches the recording later. After the series, the lectures stay in the library as teaching units.</p>
+                <div class="x-row" style="margin-bottom:1.25rem">
+                    <a href="{{ route('teaching.guide') }}" class="btn btn-outline x-btn-sm">Run it as a course: the guide</a>
+                    <a href="{{ url('/events?kind=Lecture') }}" class="btn btn-outline x-btn-sm">Dates in the calendar</a>
+                </div>
+                <ol class="x-list x-numbered">
+                    @foreach ($lectures as $lecture)
+                        @php $tag = $tags[$stages[$lecture->number]] ?? null; $questions = $lecture->questionLines(); @endphp
+                        <li class="x-item">
+                            <div class="x-item-row">
+                                <a class="x-item-main" href="{{ route('teaching.series.lecture', [$series->year, $lecture->number]) }}">
+                                    <span class="x-item-meta">Lecture {{ $lecture->number }} · {{ $lecture->dayText() }}</span>
+                                    <span class="x-item-title">{{ $lecture->shownTitle() }}</span>
+                                    <span class="x-item-by">{{ $lecture->hasPublicSpeaker() ? $lecture->public_speaker : 'Speaker to be announced' }}</span>
+                                    @if ($tag)
+                                        <span class="x-item-tags"><span class="x-tag">@if ($tag[1])<x-icon name="check" />@endif{{ $tag[0] }}</span></span>
+                                    @endif
+                                </a>
+                                <span class="x-item-side"><x-icon name="arrow" /></span>
+                            </div>
+                            @if ($lecture->hasPublicSpeaker())
+                                <p class="x-small x-muted x-lq" style="margin-top:.5rem">Questions to discuss follow with the teaching materials.</p>
+                            @elseif ($questions !== [])
+                                <details class="x-details x-lq">
+                                    <summary>Questions to discuss</summary>
+                                    <ul class="x-small x-botlist">@foreach ($questions as $q)<li>{{ $q }}</li>@endforeach</ul>
+                                </details>
+                            @endif
+                        </li>
+                    @endforeach
+                </ol>
+                @if ($across !== [])
+                    <div class="x-card" style="margin-top:1rem">
+                        <h3>Across the series: questions for the essay</h3>
+                        <ul class="x-small x-botlist" style="margin-bottom:0">@foreach ($across as $q)<li>{{ $q }}</li>@endforeach</ul>
+                    </div>
+                @endif
+            </section>
+        @endif
+        <section id="sec-give">
+            <h2 class="x-h2">Give a lecture</h2>
+            <div class="x-two" style="gap:1.5rem;align-items:stretch">
+                <a href="{{ route('teaching.propose') }}" class="action-card focus-ring">
+                    <span class="action-icon"><x-icon name="mic" /></span>
+                    <h3>Propose a lecture</h3>
+                    <p>You have a topic for the next autumn series. Tell us about it. The lecture team reviews every proposal, and ERN helps you build the teaching package.</p>
+                    <span class="action-link">To the proposal form <x-icon name="arrow" class="x-ic-sm" /></span>
+                </a>
+            </div>
+            <p class="x-small" style="margin:1rem 0 0">Already proposed or presenting? <a href="{{ route('teaching.my-lectures') }}">Open “My lectures”</a> for your proposals, the feedback and your materials.</p>
+        </section>
     </div>
 @endsection

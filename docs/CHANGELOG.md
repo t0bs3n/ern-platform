@@ -93,3 +93,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-11: The lecture team plans the autumn series in the Teaching tab: the year, the time zone, and each lecture with its date, time and topic.
 - 2026-12-08 R3-07: Visitors open a teaching unit at /teaching/<name> with its details, chapters, transcript search and readings; the video only loads from YouTube or Twitch after "Play here".
 - 2026-12-08 R2-23: The database pages were checked at phone width, with the keyboard and without scripts; long titles and journal names no longer make pages scroll sideways, and highlighted words stay visible in high-contrast mode.
+- 2026-12-08 R3-08: Teachers open the "Teacher guide" tab of a teaching unit with a class plan for 45, 60 or 90 minutes, a checklist and what they may do with the slides.
+- 2026-12-08 R2-24: The check sheet for release 2 (docs/checks/release-2.md) lists the tasks for a visitor, a member, the Database Lead and an admin, each with the expected result.
+- 2026-12-08 R3-12: The teaching library shows the autumn series with its lectures, and each lecture has its own page with date, time, status and, afterwards, the recording.
+- 2026-12-08 R3-14: Guests and members propose a lecture at /teaching/propose; they get a confirmation e-mail with a private link, and limits and a spam trap keep robots out.
+- 2026-12-08 R3-13: Each lecture of the autumn series has a calendar file to download, the lectures appear in the events list and calendar feed, and members see the next lecture in their overview.
+- 2026-12-08 R3-09: Teachers open or download each teaching material of a unit, or the whole package as a zip file; the speaker's slides are included only when sharing is allowed.
+- 2026-12-08 R3-15: Speakers see their proposals under "My lectures", through their private link or their member account, and can withdraw or revise them; the private link never lands in a log or the session.
+- 2026-12-08 R3-16: "Send me my link again" mails new private links to the address of a proposal (with the same answer for every address), and "Download my data" now includes a member's own proposals.

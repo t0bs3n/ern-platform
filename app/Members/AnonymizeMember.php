@@ -50,6 +50,10 @@ final class AnonymizeMember
         'team_sign_ins.member_id' => 'keep',
         'teaching_units.draft_saved_by' => 'keep',
         'teaching_log.actor_id' => 'keep',
+        // R3-14: a proposal keeps its own copy of name and address and follows the proposal periods (R3-26). Open question for Tobi.
+        'lecture_proposals.user_id' => 'keep',
+        'lecture_proposals.owner_id' => 'keep',
+        'proposal_feedback.sent_by' => 'keep',
     ];
 
     public function __construct(private readonly EndSessions $sessions) {}

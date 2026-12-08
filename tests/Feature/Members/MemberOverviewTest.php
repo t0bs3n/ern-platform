@@ -4,7 +4,9 @@ namespace Tests\Feature\Members;
 
 use App\Enums\Role;
 use App\Models\Event;
+use App\Models\LectureSeries;
 use App\Models\Notice;
+use App\Models\SeriesLecture;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -75,13 +77,74 @@ class MemberOverviewTest extends TestCase
             ->assertSee('href="'.url('/admin').'"', false);
     }
 
+    /** @param  array<string, mixed>  $series */
+    private function lectureAt(string $start, int $n = 1, bool $published = true, array $series = [], string $topic = 'An invented lecture topic'): SeriesLecture
+    {
+        $factory = LectureSeries::factory();
+        $lectureSeries = ($published ? $factory->published() : $factory)->create($series);
+
+        return SeriesLecture::factory()->create(['lecture_series_id' => $lectureSeries->id, 'number' => $n, 'starts_at' => $start, 'minutes' => 45, 'topic' => $topic]);
+    }
+
+    public function test_the_overview_shows_the_next_lecture_with_its_link_and_time(): void
+    {
+        $this->travelTo('2027-06-01 12:00');
+        $lecture = $this->lectureAt('2027-09-08 14:00:00', 1, true, ['year' => 2027, 'timezone' => 'America/New_York']);
+        $this->notice('An invented notice');
+        $me = User::factory()->create();
+
+        $this->actingAs($me)->get('/members')->assertOk()
+            ->assertSeeInOrder(['Notices', 'For you', 'Autumn lecture series', 'Next lecture: An invented lecture topic', 'Wednesday 8 September 2027, 10:00 (New York time)', 'Your things'], false)
+            ->assertSee('href="'.url('/teaching/series/2027/1').'"', false);
+        $this->assertSame(1, $lecture->number);
+    }
+
+    public function test_the_lecture_row_picks_the_earliest_upcoming_lecture_across_series(): void
+    {
+        $this->travelTo('2027-06-01 12:00');
+        $this->lectureAt('2028-09-13 14:00:00', 1, true, ['year' => 2028], 'The later invented topic');
+        $this->lectureAt('2027-09-15 14:00:00', 2, true, ['year' => 2027], 'The earlier invented topic');
+        $this->lectureAt('2027-05-01 14:00:00', 1, true, ['year' => 2029], 'The past invented topic');
+
+        $this->actingAs(User::factory()->create())->get('/members')->assertOk()
+            ->assertSee('Next lecture: The earlier invented topic')
+            ->assertDontSee('Next lecture: The later invented topic')
+            ->assertDontSee('Next lecture: The past invented topic');
+    }
+
+    public function test_the_lecture_row_is_left_out_without_an_upcoming_lecture(): void
+    {
+        $me = User::factory()->create();
+        $this->travelTo('2027-06-01 12:00');
+        $this->actingAs($me)->get('/members')->assertOk()->assertDontSee('Autumn lecture series')->assertDontSee('For you');
+
+        $this->lectureAt('2027-09-08 14:00:00');
+        $this->travelTo('2027-09-08 14:10:00'); // live now: not upcoming
+        $this->actingAs($me)->get('/members')->assertOk()->assertDontSee('Next lecture:');
+
+        $this->travelTo('2027-12-01 12:00'); // only past
+        $this->actingAs($me)->get('/members')->assertOk()->assertDontSee('Next lecture:');
+    }
+
+    public function test_a_lecture_of_a_draft_series_is_never_on_the_overview(): void
+    {
+        $this->travelTo('2027-06-01 12:00');
+        $this->lectureAt('2027-09-08 14:00:00', 1, false, ['year' => 2027], 'A secret draft topic');
+
+        $this->actingAs(User::factory()->create())->get('/members')->assertOk()
+            ->assertDontSee('A secret draft topic')
+            ->assertDontSee('Next lecture:');
+    }
+
     public function test_guests_and_unapproved_users_are_kept_out(): void
     {
+        $this->travelTo('2027-06-01 12:00');
+        $this->lectureAt('2027-09-08 14:00:00', 1, true, ['year' => 2027], 'A refused invented topic');
         $this->get('/members')->assertRedirect('/members/sign-in');
 
         $user = User::factory()->create();
         $user->forceFill(['approved_at' => null])->save();
-        $this->actingAs($user)->get('/members')->assertForbidden();
+        $this->actingAs($user)->get('/members')->assertForbidden()->assertDontSee('A refused invented topic');
     }
 
     /** @return array<string, array{string, string}> */

@@ -1,7 +1,8 @@
-@props(['mark' => null, 'name', 'label', 'options' => [], 'value' => null, 'help' => null, 'placeholder' => 'Please choose', 'id' => null])
+@props(['mark' => null, 'name', 'label', 'options' => [], 'value' => null, 'help' => null, 'placeholder' => 'Please choose', 'id' => null, 'bag' => 'default'])
 @php
     $id = $id ?? 'f-'.$name;
-    $error = $errors->first($name);
+    $bagErrors = $errors->getBag($bag);
+    $error = $bagErrors->first($name);
     if ($error) {
         \App\Support\FormErrorTargets::mark($id);
     }
@@ -13,7 +14,7 @@
         @if ($describedBy !== '') aria-describedby="{{ $describedBy }}" @endif
         @if ($error) aria-invalid="true" @endif
         {{-- After a failed send the first field with an error gets the focus, so its message is read out. --}}
-        @if ($error && ($errors->keys()[0] ?? null) === $name) autofocus @endif
+        @if ($error && ($bagErrors->keys()[0] ?? null) === $name) autofocus @endif
         @if ($mark === 'required') aria-required="true" @endif
         {{ $attributes }}>
         <option value="">{{ $placeholder }}</option>

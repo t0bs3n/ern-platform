@@ -2,18 +2,17 @@
     use App\Database\Citation;
     use App\Models\TeachingUnit;
     use App\Support\Highlight;
+    use App\Teaching\Package;
     use App\Teaching\Time;
 
     $slug = $unit->slug;
-    $youtube = $recording && $recording->provider === \App\Teaching\Recording::YOUTUBE;
-    $providerName = $youtube ? 'YouTube' : 'Twitch';
     $minutes = $unit->recording_minutes === null ? null : (int) $unit->recording_minutes;
     $before = $unit->questionsBeforeLines();
     $seminar = $unit->questionsSeminarLines();
     $outcomes = $unit->outcomeLines();
     $brief = array_filter(['Starting point' => $unit->brief_start, 'Purpose' => $unit->brief_purpose, 'Conclusion' => $unit->brief_conclusion], fn ($v) => filled($v));
-    $reflect = ['What did you take for granted before this lecture, and has that changed?', 'Which claim convinced you least, and what evidence would change your mind?', 'Where could you use one idea of the lecture in your own studies or work?'];
-    $reflectSeries = ['Where does this lecture agree or disagree with another lecture of the series?', 'Which idea could you use in your essay, and what would you need to read for it?'];
+    $reflect = Package::REFLECT;
+    $reflectSeries = Package::REFLECT_SERIES;
     $total = count($passages);
     $recordedAt = collect([$unit->recorded_on?->format('j F Y'), $unit->recorded_where])->filter(fn ($v) => filled($v))->implode(', ');
     $glance = array_filter([
@@ -47,51 +46,24 @@
         </div>
         <h1>{{ $unit->title }}</h1>
         <p class="x-muted x-lead">{{ $unit->speaker_line }}</p>
-        {{-- "Get teaching materials" (to #materials) comes with R3-09. --}}
         <div class="x-row" style="margin-bottom:1.5rem">
+            <a href="#materials" class="btn btn-primary">Get teaching materials</a>
             <a href="#st-watch" class="btn btn-outline">Preview the lecture</a>
+            <span class="x-small x-muted x-pkgsum">{{ $packageSummary }}</span>
         </div>
+
+        @include('teaching.partials.materials')
 
         <div class="x-cols x-wide-side">
             <article class="x-stack" style="gap:1.25rem">
                 <nav class="x-tabs" aria-label="This unit">
                     <a class="x-tab" href="{{ route('teaching.show', $slug) }}" aria-current="page">Student materials</a>
-                    <a class="x-tab" href="{{ url('teaching/'.$slug.'/teacher-guide') }}">Teacher guide</a>
+                    <a class="x-tab" href="{{ route('teaching.teacher', $slug) }}">Teacher guide</a>
                 </nav>
 
                 <div class="x-stack" style="gap:1.25rem">
                     <h2 class="x-h2 x-anchor" id="st-watch" style="margin-top:.5rem">Watch</h2>
-                    {{-- Nothing loads from YouTube or Twitch until the visitor presses "Play here" (docs/DECISIONS.md: no third parties on page load). --}}
-                    <div class="x-video" id="unit-player"@if ($recording) data-embed="{{ $recording->embedUrl(0) }}" data-title="Recording: {{ $unit->title }}"@endif>
-                        <img src="{{ asset('img/hall.jpg') }}" alt="">
-                        <div class="x-video-over">
-                            @if ($recording)
-                                <span class="x-video-cap">The player comes from {{ $providerName }}. It loads only when you start it, and {{ $providerName }} then sets its own cookies.</span>
-                                <div class="x-row">
-                                    <button type="button" class="btn btn-primary x-btn-sm" data-unit-play hidden>Play here</button>
-                                    <a href="{{ $recording->watchUrl(0) }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline x-btn-sm">Watch on {{ $providerName }}<span class="x-vh"> (opens in a new tab)</span></a>
-                                </div>
-                            @else
-                                <strong>The recording of this unit is in preparation.</strong>
-                            @endif
-                        </div>
-                    </div>
-
-                    @if ($chapters !== [])
-                        <div class="x-card">
-                            <h3>Chapters</h3>
-                            <p class="x-small x-muted">Jump to a part. The recording is not cut: it plays on from there.</p>
-                            <div class="x-chips">
-                                @foreach ($chapters as [$seconds, $chapterTitle])
-                                    @if ($recording)
-                                        <a class="x-chip" href="{{ $recording->watchUrl($seconds) }}" target="_blank" rel="noopener noreferrer" data-t="{{ $seconds }}">{{ Time::clock($seconds) }} {{ $chapterTitle }}<span class="x-vh"> (opens in a new tab)</span></a>
-                                    @else
-                                        <span class="x-chip">{{ Time::clock($seconds) }} {{ $chapterTitle }}</span>
-                                    @endif
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
+                    @include('teaching.partials.watch')
 
                     @if ($brief !== [])
                         <div class="x-card">

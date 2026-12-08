@@ -21,7 +21,7 @@ class EventController extends Controller
 
     public function feed(EventCalendar $calendar, IcsWriter $writer): Response
     {
-        $ics = $writer->write($calendar->upcoming(), 'ERN: Events and deadlines', parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'esportsresearch.net');
+        $ics = $writer->write($calendar->upcoming(), 'ERN: Events and deadlines', IcsWriter::host());
 
         return response($ics, 200, [
             'Content-Type' => 'text/calendar; charset=UTF-8',

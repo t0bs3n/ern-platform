@@ -116,6 +116,16 @@ class User extends Authenticatable
     }
 
     /**
+     * The lecture proposals sent while signed in (R3-15). The only way "My lectures" reaches a member's proposals.
+     *
+     * @return HasMany<LectureProposal, $this>
+     */
+    public function lectureProposals(): HasMany
+    {
+        return $this->hasMany(LectureProposal::class);
+    }
+
+    /**
      * @return HasMany<UserRole, $this>
      */
     public function roles(): HasMany

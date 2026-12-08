@@ -808,7 +808,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Go through every template of this release as in R1-20: one h1, labels on every field and select (the visually hidden label of the search field), errors tied to their fields, visible focus on chips, `<details>` and buttons, `aria-pressed` on save buttons, `aria-live` on the result line, `<mark>` readable in both themes, no horizontal scrolling at 360 pixels with long titles, DOIs and BibTeX (wrap the `<pre>`). Check every page with scripts off: search, filters, show more, open an entry, save as a member, report, the admin queue. Extend the R1-20 test to the new public addresses. Write what could only be checked by reading the code into the hand-over note.
 - Test: Every new public address answers 200 with exactly one h1 and a title. The search page and the publication page contain no external script or frame.
 
-### [ ] R2-24 Release notes and check sheet
+### [x] R2-24 Release notes and check sheet (2026-12-08)
 - Model: sonnet
 - Needs: R2-23
 - Can: A person who did not build the release can check it.
@@ -1061,7 +1061,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The CSP header is exactly the old one plus youtube-nocookie.
   - One h1.
 
-### [ ] R3-08 Unit page: teacher guide
+### [x] R3-08 Unit page: teacher guide (2026-12-08)
 - Model: sonnet
 - Needs: R3-07, question 2
 - Can: A teacher opens the class plans for 45, 60 and 90 minutes, the checklist, the activity, tips, assessment, and what they may do with the materials.
@@ -1079,7 +1079,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The permission lines.
   - 404 as in R3-07. One h1.
 
-### [ ] R3-09 Teaching materials and the package
+### [x] R3-09 Teaching materials and the package (2026-12-08)
 - Model: opus
 - Needs: R3-08, R3-05, question 2
 - Can: A teacher looks inside each file of a unit, downloads one file or the whole package as a zip, and copies the questions and the link for students.
@@ -1165,7 +1165,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The rules for publishing and going back to draft. Only one series takes proposals.
   - Access as stated for the release.
 
-### [ ] R3-12 Autumn series on the site: library section and lecture pages
+### [x] R3-12 Autumn series on the site: library section and lecture pages (2026-12-08)
 - Model: opus
 - Needs: R3-11, R3-07, question 1
 - Can: A visitor sees the autumn series on the Teaching page and opens each lecture's permanent page.
@@ -1197,7 +1197,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The time is shown in the series' zone with its name (a series in another zone than Oslo).
   - One h1.
 
-### [ ] R3-13 Autumn series: calendar file, events list and member overview
+### [x] R3-13 Autumn series: calendar file, events list and member overview (2026-12-08)
 - Model: opus
 - Needs: R3-12, question 1
 - Can: A visitor adds a lecture to their calendar and finds the lectures in the events list; a member sees the next lecture on the member overview.
@@ -1211,7 +1211,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The events list holds the lectures of published series with their links, and none of a draft series.
   - The member overview row.
 
-### [ ] R3-14 Propose a lecture
+### [x] R3-14 Propose a lecture (2026-12-08)
 - Model: opus
 - Needs: R3-11, question 3, R1-37
 - Can: Anyone, with or without an account, proposes a lecture and gets a confirmation e-mail with a private link to "My lectures".
@@ -1248,7 +1248,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A post without the CSRF token is refused.
   - With no series taking proposals, the form shows "The dates of the next call follow.", still accepts a proposal, and stores it without a series.
 
-### [ ] R3-15 My lectures
+### [x] R3-15 My lectures (2026-12-08)
 - Model: opus
 - Needs: R3-14
 - Can: A speaker opens their proposal through the private link, or as a member from the account. They read status and feedback, withdraw the proposal, and send a revised version when asked.
@@ -1283,10 +1283,11 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The guest page.
   - Internal notes are absent from the page.
 
-### [ ] R3-16 Send my link again, and the proposals in "Download my data"
+### [x] R3-16 Send my link again, and the proposals in "Download my data" (2026-12-08)
 - Model: opus
 - Needs: R3-15, question 3
 - Can: A speaker who lost the link asks for it again by e-mail address, and a member finds their proposals in "Download my data".
+- Added by R3-15: R3-15 leaves out the form "Send me my link again" (its POST address exists only here). This task adds the form to the page `/teaching/my-lectures` (guest) and to the 404 page of the private link (`teaching.my-lectures-invalid`), replacing the line that names the lecture team address, and takes over the test "a wrong token gives 404 with the form".
 - Mockup: `js/27-talk.js` (`mylectures`), `js/90-router.js` (`wsresend`)
 - Do:
   - `POST /teaching/my-lectures/link`:

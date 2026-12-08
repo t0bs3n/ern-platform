@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\LectureProposal;
 use App\Models\User;
+use App\Teaching\ProposalLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -123,5 +125,18 @@ class NoStoreTest extends TestCase
 
         $this->assertSame('max-age=600, private', $this->actingAs($member)->get('/members/profile/test-cached')->headers->get('Cache-Control'));
         $this->assertNoStore($this->actingAs($member)->get('/members/profile/test-no-cache'), 'plain no-cache');
+    }
+
+    public function test_my_lectures_is_never_stored_for_a_guest_either(): void
+    {
+        // The guest page and the private link carry no sign-in, but they can show a speaker's own proposal (R3-15).
+        $token = ProposalLink::issue(LectureProposal::factory()->create());
+
+        foreach (['/teaching/my-lectures', '/teaching/my-lectures/'.$token, '/teaching/my-lectures/'.str_repeat('x', 48)] as $address) {
+            $this->assertStringContainsString('no-store', (string) $this->get($address)->headers->get('Cache-Control'), 'private');
+        }
+        $this->assertStringNotContainsString('no-store', (string) $this->get('/teaching')->headers->get('Cache-Control'));
+        // "Send me my link again" (R3-16): the answer to the form is never stored either.
+        $this->assertStringContainsString('no-store', (string) $this->post('/teaching/my-lectures/link', ['email' => 'speaker@example.test'])->headers->get('Cache-Control'));
     }
 }

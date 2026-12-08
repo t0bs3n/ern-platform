@@ -29,9 +29,13 @@ use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\JoinController;
+use App\Http\Controllers\LectureProposalController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MemberAreaController;
+use App\Http\Controllers\MyLecturesController;
+use App\Http\Controllers\MyLecturesLinkController;
+use App\Http\Controllers\MyLecturesResendController;
 use App\Http\Controllers\NewsController as PublicNewsController;
 use App\Http\Controllers\NewsImageController;
 use App\Http\Controllers\ProfileController;
@@ -40,12 +44,16 @@ use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Controllers\SavedSearchController;
 use App\Http\Controllers\TeachingController;
+use App\Http\Controllers\TeachingMaterialsController;
+use App\Http\Controllers\TeachingSeriesController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\ExpireTwoFactorChallenge;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Models\News;
 use App\Models\TeachingUnit;
 use App\Models\User;
+use App\Teaching\Package;
+use App\Teaching\ProposalLink;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Session\Middleware\StartSession;
@@ -81,8 +89,42 @@ Route::get('live', [MediaController::class, 'live'])->name('live');
 // Teaching library (R3-06). Fixed addresses under teaching/ must stay above teaching/{slug} (R3-07).
 Route::get('teaching', [TeachingController::class, 'index'])->name('teaching.index');
 Route::get('teaching/guide', [TeachingController::class, 'guide'])->name('teaching.guide');
-Route::get('teaching/{slug}', [TeachingController::class, 'show'])->name('teaching.show')
-    ->where('slug', '(?!(?:'.implode('|', array_map(fn (string $w): string => preg_quote($w, '/'), TeachingUnit::RESERVED_SLUGS)).')(?![a-z0-9-]))[a-z0-9-]{1,90}');
+// Propose a lecture (R3-14): anyone, with or without an account. The limits are counted in the controller after validation.
+Route::get('teaching/propose', [LectureProposalController::class, 'show'])->name('teaching.propose');
+Route::post('teaching/propose', [LectureProposalController::class, 'store'])->middleware('throttle:lecture-proposal')->name('teaching.propose.store');
+
+// "My lectures" (R3-15). The speaker's private link has a page (GET) and its actions (POST on the same address, with a
+// field "do"), so the token never appears inside the page. The member's own actions work on a number from the account.
+Route::get('teaching/my-lectures', [MyLecturesController::class, 'index'])->name('teaching.my-lectures');
+Route::middleware(['auth', 'can:use-member-area', 'throttle:my-lectures-member'])->prefix('teaching/my-lectures/proposals/{id}')->group(function () {
+    Route::post('withdraw', [MyLecturesController::class, 'withdraw'])->whereNumber('id')->name('teaching.my-lectures.withdraw');
+    Route::post('revise', [MyLecturesController::class, 'revise'])->whereNumber('id')->name('teaching.my-lectures.revise');
+});
+// "Send me my link again" (R3-16): anyone, no GET. The limits are counted before the address is read or looked up.
+Route::post('teaching/my-lectures/link', [MyLecturesResendController::class, 'store'])
+    ->middleware('throttle:my-lectures-resend')->name('teaching.my-lectures.link');
+Route::get('teaching/my-lectures/{token}', [MyLecturesLinkController::class, 'show'])
+    ->where('token', ProposalLink::TOKEN_PATTERN)->middleware('throttle:my-lectures-link')->name('teaching.my-lectures.private');
+Route::post('teaching/my-lectures/{token}', [MyLecturesLinkController::class, 'act'])
+    ->where('token', ProposalLink::TOKEN_PATTERN)->middleware('throttle:my-lectures-link')->name('teaching.my-lectures.private.act');
+// The permanent page of one lecture of the autumn series (R3-12). No leading zero, so there is one address per lecture.
+Route::get('teaching/series/{year}/{n}', [TeachingSeriesController::class, 'lecture'])
+    ->where(['year' => '20[0-9]{2}', 'n' => '[1-9][0-9]?'])->name('teaching.series.lecture');
+// The calendar file of one lecture (R3-13): public, no session and no cookie, like events.ics.
+Route::get('teaching/series/{year}/{n}.ics', [TeachingSeriesController::class, 'calendar'])
+    ->where(['year' => '20[0-9]{2}', 'n' => '[1-9][0-9]?'])->name('teaching.series.calendar')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+$unitSlug = '(?!(?:'.implode('|', array_map(fn (string $w): string => preg_quote($w, '/'), TeachingUnit::RESERVED_SLUGS)).')(?![a-z0-9-]))[a-z0-9-]{1,90}';
+Route::get('teaching/{slug}', [TeachingController::class, 'show'])->name('teaching.show')->where('slug', $unitSlug);
+Route::get('teaching/{slug}/teacher-guide', [TeachingController::class, 'teacherGuide'])->name('teaching.teacher')->where('slug', $unitSlug);
+// The files and the zip of the teaching package (R3-09): public, no session and no cookie, like events.ics. The rights
+// are checked on every request. The file names are a fixed list (App\Teaching\Package::FILE_PATTERN).
+Route::get('teaching/{slug}/files/{file}', [TeachingMaterialsController::class, 'file'])->name('teaching.file')
+    ->where(['slug' => $unitSlug, 'file' => Package::FILE_PATTERN])->middleware('throttle:teaching-files')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+Route::get('teaching/{slug}/package.zip', [TeachingMaterialsController::class, 'package'])->name('teaching.package')
+    ->where('slug', $unitSlug)->middleware('throttle:teaching-package')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
 // Code of Conduct, Imprint and Privacy Policy (R1-05).
 Route::get('code-of-conduct', [LegalPageController::class, 'conduct'])->name('conduct');

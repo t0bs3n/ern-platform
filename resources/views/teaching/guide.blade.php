@@ -127,8 +127,8 @@
                             <div><dt>{{ $term }}</dt><dd>{{ $text }}</dd></div>
                         @endforeach
                     </dl>
-                    {{-- The mockup links to #sec-autumn. That place does not exist on /teaching before R3-12, and R3-12 hides it when no series is shown. Until then the link goes to the page itself. --}}
-                    <p class="x-small x-muted" style="margin-top:.75rem">The four points follow the learning objectives. Example questions: “Across the series: questions for the essay” on the <a href="{{ route('teaching.index') }}">teaching library page</a>.</p>
+                    {{-- The essay questions are on the teaching page, in the autumn section when a series is shown (R3-12). --}}
+                    <p class="x-small x-muted" style="margin-top:.75rem">The four points follow the learning objectives. Example questions: “Across the series: questions for the essay” on the <a href="{{ $series ? route('teaching.index').'#sec-autumn' : route('teaching.index') }}">teaching library page</a>.</p>
                 </section>
 
                 <section>

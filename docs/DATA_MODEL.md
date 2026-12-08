@@ -326,7 +326,7 @@ One lecture date of a series. It holds a draft (the scheduled proposal) and a pu
 | topic | string(200) | The title of an open slot ("Open slot: ..."). |
 | topic_description | string(500), nullable | The one-line description. |
 | questions | text, nullable | "Questions to discuss" for an open slot, one per line, at most 5. |
-| proposal_id | foreignId → lecture_proposals, nullable, unique, nullOnDelete | The draft: which proposal is scheduled here. Added by the migration of R3-14, once `lecture_proposals` exists. |
+| proposal_id | foreignId → lecture_proposals, nullable, unique, nullOnDelete | The draft: which proposal is scheduled here. Added by the migration of R3-14. |
 | public_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Who was listed at the last publication. Used to find speakers who are newly listed. Added by the migration of R3-14. |
 | public_title, public_speaker, public_description, public_level | string(200), string(300), text, string(30), all nullable | Copied at "Publish the program". Empty means an open slot. |
 | teaching_unit_id | foreignId → teaching_units, nullable, nullOnDelete | The unit made from this lecture. |
@@ -372,6 +372,12 @@ A proposal from `/teaching/propose`, or one the lecture team entered by hand. Se
 | created_at, updated_at | timestamps | |
 
 Indexes: `token_hash` unique, `email`, `(step, outcome)`, `user_id`.
+
+As built by R3-14: `token_hash` and `internal_notes` are hidden on the model, so they never leave it through an array or JSON. Nothing is fillable; the controller sets the fields by name. A proposal from the form is stored with the series that takes proposals (or none), `user_id` only for a signed-in member, `source` `form`, step 0, and the typed texts. Not stored: internet address, browser, the token, the honeypot value. Limits (3 an hour per network, 3 a day per address and per member, 30 a day across the site, and a flood guard of 20 posts an hour per network) live in the cache only, keyed (R1-37).
+
+As built by R3-15 (no migration): "My lectures" writes only `outcome` and `outcome_at` (withdraw), and the seven texts of parts 1 and 3 plus `outcome` null, `outcome_at` null and `step` 1 (revision), inside a transaction on the locked row, with a `withdrawn` or `revised` line in `teaching_log` (actor: the member, or empty through the private link; never a title or a token). A member's proposals are found only through `user_id`.
+
+As built by R3-16 (no migration): "Send me my link again" writes only `token_hash` (and `updated_at`) of the proposals with the typed address, never a request row. A renewed link does not restart any retention clock: R3-26 must count from `outcome_at`, `created_at` and the step dates, never from `updated_at`. "Download my data" lists a member's proposals (found by `user_id`) from a fixed list of fields; it leaves out the id, `token_hash`, `internal_notes`, the owner, `source`, the slides path and file, and who wrote each feedback.
 
 ### proposal_feedback (personal data)
 
@@ -422,7 +428,7 @@ A teaching unit. The published content lives in the columns. The editor works on
 | draft | json, nullable | Every content field above, plus `publication_ids` (the essential readings, in order) and the keys `slides_path` and `slides_ext` (R3-05): absent means the published slides stay, null means remove them when publishing, a path means a new file. The status is chosen when publishing and is not stored in the draft. |
 | draft_saved_at | timestamp, nullable | Also guards against two people saving over each other. |
 | draft_saved_by | foreignId → users, nullable, nullOnDelete | |
-| lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Not there as built by R3-01. Added by the migration of R3-14, once `lecture_proposals` exists. Unique: one unit per proposal. |
+| lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Added by the migration of R3-14. Unique: one unit per proposal. |
 | created_at, updated_at | timestamps | |
 
 Indexes: `slug` unique, `(status, topic)`, `(status, level)`.

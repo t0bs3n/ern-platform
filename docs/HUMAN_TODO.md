@@ -140,6 +140,7 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
   4. Type `/done R3-27`. This must be done before release 3 goes live.
 - **R3-30 Release check (about two hours for the tester).**
   1. Start the upload to staging with its button on GitHub. If it stops with a message about a "zip extension", switch on the PHP extension "zip" in the all-inkl customer area (PHP settings), then upload again.
+     The extension must also be on for the PHP that runs the website, not only for the one the upload uses (the two can differ at all-inkl). To check: open a teaching unit that is ready on staging and press "Download the whole package". If the page says "The package cannot be made right now. Please try again later.", switch on "zip" for the web PHP in the PHP settings and press the button again (R3-09).
   2. Sign in to staging as admin. In the admin area, open Members, open the tester's account and tick "Lecture team". If the tester has no account on staging yet, they apply through "Become a Member" first and you confirm the application.
   3. The tester needs two e-mail addresses of their own: one to propose a lecture as a guest, one for their member account.
   4. The tester works through `docs/checks/release-3.md` next to the mockup, on a computer and then on a phone, and sends you the filled-in sheet. Pass it to Claude.

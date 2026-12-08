@@ -32,13 +32,16 @@ artisan() { (cd "$ROOT/releases/$RELEASE" && "$PHP_BIN" artisan "$@"); }
 check_php() {
     "$PHP_BIN" -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);' \
         || stop "PHP_BIN ($PHP_BIN) is not PHP 8.3 or newer. Set the PHP_BIN variable on GitHub (docs/DEPLOY.md)."
-    # One call for both extensions: 1 means no intl, 3 means no fileinfo (the slides of the teaching units are checked by their content, R3-05).
+    # One call for the three extensions: 1 means no intl, 3 means no fileinfo (the slides of the teaching units are checked
+    # by their content, R3-05), 4 means no zip (the teaching package is built with ZipArchive, R3-09).
     local extensions=0
-    "$PHP_BIN" -r 'exit(extension_loaded("intl") ? (extension_loaded("fileinfo") ? 0 : 3) : 1);' || extensions=$?
+    "$PHP_BIN" -r 'exit(extension_loaded("intl") ? (extension_loaded("fileinfo") ? (extension_loaded("zip") ? 0 : 4) : 3) : 1);' || extensions=$?
     [ "$extensions" -ne 1 ] \
         || stop "PHP_BIN ($PHP_BIN) has no intl extension. Switch it on in the customer area (PHP settings) and upload again."
     [ "$extensions" -ne 3 ] \
         || stop "PHP_BIN ($PHP_BIN) has no fileinfo extension. Switch it on in the customer area (PHP settings) and upload again."
+    [ "$extensions" -ne 4 ] \
+        || stop "PHP_BIN ($PHP_BIN) has no zip extension. Switch it on in the customer area (PHP settings) and upload again."
     [ "$extensions" -eq 0 ] \
         || stop "PHP_BIN ($PHP_BIN) could not check its extensions (exit code $extensions)."
 }
