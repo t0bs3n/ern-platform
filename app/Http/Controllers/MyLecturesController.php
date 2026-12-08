@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LectureProposalRequest;
 use App\Models\User;
 use App\Teaching\ProposalSpeaker;
+use App\Teaching\SpeakerMaterials;
 use App\Teaching\SpeakerPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,6 +85,48 @@ class MyLecturesController extends Controller
             'refused' => $this->fixed($proposal->id)->withErrors($done['errors'], $bag),
             default => $this->fixed($proposal->id)->with('status', SpeakerPermissions::SAVED),
         };
+    }
+
+    public function slides(Request $request, int $id): RedirectResponse
+    {
+        $user = $request->user();
+        $proposal = $user->lectureProposals()->whereKey($id)->firstOrFail();
+
+        // Only the file is read: an id or a name in the post is ignored, and the file is never flashed back.
+        return $this->answer($proposal->id, SpeakerMaterials::uploadSlides($proposal->id, $request->file('slides')));
+    }
+
+    public function texts(Request $request, int $id): RedirectResponse
+    {
+        $user = $request->user();
+        $proposal = $user->lectureProposals()->whereKey($id)->firstOrFail();
+
+        return $this->answer($proposal->id, SpeakerMaterials::saveTexts($proposal->id, $request->only(array_keys(SpeakerMaterials::TEXTS))), true);
+    }
+
+    public function send(Request $request, int $id): RedirectResponse
+    {
+        $user = $request->user();
+        $proposal = $user->lectureProposals()->whereKey($id)->firstOrFail();
+
+        return $this->answer($proposal->id, SpeakerMaterials::send($proposal->id, $user->id));
+    }
+
+    /**
+     * @param  array{result: string, errors: array<string, string>, status: ?string}  $done
+     */
+    private function answer(int $id, array $done, bool $texts = false): RedirectResponse
+    {
+        $back = $this->fixed($id);
+        if ($done['result'] === 'saved') {
+            return $back->with('status', $done['status']);
+        }
+        $back = $back->withErrors($done['errors'], 'materials'.$id);
+
+        // Only the three texts come back to the form, and only after a validation error.
+        return $texts && $done['result'] === 'invalid'
+            ? $back->withInput(request()->only(array_keys(SpeakerMaterials::TEXTS)))->with('materials_card', $id)
+            : $back;
     }
 
     /** A fixed address, never the page the visitor came from. */

@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ProposalContactController;
 use App\Http\Controllers\Admin\ProposalDeleteController;
+use App\Http\Controllers\Admin\ProposalSlidesController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
 use App\Http\Controllers\Admin\SystemController;
@@ -104,6 +105,9 @@ Route::middleware(['auth', 'can:use-member-area', 'throttle:my-lectures-member']
     Route::post('withdraw', [MyLecturesController::class, 'withdraw'])->whereNumber('id')->name('teaching.my-lectures.withdraw');
     Route::post('revise', [MyLecturesController::class, 'revise'])->whereNumber('id')->name('teaching.my-lectures.revise');
     Route::post('permissions', [MyLecturesController::class, 'permissions'])->whereNumber('id')->name('teaching.my-lectures.permissions');
+    Route::post('slides', [MyLecturesController::class, 'slides'])->whereNumber('id')->name('teaching.my-lectures.slides');
+    Route::post('materials', [MyLecturesController::class, 'texts'])->whereNumber('id')->name('teaching.my-lectures.texts');
+    Route::post('materials/send', [MyLecturesController::class, 'send'])->whereNumber('id')->name('teaching.my-lectures.send');
 });
 // "Send me my link again" (R3-16): anyone, no GET. The limits are counted before the address is read or looked up.
 Route::post('teaching/my-lectures/link', [MyLecturesResendController::class, 'store'])
@@ -370,6 +374,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('proposals/new', [ManualProposalController::class, 'create'])->name('proposals.create');
         Route::post('proposals', [ManualProposalController::class, 'store'])->middleware('throttle:30,60,teaching-proposal-add')->name('proposals.store');
         Route::get('proposals/{proposal}', [LectureProposalAdminController::class, 'show'])->whereNumber('proposal')->name('proposals.show');
+        Route::get('proposals/{proposal}/slides', [ProposalSlidesController::class, 'download'])->whereNumber('proposal')->name('proposals.slides');
         Route::post('proposals/{proposal}/next', [LectureProposalAdminController::class, 'next'])->whereNumber('proposal')->name('proposals.next');
         Route::post('proposals/{proposal}/back', [LectureProposalAdminController::class, 'back'])->whereNumber('proposal')->name('proposals.back');
         Route::post('proposals/{proposal}/outcome', [LectureProposalAdminController::class, 'outcome'])->whereNumber('proposal')->name('proposals.outcome');

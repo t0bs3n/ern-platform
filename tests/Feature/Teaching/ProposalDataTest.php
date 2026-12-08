@@ -35,7 +35,7 @@ class ProposalDataTest extends TestCase
             'email', 'expertise', 'materials_offer', 'support_wish', 'availability', 'timezone_note', 'step', 'outcome', 'outcome_at',
             'owner_id', 'internal_notes', 'perm_recording', 'perm_slides_share', 'perm_slides_adapt', 'permissions_at',
             'permissions_text_version', 'permission_withdrawn_at', 'slides_path', 'slides_ext', 'slides_uploaded_at', 'mat_reading',
-            'mat_questions', 'mat_activity', 'materials_changed_at', 'materials_sent_at', 'materials_accepted_at', 'created_at', 'updated_at',
+            'mat_questions', 'mat_activity', 'mat_reading_at', 'mat_questions_at', 'mat_activity_at', 'materials_changed_at', 'materials_sent_at', 'materials_accepted_at', 'created_at', 'updated_at',
         ], Schema::getColumnListing('lecture_proposals'));
         $this->assertEqualsCanonicalizing(['id', 'lecture_proposal_id', 'body', 'sent_by', 'created_at'], Schema::getColumnListing('proposal_feedback'));
         $this->assertTrue(Schema::hasColumn('teaching_units', 'lecture_proposal_id'));

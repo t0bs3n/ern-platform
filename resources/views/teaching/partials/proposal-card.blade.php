@@ -3,6 +3,7 @@
 @php
     use App\Teaching\ProposalSpeaker;
     use App\Teaching\ProposalStatus;
+    use App\Teaching\SpeakerMaterials;
     use App\Teaching\SpeakerPermissions;
 
     $outcome = ProposalStatus::outcome($proposal);
@@ -55,6 +56,10 @@
 
     @if (SpeakerPermissions::shows($proposal))
         @include('teaching.partials.permissions')
+    @endif
+
+    @if (SpeakerMaterials::canChange($proposal))
+        @include('teaching.partials.speaker-materials')
     @endif
 
     @if (ProposalStatus::showsUploadsNote($proposal))

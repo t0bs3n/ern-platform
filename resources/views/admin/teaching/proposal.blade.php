@@ -102,6 +102,10 @@
             </div>
         @endif
 
+        @if ($step >= 3 || \App\Teaching\SpeakerMaterials::hasAnything($proposal))
+            @include('admin.teaching._proposal-materials')
+        @endif
+
         <form class="x-stack" style="gap:.75rem;max-width:30rem" method="POST" novalidate action="{{ route('admin.teaching.proposals.feedback', $proposal) }}">
             @csrf
             <x-textarea name="feedback" label="Feedback to the speaker" rows="3" maxlength="3000" help="The speaker gets an e-mail that there is news. The text is read in “My lectures”, never sent by e-mail." :value="old('feedback')" />
