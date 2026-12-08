@@ -145,6 +145,8 @@ Release 2 questions, answered by Tobi on 7 December 2026:
   - R3-05: the notice e-mail for a permission given on paper is built with R3-22. Slides can only be uploaded once "The slides may be shared" is recorded. After an online withdrawal, a paper permission counts only if it is dated on a later day than the withdrawal.
   - R3-07: the "Get teaching materials" button comes with R3-09. When a speaker withdraws the recording permission, Tobi takes the video down on YouTube or Twitch.
   - R3-04: recordings are linked on YouTube or as Twitch uploads or highlights, not as past broadcasts, because Twitch deletes past broadcasts after some weeks.
+  - R3-04: video links are accepted only from www.youtube.com, youtu.be and www.twitch.tv; a link from a playlist keeps only the video.
+  - R3-11: year and time zone of a series change only while it is a draft without lectures; a lecture's number is fixed once the series is published; only one series takes proposals at a time; a whole series cannot be deleted.
 
 Release 3 questions, answered by Tobi on 7 December 2026:
 

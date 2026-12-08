@@ -943,7 +943,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Access as stated for the release, on every address.
 
 ### [x] R3-04 Recording, chapters and transcript in the editor (2026-12-08)
-- Decided 2026-12-08 during the build (for Tobi to confirm): links copied from a playlist keep only the video; only www.youtube.com, youtu.be and www.twitch.tv links are accepted; transcript times are not checked against the length.
+- Decided 2026-12-08 during the build (confirmed by Tobi on 8 December 2026): links copied from a playlist keep only the video; only www.youtube.com, youtu.be and www.twitch.tv links are accepted; transcript times are not checked against the length.
 - Model: opus
 - Needs: R3-02
 - Can: The lecture team links the recording, gives its length, marks chapters by time and pastes the transcript.
@@ -1140,7 +1140,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - One h1 and a title.
 
 ### [x] R3-11 Autumn series: dates and topics in the Teaching tab (2026-12-08)
-- Decided 2026-12-08 during the build (for Tobi to confirm): year and time zone change only in a draft series without lectures; a lecture's number is fixed once the series is published; only one series takes proposals at a time; no button deletes a whole series.
+- Decided 2026-12-08 during the build (confirmed by Tobi on 8 December 2026): year and time zone change only in a draft series without lectures; a lecture's number is fixed once the series is published; only one series takes proposals at a time; no button deletes a whole series.
 - Model: opus
 - Needs: R3-02, question 1
 - Can: The lecture team sets up an autumn series with its dates, topics, questions and call dates, and publishes it.
