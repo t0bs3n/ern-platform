@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\ContentSeeder;
 use Database\Seeders\EventSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -103,7 +104,10 @@ class PublicPagesTest extends TestCase
         $this->assertStringContainsString('<p class="x-filterline" aria-live="polite">', $search);
         // The save button of a visitor without an account says whether the entry is saved (the script sets it).
         $this->assertStringContainsString('aria-pressed="false" aria-describedby="browser-note"', $search);
-        $this->get('/database?q=invented')->assertSee('<mark>', false);
+        // MySQL's full-text index does not see rows written inside the test's transaction, so the hit is checked on SQLite.
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $this->get('/database?q=invented')->assertSee('<mark>', false);
+        }
 
         $page = (string) $this->get('/database/'.$publication->slug)->assertOk()->getContent();
         $this->assertStringContainsString('<label class="x-field" for="rep-in"', $page);
