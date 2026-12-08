@@ -2,6 +2,7 @@
     use App\Database\Citation;
     use App\Models\TeachingUnit;
     use App\Support\Highlight;
+    use App\Teaching\Package;
     use App\Teaching\Time;
 
     $slug = $unit->slug;
@@ -10,8 +11,8 @@
     $seminar = $unit->questionsSeminarLines();
     $outcomes = $unit->outcomeLines();
     $brief = array_filter(['Starting point' => $unit->brief_start, 'Purpose' => $unit->brief_purpose, 'Conclusion' => $unit->brief_conclusion], fn ($v) => filled($v));
-    $reflect = ['What did you take for granted before this lecture, and has that changed?', 'Which claim convinced you least, and what evidence would change your mind?', 'Where could you use one idea of the lecture in your own studies or work?'];
-    $reflectSeries = ['Where does this lecture agree or disagree with another lecture of the series?', 'Which idea could you use in your essay, and what would you need to read for it?'];
+    $reflect = Package::REFLECT;
+    $reflectSeries = Package::REFLECT_SERIES;
     $total = count($passages);
     $recordedAt = collect([$unit->recorded_on?->format('j F Y'), $unit->recorded_where])->filter(fn ($v) => filled($v))->implode(', ');
     $glance = array_filter([
@@ -45,10 +46,13 @@
         </div>
         <h1>{{ $unit->title }}</h1>
         <p class="x-muted x-lead">{{ $unit->speaker_line }}</p>
-        {{-- "Get teaching materials" (to #materials) comes with R3-09. --}}
         <div class="x-row" style="margin-bottom:1.5rem">
+            <a href="#materials" class="btn btn-primary">Get teaching materials</a>
             <a href="#st-watch" class="btn btn-outline">Preview the lecture</a>
+            <span class="x-small x-muted x-pkgsum">{{ $packageSummary }}</span>
         </div>
+
+        @include('teaching.partials.materials')
 
         <div class="x-cols x-wide-side">
             <article class="x-stack" style="gap:1.25rem">

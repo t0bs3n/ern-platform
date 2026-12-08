@@ -41,6 +41,7 @@ use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Controllers\SavedSearchController;
 use App\Http\Controllers\TeachingController;
+use App\Http\Controllers\TeachingMaterialsController;
 use App\Http\Controllers\TeachingSeriesController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\ExpireTwoFactorChallenge;
@@ -48,6 +49,7 @@ use App\Http\Middleware\PreventRequestForgery;
 use App\Models\News;
 use App\Models\TeachingUnit;
 use App\Models\User;
+use App\Teaching\Package;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Session\Middleware\StartSession;
@@ -96,6 +98,14 @@ Route::get('teaching/series/{year}/{n}.ics', [TeachingSeriesController::class, '
 $unitSlug = '(?!(?:'.implode('|', array_map(fn (string $w): string => preg_quote($w, '/'), TeachingUnit::RESERVED_SLUGS)).')(?![a-z0-9-]))[a-z0-9-]{1,90}';
 Route::get('teaching/{slug}', [TeachingController::class, 'show'])->name('teaching.show')->where('slug', $unitSlug);
 Route::get('teaching/{slug}/teacher-guide', [TeachingController::class, 'teacherGuide'])->name('teaching.teacher')->where('slug', $unitSlug);
+// The files and the zip of the teaching package (R3-09): public, no session and no cookie, like events.ics. The rights
+// are checked on every request. The file names are a fixed list (App\Teaching\Package::FILE_PATTERN).
+Route::get('teaching/{slug}/files/{file}', [TeachingMaterialsController::class, 'file'])->name('teaching.file')
+    ->where(['slug' => $unitSlug, 'file' => Package::FILE_PATTERN])->middleware('throttle:teaching-files')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+Route::get('teaching/{slug}/package.zip', [TeachingMaterialsController::class, 'package'])->name('teaching.package')
+    ->where('slug', $unitSlug)->middleware('throttle:teaching-package')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
 // Code of Conduct, Imprint and Privacy Policy (R1-05).
 Route::get('code-of-conduct', [LegalPageController::class, 'conduct'])->name('conduct');

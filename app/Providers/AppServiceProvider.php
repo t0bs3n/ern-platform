@@ -88,6 +88,16 @@ class AppServiceProvider extends ServiceProvider
             ->response(fn (Request $request, array $headers) => redirect()->route('teaching.propose')
                 ->withInput()->withErrors(['limit' => self::tooMany($headers)])));
 
+        // The teaching package (R3-09): 20 packages a minute from one network, and 30 on the whole site. A package is
+        // at most about 25 MB (the speaker's slides, stored without compression), so 30 a minute keeps the temporary
+        // disk use below 1 GB and still lets a seminar group start at once from different networks. A single file:
+        // 60 a minute from one network. Keys through LimitKey, counted in the cache only, nothing is logged.
+        RateLimiter::for('teaching-package', fn (Request $request) => [
+            Limit::perMinute(20)->by(LimitKey::for('package-net', LimitKey::network($request))),
+            Limit::perMinute(30)->by(LimitKey::for('package-site')),
+        ]);
+        RateLimiter::for('teaching-files', fn (Request $request) => Limit::perMinute(60)->by(LimitKey::for('package-file-net', LimitKey::network($request))));
+
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [
             Limit::perHour(5)->by('contact-hour|'.$request->user()?->id),

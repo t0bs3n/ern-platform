@@ -33,6 +33,9 @@ Schedule::command('ern:delete-old-logs')->daily();
 // Delete problem reports 30 days after they were marked done (R2-14).
 Schedule::command('ern:delete-closed-reports')->daily();
 
+// Delete leftover temporary teaching package files older than one hour (R3-09).
+Schedule::command('ern:delete-package-temp')->daily();
+
 // Delete expired rows of the cache table (the limit counters) every day (R1-37).
 Schedule::command('ern:clear-expired-cache')->daily();
 

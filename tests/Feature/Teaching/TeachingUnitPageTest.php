@@ -55,7 +55,9 @@ class TeachingUnitPageTest extends TestCase
         $this->assertStringContainsString('Teaching library</a></li><li aria-current="page">Teaching unit</li>', $html);
         $this->assertStringContainsString('Teaching unit ready', $html);
         $this->assertStringContainsString('Preview the lecture', $html);
-        $this->assertStringNotContainsString('Get teaching materials', $html);
+        // R3-09: the button now leads to the section "Teaching materials" (decided by Tobi on 8 December 2026).
+        $this->assertStringContainsString('<a href="#materials" class="btn btn-primary">Get teaching materials</a>', $html);
+        $this->assertStringContainsString('id="materials"', $html);
         $this->assertStringContainsString('aria-label="This unit"', $html);
         $this->assertMatchesRegularExpression('#aria-current="page">Student materials</a>#', $html);
         $this->assertStringContainsString('/teaching/'.$unit->slug.'/teacher-guide">Teacher guide</a>', $html);

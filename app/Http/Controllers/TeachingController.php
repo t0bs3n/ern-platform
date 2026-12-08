@@ -8,6 +8,7 @@ use App\Support\Input;
 use App\Teaching\Chapters;
 use App\Teaching\ClassPlan;
 use App\Teaching\LectureStage;
+use App\Teaching\Package;
 use App\Teaching\Recording;
 use App\Teaching\Transcript;
 use App\Teaching\TranscriptSearch;
@@ -88,7 +89,7 @@ class TeachingController extends Controller
         'id', 'slug', 'title', 'speaker_line', 'topic', 'level', 'prerequisites', 'brief_start', 'brief_purpose',
         'brief_conclusion', 'outcomes', 'questions_before', 'questions_seminar', 'recording_provider', 'recording_id',
         'recording_minutes', 'chapters', 'recorded_on', 'recorded_where', 'transcript', 'transcript_checked', 'status',
-        'version_minor', 'published_at', 'permission_recording',
+        'version_minor', 'published_at', 'permission_recording', 'activity', 'permission_slides_share', 'permission_slides_adapt', 'slides_ext',
     ];
 
     /**
@@ -112,6 +113,9 @@ class TeachingController extends Controller
         $readings = $unit->publications()->published()
             ->get(['publications.id', 'publications.slug', 'publications.title', 'publications.authors', 'publications.year', 'publications.open_access']);
 
+        // The teaching materials (R3-09). Whether a real slides file exists is checked at download, never on this page.
+        $package = Package::files($unit);
+
         return view('teaching.unit', [
             'unit' => $unit,
             'recording' => $recording,
@@ -122,6 +126,9 @@ class TeachingController extends Controller
             'words' => $words,
             'query' => $query,
             'readings' => $readings,
+            'package' => $package,
+            'packageSummary' => Package::summary($unit, $package),
+            'questionsText' => Package::questionsText($unit),
         ]);
     }
 
