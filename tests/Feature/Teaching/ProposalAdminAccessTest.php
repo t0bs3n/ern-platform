@@ -6,8 +6,10 @@ use App\Enums\Role;
 use App\Models\LectureProposal;
 use App\Models\TeachingLog;
 use App\Models\User;
+use App\Teaching\ProposalContact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -37,6 +39,11 @@ class ProposalAdminAccessTest extends TestCase
             'reopen' => ['post', '/admin/teaching/proposals/{p}/reopen', 302],
             'owner' => ['put', '/admin/teaching/proposals/{p}/owner', 302],
             'notes' => ['put', '/admin/teaching/proposals/{p}/notes', 302],
+            // R3-18. The proposal is at step 2, so the delete address answers with a refusal (a redirect) for an allowed role.
+            'link' => ['post', '/admin/teaching/proposals/{p}/link', 302],
+            'contact' => ['put', '/admin/teaching/proposals/{p}/contact', 302],
+            'delete page' => ['get', '/admin/teaching/proposals/{p}/delete', 302],
+            'delete' => ['delete', '/admin/teaching/proposals/{p}', 302],
         ];
     }
 
@@ -45,6 +52,7 @@ class ProposalAdminAccessTest extends TestCase
         return match (true) {
             str_ends_with($address, '/outcome') => ['outcome' => 'declined', 'at_step' => '1', 'at_outcome' => ''],
             str_ends_with($address, '/owner') => ['owner_id' => ''],
+            str_ends_with($address, '/contact') => ['name' => 'Invented Speaker', 'email' => 'new@example.test', 'contact_hash' => ProposalContact::contactHash($this->proposal->name, $this->proposal->email)],
             str_ends_with($address, '/notes') => ['internal_notes' => 'Invented note.', 'notes_hash' => hash('sha256', '')],
             default => ['at_step' => '1', 'at_outcome' => ''],
         };
@@ -53,7 +61,7 @@ class ProposalAdminAccessTest extends TestCase
     private function send(?User $user, string $method, string $address): TestResponse
     {
         $address = str_replace('{p}', (string) $this->proposal->id, $address);
-        $client = $user ? $this->actingAs($user) : $this;
+        $client = $user ? $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs($user) : $this;
 
         return $client->{$method}($address, $this->body($address));
     }
@@ -114,9 +122,24 @@ class ProposalAdminAccessTest extends TestCase
                     continue;
                 }
                 $path = str_replace('{p}', $id, $address);
-                $this->actingAs($user)->{$method}($path, $this->body($path))->assertNotFound();
+                $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs($user)->{$method}($path, $this->body($path))->assertNotFound();
             }
         }
+    }
+
+    public function test_a_wrong_role_with_an_expired_password_check_gets_403_not_the_password_page(): void
+    {
+        Mail::fake();
+        $before = $this->snapshot();
+        $old = now()->subMinutes(30)->unix();
+        foreach ([[], [Role::Editor], [Role::DatabaseLead], [Role::Reviewer], [Role::ConferenceTeam], [Role::FinalEditor]] as $roles) {
+            $user = User::factory()->withRoles(...$roles)->create();
+            $this->withSession(['auth.password_confirmed_at' => $old])->actingAs($user)->get('/admin/teaching/proposals/'.$this->proposal->id.'/delete')->assertForbidden();
+            $this->withSession(['auth.password_confirmed_at' => $old])->actingAs($user)->delete('/admin/teaching/proposals/'.$this->proposal->id, ['at_step' => '1', 'at_outcome' => ''])->assertForbidden();
+            $this->actingAs($user)->get('/admin/teaching/proposals/'.$this->proposal->id.'/delete')->assertForbidden();
+        }
+        Mail::assertNothingSent();
+        $this->assertSame($before, $this->snapshot());
     }
 
     public function test_teaching_forwards_to_the_proposals_and_the_tab_links_there(): void
@@ -131,8 +154,10 @@ class ProposalAdminAccessTest extends TestCase
     {
         $user = User::factory()->withRoles(Role::LectureTeam)->create();
 
-        foreach (['/admin/teaching/proposals', '/admin/teaching/proposals/'.$this->proposal->id] as $address) {
-            $this->assertStringContainsString('no-store', (string) $this->actingAs($user)->get($address)->headers->get('Cache-Control'), $address);
+        $this->proposal->forceFill(['step' => 0])->save();
+        foreach (['/admin/teaching/proposals', '/admin/teaching/proposals/'.$this->proposal->id, '/admin/teaching/proposals/'.$this->proposal->id.'/delete'] as $address) {
+            $response = $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs($user)->get($address);
+            $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'), $address);
         }
     }
 

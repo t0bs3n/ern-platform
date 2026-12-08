@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\LectureProposal;
+use App\Teaching\ProposalContact;
+use App\Teaching\ProposalDeleter;
 use App\Teaching\ProposalOwners;
 use App\Teaching\ProposalRefused;
 use App\Teaching\ProposalStatus;
@@ -43,6 +45,8 @@ class LectureProposalAdminController extends Controller
             'ownerGone' => $ownerGone,
             'ownerName' => $ownerGone ? $proposal->owner?->full_name : null,
             'notesHash' => ProposalWorkflow::notesHash($proposal->internal_notes),
+            'contactHash' => ProposalContact::contactHash($proposal->name, $proposal->email),
+            'canDelete' => ProposalDeleter::canDelete($proposal),
             'allowed' => ProposalWorkflow::allowedOutcomes((int) $proposal->step),
         ]);
     }

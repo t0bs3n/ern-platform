@@ -180,7 +180,7 @@ class ProposalAdminPagesTest extends TestCase
 
     public function test_the_new_views_have_no_unescaped_output(): void
     {
-        foreach (['proposals', 'proposal', '_stamp'] as $view) {
+        foreach (['proposals', 'proposal', 'proposal-delete', '_stamp'] as $view) {
             $this->assertStringNotContainsString('{!!', (string) file_get_contents(resource_path('views/admin/teaching/'.$view.'.blade.php')), $view);
         }
     }

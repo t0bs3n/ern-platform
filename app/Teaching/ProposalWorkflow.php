@@ -52,7 +52,7 @@ final class ProposalWorkflow
     public static function next(int $id, mixed $atStep, mixed $atOutcome, ?int $actorId): int
     {
         return DB::transaction(function () use ($id, $atStep, $atOutcome, $actorId): int {
-            $row = self::lock($id, $atStep, $atOutcome);
+            $row = self::lockSeen($id, $atStep, $atOutcome);
             $step = (int) $row->step;
             if ($row->outcome !== null || $step >= self::LAST) {
                 throw new ProposalRefused('proposal', self::NOT_POSSIBLE);
@@ -74,7 +74,7 @@ final class ProposalWorkflow
     public static function back(int $id, mixed $atStep, mixed $atOutcome, ?int $actorId): int
     {
         return DB::transaction(function () use ($id, $atStep, $atOutcome, $actorId): int {
-            $row = self::lock($id, $atStep, $atOutcome);
+            $row = self::lockSeen($id, $atStep, $atOutcome);
             $step = (int) $row->step;
             if ($row->outcome !== null || $step <= 0) {
                 throw new ProposalRefused('proposal', self::NOT_POSSIBLE);
@@ -90,7 +90,7 @@ final class ProposalWorkflow
     public static function setOutcome(int $id, mixed $atStep, mixed $atOutcome, string $outcome, ?int $actorId): string
     {
         return DB::transaction(function () use ($id, $atStep, $atOutcome, $outcome, $actorId): string {
-            $row = self::lock($id, $atStep, $atOutcome);
+            $row = self::lockSeen($id, $atStep, $atOutcome);
             if ($row->outcome !== null || ! in_array($outcome, self::allowedOutcomes((int) $row->step), true)) {
                 throw new ProposalRefused('outcome', 'This outcome is not possible at this step.');
             }
@@ -105,7 +105,7 @@ final class ProposalWorkflow
     public static function reopen(int $id, mixed $atStep, mixed $atOutcome, ?int $actorId): void
     {
         DB::transaction(function () use ($id, $atStep, $atOutcome, $actorId): void {
-            $row = self::lock($id, $atStep, $atOutcome);
+            $row = self::lockSeen($id, $atStep, $atOutcome);
             if ($row->outcome === null) {
                 throw new ProposalRefused('proposal', self::STALE);
             }
@@ -161,8 +161,8 @@ final class ProposalWorkflow
         return LectureProposal::query()->whereKey($id)->lockForUpdate()->firstOrFail();
     }
 
-    /** The locked row, after the page's view of it (step and outcome) was compared with the stored one. */
-    private static function lock(int $id, mixed $atStep, mixed $atOutcome): LectureProposal
+    /** The locked row, after the page's view of it (step and outcome) was compared with the stored one. Public since R3-18 (deleting uses the same stale check). */
+    public static function lockSeen(int $id, mixed $atStep, mixed $atOutcome): LectureProposal
     {
         $row = self::find($id);
         $seenStep = is_string($atStep) && ctype_digit($atStep) ? (int) $atStep : (is_int($atStep) ? $atStep : null);

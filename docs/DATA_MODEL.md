@@ -379,6 +379,8 @@ As built by R3-15 (no migration): "My lectures" writes only `outcome` and `outco
 
 As built by R3-16 (no migration): "Send me my link again" writes only `token_hash` (and `updated_at`) of the proposals with the typed address, never a request row. A renewed link does not restart any retention clock: R3-26 must count from `outcome_at`, `created_at` and the step dates, never from `updated_at`. "Download my data" lists a member's proposals (found by `user_id`) from a fixed list of fields; it leaves out the id, `token_hash`, `internal_notes`, the owner, `source`, the slides path and file, and who wrote each feedback.
 
+As built by R3-18 (no migration): "Make a new private link" writes `token_hash` only. A changed name or address writes `name` and `email` (trimmed, address in lower case) and, for a new address, `token_hash`; `user_id` and the member's own account address stay as they are. Both write `link_renewed` and `contact_changed` lines with ids only (`link_renewed` has the detail `address` after an address change). Deleting a proposal (step 0 without an outcome, or Declined or Withdrawn) removes the row; `proposal_feedback` goes with it, `series_lectures.proposal_id`, `series_lectures.public_proposal_id` and `teaching_units.lecture_proposal_id` become empty, and the folder `teaching/proposals/{id}` on the private disk is removed after the commit. The `proposal_deleted` line holds the id only.
+
 ### proposal_feedback (personal data)
 
 | Field | Type | Notes |

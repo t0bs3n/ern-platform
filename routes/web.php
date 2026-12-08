@@ -16,6 +16,8 @@ use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\ProposalContactController;
+use App\Http\Controllers\Admin\ProposalDeleteController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
 use App\Http\Controllers\Admin\SystemController;
@@ -369,6 +371,13 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('proposals/{proposal}/reopen', [LectureProposalAdminController::class, 'reopen'])->whereNumber('proposal')->name('proposals.reopen');
         Route::put('proposals/{proposal}/owner', [LectureProposalAdminController::class, 'owner'])->whereNumber('proposal')->name('proposals.owner');
         Route::put('proposals/{proposal}/notes', [LectureProposalAdminController::class, 'notes'])->whereNumber('proposal')->name('proposals.notes');
+        // R3-18: a new private link, a changed name or address, and deleting spam (the gate of this group comes before the password check).
+        Route::post('proposals/{proposal}/link', [ProposalContactController::class, 'link'])->whereNumber('proposal')->name('proposals.link');
+        Route::put('proposals/{proposal}/contact', [ProposalContactController::class, 'contact'])->whereNumber('proposal')->name('proposals.contact');
+        Route::get('proposals/{proposal}/delete', [ProposalDeleteController::class, 'confirm'])->whereNumber('proposal')
+            ->middleware('password.confirm')->name('proposals.delete');
+        Route::delete('proposals/{proposal}', [ProposalDeleteController::class, 'destroy'])->whereNumber('proposal')
+            ->middleware('password.confirm')->name('proposals.destroy');
         // The autumn program (R3-11): series, their lectures, publishing. Every {series} and {lecture} is numeric.
         Route::get('program', [LectureSeriesAdminController::class, 'show'])->name('program');
         Route::post('program', [LectureSeriesAdminController::class, 'store'])->name('program.store');

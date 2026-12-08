@@ -114,5 +114,33 @@
             <x-textarea name="internal_notes" label="Internal notes" rows="3" placeholder="Only the lecture team sees this." help="Never sent to the speaker." :value="old('internal_notes', $proposal->internal_notes)" />
             <div class="x-row"><button class="btn btn-outline x-btn-sm" type="submit">Save the notes</button></div>
         </form>
+        <div class="x-stack" style="gap:.75rem;max-width:30rem">
+            <h3 class="x-h4" style="margin:0">Private link and contact details</h3>
+            <form method="POST" action="{{ route('admin.teaching.proposals.link', $proposal) }}">
+                @csrf
+                <p class="x-small x-muted" style="margin:0 0 .5rem">The old link stops working and the speaker gets the new one by e-mail.</p>
+                <button class="btn btn-outline x-btn-sm" type="submit">Make a new private link</button>
+            </form>
+            <form class="x-stack" style="gap:.75rem" method="POST" novalidate action="{{ route('admin.teaching.proposals.contact', $proposal) }}">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="contact_hash" value="{{ $contactHash }}">
+                <label class="x-field" for="f-name">
+                    <span>Speaker’s name</span>
+                    <input class="x-input" id="f-name" name="name" type="text" maxlength="150"@if ($errors->has('name')) aria-invalid="true"@endif @if ($errors->has('name')) autofocus @endif value="{{ is_scalar(old('name')) ? old('name') : $proposal->name }}">
+                    @if ($errors->has('name'))<span class="x-err">{{ $errors->first('name') }}</span>@endif
+                </label>
+                <label class="x-field" for="f-email">
+                    <span>E-mail address</span>
+                    <input class="x-input" id="f-email" name="email" type="email" maxlength="255"@if ($errors->has('email')) aria-invalid="true"@endif @if ($errors->has('email')) autofocus @endif value="{{ is_scalar(old('email')) ? old('email') : $proposal->email }}">
+                    <small id="f-email-help">A new address gets a new private link. The old address gets a notice.</small>
+                    @if ($errors->has('email'))<span class="x-err">{{ $errors->first('email') }}</span>@endif
+                </label>
+                <div class="x-row"><button class="btn btn-outline x-btn-sm" type="submit">Change name or e-mail address</button></div>
+            </form>
+            @if ($canDelete)
+                <p style="margin:0"><a class="x-link" href="{{ route('admin.teaching.proposals.delete', $proposal) }}">Delete this proposal</a></p>
+            @endif
+        </div>
     </div>
 @endsection
