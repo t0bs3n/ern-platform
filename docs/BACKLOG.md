@@ -499,6 +499,14 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Do: In `check.yml`, a job "tests on MariaDB" with the service `mariadb:10.11` and PHP 8.5, doing what the MySQL job does (migrate, roll back, migrate, all tests). `composer check` runs on PHP 8.5 as well. MySQL 8 and PHP 8.3 (the development environment) stay. Fix what fails; if a failure needs a decision, stop and say so. Update the line about the test databases in `docs/DECISIONS.md`. Tobi adds the new job to the required checks (`docs/HUMAN_TODO.md`, R1-42).
 - Test: The workflow file is valid. `WorkflowFilesTest` checks that the job exists with `mariadb:10.11` and PHP 8.5. The test that the run really uses the expected database (`ERN_EXPECT_DB`) covers MariaDB.
 
+### [ ] R1-52 Form error messages sometimes missing on staging
+- Model: opus
+- Needs: R1-30
+- Found by Tobi on 8 December 2026 while testing staging in Safari (PHP 8.5, MariaDB, database sessions with JSON serialization and encryption): after a refused form (wrong current password on "Change password" and on "Sign out my other sessions", a leaked password), the page came back with no red message at all, several times. Later attempts in the same browser did show "The password is not right." and "The two passwords differ.", then a later one showed nothing again. Plain status lines ("Test e-mail sent to your address.") always appeared. The checks themselves worked: nothing was wrongly saved. Not reproducible locally with SQLite or MariaDB, database or array sessions, JSON plus encryption, admin with two-factor, route and view cache, with and without a Referer.
+- Can: A member always sees why a form was refused.
+- Do: Find the cause on the real stack before changing code. Candidates: two requests of the same session overlapping, where the later save overwrites the flashed errors (database sessions have no locking; the leak check makes the password request slower); something Safari sends or re-sends; a PHP 8.5 difference in the session path. Ways to see it: a short-lived, ids-only debug line in the technical log on staging (never values), a test run of the session tests on PHP 8.5 with the database driver in CI, and Playwright with WebKit against a local server. Then fix the cause (for example session blocking on the routes that flash errors, `->block()`, with the database cache store as the lock) and add a test that fails without the fix.
+- Test: A test that reproduces the lost message and passes with the fix; the existing form-error tests stay green on SQLite, MySQL and MariaDB.
+
 ### [ ] R1-43 Check sheet for the security tasks
 - Model: sonnet
 - Needs: R1-27, R1-29, R1-30, R1-31
