@@ -15,6 +15,7 @@ use App\Models\PublicationCandidate;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -184,6 +185,40 @@ class FindNewArticlesTest extends TestCase
         $this->assertSame(1, $result['crossref']['known']);
         $this->assertSame(1, PublicationCandidate::count());
         $this->assertNotNull(SearchStatus::get('crossref', 'last_success'));
+    }
+
+    public function test_an_over_long_doi_url_and_title_never_block_the_source(): void
+    {
+        $long = new FoundWork('crossref', 'long', '10.5555/'.str_repeat('a', 300), 'article', 'Esports '.str_repeat('t', 6000), str_repeat('Invented, A., ', 2000), 2026, 'Journal (example)', null, false, 'https://example.test/'.str_repeat('u', 2100), null);
+        $after = $this->work('after', '10.5555/after.1');
+
+        $result = $this->search(['crossref' => $this->fake('Crossref', [$long, $after])]);
+
+        $this->assertNull($result['crossref']['error']);
+        $this->assertSame(2, PublicationCandidate::count());
+        $candidate = PublicationCandidate::where('source_id', 'long')->sole();
+        $this->assertNull($candidate->doi);
+        $this->assertNull($candidate->url);
+        $this->assertSame(FoundWork::TITLE_MAX, mb_strlen($candidate->title));
+        $this->assertNotNull(SearchStatus::get('crossref', 'last_success'));
+    }
+
+    public function test_a_work_the_database_refuses_is_skipped_and_the_rest_goes_on(): void
+    {
+        $first = true;
+        PublicationCandidate::creating(function () use (&$first) {
+            if ($first) {
+                $first = false;
+                throw new QueryException('mysql', 'insert', [], new \Exception('Data too long for column'));
+            }
+        });
+
+        $result = $this->search(['crossref' => $this->fake('Crossref', [$this->work('a', '10.5555/bad.1'), $this->work('b', '10.5555/good.1')])]);
+
+        $this->assertNull($result['crossref']['error']);
+        $this->assertSame(1, $result['crossref']['new']);
+        $this->assertSame(1, $result['crossref']['known']);
+        $this->assertSame('10.5555/good.1', PublicationCandidate::sole()->doi);
     }
 
     public function test_first_run_looks_back_14_days(): void
@@ -377,12 +412,12 @@ class FindNewArticlesTest extends TestCase
             ->assertSuccessful();
     }
 
-    public function test_the_schedule_runs_daily_at_0410_without_overlapping(): void
+    public function test_the_schedule_runs_daily_at_0400_without_overlapping(): void
     {
         $event = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains($e->command, 'ern:find-new-articles'));
 
         $this->assertNotNull($event);
-        $this->assertSame('10 4 * * *', $event->expression);
+        $this->assertSame('0 4 * * *', $event->expression);
         $this->assertTrue($event->withoutOverlapping);
         $this->assertSame(60, $event->expiresAt);
     }

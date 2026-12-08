@@ -36,8 +36,8 @@ Schedule::command('ern:delete-closed-reports')->daily();
 Schedule::command('ern:clear-expired-cache')->daily();
 
 // Look for new esports articles in Crossref, OpenAlex and PubMed. They only reach a queue (R2-16).
-// 04:10 UTC, after the backup at 03:00. The run stops itself after 5 minutes; the lock frees itself after an hour.
-Schedule::command('ern:find-new-articles')->dailyAt('04:10')->withoutOverlapping(60);
+// 04:00 UTC, after the backup at 03:00 (on the hour, so the hosting's 15, 30 or 60 minute cron fallbacks still start it). The run stops itself after 5 minutes; the lock frees itself after an hour.
+Schedule::command('ern:find-new-articles')->dailyAt('04:00')->withoutOverlapping(60);
 
 // Delete decided candidates 180 days after the decision (R2-16).
 Schedule::command('ern:prune-candidates')->daily();

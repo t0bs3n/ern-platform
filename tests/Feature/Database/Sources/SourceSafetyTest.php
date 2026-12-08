@@ -208,9 +208,25 @@ class SourceSafetyTest extends SourceTestCase
     {
         Http::fake(['api.crossref.org/*' => $this->fixtureJson('crossref-work.json')]);
 
-        $work = (new Crossref)->byDoi('10.5555/example.2026.001');
+        // No stop time is set for "Add by DOI", so a stop time of an earlier search run cannot reach it.
+        $work = (new Crossref)->stopAt(CarbonImmutable::now()->subMinute())->stopAt(null)->byDoi('10.5555/example.2026.001');
 
         $this->assertNotNull($work);
         Http::assertSentCount(1);
+    }
+
+    public function test_a_wait_that_ends_after_the_deadline_is_not_slept(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-15 04:00:00'));
+        Http::fake(['api.crossref.org/*' => Http::sequence()->push('', 503, ['Retry-After' => '30'])->push($this->fixtureJson('crossref-works-last.json'))]);
+
+        try {
+            $this->all((new Crossref)->stopAt(CarbonImmutable::now()->addSeconds(20))->findSince(CarbonImmutable::parse('2026-11-01'), ['esports']));
+            $this->fail('Expected a SourceError.');
+        } catch (SourceError $error) {
+            $this->assertSame('Crossref was stopped at the 5-minute limit; the search goes on in the next run.', $error->getMessage());
+        }
+        Http::assertSentCount(1);
+        Sleep::assertNeverSlept();
     }
 }

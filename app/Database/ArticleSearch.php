@@ -8,6 +8,7 @@ use App\Database\Sources\SourceError;
 use App\Models\Publication;
 use App\Models\PublicationCandidate;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -36,12 +37,12 @@ final class ArticleSearch
     {
         $text = $work->title.' '.($work->abstract ?? '');
         // Every kind of dash (also the non-breaking hyphen) becomes "-"; spaces are collapsed.
-        $text = (string) preg_replace(['/\p{Pd}/u', '/\s+/u'], ['-', ' '], $text);
+        $text = (string) preg_replace(['/[\p{Pd}\x{00AD}\x{2212}]/u', '/\s+/u'], ['-', ' '], $text);
         $text = mb_strtolower($text);
 
         $words = implode('|', array_map(fn (string $term) => preg_quote($term, '/'), self::TERMS));
 
-        return preg_match('/(?<![\p{L}\p{N}])('.$words.')(?![\p{L}\p{N}])/u', $text) === 1;
+        return preg_match('/(?<![\p{Latin}\p{N}])('.$words.')(?![\p{Latin}\p{N}])/u', $text) === 1;
     }
 
     /**
@@ -163,6 +164,11 @@ final class ArticleSearch
         try {
             $candidate->save();
         } catch (UniqueConstraintViolationException) {
+            return false;
+        } catch (QueryException $error) {
+            // One work the database refuses must not block the source for good: skip it, log the class only.
+            Log::warning('Article candidate skipped', ['source' => $work->source, 'exception' => $error::class]);
+
             return false;
         }
 

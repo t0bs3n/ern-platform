@@ -147,6 +147,10 @@ abstract class Source
                 throw SourceError::refused($this->name(), $status);
             }
 
+            // Waiting past the stop time would only delay the stop: give up now.
+            if ($this->deadline !== null && CarbonImmutable::now()->addSeconds($wait)->greaterThanOrEqualTo($this->deadline)) {
+                throw SourceError::outOfTime($this->name());
+            }
             Sleep::for($wait)->seconds();
         }
     }

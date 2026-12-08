@@ -42,6 +42,14 @@ class ArticleSearchMatchTest extends TestCase
         $this->assertTrue(ArticleSearch::matches($this->work('Esports: a review')));
     }
 
+    public function test_soft_hyphen_and_minus_sign_count_as_dashes_and_cjk_neighbors_do_not_block(): void
+    {
+        $this->assertTrue(ArticleSearch::matches($this->work("E\u{00AD}sports in schools")));
+        $this->assertTrue(ArticleSearch::matches($this->work("E\u{2212}sports in schools")));
+        $this->assertTrue(ArticleSearch::matches($this->work('电子竞技esports研究')));
+        $this->assertFalse(ArticleSearch::matches($this->work('Desports')));
+    }
+
     public function test_a_term_inside_a_longer_word_does_not_match(): void
     {
         $this->assertFalse(ArticleSearch::matches($this->work('Desports and other words')));

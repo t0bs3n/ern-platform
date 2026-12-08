@@ -1,7 +1,7 @@
 {{-- The nightly search for new articles (R2-16): one block per source. R2-17 moves it to the queue page. --}}
 <section aria-labelledby="adm-search" style="margin-top:2rem">
     <h2 class="x-h2" id="adm-search">Search for new articles</h2>
-    <p class="x-small x-muted">Every night at 04:10 UTC, Crossref, OpenAlex and PubMed are searched for new esports articles. Nothing appears in the database before the Database Lead publishes it.</p>
+    <p class="x-small x-muted">Every night at 04:00 UTC, Crossref, OpenAlex and PubMed are searched for new esports articles. Nothing appears in the database before the Database Lead publishes it.</p>
     <ul class="x-list">
         @foreach ($sources as $source)
             <li class="x-item">

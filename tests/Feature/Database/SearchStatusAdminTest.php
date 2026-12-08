@@ -34,7 +34,7 @@ class SearchStatusAdminTest extends TestCase
 
         $this->actingAs($this->lead())->get('/admin/database/entries')->assertOk()
             ->assertSee('Search for new articles')
-            ->assertSee('Every night at 04:10 UTC, Crossref, OpenAlex and PubMed are searched for new esports articles.')
+            ->assertSee('Every night at 04:00 UTC, Crossref, OpenAlex and PubMed are searched for new esports articles.')
             ->assertSee('Crossref')->assertSee('OpenAlex')->assertSee('PubMed')
             ->assertSee('8 December 2026, 04:10 UTC')
             ->assertSee('Never')->assertSee('Nothing yet')
