@@ -107,3 +107,5 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-22: Speakers give or withdraw their recording and slide permissions in "My lectures"; a withdrawal takes the unit offline and deletes shared slides, and a permission an admin records on paper sends the speaker a notice without a link.
 - 2026-12-08 R3-20: The lecture team adds a proposal by hand for an invited speaker and can mail the speaker their first private link.
 - 2026-12-08 R3-23: Scheduled speakers upload their slides (once sharing is allowed) and write a reading list, two questions and an activity idea in "My lectures", then send them for review; the lecture team can read and download them.
+- 2026-12-08 R3-21: The lecture team gives scheduled speakers a lecture date in the draft program, previews it and publishes the program; speakers who withdraw or are canceled leave the public program at once.
+- 2026-12-08 R3-24: The lecture team creates the teaching unit from a proposal (permissions copied) and accepts the speaker's materials into the unit's draft; slides are copied only with the share permission.

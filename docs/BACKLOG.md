@@ -1381,7 +1381,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The duplicate warning.
   - Access as stated for the release.
 
-### [ ] R3-21 Autumn program: draft and publish
+### [x] R3-21 Autumn program: draft and publish (2026-12-08)
 - Model: opus
 - Needs: R3-20, R3-13, question 3
 - Can: The lecture team schedules proposals into lecture dates as a draft, previews the public list and publishes it. Speakers of newly listed lectures get an e-mail.
@@ -1456,7 +1456,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Both routes. Another member's proposal answers 404.
   - On every member route, a guest is sent to sign-in, and a signed-in user without the member role (for example lecture team only) is refused with 403.
 
-### [ ] R3-24 From proposal to teaching unit
+### [x] R3-24 From proposal to teaching unit (2026-12-08)
 - Model: opus
 - Needs: R3-23, R3-21
 - Can: The lecture team creates the unit from a proposal and accepts the speaker's changes into the unit's draft.
