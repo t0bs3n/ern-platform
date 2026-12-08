@@ -27,6 +27,8 @@ class ProgramPublishTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The calendar files carry the time they were made (DTSTAMP): a frozen clock keeps "before" and "after" comparable.
+        $this->freezeSecond();
         Mail::fake();
         $this->makeTeam();
     }
