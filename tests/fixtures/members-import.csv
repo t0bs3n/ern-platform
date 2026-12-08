@@ -1,0 +1,13 @@
+first_name,last_name,email,institution,country,city,career_stage,interests,orcid,discord_name,member_since
+Ada,Testfeld,ada.testfeld@example.test,University of Exampleton (example),Germany,Exampleburg,PhD student,"esports economics, game studies",0000-0002-1825-0097,ada_example,2019-03-14
+Bruno,Beispiel,bruno.beispiel@example.test,Institute of Samples (example),Austria,,Professor,player health,,,
+Chloé,Müller-Åkesson,chloe.mueller@example.test,Collège d'Exemple (example),France,Lyon Example,Researcher with a PhD,"streaming, audiences",,chloe_example,2021-11-02
+Dmitri,Probe,dmitri.probe@example.test,Sample Academy (example),Finland,,Student,,,,
+Eun-ji,Muster,eunji.muster@example.test,Example Games Lab (example),South Korea,Seoul Example,Practitioner in industry,"business models, sponsorship",,,2023-06-30
+Farid,Demo,farid.demo@example.test,,Egypt,,Other,,,,
+Greta,Stichprobe,greta.stichprobe@example.test,Hochschule Beispiel (example),Germany,,PhD student,,0000-0001-5109-3700,,2020-01-20
+Hana,Exemplar,hana.exemplar@example.test,Example College (example),Japan,Exampleville,Student,,,hana_example,
+Ivo,Probelauf,ivo.probelauf@example.test,University of Samples (example),Czechia,,Professor,"esports law, regulation",,,2018-09-01
+Jana,Versuch,jana.versuch@example.test,Versuchs-Institut (example),Switzerland,,Researcher with a PhD,,,,
+Kofi,Sample,kofi.sample@example.test,Sample Polytechnic (example),Ghana,,Student,,,,
+Lena,Beispiel,lena.beispiel@example.test,Institute of Samples (example),Austria,,Other,,,,

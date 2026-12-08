@@ -1,0 +1,522 @@
+<?php
+
+namespace Tests\Feature\Console;
+
+use App\Enums\Role;
+use App\Members\MemberImportFile;
+use App\Models\MemberAdminLog;
+use App\Models\SystemValue;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * R1-19: ern:import-members. Built and tested with the invented file tests/fixtures/members-import.csv only.
+ * The output holds counts, row numbers and fixed words: the tests check it against every cell of the file.
+ */
+class ImportMembersTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const HEADER = 'first_name,last_name,email,institution,country,city,career_stage,interests,orcid,discord_name,member_since';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        Mail::fake();
+        $this->env('production');
+    }
+
+    private function env(string $env): void
+    {
+        $this->app['env'] = $env;
+        config(['app.env' => $env]);
+    }
+
+    private function fixture(): string
+    {
+        return File::get(base_path('tests/fixtures/members-import.csv'));
+    }
+
+    private function place(string $content): void
+    {
+        Storage::disk('local')->put(MemberImportFile::PATH, $content);
+    }
+
+    /** One valid row, with changes. @param array<string, string> $change */
+    private function line(array $change = []): string
+    {
+        $row = ['first_name' => 'Nora', 'last_name' => 'Probe', 'email' => 'nora.probe@example.test', 'institution' => 'Institute (example)',
+            'country' => 'Spain', 'city' => '', 'career_stage' => 'Student', 'interests' => '', 'orcid' => '', 'discord_name' => '', 'member_since' => ''];
+
+        return implode(',', array_map(fn ($v) => str_contains($v, ',') || str_contains($v, '"') || str_contains($v, "\n") ? '"'.str_replace('"', '""', $v).'"' : $v, array_values(array_merge($row, $change))));
+    }
+
+    /** @return array{int, string} */
+    private function importRun(array $options = []): array
+    {
+        $code = Artisan::call('ern:import-members', $options);
+
+        return [$code, Artisan::output()];
+    }
+
+    private function fileIsThere(): bool
+    {
+        return Storage::disk('local')->exists(MemberImportFile::PATH);
+    }
+
+    public function test_the_import_refuses_outside_the_live_site_also_as_a_trial_run(): void
+    {
+        $this->place($this->fixture());
+        foreach (['local', 'testing', 'staging'] as $env) {
+            $this->env($env);
+            foreach ([[], ['--dry-run' => true]] as $options) {
+                [$code, $out] = $this->importRun($options);
+                $this->assertSame(1, $code, $env);
+                $this->assertStringContainsString('This command runs on the live site only. Real member data never goes to staging.', $out);
+            }
+        }
+        $this->assertSame(0, User::count());
+        $this->assertTrue($this->fileIsThere());
+        $this->assertSame(0, SystemValue::count());
+    }
+
+    public function test_env_production_on_the_command_line_does_not_get_past_the_settings_file(): void
+    {
+        $this->place($this->fixture());
+        $this->env('staging');
+
+        $this->artisan('ern:import-members', ['--env' => 'production'])
+            ->expectsOutputToContain('This command runs on the live site only.')
+            ->assertExitCode(1);
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_the_invented_file_imports_approved_members_without_passwords(): void
+    {
+        $this->place($this->fixture());
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Imported 12 members. Skipped 0 already on the platform. The file was deleted from the server. Next: send the invitations.', $out);
+        $this->assertSame(12, User::count());
+
+        $ada = User::where('email', 'ada.testfeld@example.test')->sole();
+        $this->assertSame('Ada', $ada->first_name);
+        $this->assertSame('Testfeld', $ada->last_name);
+        $this->assertSame('University of Exampleton (example)', $ada->institution);
+        $this->assertSame('Germany', $ada->country);
+        $this->assertSame('Exampleburg', $ada->city);
+        $this->assertSame('PhD student', $ada->career_stage);
+        $this->assertSame('esports economics, game studies', $ada->interests);
+        $this->assertSame('0000-0002-1825-0097', $ada->orcid);
+        $this->assertSame('ada_example', $ada->discord_name);
+        $this->assertSame('ada-testfeld', $ada->slug);
+        $this->assertSame('2019-03-14 00:00:00', $ada->approved_at->utc()->format('Y-m-d H:i:s'));
+
+        $chloe = User::where('email', 'chloe.mueller@example.test')->sole();
+        $this->assertSame('Chloé', $chloe->first_name);
+        $this->assertSame('Müller-Åkesson', $chloe->last_name);
+
+        $bruno = User::where('email', 'bruno.beispiel@example.test')->sole();
+        $this->assertNull($bruno->city);
+        $this->assertEqualsWithDelta(now()->timestamp, $bruno->approved_at->timestamp, 5, 'empty member_since: the time of the import');
+
+        foreach (User::all() as $member) {
+            $this->assertNull($member->password);
+            $this->assertNull($member->email_verified_at);
+            $this->assertNotNull($member->approved_at);
+            $this->assertNotNull($member->imported_at);
+            $this->assertNull($member->invited_at);
+            $this->assertFalse($member->listed_in_directory);
+            $this->assertFalse($member->open_to_collaboration);
+            $this->assertFalse($member->show_discord_in_directory);
+            $this->assertSame([Role::Member], $member->roles->pluck('role')->all());
+        }
+        $this->assertSame(0, User::inDirectory()->count());
+        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
+    }
+
+    public function test_slugs_are_unique_for_two_people_with_one_name(): void
+    {
+        $this->place(self::HEADER."\n".$this->line()."\n".$this->line(['email' => 'nora.two@example.test'])."\n");
+
+        $this->importRun();
+
+        $this->assertEqualsCanonicalizing(['nora-probe', 'nora-probe-2'], User::pluck('slug')->all());
+    }
+
+    public function test_a_trial_run_writes_nothing_and_keeps_the_file(): void
+    {
+        $this->place($this->fixture());
+
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Trial run: nothing was written.', $out);
+        $this->assertStringContainsString('Ready to import: 12', $out);
+        $this->assertStringContainsString('Problems: 0', $out);
+        $this->assertSame(0, User::count());
+        $this->assertSame(0, SystemValue::count());
+        $this->assertSame(0, MemberAdminLog::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_the_file_is_deleted_after_a_successful_import(): void
+    {
+        $this->place($this->fixture());
+
+        $this->importRun();
+
+        $this->assertFalse($this->fileIsThere());
+        $this->assertNotNull(SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT));
+    }
+
+    public function test_a_second_import_is_refused_and_deletes_the_file(): void
+    {
+        $this->place($this->fixture());
+        $this->importRun();
+        $this->place($this->fixture());
+
+        foreach ([[], ['--dry-run' => true]] as $options) {
+            $this->place($this->fixture());
+            [$code, $out] = $this->importRun($options);
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString('The members were imported on '.now()->toDateString().' already. The import runs once. The file was deleted.', $out);
+            $this->assertFalse($this->fileIsThere());
+        }
+        $this->assertSame(12, User::count());
+    }
+
+    public function test_an_address_already_on_the_platform_is_skipped_by_row_number(): void
+    {
+        User::factory()->create(['email' => 'nora.probe@example.test']);
+        User::factory()->create(['email' => 'second@example.test', 'approved_at' => null]);
+        $this->place(self::HEADER."\n".$this->line(['email' => ' Nora.Probe@Example.test '])."\n".$this->line(['email' => 'new.one@example.test'])."\n".$this->line(['email' => 'SECOND@example.test'])."\n");
+
+        [$trial, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $trial);
+        $this->assertStringContainsString('Already on the platform (skipped): rows 2, 4', $out);
+        $this->assertStringContainsString('Ready to import: 1', $out);
+
+        [$code, $out] = $this->importRun();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Imported 1 members. Skipped 2 already on the platform.', $out);
+        $this->assertSame(3, User::count());
+        $this->assertSame(1, User::whereNotNull('imported_at')->count());
+    }
+
+    public function test_the_same_address_twice_in_the_file_is_reported_for_both_rows_and_nothing_is_imported(): void
+    {
+        $this->place(self::HEADER."\n".$this->line()."\n".$this->line(['email' => 'other@example.test'])."\n".$this->line(['first_name' => 'Nina', 'email' => ' NORA.PROBE@example.test'])."\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Row 2: same e-mail address as row 4', $out);
+        $this->assertStringContainsString('Row 4: same e-mail address as row 2', $out);
+        $this->assertStringNotContainsString('Row 3', $out);
+        $this->assertStringContainsString('Nothing was imported.', $out);
+        $this->assertSame(0, User::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_broken_rows_are_reported_by_row_number_with_the_reason(): void
+    {
+        $cases = [
+            'cannot be read' => $this->line().',extra,cell',
+            'first name missing' => $this->line(['first_name' => '']),
+            'first name too long' => $this->line(['first_name' => str_repeat('a', 101)]),
+            'last name missing' => $this->line(['last_name' => '']),
+            'last name too long' => $this->line(['last_name' => str_repeat('a', 101)]),
+            'e-mail address missing' => $this->line(['email' => '']),
+            'e-mail address not valid' => $this->line(['email' => 'not-an-address']),
+            'institution too long' => $this->line(['institution' => str_repeat('a', 256)]),
+            'country too long' => $this->line(['country' => str_repeat('a', 101)]),
+            'city too long' => $this->line(['city' => str_repeat('a', 101)]),
+            'career stage not one of the six' => $this->line(['career_stage' => 'Wizard']),
+            'interests too long' => $this->line(['interests' => str_repeat('a', 1001)]),
+            'ORCID not in the form 0000-0000-0000-0000' => $this->line(['orcid' => '12345']),
+            'Discord name too long' => $this->line(['discord_name' => str_repeat('a', 101)]),
+            'member since not a date' => $this->line(['member_since' => '14.03.2019']),
+            'control character in a field' => $this->line(['institution' => "Bad\x01Cell"]),
+        ];
+        $lines = [];
+        $n = 0;
+        foreach ($cases as $reason => $line) {
+            $n++;
+            // Every row has its own address, so only the one reason shows.
+            $lines[] = preg_replace('/nora\.probe@example\.test/', 'row'.$n.'@example.test', $line, 1);
+        }
+        $this->place(self::HEADER."\n".implode("\n", $lines)."\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $row = 1;
+        foreach (array_keys($cases) as $reason) {
+            $row++;
+            $this->assertStringContainsString('Row '.$row.': '.$reason."\n", $out, $reason);
+        }
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_more_dates_that_are_not_allowed(): void
+    {
+        $future = now()->addDay()->toDateString();
+        $this->place(self::HEADER."\n".$this->line(['member_since' => $future])."\n".$this->line(['email' => 'b@example.test', 'member_since' => '1999-12-31'])."\n".$this->line(['email' => 'c@example.test', 'member_since' => '2021-02-30'])."\n");
+
+        [, $out] = $this->importRun(['--dry-run' => true]);
+
+        $this->assertStringContainsString('Row 2: member since not a date', $out);
+        $this->assertStringContainsString('Row 3: member since not a date', $out);
+        $this->assertStringContainsString('Row 4: member since not a date', $out);
+    }
+
+    public function test_an_address_that_can_never_receive_mail_is_not_valid(): void
+    {
+        $this->place(self::HEADER."\n".$this->line(['email' => 'someone@members.invalid'])."\n");
+
+        [, $out] = $this->importRun(['--dry-run' => true]);
+
+        $this->assertStringContainsString('Row 2: e-mail address not valid', $out);
+    }
+
+    public function test_a_file_with_problems_imports_nothing_and_is_kept(): void
+    {
+        $this->place(self::HEADER."\n".$this->line()."\n".$this->line(['email' => 'broken'])."\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Fix the rows above in the spreadsheet, place the file again and start with a trial run. Nothing was imported.', $out);
+        $this->assertSame(0, User::count());
+        $this->assertSame(0, SystemValue::count());
+        $this->assertTrue($this->fileIsThere());
+
+        [$trial] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(1, $trial, 'a trial run with problems turns the workflow red');
+    }
+
+    public function test_empty_rows_are_skipped_and_counted(): void
+    {
+        $this->place(self::HEADER."\n".$this->line()."\n,,,,,,,,,,\n\n".$this->line(['email' => 'b@example.test'])."\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame(2, User::count());
+
+        $this->place(self::HEADER."\n".$this->line()."\n,,,,,,,,,,\n\n");
+        SystemValue::query()->delete();
+        [, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertStringContainsString('Empty rows skipped: 2', $out);
+    }
+
+    public function test_a_semicolon_file_and_a_file_with_bom_and_crlf_import_alike(): void
+    {
+        $this->place("\xEF\xBB\xBFFirst name;Last name;E-mail;Research interests;Member since\r\nAda;Testfeld;ada@example.test;\"esports, law\";2020-05-01\r\nBruno;Beispiel;bruno@example.test;;\r\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $ada = User::where('email', 'ada@example.test')->sole();
+        $this->assertSame('esports, law', $ada->interests);
+        $this->assertSame('2020-05-01', $ada->approved_at->utc()->toDateString());
+        $this->assertSame(2, User::count());
+    }
+
+    public function test_line_breaks_in_the_interests_become_one_space_and_in_other_cells_are_refused(): void
+    {
+        $this->place(self::HEADER."\n".$this->line(['interests' => "one,\ntwo\tthree"])."\n");
+        [$code] = $this->importRun();
+        $this->assertSame(0, $code);
+        $this->assertSame('one, two three', User::sole()->interests);
+
+        SystemValue::query()->delete();
+        User::query()->delete();
+        $this->place(self::HEADER."\n".$this->line(['institution' => "Line one\nline two"])."\n");
+        [, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertStringContainsString('Row 2: control character in a field', $out);
+    }
+
+    public function test_a_file_that_is_not_utf8_is_refused(): void
+    {
+        $this->place(mb_convert_encoding(self::HEADER."\nAda,Testfeld,ada@example.test,Universität (example),,,,,,,\n", 'ISO-8859-1', 'UTF-8'));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The file is not saved as UTF-8. In the spreadsheet choose "CSV UTF-8" when saving. Nothing was imported.', $out);
+        $this->assertSame(0, User::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_an_unknown_column_is_refused_by_number_without_its_text(): void
+    {
+        $this->place("first_name,last_name,email,secret_notes_column\nAda,Testfeld,ada@example.test,x\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Column 4 is not one of the columns this import knows. Remove it from the file. Nothing was imported.', $out);
+        $this->assertStringNotContainsString('secret_notes', $out);
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_a_file_without_the_column_row_is_refused_without_repeating_it(): void
+    {
+        $this->place("Ada,Testfeld,ada.first@example.test,Somewhere (example)\nBruno,Beispiel,bruno@example.test,\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The first row must name the columns first_name, last_name and email (docs/DEPLOY.md). Nothing was imported.', $out);
+        $this->assertStringNotContainsString('Ada', $out);
+        $this->assertStringNotContainsString('ada.first', $out);
+
+        // A column named twice, or a missing required column, is the same refusal.
+        foreach (["first_name,first_name,last_name,email\nA,B,C,d@example.test\n", "first_name,email\nA,d@example.test\n"] as $content) {
+            $this->place($content);
+            [, $out] = $this->importRun();
+            $this->assertStringContainsString('The first row must name the columns', $out);
+        }
+    }
+
+    public function test_a_missing_file_a_symlink_and_a_too_large_file_are_refused(): void
+    {
+        [$code, $out] = $this->importRun();
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('There is no file at shared/storage/app/private/imports/members.csv. Place it there with the file manager.', $out);
+
+        $this->place(self::HEADER."\n".str_repeat('x', MemberImportFile::MAX_BYTES + 1));
+        [$code, $out] = $this->importRun();
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The file is larger than 2 MB. Nothing was imported.', $out);
+
+        $target = tempnam(sys_get_temp_dir(), 'ern-members-');
+        file_put_contents($target, $this->fixture());
+        $path = Storage::disk('local')->path(MemberImportFile::PATH);
+        @unlink($path);
+        symlink($target, $path);
+        [$code, $out] = $this->importRun();
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The file is a link, not a file.', $out);
+        $this->assertSame(0, User::count());
+        @unlink($path);
+        @unlink($target);
+    }
+
+    public function test_more_than_5000_rows_are_refused(): void
+    {
+        $this->place(self::HEADER."\n".str_repeat($this->line()."\n", MemberImportFile::MAX_ROWS + 1));
+
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The file has more than 5000 rows. Nothing was imported.', $out);
+    }
+
+    public function test_a_database_error_rolls_back_everything_and_shows_only_the_row_and_class(): void
+    {
+        $this->place(self::HEADER."\n".$this->line(['email' => 'one@example.test'])."\n".$this->line(['email' => 'two@example.test'])."\n".$this->line(['email' => 'secret.third@example.test'])."\n");
+        User::creating(function (User $user) {
+            if ($user->email === 'secret.third@example.test') {
+                throw new \RuntimeException('Database says no to '.$user->email.' '.$user->first_name);
+            }
+        });
+
+        try {
+            [$code, $out] = $this->importRun();
+        } finally {
+            User::flushEventListeners();
+        }
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The database refused row 4 (RuntimeException). Nothing was imported.', $out);
+        $this->assertStringNotContainsString('secret.third', $out);
+        $this->assertStringNotContainsString('Nora', $out);
+        $this->assertSame(0, User::count());
+        $this->assertSame(0, SystemValue::count());
+        $this->assertSame(0, MemberAdminLog::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_addresses_that_the_database_treats_as_equal_roll_the_whole_import_back(): void
+    {
+        if (config('database.default') === 'sqlite') {
+            $this->markTestSkipped('Needs the utf8mb4_unicode_ci collation of MySQL or MariaDB.');
+        }
+        // PHP sees two addresses, the database sees one.
+        $this->place(self::HEADER."\n".$this->line(['email' => 'a@strasse.example.test'])."\n".$this->line(['email' => 'a@straße.example.test'])."\n");
+
+        [$code, $out] = $this->importRun();
+
+        if ($code === 1 && str_contains($out, 'e-mail address not valid')) {
+            $this->markTestSkipped('The address check refuses the second address before the database sees it.');
+        }
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Row 3: same e-mail address as row 2. Nothing was imported.', $out);
+        $this->assertSame(0, User::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_the_output_and_the_log_hold_no_personal_data(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $log) use (&$logged) {
+            $logged[] = $log->message.' '.json_encode($log->context);
+        });
+
+        $cells = [];
+        $rows = array_map('str_getcsv', array_slice(explode("\n", trim($this->fixture())), 1));
+        foreach ($rows as $row) {
+            foreach ($row as $cell) {
+                if (strlen($cell) > 4) {
+                    $cells[] = $cell;
+                }
+            }
+        }
+
+        // A trial run, a refused run (one broken row), and the import.
+        $outputs = [];
+        $this->place($this->fixture());
+        $outputs[] = $this->importRun(['--dry-run' => true])[1];
+        $this->place(str_replace('ada.testfeld@example.test', 'broken', $this->fixture()));
+        $outputs[] = $this->importRun()[1];
+        $this->place($this->fixture());
+        $outputs[] = $this->importRun()[1];
+
+        $text = implode("\n", $outputs).implode("\n", $logged);
+        $this->assertNotSame('', trim($outputs[2]));
+        foreach ($cells as $cell) {
+            $this->assertStringNotContainsString($cell, $text, 'A cell of the file appeared in the output or the log.');
+        }
+        foreach (['Ada', 'Testfeld', 'example.test', '(example)', 'first_name', 'member_since'] as $word) {
+            $this->assertStringNotContainsString($word, $text);
+        }
+    }
+
+    public function test_the_import_writes_one_log_line_with_the_count(): void
+    {
+        $this->place($this->fixture());
+
+        $this->importRun();
+
+        $log = MemberAdminLog::where('action', 'members_imported')->sole();
+        $this->assertNull($log->actor_id);
+        $this->assertNull($log->member_id);
+        $this->assertNull($log->role);
+        $this->assertSame('rows:12', $log->detail);
+        $this->assertSame(1, MemberAdminLog::count());
+    }
+}

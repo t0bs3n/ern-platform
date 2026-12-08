@@ -31,6 +31,11 @@ class MemberAdminLog extends Model
     // The first admin was created from the server (R1-38): no actor, the member is the new admin.
     public const ADMIN_CREATED = 'admin_created';
 
+    // The import of the old member list and the invitation batches (R1-19): no actor, no member, detail `rows:N`.
+    public const MEMBERS_IMPORTED = 'members_imported';
+
+    public const INVITATIONS_SENT = 'invitations_sent';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

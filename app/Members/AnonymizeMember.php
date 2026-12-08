@@ -25,7 +25,7 @@ final class AnonymizeMember
         'interests', 'orcid', 'discord_name', 'listed_in_directory', 'open_to_collaboration',
         'show_discord_in_directory', 'pending_email', 'pending_email_requested_at',
         'membership_end_requested_at', 'two_factor_secret', 'two_factor_recovery_codes',
-        'two_factor_confirmed_at', 'approved_at',
+        'two_factor_confirmed_at', 'approved_at', 'imported_at', 'invited_at',
     ];
 
     /** Kept as they are, or set to a new value that holds nothing about the person. */

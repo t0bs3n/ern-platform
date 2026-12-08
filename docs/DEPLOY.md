@@ -205,6 +205,51 @@ Because of this, keep at least two admins with two-factor sign-in.
 
 Never change `APP_KEY` without keeping the old key in `APP_PREVIOUS_KEYS`: the two-factor keys and recovery codes are encrypted with it, and every member with two-factor would be locked out.
 
+## Importing the members (live only)
+
+The members of the old list come into the platform once, on the day of the cutover (R1-19, `docs/CUTOVER.md`). Real member data goes to the live site only, never to staging and never into GitHub or the chat. **Never copy a live backup to staging**: each site is restored from its own backups only.
+
+### The file
+
+A spreadsheet export saved as **CSV UTF-8** (in Excel: "CSV UTF-8 (comma delimited)"), named `members.csv`. Comma or semicolon both work. The first row names the columns. The order is free, the names are compared without capital letters, and spaces or hyphens count as an underscore ("First name" is `first_name`, "E-mail" is `email`). Delete every column the import does not know: a column with another name stops the whole file.
+
+| Column | Needed | Rule | Stored as |
+|---|---|---|---|
+| `first_name` | yes | text, up to 100 characters | first name |
+| `last_name` | yes | text, up to 100 characters | last name |
+| `email` | yes | a valid address, up to 255 characters | e-mail address (small letters) |
+| `institution` | no | up to 255 characters | institution |
+| `country` | no | up to 100 characters | country |
+| `city` | no | up to 100 characters | city |
+| `career_stage` | no | exactly one of: PhD student, Researcher with a PhD, Professor, Student, Practitioner in industry, Other | career stage |
+| `interests` | no | up to 1000 characters, separated by commas | research interests |
+| `orcid` | no | the form `0000-0002-1825-0097` | ORCID iD |
+| `discord_name` | no | up to 100 characters | Discord name |
+| `member_since` | no | a date as `YYYY-MM-DD`, not in the future, not before 2000-01-01. Empty means the day of the import. | member since |
+
+Short names that also work: `e_mail` for `email`, `research_interests` for `interests`, `discord` for `discord_name`.
+
+Every imported member is approved, has the role Member only, has no password, and is **not shown in the member directory** until the member switches it on under "My details". No other role and no other setting comes from the file. The file holds at most 2 MB and 5000 rows.
+
+### Steps
+
+1. Put `members.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager (create the folder `imports` if it is not there). That is the only place the import reads. It has no path to type.
+2. **Actions**, then **Import members**, then **Run workflow**. Leave the branch on `main`, leave the step on **trial run**, type `live` and approve as with an upload.
+3. Read the numbers in the log. The log shows row numbers and short reasons, never a name or an address. The row number is the one your spreadsheet shows (the column-name row is row 1). A cell with a line break in it moves the spreadsheet's count: the number in the log counts records. The words:
+   - `Ready to import: N` rows that will become members.
+   - `Already on the platform (skipped): rows ...` rows whose address is on the platform already (for example your own admin account). They are skipped, not a problem.
+   - `Empty rows skipped: N`.
+   - `Problems: N`, then `Row 7: e-mail address not valid` and so on. The same address in two rows is reported for both rows.
+   A trial run with problems turns the run red. Fix the rows in the spreadsheet, place the file again and repeat the trial run until it is green. The file stays on the server after a trial run and after a refused import. If you stop here, delete it with the file manager.
+4. Step **import**. All rows or none: with any problem nothing is imported. After a successful import the file is deleted from the server. Delete your own copy as well. The import runs once: a second try says so and deletes the file.
+5. Step **send invitations**, with a batch of 25, 50 or 100. Each invitation is an e-mail with a personal link to choose a password (7 days, once). A pause of 2 seconds follows each e-mail, so a run of 50 takes under two minutes. If the mail server refuses one, the run stops, says how many are still waiting and you start it again later. Run it again until it says **Every imported member has an invitation now.** A member who set a password through "Forgot your password?" meanwhile gets no invitation. An expired link renews itself from the page it opens (with the invitation text).
+
+The hosting limits the number of e-mails per hour (R1-45). With a limit of L per hour, run one batch of at most L/2 per hour, so that password e-mails and applications still go out. Example: 300 members and batch 50 make 6 runs, one per hour.
+
+If the connection drops during a run, start it again: an import that did not finish wrote nothing, and an invitation that was sent is marked as sent.
+
+What is stored: two dates on the member (`imported_at`, `invited_at`), one line in the members log per step ("Imported members from the old member list", "Sent invitations to imported members", with the count) and the date of the import in `system_values`. They go into "Download my data" and are cleared when a membership ends.
+
 ## Test e-mail
 
 In the admin area, page **System**, the button **Send me a test e-mail** sends an e-mail to your own address. If it does not arrive within a few minutes (look in the spam folder too), check the mail lines in `shared/.env` (R0-09 step 8), then start **Deploy to staging** once more, because changes to `.env` take effect only with the next upload. The page says when the mail server refused.

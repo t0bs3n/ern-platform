@@ -66,6 +66,12 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 - **R1-17 Concern form.** Get the Ombudsperson's agreement and type `/done R1-17`. After Claude has built the form, put the address in the line `ERN_CONCERN_ADDRESS=` of `ern-next/shared/.env` and start the upload to staging once more.
 - **Old addresses (before R1-23).** Save the page list of the old site (from the WordPress export or Google Search Console, the addresses only) and give it to Claude as `docs/old-site-addresses.txt`. Claude then adds a forwarding for each one (R1-18).
 - **R1-19 Member import.** Real member data goes to the live site only, never to staging (security decision of 7 December 2026). On the day of the cutover, once live is set up: export the current member list, place the file on the live server yourself with the hosting's file manager, and start the import with its button on GitHub (environment `live`), first as a trial run. The import refuses to run anywhere else. The file never touches the repository or the chat. `docs/CUTOVER.md` lists it as a step.
+  Steps on the day (details in `docs/DEPLOY.md`, "Importing the members"):
+  1. Export the member list, open it in the spreadsheet, rename the columns to the names in `docs/DEPLOY.md`, delete every other column, save as "CSV UTF-8" named `members.csv`.
+  2. With the file manager on the live hosting, put it into `ern-next/shared/storage/app/private/imports/` (create `imports` if needed).
+  3. GitHub, Actions, "Import members", branch main, step "trial run", type `live`, approve. Read the numbers. Fix the rows it names, place the file again and repeat until it is green.
+  4. Step "import". The import deletes the file from the server. Delete your own copy too.
+  5. Step "send invitations" with batch 50, once per hour (or as the mailbox limit allows, R1-45), until it says every imported member has an invitation.
 - **R1-22 Release check.**
   1. Proxy check (SEC-10, about 15 minutes, with Claude). After R1-26 is on staging, sign in as admin and open the System page. It says which internet address the platform sees for you. Compare it with your own address (Claude tells you where to look it up). If they differ, the hosting puts a proxy in front of the site: tell Claude, who adds a task before the cutover.
   2. You, or better someone who did not build it, click through staging next to the mockup, on a computer and on a phone.

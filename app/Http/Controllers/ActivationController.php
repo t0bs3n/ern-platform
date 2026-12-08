@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Fortify\PasswordValidationRules;
+use App\Mail\MemberInvitation;
 use App\Mail\WelcomeMember;
 use App\Members\ActivateMember;
 use App\Models\User;
@@ -95,7 +96,8 @@ class ActivationController extends Controller
             $member = User::find($user);
             if ($member !== null && $member->isApproved() && $member->password === null) {
                 try {
-                    Mail::to($member->email)->send(new WelcomeMember($member));
+                    // A member from the old list renews the invitation text, everyone else the welcome text.
+                    Mail::to($member->email)->send($member->imported_at !== null ? new MemberInvitation($member) : new WelcomeMember($member));
                 } catch (Throwable $e) {
                     Log::warning('A new activation link could not be sent.', ['member' => $member->id, 'error' => $e::class]);
                 }

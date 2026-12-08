@@ -20,7 +20,8 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Throwable;
 
-// approved_at is deliberately not fillable: only the approval (R1-10) and the import (R1-19) set it.
+// approved_at, imported_at and invited_at are deliberately not fillable: only the approval (R1-10) and the
+// import and invitations (R1-19) set them.
 #[Fillable([
     'first_name', 'last_name', 'slug', 'email', 'password', 'institution', 'country', 'city',
     'career_stage', 'interests', 'orcid', 'discord_name', 'listed_in_directory',
@@ -66,6 +67,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'approved_at' => 'datetime',
+            'imported_at' => 'datetime',
+            'invited_at' => 'datetime',
             'listed_in_directory' => 'boolean',
             'open_to_collaboration' => 'boolean',
             'show_discord_in_directory' => 'boolean',

@@ -74,6 +74,11 @@ return [
     // How long the link in the welcome e-mail works (R1-10, R1-11).
     'activation_days' => 7,
 
+    // Invitations to the imported members (R1-19): the pause after each e-mail in milliseconds (the mailbox has
+    // a limit per hour) and the largest batch one run may send.
+    'invitation_pause_ms' => 2000,
+    'invitation_batch_max' => 100,
+
     // The member figures on About Us, from the mockup. Once the member list is in the
     // platform (R1-19), they can be counted from it instead.
     'member_figures' => [

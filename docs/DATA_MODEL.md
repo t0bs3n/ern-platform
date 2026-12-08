@@ -6,6 +6,14 @@ The tables of the platform and how they connect, written release by release. Rel
 
 Three columns on `users`, the same as Fortify's own: `two_factor_secret` (text, nullable), `two_factor_recovery_codes` (text, nullable) and `two_factor_confirmed_at` (timestamp, nullable). The first two are encrypted with the application key (Fortify's design; the codes are encrypted, not hashed). Nobody sees them: they are hidden on the model and never in "Download my data" (only the "on since" time is), the member export, an admin page, a log or an e-mail. They are emptied when the member switches two-factor off, when an admin removes it, when the reset command runs and (R1-31) when a membership ends. Backups keep them for 30 days like every other column. The members log (`member_admin_log`) gets two action words, without a migration: `two_factor_removed` (actor: the admin, member: the member) and `two_factor_reset` (no actor, member: the admin; written by the command). Ids only.
 
+## Release 1: member import (R1-19)
+
+Two columns on `users`, both timestamps and explicitly nullable (so a MySQL or MariaDB with `explicit_defaults_for_timestamp` off does not fill them): `imported_at` (indexed), the time the import created the account, and `invited_at`, the time the invitation e-mail went out. They are the only personal data of the import beyond the profile fields: that the person came from the old member list, and when the invitation was sent. Both are in "Download my data" (`imported_from_old_member_list_at`, `invitation_sent_at`), are emptied when a membership ends (`AnonymizeMember`) and stay in backups for 30 days like the row. They are not fillable: only the import and the invitation command set them.
+
+`system_values.members_imported_at` holds the date of the import. Its presence makes a second import refuse. `member_admin_log` gets two action words, without a migration: `members_imported` and `invitations_sent` (no actor, no member, detail `rows:N`, counts only).
+
+The member file itself lives only on the live server, placed by Tobi, at `storage/app/private/imports/members.csv`. The import deletes it right after the commit. It is never in the repository, a log or a backup of the repository.
+
 ## Release 1: ending a membership (R1-31)
 
 Security decision SEC-09: a membership ends by anonymizing, not by deleting the row, so that ids in logs stay valid. A member asks, the board decides outside the platform, then an admin presses "End membership" (gate `administer`, fresh password check). An admin can also end a membership when the request came by letter or e-mail. One transaction does everything; `App\Members\AnonymizeMember` does the work (R1-32 runs it again after a restore) and `App\Members\EndMembership` checks the rules and writes the log line. Nothing is sent to the former member.
