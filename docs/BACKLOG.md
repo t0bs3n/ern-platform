@@ -1197,7 +1197,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The time is shown in the series' zone with its name (a series in another zone than Oslo).
   - One h1.
 
-### [ ] R3-13 Autumn series: calendar file, events list and member overview
+### [x] R3-13 Autumn series: calendar file, events list and member overview (2026-12-08)
 - Model: opus
 - Needs: R3-12, question 1
 - Can: A visitor adds a lecture to their calendar and finds the lectures in the events list; a member sees the next lecture on the member overview.
@@ -1211,7 +1211,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The events list holds the lectures of published series with their links, and none of a draft series.
   - The member overview row.
 
-### [ ] R3-14 Propose a lecture
+### [x] R3-14 Propose a lecture (2026-12-08)
 - Model: opus
 - Needs: R3-11, question 3, R1-37
 - Can: Anyone, with or without an account, proposes a lecture and gets a confirmation e-mail with a private link to "My lectures".

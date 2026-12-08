@@ -96,3 +96,5 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-08: Teachers open the "Teacher guide" tab of a teaching unit with a class plan for 45, 60 or 90 minutes, a checklist and what they may do with the slides.
 - 2026-12-08 R2-24: The check sheet for release 2 (docs/checks/release-2.md) lists the tasks for a visitor, a member, the Database Lead and an admin, each with the expected result.
 - 2026-12-08 R3-12: The teaching library shows the autumn series with its lectures, and each lecture has its own page with date, time, status and, afterwards, the recording.
+- 2026-12-08 R3-14: Guests and members propose a lecture at /teaching/propose; they get a confirmation e-mail with a private link, and limits and a spam trap keep robots out.
+- 2026-12-08 R3-13: Each lecture of the autumn series has a calendar file to download, the lectures appear in the events list and calendar feed, and members see the next lecture in their overview.
