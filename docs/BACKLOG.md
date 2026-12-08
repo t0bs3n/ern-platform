@@ -1079,7 +1079,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The permission lines.
   - 404 as in R3-07. One h1.
 
-### [ ] R3-09 Teaching materials and the package
+### [x] R3-09 Teaching materials and the package (2026-12-08)
 - Model: opus
 - Needs: R3-08, R3-05, question 2
 - Can: A teacher looks inside each file of a unit, downloads one file or the whole package as a zip, and copies the questions and the link for students.

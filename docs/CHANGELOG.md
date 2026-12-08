@@ -98,3 +98,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-12: The teaching library shows the autumn series with its lectures, and each lecture has its own page with date, time, status and, afterwards, the recording.
 - 2026-12-08 R3-14: Guests and members propose a lecture at /teaching/propose; they get a confirmation e-mail with a private link, and limits and a spam trap keep robots out.
 - 2026-12-08 R3-13: Each lecture of the autumn series has a calendar file to download, the lectures appear in the events list and calendar feed, and members see the next lecture in their overview.
+- 2026-12-08 R3-09: Teachers open or download each teaching material of a unit, or the whole package as a zip file; the speaker's slides are included only when sharing is allowed.
