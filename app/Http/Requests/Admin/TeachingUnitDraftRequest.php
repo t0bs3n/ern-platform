@@ -59,8 +59,13 @@ class TeachingUnitDraftRequest extends FormRequest
         };
     }
 
-    /** @return array<string, mixed> */
-    public function rules(): array
+    /**
+     * The rules of the twelve content fields. Publishing (R3-03) checks the same rules on the
+     * effective values, so a stale or hand-edited draft never reaches a column that is too short.
+     *
+     * @return array<string, mixed>
+     */
+    public static function fieldRules(): array
     {
         $text = fn (int $max): array => ['nullable', 'string', 'max:'.$max, self::plainText()];
         $lines = ['nullable', 'string', 'max:10000', self::plainText(), self::linesRule()];
@@ -78,18 +83,28 @@ class TeachingUnitDraftRequest extends FormRequest
             'questions_before' => $lines,
             'questions_seminar' => $lines,
             'activity' => $text(1500),
-            'draft_saved_at' => ['present', 'nullable', 'integer'],
         ];
+    }
+
+    /** @return array<string, string> */
+    public static function fieldMessages(): array
+    {
+        return self::titleMessages() + [
+            'level.in' => 'Please choose one.',
+            '*.max' => 'This is too long.',
+            '*.string' => 'Use plain text.',
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return self::fieldRules() + ['draft_saved_at' => ['present', 'nullable', 'integer']];
     }
 
     /** @return array<string, string> */
     public function messages(): array
     {
-        return self::titleMessages() + [
-            'level.in' => 'Please choose one.',
-            'draft_saved_at.*' => 'Someone else saved this draft in the meantime. Reload the page.',
-            '*.max' => 'This is too long.',
-            '*.string' => 'Use plain text.',
-        ];
+        return self::fieldMessages() + ['draft_saved_at.*' => 'Someone else saved this draft in the meantime. Reload the page.'];
     }
 }

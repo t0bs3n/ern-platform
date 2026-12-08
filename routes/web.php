@@ -304,6 +304,12 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('units/{unit}', [TeachingUnitAdminController::class, 'edit'])->whereNumber('unit')->name('units.edit');
         Route::put('units/{unit}', [TeachingUnitAdminController::class, 'update'])->whereNumber('unit')->name('units.update');
         Route::get('units/{unit}/preview', [TeachingUnitAdminController::class, 'preview'])->whereNumber('unit')->name('units.preview');
+        // Readings in the draft, publishing and taking offline (R3-03). Every {unit} and {publication} is numeric.
+        Route::post('units/{unit}/readings', [TeachingUnitAdminController::class, 'addReading'])->whereNumber('unit')->name('units.readings.add');
+        Route::post('units/{unit}/readings/move', [TeachingUnitAdminController::class, 'moveReading'])->whereNumber('unit')->name('units.readings.move');
+        Route::delete('units/{unit}/readings/{publication}', [TeachingUnitAdminController::class, 'removeReading'])->whereNumber(['unit', 'publication'])->name('units.readings.remove');
+        Route::post('units/{unit}/publish', [TeachingUnitAdminController::class, 'publish'])->whereNumber('unit')->name('units.publish');
+        Route::post('units/{unit}/offline', [TeachingUnitAdminController::class, 'offline'])->whereNumber('unit')->name('units.offline');
     });
 
     // System tab (R0-11): an admin sends a test e-mail to their own address.

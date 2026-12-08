@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Teaching;
+
+use App\Http\Requests\Admin\TeachingUnitDraftRequest;
+use App\Models\Publication;
+use App\Models\TeachingUnit;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * Publishing a teaching unit (R3-03): the checks for the chosen level, and the copy of the saved
+ * draft into the columns. Both run inside the controller's transaction, on the row that is locked.
+ * The permissions, the address and the slides are never touched here.
+ */
+final class UnitPublisher
+{
+    public const NEEDS_DRAFT = 'Save a draft first.';
+
+    public const READING_GONE = 'A reading is no longer in the research database. Remove it before publishing.';
+
+    public const TOO_MANY_READINGS = 'At most 10 essential readings.';
+
+    public const RECORDING_NOT_ALLOWED = 'The speaker has not allowed the recording to be shown yet.';
+
+    /** The text columns that can never be empty: the publishing check refuses an empty value. */
+    private const MUST_HAVE = ['title', 'speaker_line', 'topic', 'level'];
+
+    /**
+     * What stops this unit from going public at this level. The values are the draft's where the draft
+     * has the key, else the columns. The permission is read from the locked row, never from a form.
+     *
+     * @return array<string, string> the first message for each field, empty when nothing stops it
+     */
+    public static function check(TeachingUnit $locked, string $status): array
+    {
+        $values = self::effective($locked);
+        $rules = TeachingUnitDraftRequest::fieldRules();
+        $messages = TeachingUnitDraftRequest::fieldMessages();
+
+        array_unshift($rules['speaker_line'], 'required');
+        array_unshift($rules['topic'], 'required');
+        array_unshift($rules['level'], 'required');
+        $messages += [
+            'speaker_line.required' => 'Enter the speakers and institutions.',
+            'topic.required' => 'Enter a topic.',
+            'level.required' => 'Please choose one.',
+        ];
+
+        if ($status !== TeachingUnit::DRAFT) {
+            $rules += [
+                'recording_id' => ['required', 'string', 'max:32'],
+                'recording_provider' => ['required', 'string', 'max:8'],
+                'recording_minutes' => ['required', 'integer', 'between:1,180'],
+            ];
+            $messages += [
+                'recording_id.*' => 'Add the link to the recording.',
+                'recording_provider.*' => 'Add the link to the recording.',
+                'recording_minutes.*' => 'Enter the length in minutes.',
+            ];
+        }
+        if ($status === TeachingUnit::READY) {
+            foreach (['outcomes', 'questions_before', 'questions_seminar', 'activity'] as $key) {
+                array_unshift($rules[$key], 'required');
+            }
+            $messages += [
+                'outcomes.required' => 'Enter at least one learning outcome.',
+                'questions_before.required' => 'Enter at least one question.',
+                'questions_seminar.required' => 'Enter at least one question.',
+                'activity.required' => 'Describe the activity.',
+            ];
+        }
+
+        $errors = [];
+        foreach (Validator::make($values, $rules, $messages)->errors()->messages() as $key => $list) {
+            $errors[$key] = $list[0];
+        }
+
+        if ($status !== TeachingUnit::DRAFT && $locked->permission_recording !== true) {
+            $errors['permission_recording'] = self::RECORDING_NOT_ALLOWED;
+        }
+
+        $ids = UnitDraft::readingIds($locked);
+        if (count($ids) > UnitDraft::READINGS_MAX) {
+            $errors['publication_ids'] = self::TOO_MANY_READINGS;
+        } elseif ($ids !== [] && Publication::published()->whereIn('id', $ids)->count() !== count($ids)) {
+            $errors['publication_ids'] = self::READING_GONE;
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Copies the draft into the columns, writes the readings with their positions, sets the version
+     * and the time, and clears the draft. Returns the new minor version. The saving listener of the
+     * model is the last guard against a withheld title (it throws WithheldTalkException).
+     */
+    public static function publish(TeachingUnit $locked, string $status, int $actor): int
+    {
+        $draft = is_array($locked->draft) ? $locked->draft : [];
+        $minor = UnitDraft::nextMinor($locked);
+
+        foreach (UnitDraft::copyKeys() as $key) {
+            if (array_key_exists($key, $draft)) {
+                $locked->forceFill([$key => self::column($key, $draft[$key])]);
+            }
+        }
+
+        if (array_key_exists('publication_ids', $draft)) {
+            $sync = [];
+            foreach (UnitDraft::readingIds($locked) as $index => $id) {
+                $sync[$id] = ['position' => $index + 1];
+            }
+            $locked->publications()->sync($sync);
+        }
+
+        $locked->forceFill([
+            'status' => $status,
+            'version_minor' => $minor,
+            'published_at' => now(),
+            'draft' => null,
+            'draft_saved_at' => null,
+            'draft_saved_by' => null,
+        ])->save();
+
+        return $minor;
+    }
+
+    /** @return array<string, mixed> */
+    private static function effective(TeachingUnit $unit): array
+    {
+        $draft = is_array($unit->draft) ? $unit->draft : [];
+        $values = [];
+        foreach (UnitDraft::copyKeys() as $key) {
+            $values[$key] = array_key_exists($key, $draft) ? $draft[$key] : $unit->getAttribute($key);
+        }
+
+        return $values;
+    }
+
+    /** A draft value as it goes into its column: the columns that cannot be empty never get null. */
+    private static function column(string $key, mixed $value): mixed
+    {
+        if ($key === 'prerequisites' && ($value === null || $value === '')) {
+            return 'None';
+        }
+        if ($key === 'transcript_checked') {
+            return (bool) $value;
+        }
+        if (in_array($key, self::MUST_HAVE, true) && ! is_string($value)) {
+            return '';
+        }
+
+        return $value;
+    }
+}

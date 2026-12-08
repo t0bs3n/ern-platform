@@ -66,9 +66,11 @@
             <x-textarea name="activity" label="Activity" rows="3" :value="old('activity', $content['activity'])" />
 
             <div class="x-row">
-                <button class="btn btn-primary x-btn-sm" type="submit">Save the draft</button>
+                <button class="btn btn-outline x-btn-sm" type="submit">Save the draft</button>
                 <a class="btn btn-outline x-btn-sm" href="{{ route('admin.teaching.units.preview', $unit) }}">Preview</a>
             </div>
         </form>
+        @include('admin.teaching._readings')
+        @include('admin.teaching._publish')
     @endif
 @endsection

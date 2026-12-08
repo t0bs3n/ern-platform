@@ -20,8 +20,45 @@ final class UnitDraft
     /** The fields that hold one item per line. */
     public const LINE_FIELDS = ['outcomes', 'questions_before', 'questions_seminar'];
 
+    /** At most this many essential readings in a unit (R3-03). */
+    public const READINGS_MAX = 10;
+
     /** Times in the Teaching tab are shown in the series' time zone. */
     public const TIMEZONE = 'Europe/Oslo';
+
+    /**
+     * The draft keys that publishing copies into the columns (R3-03): the content columns of the model.
+     * Never the slug, the status, the permissions, the version, the slides or the draft's own columns.
+     *
+     * @return list<string>
+     */
+    public static function copyKeys(): array
+    {
+        return (new TeachingUnit)->getFillable();
+    }
+
+    /**
+     * The essential readings as publication ids in order: the draft's list if the draft has one,
+     * otherwise the published readings by position.
+     *
+     * @return list<int>
+     */
+    public static function readingIds(TeachingUnit $unit): array
+    {
+        $draft = is_array($unit->draft) ? $unit->draft : [];
+        if (array_key_exists('publication_ids', $draft)) {
+            $ids = [];
+            foreach (is_array($draft['publication_ids']) ? $draft['publication_ids'] : [] as $id) {
+                if (is_int($id) && ! in_array($id, $ids, true)) {
+                    $ids[] = $id;
+                }
+            }
+
+            return $ids;
+        }
+
+        return $unit->publications()->pluck('publications.id')->map(fn ($id) => (int) $id)->all();
+    }
 
     /** The draft if there is one, otherwise the published columns (the keys of R3-02 only). @return array<string, mixed> */
     public static function current(TeachingUnit $unit): array
@@ -37,7 +74,7 @@ final class UnitDraft
 
     /**
      * The draft after a save: the existing draft, or every content column when there is none, with
-     * only the validated keys of R3-02 written over it.
+     * only the validated keys of R3-02 written over it. A new draft also starts with the published readings.
      *
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
@@ -52,6 +89,7 @@ final class UnitDraft
                 $value = $unit->getAttribute($column);
                 $draft[$column] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : $value;
             }
+            $draft['publication_ids'] = self::readingIds($unit);
         }
 
         foreach (self::FIELDS as $key) {
