@@ -149,6 +149,7 @@ Release 2 questions, answered by Tobi on 7 December 2026:
   - R3-04: recordings are linked on YouTube or as Twitch uploads or highlights, not as past broadcasts, because Twitch deletes past broadcasts after some weeks.
   - R3-04: video links are accepted only from www.youtube.com, youtu.be and www.twitch.tv; a link from a playlist keeps only the video.
   - R3-11: year and time zone of a series change only while it is a draft without lectures; a lecture's number is fixed once the series is published; only one series takes proposals at a time; a whole series cannot be deleted.
+  - Hosting: all-inkl generates no access logs for the site (checked by Tobi on 8 December 2026), so private links and password reset links are not recorded there. If logging is ever switched on, private links must be considered again.
 
 Release 3 questions, answered by Tobi on 7 December 2026:
 
