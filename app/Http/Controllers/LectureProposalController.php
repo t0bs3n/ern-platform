@@ -44,7 +44,7 @@ class LectureProposalController extends Controller
     {
         $data = $request->validated();
         $member = $request->member();
-        $name = $member !== null ? $member->full_name : trim((string) $data['name']);
+        $name = $member !== null ? mb_substr((string) $member->full_name, 0, LectureProposalRequest::LIMITS['name']) : trim((string) $data['name']);
         $email = Str::lower(trim($member !== null ? (string) $member->email : (string) $data['email']));
         $title = trim((string) $data['title']);
 
@@ -53,7 +53,7 @@ class LectureProposalController extends Controller
         }
 
         // A robot, or the same address with the same title within 24 hours: nothing is stored and the answer is the same.
-        if (filled($data['website'] ?? null) || $this->isRepeat($email, $title)) {
+        if ($this->isRobot($request) || $this->isRepeat($email, $title)) {
             ProposalLimits::hitPersonal($request, $email, $member);
 
             return redirect()->route('teaching.propose')->with('proposed', $title);
@@ -96,6 +96,12 @@ class LectureProposalController extends Controller
         });
 
         return redirect()->route('teaching.propose')->with('proposed', $title);
+    }
+
+    /** The hidden field is filled. Any value counts, also an array or a very long text. */
+    private function isRobot(Request $request): bool
+    {
+        return filled($request->input('website'));
     }
 
     private function refused(string $message): RedirectResponse

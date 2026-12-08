@@ -163,6 +163,8 @@ class ProposalDataTest extends TestCase
     public function test_no_address_or_browser_detail_is_stored(): void
     {
         Mail::fake();
+        // The test setup uses the array driver, which has no table: use the real one, as the server does.
+        config(['session.driver' => 'database']);
         $ip = '203.0.113.77';
         $agent = 'InventedBrowser/9.9 (Test)';
 
@@ -172,7 +174,9 @@ class ProposalDataTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSame(1, LectureProposal::count());
 
-        foreach (['lecture_proposals', 'proposal_feedback', 'teaching_log', 'sessions'] as $table) {
+        // proposal_feedback is left out: nothing writes to it in this request (its columns are checked above).
+        $this->assertGreaterThan(0, DB::table('sessions')->count(), 'No session row was written, so this check could not fail.');
+        foreach (['lecture_proposals', 'teaching_log', 'sessions'] as $table) {
             foreach (DB::table($table)->get() as $row) {
                 $text = json_encode($row);
                 $this->assertStringNotContainsString($ip, $text, $table);

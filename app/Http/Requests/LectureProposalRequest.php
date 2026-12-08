@@ -48,8 +48,8 @@ class LectureProposalRequest extends FormRequest
             'timezone_note' => ['nullable', 'string', 'max:'.self::LIMITS['timezone_note']],
             'materials_offer' => ['nullable', 'string', 'max:'.self::LIMITS['materials_offer']],
             'support_wish' => ['nullable', 'string', 'max:'.self::LIMITS['support_wish']],
-            // The hidden field for spam robots. Any value is accepted here; the controller ignores such sends.
-            'website' => ['nullable', 'string', 'max:500'],
+            // The hidden field for spam robots ("website") has no rule on purpose: whatever a robot puts there
+            // must not cause an error that tells it apart. The controller reads it with input().
         ];
 
         if ($this->member() === null) {

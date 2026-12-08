@@ -155,6 +155,8 @@ class ProposeLectureTest extends TestCase
 
     public function test_the_token_is_not_in_the_session_or_the_jobs_table(): void
     {
+        // The test setup uses the array driver, which has no table: use the real one, as the server does.
+        config(['session.driver' => 'database']);
         $this->post('/teaching/propose', $this->valid());
         $token = null;
         Mail::assertSent(ProposalReceived::class, function (ProposalReceived $mail) use (&$token) {
@@ -163,6 +165,7 @@ class ProposeLectureTest extends TestCase
             return true;
         });
 
+        $this->assertGreaterThan(0, DB::table('sessions')->count(), 'No session row was written, so this check could not fail.');
         $this->assertSame(0, DB::table('jobs')->count());
         $this->assertSame(0, DB::table('failed_jobs')->count());
         foreach (['jobs', 'sessions', 'cache', 'teaching_log'] as $table) {
@@ -392,6 +395,34 @@ class ProposeLectureTest extends TestCase
         foreach (['info', 'debug', 'notice', 'warning', 'error'] as $level) {
             Log::shouldNotHaveReceived($level);
         }
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function oddHoneypots(): array
+    {
+        return ['an array' => [['a' => 'b', 'c']], 'a long text' => [str_repeat('x', 600)]];
+    }
+
+    #[DataProvider('oddHoneypots')]
+    public function test_an_odd_honeypot_value_gets_the_same_answer_and_stores_nothing(mixed $value): void
+    {
+        $response = $this->post('/teaching/propose', $this->valid(['title' => 'Real one', 'email' => 'real@example.test', 'website' => $value]));
+
+        $response->assertRedirect('/teaching/propose')->assertSessionHas('proposed', 'Real one')->assertSessionHasNoErrors();
+        $this->assertSame(0, LectureProposal::count());
+        $this->assertSame(0, TeachingLog::count());
+        Mail::assertNothingSent();
+    }
+
+    public function test_a_member_with_a_very_long_name_can_propose(): void
+    {
+        $member = User::factory()->create(['first_name' => str_repeat('A', 100), 'last_name' => str_repeat('B', 100), 'email' => 'long@example.test']);
+
+        $this->actingAs($member)->post('/teaching/propose', $this->valid(['name' => '', 'email' => '']))->assertSessionHasNoErrors();
+
+        $proposal = LectureProposal::sole();
+        $this->assertLessThanOrEqual(150, mb_strlen($proposal->name));
+        $this->assertSame($member->id, $proposal->user_id);
     }
 
     public function test_the_honeypot_is_hidden_from_people(): void
