@@ -42,6 +42,10 @@ class TeachingUnitPageTest extends TestCase
         $unit = $this->unit(['speaker_line' => 'Ada Invented, Example (example)']);
 
         $html = $this->page($unit);
+        // Nothing is cached in public: no shared cache keeps a unit after it goes offline.
+        $cache = (string) $this->get('/teaching/'.$unit->slug)->headers->get('Cache-Control');
+        $this->assertStringNotContainsString('public', $cache);
+        $this->assertStringNotContainsString('max-age', $cache);
 
         $this->assertSame(1, preg_match_all('/<h1[\s>]/i', $html));
         $this->assertStringContainsString('<h1>A lecture on invented things</h1>', $html);
@@ -129,7 +133,6 @@ class TeachingUnitPageTest extends TestCase
         $this->get('/teaching/series')->assertNotFound();
 
         $unit = $this->unit(['title' => 'Guide two']);
-        $unit->forceFill([])->save();
         DB::table('teaching_units')->where('id', $unit->id)->update(['slug' => 'guide-2']);
         $this->get('/teaching/guide-2')->assertOk()->assertSee('Guide two');
     }
@@ -137,8 +140,13 @@ class TeachingUnitPageTest extends TestCase
     public function test_the_course_guide_still_renders_at_teaching_guide(): void
     {
         $this->unit();
+        // Even a unit stored with the slug "guide" past the model never takes over the address.
+        $row = TeachingUnit::query()->firstOrFail()->getAttributes();
+        unset($row['id']);
+        DB::table('teaching_units')->insert(array_merge($row, ['slug' => 'guide', 'title' => 'Raw guide']));
 
-        $html = $this->get('/teaching/guide')->assertOk()->getContent();
+        $response = $this->get('/teaching/guide')->assertOk()->assertDontSee('Raw guide');
+        $html = (string) $response->getContent();
 
         $this->assertStringContainsString('<h1>The autumn series as a course</h1>', $html);
     }
@@ -441,9 +449,9 @@ class TeachingUnitPageTest extends TestCase
     {
         $js = (string) file_get_contents(public_path('js/ern.js'));
 
-        $this->assertStringContainsString("'https://player.twitch.tv/?'", $js);
         $from = (int) strpos($js, 'Teaching unit page (R3-07)');
         $part = substr($js, $from, (int) strpos($js, 'Browser list (R2-11)') - $from);
+        $this->assertStringContainsString("'https://player.twitch.tv/?'", $part);
         $this->assertStringContainsString("'https://www.youtube-nocookie.com/embed/'", $part);
         $this->assertStringNotContainsString('innerHTML', $part);
         $this->assertStringNotContainsString('insertAdjacentHTML', $part);
