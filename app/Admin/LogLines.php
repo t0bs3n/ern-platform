@@ -34,6 +34,9 @@ final class LogLines
         if (! is_string($detail) || $detail === '') {
             return null;
         }
+        if ($row instanceof DatabaseLog && $row->action === DatabaseLog::MERGED && preg_match('/^into entry (\d+)$/', $detail, $m)) {
+            return '(into entry '.$m[1].')';
+        }
         if ($row instanceof MemberAdminLog && preg_match('/^rows:(\d+)$/', $detail, $m)) {
             return '('.$m[1].' '.((int) $m[1] === 1 ? 'row' : 'rows').')';
         }
@@ -74,7 +77,7 @@ final class LogLines
             DatabaseLog::REJECTED => 'Rejected a candidate',
             DatabaseLog::UNDONE => 'Undid a decision',
             DatabaseLog::DUPLICATE => 'Marked a found article as already in the database: {entry}',
-            'merged' => 'Merged {entry}',
+            DatabaseLog::MERGED => 'Merged {entry} into another entry',
             'imported' => 'Imported entries',
             default => (string) $row->action,
         };

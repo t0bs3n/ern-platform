@@ -190,7 +190,7 @@ final class CandidateQueue
             return $linked->mergedInto ?? $linked;
         }
 
-        return Publication::query()
+        $found = Publication::query()
             ->when($candidate->publication_id, fn ($q) => $q->where('id', '!=', $candidate->publication_id))
             ->where(function ($q) use ($candidate) {
                 $q->where(fn ($w) => $w->where('source', $candidate->source)->where('source_id', $candidate->source_id));
@@ -199,6 +199,9 @@ final class CandidateQueue
                 }
             })
             ->orderBy('id')->first();
+
+        // A merged entry still carries its DOI and source id: the same article is the kept entry now (R2-20).
+        return $found?->status === Publication::MERGED ? ($found->mergedInto ?? $found) : $found;
     }
 
     /**

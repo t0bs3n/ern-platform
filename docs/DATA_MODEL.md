@@ -167,7 +167,9 @@ Indexes: `slug` unique, `doi` unique, `legacy_id` unique, `(status, added_at)`, 
 | position | unsigned int, default 0 | Order on `/database/lists`. |
 | timestamps | | |
 
-`reading_list_publication`: `reading_list_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `added_at` (nullable); primary key `(reading_list_id, publication_id)`. Hidden or merged entries are left out when a list is shown; a merge moves the rows to the kept entry.
+Merging duplicates (R2-20, `App\Database\PublicationMerger`): only two published, different entries can be merged. In one transaction the merge moves saved rows and reading list rows (a member or list that has both keeps the kept entry's row), problem reports, found articles with the status `duplicate`, and the readings of teaching units (the published rows and `draft.publication_ids`, order kept, without doubles). Found articles with the status `published` stay on the merged entry on purpose, so the queue's undo is refused and never hides the kept entry. Older merges into the merged entry are changed to point to the kept entry, so every old address is one step. Empty `doi`, `topic`, `summary` and (without a DOI) `url` of the kept entry are filled from the other one; the other entry gives up its DOI. The other entry becomes `merged`. Nothing is deleted except the second row of a member's or list's double. There is no undo.
+
+`reading_list_publication`: `reading_list_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `added_at` (nullable); primary key `(reading_list_id, publication_id)`. Hidden or merged entries are left out when a list is shown; a merge moves the rows to the kept entry (R2-20: a member or list that had both keeps one row, the kept entry's row and date).
 
 ### saved_publications (personal data)
 

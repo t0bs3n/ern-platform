@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
+use App\Http\Controllers\Admin\DatabaseDuplicatesController;
 use App\Http\Controllers\Admin\DatabaseQueueController;
 use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\LogsController;
@@ -281,6 +282,14 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         // Problem reports (R2-14).
         Route::get('reports', [DatabaseAdminController::class, 'reports'])->name('reports');
         Route::post('reports/{report}/done', [DatabaseAdminController::class, 'closeReport'])->whereNumber('report')->name('reports.done');
+
+        // Merge duplicates (R2-20). The confirmation and the merge ask for the password; the gate above comes first.
+        Route::get('duplicates', [DatabaseDuplicatesController::class, 'index'])->name('duplicates');
+        Route::get('duplicates/{first}/{second}', [DatabaseDuplicatesController::class, 'compare'])->whereNumber(['first', 'second'])->name('duplicates.compare');
+        Route::get('duplicates/{duplicate}/into/{kept}', [DatabaseDuplicatesController::class, 'confirm'])->whereNumber(['duplicate', 'kept'])
+            ->middleware('password.confirm')->name('duplicates.confirm');
+        Route::post('duplicates/{duplicate}/into/{kept}', [DatabaseDuplicatesController::class, 'merge'])->whereNumber(['duplicate', 'kept'])
+            ->middleware('password.confirm')->name('duplicates.merge');
 
         // Reading lists (R2-09).
         Route::get('lists', [ReadingListAdminController::class, 'index'])->name('lists');
