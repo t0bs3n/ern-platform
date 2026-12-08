@@ -914,7 +914,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A log line with the actor's id for each change.
   - Access as stated for the release, on every address.
 
-### [ ] R3-03 Teaching tab: readings, publishing and taking offline
+### [x] R3-03 Teaching tab: readings, publishing and taking offline (2026-12-08)
 - Decided by Tobi on 8 December 2026: at most 10 essential readings per unit; publishing uses the saved draft, with the line "Publishing uses the saved draft. Save your changes first."
 - Decided by Tobi on 8 December 2026: units stay online as an archive while the permission stands; teaching log lines go after 2 years, so the "Versions" list shows what is left and ends with "Older versions are not listed." when older lines are gone (docs/DECISIONS.md, "Teaching archive").
 - Model: opus
