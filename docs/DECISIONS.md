@@ -159,7 +159,7 @@ Release 2 questions, answered by Tobi on 7 December 2026:
   - At "Recording available", the transcript and the reading list can already be opened and downloaded.
   - Without a shown autumn series, the whole "Two ways to use it" section on /teaching is hidden. Each lecture in the series list carries a tag by its state.
   - There are no hand-made "Lecture" events, so nothing shows twice.
-  - The new wording of the build runs of 8 December 2026 (listed in docs/briefs/R2-18 to R3-16) is approved as written; anything odd is reported during the release check on staging.
+  - The new wording of the build run that ended on 8 December 2026 (R2-24, R3-08, R3-09 and R3-12 to R3-16, listed in their docs/briefs notes) is approved as written; anything odd is reported during the release check on staging.
 
 Release 3 questions, answered by Tobi on 7 December 2026:
 
