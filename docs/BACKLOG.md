@@ -808,7 +808,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Go through every template of this release as in R1-20: one h1, labels on every field and select (the visually hidden label of the search field), errors tied to their fields, visible focus on chips, `<details>` and buttons, `aria-pressed` on save buttons, `aria-live` on the result line, `<mark>` readable in both themes, no horizontal scrolling at 360 pixels with long titles, DOIs and BibTeX (wrap the `<pre>`). Check every page with scripts off: search, filters, show more, open an entry, save as a member, report, the admin queue. Extend the R1-20 test to the new public addresses. Write what could only be checked by reading the code into the hand-over note.
 - Test: Every new public address answers 200 with exactly one h1 and a title. The search page and the publication page contain no external script or frame.
 
-### [ ] R2-24 Release notes and check sheet
+### [x] R2-24 Release notes and check sheet (2026-12-08)
 - Model: sonnet
 - Needs: R2-23
 - Can: A person who did not build the release can check it.
@@ -1061,7 +1061,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The CSP header is exactly the old one plus youtube-nocookie.
   - One h1.
 
-### [ ] R3-08 Unit page: teacher guide
+### [x] R3-08 Unit page: teacher guide (2026-12-08)
 - Model: sonnet
 - Needs: R3-07, question 2
 - Can: A teacher opens the class plans for 45, 60 and 90 minutes, the checklist, the activity, tips, assessment, and what they may do with the materials.
@@ -1165,7 +1165,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The rules for publishing and going back to draft. Only one series takes proposals.
   - Access as stated for the release.
 
-### [ ] R3-12 Autumn series on the site: library section and lecture pages
+### [x] R3-12 Autumn series on the site: library section and lecture pages (2026-12-08)
 - Model: opus
 - Needs: R3-11, R3-07, question 1
 - Can: A visitor sees the autumn series on the Teaching page and opens each lecture's permanent page.

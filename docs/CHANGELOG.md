@@ -93,3 +93,6 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-11: The lecture team plans the autumn series in the Teaching tab: the year, the time zone, and each lecture with its date, time and topic.
 - 2026-12-08 R3-07: Visitors open a teaching unit at /teaching/<name> with its details, chapters, transcript search and readings; the video only loads from YouTube or Twitch after "Play here".
 - 2026-12-08 R2-23: The database pages were checked at phone width, with the keyboard and without scripts; long titles and journal names no longer make pages scroll sideways, and highlighted words stay visible in high-contrast mode.
+- 2026-12-08 R3-08: Teachers open the "Teacher guide" tab of a teaching unit with a class plan for 45, 60 or 90 minutes, a checklist and what they may do with the slides.
+- 2026-12-08 R2-24: The check sheet for release 2 (docs/checks/release-2.md) lists 25 tasks for a visitor, a member, the Database Lead and an admin, each with the expected result.
+- 2026-12-08 R3-12: The teaching library shows the autumn series with its lectures, and each lecture has its own page with date, time, status and, afterwards, the recording.
