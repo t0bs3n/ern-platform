@@ -116,6 +116,8 @@ class TeachingGuidePageTest extends TestCase
         $this->assertSame(5 - 1, preg_match_all('/<label class="x-check" for="ck-\d+"><input type="checkbox" id="ck-\d+">/', $html));
 
         $unit->publications()->attach(Publication::factory()->create()->id, ['position' => 1]);
+        // A hidden publication never counts.
+        $unit->publications()->attach(Publication::factory()->hidden()->create()->id, ['position' => 2]);
         $html = $this->guide($unit);
         $this->assertStringContainsString('Read the 1 essential reading<', $html);
         $this->assertSame(5, preg_match_all('/<label class="x-check" for="ck-\d+"><input type="checkbox" id="ck-\d+">/', $html));
@@ -156,7 +158,10 @@ class TeachingGuidePageTest extends TestCase
         $unit = $this->unit();
         $guest = $this->guide($unit);
         $member = User::factory()->create();
-        $this->actingAs($member)->get('/teaching/'.$unit->slug.'/teacher-guide')->assertOk()->assertSee('Class plan');
+        $memberHtml = (string) $this->actingAs($member)->get('/teaching/'.$unit->slug.'/teacher-guide')->assertOk()->getContent();
+        $article = fn (string $html): string => substr($html, (int) strpos($html, '<h1'), (int) strpos($html, '</main>') - (int) strpos($html, '<h1'));
+        $this->assertSame($article($guest), $article($memberHtml));
+        $this->assertStringContainsString('Class plan', $memberHtml);
         $this->assertStringNotContainsString('in preparation</strong>', $guest);
     }
 
@@ -242,7 +247,20 @@ class TeachingGuidePageTest extends TestCase
     {
         $unit = $this->unit(['permission_slides_share' => true]);
         $unit->forceFill(['slides_path' => 'private/teaching/secret-path.pdf', 'permissions_source' => 'paper'])->save();
+        $selects = [];
+        DB::listen(function ($query) use (&$selects): void {
+            if (str_contains($query->sql, 'teaching_units')) {
+                $selects[] = $query->sql;
+            }
+        });
         $html = $this->guide($unit);
+        $this->assertNotEmpty($selects);
+        foreach ($selects as $sql) {
+            $this->assertStringNotContainsString('*', $sql, 'The page reads only the columns it shows.');
+            foreach (['draft', 'slides_path', 'transcript', 'permissions_'] as $column) {
+                $this->assertStringNotContainsString($column, $sql);
+            }
+        }
         $this->assertStringNotContainsString('secret-path', $html);
         $this->assertStringNotContainsString('paper', strtolower(substr($html, strpos($html, 'What you may do'))));
     }
