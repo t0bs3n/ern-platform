@@ -89,7 +89,7 @@ class PublicPagesTest extends TestCase
                 if (preg_match('/^<link\b(?![^>]*rel="(?:stylesheet|modulepreload|preload)")/i', $tag) || str_contains($tag, 'rel="alternate"') || str_contains($tag, 'rel="canonical"')) {
                     continue;
                 }
-                $this->assertDoesNotMatchRegularExpression('#^(?:https?:)?//(?!'.preg_quote(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost', '#').')#i', $matches[1][$i], $address.' loads from outside: '.$tag);
+                $this->assertDoesNotMatchRegularExpression('#^(?:https?:)?//(?!'.preg_quote(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost', '#').'[/:])#i', $matches[1][$i], $address.' loads from outside: '.$tag);
             }
         }
     }
@@ -102,7 +102,8 @@ class PublicPagesTest extends TestCase
         $this->assertStringContainsString('<label class="x-vh" for="db-q">Search the database</label>', $search);
         $this->assertStringContainsString('<p class="x-filterline" aria-live="polite">', $search);
         // The save button of a visitor without an account says whether the entry is saved (the script sets it).
-        $this->assertStringContainsString('aria-pressed="false"', $search);
+        $this->assertStringContainsString('aria-pressed="false" aria-describedby="browser-note"', $search);
+        $this->get('/database?q=invented')->assertSee('<mark>', false);
 
         $page = (string) $this->get('/database/'.$publication->slug)->assertOk()->getContent();
         $this->assertStringContainsString('<label class="x-field" for="rep-in"', $page);
@@ -116,7 +117,8 @@ class PublicPagesTest extends TestCase
         $this->assertMatchesRegularExpression('/\.x-pre\s*\{[^}]*white-space:\s*pre-wrap[^}]*overflow-wrap:\s*anywhere/', $css);
         $this->assertMatchesRegularExpression('/\.x-abstract h1\s*\{[^}]*overflow-wrap:\s*anywhere/', $css);
         $this->assertMatchesRegularExpression('/\.x-pub mark[^{]*\{[^}]*color:\s*hsl\(var\(--foreground\)\)/', $css);
-        $this->assertStringContainsString('@media (forced-colors: active)', $css);
+        $this->assertMatchesRegularExpression('/\.x-item-main,\s*\.x-detail,\s*\.x-card\s*\{[^}]*overflow-wrap:\s*anywhere/', $css);
+        $this->assertMatchesRegularExpression('/@media \(forced-colors: active\)\s*\{[^{]*\.x-pub mark[^{]*\{[^}]*background:\s*Mark/', $css);
     }
 
     public function test_public_pages_use_us_spelling(): void
