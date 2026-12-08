@@ -7,7 +7,6 @@ use App\Models\Publication;
 use App\Models\PublicationCandidate;
 use App\Models\TeachingUnit;
 use App\Models\User;
-use App\Teaching\UnitDraft;
 use App\Teaching\WithheldTalks;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -219,7 +218,8 @@ final class PublicationMerger
             return;
         }
         $ids = array_values(array_unique(array_map(fn ($id) => $id === $duplicateId ? $keptId : $id, $this->draftIds($unit))));
-        $draft['publication_ids'] = array_slice($ids, 0, UnitDraft::READINGS_MAX);
+        // Removing doubles never makes the list longer, so nothing is cut here.
+        $draft['publication_ids'] = $ids;
         // Not an editor's save: draft_saved_at and draft_saved_by stay as they are.
         $unit->forceFill(['draft' => $draft])->save();
     }

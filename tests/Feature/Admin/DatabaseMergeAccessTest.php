@@ -69,9 +69,10 @@ class DatabaseMergeAccessTest extends TestCase
     #[DataProvider('addresses')]
     public function test_member_editor_reviewer_lecture_team_conference_team_and_final_editor_get_403_and_nothing_changes(string $method, string $name): void
     {
-        $users = [User::factory()->create()] + array_map(fn (Role $r) => User::factory()->withRoles($r)->create(), [
+        $users = [User::factory()->create(), ...array_map(fn (Role $r) => User::factory()->withRoles($r)->create(), [
             Role::Editor, Role::Reviewer, Role::LectureTeam, Role::ConferenceTeam, Role::FinalEditor,
-        ]);
+        ])];
+        $this->assertCount(6, $users);
         foreach ($users as $user) {
             $this->actingAs($user)->{$method}($this->url($name))->assertForbidden();
         }
@@ -99,7 +100,13 @@ class DatabaseMergeAccessTest extends TestCase
     {
         foreach ([User::factory()->withRoles(Role::DatabaseLead)->create(), User::factory()->withRoles(Role::Admin)->create()] as $user) {
             $response = $this->fresh()->actingAs($user)->{$method}($this->url($name));
-            $this->assertContains($response->getStatusCode(), [200, 302], $name);
+            if ($method === 'get') {
+                $response->assertOk();
+            } else {
+                // The merge redirects back into the Duplicates area, never to sign-in or the password check.
+                $response->assertRedirect();
+                $this->assertStringContainsString('/admin/database/duplicates', (string) $response->headers->get('Location'), $name);
+            }
             $response->assertSessionMissing('errors');
         }
         $this->fresh()->actingAs(User::factory()->withRoles(Role::DatabaseLead)->create())->get($this->url('list'))->assertOk();
