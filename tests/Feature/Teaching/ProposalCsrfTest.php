@@ -7,13 +7,15 @@ use App\Models\LectureProposal;
 use App\Models\LectureSeries;
 use App\Models\SeriesLecture;
 use App\Models\TeachingLog;
+use App\Models\TeachingUnit;
 use App\Models\User;
 use App\Teaching\ProposalContact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
-/** R3-18: the three new actions need the CSRF token. All people are invented. */
+/** R3-18 and R3-24: the new actions need the CSRF token. All people are invented. */
 class ProposalCsrfTest extends TestCase
 {
     use MakesMyLectures;
@@ -63,6 +65,21 @@ class ProposalCsrfTest extends TestCase
         $this->assertNull($lecture->fresh()->proposal_id);
         $this->assertNull($lecture->fresh()->public_proposal_id);
         Mail::assertNothingSent();
+        $this->assertSame(0, TeachingLog::count());
+    }
+
+    public function test_creating_a_unit_and_accepting_the_changes_without_the_token_answer_419_and_change_nothing(): void
+    {
+        $proposal = LectureProposal::factory()->create(['step' => 4, 'materials_sent_at' => '2026-12-08 11:30:00', 'mat_reading' => 'Invented reading.', 'mat_reading_at' => '2026-12-08 11:00:00']);
+        $unit = TeachingUnit::factory()->create();
+        DB::table('teaching_units')->where('id', $unit->id)->update(['lecture_proposal_id' => $proposal->id]);
+
+        $this->as()->post('/admin/teaching/proposals/'.$proposal->id.'/unit')->assertStatus(419);
+        $this->as()->post('/admin/teaching/units/'.$unit->id.'/accept', ['sent_at' => (string) $proposal->materials_sent_at->getTimestamp()])->assertStatus(419);
+
+        $this->assertSame(1, TeachingUnit::count());
+        $this->assertNull($proposal->fresh()->materials_accepted_at);
+        $this->assertNull($unit->fresh()->draft);
         $this->assertSame(0, TeachingLog::count());
     }
 }

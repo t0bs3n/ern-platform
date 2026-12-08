@@ -519,6 +519,27 @@ class SpeakerMaterialsTest extends TestCase
         $this->assertStringContainsString('Last sent 8 December 2026. The lecture team checks it before anything goes public.', $text);
     }
 
+    public function test_an_accepted_item_is_accepted_until_it_changes_and_a_send_never_shares_the_second_of_an_acceptance(): void
+    {
+        $this->slides($this->pdfFile())->assertSessionHasNoErrors();
+        $this->viaLink('texts', ['mat_reading' => 'Reading.'])->assertSessionHasNoErrors();
+        Carbon::setTestNow(Carbon::parse(self::NOW, 'UTC')->addMinutes(5));
+        $this->viaLink('send')->assertSessionHasNoErrors();
+        $this->proposal->forceFill(['materials_accepted_at' => now()])->save();
+        $states = fn () => array_map(fn ($row) => $row['state'], SpeakerMaterials::states($this->fresh()));
+        $this->assertSame(['slides' => 'accepted', 'reading' => 'accepted', 'questions' => 'missing', 'activity' => 'missing'], $states());
+
+        // A save in the very second of the acceptance is later than it, so it is pending and never counted as accepted.
+        $this->viaLink('texts', ['mat_reading' => 'Better reading.'])->assertSessionHasNoErrors();
+        $this->assertSame(['slides' => 'accepted', 'reading' => 'pending', 'questions' => 'missing', 'activity' => 'missing'], $states());
+
+        // A send in that second is stored one second after the acceptance.
+        $this->viaLink('send')->assertSessionHasNoErrors();
+        $fresh = $this->fresh();
+        $this->assertSame($fresh->materials_accepted_at->getTimestamp() + 1, $fresh->materials_sent_at->getTimestamp());
+        $this->assertSame(['slides' => 'accepted', 'reading' => 'sent', 'questions' => 'missing', 'activity' => 'missing'], $states());
+    }
+
     public function test_slides_state_says_uploaded_with_the_time_and_the_button_changes(): void
     {
         $page = $this->get('/teaching/my-lectures/'.$this->token);

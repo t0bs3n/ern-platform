@@ -5,14 +5,17 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\TeachingUnitCreateRequest;
 use App\Http\Requests\Admin\TeachingUnitDraftRequest;
+use App\Models\LectureProposal;
 use App\Models\Publication;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Support\Like;
 use App\Teaching\Chapters;
 use App\Teaching\DraftSaver;
+use App\Teaching\MaterialsAcceptance;
 use App\Teaching\Recording;
 use App\Teaching\UnitDraft;
+use App\Teaching\UnitFromProposal;
 use App\Teaching\UnitPermissions;
 use App\Teaching\UnitPublisher;
 use App\Teaching\UnitSlides;
@@ -36,15 +39,32 @@ class TeachingUnitAdminController extends Controller
 {
     private const CHOOSE_PUBLICATION = 'Choose a publication from the search.';
 
+    /** What the library reads of a proposal to show the tag "Changes from the speaker to review": ids and times only. */
+    private const MATERIAL_COLUMNS = [
+        'id', 'outcome', 'slides_path', 'slides_uploaded_at', 'mat_reading_at', 'mat_questions_at', 'mat_activity_at',
+        'materials_sent_at', 'materials_accepted_at',
+    ];
+
     public function library(): View
     {
         // Never the draft or the transcript: the page stays small however long they grow.
         $units = TeachingUnit::query()
-            ->select(['id', 'title', 'status', 'version_minor', 'permission_recording', 'recording_id', 'recording_minutes', 'draft_saved_at'])
+            ->select(['id', 'title', 'status', 'version_minor', 'permission_recording', 'recording_id', 'recording_minutes', 'draft_saved_at', 'lecture_proposal_id'])
+            // Only the times of the materials, never a name or an address (R3-24).
+            ->with(['proposal' => fn ($q) => $q->select(self::MATERIAL_COLUMNS)])
             ->orderBy('title')->orderBy('id')
             ->paginate(50);
 
-        return view('admin.teaching.library', ['units' => $units]);
+        // Proposals from "Materials in preparation" onward that have no unit yet, on the first page above the units (R3-24).
+        $proposals = $units->onFirstPage()
+            ? LectureProposal::query()->select([...self::MATERIAL_COLUMNS, 'title', 'step', 'perm_recording'])
+                ->where('step', '>=', UnitFromProposal::FIRST_STEP)->whereNull('outcome')
+                // Written with a named column, so that the page never reads a whole unit row to know that one exists.
+                ->whereNotExists(fn ($q) => $q->select('teaching_units.id')->from('teaching_units')->whereColumn('teaching_units.lecture_proposal_id', 'lecture_proposals.id'))
+                ->orderBy('step')->orderBy('id')->limit(100)->get()
+            : collect();
+
+        return view('admin.teaching.library', ['units' => $units, 'proposals' => $proposals]);
     }
 
     public function store(TeachingUnitCreateRequest $request): RedirectResponse
@@ -328,6 +348,7 @@ class TeachingUnitAdminController extends Controller
             'next' => UnitDraft::nextMinor($unit),
             'permissionStamp' => UnitPermissions::fingerprint($unit),
             'slides' => UnitSlides::state($unit),
+            'fromSpeaker' => MaterialsAcceptance::fromSpeaker($unit),
             'isAdmin' => Gate::allows('administer'),
             'topics' => TeachingUnit::query()->whereNotNull('topic')->where('topic', '!=', '')->distinct()->orderBy('topic')->pluck('topic'),
         ];

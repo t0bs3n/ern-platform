@@ -300,6 +300,7 @@ class ProfileController extends Controller
                     'two_questions_saved_at' => $time($p->mat_questions_at),
                     'idea_for_the_activity_saved_at' => $time($p->mat_activity_at),
                     'sent_for_review_at' => $time($p->materials_sent_at),
+                    'accepted_at' => $time($p->materials_accepted_at),
                 ],
                 'last_changed_at' => $time($p->updated_at),
                 'feedback' => $p->feedback->map(fn ($f) => ['date' => $time($f->created_at), 'text' => $f->body])->values()->all(),

@@ -1,4 +1,4 @@
-{{-- What the speaker stored (R3-23), read only. Accepting the changes into the unit is R3-24. The texts are the speaker's
+{{-- What the speaker stored (R3-23), read only. Accepting the changes into the unit is done in the teaching library (R3-24). The texts are the speaker's
      own words: only through {{ }} and shown with their line breaks. The file name the speaker's computer gave is not stored. --}}
 @php
     use App\Teaching\SpeakerMaterials;
@@ -7,10 +7,11 @@
     $states = SpeakerMaterials::states($proposal);
     $texts = ['reading' => $proposal->mat_reading, 'questions' => $proposal->mat_questions, 'activity' => $proposal->mat_activity];
     $sentOn = SpeakerMaterials::when($proposal->materials_sent_at ? \Carbon\CarbonImmutable::instance($proposal->materials_sent_at) : null, $zone);
+    $acceptedOn = $proposal->materials_accepted_at?->setTimezone($zone)->format('j F Y');
 @endphp
 <div id="materials" class="x-stack" style="gap:.5rem">
     <h3 class="x-h4" style="margin:0">Materials from the speaker</h3>
-    <p class="x-small" style="margin:0">{{ $proposal->materials_sent_at ? 'Sent for review '.$sentOn.'.' : 'Not sent for review yet.' }}</p>
+    <p class="x-small" style="margin:0">{{ $proposal->materials_sent_at ? 'Sent for review '.$sentOn.'.' : 'Not sent for review yet.' }}@if ($acceptedOn) Accepted on {{ $acceptedOn }}.@endif</p>
     @foreach (SpeakerMaterials::ITEMS as $item => $label)
         @php($row = $states[$item])
         <div>
@@ -18,6 +19,7 @@
                 <span class="x-muted" style="font-weight:400">
                     @if ($row['state'] === 'missing')Missing
                     @elseif ($row['state'] === 'pending'){{ $item === 'slides' ? 'Uploaded' : 'Saved' }} {{ SpeakerMaterials::when($row['at'], $zone) }}, not yet sent for review
+                    @elseif ($row['state'] === 'accepted')Accepted on {{ $acceptedOn }}
                     @else Sent for review
                     @endif
                 </span>

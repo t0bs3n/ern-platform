@@ -19,7 +19,7 @@ use Throwable;
  * Slides need "The slides may be shared" (R3-22 empties the file whenever that permission is off). The file is
  * stored as in R3-05: type from the content, random private path, the original name never stored, a new file deleted
  * when the save fails, the replaced file deleted after the commit. Only the submit is written to the teaching log
- * (ids and item words, never a text or a name). Accepting the changes into the unit is R3-24.
+ * (ids and item words, never a text or a name). Accepting the changes into the unit is R3-24 (MaterialsAcceptance).
  */
 final class SpeakerMaterials
 {
@@ -79,13 +79,15 @@ final class SpeakerMaterials
     }
 
     /**
-     * The state of each item: "missing", "pending" (stored, not sent for review yet) or "sent".
+     * The state of each item: "missing", "pending" (stored, not sent for review yet), "sent" or, since R3-24,
+     * "accepted" (sent, and not changed since the lecture team accepted the changes).
      *
-     * @return array<string, array{state: 'missing'|'pending'|'sent', at: ?CarbonImmutable}>
+     * @return array<string, array{state: 'missing'|'pending'|'sent'|'accepted', at: ?CarbonImmutable}>
      */
     public static function states(LectureProposal $proposal): array
     {
         $sentAt = $proposal->materials_sent_at;
+        $acceptedAt = $proposal->materials_accepted_at;
         $out = [];
         foreach (self::ITEMS as $item => $label) {
             if ($item === self::SLIDES) {
@@ -97,8 +99,9 @@ final class SpeakerMaterials
                 $at = $proposal->{self::TEXTS[$column]};
             }
             $pending = $at !== null && ($sentAt === null || $at > $sentAt);
+            $accepted = $at !== null && $acceptedAt !== null && $at <= $acceptedAt;
             $out[$item] = [
-                'state' => ! $has ? 'missing' : ($pending ? 'pending' : 'sent'),
+                'state' => ! $has ? 'missing' : ($pending ? 'pending' : ($accepted ? 'accepted' : 'sent')),
                 'at' => $at !== null ? CarbonImmutable::instance($at) : null,
             ];
         }
@@ -266,7 +269,7 @@ final class SpeakerMaterials
     }
 
     /**
-     * "Submit changes for review": records the time and one log line. Nothing is copied anywhere (R3-24 does that).
+     * "Submit changes for review": records the time and one log line. Nothing is copied anywhere (accepting is R3-24).
      *
      * @return array{result: 'invalid'|'refused'|'saved', errors: array<string, string>, status: ?string}
      */
@@ -281,7 +284,13 @@ final class SpeakerMaterials
             if ($pending === []) {
                 return self::fail('refused', ['materials' => self::NOTHING_TO_SEND]);
             }
-            $locked->forceFill(['materials_sent_at' => now()])->save();
+            // At least one second after the acceptance, so that a send in the same second still counts as new (R3-24).
+            $moment = CarbonImmutable::instance(now());
+            $accepted = $locked->materials_accepted_at;
+            if ($accepted !== null && $moment <= $accepted) {
+                $moment = CarbonImmutable::instance($accepted)->addSecond();
+            }
+            $locked->forceFill(['materials_sent_at' => $moment])->save();
             TeachingLog::write(TeachingLog::MATERIALS_SENT, $actorId, null, $locked->id, implode(' ', $pending));
 
             return ['result' => 'saved', 'errors' => [], 'status' => self::SENT];
@@ -289,15 +298,16 @@ final class SpeakerMaterials
     }
 
     /**
-     * The time of a change: whole seconds, and never at or before the last send, so that a change in the same second
-     * as a send still counts as not sent yet.
+     * The time of a change: whole seconds, and never at or before the last send or the last acceptance (R3-24), so
+     * that a change in the same second as one of them still counts as new.
      */
     private static function momentAfterSend(LectureProposal $locked): CarbonImmutable
     {
         $moment = CarbonImmutable::instance(now()->startOfSecond());
-        $sent = $locked->materials_sent_at;
-        if ($sent !== null && $moment <= $sent) {
-            $moment = CarbonImmutable::instance($sent)->addSecond();
+        foreach ([$locked->materials_sent_at, $locked->materials_accepted_at] as $floor) {
+            if ($floor !== null && $moment <= $floor) {
+                $moment = CarbonImmutable::instance($floor)->addSecond();
+            }
         }
 
         return $moment;

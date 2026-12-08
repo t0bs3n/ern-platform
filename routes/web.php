@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ProposalContactController;
 use App\Http\Controllers\Admin\ProposalDeleteController;
 use App\Http\Controllers\Admin\ProposalSlidesController;
+use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
 use App\Http\Controllers\Admin\SystemController;
@@ -405,6 +406,9 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'destroy'])->whereNumber('lecture')->name('program.lectures.destroy');
         Route::get('library', [TeachingUnitAdminController::class, 'library'])->name('library');
         Route::post('library', [TeachingUnitAdminController::class, 'store'])->name('store');
+        // R3-24: a teaching unit from a proposal, and the speaker's changes into the unit's draft.
+        Route::post('proposals/{proposal}/unit', [ProposalUnitController::class, 'store'])->whereNumber('proposal')->name('proposals.unit');
+        Route::post('units/{unit}/accept', [ProposalUnitController::class, 'accept'])->whereNumber('unit')->name('units.accept');
         Route::get('units/{unit}', [TeachingUnitAdminController::class, 'edit'])->whereNumber('unit')->name('units.edit');
         Route::put('units/{unit}', [TeachingUnitAdminController::class, 'update'])->whereNumber('unit')->name('units.update');
         Route::get('units/{unit}/preview', [TeachingUnitAdminController::class, 'preview'])->whereNumber('unit')->name('units.preview');

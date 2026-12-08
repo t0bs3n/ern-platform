@@ -39,20 +39,32 @@ final class DraftSaver
                 return $draft;
             }
 
-            // Strictly later than the stored time, so a form loaded in the same second still counts as old.
-            $now = now();
-            if ($locked->draft_saved_at !== null && $now->getTimestamp() <= $locked->draft_saved_at->getTimestamp()) {
-                $now = $locked->draft_saved_at->copy()->addSecond();
-            }
-
-            $locked->forceFill([
-                'draft' => $draft,
-                'draft_saved_at' => $now,
-                'draft_saved_by' => $request->user()->id,
-            ])->save();
-            TeachingLog::write(TeachingLog::DRAFT_SAVED, $request->user()->id, $locked->id);
+            self::write($locked, $draft, $request->user()->id);
 
             return null;
         });
+    }
+
+    /**
+     * Stores a new draft on a unit that the caller has locked: the stored time moves strictly forward, the editor and
+     * the log line are set. Split out of save() by R3-24 without a change of behavior, so that "Accept the changes"
+     * writes the draft in the same way (it checks its own stale rule under its own lock order).
+     *
+     * @param  array<string, mixed>  $draft
+     */
+    public static function write(TeachingUnit $locked, array $draft, int $actorId): void
+    {
+        // Strictly later than the stored time, so a form loaded in the same second still counts as old.
+        $now = now();
+        if ($locked->draft_saved_at !== null && $now->getTimestamp() <= $locked->draft_saved_at->getTimestamp()) {
+            $now = $locked->draft_saved_at->copy()->addSecond();
+        }
+
+        $locked->forceFill([
+            'draft' => $draft,
+            'draft_saved_at' => $now,
+            'draft_saved_by' => $actorId,
+        ])->save();
+        TeachingLog::write(TeachingLog::DRAFT_SAVED, $actorId, $locked->id);
     }
 }

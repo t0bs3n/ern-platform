@@ -2,7 +2,15 @@
 
 @php
     use App\Models\TeachingUnit;
+    use App\Teaching\MaterialsAcceptance;
+    use App\Teaching\ProposalStatus;
+    use App\Teaching\UnitDraft;
     use App\Teaching\WithheldTalks;
+
+    // The tag under a title when the speaker sent changes that the team has not accepted yet (R3-24).
+    $sentTag = fn ($proposal): ?string => $proposal !== null && MaterialsAcceptance::waiting($proposal)
+        ? 'Changes from the speaker to review, sent '.$proposal->materials_sent_at->setTimezone(UnitDraft::TIMEZONE)->format('j F Y')
+        : null;
 @endphp
 
 @section('panel')
@@ -15,20 +23,40 @@
             <div class="x-row"><button class="btn btn-primary" type="submit">Create the teaching unit</button></div>
         </form>
 
-        @if ($units->isEmpty())
+        @if ($units->isEmpty() && $proposals->isEmpty())
             <div class="x-empty">No teaching units yet.</div>
         @else
             <div class="x-table">
                 <table class="x-plaintable" style="min-width:50rem">
                     <thead><tr><th>Teaching unit</th><th>Recording</th><th>Guide and handout</th><th>Permissions</th><th>Version</th><th>Status</th><th><span class="x-vh">Actions</span></th></tr></thead>
                     <tbody>
+                        @foreach ($proposals as $proposal)
+                            @php
+                                $tag = $sentTag($proposal);
+                            @endphp
+                            <tr>
+                                <td><strong>{{ $proposal->title }}</strong>@if ($tag)<br><span class="x-tag">{{ $tag }}</span>@endif</td>
+                                <td>Not yet</td>
+                                <td>In preparation</td>
+                                <td>{{ $proposal->perm_recording ? 'Signed' : 'Asked' }}</td>
+                                <td>Draft</td>
+                                <td>{{ ProposalStatus::label($proposal) }}</td>
+                                <td>
+                                    <form method="POST" action="{{ route('admin.teaching.proposals.unit', $proposal) }}">
+                                        @csrf
+                                        <button class="btn btn-outline x-btn-sm" type="submit">Create the teaching unit<span class="x-vh"> from {{ $proposal->title }}</span></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
                         @foreach ($units as $unit)
                             @php
                                 $withheld = WithheldTalks::isWithheld($unit->title);
                                 $published = $unit->version_minor !== null;
+                                $tag = $sentTag($unit->proposal);
                             @endphp
                             <tr>
-                                <td><strong>{{ $unit->title }}</strong></td>
+                                <td><strong>{{ $unit->title }}</strong>@if ($tag)<br><span class="x-tag">{{ $tag }}</span>@endif</td>
                                 <td>{{ $unit->recording_id !== null && $unit->recording_minutes !== null ? 'Ready' : 'Not yet' }}</td>
                                 <td>{{ $unit->status === TeachingUnit::READY ? 'Ready' : 'In preparation' }}</td>
                                 <td>{{ $unit->permission_recording ? 'Signed' : 'Asked' }}</td>
@@ -44,7 +72,18 @@
                                         {{ $unit->status === TeachingUnit::READY ? 'Published' : 'Recording only' }}
                                     @endif
                                 </td>
-                                <td><a class="btn btn-outline x-btn-sm" href="{{ route('admin.teaching.units.edit', $unit) }}">Edit<span class="x-vh"> {{ $unit->title }}</span></a></td>
+                                <td>
+                                    <div class="x-row">
+                                        <a class="btn btn-outline x-btn-sm" href="{{ route('admin.teaching.units.edit', $unit) }}">Edit<span class="x-vh"> {{ $unit->title }}</span></a>
+                                        @if ($tag)
+                                            <form method="POST" action="{{ route('admin.teaching.units.accept', $unit) }}">
+                                                @csrf
+                                                <input type="hidden" name="sent_at" value="{{ $unit->proposal->materials_sent_at->getTimestamp() }}">
+                                                <button class="btn btn-outline x-btn-sm" type="submit">Accept the changes<span class="x-vh"> for {{ $unit->title }}</span></button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -58,5 +97,6 @@
                 </nav>
             @endif
         @endif
+        <p class="x-small x-muted" style="margin:0">Speakers update their own material in “My lectures”. It goes public only after the lecture team has accepted it here.</p>
     </div>
 @endsection

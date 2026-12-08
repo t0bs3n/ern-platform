@@ -13,6 +13,7 @@
     $retry = (int) session('materials_card') === (int) $proposal->id;
     $slideId = 'mat-'.$proposal->id.'-slides';
     $sentOn = $proposal->materials_sent_at?->copy()->setTimezone($zone);
+    $acceptedOn = $proposal->materials_accepted_at?->copy()->setTimezone($zone)->format('j F Y');
     $fields = ['mat_reading' => 'reading', 'mat_questions' => 'questions', 'mat_activity' => 'activity'];
 @endphp
 <div id="materials-{{ $proposal->id }}" style="margin-top:1.25rem">
@@ -29,6 +30,7 @@
                 <small class="x-muted">
                     @if ($row['state'] === 'missing')Missing
                     @elseif ($row['state'] === 'pending'){{ $kind }} {{ $when }}, not yet sent for review
+                    @elseif ($row['state'] === 'accepted')Accepted on {{ $acceptedOn }}
                     @else Sent for review
                     @endif
                     @if ($item === 'slides' && $row['state'] !== 'missing') · {{ UnitSlides::LABELS[$proposal->slides_ext] ?? 'File' }}@endif
