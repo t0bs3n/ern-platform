@@ -1023,7 +1023,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `/lectures` redirects once to `/teaching`.
   - Exactly one h1. No external script or frame.
 
-### [ ] R3-07 Unit page: student materials
+### [x] R3-07 Unit page: student materials (2026-12-08)
 - Model: opus
 - Needs: R3-04, R3-06
 - Can: A student or teacher opens a unit, plays the recording after a click, jumps by chapter or transcript, searches what was said, and reads the readings, questions and reflection prompts.

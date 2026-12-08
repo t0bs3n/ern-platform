@@ -91,3 +91,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-05: The lecture team records the speaker's permissions, adds the slides once sharing is allowed, and an admin can delete a teaching unit after entering the password again.
 - 2026-12-08 R3-10: Teachers read at /teaching/guide how to run the autumn series as a 5 ECTS course and copy the course description.
 - 2026-12-08 R3-11: The lecture team plans the autumn series in the Teaching tab: the year, the time zone, and each lecture with its date, time and topic.
+- 2026-12-08 R3-07: Visitors open a teaching unit at /teaching/<name> with its details, chapters, transcript search and readings; the video only loads from YouTube or Twitch after "Play here".
