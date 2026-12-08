@@ -1387,6 +1387,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: The lecture team schedules proposals into lecture dates as a draft, previews the public list and publishes it. Speakers of newly listed lectures get an e-mail.
 - Mockup: `js/65-admin.js` (view "Autumn program", `draftProg`, `progDiffers`, `freeSlot`, the select "Date" in `propDetail`), `js/90-router.js` (`progpub`, `progprev`, `wf-slot`, `wfnext`)
 - Do:
+  - A proposal that R3-20 added by hand at "Scheduled" has no date yet: the lecture team picks one here, like for any other scheduled proposal.
   - In the proposal detail, from "Scheduled": the select "Date" with the lectures of the series; taken dates are marked "(taken)" and refused with "This date is taken by another lecture."
   - Moving to "Scheduled" takes the first free date. Going below it, or setting an outcome, frees the date.
   - A lecture of the series with a scheduled proposal cannot be removed in the Autumn program (moved here from R3-11): "Unschedule the proposal first."
@@ -1504,6 +1505,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The public program copies and the units keep their speaker line and permission record.
   - Logs one `deleted_by_rule` line with the count. The command's output holds counts only.
   - Including the two gap rules: "Selected" (not yet scheduled) unchanged for 12 months, and "Needs changes" never revised, 12 months after the outcome.
+  - Set `step_changed_at` also in `App\Teaching\ManualProposal::add` (R3-20), for a proposal added by hand.
   - Count the time from a new column `step_changed_at`, not from `updated_at` (renewed links change `updated_at`): add the column, set it in `App\Teaching\ProposalWorkflow` and in `ProposalSpeaker::revise`, and use it for "unchanged for 12 months" (proposed by R3-17).
   - Once a proposal is deleted, its speaker can change or withdraw a permission only by writing to the lecture team (the unit keeps the permission record). Say so in the hand-over note and in the privacy list of R3-27.
   - When a membership ends (R1-32, `App\Members\AnonymizeMember`), the member's proposals stay but are unlinked from the account: `lecture_proposals.user_id` becomes empty (today `REFERENCES` says `keep`). The speaker keeps access through the private link. Decided by Tobi on 8 December 2026. Test: after the end of a membership, the proposals still exist, have no `user_id`, and their private link still works.

@@ -7,6 +7,7 @@
 
 @section('panel')
     @include('admin.teaching._nav', ['part' => 'proposals'])
+    <div class="x-row"><a class="btn btn-outline x-btn-sm" href="{{ route('admin.teaching.proposals.create') }}">Add a proposal by hand</a></div>
     @if ($proposals->isEmpty())
         <div class="x-empty">No proposals yet.</div>
     @else

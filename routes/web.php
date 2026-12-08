@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\LectureProposalAdminController;
 use App\Http\Controllers\Admin\LectureSeriesAdminController;
 use App\Http\Controllers\Admin\LogsController;
+use App\Http\Controllers\Admin\ManualProposalController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
@@ -365,6 +366,9 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::redirect('/', '/admin/teaching/proposals')->name('index');
         // Proposals and the eight steps (R3-17). Every {proposal} is numeric. Every action answers with a redirect to the proposal.
         Route::get('proposals', [LectureProposalAdminController::class, 'index'])->name('proposals');
+        // R3-20: add a proposal by hand. The fixed address "new" stays above {proposal}; the save is limited per account.
+        Route::get('proposals/new', [ManualProposalController::class, 'create'])->name('proposals.create');
+        Route::post('proposals', [ManualProposalController::class, 'store'])->middleware('throttle:30,60,teaching-proposal-add')->name('proposals.store');
         Route::get('proposals/{proposal}', [LectureProposalAdminController::class, 'show'])->whereNumber('proposal')->name('proposals.show');
         Route::post('proposals/{proposal}/next', [LectureProposalAdminController::class, 'next'])->whereNumber('proposal')->name('proposals.next');
         Route::post('proposals/{proposal}/back', [LectureProposalAdminController::class, 'back'])->whereNumber('proposal')->name('proposals.back');

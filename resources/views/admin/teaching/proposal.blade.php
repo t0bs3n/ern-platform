@@ -40,7 +40,7 @@
                     <div><dt>{{ $label }}</dt><dd style="white-space:pre-line">{{ $value }}</dd></div>
                 @endif
             @endforeach
-            <div><dt>Sent on {{ $sent }}</dt><dd>{{ $proposal->series ? 'Autumn series '.$proposal->series->year : 'No call' }}</dd></div>
+            <div><dt>{{ $proposal->source === LectureProposal::SOURCE_MANUAL ? 'Added by hand on' : 'Sent on' }} {{ $sent }}</dt><dd>{{ $proposal->series ? 'Autumn series '.$proposal->series->year : 'No call' }}</dd></div>
         </dl>
 
         @if ($outcome !== null)

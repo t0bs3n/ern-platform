@@ -40,22 +40,23 @@ class LectureProposalRequest extends FormRequest
         // The hidden field for spam robots ("website") has no rule on purpose: whatever a robot puts there
         // must not cause an error that tells it apart. The controller reads it with input().
         $shared = self::lectureRules();
+        $speaker = self::speakerRules();
         $rules = [
             'title' => $shared['title'],
             'description' => $shared['description'],
             'level' => $shared['level'],
             'format' => $shared['format'],
             'outcomes' => $shared['outcomes'],
-            'expertise' => ['nullable', 'string', 'max:'.self::LIMITS['expertise']],
-            'availability' => ['nullable', 'string', 'max:'.self::LIMITS['availability']],
-            'timezone_note' => ['nullable', 'string', 'max:'.self::LIMITS['timezone_note']],
+            'expertise' => $speaker['expertise'],
+            'availability' => $speaker['availability'],
+            'timezone_note' => $speaker['timezone_note'],
             'materials_offer' => $shared['materials_offer'],
             'support_wish' => $shared['support_wish'],
         ];
 
         if ($this->member() === null) {
-            $rules['name'] = ['required', 'string', 'max:'.self::LIMITS['name']];
-            $rules['email'] = ['required', 'string', 'max:'.self::LIMITS['email'], 'email:rfc'];
+            $rules['name'] = $speaker['name'];
+            $rules['email'] = $speaker['email'];
         }
 
         return $rules;
@@ -77,6 +78,23 @@ class LectureProposalRequest extends FormRequest
             'outcomes' => ['nullable', 'string', 'max:'.self::LIMITS['outcomes']],
             'materials_offer' => ['nullable', 'string', 'max:'.self::LIMITS['materials_offer']],
             'support_wish' => ['nullable', 'string', 'max:'.self::LIMITS['support_wish']],
+        ];
+    }
+
+    /**
+     * The rules of part 2 of the form (the speaker). The lecture team's form for a proposal added by hand (R3-20)
+     * uses the same rules. Here the proposal form applies name and e-mail to guests only.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function speakerRules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:'.self::LIMITS['name']],
+            'email' => ['required', 'string', 'max:'.self::LIMITS['email'], 'email:rfc'],
+            'expertise' => ['nullable', 'string', 'max:'.self::LIMITS['expertise']],
+            'availability' => ['nullable', 'string', 'max:'.self::LIMITS['availability']],
+            'timezone_note' => ['nullable', 'string', 'max:'.self::LIMITS['timezone_note']],
         ];
     }
 
