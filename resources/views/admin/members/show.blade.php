@@ -17,7 +17,7 @@
             <h2 class="x-card-h">End of membership</h2>
             @if ($errors->first('end'))
                 @php \App\Support\FormErrorTargets::mark('f-end-err') @endphp
-                <p class="x-err" id="f-end-err" role="alert">{{ $errors->first('end') }}</p>
+                <p class="x-err" id="f-end-err">{{ $errors->first('end') }}</p>
             @endif
             @if ($member->membership_end_requested_at)
                 <p class="x-small">Asked to end the membership on {{ $member->membership_end_requested_at->format('j F Y') }}</p>
@@ -61,7 +61,7 @@
                     @endforeach
                     @if ($rolesError)
                         @php \App\Support\FormErrorTargets::mark('f-roles') @endphp
-                        <p class="x-err" id="f-roles-err" role="alert">{{ $rolesError }}</p>
+                        <p class="x-err" id="f-roles-err">{{ $rolesError }}</p>
                     @endif
                 </fieldset>
                 <button class="btn btn-primary" type="submit" style="margin-top:1rem">Save the rights</button>

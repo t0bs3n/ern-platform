@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Models\Conference;
+use App\Models\News;
 use App\Models\Publication;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
@@ -46,6 +47,7 @@ class FormErrorNoticeTest extends TestCase
     private function assertNotice(TestResponse $response, string $lead, string $id, int $marked = 1): void
     {
         $response->assertOk();
+        $this->assertCount(1, $this->find($response, '//*[@role="alert"]'), 'exactly one alert on the page');
         $notices = $this->find($response, self::NOTICE);
         $this->assertCount(1, $notices, 'exactly one notice');
         $this->assertCount(1, $this->find($response, '//main'.self::NOTICE), 'the notice is inside main');
@@ -269,7 +271,7 @@ class FormErrorNoticeTest extends TestCase
     {
         $page = $this->from('/members/reset-password/x')->followingRedirects()->post('/members/reset-password', ['email' => 'nobody@example.test', 'token' => 'x', 'password' => 'a-long-password-2026', 'password_confirmation' => 'different-password-2026']);
 
-        $this->assertStringNotContainsString('Not signed in.', $page->getContent());
+        $this->assertNotice($page, 'Not saved.', 'f-email');
     }
 
     // Admin
@@ -306,8 +308,9 @@ class FormErrorNoticeTest extends TestCase
     public function test_a_wrong_choice_in_a_group_links_to_its_fieldset(): void
     {
         $page = $this->actingAs($this->admin())->from('/admin/content/news/new')->followingRedirects()
-            ->post('/admin/content/news', ['status' => 'not-a-choice']);
+            ->post('/admin/content/news', ['title' => 'A fine post', 'summary' => 'Short.', 'body' => 'Text.', 'status' => 'not-a-choice']);
 
+        $this->assertNotice($page, 'Not saved.', 'f-status');
         $this->assertSame('fieldset', $this->find($page, '//*[@id="f-status"]')[0]->tagName);
         $this->assertCount(1, $this->find($page, '//*[@id="f-status"]'));
         $page->assertSee('id="f-status-err"', false);
@@ -395,6 +398,82 @@ class FormErrorNoticeTest extends TestCase
     {
         $this->get('/feed/does-not-exist')->assertNotFound();
         $this->get('/system/run-schedule')->assertNotFound();
+        $page = $this->get('/feed/does-not-exist');
+        $this->assertStringContainsString('id="main"', $page->getContent());
+        $this->assertStringNotContainsString('x-formerr', $page->getContent());
+    }
+
+    public function test_a_refused_notice_status_links_to_its_fieldset(): void
+    {
+        $page = $this->actingAs($this->admin())->from('/admin/content/notices/new')->followingRedirects()
+            ->post('/admin/content/notices', ['kind' => 'Info', 'title' => 'A notice', 'body' => 'Text.', 'status' => 'not-a-choice']);
+
+        $this->assertNotice($page, 'Not saved.', 'f-status');
+        $this->assertSame('fieldset', $this->find($page, '//*[@id="f-status"]')[0]->tagName);
+    }
+
+    public function test_a_refused_conference_status_links_to_its_fieldset(): void
+    {
+        $this->seed(ContentSeeder::class);
+        $conference = Conference::firstOrFail();
+        $page = $this->actingAs($this->admin())->from(route('admin.conference.edit', $conference))->followingRedirects()
+            ->put(route('admin.conference.update', $conference), [
+                'name' => $conference->name, 'mode' => 'On site', 'theme' => 'A theme', 'place' => 'A place',
+                'start_date' => '2027-06-01', 'end_date' => '2027-06-03', 'status' => 'not-a-choice',
+            ]);
+
+        $this->assertNotice($page, 'Not saved.', 'f-status');
+        $this->assertSame('fieldset', $this->find($page, '//*[@id="f-status"]')[0]->tagName);
+    }
+
+    public function test_a_refused_key_date_group_links_to_its_fieldset(): void
+    {
+        $this->seed(ContentSeeder::class);
+        $conference = Conference::firstOrFail();
+        $rows = array_fill(0, 13, ['label' => 'Deadline', 'date' => '2027-01-01']);
+        $page = $this->actingAs($this->admin())->from(route('admin.conference.edit', $conference))->followingRedirects()
+            ->put(route('admin.conference.update', $conference), [
+                'name' => $conference->name, 'mode' => 'On site', 'theme' => 'A theme', 'place' => 'A place',
+                'start_date' => '2027-06-01', 'end_date' => '2027-06-03', 'status' => 'upcoming', 'key_dates' => $rows,
+            ]);
+
+        $this->assertNotice($page, 'Not saved.', 'f-kd');
+        $this->assertSame('fieldset', $this->find($page, '//*[@id="f-kd"]')[0]->tagName);
+    }
+
+    public function test_a_wrong_event_kind_and_time_zone_link_to_their_fields(): void
+    {
+        $base = ['title' => 'A talk', 'date' => '2027-03-01'];
+        $kind = $this->actingAs($this->admin())->from('/admin/content/events/new')->followingRedirects()
+            ->post('/admin/content/events', $base + ['kind' => 'not-a-kind', 'timezone' => 'UTC']);
+        $this->assertNotice($kind, 'Not saved.', 'f-kind');
+
+        $zone = $this->actingAs($this->admin())->from('/admin/content/events/new')->followingRedirects()
+            ->post('/admin/content/events', $base + ['kind' => 'Lecture', 'timezone' => 'Nowhere/Land']);
+        $this->assertNotice($zone, 'Not saved.', 'f-timezone');
+    }
+
+    public function test_a_refused_image_removal_links_to_its_checkbox(): void
+    {
+        $news = new News(['title' => 'A post', 'summary' => 'Short.', 'body' => 'Text.', 'status' => News::DRAFT, 'image_alt' => 'An example']);
+        $news->image_path = 'news-images/example.jpg';
+        $news->slug = News::uniqueSlug($news->title);
+        $news->save();
+        $page = $this->actingAs($this->admin())->from('/admin/content/news/'.$news->id)->followingRedirects()
+            ->put('/admin/content/news/'.$news->id, ['title' => 'A fine post', 'summary' => 'Short.', 'body' => 'Text.', 'status' => 'draft', 'image_alt' => 'An example', 'remove_image' => 'maybe']);
+
+        $this->assertNotice($page, 'Not saved.', 'f-remove_image');
+    }
+
+    public function test_a_refused_end_of_membership_links_to_its_message(): void
+    {
+        $admin = $this->admin();
+        $other = User::factory()->withRoles(Role::Admin)->create();
+        $page = $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs($admin)
+            ->from('/admin/members/'.$other->id)->followingRedirects()->post('/admin/members/'.$other->id.'/end');
+
+        $this->assertNotice($page, 'Not saved.', 'f-end-err');
+        $this->assertCount(1, $this->find($page, '//*[@id="f-end-err"][contains(@class,"x-err")]'));
     }
 
     // Stylesheet version

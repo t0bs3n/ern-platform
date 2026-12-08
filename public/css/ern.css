@@ -2584,7 +2584,7 @@ a.x-chip[aria-current="page"] { background: hsl(var(--primary)); border-color: h
 ::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
 .x-member .x-av { color: hsl(var(--primary)); font-size: .875rem; }
 /* Form errors (R1-52): stronger than the mockup on purpose, docs/DECISIONS.md section 4. */
-/* The label rule `.x-field > span` colored the messages grey; this rule is as specific and comes later. */
+/* The label rule `.x-field > span` colored the messages grey; this rule is more specific. */
 .x-err { font-size: .875rem; font-weight: 600; color: hsl(var(--danger)); }
 .x-field > .x-err { font-size: .875rem; font-weight: 600; color: hsl(var(--danger)); }
 /* A line on the left marks a wrong field, a wrong group of choices and a wrong checkbox. */
@@ -2597,5 +2597,3 @@ a.x-chip[aria-current="page"] { background: hsl(var(--primary)); border-color: h
 .x-formerr p { margin: 0; }
 .x-formerr strong, .x-formerr a { color: hsl(var(--danger)); }
 .x-formerr a { font-weight: 600; text-decoration: underline; }
-/* A jump to a field stops below the sticky header. */
-:target { scroll-margin-top: calc(var(--hh, 5rem) + env(safe-area-inset-top, 0px) + 1.5rem); }
