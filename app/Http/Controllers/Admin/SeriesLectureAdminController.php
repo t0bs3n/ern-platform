@@ -83,6 +83,9 @@ class SeriesLectureAdminController extends Controller
             if ($locked === null) {
                 return 'Nothing changed: the lecture is gone already.';
             }
+            if ($locked->proposal_id !== null) {
+                return 'Unschedule the proposal first.';
+            }
             if ($locked->hasPublicSpeaker()) {
                 return 'This lecture has a public speaker. It cannot be removed.';
             }

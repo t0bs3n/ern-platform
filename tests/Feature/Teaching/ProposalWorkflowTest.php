@@ -8,6 +8,7 @@ use App\Models\Publication;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Models\User;
+use App\Teaching\ProgramDates;
 use App\Teaching\ProposalLink;
 use App\Teaching\ProposalWorkflow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -53,7 +54,7 @@ class ProposalWorkflowTest extends TestCase
 
         foreach (range(0, 6) as $step) {
             $this->act($proposal, 'next', $this->seen($proposal->fresh()))->assertRedirect($this->url($proposal))
-                ->assertSessionHas('status', 'Moved to: '.LectureProposal::STEPS[$step + 1].'.');
+                ->assertSessionHas('status', 'Moved to: '.LectureProposal::STEPS[$step + 1].'.'.($step + 1 === 3 ? ProgramDates::NO_FREE_DATE : ''));
         }
         $this->assertSame(7, (int) $proposal->fresh()->step);
         $lines = TeachingLog::where('lecture_proposal_id', $proposal->id)->orderBy('id')->get();

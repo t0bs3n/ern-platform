@@ -87,6 +87,9 @@
                         </form>
                     @endif
                 </div>
+                @if ($step >= 3)
+                    @include('admin.teaching._date')
+                @endif
                 <form method="POST" action="{{ route('admin.teaching.proposals.outcome', $proposal) }}">
                     @csrf
                     @include('admin.teaching._stamp')

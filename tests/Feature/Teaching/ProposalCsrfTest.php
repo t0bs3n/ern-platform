@@ -4,6 +4,8 @@ namespace Tests\Feature\Teaching;
 
 use App\Enums\Role;
 use App\Models\LectureProposal;
+use App\Models\LectureSeries;
+use App\Models\SeriesLecture;
 use App\Models\TeachingLog;
 use App\Models\User;
 use App\Teaching\ProposalContact;
@@ -45,6 +47,21 @@ class ProposalCsrfTest extends TestCase
 
         $this->assertNotNull(LectureProposal::find($proposal->id));
         $this->assertSame($before, $proposal->fresh()->only(['name', 'email', 'token_hash']));
+        Mail::assertNothingSent();
+        $this->assertSame(0, TeachingLog::count());
+    }
+
+    public function test_the_date_and_publish_the_program_without_the_token_answer_419_and_change_nothing(): void
+    {
+        $series = LectureSeries::factory()->published()->create(['year' => 2031]);
+        $lecture = SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'starts_at' => '2031-09-10 14:00:00']);
+        $proposal = LectureProposal::factory()->create(['step' => 3, 'lecture_series_id' => $series->id]);
+
+        $this->as()->put('/admin/teaching/proposals/'.$proposal->id.'/date', ['lecture_id' => (string) $lecture->id, 'at_lecture' => '', 'at_step' => '3', 'at_outcome' => ''])->assertStatus(419);
+        $this->as()->post('/admin/teaching/program/series/'.$series->id.'/publish-program', ['plan' => str_repeat('a', 64)])->assertStatus(419);
+
+        $this->assertNull($lecture->fresh()->proposal_id);
+        $this->assertNull($lecture->fresh()->public_proposal_id);
         Mail::assertNothingSent();
         $this->assertSame(0, TeachingLog::count());
     }

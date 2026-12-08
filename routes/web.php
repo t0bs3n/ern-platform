@@ -378,6 +378,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('proposals/{proposal}/next', [LectureProposalAdminController::class, 'next'])->whereNumber('proposal')->name('proposals.next');
         Route::post('proposals/{proposal}/back', [LectureProposalAdminController::class, 'back'])->whereNumber('proposal')->name('proposals.back');
         Route::post('proposals/{proposal}/outcome', [LectureProposalAdminController::class, 'outcome'])->whereNumber('proposal')->name('proposals.outcome');
+        // R3-21: the date of a scheduled proposal in the draft program (an empty value is "No date").
+        Route::put('proposals/{proposal}/date', [LectureProposalAdminController::class, 'date'])->whereNumber('proposal')->name('proposals.date');
         Route::post('proposals/{proposal}/reopen', [LectureProposalAdminController::class, 'reopen'])->whereNumber('proposal')->name('proposals.reopen');
         Route::post('proposals/{proposal}/feedback', [LectureProposalAdminController::class, 'feedback'])->whereNumber('proposal')->name('proposals.feedback');
         Route::put('proposals/{proposal}/owner', [LectureProposalAdminController::class, 'owner'])->whereNumber('proposal')->name('proposals.owner');
@@ -394,6 +396,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('program', [LectureSeriesAdminController::class, 'store'])->name('program.store');
         Route::put('program/series/{series}', [LectureSeriesAdminController::class, 'update'])->whereNumber('series')->name('program.update');
         Route::post('program/series/{series}/publish', [LectureSeriesAdminController::class, 'publish'])->whereNumber('series')->name('program.publish');
+        // R3-21: "Publish the program" copies the draft speakers of the lectures ahead into the public copy.
+        Route::post('program/series/{series}/publish-program', [LectureSeriesAdminController::class, 'publishProgram'])->whereNumber('series')->name('program.publish-program');
         Route::post('program/series/{series}/draft', [LectureSeriesAdminController::class, 'draft'])->whereNumber('series')->name('program.draft');
         Route::post('program/series/{series}/lectures', [SeriesLectureAdminController::class, 'store'])->whereNumber('series')->name('program.lectures.store');
         Route::get('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'edit'])->whereNumber('lecture')->name('program.lectures.edit');

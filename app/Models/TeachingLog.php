@@ -48,6 +48,8 @@ class TeachingLog extends Model
 
     public const CONTACT_CHANGED = 'contact_changed';
 
+    public const DATE = 'date';
+
     public const SERIES_CHANGED = 'series_changed';
 
     public const PROGRAM_PUBLISHED = 'program_published';
@@ -82,6 +84,7 @@ class TeachingLog extends Model
         self::NOTES,
         self::LINK_RENEWED,
         self::CONTACT_CHANGED,
+        self::DATE,
         self::SERIES_CHANGED,
         self::PROGRAM_PUBLISHED,
         self::MATERIALS_SENT,

@@ -19,7 +19,7 @@ final class ProposalSpeaker
     /** The fields of parts 1 and 3 of the form. Name and address are changed by the lecture team on request. */
     public const REVISE_FIELDS = ['title', 'description', 'level', 'format', 'outcomes', 'materials_offer', 'support_wish'];
 
-    /** Withdraw: below "Scheduled" and without an outcome. */
+    /** Withdraw: below "Scheduled" and without an outcome. A public copy of the speaker's lecture goes at once (R3-21). */
     public static function withdraw(LectureProposal $proposal, ?int $actorId): bool
     {
         return DB::transaction(function () use ($proposal, $actorId) {
@@ -29,6 +29,9 @@ final class ProposalSpeaker
             }
             $row->forceFill(['outcome' => 'withdrawn', 'outcome_at' => now()])->save();
             TeachingLog::write(TeachingLog::WITHDRAWN, $actorId, proposal: $row->id);
+            // R3-21: a speaker who was listed, then stepped back, and now withdraws leaves the public program at once.
+            ProgramDates::free($row, $actorId, now());
+            ProgramDates::clearPublic($row, $actorId, now());
 
             return true;
         });

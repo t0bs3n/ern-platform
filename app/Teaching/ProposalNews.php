@@ -32,6 +32,7 @@ final class ProposalNews
         'declined' => ['sentence' => 'The proposal was not selected for this autumn. Thank you for offering it. The feedback in My lectures says why.', 'status' => ProposalStatus::OUTCOME_LABELS['declined']],
         'deferred' => ['sentence' => ProposalStatus::OUTCOME_MESSAGES['deferred'], 'status' => ProposalStatus::OUTCOME_LABELS['deferred']],
         'canceled' => ['sentence' => ProposalStatus::OUTCOME_MESSAGES['canceled'], 'status' => ProposalStatus::OUTCOME_LABELS['canceled']],
+        'listed' => ['sentence' => 'Your lecture is now listed in the public program of the autumn series, with your name and the title and description of your proposal. You find your date in My lectures.', 'status' => null],
         'paper_permission' => ['sentence' => 'The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures.', 'status' => null],
     ];
 

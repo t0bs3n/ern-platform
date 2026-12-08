@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\LectureProposal;
+use App\Teaching\ProgramDates;
 use App\Teaching\ProposalContact;
 use App\Teaching\ProposalDeleter;
 use App\Teaching\ProposalNews;
@@ -36,7 +37,10 @@ class LectureProposalAdminController extends Controller
 
     public function show(LectureProposal $proposal): View
     {
-        $proposal->load(['series', 'owner', 'feedback']);
+        $proposal->load(['series', 'owner', 'feedback', 'seriesLecture.series']);
+        $lecture = $proposal->seriesLecture;
+        $now = now();
+        $scheduled = (int) $proposal->step >= 3 && $proposal->outcome === null;
         $owners = ProposalOwners::query()->get(['id', 'first_name', 'last_name'])->pluck('full_name', 'id')->all();
         $ownerGone = $proposal->owner_id !== null && ! array_key_exists((int) $proposal->owner_id, $owners);
 
@@ -49,25 +53,29 @@ class LectureProposalAdminController extends Controller
             'contactHash' => ProposalContact::contactHash($proposal->name, $proposal->email),
             'canDelete' => ProposalDeleter::canDelete($proposal),
             'allowed' => ProposalWorkflow::allowedOutcomes((int) $proposal->step),
+            'lecture' => $lecture,
+            'lectureStarted' => $lecture?->hasStarted($now) ?? false,
+            'dateOptions' => $scheduled ? ProgramDates::options($lecture?->id, $proposal->id, $now) : collect(),
         ]);
     }
 
     public function next(Request $request, LectureProposal $proposal): RedirectResponse
     {
         return $this->change($request, $proposal, function (array $seen) use ($request, $proposal): array {
-            $step = ProposalWorkflow::next($proposal->id, $seen[0], $seen[1], $request->user()->id);
+            ['step' => $step, 'dated' => $dated] = ProposalWorkflow::next($proposal->id, $seen[0], $seen[1], $request->user()->id);
             $kind = ProposalNews::forStep($step - 1, $step);
+            $program = $step === 3 ? ($dated ? ProgramDates::SCHEDULED : ProgramDates::NO_FREE_DATE) : '';
 
-            return ['Moved to: '.LectureProposal::STEPS[$step].'.', $kind === null || ProposalNews::send($proposal->id, $kind)];
+            return ['Moved to: '.LectureProposal::STEPS[$step].'.'.$program, $kind === null || ProposalNews::send($proposal->id, $kind)];
         });
     }
 
     public function back(Request $request, LectureProposal $proposal): RedirectResponse
     {
         return $this->change($request, $proposal, function (array $seen) use ($request, $proposal): string {
-            $step = ProposalWorkflow::back($proposal->id, $seen[0], $seen[1], $request->user()->id);
+            ['step' => $step, 'freed' => $freed] = ProposalWorkflow::back($proposal->id, $seen[0], $seen[1], $request->user()->id);
 
-            return 'Moved back to: '.LectureProposal::STEPS[$step].'.';
+            return 'Moved back to: '.LectureProposal::STEPS[$step].'.'.($freed ? ProgramDates::FREED : '');
         });
     }
 
@@ -79,12 +87,30 @@ class LectureProposalAdminController extends Controller
         }
 
         return $this->change($request, $proposal, function (array $seen) use ($request, $proposal, $input): array {
-            $outcome = ProposalWorkflow::setOutcome($proposal->id, $seen[0], $seen[1], (string) $input->validated()['outcome'], $request->user()->id);
+            ['outcome' => $outcome, 'freed' => $freed, 'cleared' => $cleared] = ProposalWorkflow::setOutcome($proposal->id, $seen[0], $seen[1], (string) $input->validated()['outcome'], $request->user()->id);
 
             $kind = ProposalNews::forOutcome($outcome);
+            $program = $cleared ? ProgramDates::FREED_AND_PUBLIC : ($freed ? ProgramDates::FREED : '');
 
-            return ['Outcome set: '.ProposalStatus::OUTCOME_LABELS[$outcome].'. The speaker sees it in “My lectures”.', $kind === null || ProposalNews::send($proposal->id, $kind)];
+            return ['Outcome set: '.ProposalStatus::OUTCOME_LABELS[$outcome].'. The speaker sees it in “My lectures”.'.$program, $kind === null || ProposalNews::send($proposal->id, $kind)];
         });
+    }
+
+    /** The date of the draft program (R3-21). An empty `lecture_id` is "No date". Everything else is checked under the lock. */
+    public function date(Request $request, LectureProposal $proposal): RedirectResponse
+    {
+        $input = Validator::make($request->all(), [
+            'lecture_id' => ['nullable', 'integer', 'min:1'],
+            'at_lecture' => ['nullable', 'integer', 'min:1'],
+        ], ['lecture_id.*' => ProgramDates::BAD, 'at_lecture.*' => ProposalWorkflow::STALE]);
+        if ($input->fails()) {
+            return $this->toProposal($proposal)->withErrors($input);
+        }
+        $values = $input->validated();
+        $lectureId = ($values['lecture_id'] ?? null) === null ? null : (int) $values['lecture_id'];
+        $seenLecture = ($values['at_lecture'] ?? null) === null ? null : (int) $values['at_lecture'];
+
+        return $this->change($request, $proposal, fn (array $seen): string => ProgramDates::change($proposal->id, $seen[0], $seen[1], $lectureId, $seenLecture, $request->user()->id, now()));
     }
 
     public function reopen(Request $request, LectureProposal $proposal): RedirectResponse

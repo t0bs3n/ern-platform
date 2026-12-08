@@ -1396,7 +1396,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Publish the program" (POST, one transaction):
     - copies title, name, description and level of each scheduled proposal into `public_*`, or clears them for an open slot;
     - the "differs" check and publishing touch only lectures whose `starts_at` is in the future, so past lectures keep their public copies even after their proposal was deleted by rule (R3-26);
-    - sends `LectureListed` (a fixed text, the date in the series' time zone with its name, the address of the lecture page, the private link) only to speakers who are newly listed;
+    - sends the news e-mail of kind `listed` (a new line in `App\Teaching\ProposalNews::KINDS`, no new mail class) only to speakers who are newly listed. It follows the rule of R3-19 (decided by Tobi on 8 December 2026): a fixed text, no private link, no renewal, no date, no title, no name, no address of the lecture page. It tells the speaker to open "My lectures" with the link they already have;
     - logs `program_published`;
     - says "Published. The Teaching page and the events calendar show the new program."
   - "My lectures" shows ", not public yet." until then.
@@ -1405,7 +1405,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Assign; a taken date is refused; the date is freed on step back and on an outcome.
   - The "differs" notice. The preview leaves the public pages unchanged.
   - Publishing copies the values, and later changes to a proposal stay private until the next publication.
-  - E-mail only to newly listed speakers (publishing again sends none). A speaker who was unscheduled disappears from the public list when published.
+  - E-mail only to newly listed speakers (publishing again sends none); it holds no private link. A speaker who was unscheduled disappears from the public list when published.
   - A lecture with a scheduled proposal cannot be removed.
   - After a past lecture's proposal is deleted by rule, the notice does not report a difference for it, and publishing again keeps its public copy.
   - Access as stated for the release.

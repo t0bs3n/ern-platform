@@ -15,7 +15,8 @@ use Throwable;
 
 /**
  * One lecture date of a series (R3-11). `starts_at` is stored in UTC and shown in the series' time
- * zone. Dates and topics only: the public_* columns stay empty until R3-21.
+ * zone. `proposal_id` is the draft speaker; the public_* columns hold the published copy and are written only
+ * by "Publish the program" (R3-21), and cleared at once when a listed speaker withdraws or the lecture is canceled.
  */
 class SeriesLecture extends Model
 {
@@ -41,6 +42,12 @@ class SeriesLecture extends Model
         return $this->belongsTo(LectureSeries::class, 'lecture_series_id');
     }
 
+    /** The draft speaker of this date (R3-21). @return BelongsTo<LectureProposal, $this> */
+    public function proposal(): BelongsTo
+    {
+        return $this->belongsTo(LectureProposal::class, 'proposal_id');
+    }
+
     /** @return BelongsTo<TeachingUnit, $this> */
     public function teachingUnit(): BelongsTo
     {
@@ -55,6 +62,21 @@ class SeriesLecture extends Model
     public function scopeOfPublishedSeries(Builder $query): void
     {
         $query->whereHas('series', fn ($series) => $series->published());
+    }
+
+    /**
+     * Lectures that have not started yet (R3-21): the only ones the draft program and publishing touch.
+     *
+     * @param  Builder<SeriesLecture>  $query
+     */
+    public function scopeAhead(Builder $query, CarbonInterface $now): void
+    {
+        $query->where('starts_at', '>', $now->copy()->utc()->format('Y-m-d H:i:s'));
+    }
+
+    public function hasStarted(CarbonInterface $now): bool
+    {
+        return $this->starts_at->lessThanOrEqualTo($now);
     }
 
     /**

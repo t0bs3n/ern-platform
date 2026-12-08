@@ -49,10 +49,14 @@ final class ProposalWorkflow
         ][$step] ?? [];
     }
 
-    /** One step forward. Returns the new step. */
-    public static function next(int $id, mixed $atStep, mixed $atOutcome, ?int $actorId): int
+    /**
+     * One step forward. Moving to "Scheduled" takes the first free date of the proposal's series (R3-21).
+     *
+     * @return array{step: int, dated: bool} The new step and whether a date was taken.
+     */
+    public static function next(int $id, mixed $atStep, mixed $atOutcome, ?int $actorId): array
     {
-        return DB::transaction(function () use ($id, $atStep, $atOutcome, $actorId): int {
+        return DB::transaction(function () use ($id, $atStep, $atOutcome, $actorId): array {
             $row = self::lockSeen($id, $atStep, $atOutcome);
             $step = (int) $row->step;
             if ($row->outcome !== null || $step >= self::LAST) {
@@ -66,15 +70,20 @@ final class ProposalWorkflow
             }
             $row->forceFill(['step' => $step + 1])->save();
             TeachingLog::write(TeachingLog::STEP, $actorId, proposal: $row->id, detail: ($step + 1).' to '.($step + 2));
+            $dated = $step + 1 === 3 && ProgramDates::takeFirstFree($row, $actorId, now());
 
-            return $step + 1;
+            return ['step' => $step + 1, 'dated' => $dated];
         });
     }
 
-    /** One step back. Returns the new step. */
-    public static function back(int $id, mixed $atStep, mixed $atOutcome, ?int $actorId): int
+    /**
+     * One step back. Going below "Scheduled" frees the date (R3-21); the public copy stays until the next publication.
+     *
+     * @return array{step: int, freed: bool} The new step and whether a date was freed.
+     */
+    public static function back(int $id, mixed $atStep, mixed $atOutcome, ?int $actorId): array
     {
-        return DB::transaction(function () use ($id, $atStep, $atOutcome, $actorId): int {
+        return DB::transaction(function () use ($id, $atStep, $atOutcome, $actorId): array {
             $row = self::lockSeen($id, $atStep, $atOutcome);
             $step = (int) $row->step;
             if ($row->outcome !== null || $step <= 0) {
@@ -82,23 +91,32 @@ final class ProposalWorkflow
             }
             $row->forceFill(['step' => $step - 1])->save();
             TeachingLog::write(TeachingLog::STEP, $actorId, proposal: $row->id, detail: ($step + 1).' to '.$step);
+            $freed = $step === 3 && ProgramDates::free($row, $actorId, now());
 
-            return $step - 1;
+            return ['step' => $step - 1, 'freed' => $freed];
         });
     }
 
-    /** Sets an outcome. Returns its key. */
-    public static function setOutcome(int $id, mixed $atStep, mixed $atOutcome, string $outcome, ?int $actorId): string
+    /**
+     * Sets an outcome. Every outcome frees the draft date (R3-21). Withdrawn and Canceled also clear the public copy of
+     * the lecture at once, in the same change (decided on 8 December 2026 in the safe direction, Tobi to confirm).
+     *
+     * @return array{outcome: string, freed: bool, cleared: bool} The key, whether a date was freed, whether a public copy was cleared.
+     */
+    public static function setOutcome(int $id, mixed $atStep, mixed $atOutcome, string $outcome, ?int $actorId): array
     {
-        return DB::transaction(function () use ($id, $atStep, $atOutcome, $outcome, $actorId): string {
+        return DB::transaction(function () use ($id, $atStep, $atOutcome, $outcome, $actorId): array {
             $row = self::lockSeen($id, $atStep, $atOutcome);
             if ($row->outcome !== null || ! in_array($outcome, self::allowedOutcomes((int) $row->step), true)) {
                 throw new ProposalRefused('outcome', 'This outcome is not possible at this step.');
             }
             $row->forceFill(['outcome' => $outcome, 'outcome_at' => now()])->save();
             TeachingLog::write(TeachingLog::OUTCOME, $actorId, proposal: $row->id, detail: $outcome);
+            $now = now();
+            $freed = ProgramDates::free($row, $actorId, $now);
+            $cleared = in_array($outcome, ProgramDates::CLEARS_PUBLIC, true) && ProgramDates::clearPublic($row, $actorId, $now);
 
-            return $outcome;
+            return ['outcome' => $outcome, 'freed' => $freed, 'cleared' => $cleared];
         });
     }
 
