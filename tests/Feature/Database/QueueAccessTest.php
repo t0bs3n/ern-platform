@@ -53,15 +53,13 @@ class QueueAccessTest extends TestCase
     #[DataProvider('addresses')]
     public function test_database_lead_is_allowed(string $method, string $url): void
     {
-        $response = $this->send(User::factory()->withRoles(Role::DatabaseLead)->create(), $method, $url);
-        $this->assertContains($response->getStatusCode(), [200, 302]);
+        $this->assertAllowed($this->send(User::factory()->withRoles(Role::DatabaseLead)->create(), $method, $url), $url);
     }
 
     #[DataProvider('addresses')]
     public function test_admin_is_allowed(string $method, string $url): void
     {
-        $response = $this->send(User::factory()->withRoles(Role::Admin)->create(), $method, $url);
-        $this->assertContains($response->getStatusCode(), [200, 302]);
+        $this->assertAllowed($this->send(User::factory()->withRoles(Role::Admin)->create(), $method, $url), $url);
     }
 
     #[DataProvider('addresses')]
@@ -96,6 +94,29 @@ class QueueAccessTest extends TestCase
             $this->actingAs($lead)->get('/admin/database/queue/'.$this->candidate->id.'/'.$action)->assertStatus(405);
         }
         $this->assertNothingChanged();
+    }
+
+    /** A GET opens the page; a POST goes back to the queue and does what its name says. */
+    private function assertAllowed(TestResponse $response, string $url): void
+    {
+        if (str_ends_with($url, '/publish') || str_ends_with($url, '/reject') || str_ends_with($url, '/undo')) {
+            $response->assertRedirect('/admin/database/queue');
+            $fresh = $this->candidate->fresh();
+            if (str_ends_with($url, '/publish')) {
+                $this->assertSame(PublicationCandidate::PUBLISHED, $fresh->status);
+                $this->assertSame(1, Publication::count());
+                $response->assertSessionHas('status', 'Published in the database.');
+            } elseif (str_ends_with($url, '/reject')) {
+                $this->assertSame(PublicationCandidate::REJECTED, $fresh->status);
+                $this->assertSame(0, Publication::count());
+            } else {
+                $this->assertSame(PublicationCandidate::NEW, $fresh->status);
+                $response->assertSessionHas('status', 'Nothing changed: this article waits for a check.');
+            }
+
+            return;
+        }
+        $response->assertOk();
     }
 
     private function assertNothingChanged(): void

@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -74,11 +75,14 @@ final class CandidateQueue
             return DB::transaction(fn () => $this->publishLocked($candidate->getKey(), $input, $user));
         } catch (UniqueConstraintViolationException $e) {
             // "Add by DOI" took the same DOI at the same moment. The next press marks this one as a duplicate.
-            if (! str_contains($e->getMessage(), 'doi')) {
-                throw $e;
+            // The index is named in the message: MySQL and MariaDB give its key name, SQLite the column.
+            if (preg_match('/publications_doi_unique|publications\.doi\b/', $e->getMessage())) {
+                return new QueueOutcome('Not published: the database has this DOI already.');
             }
+            // Any other clash: a fixed text, and only the class is logged (the message holds article data).
+            Log::warning('Queue publish stopped by a database clash.', ['exception' => $e::class]);
 
-            return new QueueOutcome('Not published: the database has this DOI already.');
+            return new QueueOutcome('Not published: the database refused the entry. Nothing was changed.');
         }
     }
 
@@ -110,7 +114,8 @@ final class CandidateQueue
         $entry = $candidate->publication_id ? Publication::find($candidate->publication_id) : null;
         if ($entry !== null) {
             // Published once, undone, and published again: the same entry comes back with the same address.
-            $entry->fill($data);
+            // Only what the form sent is written, so corrections made under Entries in between stay.
+            $entry->fill(array_intersect_key($data, $input));
             $entry->forceFill(['status' => Publication::PUBLISHED, 'checked_at' => now()])->save();
         } else {
             $entry = Publication::createWithUniqueSlug($data + [
@@ -182,7 +187,7 @@ final class CandidateQueue
     {
         $linked = $candidate->publication_id ? Publication::find($candidate->publication_id) : null;
         if ($linked !== null && $linked->status === Publication::MERGED) {
-            return $linked;
+            return $linked->mergedInto ?? $linked;
         }
 
         return Publication::query()

@@ -3,13 +3,17 @@
 namespace Tests\Feature\Database;
 
 use App\Admin\LogLines;
+use App\Database\ArticleSearch;
+use App\Database\Sources\FoundWork;
+use App\Database\Sources\Source;
 use App\Enums\Role;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\PublicationCandidate;
 use App\Models\User;
-use Illuminate\Contracts\Console\Kernel;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -409,6 +413,7 @@ class QueueTest extends TestCase
         $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/undo')
             ->assertSessionHas('status', 'Not undone: the entry was merged into another. Open it under Entries.');
         $this->assertSame(PublicationCandidate::PUBLISHED, $c->fresh()->status);
+        $this->assertSame(Publication::MERGED, $kept->fresh()->status);
     }
 
     public function test_decided_list_shows_only_the_last_7_days_with_undo(): void
@@ -430,6 +435,7 @@ class QueueTest extends TestCase
 
     public function test_nothing_is_published_without_a_press(): void
     {
+        config(['services.sources' => ['contact_email' => 'ern-test@example.test', 'openalex_key' => null, 'ncbi_key' => null]]);
         $c = $this->candidate();
         $this->actingAs($this->lead)->get('/admin/database/queue')->assertOk();
         $this->actingAs($this->lead)->get('/admin/database/queue/'.$c->id)->assertOk();
@@ -438,7 +444,83 @@ class QueueTest extends TestCase
 
         $this->assertSame(0, Publication::count());
         $this->assertSame(PublicationCandidate::NEW, $c->fresh()->status);
-        $this->assertSame([], array_filter(array_keys(app(Kernel::class)->all()), fn ($n) => str_contains($n, 'ern:publish')));
+
+        // The nightly search finds a new article and queues it, but publishes nothing.
+        $source = new class extends Source
+        {
+            public function name(): string
+            {
+                return 'Crossref';
+            }
+
+            protected function paceMs(): int
+            {
+                return 0;
+            }
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function findSince(CarbonImmutable $from, array $terms): iterable
+            {
+                yield new FoundWork('crossref', 'night-1', '10.9998/night.1', 'article', 'Esports at night (example)', 'Invented, A.', 2026, 'Journal (example)', null, true, null, null);
+            }
+        };
+        (new ArticleSearch)->run(['crossref' => $source], CarbonImmutable::now()->addMinutes(ArticleSearch::RUN_MINUTES));
+        $this->assertSame(2, PublicationCandidate::where('status', PublicationCandidate::NEW)->count());
+        $this->assertSame(0, Publication::count());
+    }
+
+    public function test_a_doi_taken_during_the_press_stops_it_with_a_message_and_publishes_nothing(): void
+    {
+        $c = $this->candidate(['doi' => '10.9998/race.1']);
+        $done = false;
+        // "Add by DOI" wins the race: the database itself refuses the second row with this DOI.
+        Publication::creating(function () use (&$done) {
+            if (! $done) {
+                $done = true;
+                foreach (['race-2026', 'race-2026-b'] as $slug) {
+                    DB::table('publications')->insert([
+                        'slug' => $slug, 'type' => 'article', 'title' => 'Raced', 'authors' => 'Race, A.', 'year' => 2026, 'venue' => 'V',
+                        'doi' => '10.9998/race.1', 'language' => 'en', 'status' => 'published', 'source' => 'manual',
+                    ]);
+                }
+            }
+        });
+
+        $this->publish($c)->assertRedirect('/admin/database/queue')->assertSessionHas('status', 'Not published: the database has this DOI already.');
+
+        // The whole press was rolled back: no entry, the article still waits, no log line.
+        $this->assertSame(0, Publication::count());
+        $this->assertSame(PublicationCandidate::NEW, $c->fresh()->status);
+        $this->assertDatabaseCount('database_log', 0);
+    }
+
+    public function test_corrections_made_under_entries_stay_when_publishing_again_from_the_queue(): void
+    {
+        $c = $this->candidate();
+        $this->publish($c);
+        $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/undo');
+        Publication::sole()->forceFill(['title' => 'Corrected under Entries (example)'])->save();
+
+        $this->publish($c, ['topic' => 'Psychology']);
+
+        $this->assertSame('Corrected under Entries (example)', Publication::sole()->title);
+        $this->assertSame(Publication::PUBLISHED, Publication::sole()->status);
+    }
+
+    public function test_a_duplicate_of_a_merged_entry_points_to_the_kept_entry(): void
+    {
+        $kept = Publication::factory()->create();
+        $merged = Publication::factory()->create(['status' => Publication::MERGED, 'merged_into_id' => $kept->id]);
+        $c = $this->candidate(['status' => PublicationCandidate::NEW, 'publication_id' => $merged->id]);
+
+        $this->publish($c);
+
+        $this->assertSame(PublicationCandidate::DUPLICATE, $c->fresh()->status);
+        $this->assertSame($kept->id, $c->fresh()->publication_id);
     }
 
     public function test_posts_need_the_csrf_token(): void
@@ -459,14 +541,14 @@ class QueueTest extends TestCase
     public function test_overview_line_and_tile_match_the_number_of_new_candidates(): void
     {
         $page = $this->actingAs($this->lead)->get('/admin')->assertOk();
-        $page->assertSee('Articles to check')->assertDontSee('wait for a check')->assertDontSee('waits for a check');
+        $page->assertSeeInOrder(['<b>0</b>', 'Articles to check'], false)->assertDontSee('wait for a check')->assertDontSee('waits for a check');
 
         $this->candidate();
-        $this->actingAs($this->lead)->get('/admin')->assertSee('1 new article waits for a check')->assertSee('Database Lead')->assertSee('Check');
+        $this->actingAs($this->lead)->get('/admin')->assertSeeInOrder(['<b>1</b>', 'Articles to check'], false)->assertSee('1 new article waits for a check')->assertSee('Database Lead')->assertSee('Check');
 
         PublicationCandidate::factory()->count(2)->create();
         PublicationCandidate::factory()->create(['status' => PublicationCandidate::REJECTED, 'decided_at' => now()]);
-        $this->actingAs($this->lead)->get('/admin')->assertSee('3 new articles wait for a check');
+        $this->actingAs($this->lead)->get('/admin')->assertSeeInOrder(['<b>3</b>', 'Articles to check'], false)->assertSee('3 new articles wait for a check');
     }
 
     public function test_overview_line_and_tile_are_not_shown_to_an_editor(): void
