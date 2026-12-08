@@ -29,11 +29,14 @@ final class Lines
         return implode("\n", self::clean($lines));
     }
 
-    /** @param  array<int|string, mixed>  $lines */
-    public static function fits(array $lines): bool
+    /**
+     * @param  array<int|string, mixed>  $lines
+     * @param  int  $maxLines  The unit editor allows 10; the questions of a series lecture allow 5 (R3-11).
+     */
+    public static function fits(array $lines, int $maxLines = self::MAX_LINES): bool
     {
         $lines = self::clean($lines);
-        if (count($lines) > self::MAX_LINES) {
+        if (count($lines) > $maxLines) {
             return false;
         }
         foreach ($lines as $line) {

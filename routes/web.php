@@ -9,12 +9,14 @@ use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\DatabaseDuplicatesController;
 use App\Http\Controllers\Admin\DatabaseQueueController;
 use App\Http\Controllers\Admin\EventAdminController;
+use App\Http\Controllers\Admin\LectureSeriesAdminController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
+use App\Http\Controllers\Admin\SeriesLectureAdminController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeachingUnitAdminController;
 use App\Http\Controllers\Admin\TeachingUnitDeleteController;
@@ -309,9 +311,19 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('lists/{list}', [ReadingListAdminController::class, 'destroy'])->whereNumber('list')->name('lists.destroy');
     });
 
-    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. Proposals (R3-17) and the autumn program (R3-11) come later.
+    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. The autumn program is in the same group (R3-11). Proposals (R3-17) come later.
     Route::middleware('can:manage-teaching')->prefix('teaching')->name('admin.teaching.')->group(function () {
         Route::redirect('/', '/admin/teaching/library')->name('index');
+        // The autumn program (R3-11): series, their lectures, publishing. Every {series} and {lecture} is numeric.
+        Route::get('program', [LectureSeriesAdminController::class, 'show'])->name('program');
+        Route::post('program', [LectureSeriesAdminController::class, 'store'])->name('program.store');
+        Route::put('program/series/{series}', [LectureSeriesAdminController::class, 'update'])->whereNumber('series')->name('program.update');
+        Route::post('program/series/{series}/publish', [LectureSeriesAdminController::class, 'publish'])->whereNumber('series')->name('program.publish');
+        Route::post('program/series/{series}/draft', [LectureSeriesAdminController::class, 'draft'])->whereNumber('series')->name('program.draft');
+        Route::post('program/series/{series}/lectures', [SeriesLectureAdminController::class, 'store'])->whereNumber('series')->name('program.lectures.store');
+        Route::get('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'edit'])->whereNumber('lecture')->name('program.lectures.edit');
+        Route::put('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'update'])->whereNumber('lecture')->name('program.lectures.update');
+        Route::delete('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'destroy'])->whereNumber('lecture')->name('program.lectures.destroy');
         Route::get('library', [TeachingUnitAdminController::class, 'library'])->name('library');
         Route::post('library', [TeachingUnitAdminController::class, 'store'])->name('store');
         Route::get('units/{unit}', [TeachingUnitAdminController::class, 'edit'])->whereNumber('unit')->name('units.edit');

@@ -33,4 +33,16 @@ class LinesTest extends TestCase
         $this->assertTrue(Lines::fits([str_repeat("\u{00FC}", 300)]));
         $this->assertFalse(Lines::fits([str_repeat("\u{00FC}", 301)]));
     }
+
+    public function test_fits_with_a_smaller_line_limit(): void
+    {
+        $this->assertTrue(Lines::fits(array_fill(0, 5, 'x'), 5));
+        $this->assertFalse(Lines::fits(array_fill(0, 6, 'x'), 5));
+        // Empty lines do not count, and the length limit stays 300.
+        $this->assertTrue(Lines::fits(['a', '', ' ', 'b'], 2));
+        $this->assertFalse(Lines::fits([str_repeat('x', 301)], 5));
+        // Without the second argument the limit is still 10.
+        $this->assertTrue(Lines::fits(array_fill(0, 10, 'x')));
+        $this->assertFalse(Lines::fits(array_fill(0, 11, 'x')));
+    }
 }

@@ -321,7 +321,7 @@ One lecture date of a series. It holds a draft (the scheduled proposal) and a pu
 | id | bigint | |
 | lecture_series_id | foreignId → lecture_series, cascadeOnDelete | |
 | number | tinyint unsigned | Unique with `lecture_series_id`. "Lecture n of 6". |
-| starts_at | timestamp | UTC. Entered and shown in the series time zone. |
+| starts_at | dateTime | UTC. Entered and shown in the series time zone. A `dateTime`, not a `timestamp` (decided in R3-11): MySQL's TIMESTAMP ends in January 2038 and is converted through the session time zone, while a `dateTime` keeps the UTC value as written. |
 | minutes | smallint unsigned, default 45 | |
 | topic | string(200) | The title of an open slot ("Open slot: ..."). |
 | topic_description | string(500), nullable | The one-line description. |
