@@ -801,7 +801,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R2-11, R2-12, R2-14, R2-18
 - Tobi: See `docs/HUMAN_TODO.md`, R2-22. The board adds the saved library, saved searches, the browser list for visitors, problem reports, the article check (only once it is switched on: question 5 was answered "not yet"), and the requests to Crossref, OpenAlex and PubMed (search words, dates, ERN's contact address and, from R2-19, a DOI typed by the Database Lead) to the privacy policy. From the security review, also for release 1: the session table and the cache keep no internet address and no browser details, only keyed hashes for limits that expire within hours (SEC-13); which short-lived technical data is not in "Download my data" (SEC-27); that the hosting's access log records the addresses visited, and that error log files, kept 14 days, can hold the values of a failed database request (SEC-29). Claude gives Tobi a plain list of what is stored, for how long and who sees it, taken from `docs/DATA_MODEL.md`. Must be done before the live upload of this release.
 
-### [ ] R2-23 Accessibility and phone pass
+### [x] R2-23 Accessibility and phone pass (2026-12-08)
 - Model: sonnet
 - Needs: R2-20
 - Can: Every page of release 2 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
