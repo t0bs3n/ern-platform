@@ -13,12 +13,14 @@ use App\Teaching\ProposalLink;
 use App\Teaching\SpeakerMaterials;
 use App\Teaching\SpeakerPermissions;
 use App\Teaching\UnitSlides;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -211,8 +213,12 @@ class SpeakerMaterialsTest extends TestCase
     {
         $response = $this->actingAs($this->member)->call('POST', '/teaching/my-lectures/proposals/'.$this->proposal->id.'/slides', [], [], [], ['CONTENT_LENGTH' => $this->postMaxBytes() + 1]);
 
-        $response->assertStatus(413)->assertSee('The file is too large. At most 25 MB.')->assertHeader('Referrer-Policy', 'no-referrer');
+        $response->assertStatus(413)->assertSee('The file is too large. At most 25 MB.')
+            ->assertDontSee('/teaching/my-lectures')
+            ->assertDontSee($this->token)
+            ->assertHeader('Referrer-Policy', 'no-referrer');
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $this->assertSame('DENY', $response->headers->get('X-Frame-Options'));
     }
 
     public function test_stored_privately_with_random_name_and_no_public_copy(): void
@@ -279,6 +285,44 @@ class SpeakerMaterialsTest extends TestCase
 
         $this->assertSame([$old], $this->stored());
         $this->assertSame($old, $this->fresh()->slides_path);
+    }
+
+    public function test_a_failed_disk_write_says_so_and_stores_nothing(): void
+    {
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('putFileAs')->once()->andReturn(false);
+        $disk->shouldReceive('delete')->never();
+        Storage::set('local', $disk);
+
+        $this->slides($this->pdfFile())->assertSessionHasErrors(['slides' => 'The file could not be saved. Please try again.'], null, $this->bag());
+
+        $this->assertNull($this->fresh()->slides_path);
+        $this->assertNull($this->fresh()->materials_changed_at);
+    }
+
+    public function test_a_save_in_the_same_second_as_a_send_is_pending_and_can_be_sent(): void
+    {
+        $this->viaLink('texts', ['mat_reading' => 'First reading list.'])->assertSessionHasNoErrors();
+        $this->viaLink('send')->assertSessionHasNoErrors();
+        $this->assertSame(['reading' => 'sent'], array_filter(array_map(fn ($r) => $r['state'], SpeakerMaterials::states($this->fresh())), fn ($s) => $s !== 'missing'));
+
+        // The clock has not moved: the same second as the send.
+        $this->viaLink('texts', ['mat_reading' => 'A different reading list.'])->assertSessionHasNoErrors();
+
+        $this->assertSame(['reading'], SpeakerMaterials::pendingItems($this->fresh()));
+        $this->assertSame('pending', SpeakerMaterials::states($this->fresh())['reading']['state']);
+        $this->viaLink('send')->assertSessionHasNoErrors()->assertSessionHas('status', SpeakerMaterials::SENT);
+    }
+
+    public function test_an_upload_in_the_same_second_as_a_send_is_pending(): void
+    {
+        $this->pending();
+        $this->viaLink('send')->assertSessionHasNoErrors();
+
+        $this->slides($this->pdfFile())->assertSessionHasNoErrors();
+
+        $this->assertSame(['slides'], SpeakerMaterials::pendingItems($this->fresh()));
+        $this->viaLink('send')->assertSessionHasNoErrors()->assertSessionHas('status', SpeakerMaterials::SENT);
     }
 
     public function test_refusal_on_the_locked_row_deletes_the_new_file(): void

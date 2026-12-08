@@ -56,6 +56,8 @@ final class SpeakerMaterials
 
     public const SAVED = 'Saved. Submit your changes for review when you are ready.';
 
+    public const NOT_SAVED = 'The file could not be saved. Please try again.';
+
     public const SENT = 'Sent for review. The lecture team checks your changes before they go public.';
 
     /** "Scheduled" or later, and no outcome (the same rule as for the permissions). */
@@ -170,6 +172,9 @@ final class SpeakerMaterials
         }
 
         $path = ProposalFiles::storeSlides($file, $proposalId);
+        if ($path === false) {
+            return self::fail('invalid', ['slides' => self::NOT_SAVED]);
+        }
         if ($path === null) {
             return self::fail('invalid', ['slides' => UnitSlides::WRONG_TYPE]);
         }
@@ -182,7 +187,7 @@ final class SpeakerMaterials
                     return ['error' => $error, 'old' => null];
                 }
                 $old = is_string($locked->slides_path) ? $locked->slides_path : null;
-                $moment = now();
+                $moment = self::momentAfterSend($locked);
                 $locked->forceFill([
                     'slides_path' => $path, 'slides_ext' => $extension,
                     'slides_uploaded_at' => $moment, 'materials_changed_at' => $moment,
@@ -240,7 +245,7 @@ final class SpeakerMaterials
             if (! self::canChange($locked)) {
                 return self::fail('refused', ['materials' => self::CANNOT_CHANGE]);
             }
-            $moment = now();
+            $moment = self::momentAfterSend($locked);
             $values = [];
             foreach ($validator->validated() as $field => $text) {
                 $new = is_string($text) && trim($text) !== '' ? trim($text) : null;
@@ -281,6 +286,21 @@ final class SpeakerMaterials
 
             return ['result' => 'saved', 'errors' => [], 'status' => self::SENT];
         });
+    }
+
+    /**
+     * The time of a change: whole seconds, and never at or before the last send, so that a change in the same second
+     * as a send still counts as not sent yet.
+     */
+    private static function momentAfterSend(LectureProposal $locked): CarbonImmutable
+    {
+        $moment = CarbonImmutable::instance(now()->startOfSecond());
+        $sent = $locked->materials_sent_at;
+        if ($sent !== null && $moment <= $sent) {
+            $moment = CarbonImmutable::instance($sent)->addSecond();
+        }
+
+        return $moment;
     }
 
     private static function slidesError(LectureProposal $proposal): ?string

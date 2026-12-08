@@ -31,9 +31,10 @@ final class ProposalFiles
 
     /**
      * Stores the file under a random name and returns its path on the private disk, or null if its content is not an
-     * allowed type. The type comes from the content, never from the name the speaker gave (R3-23, as R3-05).
+     * allowed type, or false if the disk could not write it. The type comes from the content, never from the name the
+     * speaker gave (R3-23, as R3-05).
      */
-    public static function storeSlides(UploadedFile $file, int $proposalId): ?string
+    public static function storeSlides(UploadedFile $file, int $proposalId): string|false|null
     {
         $extension = UnitSlides::extensionOf($file);
         if ($extension === null) {
@@ -41,7 +42,7 @@ final class ProposalFiles
         }
         $path = Storage::disk(self::DISK)->putFileAs(self::folder($proposalId), $file, 'slides-'.Str::random(40).'.'.$extension);
 
-        return is_string($path) ? $path : null;
+        return is_string($path) ? $path : false;
     }
 
     /**
