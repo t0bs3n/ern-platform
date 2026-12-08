@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Database\CandidateQueue;
+use App\Database\ClassifierStatus;
 use App\Database\QueueOutcome;
 use App\Database\SearchStatus;
 use App\Http\Controllers\Controller;
@@ -25,6 +26,7 @@ class DatabaseQueueController extends Controller
             'waiting' => CandidateQueue::waiting()->paginate(30, ['*'], 'page')->withQueryString(),
             'decided' => CandidateQueue::decidedRecently()->paginate(30, ['*'], 'decided')->withQueryString(),
             'search' => SearchStatus::all(),
+            'classifier' => ClassifierStatus::forAdmin(),
         ]);
     }
 

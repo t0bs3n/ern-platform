@@ -254,6 +254,20 @@ If a run stops at the same point every time, the mail server most likely refuses
 
 What is stored: two dates on the member (`imported_at`, `invited_at`), one line in the members log per step ("Imported members from the old member list", "Sent invitations to imported members", with the count) and the date of the import in `system_values`. They go into "Download my data" and are cleared when a membership ends.
 
+## Article check (switched off)
+
+What it does: every full hour, up to 20 found articles without a suggestion are sent to Claude Haiku (Anthropic) for a suggestion: esports or not, and a topic. Only the title and the abstract of the article are sent, never anything about members. The Database Lead still decides; nothing is published or discarded by it. Without `ANTHROPIC_API_KEY` it does nothing and sends nothing. Question 5 was answered "not yet", so it stays off.
+
+To switch it on later:
+
+1. The board first adds the line about the article check to the privacy policy (R2-22).
+2. In the Anthropic console create a key named "ERN staging" and set a monthly spending limit (for example 10 US dollars).
+3. Paste the key straight into `ern-next/shared/.env` as `ANTHROPIC_API_KEY=...`. Never into a chat or GitHub.
+4. Start "Deploy to staging" (the settings are read during an upload).
+5. The Database tab, Queue, now says "Article check: on". After the next full hour, "Checks today" rises.
+
+To switch it off: delete the line and upload again. Live gets its own key, "ERN live". Optional lines: `ERN_CLASSIFIER_DAILY_LIMIT` (default 200 checks a day) and `ERN_CLASSIFIER_MODEL`.
+
 ## Test e-mail
 
 In the admin area, page **System**, the button **Send me a test e-mail** sends an e-mail to your own address. If it does not arrive within a few minutes (look in the spam folder too), check the mail lines in `shared/.env` (R0-09 step 8), then start **Deploy to staging** once more, because changes to `.env` take effect only with the next upload. The page says when the mail server refused.

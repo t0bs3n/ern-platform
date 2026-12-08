@@ -254,13 +254,15 @@ Kept 2 years (R1-39).
 
 `db_fetch.<source>.last_success` (time), `db_fetch.<source>.last_error` (short text without addresses or keys), `db_fetch.<source>.failures` (count of days in a row), `db_fetch.<source>.last_found` (count), `db_fetch.<source>.last_attempt` (time of the last attempt, so a second run on the same day does not count a second failing day). `<source>` is `crossref`, `openalex` or `pubmed`. Only `App\Database\SearchStatus` reads and writes them (R2-16).
 
+`system_values` also holds the article check's keys (R2-18): `classifier.day` (UTC date of the count), `classifier.calls` (requests sent that day), `classifier.last_error` (one fixed text, never an answer, an address or a key), `classifier.last_run` (time). Only `App\Database\ClassifierStatus` reads and writes them. The check writes `esports`, `suggested_topic`, `classifier_note`, `classified_at` and `classify_attempts` of a candidate and nothing else. `suggested_topic` is filled only when the answer is esports.
+
 ### Code that connects it
 
 - `App\Search\PublicationSearch` (interface), `App\Search\FulltextPublicationSearch` (MySQL, MATCH ... AGAINST in boolean mode), `App\Search\LikePublicationSearch` (SQLite, uses `App\Support\Like`). Bound by database driver in `AppServiceProvider`. Release 4 adds ERNC abstracts behind the same interface.
 - `App\Search\PublicationQuery`: one validated value object for the search page, the saved searches and the feeds. URL parameters: `q`, `type`, `topic`, `years`, `oa`, `author`, `lang`, `sort`, `new`, `more`.
 - `App\Database\Citation`: APA line and BibTeX entry, as `apa()` and `bibtex()` in `js/30-db.js`.
 - `App\Database\ArticleSearch` (the nightly search, R2-16) and the commands `ern:find-new-articles` and `ern:prune-candidates`.
-- `App\Database\Sources\{Crossref,OpenAlex,PubMed}`: the framework's HTTP client with timeouts and polite headers. `App\Database\Classifier` (task R2-18, not built yet): Haiku through the framework's HTTP client, no extra package.
+- `App\Database\Sources\{Crossref,OpenAlex,PubMed}`: the framework's HTTP client with timeouts and polite headers. `App\Database\Classifier` (R2-18): Haiku through the framework's HTTP client, no extra package.
 - Gates: `manage-database` (Database Lead, Admin) for everything under `/admin/database`; `use-member-area` for everything under `/saved/*` that writes. Saved rows are always looked up through `$request->user()`, so another member's id answers 404.
 
 ## Release 3: Teaching library

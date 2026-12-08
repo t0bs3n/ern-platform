@@ -1,5 +1,6 @@
 <?php
 
+use App\Database\Classifier;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -38,6 +39,10 @@ Schedule::command('ern:clear-expired-cache')->daily();
 // Look for new esports articles in Crossref, OpenAlex and PubMed. They only reach a queue (R2-16).
 // 04:00 UTC, after the backup at 03:00 (on the hour, so the hosting's 15, 30 or 60 minute cron fallbacks still start it). The run stops itself after 5 minutes; the lock frees itself after an hour.
 Schedule::command('ern:find-new-articles')->dailyAt('04:00')->withoutOverlapping(60);
+
+// Suggest esports or not, and a topic, for found articles (R2-18). Off without a key. At most 20 a run, 3 minutes
+// at most (the web scheduler address allows 600 seconds for all jobs of a minute); the lock frees itself after 30 minutes.
+Schedule::command('ern:classify-candidates')->hourly()->withoutOverlapping(30)->when(fn () => Classifier::enabled());
 
 // Delete decided candidates 180 days after the decision (R2-16).
 Schedule::command('ern:prune-candidates')->daily();

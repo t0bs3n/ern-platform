@@ -37,6 +37,14 @@ return [
         'ncbi_key' => env('NCBI_API_KEY'),
     ],
 
+    // The article check (R2-18). No key: switched off, no request at all. The monthly spending
+    // limit is set in the Anthropic console, not here.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ERN_CLASSIFIER_MODEL') ?: 'claude-haiku-5-5',
+        'daily_limit' => (int) (env('ERN_CLASSIFIER_DAILY_LIMIT') ?: 200),   // empty means 200; "0" means nothing is sent
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
