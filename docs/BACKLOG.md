@@ -915,6 +915,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Access as stated for the release, on every address.
 
 ### [ ] R3-03 Teaching tab: readings, publishing and taking offline
+- Decided by Tobi on 8 December 2026: units stay online as an archive while the permission stands; teaching log lines go after 2 years, so the "Versions" list shows what is left and ends with "Older versions are not listed." when older lines are gone (docs/DECISIONS.md, "Teaching archive").
 - Model: opus
 - Needs: R3-02
 - Can: The lecture team chooses the readings, publishes a new version of a unit, sees its versions, and takes a unit offline at once.
