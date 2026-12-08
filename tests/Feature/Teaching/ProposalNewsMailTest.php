@@ -41,9 +41,11 @@ class ProposalNewsMailTest extends TestCase
 
     private function mailText(ProposalNews $mail): array
     {
-        return [$mail->render(), view('mail.proposal-news-text', [
-            'sentence' => News::sentence($mail->kind), 'status' => News::status($mail->kind), 'page' => News::pageUrl(), 'team' => (string) config('ern.lecture_team_email'),
-        ])->render()];
+        // The mailable's own text part: the view it names, with the data it passes.
+        $content = $mail->content();
+        $this->assertSame('mail.proposal-news-text', $content->text);
+
+        return [$mail->render(), view($content->text, $content->with)->render()];
     }
 
     public function test_feedback_sends_one_news_mail_to_the_address_only_without_display_name(): void

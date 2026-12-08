@@ -82,6 +82,7 @@ class ProposalAdminAccessTest extends TestCase
         $before = $this->snapshot();
         $this->send(null, $method, $address)->assertRedirect('/members/sign-in');
         $this->assertSame($before, $this->snapshot());
+        Mail::assertNothingSent();
     }
 
     #[DataProvider('addresses')]
@@ -103,6 +104,7 @@ class ProposalAdminAccessTest extends TestCase
             $this->send(User::factory()->withRoles($role)->create(), $method, $address)->assertForbidden();
         }
         $this->assertSame($before, $this->snapshot());
+        Mail::assertNothingSent();
     }
 
     #[DataProvider('addresses')]
