@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Calendar\IcsWriter;
 use App\Models\LectureSeries;
+use App\Models\SeriesLecture;
 use App\Models\TeachingUnit;
 use App\Teaching\Chapters;
 use App\Teaching\LectureStage;
 use App\Teaching\Recording;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
@@ -20,11 +23,35 @@ class TeachingSeriesController extends Controller
     /** The columns of the linked unit the page may read. */
     private const UNIT_COLUMNS = ['id', 'slug', 'title', 'status', 'recording_provider', 'recording_id', 'recording_minutes', 'chapters', 'permission_recording'];
 
-    public function lecture(string $year, string $n): View
+    /**
+     * The calendar file of one lecture (R3-13): one entry, no calendar name, no session and no cookie. It is not
+     * cached on purpose, like the events feed, so a moved date or a series set back to draft shows at once.
+     */
+    public function calendar(string $year, string $n, IcsWriter $writer): Response
+    {
+        $lecture = $this->findLecture($year, $n);
+        $ics = $writer->write(collect([$lecture->calendarEntry()]), null, IcsWriter::host());
+
+        return response($ics, 200, [
+            'Content-Type' => 'text/calendar; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="ern-lecture-'.(int) $year.'-'.(int) $n.'.ics"',
+        ]);
+    }
+
+    /** A lecture of a published series, or a 404 (also for a draft series and for the lecture team). */
+    private function findLecture(string $year, string $n): SeriesLecture
     {
         $series = LectureSeries::published()->where('year', (int) $year)->firstOrFail();
         $lecture = $series->lectures()->where('number', (int) $n)->firstOrFail();
         $lecture->setRelation('series', $series);
+
+        return $lecture;
+    }
+
+    public function lecture(string $year, string $n): View
+    {
+        $lecture = $this->findLecture($year, $n);
+        $series = $lecture->series;
 
         $unit = null;
         if ($lecture->teaching_unit_id !== null) {

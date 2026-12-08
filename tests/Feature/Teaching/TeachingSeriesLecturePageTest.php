@@ -74,7 +74,7 @@ class TeachingSeriesLecturePageTest extends TestCase
         $this->get('/teaching/series/2027/2')->assertNotFound();
         $this->get('/teaching/series/2027/0')->assertNotFound();
         $this->get('/teaching/series/2027/abc')->assertNotFound();
-        $this->get('/teaching/series/2027/1.ics')->assertNotFound();
+        $this->get('/teaching/series/2028/1.ics')->assertNotFound();
     }
 
     public function test_leading_zero_answers_404(): void
@@ -295,7 +295,7 @@ class TeachingSeriesLecturePageTest extends TestCase
         $this->assertStringContainsString('<span id="lecture-link">'.url('/teaching/series/2027/1').'</span>', $html);
         $this->assertMatchesRegularExpression('/<button type="button" class="btn btn-outline x-btn-sm" data-copy="lecture-link" data-copied="The link is copied\." data-blocked="Copying is blocked here\. Select the text and copy it\." hidden>Copy the link<\/button>/', $html);
         $this->assertStringContainsString('The link is permanent. Share it with students now, it still works when the recording is up.', $html);
-        $this->assertStringNotContainsString('Add to calendar', $html);
+        $this->assertStringContainsString('>Add to calendar</a>', $html); // R3-13: the link that R3-12 left out
     }
 
     public function test_how_to_take_part_has_the_four_rows(): void

@@ -101,6 +101,9 @@
                     <h3>When</h3>
                     <p style="margin-bottom:.25rem"><strong>{{ $lecture->whenText() }}</strong></p>
                     <p class="x-small x-muted">About {{ (int) $lecture->minutes }} minutes, then questions.</p>
+                    @if ($stage === LectureStage::UPCOMING || $stage === LectureStage::LIVE)
+                        <p style="margin:0 0 .75rem"><a class="btn btn-primary x-btn-sm" href="{{ route('teaching.series.calendar', [$series->year, $lecture->number]) }}">Add to calendar</a></p>
+                    @endif
                     <p class="x-small" style="margin:0 0 .5rem"><span id="lecture-link">{{ $address }}</span></p>
                     <button type="button" class="btn btn-outline x-btn-sm" data-copy="lecture-link" data-copied="The link is copied." data-blocked="Copying is blocked here. Select the text and copy it." hidden>Copy the link</button>
                     <p class="x-small x-muted" style="margin:.75rem 0 0">The link is permanent. Share it with students now, it still works when the recording is up.</p>

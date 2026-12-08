@@ -4,13 +4,14 @@ namespace App\Calendar;
 
 use App\Models\Conference;
 use App\Models\Event;
+use App\Models\SeriesLecture;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
  * Events and deadlines in one list (R1-08): the events editors add, plus the days and
- * key dates of upcoming conferences, which appear automatically.
+ * key dates of upcoming conferences, and the lectures of published series, which appear automatically.
  */
 final class EventCalendar
 {
@@ -40,6 +41,7 @@ final class EventCalendar
     {
         return $this->fromEvents($from)
             ->concat($this->fromConferences())
+            ->concat($this->fromLectures($from))
             // By the moment each entry begins. An all-day entry begins at midnight in its own zone.
             ->sortBy(fn (CalendarEntry $entry) => [$entry->start->getTimestamp(), $entry->title])
             ->values();
@@ -65,6 +67,18 @@ final class EventCalendar
                     link: $event->link,
                 );
             });
+    }
+
+    /**
+     * The lectures of published series (R3-13). A draft series never appears.
+     *
+     * @return Collection<int, CalendarEntry>
+     */
+    private function fromLectures(?CarbonImmutable $from = null): Collection
+    {
+        return SeriesLecture::query()->ofPublishedSeries()->with('series')
+            ->when($from !== null, fn ($query) => $query->where('starts_at', '>=', $from))
+            ->get()->map(fn (SeriesLecture $lecture) => $lecture->calendarEntry());
     }
 
     /** @return Collection<int, CalendarEntry> */

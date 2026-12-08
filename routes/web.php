@@ -89,6 +89,10 @@ Route::post('teaching/propose', [LectureProposalController::class, 'store'])->mi
 // The permanent page of one lecture of the autumn series (R3-12). No leading zero, so there is one address per lecture.
 Route::get('teaching/series/{year}/{n}', [TeachingSeriesController::class, 'lecture'])
     ->where(['year' => '20[0-9]{2}', 'n' => '[1-9][0-9]?'])->name('teaching.series.lecture');
+// The calendar file of one lecture (R3-13): public, no session and no cookie, like events.ics.
+Route::get('teaching/series/{year}/{n}.ics', [TeachingSeriesController::class, 'calendar'])
+    ->where(['year' => '20[0-9]{2}', 'n' => '[1-9][0-9]?'])->name('teaching.series.calendar')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 $unitSlug = '(?!(?:'.implode('|', array_map(fn (string $w): string => preg_quote($w, '/'), TeachingUnit::RESERVED_SLUGS)).')(?![a-z0-9-]))[a-z0-9-]{1,90}';
 Route::get('teaching/{slug}', [TeachingController::class, 'show'])->name('teaching.show')->where('slug', $unitSlug);
 Route::get('teaching/{slug}/teacher-guide', [TeachingController::class, 'teacherGuide'])->name('teaching.teacher')->where('slug', $unitSlug);

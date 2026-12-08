@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Calendar\CalendarEntry;
 use App\Teaching\Lines;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\SeriesLectureFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -43,6 +45,45 @@ class SeriesLecture extends Model
     public function teachingUnit(): BelongsTo
     {
         return $this->belongsTo(TeachingUnit::class);
+    }
+
+    /**
+     * Lectures of published series only: the one rule for every public list, file and overview.
+     *
+     * @param  Builder<SeriesLecture>  $query
+     */
+    public function scopeOfPublishedSeries(Builder $query): void
+    {
+        $query->whereHas('series', fn ($series) => $series->published());
+    }
+
+    /**
+     * The one mapping to the calendar (events list, /events.ics and the single file). The speaker is left out
+     * on purpose: a downloaded file cannot be changed later. The end is the length plus 30 minutes for questions.
+     * The UID is stable and is never reused.
+     */
+    public function calendarEntry(): CalendarEntry
+    {
+        return new CalendarEntry(
+            uid: 'series-lecture-'.$this->id,
+            title: 'Lecture '.$this->number.': '.$this->shownTitle(),
+            kind: 'Lecture',
+            allDay: false,
+            start: $this->starts_at->utc(),
+            end: $this->liveUntil()->utc(),
+            timezone: $this->series->timezone,
+            place: 'Live on ERN Live',
+            link: route('teaching.series.lecture', [$this->series->year, $this->number]),
+        );
+    }
+
+    /** The next lecture of a published series that has not started yet. */
+    public static function nextUpcoming(CarbonInterface $now): ?self
+    {
+        return self::query()->ofPublishedSeries()->with('series')
+            ->where('starts_at', '>', $now)
+            ->orderBy('starts_at')->orderBy('id')
+            ->first();
     }
 
     public function startsLocal(?string $zone = null): CarbonImmutable
