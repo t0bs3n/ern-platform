@@ -783,7 +783,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `/admin/database/entries/new` (`can:manage-database`): a DOI field and "Fill in the details". The controller calls `Crossref::byDoi` (timeout 10 seconds). Found: the edit form of R2-08, filled in, with "Add to the database". Not found, timeout or no contact address configured: the empty form with the message "The details could not be fetched. Enter them by hand." A DOI that is already in the database: a link to that entry instead. `source` is `crossref` when fetched, `manual` otherwise; `added_at` and `checked_at` now; log `added`. Throttle 20 a minute per user.
 - Test: Fetched and saved, not found, timeout, existing DOI, entered by hand without DOI. A member and an editor are refused with 403, a guest is sent to sign-in. No real network request in tests.
 
-### [ ] R2-20 Merge duplicates
+### [x] R2-20 Merge duplicates (2026-12-08)
+- Decided 2026-12-08 during the build (for Tobi to confirm): a merge cannot be undone and asks for the password; only published entries can be merged; found articles already published stay on the merged entry.
 - Model: opus
 - Needs: R2-10, R2-14, R2-17
 - Can: The Database Lead finds entries that are the same publication and merges them into one, without breaking links or anyone's saved library.

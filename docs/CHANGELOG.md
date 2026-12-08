@@ -86,3 +86,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-06: Visitors browse the public teaching library at /teaching and filter it by topic, level and ready units; the old address /lectures leads there.
 - 2026-12-08 R3-03: The lecture team adds up to 10 essential readings to a teaching unit, publishes the saved draft as a new version, takes a unit offline with one click, and sees its versions.
 - 2026-12-08 R2-18: Found articles can get an automatic suggestion (esports or not, and a topic); it stays off until a key is set up, and the Database tab shows whether it is on.
+- 2026-12-08 R2-20: The Database Lead sees pairs of entries that look like duplicates, compares them side by side and merges them; saves, lists and readings move to the entry that is kept, and the old address leads there.
