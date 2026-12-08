@@ -121,16 +121,16 @@ class TeachingAdminAccessTest extends TestCase
         $this->actingAs($user)->put('/admin/teaching/units/abc', ['title' => 'X', 'draft_saved_at' => ''])->assertNotFound();
     }
 
-    public function test_the_tab_link_points_to_the_library(): void
+    public function test_the_tab_link_points_to_the_proposals(): void
     {
         $this->actingAs(User::factory()->withRoles(Role::LectureTeam)->create())->get('/admin')
-            ->assertSee('class="x-tab" href="'.url('/admin/teaching/library').'"', false);
+            ->assertSee('class="x-tab" href="'.url('/admin/teaching/proposals').'"', false);
     }
 
-    public function test_the_old_tab_address_forwards_to_the_library(): void
+    public function test_the_old_tab_address_forwards_to_the_proposals(): void
     {
         $this->actingAs(User::factory()->withRoles(Role::LectureTeam)->create())->get('/admin/teaching')
-            ->assertRedirect('/admin/teaching/library');
+            ->assertRedirect('/admin/teaching/proposals');
     }
 
     public function test_the_new_addresses_are_not_stored(): void

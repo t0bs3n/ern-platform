@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\DatabaseDuplicatesController;
 use App\Http\Controllers\Admin\DatabaseQueueController;
 use App\Http\Controllers\Admin\EventAdminController;
+use App\Http\Controllers\Admin\LectureProposalAdminController;
 use App\Http\Controllers\Admin\LectureSeriesAdminController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\MembersAdminController;
@@ -356,9 +357,18 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('lists/{list}', [ReadingListAdminController::class, 'destroy'])->whereNumber('list')->name('lists.destroy');
     });
 
-    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. The autumn program is in the same group (R3-11). Proposals (R3-17) come later.
+    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. The autumn program is in the same group (R3-11), the proposals too (R3-17).
     Route::middleware('can:manage-teaching')->prefix('teaching')->name('admin.teaching.')->group(function () {
-        Route::redirect('/', '/admin/teaching/library')->name('index');
+        Route::redirect('/', '/admin/teaching/proposals')->name('index');
+        // Proposals and the eight steps (R3-17). Every {proposal} is numeric. Every action answers with a redirect to the proposal.
+        Route::get('proposals', [LectureProposalAdminController::class, 'index'])->name('proposals');
+        Route::get('proposals/{proposal}', [LectureProposalAdminController::class, 'show'])->whereNumber('proposal')->name('proposals.show');
+        Route::post('proposals/{proposal}/next', [LectureProposalAdminController::class, 'next'])->whereNumber('proposal')->name('proposals.next');
+        Route::post('proposals/{proposal}/back', [LectureProposalAdminController::class, 'back'])->whereNumber('proposal')->name('proposals.back');
+        Route::post('proposals/{proposal}/outcome', [LectureProposalAdminController::class, 'outcome'])->whereNumber('proposal')->name('proposals.outcome');
+        Route::post('proposals/{proposal}/reopen', [LectureProposalAdminController::class, 'reopen'])->whereNumber('proposal')->name('proposals.reopen');
+        Route::put('proposals/{proposal}/owner', [LectureProposalAdminController::class, 'owner'])->whereNumber('proposal')->name('proposals.owner');
+        Route::put('proposals/{proposal}/notes', [LectureProposalAdminController::class, 'notes'])->whereNumber('proposal')->name('proposals.notes');
         // The autumn program (R3-11): series, their lectures, publishing. Every {series} and {lecture} is numeric.
         Route::get('program', [LectureSeriesAdminController::class, 'show'])->name('program');
         Route::post('program', [LectureSeriesAdminController::class, 'store'])->name('program.store');
