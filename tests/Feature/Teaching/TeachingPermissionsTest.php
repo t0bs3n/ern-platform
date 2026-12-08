@@ -386,6 +386,33 @@ class TeachingPermissionsTest extends TestCase
         return [$unit->fresh(), $proposal, $token];
     }
 
+    public function test_the_save_is_refused_as_stale_when_the_linked_proposal_changed_before_the_lock(): void
+    {
+        [$first] = $this->proposalWithToken(['step' => 3]);
+        [$second] = $this->proposalWithToken(['step' => 3]);
+        $unit = $this->unit(['permission_recording' => true]);
+        $unit->forceFill(['lecture_proposal_id' => $first->id])->save();
+        $stamp = UnitPermissions::fingerprint($unit->fresh());
+        $before = $this->row($unit);
+
+        // The first load (the route) sees the old link. Then another save moves the unit to another proposal.
+        $done = false;
+        TeachingUnit::retrieved(function () use (&$done, $unit, $second): void {
+            if (! $done) {
+                $done = true;
+                DB::table('teaching_units')->where('id', $unit->id)->update(['lecture_proposal_id' => $second->id]);
+            }
+        });
+
+        $response = $this->save($this->team, $unit, [], null, $stamp);
+        TeachingUnit::flushEventListeners();
+
+        $response->assertSessionHasErrors(['permissions' => UnitPermissions::STALE]);
+        $this->assertTrue($done);
+        $this->assertEquals(['lecture_proposal_id' => $second->id] + $before, $this->row($unit));
+        $this->assertSame(0, TeachingLog::count());
+    }
+
     public function test_lecture_team_change_on_linked_unit_is_mirrored_to_the_proposal(): void
     {
         Storage::fake('local');

@@ -144,7 +144,7 @@ Release 2 questions, answered by Tobi on 7 December 2026:
 - **Answers from the build run of 8 December 2026 (decided by Tobi on 8 December 2026).**
   - R2-18: the article check sends only the title and the abstract of a found article, never the journal name or anything about members.
   - R2-20: a merge of two database entries cannot be undone; the site asks for the password first.
-  - R3-05: the notice e-mail for a permission given on paper is built with R3-22 (without a private link, see section 4). Slides can only be uploaded once "The slides may be shared" is recorded. After an online withdrawal, a paper permission counts only if it is dated on a later day than the withdrawal.
+  - R3-05: the notice e-mail for a permission given on paper is built with R3-22 (without a private link, see the bullet "News e-mails to speakers carry no private link" below). Slides can only be uploaded once "The slides may be shared" is recorded. After an online withdrawal, a paper permission counts only if it is dated on a later day than the withdrawal.
   - R3-07: the "Get teaching materials" button comes with R3-09. When a speaker withdraws the recording permission, Tobi takes the video down on YouTube or Twitch.
   - R3-04: recordings are linked on YouTube or as Twitch uploads or highlights, not as past broadcasts, because Twitch deletes past broadcasts after some weeks.
   - R3-04: video links are accepted only from www.youtube.com, youtu.be and www.twitch.tv; a link from a playlist keeps only the video.

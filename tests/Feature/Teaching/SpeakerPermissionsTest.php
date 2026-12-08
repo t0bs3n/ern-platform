@@ -148,6 +148,13 @@ class SpeakerPermissionsTest extends TestCase
         // Taking away keeps the date and the version of what was given.
         $this->assertSame(self::NOW, $unit->permissions_at->utc()->format('Y-m-d H:i:s'));
         $this->assertSame(self::NOW, $p->fresh()->permissions_at->utc()->format('Y-m-d H:i:s'));
+
+        // Giving a permission back later keeps the date of the withdrawal on both rows.
+        Carbon::setTestNow(Carbon::parse('2026-12-10 09:00:00', 'UTC'));
+        $this->submit($p, ['perm_recording', 'perm_slides_share', 'perm_slides_adapt'], null, [], $token)->assertSessionHasNoErrors();
+        $this->assertSame('111', $this->flags($p));
+        $this->assertSame('2026-12-09 08:00:00', $unit->fresh()->permission_withdrawn_at->utc()->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-09 08:00:00', $p->fresh()->permission_withdrawn_at->utc()->format('Y-m-d H:i:s'));
     }
 
     public function test_withdrawing_recording_takes_unit_offline_and_sets_withdrawn_at_on_both(): void
@@ -396,7 +403,36 @@ class SpeakerPermissionsTest extends TestCase
         $this->submit($p, [], null, [], $token)->assertSessionHasNoErrors();
 
         $this->assertSame('000', $this->flags($p));
-        Storage::disk('local')->assertMissing($file);
+        // The unit was not written, so its slides stay on the disk and its columns still point to them.
+        Storage::disk('local')->assertExists($file);
+        $row = $this->row('teaching_units', $unit->id);
+        $this->assertNotNull($row['slides_path']);
+        $this->assertSame($unit->slides_path, $row['slides_path']);
+        $this->assertSame(1, (int) $row['permission_slides_share']);
+    }
+
+    public function test_stale_stamp_on_the_member_route_goes_back_to_the_card_with_the_error_and_changes_nothing(): void
+    {
+        [$p] = $this->scheduled(['user_id' => User::factory()->create()->id]);
+        $before = $this->row('lecture_proposals', $p->id);
+
+        $this->submit($p, ['perm_recording'], str_repeat('0', 64))
+            ->assertRedirect(url('/teaching/my-lectures#proposal-'.$p->id))
+            ->assertSessionHasErrors(['permissions' => SpeakerPermissions::STALE], null, 'permissions'.$p->id);
+        $this->assertSame($before, $this->row('lecture_proposals', $p->id));
+        $this->assertSame(0, TeachingLog::count());
+    }
+
+    public function test_forged_list_on_the_member_route_goes_back_to_the_card_with_the_error_and_changes_nothing(): void
+    {
+        [$p] = $this->scheduled(['user_id' => User::factory()->create()->id]);
+        $before = $this->row('lecture_proposals', $p->id);
+
+        $this->submit($p, [], null, ['perm_recording' => ['1']])
+            ->assertRedirect(url('/teaching/my-lectures#proposal-'.$p->id))
+            ->assertSessionHasErrors(['perm_recording'], null, 'permissions'.$p->id);
+        $this->assertSame($before, $this->row('lecture_proposals', $p->id));
+        $this->assertSame(0, TeachingLog::count());
     }
 
     public function test_unit_without_proposal_still_works_as_in_r3_05(): void

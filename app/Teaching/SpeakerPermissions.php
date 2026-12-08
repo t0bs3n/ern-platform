@@ -184,8 +184,9 @@ final class SpeakerPermissions
 
             $unitFiles = [];
             if ($unit !== null) {
-                $unitFiles = $share ? [] : UnitSlides::paths($unit);
                 if (! UnitDraft::isWithheld($unit)) {
+                    // Only a unit that is written loses its files: a withheld unit keeps its columns, so it keeps its files.
+                    $unitFiles = $share ? [] : UnitSlides::paths($unit);
                     $unitValues = $values;
                     foreach (self::FLAGS as $key => $column) {
                         $unitValues[$key] = $unitValues[$column];
