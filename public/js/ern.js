@@ -107,12 +107,11 @@
         var saveBoxes = all('[data-browser-save]');
         var listBox = one('[data-browser-list]');
         var moveForm = one('[data-browser-move]');
-        var forgetBox = one('[data-browser-forget]');
-        var forgetSearchesBox = one('[data-browser-forget-searches]');
+        var keepBox = one('[data-browser-keep]');
         var searchButtons = all('[data-browser-search]');
         var searchBox = one('[data-browser-searches]');
         var countHooks = all('[data-browser-count]');
-        if (!saveBoxes.length && !listBox && !moveForm && !forgetBox && !forgetSearchesBox && !searchButtons.length && !searchBox && !countHooks.length) { return; }
+        if (!saveBoxes.length && !listBox && !moveForm && !keepBox && !searchButtons.length && !searchBox && !countHooks.length) { return; }
         var texts = document.getElementById('browser-list-text');
         var text = function (name) { return texts ? texts.getAttribute('data-' + name) : ''; };
 
@@ -283,7 +282,7 @@
                     link.querySelector('.x-item-title').textContent = entry.title;
                     link.querySelector('.x-item-by').textContent = entry.authors;
                     var remove = row.querySelector('button');
-                    remove.setAttribute('aria-label', template.getAttribute('data-aria').replace(':title', entry.title));
+                    remove.setAttribute('aria-label', template.getAttribute('data-aria').replace(':title', function () { return entry.title; }));
                     remove.addEventListener('click', function () {
                         var current = load();
                         if (current === null) { say(text('blocked'), true); return; }
@@ -332,7 +331,7 @@
                     row.querySelector('[data-run]').setAttribute('href', addressOf(searchTemplate.getAttribute('data-run-base'), entry.params));
                     row.querySelector('[data-feed]').setAttribute('href', addressOf(searchTemplate.getAttribute('data-feed-base'), entry.params));
                     var remove = row.querySelector('button');
-                    remove.setAttribute('aria-label', searchTemplate.getAttribute('data-aria').replace(':label', entry.label));
+                    remove.setAttribute('aria-label', searchTemplate.getAttribute('data-aria').replace(':label', function () { return entry.label; }));
                     remove.addEventListener('click', function () {
                         if (load() === null) { say(text('blocked'), true); return; }
                         var current = loadSearches();
@@ -379,26 +378,18 @@
             });
         }
 
-        // After a move the server names the slugs it took care of: forget exactly those.
-        if (forgetBox) {
-            var gone = [];
-            try { gone = JSON.parse(forgetBox.getAttribute('data-browser-forget')); } catch (e) { gone = []; }
-            if (Array.isArray(gone) && gone.length) {
-                var remaining = list.filter(function (entry) { return gone.indexOf(entry.slug) < 0; });
+        // After a move the server names what the browser keeps (what a full library refused): forget the rest.
+        if (keepBox) {
+            var keep = null;
+            try { keep = JSON.parse(keepBox.getAttribute('data-browser-keep')); } catch (e) { keep = null; }
+            if (keep && Array.isArray(keep.slugs) && Array.isArray(keep.searches)) {
+                var remaining = list.filter(function (entry) { return keep.slugs.indexOf(entry.slug) >= 0; });
                 if (store(remaining)) {
                     list = remaining;
                     if (drawList) { drawList(); }
                     showCount();
                 }
-            }
-        }
-
-        // The same for the searches: forget exactly the keys the server named.
-        if (forgetSearchesBox) {
-            var goneKeys = [];
-            try { goneKeys = JSON.parse(forgetSearchesBox.getAttribute('data-browser-forget-searches')); } catch (e) { goneKeys = []; }
-            if (Array.isArray(goneKeys) && goneKeys.length) {
-                var staying = searches.filter(function (entry) { return goneKeys.indexOf(entry.key) < 0; });
+                var staying = searches.filter(function (entry) { return keep.searches.indexOf(entry.key) >= 0; });
                 if (storeSearches(staying)) {
                     searches = staying;
                     if (drawSearches) { drawSearches(); }

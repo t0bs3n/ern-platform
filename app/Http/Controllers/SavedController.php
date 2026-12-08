@@ -99,14 +99,12 @@ class SavedController extends Controller
         $leftOut = count($submitted) - count($resolved);
 
         // The searches: keys that are not a hash, and searches with no word or filter, are left out.
-        $searchKeys = [];
         $queries = [];
         foreach ((array) $request->input('searches', []) as $key => $value) {
             $key = (string) $key;
             if (preg_match('/\A[0-9a-f]{64}\z/', $key) !== 1 || ! is_string($value)) {
                 continue;
             }
-            $searchKeys[] = $key;
             parse_str($value, $input);
             $query = PublicationQuery::fromArray($input, member: false);
             if (! $query->isEmpty()) {
@@ -121,7 +119,7 @@ class SavedController extends Controller
             ? 'Nothing was moved.'
             : ($total === 1 ? 'Your saved item is now in your account.' : 'Your '.$total.' saved items are now in your account.');
         if ($leftOut > 0) {
-            $message .= ' '.($leftOut === 1 ? '1 was' : $leftOut.' were').' no longer in the database and '.($leftOut === 1 ? 'was' : 'were').' left out.';
+            $message .= ' '.($leftOut === 1 ? '1 was' : $leftOut.' were').' no longer in the database and '.($leftOut === 1 ? 'was' : 'were').' left out and removed from this browser.';
         }
         if ($result['full'] > 0) {
             $message .= ' Your library is full at '.SavedLibrary::LIMIT.' publications. '.$result['full'].' stay in this browser.';
@@ -130,13 +128,14 @@ class SavedController extends Controller
             $message .= ' Your library is full at '.SavedSearches::LIMIT.' searches. '.$found['full'].' stay in this browser.';
         }
 
-        // The browser forgets everything the server took care of, and keeps what the full library refused.
-        $keep = collect($resolved)->filter(fn (Publication $p) => in_array($p->id, $result['refused'], true))->keys()->all();
-        $forget = array_values(array_diff($submitted, $keep));
-        $forgetSearches = array_values(array_diff($searchKeys, $found['refused']));
+        // The page only names what the browser keeps: the entries a full library refused. It forgets
+        // the rest of its list, also the entries that were left out. The array is the marker of a move.
+        $keep = [
+            'slugs' => collect($resolved)->filter(fn (Publication $p) => in_array($p->id, $result['refused'], true))->keys()->values()->all(),
+            'searches' => array_values($found['refused']),
+        ];
 
-        return redirect()->to(route('saved').'#publications')->with('status', $message)
-            ->with('browser_forget', $forget)->with('browser_forget_searches', $forgetSearches);
+        return redirect()->to(route('saved').'#publications')->with('status', $message)->with('browser_keep', $keep);
     }
 
     /** Back to where the button was, at the same place, never to another site. */
