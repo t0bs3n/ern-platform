@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SystemController;
+use App\Http\Controllers\Admin\TeachingUnitAdminController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
@@ -289,6 +290,16 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('lists/{list}/draft', [ReadingListAdminController::class, 'draft'])->whereNumber('list')->name('lists.draft');
         Route::get('lists/{list}/delete', [ReadingListAdminController::class, 'confirmDelete'])->whereNumber('list')->name('lists.delete');
         Route::delete('lists/{list}', [ReadingListAdminController::class, 'destroy'])->whereNumber('list')->name('lists.destroy');
+    });
+
+    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. Proposals (R3-17) and the autumn program (R3-11) come later.
+    Route::middleware('can:manage-teaching')->prefix('teaching')->name('admin.teaching.')->group(function () {
+        Route::redirect('/', '/admin/teaching/library')->name('index');
+        Route::get('library', [TeachingUnitAdminController::class, 'library'])->name('library');
+        Route::post('library', [TeachingUnitAdminController::class, 'store'])->name('store');
+        Route::get('units/{unit}', [TeachingUnitAdminController::class, 'edit'])->whereNumber('unit')->name('units.edit');
+        Route::put('units/{unit}', [TeachingUnitAdminController::class, 'update'])->whereNumber('unit')->name('units.update');
+        Route::get('units/{unit}/preview', [TeachingUnitAdminController::class, 'preview'])->whereNumber('unit')->name('units.preview');
     });
 
     // System tab (R0-11): an admin sends a test e-mail to their own address.
