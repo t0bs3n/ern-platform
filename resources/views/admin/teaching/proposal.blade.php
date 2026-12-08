@@ -16,6 +16,7 @@
         'Materials you can contribute' => $proposal->materials_offer,
         'Support you would like from ERN' => $proposal->support_wish,
     ];
+    $zone = (string) ($proposal->series?->timezone ?: 'Europe/Oslo');
     $sent = $proposal->created_at?->copy()->timezone('Europe/Oslo')->format('j F Y');
 @endphp
 
@@ -29,6 +30,9 @@
             </div>
             <a class="x-link" href="{{ route('admin.teaching.proposals') }}">Back to the proposals</a>
         </div>
+        @if (session('mail_failed'))
+            <div class="x-notice" style="padding:0" role="alert"><x-icon name="x" /><div><strong>The e-mail could not be sent.</strong></div></div>
+        @endif
         <p class="x-small" style="margin:0;white-space:pre-line">{{ $proposal->description }}</p>
         <dl class="x-facts x-small">
             @foreach ($facts as $label => $value)
@@ -93,7 +97,22 @@
                         @endforeach
                     </div>
                     <p class="x-small x-muted" style="margin:.5rem 0 0">Write the feedback first. The speaker sees the outcome and the feedback together.</p>
+                    <p class="x-small x-muted" style="margin:.25rem 0 0">Moving to Selected and every outcome except Withdrawn send the speaker an e-mail.</p>
                 </form>
+            </div>
+        @endif
+
+        <form class="x-stack" style="gap:.75rem;max-width:30rem" method="POST" novalidate action="{{ route('admin.teaching.proposals.feedback', $proposal) }}">
+            @csrf
+            <x-textarea name="feedback" label="Feedback to the speaker" rows="3" maxlength="3000" help="The speaker gets an e-mail that there is news. The text is read in “My lectures”, never sent by e-mail." :value="old('feedback')" />
+            <div class="x-row"><button class="btn btn-outline x-btn-sm" type="submit">Send the feedback</button></div>
+        </form>
+        @if ($proposal->feedback->isNotEmpty())
+            <div>
+                <h3 class="x-h4" style="margin-top:0">Sent to the speaker</h3>
+                @foreach ($proposal->feedback as $row)
+                    <p class="x-small" style="margin:0 0 .5rem;white-space:pre-line"><span class="x-muted">{{ $row->created_at->copy()->setTimezone($zone)->format('j F Y') }}:</span> {{ $row->body }}</p>
+                @endforeach
             </div>
         @endif
 

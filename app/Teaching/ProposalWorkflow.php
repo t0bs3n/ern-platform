@@ -3,6 +3,7 @@
 namespace App\Teaching;
 
 use App\Models\LectureProposal;
+use App\Models\ProposalFeedback;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use Illuminate\Support\Facades\DB;
@@ -128,6 +129,25 @@ final class ProposalWorkflow
             }
             $row->forceFill(['owner_id' => $ownerId])->save();
             TeachingLog::write(TeachingLog::OWNER, $actorId, proposal: $row->id, detail: $ownerId === null ? 'cleared' : 'set');
+        });
+    }
+
+    /**
+     * Stores feedback for the speaker (R3-19). The row is locked; the same text as the newest feedback of this proposal
+     * is a double click and stores nothing (returns false). The log line has no text. Step and outcome are not touched.
+     */
+    public static function addFeedback(int $id, string $body, ?int $actorId): bool
+    {
+        return DB::transaction(function () use ($id, $body, $actorId): bool {
+            $row = self::find($id);
+            $newest = ProposalFeedback::query()->where('lecture_proposal_id', $row->id)->orderByDesc('id')->value('body');
+            if ($newest === $body) {
+                return false;
+            }
+            (new ProposalFeedback)->forceFill(['lecture_proposal_id' => $row->id, 'body' => $body, 'sent_by' => $actorId, 'created_at' => now()])->save();
+            TeachingLog::write(TeachingLog::FEEDBACK, $actorId, proposal: $row->id);
+
+            return true;
         });
     }
 

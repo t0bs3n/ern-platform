@@ -25,6 +25,7 @@ class ProposalAdminAccessTest extends TestCase
     {
         parent::setUp();
         $this->proposal = LectureProposal::factory()->create(['step' => 1]);
+        Mail::fake();
     }
 
     /** @return array<string, array{string, string, int}> method, address with {p}, status of an allowed role */
@@ -39,6 +40,8 @@ class ProposalAdminAccessTest extends TestCase
             'reopen' => ['post', '/admin/teaching/proposals/{p}/reopen', 302],
             'owner' => ['put', '/admin/teaching/proposals/{p}/owner', 302],
             'notes' => ['put', '/admin/teaching/proposals/{p}/notes', 302],
+            // R3-19: feedback to the speaker.
+            'feedback' => ['post', '/admin/teaching/proposals/{p}/feedback', 302],
             // R3-18. The proposal is at step 2, so the delete address answers with a refusal (a redirect) for an allowed role.
             'link' => ['post', '/admin/teaching/proposals/{p}/link', 302],
             'contact' => ['put', '/admin/teaching/proposals/{p}/contact', 302],
@@ -51,6 +54,7 @@ class ProposalAdminAccessTest extends TestCase
     {
         return match (true) {
             str_ends_with($address, '/outcome') => ['outcome' => 'declined', 'at_step' => '1', 'at_outcome' => ''],
+            str_ends_with($address, '/feedback') => ['feedback' => 'Invented feedback.'],
             str_ends_with($address, '/owner') => ['owner_id' => ''],
             str_ends_with($address, '/contact') => ['name' => 'Invented Speaker', 'email' => 'new@example.test', 'contact_hash' => ProposalContact::contactHash($this->proposal->name, $this->proposal->email)],
             str_ends_with($address, '/notes') => ['internal_notes' => 'Invented note.', 'notes_hash' => hash('sha256', '')],
@@ -69,7 +73,7 @@ class ProposalAdminAccessTest extends TestCase
     /** @return array<string, mixed> */
     private function snapshot(): array
     {
-        return ['rows' => DB::table('lecture_proposals')->get()->map(fn ($r) => (array) $r)->all(), 'logs' => TeachingLog::count()];
+        return ['rows' => DB::table('lecture_proposals')->get()->map(fn ($r) => (array) $r)->all(), 'logs' => TeachingLog::count(), 'feedback' => DB::table('proposal_feedback')->count()];
     }
 
     #[DataProvider('addresses')]
@@ -88,6 +92,7 @@ class ProposalAdminAccessTest extends TestCase
             $this->send(User::factory()->withRoles(...$roles)->create(), $method, $address)->assertForbidden();
         }
         $this->assertSame($before, $this->snapshot());
+        Mail::assertNothingSent();
     }
 
     #[DataProvider('addresses')]

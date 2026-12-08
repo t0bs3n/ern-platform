@@ -369,6 +369,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('proposals/{proposal}/back', [LectureProposalAdminController::class, 'back'])->whereNumber('proposal')->name('proposals.back');
         Route::post('proposals/{proposal}/outcome', [LectureProposalAdminController::class, 'outcome'])->whereNumber('proposal')->name('proposals.outcome');
         Route::post('proposals/{proposal}/reopen', [LectureProposalAdminController::class, 'reopen'])->whereNumber('proposal')->name('proposals.reopen');
+        Route::post('proposals/{proposal}/feedback', [LectureProposalAdminController::class, 'feedback'])->whereNumber('proposal')->name('proposals.feedback');
         Route::put('proposals/{proposal}/owner', [LectureProposalAdminController::class, 'owner'])->whereNumber('proposal')->name('proposals.owner');
         Route::put('proposals/{proposal}/notes', [LectureProposalAdminController::class, 'notes'])->whereNumber('proposal')->name('proposals.notes');
         // R3-18: a new private link, a changed name or address, and deleting spam (the gate of this group comes before the password check).

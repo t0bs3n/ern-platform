@@ -306,7 +306,7 @@ class ProposalWorkflowTest extends TestCase
         $proposal = LectureProposal::factory()->create(['step' => 0]);
 
         $this->act($proposal, 'next', $this->seen($proposal));
-        $this->act($proposal->fresh(), 'outcome', $this->seen($proposal->fresh(), ['outcome' => 'declined']));
+        $this->act($proposal->fresh(), 'outcome', $this->seen($proposal->fresh(), ['outcome' => 'withdrawn']));
         $this->act($proposal->fresh(), 'reopen', $this->seen($proposal->fresh()));
 
         Mail::assertNothingSent();

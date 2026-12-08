@@ -381,6 +381,8 @@ As built by R3-16 (no migration): "Send me my link again" writes only `token_has
 
 As built by R3-18 (no migration): "Make a new private link" writes `token_hash` only. A changed name or address writes `name` and `email` (trimmed, address in lower case) and, for a new address, `token_hash`; `user_id` and the member's own account address stay as they are. Both write `link_renewed` and `contact_changed` lines with ids only (`link_renewed` has the detail `address` after an address change). Deleting a proposal (step 0 without an outcome, or Declined or Withdrawn) removes the row; `proposal_feedback` goes with it, `series_lectures.proposal_id`, `series_lectures.public_proposal_id` and `teaching_units.lecture_proposal_id` become empty, and the folder `teaching/proposals/{id}` on the private disk is removed after the commit. The `proposal_deleted` line holds the id only.
 
+As built by R3-19 (no migration): the feedback form writes one `proposal_feedback` row (`body`, `sent_by`, `created_at`; the same text as the newest row of that proposal is stored once) and a `feedback` line in `teaching_log` without text. The news e-mail writes nothing: no token, no log line, no stored failure flag.
+
 ### proposal_feedback (personal data)
 
 | Field | Type | Notes |

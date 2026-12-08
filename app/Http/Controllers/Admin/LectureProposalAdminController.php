@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LectureProposal;
 use App\Teaching\ProposalContact;
 use App\Teaching\ProposalDeleter;
+use App\Teaching\ProposalNews;
 use App\Teaching\ProposalOwners;
 use App\Teaching\ProposalRefused;
 use App\Teaching\ProposalStatus;
@@ -35,7 +36,7 @@ class LectureProposalAdminController extends Controller
 
     public function show(LectureProposal $proposal): View
     {
-        $proposal->load(['series', 'owner']);
+        $proposal->load(['series', 'owner', 'feedback']);
         $owners = ProposalOwners::query()->get(['id', 'first_name', 'last_name'])->pluck('full_name', 'id')->all();
         $ownerGone = $proposal->owner_id !== null && ! array_key_exists((int) $proposal->owner_id, $owners);
 
@@ -53,10 +54,11 @@ class LectureProposalAdminController extends Controller
 
     public function next(Request $request, LectureProposal $proposal): RedirectResponse
     {
-        return $this->change($request, $proposal, function (array $seen) use ($request, $proposal): string {
+        return $this->change($request, $proposal, function (array $seen) use ($request, $proposal): array {
             $step = ProposalWorkflow::next($proposal->id, $seen[0], $seen[1], $request->user()->id);
+            $kind = ProposalNews::forStep($step - 1, $step);
 
-            return 'Moved to: '.LectureProposal::STEPS[$step].'.';
+            return ['Moved to: '.LectureProposal::STEPS[$step].'.', $kind === null || ProposalNews::send($proposal->id, $kind)];
         });
     }
 
@@ -76,10 +78,12 @@ class LectureProposalAdminController extends Controller
             return $this->toProposal($proposal)->withErrors($input);
         }
 
-        return $this->change($request, $proposal, function (array $seen) use ($request, $proposal, $input): string {
+        return $this->change($request, $proposal, function (array $seen) use ($request, $proposal, $input): array {
             $outcome = ProposalWorkflow::setOutcome($proposal->id, $seen[0], $seen[1], (string) $input->validated()['outcome'], $request->user()->id);
 
-            return 'Outcome set: '.ProposalStatus::OUTCOME_LABELS[$outcome].'. The speaker sees it in “My lectures”.';
+            $kind = ProposalNews::forOutcome($outcome);
+
+            return ['Outcome set: '.ProposalStatus::OUTCOME_LABELS[$outcome].'. The speaker sees it in “My lectures”.', $kind === null || ProposalNews::send($proposal->id, $kind)];
         });
     }
 
@@ -90,6 +94,29 @@ class LectureProposalAdminController extends Controller
 
             return 'The proposal is open again.';
         });
+    }
+
+    /** Feedback for the speaker (R3-19): stored, then one news e-mail. The text itself is never mailed. */
+    public function feedback(Request $request, LectureProposal $proposal): RedirectResponse
+    {
+        $text = $request->input('feedback');
+        if (is_string($text)) {
+            $request->merge(['feedback' => str_replace(["\r\n", "\r"], "\n", $text)]);
+        }
+        $input = Validator::make($request->all(), ['feedback' => ['required', 'string', 'max:3000']], [
+            'feedback.max' => 'This is too long. At most 3,000 characters.',
+            'feedback.*' => 'Write the feedback first.',
+        ]);
+        if ($input->fails()) {
+            return $this->toProposal($proposal)->withInput($request->only('feedback'))->withErrors($input);
+        }
+
+        $stored = ProposalWorkflow::addFeedback($proposal->id, (string) $input->validated()['feedback'], $request->user()->id);
+        $mailed = ! $stored || ProposalNews::send($proposal->id, 'feedback');
+
+        return $this->toProposal($proposal)
+            ->with('status', 'Feedback recorded. The speaker reads it in “My lectures”. Internal notes are never sent.')
+            ->with('mail_failed', ! $mailed);
     }
 
     public function owner(Request $request, LectureProposal $proposal): RedirectResponse
@@ -133,7 +160,8 @@ class LectureProposalAdminController extends Controller
      * Runs one state change. The hidden `at_step` and `at_outcome` say what the page showed; anything else (a list, a
      * missing value) gets the same answer as a stale page.
      *
-     * @param  callable(array{0: mixed, 1: mixed}): string  $change  Returns the message of success.
+     * @param  callable(array{0: mixed, 1: mixed}): (string|array{0: string, 1: bool})  $change  The message of success, or the
+     *                                                                                           message and whether the news e-mail (if any) went out.
      */
     private function change(Request $request, LectureProposal $proposal, callable $change): RedirectResponse
     {
@@ -147,12 +175,14 @@ class LectureProposalAdminController extends Controller
         $values = $seen->validated();
 
         try {
-            $message = $change([(string) $values['at_step'], $values['at_outcome'] ?? null]);
+            $result = $change([(string) $values['at_step'], $values['at_outcome'] ?? null]);
         } catch (ProposalRefused $e) {
             return $this->toProposal($proposal)->withErrors([$e->field => $e->getMessage()]);
         }
 
-        return $this->toProposal($proposal)->with('status', $message);
+        [$message, $mailed] = is_array($result) ? $result : [$result, true];
+
+        return $this->toProposal($proposal)->with('status', $message)->with('mail_failed', ! $mailed);
     }
 
     /** The fixed address of one proposal. Every answer of an action goes here. */
