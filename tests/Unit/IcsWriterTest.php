@@ -32,6 +32,8 @@ class IcsWriterTest extends TestCase
         $ics = $this->ics("Bad \xC3\x28 bytes");
 
         $this->assertTrue(mb_check_encoding($ics, 'UTF-8'));
+        // The broken byte is replaced; the rest of the title stays.
+        $this->assertMatchesRegularExpression('/SUMMARY:Bad [^\r\n]* bytes\r\n/u', $ics);
     }
 
     public function test_no_calendar_name_when_none_is_given(): void
