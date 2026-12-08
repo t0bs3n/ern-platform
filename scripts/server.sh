@@ -39,7 +39,9 @@ check_php() {
 prepare_shared() {
     mkdir -p "$ROOT"/shared/storage/app/private "$ROOT"/shared/storage/app/backups \
         "$ROOT"/shared/storage/framework/cache "$ROOT"/shared/storage/framework/sessions \
-        "$ROOT"/shared/storage/framework/views "$ROOT"/shared/storage/logs
+        "$ROOT"/shared/storage/framework/views "$ROOT"/shared/storage/logs "$ROOT"/shared/storage/app/erasures
+    # The list of ended memberships (R1-32) is for the owner only.
+    chmod 700 "$ROOT/shared/storage/app/erasures"
     # The settings and the stored files are never served, also not through the main domain.
     if [ ! -f "$ROOT/shared/.htaccess" ]; then
         printf 'Require all denied\n' > "$ROOT/shared/.htaccess"
@@ -64,6 +66,30 @@ make_key_if_empty() {
         artisan key:generate --force > /dev/null
         say "Created the application key in shared/.env."
     fi
+}
+
+# The key of the list of ended memberships (R1-32). Made only when it is empty and no list exists yet.
+# Never overwritten, never printed: it goes into the file through an environment variable.
+make_erasure_key_if_empty() {
+    local env="$ROOT/shared/.env" list="$ROOT/shared/storage/app/erasures/ended-memberships.txt" key
+    # Set means: a value with at least one letter or digit, with or without quotes.
+    if grep -qE "^ERN_ERASURE_KEY=[\"']?[A-Za-z0-9]" "$env"; then
+        # The platform treats a key shorter than 32 characters as missing. Say so here, before anything changes.
+        key="$(grep -E '^ERN_ERASURE_KEY=' "$env" | tail -n 1 | cut -d= -f2- | tr -d "\"' \r" || true)"
+        [ "${#key}" -ge 32 ] || stop "ERN_ERASURE_KEY in shared/.env is shorter than 32 characters. Put back the key from the key holders' copy first. Nothing was changed."
+        return
+    fi
+    [ -s "$list" ] && stop "ERN_ERASURE_KEY is empty in shared/.env, but the list of ended memberships exists. Put back ERN_ERASURE_KEY from the key holders' copy first. Nothing was changed."
+    key="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    [ "${#key}" -eq 64 ] || stop "The erasure key could not be made. Nothing was changed. Tell Claude."
+    if grep -q '^ERN_ERASURE_KEY=' "$env"; then
+        (umask 077; K="$key" awk '/^ERN_ERASURE_KEY=/{print "ERN_ERASURE_KEY=" ENVIRON["K"]; next} {print}' "$env" > "$env.new")
+        # cat into the file keeps its permissions
+        cat "$env.new" > "$env" && rm -f "$env.new"
+    else
+        printf '\nERN_ERASURE_KEY=%s\n' "$key" >> "$env"
+    fi
+    say "Created the erasure key in shared/.env. Copy it to the key holders (docs/DEPLOY.md, Backups)."
 }
 
 switch_current() {
@@ -133,6 +159,7 @@ activate() {
     prepare_shared
     link_shared
     make_key_if_empty
+    make_erasure_key_if_empty
 
     if [ "$TARGET" = live ]; then
         # Keep this before config:cache: until then the command reads the live shared/.env fresh.

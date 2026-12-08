@@ -1,0 +1,31 @@
+# R1-41: Dependabot proposes updates as pull requests. Tobi merges them like any other.
+# The dates follow CLAUDE.md: four fixed update dates a year for Composer, and the
+# commit hashes of the workflow actions (R1-24) are kept current once a month.
+# Security updates for a known weakness come at once, whatever the schedule says
+# (the setting "Dependabot security updates" in the repository, docs/HUMAN_TODO.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']
+    commit-message:
+      prefix: 'Actions:'
+
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: quarterly
+    groups:
+      composer-packages:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    # A new major version is a planned task, not a surprise pull request.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    commit-message:
+      prefix: 'Composer:'

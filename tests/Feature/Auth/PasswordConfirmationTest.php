@@ -39,6 +39,9 @@ class PasswordConfirmationTest extends TestCase
 
     private function confirmedAgo(int $minutes): static
     {
+        // Frozen: a second passing between here and the request must not move the 15-minute boundary.
+        $this->freezeTime();
+
         return $this->withSession(['auth.password_confirmed_at' => now()->subMinutes($minutes)->unix()]);
     }
 

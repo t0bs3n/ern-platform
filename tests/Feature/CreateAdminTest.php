@@ -4,10 +4,14 @@ namespace Tests\Feature;
 
 use App\Console\Commands\CreateAdmin;
 use App\Enums\Role;
+use App\Mail\AdminRoleAlert;
+use App\Models\MemberAdminLog;
 use App\Models\User;
 use App\Models\UserRole;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 /** R0-11: ern:create-admin makes the first admin on a new server. */
@@ -91,5 +95,103 @@ class CreateAdminTest extends TestCase
             ->assertFailed();
 
         $this->assertFalse(User::where('email', 'taken@example.test')->sole()->hasRole(Role::Admin));
+    }
+
+    public function test_create_admin_writes_one_log_row(): void
+    {
+        Mail::fake();
+        $this->artisan('ern:create-admin', ['email' => 'first@example.test'])->assertSuccessful();
+
+        $admin = User::where('email', 'first@example.test')->sole();
+        $row = MemberAdminLog::sole();
+        $this->assertSame(['admin_created', 'admin', null, $admin->id], [$row->action, $row->role, $row->actor_id, $row->member_id]);
+        $this->assertNull($row->detail);
+    }
+
+    public function test_create_admin_sends_the_alert_to_the_new_admin(): void
+    {
+        Mail::fake();
+
+        $this->artisan('ern:create-admin', ['email' => 'first@example.test'])->assertSuccessful();
+
+        Mail::assertSent(AdminRoleAlert::class, 1);
+        Mail::assertSent(AdminRoleAlert::class, fn (AdminRoleAlert $m) => $m->hasTo('first@example.test'));
+    }
+
+    public function test_a_second_run_with_another_address_fails_and_creates_no_user(): void
+    {
+        $this->artisan('ern:create-admin', ['email' => 'first@example.test'])->assertSuccessful();
+
+        $this->stdin("second@example.test\n");
+        $this->artisan('ern:create-admin')
+            ->expectsOutput('An admin exists already. Give further admin roles in the rights editor.')
+            ->doesntExpectOutputToContain('@')
+            ->assertFailed();
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('member_admin_log', 1);
+        $this->assertDatabaseMissing('users', ['email' => 'second@example.test']);
+    }
+
+    public function test_an_existing_admin_who_is_not_approved_still_blocks_a_new_admin(): void
+    {
+        $admin = User::factory()->create(['email' => 'pending@example.test', 'approved_at' => null]);
+        $admin->giveRole(Role::Admin);
+
+        $this->artisan('ern:create-admin', ['email' => 'first@example.test'])
+            ->expectsOutput('An admin exists already. Give further admin roles in the rights editor.')
+            ->assertFailed();
+
+        $this->assertDatabaseMissing('users', ['email' => 'first@example.test']);
+    }
+
+    public function test_a_refusal_because_an_admin_exists_sends_nothing_and_writes_no_log_row(): void
+    {
+        Mail::fake();
+        User::factory()->withRoles(Role::Admin)->create(['email' => 'old@example.test']);
+
+        $this->artisan('ern:create-admin', ['email' => 'first@example.test'])->assertFailed();
+
+        Mail::assertNothingSent();
+        $this->assertDatabaseCount('member_admin_log', 0);
+        $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_the_admin_check_comes_before_the_address_check(): void
+    {
+        User::factory()->withRoles(Role::Admin)->create(['email' => 'old@example.test']);
+        User::factory()->create(['email' => 'taken@example.test']);
+
+        $this->artisan('ern:create-admin', ['email' => 'taken@example.test'])
+            ->expectsOutput('An admin exists already. Give further admin roles in the rights editor.')
+            ->doesntExpectOutputToContain('already exists')
+            ->assertFailed();
+    }
+
+    public function test_create_admin_still_succeeds_and_prints_no_address_when_the_alert_cannot_be_sent(): void
+    {
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('The mail server is down'));
+        Log::spy();
+        $this->stdin("first.admin@example.test\n");
+
+        $this->artisan('ern:create-admin')
+            ->expectsOutput('Admin created. Set the password with "Forgot your password?" on the sign-in page.')
+            ->doesntExpectOutputToContain('@')
+            ->assertSuccessful();
+
+        $this->assertTrue(User::where('email', 'first.admin@example.test')->sole()->hasRole(Role::Admin));
+        $this->assertDatabaseCount('member_admin_log', 1);
+    }
+
+    public function test_a_refused_create_admin_writes_no_row_and_sends_nothing(): void
+    {
+        Mail::fake();
+        User::factory()->create(['email' => 'taken@example.test']);
+
+        $this->artisan('ern:create-admin', ['email' => 'not-an-address'])->assertFailed();
+        $this->artisan('ern:create-admin', ['email' => 'taken@example.test'])->assertFailed();
+
+        $this->assertDatabaseCount('member_admin_log', 0);
+        Mail::assertNothingSent();
     }
 }

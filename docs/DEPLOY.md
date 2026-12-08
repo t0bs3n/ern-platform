@@ -4,7 +4,7 @@ This page explains how the platform gets from GitHub onto the server, how to go 
 
 ## What an upload does
 
-You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, GitHub checks that its own PHP fits the platform (if not, the upload stops before anything is sent), then it packs the platform and sends it over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
+You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, GitHub checks that its own PHP fits the platform (if not, the upload stops before anything is sent) and packs the platform in a separate step that never has the server key. The package stays for one day on the run page as "ern-package". It holds only the public program code, no settings and no passwords. A second step, the only one with the server key, sends that package over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
 
 - connects the new folder to the shared settings and files
 - updates the database
@@ -70,7 +70,7 @@ Under **Add environment variable**:
 
 These settings make sure that nothing reaches `main` or the server without a pull request, a green test run and your approval. They have been in place since December 2026. Before the cutover (R1-23), open each one and tick it again.
 
-- [ ] **Settings, Rules, Rulesets:** one active ruleset for the branch `main`. It requires a pull request before merging. It requires the checks "composer check" and "tests on MySQL" to pass. It blocks force pushes and deletion. The bypass list is empty, so nobody can skip it, not even you.
+- [ ] **Settings, Rules, Rulesets:** one active ruleset for the branch `main`. It requires a pull request before merging. It requires the checks "composer check", "tests on MySQL" and "tests on MariaDB" to pass (and "composer check on PHP 8.5" if you made it required, R1-42). It blocks force pushes and deletion. The bypass list is empty, so nobody can skip it, not even you.
 - [ ] **Settings, Environments, `staging` and `live`:** under "Deployment branches and tags", only `main` is allowed.
 - [ ] **Settings, Environments, `staging` and `live`:** "Required reviewers" is ticked, with you as reviewer, on both.
 - [ ] **Settings, Actions, General, Workflow permissions:** "Read repository contents and packages permissions" is chosen.
@@ -99,6 +99,7 @@ The same as for staging, with **Deploy to live**. In the field "Type the word li
 
 Before anything on the site changes, the upload runs the launch check. It stops the upload and lists every point that is not ready, each in one sentence that names the setting. It never shows a setting's value. It refuses while:
 
+- the automatic check stops it: all tests, and the package audit, which fails while a package in `composer.lock` has a known security advisory (or is abandoned) until the packages are updated (going back is not affected);
 - the privacy policy is missing or still the placeholder;
 - `APP_ENV` is not `production`, `APP_DEBUG` is on, or `APP_KEY` is empty;
 - `APP_URL` does not start with `https://` or is still the staging address;
@@ -139,7 +140,7 @@ After a switch, the server can serve the old version for up to two minutes. This
 Staging must never be open to the public, and nothing private may be reachable through the main domain. Every upload checks this by itself:
 
 - Without the directory password, the staging site must answer "401 Unauthorized". If it answers anything else, the upload stops with a message about the directory protection.
-- If `MAIN_DOMAIN_PROBE_URL` is set, the settings file, the logs and the program files must not open through the main domain. If one does, the upload stops with "Tell Claude at once".
+- If `MAIN_DOMAIN_PROBE_URL` is set, the settings file, the logs, the backups folder and the program files must not open through the main domain. The check follows redirects and accepts only "Unauthorized" (401), "Forbidden" (403) or "Not Found" (404). If one opens, the upload stops with "Tell Claude at once". Any other answer, or no answer, also stops it and names the part of the address.
 
 While the directory password protects all of `ern-next`, the main-domain check meets the password first and cannot prove more than that. So it was tested once by hand, behind the password, on 7 December 2026: through `https://alsob.de/ern-next/`, the folder itself, `shared/.env`, `shared/storage/logs/`, `shared/storage/app/backups/`, `current/.env`, `current/composer.json`, `current/storage/logs/`, `current/vendor/autoload.php` and `releases/` all answer "Forbidden" (403), and `current/public/` answers "400 Bad Request" because the platform accepts only its own address. Repeat this test after any change to the folders or the `.htaccess` files, and for live at the cutover (R1-23), with the live folder.
 
@@ -183,13 +184,13 @@ The invented test users never exist on the server. The first admin is created on
 
 1. **Actions**, then **Create the first admin**, then **Run workflow**.
 2. Type the e-mail address of the first admin. It must be an address you can read. Press **Run workflow**.
-3. Green means the admin exists. The address does not appear in the log.
+3. Green means the admin exists. The address does not appear in the log. The button works only once: when an admin exists already, it stops with "An admin exists already. Give further admin roles in the rights editor." Further admins get the role in the admin area under Members, "Edit rights". An address with a line break is refused.
 4. Open the staging site, choose **Sign in**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
 
 5. Sign in. The platform asks you to set up two-factor sign-in at once: install an authenticator app on your phone, press "Set up two-factor sign-in", scan the code, type the six-digit code and press "Confirm". Until this is done, the setup page is the only page the admin can open.
 6. Keep the eight recovery codes somewhere safe, not on the same phone (on paper, or in a password manager). Each one works once.
 
-The next upload to live is refused until every admin has done steps 5 and 6. Set up at least two admins with two-factor sign-in, so that one can help the other.
+The next upload to live is refused until every admin has done steps 5 and 6. Set up at least two admins with two-factor sign-in, so that one can help the other. If the only admin is lost, there is no button to make a new one. Keep two.
 
 The admin is called "ERN Admin". Change the name under "My details". The admin also holds the member role, so the member area and the directory work for the release check.
 
@@ -212,7 +213,11 @@ In the admin area, page **System**, the button **Send me a test e-mail** sends a
 
 Every night at 03:00 UTC (04:00 German time in winter, 05:00 in summer) the platform saves its whole database into a private folder on the server, `ern-next/shared/storage/app/backups`, as a file named like `db-2027-01-31-030000.sql.gz` (the time in the name is UTC too). Backups older than 30 days are deleted by themselves. They hold personal data, and the privacy policy says how long they are kept. The folder can never be opened through the web.
 
-The backup needs the scheduled job (see "Scheduled jobs"). Whether it ran shows on the server as a new file every morning.
+The backup needs the scheduled job (see "Scheduled jobs"). Whether it ran shows on the server as a new file every morning, and on the System page as "Newest backup".
+
+If a backup fails, every admin gets an e-mail that names the step that failed (never an error text). If no backup was made for more than 26 hours, for example because the scheduled job stopped, the System page shows "The newest backup is older than a day. Check the scheduled job." After a restore, the safety copy counts as the newest backup, so the warning stays away for a day even if the nightly backup is broken.
+
+The technical log files are kept 14 days. At the cutover, the live `.env` gets `LOG_DAILY_DAYS=14` next to `LOG_STACK=daily` (the staging example has both).
 
 **Restoring a backup:**
 
@@ -227,12 +232,18 @@ What a restore does:
 - It replaces the whole database with the backup.
 - It updates the database to the current version.
 - It runs the automatic clean-ups again, such as deleting declined applications older than 30 days.
+- It applies every ended membership on the platform's list again, before the site comes back (see below). It prints how many.
+- It compares the admin, final editor and member-management roles before and after, and prints how many members differ. If that number is not 0, an admin opens **System** and checks each change in the card "Last restore". The output of the workflow is public, so it shows numbers only, never a name or a member number.
 
 A restore also brings back the two-factor settings of that night: an admin who set up a new phone or new codes since then uses the old ones or asks another admin to remove it.
 
 Everything entered after the backup was made is gone from the site. It is still in the safety copy.
 
-Anything deleted **by hand** since the backup, for example a member's account deleted on request, is back after a restore and must be deleted again.
+**A membership ended in the platform stays ended.** The platform keeps a list of ended memberships outside the database, in `ern-next/shared/storage/app/erasures`. A restore applies every ending on that list again before the site comes back. The list holds no names and no member numbers. Never delete or edit this folder. Anything else deleted **by hand** since the backup is back after a restore and must be deleted again.
+
+After a restore, ask members who changed their password after the backup date to change it again. Release 3 adds its own clean-up to the restore (R3-26). A copy restored from the off-site place (R1-34) goes to live only, never to staging (security decision SEC-04).
+
+**The erasure key.** The list is protected by its own key, `ERN_ERASURE_KEY` in `ern-next/shared/.env`. It is not the application key. The first upload makes it (when the line is empty and no list exists yet) and never prints it. After the first live upload, copy it once from `shared/.env` in the file manager to the offline place of the key holders (R1-33), next to the backup private key. Never put it into GitHub, a chat or an e-mail. If a restore stops with "The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.", put the key from the key holders' copy back into `shared/.env`, upload once more (so the site reads the setting), then restore. Never make a new key while the list exists: the upload refuses that. On staging the list holds only invented members; if staging's key is lost, ask Claude.
 
 Before it changes anything, a restore reads the whole backup once. A backup that was cut off, for example because the disk was full, is refused with "incomplete or damaged", and nothing changes. Every backup made since December 2026 ends with a fixed last line, and the nightly backup checks its own file before it keeps it.
 

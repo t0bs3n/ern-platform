@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\NoticeRequest;
+use App\Models\ContentLog;
 use App\Models\Notice;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -20,7 +23,7 @@ class NoticeAdminController extends Controller
     public function store(NoticeRequest $request): RedirectResponse
     {
         $notice = new Notice;
-        $this->fill($notice, $request);
+        $this->fill($notice, $request, ContentLog::CREATED);
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Saved: '.$notice->title);
     }
@@ -32,20 +35,24 @@ class NoticeAdminController extends Controller
 
     public function update(NoticeRequest $request, Notice $notice): RedirectResponse
     {
-        $this->fill($notice, $request);
+        $this->fill($notice, $request, ContentLog::EDITED);
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Saved: '.$notice->title);
     }
 
-    public function destroy(Notice $notice): RedirectResponse
+    public function destroy(Request $request, Notice $notice): RedirectResponse
     {
         abort_unless(Gate::allows('edit-content'), 403);
-        $notice->delete();
+        DB::transaction(function () use ($notice, $request) {
+            $id = $notice->id;
+            $notice->delete();
+            ContentLog::write(ContentLog::KIND_NOTICE, ContentLog::DELETED, $request->user()->id, $id);
+        });
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Removed: '.$notice->title);
     }
 
-    private function fill(Notice $notice, NoticeRequest $request): void
+    private function fill(Notice $notice, NoticeRequest $request, string $logAction): void
     {
         $notice->fill($request->validated());
         if ($notice->status === Notice::PUBLISHED && $notice->published_at === null) {
@@ -54,6 +61,9 @@ class NoticeAdminController extends Controller
         if ($notice->status === Notice::DRAFT) {
             $notice->published_at = null;
         }
-        $notice->save();
+        DB::transaction(function () use ($notice, $request, $logAction) {
+            $notice->save();
+            ContentLog::write(ContentLog::KIND_NOTICE, $logAction, $request->user()->id, $notice->id);
+        });
     }
 }

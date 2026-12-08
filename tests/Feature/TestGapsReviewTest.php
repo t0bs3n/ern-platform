@@ -165,4 +165,24 @@ class TestGapsReviewTest extends TestCase
         $forced = simplexml_load_file(base_path('phpunit.xml'))->xpath('//env[@name="DB_CONNECTION"][@force="true"]');
         $this->assertSame([], $forced);
     }
+
+    public function test_the_mariadb_run_really_uses_mariadb_10_11(): void
+    {
+        // R1-42: the MariaDB job sets ERN_EXPECT_DB_SERVER. If the service ever became MySQL, this fails.
+        $expected = getenv('ERN_EXPECT_DB_SERVER');
+        if ($expected === false || $expected === '') {
+            $this->assertNotSame('', DB::getDriverName());
+
+            return;
+        }
+        $this->assertSame('mariadb-10.11', $expected);
+        $this->assertSame('mysql', DB::getDriverName());
+        $version = (string) DB::selectOne('select version() as v')->v;
+        $this->assertStringContainsStringIgnoringCase('mariadb', $version);
+        $this->assertStringStartsWith('10.11.', preg_replace('/^5\.5\.5-/', '', $version));
+
+        $job = Yaml::parseFile(base_path('.github/workflows/check.yml'))['jobs']['mariadb'];
+        $this->assertSame('mysql', $job['env']['ERN_EXPECT_DB']);
+        $this->assertSame('mariadb-10.11', $job['env']['ERN_EXPECT_DB_SERVER']);
+    }
 }

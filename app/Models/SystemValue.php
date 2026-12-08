@@ -14,6 +14,13 @@ class SystemValue extends Model
 {
     public const LAST_SCHEDULED_RUN = 'last_scheduled_run';
 
+    // The last restore (R1-32): when, from which file, and how many ended memberships were applied again.
+    public const LAST_RESTORE_AT = 'last_restore_at';
+
+    public const LAST_RESTORE_FILE = 'last_restore_file';
+
+    public const LAST_RESTORE_REAPPLIED = 'last_restore_reapplied';
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;

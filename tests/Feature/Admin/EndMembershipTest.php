@@ -4,10 +4,13 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\Role;
 use App\Members\EndMembership;
+use App\Members\ErasureList;
+use App\Members\ErasureListException;
 use App\Models\MemberAdminLog;
 use App\Models\MembershipDecision;
 use App\Models\Publication;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -471,5 +474,129 @@ class EndMembershipTest extends TestCase
             $this->fresh()->actingAs($this->admin)->post($url)->assertNotFound();
         }
         $this->assertSame(0, MemberAdminLog::count());
+    }
+
+    private function listFile(): string
+    {
+        return is_file(config('ern.erasure_list')) ? (string) file_get_contents(config('ern.erasure_list')) : '';
+    }
+
+    private function assertNotEnded(): void
+    {
+        $this->assertNull($this->member->fresh()->membership_ended_at);
+        $this->assertSame('Lukas', $this->member->fresh()->first_name);
+        $this->assertSame(0, MemberAdminLog::where('action', MemberAdminLog::MEMBERSHIP_ENDED)->count());
+    }
+
+    public function test_ending_a_membership_writes_one_line_to_the_list(): void
+    {
+        $hash = (new ErasureList)->hash($this->member);
+
+        $this->end();
+
+        $lines = explode("\n", rtrim($this->listFile()));
+        $this->assertCount(2, $lines);
+        $this->assertSame($hash.' '.now()->utc()->format('Y-m-d'), $lines[1]);
+    }
+
+    public function test_a_wrong_erasure_key_refuses_the_ending_and_changes_nothing(): void
+    {
+        (new ErasureList)->append(User::factory()->create(), now());
+        $before = $this->listFile();
+        config(['ern.erasure_key' => str_repeat('z', 40)]);
+
+        $this->fresh()->actingAs($this->admin)->post($this->url())->assertSessionHasErrors();
+
+        $this->assertStringContainsString("The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.", collect(session('errors')?->all())->implode(' '));
+        $this->assertNotEnded();
+        $this->assertSame($before, $this->listFile());
+    }
+
+    public function test_a_missing_erasure_key_refuses_the_ending_and_changes_nothing(): void
+    {
+        config(['ern.erasure_key' => '']);
+
+        $this->fresh()->actingAs($this->admin)->post($this->url())->assertSessionHasErrors();
+
+        $this->assertStringContainsString('The erasure key is missing.', collect(session('errors')?->all())->implode(' '));
+        $this->assertNotEnded();
+        $this->assertSame('', $this->listFile());
+    }
+
+    public function test_a_list_that_cannot_be_written_rolls_the_ending_back(): void
+    {
+        $this->app->instance(ErasureList::class, new class extends ErasureList
+        {
+            public function append(User $member, CarbonInterface $at): void
+            {
+                throw new ErasureListException('The list of ended memberships could not be written. Nothing was changed.');
+            }
+        });
+
+        $this->fresh()->actingAs($this->admin)->post($this->url())->assertSessionHasErrors();
+
+        $this->assertNotEnded();
+        // A withdrawal of a line that was never written may be on the list. It removes nothing.
+        $this->assertSame([], (new ErasureList)->entries());
+    }
+
+    public function test_a_failure_after_the_line_was_written_withdraws_it(): void
+    {
+        $this->app->instance(ErasureList::class, new class extends ErasureList
+        {
+            public function append(User $member, CarbonInterface $at): void
+            {
+                parent::append($member, $at);
+                throw new \RuntimeException('the commit failed');
+            }
+        });
+
+        try {
+            app(EndMembership::class)($this->admin, $this->member);
+            $this->fail('The failure must reach the caller.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('the commit failed', $e->getMessage());
+        }
+
+        $this->assertNotEnded();
+        $lines = explode("\n", rtrim($this->listFile()));
+        $this->assertCount(3, $lines);
+        $this->assertStringEndsWith(' withdrawn', $lines[2]);
+        $this->assertSame([], (new ErasureList)->entries());
+    }
+
+    public function test_an_ending_that_reached_the_database_keeps_its_line_when_the_commit_reports_an_error(): void
+    {
+        $this->app->instance(ErasureList::class, new class extends ErasureList
+        {
+            public function append(User $member, CarbonInterface $at): void
+            {
+                parent::append($member, $at);
+                // The ending is written to the row inside the transaction. The error comes after the commit.
+                DB::afterCommit(fn () => throw new \RuntimeException('error after the commit'));
+            }
+        });
+
+        try {
+            app(EndMembership::class)($this->admin, $this->member);
+        } catch (\RuntimeException) {
+        }
+
+        // Whether or not the test's own transaction lets the callback run, the list must agree with the row.
+        $ended = $this->member->fresh()->membership_ended_at !== null;
+        $entries = (new ErasureList)->entries();
+        $this->assertSame($ended, $entries !== []);
+        $this->assertStringNotContainsString('withdrawn', $this->listFile());
+    }
+
+    public function test_a_line_is_only_withdrawn_when_the_row_is_not_ended(): void
+    {
+        $check = new \ReflectionMethod(EndMembership::class, 'notEnded');
+        $service = app(EndMembership::class);
+
+        $this->assertTrue($check->invoke($service, $this->member->id));
+
+        $this->member->forceFill(['membership_ended_at' => now()])->save();
+        $this->assertFalse($check->invoke($service, $this->member->id));
     }
 }

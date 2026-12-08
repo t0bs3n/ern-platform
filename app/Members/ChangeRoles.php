@@ -3,9 +3,11 @@
 namespace App\Members;
 
 use App\Enums\Role;
+use App\Events\AdminRoleChanged;
 use App\Models\MemberAdminLog;
 use App\Models\User;
 use App\Models\UserRole;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -58,6 +60,13 @@ final class ChangeRoles
             foreach ($remove as $role) {
                 $member->roles()->where('role', $role->value)->delete();
                 MemberAdminLog::write(MemberAdminLog::ROLE_REMOVED, $actor->id, $member->id, $role->value);
+            }
+
+            // The alert goes out after the commit (R1-38). A refused change threw above, so nothing is sent.
+            foreach ([[Role::Admin, $give, true], [Role::Admin, $remove, false]] as [$admin, $list, $given]) {
+                if (in_array($admin, $list, true)) {
+                    AdminRoleChanged::dispatch($member->id, $actor->id, $given, CarbonImmutable::now('UTC'));
+                }
             }
 
             // Every member keeps the member role.

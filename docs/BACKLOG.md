@@ -390,7 +390,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Write the rule into `docs/DATA_MODEL.md`. The line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05).
 - Test: The ended member cannot sign in or reset the password. An open session becomes a guest at the next click. No name, address or profile field is left in the row. The member is gone from the directory and the export. The last admin and a final editor cannot be ended. Without a fresh password check the password is asked first. A member, an editor and a person who manages members without admin are refused with 403 on both addresses, a guest is sent to sign-in. "Mark as handled" for a person who manages members, refused for a member. The attention line and the 21-day warning (fake clock). The log line holds ids only.
 
-### [ ] R1-32 An ended membership stays ended after a restore
+### [x] R1-32 An ended membership stays ended after a restore (2026-12-08)
 - Model: opus
 - Needs: R1-31, R0-12
 - Can: Restoring an older backup never brings back the data of a member whose membership was ended, and a changed admin role after a restore is noticed (SEC-06).
@@ -421,7 +421,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Needs: none
 - Tobi: See `docs/HUMAN_TODO.md`, R1-35. Before live is set up: look again at moving `alsob.de` into its own folder, or ERN into its own hosting package (SEC-03, accepted for now as a known risk). Make a separate SSH key for live, stored only in the `live` environment, so that it can be revoked alone. Keep the WordPress of `alsob.de` updated. Confirm with `/done R1-35`; Claude records the outcome in `docs/DECISIONS.md`.
 
-### [ ] R1-36 Passwords: at least 12 characters, and the leaked-password check
+### [x] R1-36 Passwords: at least 12 characters, and the leaked-password check (2026-12-08)
 - Model: opus
 - Needs: R1-11, R1-30
 - Can: A member cannot choose a short password or one known from data leaks (SEC-12, decided by Tobi on 7 December 2026).
@@ -434,7 +434,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Record in `docs/DECISIONS.md` that this is the one outside request when a password is set. The line for the privacy policy is in `docs/HUMAN_TODO.md` (R1-05).
 - Test: An 11-character password is refused at activation, reset and change. A password that the faked service reports as leaked is refused (`Http::fake`, no network). An unreachable service lets a good password through. The reset e-mail is sent and contains nothing typed.
 
-### [ ] R1-37 No internet addresses in the session table and the cache
+### [x] R1-37 No internet addresses in the session table and the cache (2026-12-08)
 - Model: opus
 - Needs: R1-13
 - Can: The platform keeps no internet address or browser details in its database, and no readable address or e-mail address in its cache (SEC-13; decided by Tobi: the session table stores neither).
@@ -445,9 +445,9 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - The sign-in limits of `docs/DECISIONS.md` section 4 stay exactly as they are.
 - Test: After a sign-in the session row has no address and no browser details. After each limited form is used, no cache key contains "@" or a plain IPv4 or IPv6 address. No expired cache row is left after the clean-up. The existing sign-in limit tests still pass.
 
-### [ ] R1-38 Logs of admin actions, and an alert for the admin role
+### [x] R1-38 Logs of admin actions, and an alert for the admin role (2026-12-08)
 - Model: opus
-- Needs: R1-15, R1-01
+- Needs: R1-15, R1-01, R1-37
 - Can: Admins learn at once when someone gets or loses the admin role, and every content change and every sign-in of a team account is recorded (SEC-14).
 - Do:
   - `ern:create-admin` writes a `member_admin_log` line.
@@ -458,7 +458,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Write the new tables into `docs/DATA_MODEL.md`.
 - Test: `ern:create-admin` writes one row. Giving and removing the admin role sends the alert to all admins and the person. Saving the privacy page writes a `content_log` row. An admin's sign-in is recorded, a plain member's is not. No log row holds a name or an address.
 
-### [ ] R1-39 Logs list, keeping periods, and backup warnings
+### [x] R1-39 Logs list, keeping periods, and backup warnings (2026-12-08)
 - Model: opus
 - Needs: R1-38, R1-31
 - Can: An admin reads what happened on a "Logs" page, old records disappear after their period, and a failing backup or a silent scheduler is noticed (SEC-14, SEC-15).
@@ -470,7 +470,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - The hosting parts of SEC-15 are in `docs/HUMAN_TODO.md` (R1-23).
 - Test: The list for an admin; a member, an editor and a person who manages members without admin are refused with 403, a guest is sent to sign-in. For each table, rows older than its period are deleted and newer ones kept. `LOG_DAILY_DAYS` in `.env.staging.example` is 14. The failure e-mail when the backup fails. The 26-hour warning with a fake clock.
 
-### [ ] R1-40 First admin and the upload script
+### [x] R1-40 First admin and the upload script (2026-12-08)
 - Model: opus
 - Needs: R1-24
 - Can: The first-admin button and the upload do only what they must, even when an input or a package is hostile (SEC-16, SEC-17, SEC-18).
@@ -480,7 +480,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - The package is built in a step without secrets. Only the transfer step receives the SSH key, so `composer install` never runs while the key is on the runner.
 - Test: A second run with another address fails and creates no user. The workflow refuses an input with a line break. A fake `curl` answering 301 and then 200 makes the script stop; the backups folder is probed. The workflow file test shows that the step running Composer has no SSH secret.
 
-### [ ] R1-41 Automatic security checks
+### [x] R1-41 Automatic security checks (2026-12-08)
 - Model: sonnet
 - Needs: R1-24
 - Can: A known weakness in a package, or a secret about to be committed, is noticed without anyone looking (SEC-21).
@@ -492,7 +492,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - Two GitHub settings for Tobi: `docs/HUMAN_TODO.md`, R1-41.
 - Test: The workflow files are valid and hold the audit step and its schedule. The secret-pattern test fails on a planted example in a temporary folder and passes on the repository.
 
-### [ ] R1-42 Tests on PHP 8.5 and MariaDB 10.11
+### [x] R1-42 Tests on PHP 8.5 and MariaDB 10.11 (2026-12-08)
 - Model: sonnet
 - Needs: R1-24
 - Can: The automatic test run proves that the platform works on the server's own versions: PHP 8.5 and MariaDB 10.11 (the server runs MariaDB 10.11.19; the tests ran on MySQL 8 only).
@@ -859,6 +859,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: The platform stores teaching units with recording, chapters, transcript, materials and the speaker's permissions, and refuses any unit for the two ERNC26 talks whose presenters asked not to be uploaded.
 - Mockup: `js/27-talk.js` (`UNIT`, `LQ`, `unitOf`, `lecBody`, `lectureView`), `js/65-admin.js` (`unitEditor`)
 - Do:
+  - Add `TeachingLog::KEEP_YEARS = 2` and the table to `ern:delete-old-logs`, with a test (see `docs/briefs/R1-39.md`, question 5: the version list of old units).
   - Migrations and models `TeachingUnit`, the pivot `teaching_unit_publication` and `teaching_log`, as in `docs/DATA_MODEL.md`. Leave out the column `teaching_units.lecture_proposal_id`: `lecture_proposals` only exists from R3-14, whose migration adds the column with its foreign key (MySQL refuses a foreign key to a table that does not exist yet).
   - Constants `TeachingUnit::LEVELS` (Bachelor, Master, Bachelor and Master, Doctoral), `STATUSES` (draft, recording, ready) and `RESERVED_SLUGS` (guide, propose, my-lectures, series).
   - The slug is made from the title once, at most 80 characters, with `-2` and up on a clash, and is never reserved.

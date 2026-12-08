@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
+use App\Auth\HashedLoginRateLimiter;
 use App\Http\Responses\FailedPasswordConfirmationResponse;
 use App\Http\Responses\FailedTwoFactorLoginResponse;
 use App\Http\Responses\LogoutResponse;
@@ -13,6 +14,7 @@ use App\Http\Responses\PasswordUpdatedResponse;
 use App\Http\Responses\ResetLinkRequestedResponse;
 use App\Models\User;
 use App\Support\Input;
+use App\Support\LimitKey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -31,6 +33,7 @@ use Laravel\Fortify\Contracts\PasswordUpdateResponse as PasswordUpdateResponseCo
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -39,6 +42,9 @@ class FortifyServiceProvider extends ServiceProvider
         // Our routes are in routes/web.php, so only sign-in, sign-out, password reset, the fresh password check
         // two-factor sign-in (the code at sign-in and its setup, R1-29) and the password change (R1-30) exist.
         Fortify::ignoreRoutes();
+
+        // The framework's sign-in lock counts under a keyed hash, not under "e-mail|address" (R1-37).
+        $this->app->bind(LoginRateLimiter::class, HashedLoginRateLimiter::class);
 
         // A reset request answers the same whether or not the address belongs to a member.
         $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, ResetLinkRequestedResponse::class);
@@ -116,17 +122,7 @@ class FortifyServiceProvider extends ServiceProvider
     /** The network of a request: the address for IPv4, the /64 block for IPv6 (one connection's range). */
     public static function networkKey(Request $request): string
     {
-        $ip = (string) $request->ip();
-        // An IPv4 address written as IPv6 (::ffff:1.2.3.4) is that IPv4 address, not one big network.
-        $bin = @inet_pton($ip);
-        if (is_string($bin) && strlen($bin) === 16 && str_starts_with($bin, str_repeat("\0", 10)."\xff\xff")) {
-            $ip = (string) inet_ntop(substr($bin, 12));
-        }
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-            $ip = bin2hex(substr((string) inet_pton($ip), 0, 8)).'::/64';
-        }
-
-        return 'sign-in-wrong|'.$ip;
+        return LimitKey::for('sign-in-wrong', LimitKey::network($request));
     }
 
     /**
@@ -139,7 +135,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         return $id !== null
             ? 'user|'.$id
-            : 'net|'.hash_hmac('sha256', (string) $request->ip(), (string) config('app.key'));
+            : LimitKey::for('net', LimitKey::address($request));
     }
 
     /**

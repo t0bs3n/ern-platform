@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\EventAdminController;
+use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
@@ -179,7 +180,7 @@ Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug'
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
 // unless ERN_SCHEDULE_TOKEN is set to a long secret and the address carries it (docs/DEPLOY.md).
 Route::get('system/run-schedule/{token}', [SystemController::class, 'runSchedule'])
-    ->middleware('throttle:10,1,run-schedule')->name('system.run-schedule')
+    ->middleware('throttle:run-schedule')->name('system.run-schedule')
     // A call every minute must not leave a session or cookie behind.
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
@@ -280,6 +281,12 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // System tab (R0-11): an admin sends a test e-mail to their own address.
     Route::post('system/test-mail', [SystemController::class, 'testMail'])
         ->middleware(['can:administer', 'throttle:5,1,test-mail'])->name('admin.system.test-mail');
+
+    // Logs list on the System tab (R1-39): read-only, admins only. Four lists, one address each. An unknown {log} is a 404 in the controller, after the role checks.
+    Route::middleware('can:administer')->prefix('system/logs')->name('admin.system.logs.')->group(function () {
+        Route::redirect('/', '/admin/system/logs/members')->name('index');
+        Route::get('{log}', [LogsController::class, 'index'])->name('show');
+    });
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');
 });

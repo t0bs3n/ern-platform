@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PageRequest;
+use App\Models\ContentLog;
 use App\Models\Page;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /** Editors write and change pages (R1-01). Routes carry can:edit-content; the request checks it again. */
@@ -26,7 +28,10 @@ class PageController extends Controller
 
         $page = new Page($request->safe()->only(['title', 'body']));
         $page->slug = $request->string('slug')->toString();
-        $page->save();
+        DB::transaction(function () use ($page, $request) {
+            $page->save();
+            ContentLog::write(ContentLog::KIND_PAGE, ContentLog::CREATED, $request->user()->id, $page->id);
+        });
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Saved: '.$page->title);
     }
@@ -44,7 +49,10 @@ class PageController extends Controller
             return view('admin.content.page-form', ['page' => $page, 'preview' => (clone $page)->fill($request->safe()->only(['title', 'body']))]);
         }
 
-        $page->update($request->safe()->only(['title', 'body']));
+        DB::transaction(function () use ($page, $request) {
+            $page->update($request->safe()->only(['title', 'body']));
+            ContentLog::write(ContentLog::KIND_PAGE, ContentLog::EDITED, $request->user()->id, $page->id);
+        });
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Saved: '.$page->title);
     }

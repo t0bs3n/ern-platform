@@ -9,15 +9,20 @@ use App\Models\User;
 use App\Search\FulltextPublicationSearch;
 use App\Search\LikePublicationSearch;
 use App\Search\PublicationSearch;
+use App\Session\DatabaseSessionHandlerWithoutAddress;
 use App\Support\Input;
+use App\Support\LimitKey;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
+use Illuminate\Validation\NotPwnedVerifier;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -33,7 +38,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PublicationSearch::class, fn () => in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)
             ? new FulltextPublicationSearch
             : new LikePublicationSearch);
-        //
+
+        // Leaked-password check (R1-36): at most 5 seconds, then the password is accepted (fails open).
+        $this->app->extend(UncompromisedVerifier::class, fn ($verifier, $app) => new NotPwnedVerifier($app[HttpFactory::class], 5));
     }
 
     /**
@@ -41,6 +48,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // The session table keeps no internet address and no browser details (R1-37). The driver
+        // keeps its name `database`, so .env and EndSessions stay as they are.
+        Session::extend('database', fn ($app) => new DatabaseSessionHandlerWithoutAddress(
+            $app['db']->connection($app['config']['session.connection']),
+            $app['config']['session.table'],
+            $app['config']['session.lifetime'],
+            $app,
+        ));
+
         // The header shows a member's count of saved publications (R2-10).
         View::composer(['layouts.site', 'members.index', 'database.lists'], function ($view) {
             $user = auth()->user();
@@ -60,30 +76,34 @@ class AppServiceProvider extends ServiceProvider
         // Applications (R1-09): five sends an hour from one address on the internet,
         // three a day for one e-mail address. Every send counts, duplicates included.
         RateLimiter::for('join', fn (Request $request) => [
-            Limit::perHour(5)->by('join-ip|'.$request->ip()),
-            Limit::perDay(3)->by('join-mail|'.sha1(Str::lower(trim(Input::text($request->input('email')))))),
+            Limit::perHour(5)->by(LimitKey::for('join-ip', LimitKey::address($request))),
+            Limit::perDay(3)->by(LimitKey::for('join-mail', LimitKey::email($request->input('email')))),
         ]);
 
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [
             Limit::perHour(5)->by('contact-hour|'.$request->user()?->id),
             Limit::perDay(20)->by('contact-day|'.$request->user()?->id),
-            Limit::perDay(3)->by('contact-pair|'.$request->user()?->id.'|'.$request->route('slug')),
+            Limit::perDay(3)->by(LimitKey::for('contact-pair', (string) $request->user()?->id, Input::text($request->route('slug')))),
         ]);
 
         // The activation link (R1-11): ten requests a minute from one internet address.
-        RateLimiter::for('activation', fn (Request $request) => Limit::perMinute(10)->by('activation|'.$request->ip()));
+        RateLimiter::for('activation', fn (Request $request) => Limit::perMinute(10)->by(LimitKey::for('activation', LimitKey::address($request))));
 
         // "Report a problem with this entry" (R2-14): five notes an hour per internet address.
         // The key lives in the cache only and is never stored with a note.
-        RateLimiter::for('publication-report', fn (Request $request) => Limit::perHour(5)->by('report-ip|'.hash_hmac('sha256', (string) $request->ip(), (string) config('app.key'))));
+        RateLimiter::for('publication-report', fn (Request $request) => Limit::perHour(5)->by(LimitKey::for('report-ip', LimitKey::address($request))));
 
         // "Forgot your password?": per internet address, and per address asked for, so that
         // nobody can fill a member's inbox. Per hour, so that nobody can block a member's reset for long.
         RateLimiter::for('password-reset', fn (Request $request) => [
-            Limit::perHour(10)->by('reset-ip|'.$request->ip()),
-            Limit::perHour(3)->by('reset-mail|'.sha1(Str::lower(trim(Input::text($request->input('email')))))),
+            Limit::perHour(10)->by(LimitKey::for('reset-ip', LimitKey::address($request))),
+            Limit::perHour(3)->by(LimitKey::for('reset-mail', LimitKey::email($request->input('email')))),
         ]);
+
+        // The scheduler by web address (R0-11): ten calls a minute per internet address. The route has
+        // no session, so the address is the only thing to count by (keyed hash, R1-37).
+        RateLimiter::for('run-schedule', fn (Request $request) => Limit::perMinute(10)->by(LimitKey::for('run-schedule', LimitKey::address($request))));
 
         // The code at sign-in (R1-29): per account that typed the right password, 5 a minute and 50 a day.
         // A guessed code needs about 330,000 tries; 50 a day keeps that out of reach. Someone who knows the

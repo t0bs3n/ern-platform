@@ -1,0 +1,400 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Role;
+use App\Members\EndMembership;
+use App\Members\ErasureList;
+use App\Models\MemberAdminLog;
+use App\Models\RestoreRoleDifference;
+use App\Models\SystemValue;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Tests\TestCase;
+
+/** R1-32: a restore applies the ended memberships again and notices changed roles. */
+class RestoreErasureTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    private User $admin;
+
+    private User $member;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('backups');
+        $this->admin = User::factory()->withRoles(Role::Admin)->create(['first_name' => 'Ann', 'last_name' => 'Admin']);
+        $this->member = User::factory()->create([
+            'first_name' => 'Lukas', 'last_name' => 'Brandt', 'slug' => 'lukas-brandt', 'email' => 'lukas.brandt@uni-example.test',
+            'institution' => 'Nordfjord University (example)', 'interests' => 'streaming', 'listed_in_directory' => true,
+        ]);
+    }
+
+    /** @return list<string> */
+    private function backups(): array
+    {
+        return collect(Storage::disk('backups')->files())->sort()->values()->all();
+    }
+
+    private function backup(): string
+    {
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        return $this->backups()[array_key_last($this->backups())];
+    }
+
+    private function end(User $member): void
+    {
+        app(EndMembership::class)($this->admin, $member);
+    }
+
+    private function restore(string $file): void
+    {
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])->assertSuccessful();
+    }
+
+    private function listFile(): string
+    {
+        return is_file(config('ern.erasure_list')) ? (string) file_get_contents(config('ern.erasure_list')) : '';
+    }
+
+    public function test_a_member_ended_after_the_backup_is_anonymized_again_by_the_restore(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+
+        $this->restore($file);
+
+        $row = (array) DB::table('users')->where('id', $this->member->id)->first();
+        $this->assertSame('', $row['first_name']);
+        $this->assertSame('', $row['last_name']);
+        $this->assertNull($row['institution']);
+        $this->assertNull($row['interests']);
+        $this->assertNull($row['approved_at']);
+        $this->assertSame('ended-'.$this->member->id.'@members.invalid', $row['email']);
+        $this->assertNotNull($row['membership_ended_at']);
+        $this->assertSame(0, DB::table('user_roles')->where('user_id', $this->member->id)->count());
+        $this->assertSame(1, MemberAdminLog::where('action', MemberAdminLog::MEMBERSHIP_ENDED_AGAIN)->where('member_id', $this->member->id)->count());
+        $this->assertSame('Ann', $this->admin->fresh()->first_name);
+    }
+
+    public function test_the_list_survives_the_database_wipe_of_a_restore(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+        $before = $this->listFile();
+        $this->assertNotSame('', $before);
+
+        $this->restore($file);
+
+        $this->assertSame($before, $this->listFile());
+    }
+
+    public function test_a_restore_with_a_missing_list_works(): void
+    {
+        $file = $this->backup();
+        User::query()->whereKey($this->member->id)->update(['first_name' => 'Changed']);
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])
+            ->expectsOutputToContain('Ended memberships applied again: 0.')
+            ->assertSuccessful();
+
+        $this->assertSame('Lukas', $this->member->fresh()->first_name);
+    }
+
+    public function test_a_restore_with_an_empty_list_file_works(): void
+    {
+        $file = $this->backup();
+        File::ensureDirectoryExists(dirname(config('ern.erasure_list')));
+        File::put(config('ern.erasure_list'), '');
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])->assertSuccessful();
+
+        $this->assertSame('', $this->listFile());
+    }
+
+    public function test_a_restore_with_a_missing_key_and_no_list_works(): void
+    {
+        $file = $this->backup();
+        config(['ern.erasure_key' => '']);
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])->assertSuccessful();
+
+        $this->assertSame('Lukas', $this->member->fresh()->first_name);
+    }
+
+    private function assertRestoreStopsAndChangesNothing(string $file, string $message): void
+    {
+        $count = count($this->backups());
+        $before = $this->listFile();
+        User::query()->whereKey($this->member->id)->update(['first_name' => 'Changed']);
+
+        $this->travel(1)->minutes();
+        $command = $this->artisan('ern:restore-backup', ['file' => $file])->expectsOutputToContain($message);
+        if (! str_contains($message, 'Nothing was changed')) {
+            $command->expectsOutputToContain('Nothing was changed.');
+        }
+        $command->assertFailed();
+
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertCount($count, $this->backups());
+        $this->assertSame('Changed', $this->member->fresh()->first_name);
+        $this->assertSame($before, $this->listFile());
+    }
+
+    public function test_a_restore_with_a_wrong_erasure_key_stops_and_changes_nothing(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+        config(['ern.erasure_key' => str_repeat('w', 40)]);
+
+        $this->assertRestoreStopsAndChangesNothing($file, "The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.");
+    }
+
+    public function test_a_restore_with_a_missing_key_and_a_list_stops_and_changes_nothing(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+        config(['ern.erasure_key' => '']);
+
+        $this->assertRestoreStopsAndChangesNothing($file, 'The erasure key does not match the list.');
+    }
+
+    public function test_a_restore_with_a_damaged_list_stops_and_changes_nothing(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+        file_put_contents(config('ern.erasure_list'), "garbage\n", FILE_APPEND);
+
+        $this->assertRestoreStopsAndChangesNothing($file, 'The list of ended memberships is damaged. Nothing was changed. Tell the person who maintains the platform.');
+    }
+
+    public function test_a_changed_application_key_does_not_stop_the_reapplication(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+
+        $this->restore($file);
+
+        $this->assertSame('', $this->member->fresh()->first_name);
+        $this->assertNotNull($this->member->fresh()->membership_ended_at);
+    }
+
+    public function test_running_the_restore_twice_gives_the_same_result(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+        $this->restore($file);
+        $first = (array) DB::table('users')->where('id', $this->member->id)->first();
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])
+            ->expectsOutputToContain('Ended memberships applied again: 1.')
+            ->assertSuccessful();
+
+        $this->assertSame(1, MemberAdminLog::where('action', MemberAdminLog::MEMBERSHIP_ENDED_AGAIN)->count());
+        $second = (array) DB::table('users')->where('id', $this->member->id)->first();
+        foreach (['first_name', 'last_name', 'email', 'slug', 'institution', 'membership_ended_at'] as $column) {
+            $this->assertSame($first[$column], $second[$column], $column);
+        }
+    }
+
+    public function test_a_member_already_ended_in_the_backup_is_not_counted_again(): void
+    {
+        $this->end($this->member);
+        $file = $this->backup();
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])
+            ->expectsOutputToContain('Ended memberships applied again: 0.')
+            ->assertSuccessful();
+
+        $this->assertSame(0, MemberAdminLog::where('action', MemberAdminLog::MEMBERSHIP_ENDED_AGAIN)->count());
+        $this->assertSame('', $this->member->fresh()->first_name);
+    }
+
+    public function test_a_new_member_with_a_reused_id_is_not_touched(): void
+    {
+        // The list holds an ending for id 5 and one creation time. A restored row with id 5 and another
+        // creation time (a fresh database) is another person.
+        $old = new User;
+        $old->forceFill(['id' => 5, 'created_at' => '2026-01-01 10:00:00']);
+        (new ErasureList)->append($old, now());
+        $other = User::factory()->create(['id' => 5, 'first_name' => 'Newcomer', 'created_at' => '2027-06-01 12:00:00']);
+        $file = $this->backup();
+
+        $this->restore($file);
+
+        $this->assertSame('Newcomer', $other->fresh()->first_name);
+        $this->assertNull($other->fresh()->membership_ended_at);
+    }
+
+    public function test_a_failure_while_reapplying_keeps_the_maintenance_page(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+        $this->app->instance(ErasureList::class, new class extends ErasureList
+        {
+            public function hash(User $member): ?string
+            {
+                throw new \RuntimeException('failure while reapplying');
+            }
+        });
+
+        try {
+            $this->travel(1)->minutes();
+            $this->artisan('ern:restore-backup', ['file' => $file])
+                ->expectsOutputToContain('The site stays on the maintenance page.')
+                ->expectsOutputToContain('To go back to the state before, restore db-')
+                ->assertFailed();
+            $this->assertTrue(app()->isDownForMaintenance());
+        } finally {
+            $this->artisan('up');
+        }
+    }
+
+    public function test_a_role_difference_is_printed_as_a_number(): void
+    {
+        $file = $this->backup();
+        $this->member->giveRole(Role::Admin);
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])
+            ->expectsOutputToContain('differ from before the restore: 1.')
+            ->assertSuccessful();
+    }
+
+    public function test_role_differences_are_stored_for_the_system_page(): void
+    {
+        $file = $this->backup();
+        $this->member->giveRole(Role::Admin);
+
+        $this->restore($file);
+
+        $row = RestoreRoleDifference::sole();
+        $this->assertSame($this->member->id, $row->member_id);
+        $this->assertSame('admin', $row->roles_before);
+        $this->assertSame('', $row->roles_after);
+        $this->assertNotNull(SystemValue::time(SystemValue::LAST_RESTORE_AT));
+        $this->assertSame($file, SystemValue::find(SystemValue::LAST_RESTORE_FILE)->value);
+        $this->assertSame('0', SystemValue::find(SystemValue::LAST_RESTORE_REAPPLIED)->value);
+    }
+
+    public function test_the_previous_role_differences_are_replaced_by_the_next_restore(): void
+    {
+        $file = $this->backup();
+        $this->member->giveRole(Role::Admin);
+        $this->restore($file);
+        $this->assertSame(1, RestoreRoleDifference::count());
+
+        // The state before this restore equals the restored one now: nothing differs.
+        $this->restore($file);
+
+        $this->assertSame(0, RestoreRoleDifference::count());
+    }
+
+    public function test_the_output_holds_no_member_id_name_or_address(): void
+    {
+        $big = User::factory()->withRoles(Role::Admin)->create(['id' => 987654, 'first_name' => 'Yara']);
+        $file = $this->backup();
+        app(EndMembership::class)($big, $this->member);
+        User::factory()->withRoles(Role::Admin)->create(['id' => 987655, 'first_name' => 'Zebulon', 'email' => 'zebulon@uni-example.test']);
+
+        $this->travel(1)->minutes();
+        $output = new BufferedOutput;
+        $code = Artisan::call('ern:restore-backup', ['file' => $file], $output);
+        $text = $output->fetch();
+
+        $this->assertSame(0, $code, $text);
+        $this->assertStringContainsString('Ended memberships applied again: 1.', $text);
+        foreach (['987654', '987655', 'Zebulon', 'Yara', 'Lukas', 'Brandt', 'lukas', 'uni-example', 'Ann'] as $forbidden) {
+            $this->assertStringNotContainsString($forbidden, $text);
+        }
+        $this->assertDoesNotMatchRegularExpression('/[0-9a-f]{64}/', $text);
+        $this->assertStringNotContainsString((string) config('ern.erasure_key'), $text);
+    }
+
+    public function test_a_list_that_fails_the_second_reading_leaves_the_site_up_and_the_database_unchanged(): void
+    {
+        $file = $this->backup();
+        $this->end($this->member);
+        $this->app->instance(ErasureList::class, new class extends ErasureList
+        {
+            private int $reads = 0;
+
+            public function entries(): array
+            {
+                if (++$this->reads > 1) {
+                    throw new \RuntimeException('second reading fails');
+                }
+
+                return parent::entries();
+            }
+        });
+        $count = count($this->backups());
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])
+            ->expectsOutputToContain('The database was not changed. The safety copy db-')
+            ->assertFailed();
+
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertCount($count + 1, $this->backups());
+        $this->assertSame('', $this->member->fresh()->first_name);
+        $this->assertSame('Ann', $this->admin->fresh()->first_name);
+    }
+
+    public function test_a_restore_says_when_no_admin_is_left(): void
+    {
+        // The list holds the only admin, for example after an ending that was later undone by hand.
+        $file = $this->backup();
+        (new ErasureList)->append($this->admin, now());
+
+        $this->travel(1)->minutes();
+        $output = new BufferedOutput;
+        $code = Artisan::call('ern:restore-backup', ['file' => $file], $output);
+        $text = $output->fetch();
+
+        $this->assertSame(0, $code, $text);
+        $this->assertStringContainsString('No admin is left. Run "Create the first admin".', $text);
+        $this->assertStringNotContainsString('Ann', $text);
+    }
+
+    public function test_a_restore_with_an_admin_left_does_not_say_so(): void
+    {
+        $file = $this->backup();
+
+        $this->travel(1)->minutes();
+        $output = new BufferedOutput;
+        Artisan::call('ern:restore-backup', ['file' => $file], $output);
+
+        $this->assertStringNotContainsString('No admin is left', $output->fetch());
+    }
+
+    public function test_a_restore_after_a_cut_off_write_still_works_and_applies_the_new_entry(): void
+    {
+        $file = $this->backup();
+        $list = new ErasureList;
+        $list->append($this->admin, now());
+        $list->withdraw($this->admin, now());
+        file_put_contents(config('ern.erasure_list'), substr(hash('sha256', 'x'), 0, 20), FILE_APPEND);
+        $list->append($this->member, now());
+
+        $this->restore($file);
+
+        $this->assertSame('', $this->member->fresh()->first_name);
+        $this->assertSame('Ann', $this->admin->fresh()->first_name);
+    }
+}

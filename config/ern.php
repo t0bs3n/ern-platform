@@ -99,6 +99,11 @@ return [
     // for example /usr/bin/php83. Empty: PHP's own guess.
     'php_cli' => env('ERN_PHP_CLI', ''),
 
+    // The list of ended memberships (R1-32): outside the database, so a restore cannot remove it.
+    // The key is its own, never the application key. The upload makes it when it is empty and no list exists.
+    'erasure_key' => env('ERN_ERASURE_KEY', ''),
+    'erasure_list' => storage_path('app/erasures/ended-memberships.txt'),
+
     // Password of the invented test users (database/seeders). Local only: empty on the server.
     'seed_password' => env('SEED_PASSWORD'),
 

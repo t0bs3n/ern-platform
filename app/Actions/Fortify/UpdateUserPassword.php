@@ -20,15 +20,16 @@ class UpdateUserPassword implements UpdatesUserPasswords
      */
     public function update(User $user, array $input): void
     {
+        // The current password first: a wrong one never causes a request to the leak service.
         Validator::make($input, [
             'current_password' => ['bail', 'required', 'string', 'current_password:web'],
-            'password' => $this->passwordRules(),
         ], [
             'current_password.required' => 'Enter your password.',
             'current_password.string' => 'Enter your password.',
             'current_password.current_password' => 'The password is not right.',
-            'password.string' => 'Choose a password of at least eight characters.',
-        ] + $this->passwordMessages())->validateWithBag('updatePassword');
+        ])->validateWithBag('updatePassword');
+
+        Validator::make($input, ['password' => $this->passwordRules()], $this->passwordMessages())->validateWithBag('updatePassword');
 
         // The model casts the password to a hash. The same user object the guard holds, so that the
         // session of this device stores the new hash at the end of the request and stays signed in.

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Admin\Attention;
+use App\Backup\NewestBackup;
 use App\Calendar\EventCalendar;
 use App\Http\Controllers\Controller;
+use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -72,6 +74,15 @@ class AdminAreaController extends Controller
             $data['lastScheduledRun'] = SystemValue::time(SystemValue::LAST_SCHEDULED_RUN);
             // Shown to the admin so the proxy setting can be checked (R1-22). Never logged or stored.
             $data['address'] = (string) request()->ip();
+            // The last restore (R1-32): when, which file, and the members whose rights differ from before.
+            $data['lastRestoreAt'] = SystemValue::time(SystemValue::LAST_RESTORE_AT);
+            $data['lastRestoreFile'] = (string) SystemValue::query()->find(SystemValue::LAST_RESTORE_FILE)?->value;
+            $data['lastRestoreReapplied'] = (string) SystemValue::query()->find(SystemValue::LAST_RESTORE_REAPPLIED)?->value;
+            // The newest complete backup, read from the files (R1-39). The warning shows on this page only.
+            $backups = app(NewestBackup::class);
+            $data['newestBackup'] = $backups->at();
+            $data['backupOverdue'] = $backups->isOverdue($data['newestBackup'], true);
+            $data['roleDifferences'] = RestoreRoleDifference::with('member')->orderBy('member_id')->get();
         }
 
         return view('admin.tab', $data);

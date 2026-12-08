@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\TeamMemberRequest;
+use App\Models\ContentLog;
 use App\Models\TeamMember;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -21,7 +24,10 @@ class TeamMemberController extends Controller
     {
         $person = new TeamMember($request->validated());
         $person->position ??= (int) TeamMember::where('group', $person->group)->max('position') + 10;
-        $person->save();
+        DB::transaction(function () use ($person, $request) {
+            $person->save();
+            ContentLog::write(ContentLog::KIND_PERSON, ContentLog::CREATED, $request->user()->id, $person->id);
+        });
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Saved: '.$person->name);
     }
@@ -36,16 +42,23 @@ class TeamMemberController extends Controller
         $old = $person->position;
         $person->fill($request->validated());
         $person->position ??= $old;
-        $person->save();
+        DB::transaction(function () use ($person, $request) {
+            $person->save();
+            ContentLog::write(ContentLog::KIND_PERSON, ContentLog::EDITED, $request->user()->id, $person->id);
+        });
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Saved: '.$person->name);
     }
 
-    public function destroy(TeamMember $person): RedirectResponse
+    public function destroy(Request $request, TeamMember $person): RedirectResponse
     {
         abort_unless(Gate::allows('edit-content'), 403);
 
-        $person->delete();
+        DB::transaction(function () use ($person, $request) {
+            $id = $person->id;
+            $person->delete();
+            ContentLog::write(ContentLog::KIND_PERSON, ContentLog::DELETED, $request->user()->id, $id);
+        });
 
         return redirect()->route('admin.tab', 'content')->with('status', 'Removed from About Us: '.$person->name);
     }

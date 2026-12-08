@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One line of the members log (R1-15): a role given or removed, the list exported, or (R1-29) a member's
@@ -24,11 +25,30 @@ class MemberAdminLog extends Model
 
     public const END_REQUEST_CLOSED = 'end_request_closed';
 
+    // After a restore (R1-32): the restored account was ended again from the list of ended memberships.
+    public const MEMBERSHIP_ENDED_AGAIN = 'ended_again';
+
+    // The first admin was created from the server (R1-38): no actor, the member is the new admin.
+    public const ADMIN_CREATED = 'admin_created';
+
+    // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
+    public const KEEP_YEARS = 2;
+
     public const UPDATED_AT = null;
 
     protected $table = 'member_admin_log';
 
     protected $guarded = ['*'];
+
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
+    }
+
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'member_id');
+    }
 
     public static function write(string $action, ?int $actor, ?int $member = null, ?string $role = null, ?string $detail = null): void
     {

@@ -7,6 +7,7 @@ use App\Mail\WelcomeMember;
 use App\Members\ActivateMember;
 use App\Models\User;
 use App\Support\Input;
+use App\Support\LimitKey;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -83,7 +84,7 @@ class ActivationController extends Controller
             return $this->problem('invalid', $user, $request);
         }
 
-        $keys = ['activation-link-user:'.$user => [3, 86400], 'activation-link-ip:'.$request->ip() => [10, 3600]];
+        $keys = ['activation-link-user:'.$user => [3, 86400], LimitKey::for('activation-link-ip', LimitKey::address($request)) => [10, 3600]];
         $limited = collect($keys)->contains(fn ($limit, $key) => RateLimiter::tooManyAttempts($key, $limit[0]));
 
         if (! $limited) {

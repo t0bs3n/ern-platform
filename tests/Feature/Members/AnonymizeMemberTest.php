@@ -4,8 +4,11 @@ namespace Tests\Feature\Members;
 
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
+use App\Models\ContentLog;
 use App\Models\Publication;
+use App\Models\TeamSignIn;
 use App\Models\User;
+use App\Support\LimitKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -91,5 +94,17 @@ class AnonymizeMemberTest extends TestCase
             $this->assertFalse(Gate::forUser($member)->allows($gate), $gate);
         }
         $this->actingAs($member)->get('/members')->assertForbidden();
+    }
+
+    public function test_ending_a_membership_keeps_content_log_and_sign_in_rows(): void
+    {
+        $member = User::factory()->withRoles(Role::Editor)->create();
+        ContentLog::write(ContentLog::KIND_PAGE, ContentLog::EDITED, $member->id, 1);
+        TeamSignIn::write($member->id, LimitKey::hash('team-sign-in', '203.0.113.7'));
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertDatabaseHas('content_log', ['actor_id' => $member->id, 'item_id' => 1]);
+        $this->assertDatabaseHas('team_sign_ins', ['member_id' => $member->id]);
     }
 }

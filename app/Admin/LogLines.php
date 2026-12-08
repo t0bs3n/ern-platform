@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Admin;
+
+use App\Enums\Role;
+use App\Models\ContentLog;
+use App\Models\DatabaseLog;
+use App\Models\MemberAdminLog;
+use App\Models\TeamSignIn;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * The plain-language text of a log line (R1-39). No database access. The text may hold two slots,
+ * `{member}` and `{entry}`, which the view fills with escaped output (a name or a link).
+ * An action word that is not known shows as it is, never an error.
+ */
+final class LogLines
+{
+    public static function describe(string $log, Model $row): string
+    {
+        return match (true) {
+            $row instanceof MemberAdminLog => self::member($row),
+            $row instanceof DatabaseLog => self::database($row),
+            $row instanceof ContentLog => self::content($row),
+            $row instanceof TeamSignIn => 'Signed in',
+            default => '',
+        };
+    }
+
+    /** The extra words of a line, if the log keeps any: only ids and words, shown muted. */
+    public static function detail(Model $row): ?string
+    {
+        $detail = $row->detail ?? null;
+        if (! is_string($detail) || $detail === '') {
+            return null;
+        }
+        if ($row instanceof MemberAdminLog && preg_match('/^rows:(\d+)$/', $detail, $m)) {
+            return '('.$m[1].' '.((int) $m[1] === 1 ? 'row' : 'rows').')';
+        }
+
+        return $detail;
+    }
+
+    private static function member(MemberAdminLog $row): string
+    {
+        $role = Role::tryFrom((string) $row->role)?->label() ?? (string) $row->role;
+
+        return match ($row->action) {
+            MemberAdminLog::ROLE_GIVEN => 'Gave the role '.$role.' to {member}',
+            MemberAdminLog::ROLE_REMOVED => 'Removed the role '.$role.' from {member}',
+            MemberAdminLog::LIST_EXPORTED => 'Exported the member list',
+            MemberAdminLog::TWO_FACTOR_REMOVED => 'Removed the two-factor sign-in of {member}',
+            MemberAdminLog::TWO_FACTOR_RESET => 'Reset the two-factor sign-in from the server for {member}',
+            MemberAdminLog::MEMBERSHIP_ENDED => 'Ended the membership of {member}',
+            MemberAdminLog::END_REQUEST_CLOSED => 'Marked the request of {member} to end the membership as handled',
+            MemberAdminLog::MEMBERSHIP_ENDED_AGAIN => 'Ended the membership of {member} again after a restore',
+            MemberAdminLog::ADMIN_CREATED => 'Created the first admin: {member}',
+            default => (string) $row->action,
+        };
+    }
+
+    private static function database(DatabaseLog $row): string
+    {
+        return match ($row->action) {
+            DatabaseLog::ADDED => 'Added {entry}',
+            DatabaseLog::EDITED => 'Edited {entry}',
+            DatabaseLog::HIDDEN => 'Hid {entry}',
+            DatabaseLog::SHOWN => 'Showed {entry} again',
+            DatabaseLog::REPORT_CLOSED => 'Closed a problem report on {entry}',
+            DatabaseLog::LIST_CHANGED => 'Changed a reading list',
+            'published' => 'Published {entry}',
+            'rejected' => 'Rejected a candidate',
+            'undone' => 'Undid a decision',
+            'merged' => 'Merged {entry}',
+            'imported' => 'Imported entries',
+            default => (string) $row->action,
+        };
+    }
+
+    private static function content(ContentLog $row): string
+    {
+        $verb = match ($row->action) {
+            ContentLog::CREATED => 'Created',
+            ContentLog::EDITED => 'Edited',
+            ContentLog::DELETED => 'Deleted',
+            default => null,
+        };
+        $kind = match ($row->kind) {
+            ContentLog::KIND_PAGE => 'page',
+            ContentLog::KIND_NEWS => 'news post',
+            ContentLog::KIND_PERSON => 'person',
+            ContentLog::KIND_NOTICE => 'notice',
+            ContentLog::KIND_EVENT => 'event',
+            ContentLog::KIND_CONFERENCE => 'conference',
+            default => null,
+        };
+
+        return $verb === null || $kind === null
+            ? (string) $row->action.' '.(string) $row->kind.' '.$row->item_id
+            : $verb.' '.$kind.' '.$row->item_id;
+    }
+}

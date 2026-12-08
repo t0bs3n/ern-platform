@@ -35,17 +35,70 @@ Other places:
 | Place | What happens |
 |---|---|
 | `user_roles`, `saved_publications` | the member's rows are deleted |
-| `sessions` | the member's rows are deleted (`EndSessions`) |
+| `sessions` | the member's rows are deleted (`EndSessions`). `ip_address` and `user_agent` stay empty (R1-37) |
 | `password_reset_tokens` | the member's row is deleted, before the address is overwritten |
-| `member_admin_log`, `database_log`, `publication_reports` | kept: ids and action words only |
+| `member_admin_log`, `database_log`, `content_log` | kept 2 years (R1-39), ids and action words only |
+| `publication_reports` | kept: ids and action words only (own rule) |
+| `team_sign_ins` | deleted after 90 days (R1-39): member id, time and a keyed hash of the network |
 | `membership_decisions` | kept: the board's record (application date, agreement time, deciding admin, member id). It names nobody. |
 | `membership_applications` | nothing: an application is deleted when it is approved |
-| cache, jobs, log files | nothing holds the person (hashed limit keys, no queued e-mails, ids only) |
+| cache, jobs, log files | nothing holds the person (limit keys are keyed hashes (HMAC with the app key), expired rows are deleted daily, no queued e-mails, ids only) |
 | nightly backups | keep the old row up to 30 days; R1-32 applies the anonymization again after any restore |
 
 `AnonymizeMember::CLEARED_COLUMNS` and `REPLACED_COLUMNS` together name every column of `users`, and `REFERENCES` names every foreign key to `users`. A test fails when a new column or key is in none of them, so whoever adds one has to decide what ending a membership does to it.
 
 The members log gets two action words, without a migration: `membership_ended` (actor: the admin, member: the id) and `end_request_closed` ("Mark as handled"). Ids only. A repeat request to end the membership keeps the first date and sends no second e-mail, so the one-month clock cannot be reset by the member.
+
+## Release 1: logs and the team sign-in record (R1-38)
+
+Two new tables and one new action word. Ids, words, times and one coded value; never a name, an address, a title or a text.
+
+`content_log` (who saved or deleted what in the Content and Conference tabs)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| actor_id | foreign key to `users`, nullable, set to null if the user row is ever deleted | the editor |
+| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference` |
+| item_id | unsigned bigint | no foreign key: the item may be deleted, the line stays |
+| action | string(20) | `created`, `edited`, `deleted` |
+| created_at | timestamp | rows are never changed; index for the listing and the deleting job (R1-39) |
+
+Every successful save and every delete writes one line, in the same database transaction as the change. A preview, a refused request and a form with errors write nothing. Saving without changing anything still writes a line: the editor pressed Save. The privacy policy, the imprint and the code of conduct are pages. A new controller in these tabs has to write its line too (`ContentLog::write`).
+
+`team_sign_ins` (pseudonymous personal data)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| member_id | foreign key to `users` | cascade on delete; accounts are anonymized, not deleted |
+| network_hash | string(64) | `LimitKey::hash('team-sign-in', network)`: an HMAC with the application key of the address (IPv4) or the /64 block (IPv6) |
+| created_at | timestamp | index |
+
+A row is written when a session is really signed in (the framework's `Login` event) for an account with any role besides member: after a correct two-factor code or recovery code, after a sign-in without two-factor, and after the activation sign-in. A correct password alone, a wrong password or code, and plain members write nothing. Failed sign-ins are not recorded (the limits count them). The hash still counts as personal data, because anyone who holds the application key could try every IPv4 address. It is used only to see that two sign-ins came from the same network, and it is never shown as a value. The purpose is inside the hash, so it never equals the key of a limit in the cache. A new application key makes old and new values incomparable, which is harmless. Behind a hosting proxy that hides the real address (SEC-10) every sign-in shows the same network.
+
+Keeping periods (built by R1-39, see "Release 1: keeping periods" below): `content_log` 2 years, `team_sign_ins` 90 days. When a membership ends, both tables keep their rows (ids only) until their period runs out, like `member_admin_log`. A restored backup can bring older rows back; the daily job deletes them again by age.
+
+`member_admin_log` gets a new action word, without a migration: `admin_created` (no actor, member: the new admin, role `admin`), written by `ern:create-admin`.
+
+The admin role alert (a fixed e-mail to every approved admin and to the person) has no table. It is sent after the database change is final; a failing e-mail is logged with ids only and never undoes the change.
+
+## Release 1: ended memberships after a restore (R1-32)
+
+**The list.** A text file outside the database, so that a restore cannot remove it: `storage/app/erasures/ended-memberships.txt`, which on the server is `ern-next/shared/storage/app/erasures/`. The folder has mode 700 and the file 600. It is never served. Only `App\Members\ErasureList` writes it, and only by adding lines (no truncating mode, no delete).
+
+- Line 1: `ern-ended-memberships v1 <check>`, where the check is an HMAC-SHA256 of a fixed text with the key `ERN_ERASURE_KEY`. A wrong or missing key is noticed from this line, so a restore stops instead of skipping endings.
+- An ending: `<hash> <YYYY-MM-DD>`. The hash is an HMAC-SHA256 with the same key of `member|<id>|<creation time in UTC>`. The date is the UTC day of ending. The creation time is in the hash so that a database that starts fresh (ids begin at 1 again) cannot match a line of an older account.
+- A withdrawal: `<hash> <YYYY-MM-DD> withdrawn`. Written only when the database change failed after the line was written. Applied in order: an ending adds the hash, a withdrawal removes it.
+- No plain id, name, address or role. An outsider sees the number of lines and the dates.
+- The key is its own (`ERN_ERASURE_KEY`, 32 characters or more, the upload makes 64), never `APP_KEY`. A new application key changes nothing.
+- Kept for good. The lines name nobody without the key and the database, they are tiny, and an old backup (the host's own, the off-site copy of R1-34) may still hold the person.
+
+**Table `restore_role_differences`** (R1-32): `id`, `member_id` (foreign key to `users`, cascade), `roles_before`, `roles_after` (comma-separated role words, may be empty), `created_at`. Ids and role words only. Every restore deletes all rows and writes the members whose admin, final editor or member-management roles differ between the state before the restore and the restored database. `AnonymizeMember::REFERENCES` keeps the rows.
+
+**New action word** in `member_admin_log`, without a migration: `ended_again` (actor empty, member: the id). Written by a restore for each member it ended again that was not yet ended in the restored database.
+
+**New keys in `system_values`**: `last_restore_at` (ISO time), `last_restore_file` (the backup file name), `last_restore_reapplied` (a number).
 
 ## Release 2: Database
 
@@ -186,6 +239,8 @@ Who did what in the Database tab. Ids and an action word only, like `member_admi
 | detail | string(60), nullable | For example the kept id of a merge, or a count. Never free text from a person. |
 | created_at | timestamp | |
 
+Kept 2 years (R1-39).
+
 ### Values in `system_values` (no new table)
 
 `db_fetch.<source>.last_success` (time), `db_fetch.<source>.last_error` (short text without addresses or keys), `db_fetch.<source>.failures` (count of days in a row), `db_fetch.<source>.last_found` (count).
@@ -221,7 +276,7 @@ Personal data in this release:
 - Slides files hold the speaker's own work.
 - Actor ids in `teaching_log`.
 
-Public by the speaker's choice: `teaching_units.speaker_line`, the transcript (the speaker's words), and `series_lectures.public_speaker`. No internet address and no browser data is stored anywhere (true once R1-37 has emptied the session table columns). Rate limits live in the cache only. A member's rows in `sessions` are deleted when the password is reset, changed, or "Sign out my other sessions" is used (R1-30, except the own session), and when the membership ends (R1-31).
+Public by the speaker's choice: `teaching_units.speaker_line`, the transcript (the speaker's words), and `series_lectures.public_speaker`. No internet address and no browser data is stored anywhere (R1-37: the session table columns stay empty). Rate limits live in the cache only. A member's rows in `sessions` are deleted when the password is reset, changed, or "Sign out my other sessions" is used (R1-30, except the own session), and when the membership ends (R1-31).
 
 ### lecture_series
 
@@ -408,3 +463,19 @@ Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. Th
 - Mail classes with HTML and plain text: `ProposalReceived`, `ProposalAdded`, `MyLecturesLink`, `ProposalNews`, `LectureListed`. They are fixed texts with the private link and repeat nothing a person typed.
 - Gates: `manage-teaching` (lecture team, admin) for everything under `/admin/teaching`; `administer` to delete a unit; `use-member-area` for a member's own proposals under `/teaching/my-lectures`, always looked up through `$request->user()`; the private link for speakers without an account.
 - `App\Calendar\EventCalendar` adds the lectures of published series (kind `Lecture`). `App\Admin\Attention` adds the teaching queues.
+
+## Release 1: keeping periods (R1-39)
+
+The command `ern:delete-old-logs` runs every day and once after every restore (so a restored backup does not bring expired lines back). One constant per table, "older than" means `created_at` before now minus the period:
+
+| What | Period | Constant |
+|---|---|---|
+| `member_admin_log` | 2 years | `MemberAdminLog::KEEP_YEARS` |
+| `database_log` | 2 years | `DatabaseLog::KEEP_YEARS` |
+| `content_log` | 2 years | `ContentLog::KEEP_YEARS` |
+| `team_sign_ins` | 90 days | `TeamSignIn::KEEP_DAYS` |
+| technical log files `laravel-YYYY-MM-DD.log` | 14 days | `LOG_DAILY_DAYS` (config `logging.channels.daily.max_files`) |
+
+The framework's daily log driver keeps the newest 14 files, not 14 days, so with rare errors a file could stay for months. The job therefore also deletes files of that name that are older than the days, in the configured log folder only (never `laravel.log`, never another file). `teaching_log` joins the job in release 3 (R3-01). Never touched by the job: `membership_decisions`, `restore_role_differences`, `publication_reports`, the erasure list and the backups.
+
+The Logs list (admin area, System, Logs, `/admin/system/logs/{log}`) is read-only and shows four lists: members, database, content and sign-ins, newest first, 50 a page. It shows the names of the people in the lines while their account exists, and "A member who has since left" afterwards. It never shows the network value of a sign-in.

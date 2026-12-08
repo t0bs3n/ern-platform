@@ -10,7 +10,7 @@
                 <p class="x-err" role="alert">{{ $message }} <a href="{{ route('password.request') }}">Ask for a new link</a>.</p>
             @enderror
             <x-field name="email" label="E-mail address" type="email" :value="old('email', $email)" autocomplete="username" required />
-            <x-field name="password" label="New password" type="password" autocomplete="new-password" help="At least eight characters." required />
+            <x-field name="password" label="New password" type="password" autocomplete="new-password" help="At least 12 characters." required />
             <x-field name="password_confirmation" id="f-password2" label="Repeat the password" type="password" autocomplete="new-password" required />
             <button class="btn btn-primary" type="submit">Save the new password</button>
         </form>

@@ -99,7 +99,7 @@ class PasswordResetTest extends TestCase
         $this->get('/members/reset-password/'.$token.'?email=member@example.test')
             ->assertOk()
             ->assertSee('New password')
-            ->assertSee('At least eight characters.')
+            ->assertSee('At least 12 characters.')
             ->assertSee('Repeat the password');
 
         $this->post('/members/reset-password', [
@@ -127,7 +127,7 @@ class PasswordResetTest extends TestCase
         $this->post('/members/reset-password', [
             'token' => $token, 'email' => 'member@example.test',
             'password' => 'short', 'password_confirmation' => 'short',
-        ])->assertSessionHasErrors(['password' => 'Choose a password of at least eight characters.']);
+        ])->assertSessionHasErrors(['password' => 'Choose a password of at least 12 characters.']);
 
         $this->post('/members/reset-password', [
             'token' => $token, 'email' => 'member@example.test',

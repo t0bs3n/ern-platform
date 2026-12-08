@@ -3,10 +3,14 @@
 namespace App\Console\Commands;
 
 use App\Backup\SqlDumper;
+use App\Mail\BackupFailed;
+use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -19,19 +23,45 @@ class BackupDatabase extends Command
 {
     public const KEEP_DAYS = 30;
 
+    /** A complete backup file: db-<UTC date and time>.sql.gz (never the half-written .part). */
+    public const FILE_PATTERN = '/^db-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz$/';
+
+    /** The System page warns when the newest backup is older than this (R1-39). */
+    public const WARN_AFTER_HOURS = 26;
+
+    /**
+     * Fixed words for the failure e-mail: the step that failed, never an error text (R1-39).
+     *
+     * @var array<string, string>
+     */
+    public const STEPS = [
+        'folder' => 'preparing the backup folder',
+        'write' => 'writing the backup file',
+        'finish' => 'finishing the backup file',
+        'check' => 'checking the backup file',
+        'keep' => 'keeping the backup file',
+        'prune' => 'deleting backups older than 30 days',
+    ];
+
     public function handle(): int
     {
         $disk = Storage::disk('backups');
         $name = 'db-'.now()->utc()->format('Y-m-d-His').'.sql.gz';
-        $disk->makeDirectory('');
-        $path = $disk->path($name);
+        $step = 'folder';
+        $path = null;
+        $umask = null;
 
-        // Only the owner may read a backup, from its first byte on: it holds personal data.
-        $umask = umask(0077);
         try {
+            $disk->makeDirectory('');
+            $path = $disk->path($name);
+
+            // Only the owner may read a backup, from its first byte on: it holds personal data.
+            $umask = umask(0077);
+            $step = 'write';
             $out = gzopen($path.'.part', 'wb6');
             try {
                 app(SqlDumper::class)->dump($out);
+                $step = 'finish';
             } finally {
                 // gzclose writes the last block: if the disk is full, this is where it fails.
                 $closed = gzclose($out);
@@ -40,27 +70,57 @@ class BackupDatabase extends Command
                 throw new \RuntimeException('The backup file could not be finished.');
             }
             // Read it back once: only a complete file becomes a backup.
+            $step = 'check';
             $in = gzopen($path.'.part', 'rb');
             try {
                 app(SqlDumper::class)->verify($in);
             } finally {
                 gzclose($in);
             }
+            $step = 'keep';
             rename($path.'.part', $path);
+
+            $step = 'prune';
+            $deleted = $this->option('no-prune') ? 0 : $this->prune();
         } catch (\Throwable $e) {
             // A half-written file would hold personal data that the 30-day clean-up never finds.
-            if (is_file($path.'.part')) {
+            if ($path !== null && is_file($path.'.part')) {
                 unlink($path.'.part');
             }
+            // The admins hear about it. The exception is thrown again: the restore (R1-32) knows
+            // that its safety copy failed only by this exception, so it must never become an exit code.
+            $this->alertAdmins($step);
             throw $e;
         } finally {
-            umask($umask);
+            if ($umask !== null) {
+                umask($umask);
+            }
         }
 
-        $deleted = $this->option('no-prune') ? 0 : $this->prune();
         $this->info('Saved '.$name.' ('.number_format((int) filesize($path) / 1024, 0).' KB). Deleted '.$deleted.' old backup(s).');
 
         return self::SUCCESS;
+    }
+
+    /** A fixed e-mail to every admin (R1-39). It never hides the failure itself: errors here are logged with ids only. */
+    private function alertAdmins(string $step): void
+    {
+        try {
+            $admins = User::approvedAdmins()->get();
+        } catch (\Throwable $e) {
+            Log::warning('The backup failure alert could not be sent.', ['error' => $e::class]);
+
+            return;
+        }
+
+        $mail = fn () => new BackupFailed(self::STEPS[$step] ?? self::STEPS['write'], now()->toImmutable());
+        foreach ($admins as $admin) {
+            try {
+                Mail::to($admin->email)->send($mail());
+            } catch (\Throwable $e) {
+                Log::warning('A backup failure alert could not be sent.', ['recipient' => $admin->id, 'error' => $e::class]);
+            }
+        }
     }
 
     private function prune(): int
@@ -70,7 +130,7 @@ class BackupDatabase extends Command
         $deleted = 0;
 
         foreach ($disk->files() as $file) {
-            if (preg_match('/^db-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz$/', $file, $m)
+            if (preg_match(self::FILE_PATTERN, $file, $m)
                 && Carbon::createFromFormat('Y-m-d-His', $m[1], 'UTC')->lessThan($limit)) {
                 $disk->delete($file);
                 $deleted++;

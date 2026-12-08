@@ -58,7 +58,7 @@ class ChangePasswordTest extends TestCase
             ->assertSee('Afterwards you stay signed in here and are signed out everywhere else.')
             ->assertSee('Current password')
             ->assertSee('New password')
-            ->assertSee('At least eight characters.')
+            ->assertSee('At least 12 characters.')
             ->assertSee('Repeat the password')
             ->assertSee('Signed in elsewhere')
             ->assertSee('Signed in on a shared or lost computer? Sign out there from here. You stay signed in on this device.')
@@ -113,11 +113,11 @@ class ChangePasswordTest extends TestCase
         $hash = $this->member->password;
 
         $this->actingAs($this->member)->put('/members/profile/password', $this->form(['password' => 'short', 'password_confirmation' => 'short']))
-            ->assertSessionHasErrors(['password' => 'Choose a password of at least eight characters.'], null, 'updatePassword');
+            ->assertSessionHasErrors(['password' => 'Choose a password of at least 12 characters.'], null, 'updatePassword');
         $this->actingAs($this->member)->put('/members/profile/password', $this->form(['password_confirmation' => 'something-else-2026']))
             ->assertSessionHasErrors(['password' => 'The two passwords differ.'], null, 'updatePassword');
         $this->actingAs($this->member)->put('/members/profile/password', $this->form(['password' => '', 'password_confirmation' => '']))
-            ->assertSessionHasErrors(['password' => 'Choose a password of at least eight characters.'], null, 'updatePassword');
+            ->assertSessionHasErrors(['password' => 'Choose a password of at least 12 characters.'], null, 'updatePassword');
 
         $this->assertSame($hash, $this->member->fresh()->password);
     }
@@ -127,7 +127,7 @@ class ChangePasswordTest extends TestCase
         $hash = $this->member->password;
 
         $this->actingAs($this->member)->put('/members/profile/password', $this->form(['password' => ['a', 'b'], 'password_confirmation' => ['a', 'b']]))
-            ->assertSessionHasErrors(['password' => 'Choose a password of at least eight characters.'], null, 'updatePassword');
+            ->assertSessionHasErrors(['password' => 'Choose a password of at least 12 characters.'], null, 'updatePassword');
         $this->actingAs($this->member)->put('/members/profile/password', $this->form(['current_password' => [self::OLD]]))
             ->assertSessionHasErrors(['current_password' => 'Enter your password.'], null, 'updatePassword');
 

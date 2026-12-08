@@ -80,9 +80,10 @@ class ServerScriptTest extends TestCase
 
         $this->assertSame(0, $code, $out);
         $this->assertSame('20270101-100000-aaaaaaa', $this->current());
-        foreach (['app/private', 'app/backups', 'framework/cache', 'framework/sessions', 'framework/views', 'logs'] as $dir) {
+        foreach (['app/private', 'app/backups', 'framework/cache', 'framework/sessions', 'framework/views', 'logs', 'app/erasures'] as $dir) {
             $this->assertDirectoryExists($this->root.'/shared/storage/'.$dir);
         }
+        $this->assertSame('0700', substr(sprintf('%o', fileperms($this->root.'/shared/storage/app/erasures')), -4));
         $this->assertSame("Require all denied\n", File::get($this->root.'/shared/.htaccess'));
         $this->assertSame('../../shared/.env', readlink($this->root.'/releases/20270101-100000-aaaaaaa/.env'));
         $this->assertSame('../../shared/storage', readlink($this->root.'/releases/20270101-100000-aaaaaaa/storage'));
@@ -97,14 +98,14 @@ class ServerScriptTest extends TestCase
 
     public function test_a_later_upload_keeps_the_key_and_does_not_load_the_content_again(): void
     {
-        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\nERN_ERASURE_KEY=existing-erasure-key-0123456789abcdef\n");
         File::put($this->root.'/shared/.content-seeded', '');
         $this->release('20270102-100000-bbbbbbb');
 
         [$code] = $this->server('activate 20270102-100000-bbbbbbb');
 
         $this->assertSame(0, $code);
-        $this->assertSame("APP_ENV=staging\nAPP_KEY=base64:existing\n", File::get($this->root.'/shared/.env'));
+        $this->assertSame("APP_ENV=staging\nAPP_KEY=base64:existing\nERN_ERASURE_KEY=existing-erasure-key-0123456789abcdef\n", File::get($this->root.'/shared/.env'));
         $log = implode("\n", $this->calls());
         $this->assertStringNotContainsString('key:generate', $log);
         $this->assertStringNotContainsString('db:seed', $log);
@@ -424,5 +425,125 @@ class ServerScriptTest extends TestCase
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('was not uploaded', $out);
+    }
+
+    private function erasureKeyLines(): array
+    {
+        return preg_grep('/^ERN_ERASURE_KEY=/', explode("\n", File::get($this->root.'/shared/.env')));
+    }
+
+    public function test_the_first_upload_creates_the_erasure_key_and_never_prints_it(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(0, $code, $out);
+        $lines = $this->erasureKeyLines();
+        $this->assertCount(1, $lines);
+        $this->assertMatchesRegularExpression('/^ERN_ERASURE_KEY=[0-9a-f]{64}$/', reset($lines));
+        $this->assertStringNotContainsString(substr(reset($lines), 16), $out);
+        $this->assertStringContainsString('Created the erasure key', $out);
+        $this->assertStringContainsString('do-not-print', File::get($this->root.'/shared/.env'));
+    }
+
+    public function test_an_empty_erasure_key_line_is_filled_and_other_lines_stay(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nERN_ERASURE_KEY=\nAPP_KEY=base64:existing\nDB_PASSWORD=do-not-print\n");
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(0, $code, $out);
+        $env = File::get($this->root.'/shared/.env');
+        $this->assertMatchesRegularExpression('/^APP_ENV=staging\nERN_ERASURE_KEY=[0-9a-f]{64}\nAPP_KEY=base64:existing\nDB_PASSWORD=do-not-print\n$/', $env);
+        $this->assertFileDoesNotExist($this->root.'/shared/.env.new');
+    }
+
+    public function test_a_missing_erasure_key_line_is_added(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing");
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(0, $code, $out);
+        $this->assertMatchesRegularExpression('/^APP_ENV=staging\nAPP_KEY=base64:existing\nERN_ERASURE_KEY=[0-9a-f]{64}\n$/', File::get($this->root.'/shared/.env'));
+    }
+
+    public function test_an_existing_erasure_key_is_kept(): void
+    {
+        $content = "APP_ENV=staging\nAPP_KEY=base64:existing\nERN_ERASURE_KEY=\"quoted-key-0123456789abcdef0123456789\"\n";
+        File::put($this->root.'/shared/.env', $content);
+        File::makeDirectory($this->root.'/shared/storage/app/erasures', 0700, true);
+        File::put($this->root.'/shared/storage/app/erasures/ended-memberships.txt', "a list\n");
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame($content, File::get($this->root.'/shared/.env'));
+        $this->assertStringNotContainsString('Created the erasure key', $out);
+    }
+
+    public function test_an_empty_erasure_key_with_a_list_stops_before_anything_changes(): void
+    {
+        $content = "APP_ENV=staging\nAPP_KEY=base64:existing\nERN_ERASURE_KEY=\n";
+        File::put($this->root.'/shared/.env', $content);
+        File::makeDirectory($this->root.'/shared/storage/app/erasures', 0700, true);
+        File::put($this->root.'/shared/storage/app/erasures/ended-memberships.txt', "ern-ended-memberships v1 abc\n");
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString("Put back ERN_ERASURE_KEY from the key holders' copy first. Nothing was changed.", $out);
+        $log = implode("\n", $this->calls());
+        $this->assertStringNotContainsString('down', $log);
+        $this->assertStringNotContainsString('config:cache', $log);
+        $this->assertNull($this->current());
+        $this->assertSame($content, File::get($this->root.'/shared/.env'));
+    }
+
+    public function test_an_empty_list_file_does_not_stop_the_key_creation(): void
+    {
+        File::makeDirectory($this->root.'/shared/storage/app/erasures', 0700, true);
+        File::put($this->root.'/shared/storage/app/erasures/ended-memberships.txt', '');
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(0, $code, $out);
+        $this->assertCount(1, $this->erasureKeyLines());
+        $this->assertMatchesRegularExpression('/^ERN_ERASURE_KEY=[0-9a-f]{64}$/', current($this->erasureKeyLines()));
+    }
+
+    public function test_creating_the_erasure_key_keeps_the_settings_file_permissions(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\nERN_ERASURE_KEY=\n");
+        chmod($this->root.'/shared/.env', 0600);
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(0, $code, $out);
+        clearstatcache();
+        $this->assertSame('0600', substr(sprintf('%o', fileperms($this->root.'/shared/.env')), -4));
+    }
+
+    public function test_an_erasure_key_shorter_than_32_characters_stops_before_anything_changes(): void
+    {
+        $content = "APP_ENV=staging\nAPP_KEY=base64:existing\nERN_ERASURE_KEY=short-secret-value\n";
+        File::put($this->root.'/shared/.env', $content);
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa');
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('shorter than 32 characters', $out);
+        $this->assertStringNotContainsString('short-secret-value', $out);
+        $this->assertStringNotContainsString('down', implode("\n", $this->calls()));
+        $this->assertNull($this->current());
+        $this->assertSame($content, File::get($this->root.'/shared/.env'));
     }
 }

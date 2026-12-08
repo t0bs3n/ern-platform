@@ -39,9 +39,20 @@ class DeployScriptTest extends TestCase
                 for arg in "$@"; do case "$arg" in UserKnownHostsFile=*) echo "host $key" > "${arg#UserKnownHostsFile=}";; esac; done
                 exit 255;;
             esac
+            if [ -n "${STUB_SSH_OK:-}" ]; then
+              echo "ssh-ok: $*" >> "$STUB_LOG"
+              case "$*" in *"mkdir -p"*) [ -n "${STUB_SSH_EXISTS:-}" ] && exit 17; cat > "$STUB_STDIN";; *) cat > /dev/null;; esac
+              exit 0
+            fi
             echo 'REAL SSH WAS CALLED'; exit 99
             BASH);
-        foreach (['ssh-keyscan', 'ssh-keygen', 'ssh'] as $tool) {
+        // Answers like a main domain: STUB_CURL_NOFOLLOW without -L, STUB_CURL_FOLLOW with -L.
+        File::put($this->bin.'/curl', <<<'BASH'
+            #!/usr/bin/env bash
+            echo "curl: $*" >> "$STUB_LOG"
+            case " $* " in *" -L "*) printf '%s' "${STUB_CURL_FOLLOW:-404}";; *) printf '%s' "${STUB_CURL_NOFOLLOW:-404}";; esac
+            BASH);
+        foreach (['ssh-keyscan', 'ssh-keygen', 'ssh', 'curl'] as $tool) {
             chmod($this->bin.'/'.$tool, 0755);
         }
     }
@@ -53,18 +64,18 @@ class DeployScriptTest extends TestCase
     }
 
     /** @return array{0: int, 1: string} */
-    private function deploy(string $args, array $env = [], string $stdin = ''): array
+    private function deploy(string $args, array $env = [], string $stdin = '', ?string $cwd = null): array
     {
         $vars = $env + [
             'PATH' => $this->bin.':'.getenv('PATH'),
             'SSH_HOST' => 'secret-host.example', 'SSH_USER' => 'secret-user',
             'SSH_PRIVATE_KEY' => 'SECRET-KEY-DO-NOT-PRINT', 'SSH_HOST_FINGERPRINT' => self::FINGERPRINT,
             'DEPLOY_PATH' => '/www/secret path/ern-next', 'STUB_FP' => self::FINGERPRINT,
-            'GITHUB_SHA' => 'abcdef1234567890', 'RUNNER_TEMP' => sys_get_temp_dir(), 'STUB_LOG' => $this->bin.'/log',
+            'GITHUB_SHA' => 'abcdef1234567890', 'RUNNER_TEMP' => sys_get_temp_dir(), 'STUB_LOG' => $this->bin.'/log', 'STUB_STDIN' => $this->bin.'/stdin',
         ];
         $vars = array_filter($vars, fn ($v) => $v !== null);
         $process = proc_open(['bash', base_path('scripts/deploy.sh'), ...explode(' ', $args)],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, base_path(), $vars);
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $cwd ?? base_path(), $vars);
         fwrite($pipes[0], $stdin);
         fclose($pipes[0]);
         $out = stream_get_contents($pipes[1]);
@@ -73,26 +84,189 @@ class DeployScriptTest extends TestCase
         return [proc_close($process), $out];
     }
 
-    public function test_a_dry_run_upload_lists_the_steps_in_order_and_touches_no_server(): void
+    /** A folder like the one the build makes: a release name and a small tarball. */
+    private function packageDir(string $release = '20261207-120000-abcdef1', bool $tarball = true): string
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging');
+        $dir = $this->bin.'/package-'.bin2hex(random_bytes(3));
+        File::makeDirectory($dir);
+        File::put($dir.'/release', $release."\n");
+        if ($tarball) {
+            File::put($dir.'/release.tar.gz', 'not really a tarball');
+        }
+
+        return $dir;
+    }
+
+    private function emptyOutDir(): string
+    {
+        return $this->bin.'/out-'.bin2hex(random_bytes(3));
+    }
+
+    public function test_a_dry_run_build_lists_the_steps_in_order_and_touches_no_server(): void
+    {
+        $dir = $this->emptyOutDir();
+        [$code, $out] = $this->deploy('--dry-run build '.$dir, ['SSH_PRIVATE_KEY' => null]);
 
         $this->assertSame(0, $code, $out);
         $this->assertStringNotContainsString('REAL SSH WAS CALLED', $out);
-        $steps = ['composer install --no-dev', 'write VERSION', 'tar czf -', 'server.sh activate', 'answers as expected'];
+        $steps = ['composer install --no-dev', 'write VERSION', 'tar czf '.$dir.'/release.tar.gz', 'write '.$dir.'/release '];
         $positions = array_map(fn ($step) => strpos($out, $step), $steps);
         $this->assertNotContains(false, $positions, $out);
         $sorted = $positions;
         sort($sorted);
         $this->assertSame($sorted, $positions, 'The steps run in this order: '.implode(', ', $steps));
-        $this->assertMatchesRegularExpression('/releases\/\d{8}-\d{6}-abcdef1/', $out);
+        $this->assertMatchesRegularExpression('/write VERSION \d{8}-\d{6}-abcdef1/', $out);
+        $this->assertFileDoesNotExist($dir, 'A dry run writes nothing.');
+    }
+
+    public function test_a_dry_run_upload_lists_the_steps_in_order_touches_no_server_and_runs_no_composer(): void
+    {
+        $dir = $this->packageDir();
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$dir);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringNotContainsString('REAL SSH WAS CALLED', $out);
+        $this->assertStringNotContainsString('composer', $out);
+        $this->assertStringNotContainsString('tar czf', $out);
+        $steps = ['send release.tar.gz', 'server.sh activate', 'answers as expected'];
+        $positions = array_map(fn ($step) => strpos($out, $step), $steps);
+        $this->assertNotContains(false, $positions, $out);
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertSame($sorted, $positions, 'The steps run in this order: '.implode(', ', $steps));
+        $this->assertStringContainsString('releases/20261207-120000-abcdef1', $out);
         $this->assertStringContainsString('ERN_TARGET=staging', $out);
+    }
+
+    public function test_the_build_refuses_when_the_server_key_is_present(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run build '.$this->emptyOutDir());
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('STOPPED: The package is built without the server key', $out);
+        $this->assertStringNotContainsString('SECRET-KEY-DO-NOT-PRINT', $out);
+        $this->assertStringNotContainsString('composer', $out);
+    }
+
+    public function test_the_build_needs_no_server_settings(): void
+    {
+        $none = array_fill_keys(['SSH_HOST', 'SSH_USER', 'SSH_PRIVATE_KEY', 'SSH_HOST_FINGERPRINT', 'DEPLOY_PATH'], null);
+        [$code, $out] = $this->deploy('--dry-run build '.$this->emptyOutDir(), $none);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertFileDoesNotExist($this->bin.'/log', 'The build never looks at the server.');
+    }
+
+    public function test_the_build_wants_an_empty_folder(): void
+    {
+        $none = ['SSH_PRIVATE_KEY' => null];
+        [$code, $out] = $this->deploy('--dry-run build '.$this->packageDir(), $none);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Name an empty folder for the package.', $out);
+
+        [$code, $out] = $this->deploy('--dry-run build', $none);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Name an empty folder for the package.', $out);
+    }
+
+    public function test_an_upload_refuses_a_package_of_another_commit_or_a_strange_name_or_a_missing_tarball(): void
+    {
+        $bad = [
+            $this->packageDir('20261207-120000-1234567'),
+            $this->packageDir('20261207-120000-abcdef1;rm'),
+            $this->packageDir('20261207-120000-abcdef1 x'),
+            $this->packageDir('../../etc-abcdef1'),
+            $this->packageDir(''),
+        ];
+        foreach ($bad as $dir) {
+            [$code, $out] = $this->deploy('--dry-run upload staging '.$dir);
+            $this->assertSame(1, $code, $out);
+            $this->assertStringContainsString('STOPPED: The package does not belong to this commit', $out);
+            $this->assertStringNotContainsString('ssh <server>', $out);
+            $this->assertStringNotContainsString('send release.tar.gz', $out);
+        }
+
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir('20261207-120000-abcdef1', false));
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('STOPPED: The package from the build step is missing', $out);
+        $this->assertStringNotContainsString('ssh <server>', $out);
+
+        [$code, $out] = $this->deploy('--dry-run upload staging');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Name the folder with the built package.', $out);
+    }
+
+    public function test_a_real_upload_sends_the_tarball_and_never_runs_composer(): void
+    {
+        $dir = $this->packageDir();
+        [$code, $out] = $this->deploy('upload staging '.$dir, ['STUB_SSH_OK' => '1', 'MAIN_DOMAIN_PROBE_URL' => null]);
+
+        $this->assertSame(0, $code, $out);
+        $log = File::get($this->bin.'/log');
+        $this->assertStringContainsString('mkdir -p', $log);
+        $this->assertStringContainsString('releases/20261207-120000-abcdef1', $log);
+        $this->assertStringContainsString('server.sh activate 20261207-120000-abcdef1', $log);
+        // The server receives exactly the tarball of the build.
+        $this->assertSame(File::get($dir.'/release.tar.gz'), File::get($this->bin.'/stdin'));
+        $this->assertStringNotContainsString('composer', $out);
+        $this->assertStringNotContainsString('composer', $log);
+    }
+
+    public function test_an_upload_never_unpacks_over_an_existing_release_folder(): void
+    {
+        $dir = $this->packageDir();
+        [$code, $out] = $this->deploy('upload staging '.$dir, ['STUB_SSH_OK' => '1', 'STUB_SSH_EXISTS' => '1', 'MAIN_DOMAIN_PROBE_URL' => null]);
+
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('STOPPED: This package was sent already. Start a new upload.', $out);
+        $log = File::get($this->bin.'/log');
+        $this->assertStringContainsString('releases && { mkdir', $log);
+        $this->assertStringNotContainsString('server.sh activate', $log, 'Nothing is switched.');
+    }
+
+    public function test_a_bad_package_stops_before_the_key_is_written_or_the_server_is_asked(): void
+    {
+        [$code, $out] = $this->deploy('upload staging '.$this->packageDir('20261207-120000-1234567'));
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('does not belong to this commit', $out);
+        $this->assertFileDoesNotExist($this->bin.'/log');
+        $this->assertStringNotContainsString('trusted server keys', $out);
+    }
+
+    public function test_a_real_build_makes_the_package_with_composer_and_no_server_key(): void
+    {
+        File::put($this->bin.'/composer', "#!/usr/bin/env bash\necho \"composer: \$*\" >> \"\$STUB_LOG\"\n");
+        chmod($this->bin.'/composer', 0755);
+        // A small stand-in work tree, so the real tree (vendor) is not packed in a test.
+        $tree = $this->bin.'/tree';
+        File::makeDirectory($tree);
+        foreach (['app', 'bootstrap', 'config', 'database', 'lang', 'public', 'resources', 'routes', 'scripts', 'storage', 'vendor'] as $folder) {
+            File::makeDirectory($tree.'/'.$folder);
+            File::put($tree.'/'.$folder.'/x.txt', 'x');
+        }
+        foreach (['artisan', 'composer.json', 'composer.lock', '.htaccess'] as $file) {
+            File::put($tree.'/'.$file, 'x');
+        }
+        $out = $this->emptyOutDir();
+
+        [$code, $text] = $this->deploy('build '.$out, ['SSH_PRIVATE_KEY' => null], '', $tree);
+
+        $this->assertSame(0, $code, $text);
+        $this->assertMatchesRegularExpression('/^Package \d{8}-\d{6}-abcdef1 built\.$/m', $text);
+        $this->assertMatchesRegularExpression('/^\d{8}-\d{6}-abcdef1$/', trim(File::get($out.'/release')));
+        $this->assertSame(trim(File::get($out.'/release')), trim(File::get($tree.'/VERSION')));
+        $this->assertGreaterThan(0, filesize($out.'/release.tar.gz'));
+        $this->assertStringContainsString('composer: install --no-dev', File::get($this->bin.'/log'));
     }
 
     public function test_a_dry_run_never_prints_a_secret(): void
     {
-        foreach (['--dry-run upload staging', '--dry-run upload live', '--dry-run rollback live'] as $args) {
-            [, $out] = $this->deploy($args);
+        $dir = $this->packageDir();
+        $none = ['SSH_PRIVATE_KEY' => null];
+        foreach (['--dry-run upload staging '.$dir => [], '--dry-run upload live '.$dir => [], '--dry-run rollback live' => [],
+            '--dry-run build '.$this->emptyOutDir() => $none] as $args => $env) {
+            [, $out] = $this->deploy($args, $env);
             foreach (['SECRET-KEY-DO-NOT-PRINT', 'secret-host', 'secret-user', 'secret path', 'secret\\ path'] as $secret) {
                 $this->assertStringNotContainsString($secret, $out, $args);
             }
@@ -101,8 +275,8 @@ class DeployScriptTest extends TestCase
 
     public function test_the_package_holds_only_what_the_site_needs(): void
     {
-        [, $out] = $this->deploy('--dry-run upload staging');
-        preg_match('/tar czf - (.*?) \|/', $out, $match);
+        [, $out] = $this->deploy('--dry-run build '.$this->emptyOutDir(), ['SSH_PRIVATE_KEY' => null]);
+        preg_match('/tar czf \S+ (.*)$/m', $out, $match);
         $package = explode(' ', $match[1]);
 
         $this->assertContains('vendor', $package);
@@ -115,8 +289,8 @@ class DeployScriptTest extends TestCase
 
     public function test_every_tracked_part_of_the_site_is_uploaded_or_deliberately_left_out(): void
     {
-        [, $out] = $this->deploy('--dry-run upload staging');
-        preg_match('/tar czf - (.*?) \|/', $out, $match);
+        [, $out] = $this->deploy('--dry-run build '.$this->emptyOutDir(), ['SSH_PRIVATE_KEY' => null]);
+        preg_match('/tar czf \S+ (.*)$/m', $out, $match);
         $package = explode(' ', $match[1]);
         $neverUploaded = ['tests', 'docs', '.github', '.claude', 'phpunit.xml', 'README.md', 'CLAUDE.md',
             '.env.example', '.env.staging.example', '.editorconfig', '.gitattributes', '.gitignore'];
@@ -144,7 +318,7 @@ class DeployScriptTest extends TestCase
 
     public function test_only_the_server_key_with_the_stored_fingerprint_is_trusted(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging');
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir());
 
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('trusted server keys: 1', $out);
@@ -153,7 +327,7 @@ class DeployScriptTest extends TestCase
 
     public function test_a_wrong_fingerprint_stops_before_anything_is_uploaded(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging', ['STUB_FP' => 'SHA256:someoneelse']);
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir(), ['STUB_FP' => 'SHA256:someoneelse']);
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('fingerprint does not match', $out);
@@ -162,7 +336,7 @@ class DeployScriptTest extends TestCase
 
     public function test_the_wrong_fingerprint_message_shows_what_the_server_offered(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging', ['STUB_FP' => 'SHA256:someoneelse']);
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir(), ['STUB_FP' => 'SHA256:someoneelse']);
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('SHA256:someoneelse', $out);
@@ -171,7 +345,7 @@ class DeployScriptTest extends TestCase
 
     public function test_spaces_and_the_key_type_around_the_stored_fingerprint_are_ignored(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging',
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir(),
             ['SSH_HOST_FINGERPRINT' => '  ssh-ed25519 '.self::FINGERPRINT." \n"]);
 
         $this->assertSame(0, $code, $out);
@@ -180,7 +354,7 @@ class DeployScriptTest extends TestCase
 
     public function test_a_stored_fingerprint_without_sha256_is_refused(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging', ['SSH_HOST_FINGERPRINT' => 'goodfingerprint']);
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir(), ['SSH_HOST_FINGERPRINT' => 'goodfingerprint']);
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('must contain the part that starts with SHA256:', $out);
@@ -188,7 +362,7 @@ class DeployScriptTest extends TestCase
 
     public function test_a_server_that_ignores_keyscan_is_checked_by_a_login_with_nothing(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging', ['STUB_SCAN_EMPTY' => '1']);
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir(), ['STUB_SCAN_EMPTY' => '1']);
 
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('trusted server keys: 1', $out);
@@ -206,7 +380,7 @@ class DeployScriptTest extends TestCase
 
     public function test_the_probe_also_refuses_a_wrong_fingerprint(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging',
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir(),
             ['STUB_SCAN_EMPTY' => '1', 'STUB_FP' => 'SHA256:someoneelse']);
 
         $this->assertSame(1, $code);
@@ -216,7 +390,7 @@ class DeployScriptTest extends TestCase
 
     public function test_a_server_that_does_not_answer_at_all_is_named(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging', ['STUB_SCAN_EMPTY' => '1', 'STUB_PROBE_SILENT' => '1']);
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir(), ['STUB_SCAN_EMPTY' => '1', 'STUB_PROBE_SILENT' => '1']);
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('did not answer the fingerprint request', $out);
@@ -224,7 +398,7 @@ class DeployScriptTest extends TestCase
 
     public function test_a_missing_setting_is_named_and_stops(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload staging', ['SSH_PRIVATE_KEY' => '']);
+        [$code, $out] = $this->deploy('--dry-run upload staging '.$this->packageDir(), ['SSH_PRIVATE_KEY' => '']);
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('The secret SSH_PRIVATE_KEY is missing', $out);
@@ -232,7 +406,7 @@ class DeployScriptTest extends TestCase
 
     public function test_the_target_must_be_staging_or_live(): void
     {
-        [$code, $out] = $this->deploy('--dry-run upload production');
+        [$code, $out] = $this->deploy('--dry-run upload production '.$this->packageDir());
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('staging or live', $out);
@@ -289,6 +463,62 @@ class DeployScriptTest extends TestCase
             $this->assertSame(1, $code, $bad);
             $this->assertStringContainsString('Name a backup like', $out);
         }
+    }
+
+    /** @return array{0: int, 1: string} A real run of the going-back action, whose last step is the checks. */
+    private function checks(array $env): array
+    {
+        return $this->deploy('rollback staging', $env + ['STUB_SSH_OK' => '1', 'MAIN_DOMAIN_PROBE_URL' => 'https://main.example']);
+    }
+
+    public function test_a_main_domain_redirect_to_an_open_page_stops_the_script(): void
+    {
+        // Without following the redirect this looks like a 301; followed, it ends on an open page.
+        [$code, $out] = $this->checks(['STUB_CURL_NOFOLLOW' => '301', 'STUB_CURL_FOLLOW' => '200']);
+
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('STOPPED: The new version is live, but ern-next/shared/.env can be opened through the main domain', $out);
+        $this->assertStringNotContainsString('Checks passed.', $out);
+    }
+
+    public function test_the_main_domain_check_accepts_only_401_403_404(): void
+    {
+        foreach (['401', '403', '404'] as $answer) {
+            [$code, $out] = $this->checks(['STUB_CURL_FOLLOW' => $answer]);
+            $this->assertSame(0, $code, $answer.' '.$out);
+            $this->assertStringContainsString('Checks passed.', $out);
+        }
+        foreach (['500', '000', '301', '302'] as $answer) {
+            [$code, $out] = $this->checks(['STUB_CURL_FOLLOW' => $answer]);
+            $this->assertSame(1, $code, $answer.' '.$out);
+            $this->assertStringContainsString("got the answer $answer instead of 401, 403 or 404", $out);
+            $this->assertStringNotContainsString('Checks passed.', $out);
+        }
+    }
+
+    public function test_the_main_domain_check_probes_the_backups_folder_and_follows_redirects(): void
+    {
+        [$code, $out] = $this->checks(['STUB_CURL_FOLLOW' => '404']);
+
+        $this->assertSame(0, $code, $out);
+        $probes = array_values(array_filter(explode("\n", File::get($this->bin.'/log')), fn ($line) => str_starts_with($line, 'curl: ')));
+        $this->assertCount(6, $probes);
+        $this->assertStringContainsString('shared/storage/app/backups/', implode("\n", $probes));
+        foreach ($probes as $probe) {
+            $this->assertStringContainsString(' -L ', $probe);
+            $this->assertStringContainsString('--max-redirs 5', $probe);
+        }
+    }
+
+    public function test_the_script_runs_composer_only_in_the_build(): void
+    {
+        $script = File::get(base_path('scripts/deploy.sh'));
+        $before = substr($script, 0, strpos($script, 'if [ "$ACTION" = build ]'));
+
+        $this->assertStringContainsString('composer install', $before);
+        $this->assertStringNotContainsString('composer install', substr($script, strlen($before)));
+        // The build leaves before the settings, the key file and the fingerprint check.
+        $this->assertLessThan(strpos($script, 'SSH_PRIVATE_KEY" > "$WORK/key"'), strlen($before));
     }
 
     public function test_going_back_uses_the_script_of_the_current_release(): void
