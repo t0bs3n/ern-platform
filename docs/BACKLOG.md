@@ -767,7 +767,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: Publish creates exactly one public entry with the chosen topic; "Not esports" creates none; undo of both; a DOI that exists meanwhile; two quick clicks do not create two entries. A member, an editor and a reviewer are refused with 403 on every queue address, a guest is sent to sign-in. Counts on the overview match. Nothing is published without a person's press.
 
 ### [x] R2-18 Haiku check of found articles (2026-12-08)
-- Decided 2026-12-08 during the build (for Tobi to confirm): only title and abstract are sent, not the venue; a topic is suggested only when the answer is "esports"; a run stops after 3 minutes.
+- Decided 2026-12-08 during the build (confirmed by Tobi on 8 December 2026): only title and abstract are sent, not the venue; a topic is suggested only when the answer is "esports"; a run stops after 3 minutes.
 - Model: opus
 - Needs: R2-17, question 5
 - Can: Each found article comes with a suggestion: esports or not, and which topic. The Database Lead still decides.
@@ -784,7 +784,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: Fetched and saved, not found, timeout, existing DOI, entered by hand without DOI. A member and an editor are refused with 403, a guest is sent to sign-in. No real network request in tests.
 
 ### [x] R2-20 Merge duplicates (2026-12-08)
-- Decided 2026-12-08 during the build (for Tobi to confirm): a merge cannot be undone and asks for the password; only published entries can be merged; found articles already published stay on the merged entry.
+- Decided 2026-12-08 during the build (confirmed by Tobi on 8 December 2026): a merge cannot be undone and asks for the password; only published entries can be merged; found articles already published stay on the merged entry.
 - Model: opus
 - Needs: R2-10, R2-14, R2-17
 - Can: The Database Lead finds entries that are the same publication and merges them into one, without breaking links or anyone's saved library.
@@ -965,7 +965,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Access as stated for the release, on every address.
 
 ### [x] R3-05 Speaker permissions, slides and deleting a unit (2026-12-08)
-- Decided 2026-12-08 during the build (for Tobi to confirm): the paper notice e-mail is proposed for R3-22; slides only after "The slides may be shared" is recorded; after an online withdrawal only an admin gives a permission back, with a paper dated on a later day.
+- Decided 2026-12-08 during the build (confirmed by Tobi on 8 December 2026): the paper notice e-mail moves to R3-22; slides only after "The slides may be shared" is recorded; after an online withdrawal only an admin gives a permission back, with a paper dated on a later day.
 - Model: opus
 - Needs: R3-03, question 2, R1-28
 - Can: The lecture team records what the speaker allowed and adds the slides. When a speaker withdraws permission, the unit goes offline at once. An admin can delete a unit.
@@ -1086,7 +1086,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/27-talk.js` (`materials`, `FILES`, `pkgFiles`, `pkgName`, `qText`), `js/28-zip.js`, `js/90-router.js` (`pkglook`, `pkgsave`, `pkgzip`, `copyq`, `copylec`)
 - Do:
   - Section "Teaching materials" (`id="materials"`) on the unit page, always open.
-  - Add the button "Get teaching materials" (to `#materials`) in the unit header of `resources/views/teaching/unit.blade.php`. R3-07 left it out, because a button that jumps nowhere is an empty shell (proposed 8 December 2026, waiting for Tobi's answer in docs/briefs/R3-07.md).
+  - Add the button "Get teaching materials" (to `#materials`) in the unit header of `resources/views/teaching/unit.blade.php`. R3-07 left it out, because a button that jumps nowhere is an empty shell. Decided by Tobi on 8 December 2026.
   - `App\Teaching\Package::files(TeachingUnit): array` gives the files with the texts of `pkgFiles`, without the mockup's "sample" sentences:
     - `README.md`, `teacher-guide.md`, `student-handout.md`, `worksheet.md`;
     - `transcript.txt` when there is a transcript;
@@ -1421,7 +1421,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Withdrawing the recording permission takes a linked unit offline at once (on the next request), sets `permission_withdrawn_at` on the proposal and the unit, logs, and adds the overview line of R3-25.
   - Withdrawing both slide permissions deletes the speaker's uploaded slides and the linked unit's slides files after the commit (security decision 9).
   - Message: "Thank you. Your permissions are saved."
-  - Proposed by R3-05 on 8 December 2026, waiting for Tobi's answer (docs/briefs/R3-05.md, question 1): when the lecture team records a permission "Given on paper" (an admin, after the speaker withdrew online), the speaker gets a fixed notice with a private link: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording), when the proposal still exists, and it is logged. Links are stored only as a hash, so this notice must issue a new link (the old one stops working); this task's planner decides how. The notice never holds the unit title, the speaker's name, permission values or a file name. It needs `lecture_proposals` (R3-14) and the proposal link on the unit, which do not exist in R3-05. Its test belongs here.
+  - Moved here from R3-05 (decided by Tobi on 8 December 2026): when the lecture team records a permission "Given on paper" (an admin, after the speaker withdrew online), the speaker gets a fixed notice with a private link: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording), when the proposal still exists, and it is logged. Links are stored only as a hash, so this notice must issue a new link (the old one stops working); this task's planner decides how. The notice never holds the unit title, the speaker's name, permission values or a file name. It needs `lecture_proposals` (R3-14) and the proposal link on the unit, which do not exist in R3-05. Its test belongs here.
   - Works through the private link and the member route.
 - Test:
   - Give, change, withdraw; the unit goes offline at once and `permission_withdrawn_at` is set.

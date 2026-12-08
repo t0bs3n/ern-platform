@@ -139,6 +139,12 @@ Release 2 questions, answered by Tobi on 7 December 2026:
   - Saved searches (R2-12): the same object holds `searches` (newest first, at most 50): `key` (the server's sha256 of the cleaned parameters, written into the page), `label`, and `params` (only q, type, topic, years, oa, author, lang, as short text). The server never stores a visitor's search. A member's searches live in `saved_searches` (50 at most, the same search once). "Save this search" sends the words in the body of a POST, never in an address. The move button sends them as `searches[key]` with the same press as the publications; the browser forgets the keys the server named (`browser_forget_searches`), and keeps those a full library refused. Nothing is logged.
 
 - **Teaching archive (decided by Tobi on 8 December 2026).** Teaching units, their recordings, texts and readings stay online as an archive for as long as the speaker's permission stands; nothing deletes them by age. The current permission (source, time, version of the permission text) stays on the unit for as long as the unit exists, as proof. Only the lines of `teaching_log` (who changed what, when) are deleted after 2 years, like the other record tables; the "Versions" list in R3-03 then says "Older versions are not listed." (new wording).
+- **Answers from the build run of 8 December 2026 (decided by Tobi on 8 December 2026).**
+  - R2-18: the article check sends only the title and the abstract of a found article, never the journal name or anything about members.
+  - R2-20: a merge of two database entries cannot be undone; the site asks for the password first.
+  - R3-05: the notice e-mail for a permission given on paper is built with R3-22. Slides can only be uploaded once "The slides may be shared" is recorded. After an online withdrawal, a paper permission counts only if it is dated on a later day than the withdrawal.
+  - R3-07: the "Get teaching materials" button comes with R3-09. When a speaker withdraws the recording permission, Tobi takes the video down on YouTube or Twitch.
+  - R3-04: recordings are linked on YouTube or as Twitch uploads or highlights, not as past broadcasts, because Twitch deletes past broadcasts after some weeks.
 
 Release 3 questions, answered by Tobi on 7 December 2026:
 
