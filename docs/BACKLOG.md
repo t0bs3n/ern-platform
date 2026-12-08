@@ -888,7 +888,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `public()` leaves out drafts, units without recording permission, and a withheld row inserted with a raw query.
   - Deleting a publication removes its pivot row.
 
-### [ ] R3-02 Teaching tab: library list, editor and drafts
+### [x] R3-02 Teaching tab: library list, editor and drafts (2026-12-08)
 - Model: opus
 - Needs: R3-01
 - Can: The lecture team sees the teaching library, creates a teaching unit, fills it in, saves drafts and previews them.
