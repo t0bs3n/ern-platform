@@ -109,9 +109,13 @@ class ProposalAdminAccessTest extends TestCase
         $user = User::factory()->withRoles(Role::LectureTeam)->create();
 
         foreach (['abc', '999999'] as $id) {
-            $this->actingAs($user)->get('/admin/teaching/proposals/'.$id)->assertNotFound();
-            $this->actingAs($user)->post('/admin/teaching/proposals/'.$id.'/next', ['at_step' => '0'])->assertNotFound();
-            $this->actingAs($user)->put('/admin/teaching/proposals/'.$id.'/notes', ['notes_hash' => hash('sha256', '')])->assertNotFound();
+            foreach (self::addresses() as [$method, $address]) {
+                if (! str_contains($address, '{p}')) {
+                    continue;
+                }
+                $path = str_replace('{p}', $id, $address);
+                $this->actingAs($user)->{$method}($path, $this->body($path))->assertNotFound();
+            }
         }
     }
 

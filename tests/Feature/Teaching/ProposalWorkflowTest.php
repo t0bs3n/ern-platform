@@ -279,9 +279,9 @@ class ProposalWorkflowTest extends TestCase
         $proposal = LectureProposal::factory()->create(['step' => 1]);
         $other = '/teaching/my-lectures/'.ProposalLink::issue($proposal);
         $this->act($proposal, 'outcome', $this->seen($proposal, ['outcome' => 'needs_changes']));
-        $this->get($other)->assertSee('Needs changes')->assertSee('The lecture team asks you to revise the proposal.')->assertSee('revise');
+        $this->get($other)->assertSee('Needs changes')->assertSee('The lecture team asks you to revise the proposal.')->assertSee('Send the revised proposal');
         $this->act($proposal->fresh(), 'reopen', $this->seen($proposal->fresh()));
-        $this->get($other)->assertSee('Under review')->assertDontSee('The lecture team asks you to revise the proposal.');
+        $this->get($other)->assertSee('Under review')->assertDontSee('The lecture team asks you to revise the proposal.')->assertDontSee('Send the revised proposal');
         $this->act($proposal->fresh(), 'outcome', $this->seen($proposal->fresh(), ['outcome' => 'declined']));
         $this->get($other)->assertSee('Declined')->assertDontSee('Withdraw this proposal');
     }

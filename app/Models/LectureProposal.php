@@ -43,6 +43,7 @@ class LectureProposal extends Model
     {
         return [
             'step' => 'integer',
+            'owner_id' => 'integer',
             'perm_recording' => 'boolean',
             'perm_slides_share' => 'boolean',
             'perm_slides_adapt' => 'boolean',

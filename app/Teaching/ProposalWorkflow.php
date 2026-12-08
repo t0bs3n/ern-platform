@@ -29,7 +29,7 @@ final class ProposalWorkflow
         return match (true) {
             $step <= 1 => ['needs_changes', 'declined', 'deferred', 'withdrawn'],
             $step === 2 => ['deferred', 'withdrawn'],
-            default => ['canceled', 'deferred', 'withdrawn'],
+            default => ['deferred', 'withdrawn', 'canceled'],
         };
     }
 

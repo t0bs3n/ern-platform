@@ -134,8 +134,8 @@ class ProposalAdminPagesTest extends TestCase
             0 => ['Needs changes', 'Declined', 'Deferred to next autumn', 'Withdrawn'],
             1 => ['Needs changes', 'Declined', 'Deferred to next autumn', 'Withdrawn'],
             2 => ['Deferred to next autumn', 'Withdrawn'],
-            3 => ['Canceled', 'Deferred to next autumn', 'Withdrawn'],
-            7 => ['Canceled', 'Deferred to next autumn', 'Withdrawn'],
+            3 => ['Deferred to next autumn', 'Withdrawn', 'Canceled'],
+            7 => ['Deferred to next autumn', 'Withdrawn', 'Canceled'],
         ];
         foreach ($expected as $step => $labels) {
             $proposal = LectureProposal::factory()->create(['step' => $step]);

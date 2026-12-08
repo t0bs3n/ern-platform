@@ -98,6 +98,18 @@ class ProposalOwnerAndNotesTest extends TestCase
         $this->assertSame(['set', 'cleared'], $lines->pluck('detail')->all());
     }
 
+    public function test_saving_the_same_owner_again_writes_no_log_line(): void
+    {
+        $proposal = LectureProposal::factory()->create();
+        $this->actingAs($this->team)->put($this->url($proposal, 'owner'), ['owner_id' => (string) $this->team->id])->assertSessionHasNoErrors();
+        $lines = TeachingLog::query()->count();
+
+        $this->actingAs($this->team)->put($this->url($proposal, 'owner'), ['owner_id' => (string) $this->team->id])->assertSessionHasNoErrors();
+
+        $this->assertSame($lines, TeachingLog::query()->count());
+        $this->assertSame($this->team->id, $proposal->fresh()->owner_id);
+    }
+
     public function test_an_owner_who_lost_the_role_shows_the_line(): void
     {
         $gone = User::factory()->withRoles(Role::LectureTeam)->create(['first_name' => 'Gone', 'last_name' => 'Invented']);
