@@ -113,6 +113,7 @@ final class ProposalWorkflow
             $row->forceFill(['outcome' => $outcome, 'outcome_at' => now()])->save();
             TeachingLog::write(TeachingLog::OUTCOME, $actorId, proposal: $row->id, detail: $outcome);
             $now = now();
+            ProgramDates::lockLecturesOf($row);
             $freed = ProgramDates::free($row, $actorId, $now);
             $cleared = in_array($outcome, ProgramDates::CLEARS_PUBLIC, true) && ProgramDates::clearPublic($row, $actorId, $now);
 

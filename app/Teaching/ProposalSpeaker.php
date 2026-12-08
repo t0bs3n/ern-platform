@@ -30,6 +30,7 @@ final class ProposalSpeaker
             $row->forceFill(['outcome' => 'withdrawn', 'outcome_at' => now()])->save();
             TeachingLog::write(TeachingLog::WITHDRAWN, $actorId, proposal: $row->id);
             // R3-21: a speaker who was listed, then stepped back, and now withdraws leaves the public program at once.
+            ProgramDates::lockLecturesOf($row);
             ProgramDates::free($row, $actorId, now());
             ProgramDates::clearPublic($row, $actorId, now());
 

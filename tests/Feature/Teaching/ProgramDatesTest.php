@@ -3,6 +3,7 @@
 namespace Tests\Feature\Teaching;
 
 use App\Models\LectureProposal;
+use App\Models\LectureSeries;
 use App\Models\SeriesLecture;
 use App\Models\TeachingLog;
 use App\Teaching\ProgramDates;
@@ -41,6 +42,20 @@ class ProgramDatesTest extends TestCase
         $this->assertSame($this->lectureOf($series, 2)->id, $this->draftOf($proposal)->id);
         $this->assertNull($this->lectureOf($series, 2)->public_proposal_id);
         $this->assertSame('2031 lecture 2', TeachingLog::where('action', 'date')->sole()->detail);
+    }
+
+    public function test_the_first_free_date_is_the_earliest_even_when_it_was_added_last(): void
+    {
+        $series = LectureSeries::factory()->published()->create(['year' => 2031]);
+        // The later date gets the lower id: the order of the ids must not decide.
+        $later = SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 2, 'starts_at' => '2031-10-01 14:00:00', 'topic' => 'Invented later topic']);
+        $earlier = SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'starts_at' => '2031-09-10 14:00:00', 'topic' => 'Invented earlier topic']);
+        $this->assertLessThan($earlier->id, $later->id);
+        $proposal = LectureProposal::factory()->create(['step' => 2, 'lecture_series_id' => $series->id]);
+
+        $this->move($proposal, 'next')->assertSessionHasNoErrors();
+
+        $this->assertSame($earlier->id, $this->draftOf($proposal)->id);
     }
 
     public function test_the_first_free_date_skips_lectures_that_have_started(): void

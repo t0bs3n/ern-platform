@@ -118,8 +118,8 @@ final class ProgramPlan
             $lectures = SeriesLecture::query()->where('lecture_series_id', $series->id)
                 ->orderBy('id')->lockForUpdate()->get()->sortBy('number')->values();
             $lectures->each(function (SeriesLecture $lecture) use ($proposals): void {
-                // A proposal that was attached after the first read is read now, without a lock (it is not written here).
-                $lecture->setRelation('proposal', $lecture->proposal_id === null ? null : ($proposals->get((int) $lecture->proposal_id) ?? LectureProposal::query()->find($lecture->proposal_id)));
+                // A proposal attached after the first read was not locked: refuse, so no proposal is ever locked after the lectures.
+                $lecture->setRelation('proposal', $lecture->proposal_id === null ? null : ($proposals->get((int) $lecture->proposal_id) ?? throw new SeriesRefused('series', self::STALE)));
             });
             $series->setRelation('lectures', $lectures);
             $series->lectures->each(fn (SeriesLecture $lecture) => $lecture->setRelation('series', $series));
