@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Teaching;
 
+use App\Models\LectureSeries;
+use App\Models\SeriesLecture;
 use App\Models\TeachingUnit;
 use App\Teaching\WithheldTalks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -69,12 +71,18 @@ class TeachingCourseGuideTest extends TestCase
         $this->assertStringNotContainsString('—', $html);
     }
 
-    public function test_the_essay_link_goes_to_the_teaching_page_until_the_autumn_card_exists(): void
+    public function test_the_essay_link_goes_to_the_teaching_page_and_to_the_autumn_section_when_a_series_is_shown(): void
     {
         $html = $this->get('/teaching/guide')->getContent();
 
         $this->assertStringContainsString('<a href="'.url('/teaching').'">teaching library page</a>', $html);
         $this->assertStringNotContainsString('/teaching#sec-autumn', $html);
+
+        $series = LectureSeries::factory()->published()->create(['year' => 2027]);
+        SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'starts_at' => now()->addMonth()->format('Y-m-d H:i:s')]);
+
+        $html = $this->get('/teaching/guide')->getContent();
+        $this->assertStringContainsString('<a href="'.url('/teaching').'#sec-autumn">teaching library page</a>', $html);
     }
 
     public function test_the_copy_button_needs_no_framework_and_the_details_hold_the_full_text(): void

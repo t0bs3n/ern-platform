@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Teaching\Lines;
+use Carbon\CarbonInterface;
 use Database\Factories\LectureSeriesFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -59,5 +61,24 @@ class LectureSeries extends Model
     public function isPublished(): bool
     {
         return $this->status === self::PUBLISHED;
+    }
+
+    /**
+     * The series the public Teaching page shows (R3-12): the earliest published series that has a lecture
+     * which began at most 60 days ago or lies ahead. That is the current or just finished series, otherwise
+     * the next published one. A draft series is never shown, and neither is a series without such a lecture.
+     */
+    public static function shownOnSite(CarbonInterface $now): ?self
+    {
+        return self::published()
+            ->whereHas('lectures', fn (Builder $q) => $q->where('starts_at', '>=', $now->copy()->utc()->subDays(60)->format('Y-m-d H:i:s')))
+            ->orderBy('year')
+            ->first();
+    }
+
+    /** @return list<string> The questions "Across the series", one per line. */
+    public function acrossLines(): array
+    {
+        return Lines::split($this->across_questions);
     }
 }

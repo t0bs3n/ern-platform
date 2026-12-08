@@ -4,6 +4,8 @@ namespace Tests\Feature\Teaching;
 
 use App\Enums\Role;
 use App\Http\Middleware\SecurityHeaders;
+use App\Models\LectureSeries;
+use App\Models\SeriesLecture;
 use App\Models\TeachingUnit;
 use App\Models\User;
 use App\Teaching\WithheldTalks;
@@ -287,14 +289,25 @@ class TeachingLibraryPageTest extends TestCase
         $this->assertStringContainsString('How a live lecture becomes a unit', $html);
     }
 
-    public function test_the_two_ways_cards_and_the_autumn_places_exist(): void
+    public function test_the_two_ways_cards_and_the_autumn_places_exist_only_when_a_series_is_shown(): void
     {
+        // R3-12: without a published series the hero button, the "Two ways" section and the autumn section are gone.
+        $html = $this->page();
+        $this->assertStringContainsString('Browse teaching units', $html);
+        $this->assertStringNotContainsString('Two ways to use it', $html);
+        $this->assertStringNotContainsString('Follow the autumn series', $html);
+        $this->assertStringNotContainsString('sec-autumn', $html);
+        $this->assertStringNotContainsString('Autumn series 2027', $html);
+
+        $series = LectureSeries::factory()->published()->create(['year' => 2027]);
+        SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'starts_at' => now()->addMonth()->format('Y-m-d H:i:s')]);
         $html = $this->page();
 
         $this->assertStringContainsString('Two ways to use it', $html);
         $this->assertStringContainsString('Pick a single teaching unit', $html);
         $this->assertStringContainsString('Follow the autumn series', $html);
         $this->assertStringContainsString('href="#sec-autumn"', $html);
+        $this->assertStringContainsString('id="sec-autumn"', $html);
         $this->assertStringContainsString('Autumn series 2027', $html);
         $this->assertStringContainsString('Browse teaching units', $html);
     }

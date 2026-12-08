@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LectureSeries;
 use App\Models\TeachingUnit;
 use App\Support\Input;
 use App\Teaching\Chapters;
 use App\Teaching\ClassPlan;
+use App\Teaching\LectureStage;
 use App\Teaching\Recording;
 use App\Teaching\Transcript;
 use App\Teaching\TranscriptSearch;
@@ -39,7 +41,25 @@ class TeachingController extends Controller
             && ($level === '' || str_contains((string) $u->level, $level))
             && (! $ready || $u->status === TeachingUnit::READY))->values();
 
+        // The autumn series (R3-12): only published copies of the lectures, and only public units for the tag.
+        $series = LectureSeries::shownOnSite(now());
+        $lectures = collect();
+        $stages = [];
+        if ($series !== null) {
+            $lectures = $series->lectures()->get();
+            $linked = TeachingUnit::public()->whereIn('id', $lectures->pluck('teaching_unit_id')->filter()->all())
+                ->get(['id', 'title', 'status', 'permission_recording'])
+                ->filter(fn (TeachingUnit $u) => $u->isPublic())->keyBy('id');
+            foreach ($lectures as $lecture) {
+                $lecture->setRelation('series', $series);
+                $stages[$lecture->number] = LectureStage::of($lecture, $linked->get($lecture->teaching_unit_id), now());
+            }
+        }
+
         return view('teaching.index', [
+            'series' => $series,
+            'lectures' => $lectures,
+            'stages' => $stages,
             'units' => $shown,
             'anyUnit' => $units->isNotEmpty(),
             'topics' => $topics,
@@ -60,7 +80,7 @@ class TeachingController extends Controller
             ->orderByDesc('published_at')->orderBy('title')->orderBy('id')
             ->first(['id', 'slug', 'title']);
 
-        return view('teaching.guide', ['example' => $example]);
+        return view('teaching.guide', ['example' => $example, 'series' => LectureSeries::shownOnSite(now())]);
     }
 
     /** The columns the unit page may read. Never the draft, the slides path, the permission source or the dates of the permissions. */

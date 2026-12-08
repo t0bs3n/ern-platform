@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Calendar\CalendarEntry;
+use App\Teaching\Lines;
 use Carbon\CarbonImmutable;
 use Database\Factories\SeriesLectureFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -55,6 +56,30 @@ class SeriesLecture extends Model
         $zone ??= $this->series->timezone;
 
         return $this->startsLocal($zone)->format('l j F Y, H:i').' ('.CalendarEntry::zoneName($zone).')';
+    }
+
+    /** @return list<string> */
+    public function questionLines(): array
+    {
+        return Lines::split($this->questions);
+    }
+
+    /** The public title if there is one, otherwise the topic. */
+    public function shownTitle(): string
+    {
+        return filled($this->public_title) ? (string) $this->public_title : (string) $this->topic;
+    }
+
+    /** "Wednesday 8 September 2027", the day in the series' zone. */
+    public function dayText(?string $zone = null): string
+    {
+        return $this->startsLocal($zone)->format('l j F Y');
+    }
+
+    /** The end of the live stage: start, the length and 30 minutes more. */
+    public function liveUntil(): CarbonImmutable
+    {
+        return $this->starts_at->addMinutes((int) $this->minutes + 30);
     }
 
     public function hasPublicSpeaker(): bool
