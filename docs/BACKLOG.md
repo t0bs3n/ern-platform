@@ -964,7 +964,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The Twitch embed address carries the host of `config('app.url')`, also when the request names another host.
   - Access as stated for the release, on every address.
 
-### [ ] R3-05 Speaker permissions, slides and deleting a unit
+### [x] R3-05 Speaker permissions, slides and deleting a unit (2026-12-08)
+- Decided 2026-12-08 during the build (for Tobi to confirm): the paper notice e-mail is proposed for R3-22; slides only after "The slides may be shared" is recorded; after an online withdrawal only an admin gives a permission back, with a paper dated on a later day.
 - Model: opus
 - Needs: R3-03, question 2, R1-28
 - Can: The lecture team records what the speaker allowed and adds the slides. When a speaker withdraws permission, the unit goes offline at once. An admin can delete a unit.
@@ -1118,7 +1119,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A slides file uploaded as `../../x.pdf` is `slides.pdf` inside the zip. Tags are removed from the Markdown files.
   - The attachment header. No temporary file is left after the answer, and the daily job removes leftovers. The throttle and the site-wide cap. The 503 page without the zip extension (faked).
 
-### [ ] R3-10 Course guide
+### [x] R3-10 Course guide (2026-12-08)
 - Model: sonnet
 - Needs: R3-06
 - Can: A teacher reads how to run the autumn series as a 5 ECTS course and copies the course description.
