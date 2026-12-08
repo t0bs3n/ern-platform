@@ -250,6 +250,8 @@ The hosting limits the number of e-mails per hour (R1-45). With a limit of L per
 
 If the connection drops during a run, start it again: an import that did not finish wrote nothing, and an invitation that was sent is marked as sent.
 
+If a run stops at the same point every time, the mail server most likely refuses one recipient for good. The run says so and the technical log names the member's number only. Tell Claude: that member is then invited by hand or skipped, so the others can go on.
+
 What is stored: two dates on the member (`imported_at`, `invited_at`), one line in the members log per step ("Imported members from the old member list", "Sent invitations to imported members", with the count) and the date of the import in `system_values`. They go into "Download my data" and are cleared when a membership ends.
 
 ## Test e-mail

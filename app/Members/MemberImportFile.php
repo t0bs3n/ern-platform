@@ -150,7 +150,7 @@ final class MemberImportFile
         $path = Storage::disk('local')->path(self::PATH);
 
         if (is_link($path) || is_link(dirname($path))) {
-            throw new MemberImportException('The file or its folder is a link, not a real file. Nothing was imported. Nothing was imported.');
+            throw new MemberImportException('The file or its folder is a link, not a real file. Nothing was imported.');
         }
         if (! is_file($path)) {
             throw new MemberImportException('There is no file at '.self::SHOWN_PATH.'. Place it there with the file manager.');
