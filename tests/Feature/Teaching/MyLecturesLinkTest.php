@@ -39,13 +39,20 @@ class MyLecturesLinkTest extends TestCase
             ->assertSee('My lectures');
     }
 
-    public function test_an_unknown_token_gives_the_404_page_with_the_lecture_team_address(): void
+    public function test_a_wrong_token_gives_404_with_the_form(): void
     {
         config(['ern.lecture_team_email' => 'team@example.test']);
+        $token = str_repeat('a', 48);
 
-        $this->get($this->path(str_repeat('a', 48)))->assertNotFound()
-            ->assertSee('This link does not work anymore.')->assertSee('Write to the lecture team at')->assertSee('team@example.test')
+        $response = $this->get($this->path($token))->assertNotFound()
+            ->assertSee('This link does not work anymore.')->assertSee('Lost your link?')->assertSee('Send me my link again')
             ->assertSee('<title>Link not valid', false);
+        $html = $response->getContent();
+
+        // The form posts to the fixed address: the token of the page is nowhere in the body.
+        $this->assertStringContainsString('action="'.route('teaching.my-lectures.link').'"', $html);
+        $this->assertStringNotContainsString($token, $html);
+        $this->assertStringNotContainsString('Write to the lecture team at', $html);
     }
 
     public function test_an_old_token_gives_404_after_a_new_link_was_issued(): void

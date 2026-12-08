@@ -17,6 +17,9 @@
         @if ($proposals->isEmpty())
             <div class="x-stack" style="max-width:38rem">
                 <p>This page opens from the link in your confirmation e-mail, or from the member area.</p>
+                @if ($viewer === 'guest')
+                    @include('teaching.partials.resend-form')
+                @endif
                 <div><a href="{{ route('teaching.propose') }}" class="btn btn-primary">Propose a lecture</a></div>
             </div>
         @else

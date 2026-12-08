@@ -377,6 +377,8 @@ As built by R3-14: `token_hash` and `internal_notes` are hidden on the model, so
 
 As built by R3-15 (no migration): "My lectures" writes only `outcome` and `outcome_at` (withdraw), and the seven texts of parts 1 and 3 plus `outcome` null, `outcome_at` null and `step` 1 (revision), inside a transaction on the locked row, with a `withdrawn` or `revised` line in `teaching_log` (actor: the member, or empty through the private link; never a title or a token). A member's proposals are found only through `user_id`.
 
+As built by R3-16 (no migration): "Send me my link again" writes only `token_hash` (and `updated_at`) of the proposals with the typed address, never a request row. A renewed link does not restart any retention clock: R3-26 must count from `outcome_at`, `created_at` and the step dates, never from `updated_at`. "Download my data" lists a member's proposals (found by `user_id`) from a fixed list of fields; it leaves out the id, `token_hash`, `internal_notes`, the owner, `source`, the slides path and file, and who wrote each feedback.
+
 ### proposal_feedback (personal data)
 
 | Field | Type | Notes |

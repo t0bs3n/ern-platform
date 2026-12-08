@@ -103,6 +103,18 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('my-lectures-link', fn (Request $request) => Limit::perMinute(60)->by(LimitKey::for('my-lectures-net', LimitKey::network($request))));
         RateLimiter::for('my-lectures-member', fn (Request $request) => Limit::perMinute(30)->by(LimitKey::for('my-lectures-member', (string) $request->user()?->id)));
 
+        // "Send me my link again" (R3-16): 5 an hour per network and 2 an hour per typed address, counted on every post before
+        // validation and lookup, so the count never depends on whether the address is known. Keys through LimitKey.
+        // The site cap (50 e-mails a day) is counted in ProposalLinkResender, for e-mails really sent.
+        RateLimiter::for('my-lectures-resend', function (Request $request) {
+            $refuse = fn (Request $request, array $headers) => redirect('/teaching/my-lectures')->withErrors(['limit' => self::tooMany($headers)]);
+
+            return [
+                Limit::perHour(5)->by(LimitKey::for('my-lectures-resend-net', LimitKey::network($request)))->response($refuse),
+                Limit::perHour(2)->by(LimitKey::for('my-lectures-resend-mail', LimitKey::email($request->input('email'))))->response($refuse),
+            ];
+        });
+
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [
             Limit::perHour(5)->by('contact-hour|'.$request->user()?->id),

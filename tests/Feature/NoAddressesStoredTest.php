@@ -174,6 +174,20 @@ class NoAddressesStoredTest extends TestCase
     }
 
     #[DataProvider('addresses')]
+    public function test_send_me_my_link_again_leaves_no_plain_address_or_token_in_the_cache(string $ip): void
+    {
+        LectureProposal::factory()->create(['email' => self::EMAIL]);
+
+        $this->fromAddress($ip)->post('/teaching/my-lectures/link', ['email' => self::EMAIL])->assertSessionHasNoErrors();
+
+        $this->assertNoReadableKeys($ip, [
+            md5('my-lectures-resend'.LimitKey::for('my-lectures-resend-net', $this->network($ip))),
+            md5('my-lectures-resend'.LimitKey::for('my-lectures-resend-mail', strtolower(self::EMAIL))),
+            LimitKey::for('my-lectures-resend-site'),
+        ]);
+    }
+
+    #[DataProvider('addresses')]
     public function test_the_member_limit_of_my_lectures_leaves_no_plain_address_in_the_cache(string $ip): void
     {
         $member = User::factory()->create();

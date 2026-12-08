@@ -1,4 +1,4 @@
-@extends('layouts.site', ['nav' => 'teaching', 'title' => 'Link not valid'])
+@extends('layouts.site', ['nav' => 'teaching', 'title' => 'Link not valid', 'formerr' => 'sent'])
 
 @section('content')
     <section class="hero-section x-short">
@@ -10,7 +10,7 @@
     </section>
     <div class="container-ern content-wrap">
         <div class="x-stack" style="max-width:38rem">
-            <p>Write to the lecture team at <strong>{{ $team }}</strong>.</p>
+            @include('teaching.partials.resend-form')
             <div><a href="{{ route('teaching.propose') }}" class="btn btn-outline">Propose a lecture</a></div>
         </div>
     </div>

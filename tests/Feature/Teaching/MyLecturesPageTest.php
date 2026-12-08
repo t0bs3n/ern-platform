@@ -185,7 +185,8 @@ class MyLecturesPageTest extends TestCase
         $this->assertStringContainsString('Your proposals, the feedback of the lecture team and your teaching materials.', $html);
         $this->assertStringContainsString('This page opens from the link in your confirmation e-mail, or from the member area.', $html);
         $this->assertStringContainsString('href="'.route('teaching.propose').'" class="btn btn-primary">Propose a lecture</a>', $html);
-        $this->assertStringNotContainsString('Send me my link again', $html);
+        $this->assertStringContainsString('<form method="post" action="'.route('teaching.my-lectures.link').'"', $html);
+        $this->assertStringContainsString('Send me my link again</button>', $html);
         $this->assertStringContainsString('<li><a href="'.route('teaching.index').'">Teaching library</a></li>', $html);
     }
 

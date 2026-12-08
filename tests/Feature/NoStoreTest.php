@@ -136,5 +136,7 @@ class NoStoreTest extends TestCase
             $this->assertStringContainsString('no-store', (string) $this->get($address)->headers->get('Cache-Control'), 'private');
         }
         $this->assertStringNotContainsString('no-store', (string) $this->get('/teaching')->headers->get('Cache-Control'));
+        // "Send me my link again" (R3-16): the answer to the form is never stored either.
+        $this->assertStringContainsString('no-store', (string) $this->post('/teaching/my-lectures/link', ['email' => 'speaker@example.test'])->headers->get('Cache-Control'));
     }
 }

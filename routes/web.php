@@ -35,6 +35,7 @@ use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MemberAreaController;
 use App\Http\Controllers\MyLecturesController;
 use App\Http\Controllers\MyLecturesLinkController;
+use App\Http\Controllers\MyLecturesResendController;
 use App\Http\Controllers\NewsController as PublicNewsController;
 use App\Http\Controllers\NewsImageController;
 use App\Http\Controllers\ProfileController;
@@ -99,6 +100,9 @@ Route::middleware(['auth', 'can:use-member-area', 'throttle:my-lectures-member']
     Route::post('withdraw', [MyLecturesController::class, 'withdraw'])->whereNumber('id')->name('teaching.my-lectures.withdraw');
     Route::post('revise', [MyLecturesController::class, 'revise'])->whereNumber('id')->name('teaching.my-lectures.revise');
 });
+// "Send me my link again" (R3-16): anyone, no GET. The limits are counted before the address is read or looked up.
+Route::post('teaching/my-lectures/link', [MyLecturesResendController::class, 'store'])
+    ->middleware('throttle:my-lectures-resend')->name('teaching.my-lectures.link');
 Route::get('teaching/my-lectures/{token}', [MyLecturesLinkController::class, 'show'])
     ->where('token', ProposalLink::TOKEN_PATTERN)->middleware('throttle:my-lectures-link')->name('teaching.my-lectures.private');
 Route::post('teaching/my-lectures/{token}', [MyLecturesLinkController::class, 'act'])
