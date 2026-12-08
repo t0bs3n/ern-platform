@@ -168,9 +168,12 @@ class ProposeLectureTest extends TestCase
         $this->assertGreaterThan(0, DB::table('sessions')->count(), 'No session row was written, so this check could not fail.');
         $this->assertSame(0, DB::table('jobs')->count());
         $this->assertSame(0, DB::table('failed_jobs')->count());
-        foreach (['jobs', 'sessions', 'cache', 'teaching_log'] as $table) {
+        // The limit counters live in the cache; NoAddressesStoredTest checks their keys on the real store.
+        foreach (['jobs', 'sessions', 'teaching_log'] as $table) {
             foreach (DB::table($table)->get() as $row) {
-                $this->assertStringNotContainsString($token, json_encode($row));
+                // The session payload is stored base64-encoded: search the decoded text too.
+                $text = json_encode($row).(isset($row->payload) ? base64_decode((string) $row->payload) : '');
+                $this->assertStringNotContainsString($token, $text);
             }
         }
         $this->assertStringNotContainsString($token, json_encode(session()->all()));

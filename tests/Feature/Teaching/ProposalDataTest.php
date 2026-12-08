@@ -178,7 +178,8 @@ class ProposalDataTest extends TestCase
         $this->assertGreaterThan(0, DB::table('sessions')->count(), 'No session row was written, so this check could not fail.');
         foreach (['lecture_proposals', 'teaching_log', 'sessions'] as $table) {
             foreach (DB::table($table)->get() as $row) {
-                $text = json_encode($row);
+                // The session payload is stored base64-encoded: search the decoded text too.
+                $text = json_encode($row).(isset($row->payload) ? base64_decode((string) $row->payload) : '');
                 $this->assertStringNotContainsString($ip, $text, $table);
                 $this->assertStringNotContainsString('InventedBrowser', $text, $table);
                 $this->assertStringNotContainsString(bin2hex(substr((string) inet_pton($ip), 0, 4)), $text, $table);
