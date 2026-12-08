@@ -165,6 +165,7 @@
                     <span class="action-link">To the proposal form <x-icon name="arrow" class="x-ic-sm" /></span>
                 </a>
             </div>
+            <p class="x-small" style="margin:1rem 0 0">Already proposed or presenting? <a href="{{ route('teaching.my-lectures') }}">Open “My lectures”</a> for your proposals, the feedback and your materials.</p>
         </section>
     </div>
 @endsection

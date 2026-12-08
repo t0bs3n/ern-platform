@@ -548,7 +548,8 @@ class ProposeLectureTest extends TestCase
         $this->assertStringContainsString('You have a topic for the next autumn series. Tell us about it.', $html);
         $this->assertStringContainsString('To the proposal form', $html);
         $this->assertStringNotContainsString('Interested, but no topic yet?', $html);
-        $this->assertStringNotContainsString('Already proposed or presenting?', $html);
+        // The line for speakers who proposed already came with "My lectures" (R3-15).
+        $this->assertStringContainsString('Already proposed or presenting? <a href="'.url('/teaching/my-lectures').'">Open “My lectures”</a>', $html);
     }
 
     public function test_the_page_has_its_own_address_above_the_unit_addresses(): void

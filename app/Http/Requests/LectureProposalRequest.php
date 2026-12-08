@@ -37,19 +37,20 @@ class LectureProposalRequest extends FormRequest
      */
     public function rules(): array
     {
+        // The hidden field for spam robots ("website") has no rule on purpose: whatever a robot puts there
+        // must not cause an error that tells it apart. The controller reads it with input().
+        $shared = self::lectureRules();
         $rules = [
-            'title' => ['required', 'string', 'max:'.self::LIMITS['title']],
-            'description' => ['required', 'string', 'max:'.self::LIMITS['description']],
-            'level' => ['required', 'string', Rule::in(LectureProposal::LEVELS)],
-            'format' => ['required', 'string', Rule::in(LectureProposal::FORMATS)],
-            'outcomes' => ['nullable', 'string', 'max:'.self::LIMITS['outcomes']],
+            'title' => $shared['title'],
+            'description' => $shared['description'],
+            'level' => $shared['level'],
+            'format' => $shared['format'],
+            'outcomes' => $shared['outcomes'],
             'expertise' => ['nullable', 'string', 'max:'.self::LIMITS['expertise']],
             'availability' => ['nullable', 'string', 'max:'.self::LIMITS['availability']],
             'timezone_note' => ['nullable', 'string', 'max:'.self::LIMITS['timezone_note']],
-            'materials_offer' => ['nullable', 'string', 'max:'.self::LIMITS['materials_offer']],
-            'support_wish' => ['nullable', 'string', 'max:'.self::LIMITS['support_wish']],
-            // The hidden field for spam robots ("website") has no rule on purpose: whatever a robot puts there
-            // must not cause an error that tells it apart. The controller reads it with input().
+            'materials_offer' => $shared['materials_offer'],
+            'support_wish' => $shared['support_wish'],
         ];
 
         if ($this->member() === null) {
@@ -61,9 +62,30 @@ class LectureProposalRequest extends FormRequest
     }
 
     /**
+     * The rules of parts 1 and 3 of the form (the lecture, the materials and the support). The speaker's revision
+     * in "My lectures" (R3-15) uses the same rules, so that the two forms cannot drift apart.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function lectureRules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:'.self::LIMITS['title']],
+            'description' => ['required', 'string', 'max:'.self::LIMITS['description']],
+            'level' => ['required', 'string', Rule::in(LectureProposal::LEVELS)],
+            'format' => ['required', 'string', Rule::in(LectureProposal::FORMATS)],
+            'outcomes' => ['nullable', 'string', 'max:'.self::LIMITS['outcomes']],
+            'materials_offer' => ['nullable', 'string', 'max:'.self::LIMITS['materials_offer']],
+            'support_wish' => ['nullable', 'string', 'max:'.self::LIMITS['support_wish']],
+        ];
+    }
+
+    /**
+     * The messages of the fields every form shares.
+     *
      * @return array<string, string>
      */
-    public function messages(): array
+    public static function fieldMessages(): array
     {
         $messages = [];
         foreach (array_keys(self::LIMITS) as $field) {
@@ -73,13 +95,22 @@ class LectureProposalRequest extends FormRequest
         }
 
         return $messages + [
-            'email.email' => 'Enter an e-mail address, for example you@university.edu.',
             'level.required' => 'Please choose one.',
             'level.string' => 'Please choose one.',
             'level.in' => 'Please choose one.',
             'format.required' => 'Please choose one.',
             'format.string' => 'Please choose one.',
             'format.in' => 'Please choose one.',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return self::fieldMessages() + [
+            'email.email' => 'Enter an e-mail address, for example you@university.edu.',
         ];
     }
 }

@@ -51,11 +51,16 @@
                         </ul>
                     </div>
                 @endif
-                @if ($nextLecture)
+                @if ($nextLecture || $newestProposal)
                     <div>
                         <h2 class="x-h2">For you</h2>
                         <ul class="x-list">
+                            @if ($newestProposal)
+                                <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ route('teaching.my-lectures') }}"><span class="x-item-meta">My lectures</span><span class="x-item-title">{{ $newestProposal->title }}</span><span class="x-item-by">{{ \App\Teaching\ProposalStatus::label($newestProposal) }}</span></a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
+                            @endif
+                            @if ($nextLecture)
                             <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ route('teaching.series.lecture', [$nextLecture->series->year, $nextLecture->number]) }}"><span class="x-item-meta">Autumn lecture series</span><span class="x-item-title">Next lecture: {{ $nextLecture->shownTitle() }}</span><span class="x-item-by">{{ $nextLecture->whenText() }}</span></a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
+                            @endif
                         </ul>
                     </div>
                 @endif

@@ -85,4 +85,10 @@ class LectureProposal extends Model
     {
         return $this->hasOne(TeachingUnit::class, 'lecture_proposal_id');
     }
+
+    /** The lecture date linked to this proposal by the lecture team (R3-15 reads it for "Your date"). @return HasOne<SeriesLecture, $this> */
+    public function seriesLecture(): HasOne
+    {
+        return $this->hasOne(SeriesLecture::class, 'proposal_id');
+    }
 }

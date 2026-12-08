@@ -1287,6 +1287,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Model: opus
 - Needs: R3-15, question 3
 - Can: A speaker who lost the link asks for it again by e-mail address, and a member finds their proposals in "Download my data".
+- Added by R3-15: R3-15 leaves out the form "Send me my link again" (its POST address exists only here). This task adds the form to the page `/teaching/my-lectures` (guest) and to the 404 page of the private link (`teaching.my-lectures-invalid`), replacing the line that names the lecture team address, and takes over the test "a wrong token gives 404 with the form".
 - Mockup: `js/27-talk.js` (`mylectures`), `js/90-router.js` (`wsresend`)
 - Do:
   - `POST /teaching/my-lectures/link`:

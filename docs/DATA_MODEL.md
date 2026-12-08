@@ -375,6 +375,8 @@ Indexes: `token_hash` unique, `email`, `(step, outcome)`, `user_id`.
 
 As built by R3-14: `token_hash` and `internal_notes` are hidden on the model, so they never leave it through an array or JSON. Nothing is fillable; the controller sets the fields by name. A proposal from the form is stored with the series that takes proposals (or none), `user_id` only for a signed-in member, `source` `form`, step 0, and the typed texts. Not stored: internet address, browser, the token, the honeypot value. Limits (3 an hour per network, 3 a day per address and per member, 30 a day across the site, and a flood guard of 20 posts an hour per network) live in the cache only, keyed (R1-37).
 
+As built by R3-15 (no migration): "My lectures" writes only `outcome` and `outcome_at` (withdraw), and the seven texts of parts 1 and 3 plus `outcome` null, `outcome_at` null and `step` 1 (revision), inside a transaction on the locked row, with a `withdrawn` or `revised` line in `teaching_log` (actor: the member, or empty through the private link; never a title or a token). A member's proposals are found only through `user_id`.
+
 ### proposal_feedback (personal data)
 
 | Field | Type | Notes |

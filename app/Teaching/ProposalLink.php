@@ -26,7 +26,7 @@ final class ProposalLink
     }
 
     /** The proposal a token belongs to, or null for a wrong token or anything of the wrong shape. */
-    public static function find(string $token): ?LectureProposal
+    public static function find(#[\SensitiveParameter] string $token): ?LectureProposal
     {
         if (preg_match('/\A'.self::TOKEN_PATTERN.'\z/', $token) !== 1) {
             return null;
@@ -39,7 +39,7 @@ final class ProposalLink
     }
 
     /** The address for the e-mail: on the configured host, never on the host of the request. */
-    public static function url(string $token): string
+    public static function url(#[\SensitiveParameter] string $token): string
     {
         return rtrim((string) config('app.url'), '/').'/teaching/my-lectures/'.$token;
     }

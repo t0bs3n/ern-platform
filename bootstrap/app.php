@@ -3,12 +3,14 @@
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\StartSessionWithoutPrivateLinks;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Session\Middleware\StartSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -28,6 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Only the session cookie: CSRF protection stays on, without the XSRF-TOKEN cookie.
         $middleware->web(replace: [
             Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class => PreventRequestForgery::class,
+            // The address of a speaker's private link is never kept as the previous address (R3-15).
+            StartSession::class => StartSessionWithoutPrivateLinks::class,
         ]);
         // A new password ends every other signed-in session (the framework's AuthenticateSession):
         // whoever knew the old password is signed out at their next click.

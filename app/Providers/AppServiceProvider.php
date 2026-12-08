@@ -98,6 +98,11 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('teaching-files', fn (Request $request) => Limit::perMinute(60)->by(LimitKey::for('package-file-net', LimitKey::network($request))));
 
+        // "My lectures" (R3-15). The private link: 60 requests a minute from one network, pages and actions together.
+        // Never keyed by the token. A member's own actions: 30 a minute per member.
+        RateLimiter::for('my-lectures-link', fn (Request $request) => Limit::perMinute(60)->by(LimitKey::for('my-lectures-net', LimitKey::network($request))));
+        RateLimiter::for('my-lectures-member', fn (Request $request) => Limit::perMinute(30)->by(LimitKey::for('my-lectures-member', (string) $request->user()?->id)));
+
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [
             Limit::perHour(5)->by('contact-hour|'.$request->user()?->id),

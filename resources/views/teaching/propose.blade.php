@@ -29,14 +29,7 @@
                         @csrf
                         <p class="x-small x-muted" style="margin:0">Fields marked with <span class="x-req">*</span> are required.</p>
 
-                        <h2 class="x-formhead">1. The lecture</h2>
-                        <x-field name="title" label="Topic or working title" mark="required" :value="old('title')" maxlength="{{ $limits['title'] }}" />
-                        <x-textarea name="description" label="Short description" mark="required" rows="3" :value="old('description')" help="What is the lecture about, and why does it matter for students?" maxlength="{{ $limits['description'] }}" />
-                        <div class="x-two">
-                            <x-select name="level" label="Intended students" mark="required" :options="\App\Models\LectureProposal::LEVELS" :value="old('level')" />
-                            <x-select name="format" label="Format and length" mark="required" :options="\App\Models\LectureProposal::FORMATS" :value="old('format')" />
-                        </div>
-                        <x-textarea name="outcomes" label="What should students be able to do afterwards?" rows="2" :value="old('outcomes')" help="Two or three learning outcomes. Rough notes are fine." maxlength="{{ $limits['outcomes'] }}" />
+                        @include('teaching.partials.proposal-fields', ['part' => 'lecture', 'prefix' => 'f-', 'bag' => 'default', 'values' => null])
 
                         <h2 class="x-formhead">2. You</h2>
                         @if ($member)
@@ -54,9 +47,7 @@
                             <x-field name="timezone_note" label="Your time zone" :value="old('timezone_note')" placeholder="For example: Eastern Time" maxlength="{{ $limits['timezone_note'] }}" />
                         </div>
 
-                        <h2 class="x-formhead">3. Materials and support</h2>
-                        <x-textarea name="materials_offer" label="Materials you can contribute" rows="2" :value="old('materials_offer')" help="For example slides, a reading list, a case or an exercise." maxlength="{{ $limits['materials_offer'] }}" />
-                        <x-textarea name="support_wish" label="Support you would like from ERN" rows="2" :value="old('support_wish')" maxlength="{{ $limits['support_wish'] }}" />
+                        @include('teaching.partials.proposal-fields', ['part' => 'materials', 'prefix' => 'f-', 'bag' => 'default', 'values' => null])
 
                         {{-- For spam robots only: people never see or fill this field. --}}
                         <div class="x-hp" aria-hidden="true">
