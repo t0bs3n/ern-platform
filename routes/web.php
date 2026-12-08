@@ -81,8 +81,9 @@ Route::get('live', [MediaController::class, 'live'])->name('live');
 // Teaching library (R3-06). Fixed addresses under teaching/ must stay above teaching/{slug} (R3-07).
 Route::get('teaching', [TeachingController::class, 'index'])->name('teaching.index');
 Route::get('teaching/guide', [TeachingController::class, 'guide'])->name('teaching.guide');
-Route::get('teaching/{slug}', [TeachingController::class, 'show'])->name('teaching.show')
-    ->where('slug', '(?!(?:'.implode('|', array_map(fn (string $w): string => preg_quote($w, '/'), TeachingUnit::RESERVED_SLUGS)).')(?![a-z0-9-]))[a-z0-9-]{1,90}');
+$unitSlug = '(?!(?:'.implode('|', array_map(fn (string $w): string => preg_quote($w, '/'), TeachingUnit::RESERVED_SLUGS)).')(?![a-z0-9-]))[a-z0-9-]{1,90}';
+Route::get('teaching/{slug}', [TeachingController::class, 'show'])->name('teaching.show')->where('slug', $unitSlug);
+Route::get('teaching/{slug}/teacher-guide', [TeachingController::class, 'teacherGuide'])->name('teaching.teacher')->where('slug', $unitSlug);
 
 // Code of Conduct, Imprint and Privacy Policy (R1-05).
 Route::get('code-of-conduct', [LegalPageController::class, 'conduct'])->name('conduct');

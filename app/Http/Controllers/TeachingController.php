@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\TeachingUnit;
 use App\Support\Input;
 use App\Teaching\Chapters;
+use App\Teaching\ClassPlan;
 use App\Teaching\Recording;
 use App\Teaching\Transcript;
 use App\Teaching\TranscriptSearch;
@@ -101,6 +102,37 @@ class TeachingController extends Controller
             'words' => $words,
             'query' => $query,
             'readings' => $readings,
+        ]);
+    }
+
+    /** The columns the teacher guide may read. Never the draft, the slides path or the dates and source of the permissions. */
+    private const GUIDE_COLUMNS = [
+        'id', 'slug', 'title', 'speaker_line', 'topic', 'level', 'activity', 'recording_minutes', 'status',
+        'permission_recording', 'permission_slides_share', 'permission_slides_adapt',
+    ];
+
+    /**
+     * The teacher guide of a unit (R3-08). The same rule as the unit page: only public units, everything else is
+     * a 404. Nothing is stored and nothing is cached. `?plan=45|60|90` picks the class length (60 if unknown).
+     */
+    public function teacherGuide(Request $request, string $slug): View
+    {
+        $unit = TeachingUnit::public()->where('slug', $slug)->firstOrFail(self::GUIDE_COLUMNS);
+        abort_unless($unit->isPublic(), 404);
+
+        $length = ClassPlan::length($request->query('plan'));
+        $minutes = $unit->recording_minutes === null ? 0 : (int) $unit->recording_minutes;
+        $readings = $unit->publications()->published()->count();
+
+        return view('teaching.teacher-guide', [
+            'unit' => $unit,
+            'length' => $length,
+            'plan' => ClassPlan::for($length, $minutes),
+            'minutes' => $minutes,
+            'readings' => $readings,
+            'slides' => $unit->permission_slides_share === true
+                ? ($unit->permission_slides_adapt === true ? 'adapt' : 'use')
+                : 'none',
         ]);
     }
 }

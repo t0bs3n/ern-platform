@@ -56,7 +56,7 @@
             <article class="x-stack" style="gap:1.25rem">
                 <nav class="x-tabs" aria-label="This unit">
                     <a class="x-tab" href="{{ route('teaching.show', $slug) }}" aria-current="page">Student materials</a>
-                    <a class="x-tab" href="{{ url('teaching/'.$slug.'/teacher-guide') }}">Teacher guide</a>
+                    <a class="x-tab" href="{{ route('teaching.teacher', $slug) }}">Teacher guide</a>
                 </nav>
 
                 <div class="x-stack" style="gap:1.25rem">
