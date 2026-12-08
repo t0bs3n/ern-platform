@@ -1168,6 +1168,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor sees the autumn series on the Teaching page and opens each lecture's permanent page.
 - Mockup: `js/27-talk.js` (`lectures` "sec-autumn", `lecPage`, `STAGES`), `js/90-router.js` (`copylink`)
 - Do:
+  - Point the essay link in `resources/views/teaching/guide.blade.php` to `/teaching#sec-autumn` when the section can be shown (left as `/teaching` by R3-10).
   - Library section "Autumn series <year>":
     - shows the published series whose last lecture is at most 60 days past, otherwise the next published one; without one, the section and its hero button are hidden;
     - the hero button "Autumn series <year>" and the card "Follow the autumn series" ("Two ways to use it") are shown only when a series is shown; R3-06 builds both without that check.

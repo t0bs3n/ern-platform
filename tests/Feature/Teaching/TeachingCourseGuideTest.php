@@ -3,7 +3,9 @@
 namespace Tests\Feature\Teaching;
 
 use App\Models\TeachingUnit;
+use App\Teaching\WithheldTalks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** R3-10: the public course guide at /teaching/guide. */
@@ -112,7 +114,13 @@ class TeachingCourseGuideTest extends TestCase
         TeachingUnit::factory()->recordingOnly()->create(['title' => 'Only a recording']);
         $hidden = TeachingUnit::factory()->ready()->create(['title' => 'No permission unit']);
         $hidden->forceFill(['permission_recording' => false])->save();
-        $this->get('/teaching/guide')->assertDontSee('See one lecture')->assertDontSee('Open the example unit');
+        TeachingUnit::factory()->create(['title' => 'A draft unit']);
+        // A withheld talk, written past the model so its save check cannot stop it, never counts.
+        DB::table('teaching_units')->insert([
+            'slug' => 'raw-withheld', 'title' => WithheldTalks::TITLES[0], 'speaker_line' => 'Raw Speaker (example)', 'topic' => 'Governance', 'level' => 'Master',
+            'prerequisites' => 'None', 'status' => 'ready', 'permission_recording' => true, 'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->get('/teaching/guide')->assertDontSee('See one lecture')->assertDontSee('Open the example unit')->assertDontSee('raw-withheld');
 
         $old = TeachingUnit::factory()->ready()->create(['title' => 'Older ready unit']);
         $new = TeachingUnit::factory()->ready()->create(['title' => 'Newer ready unit']);
@@ -123,6 +131,7 @@ class TeachingCourseGuideTest extends TestCase
         $response->assertSee('See one lecture')->assertSee('Open the example unit');
         $response->assertSee('href="'.url('teaching/'.$new->slug).'"', false);
         $response->assertDontSee('href="'.url('teaching/'.$old->slug).'"', false);
+        $response->assertDontSee('teaching/'.$hidden->slug, false)->assertDontSee('raw-withheld');
     }
 
     public function test_the_library_page_still_works_and_the_unit_slug_guide_stays_reserved(): void
