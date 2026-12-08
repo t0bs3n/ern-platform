@@ -94,6 +94,7 @@
             @if ($results->isEmpty())
                 <div class="x-empty">Nothing found. Try another word or remove a filter.</div>
             @else
+                @include('database._browser_note')
                 <ul class="x-list">
                     @foreach ($results as $publication)
                         @include('database._row', ['publication' => $publication, 'words' => $words, 'member' => $member, 'newSince' => $newSince])

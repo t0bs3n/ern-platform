@@ -190,7 +190,7 @@ Primary key `(user_id, publication_id)`. At most 500 per member. Seen only by th
 
 At most 50 per member. Seen only by the member. In "Download my data". Deleted on "Remove" and with the user row. The search terms never go into a log line or an e-mail. Release 6 adds the e-mail frequency column.
 
-Guests: saved publications and searches of a visitor without an account live in the browser's local storage only (key `ern.saved.v1`, written only when the visitor presses a save button; subject to open question 2 of release 2). The server never stores them until a signed-in member presses "Move into my account".
+Guests: saved publications and searches of a visitor without an account live in the browser's local storage only (key `ern.saved.v1`, written only when the visitor presses a save button; the value is `{"publications":[{"slug","title","authors","meta","reference"}]}`, newest first, at most 200, public citation data only; subject to open question 2 of release 2). The server never stores them until a signed-in member presses "Move into my account".
 
 ### publication_reports (may hold personal data in the text)
 

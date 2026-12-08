@@ -46,6 +46,60 @@ class SavedController extends Controller
         return $this->back($request, $publication, 'Removed from your library.');
     }
 
+    /**
+     * A member moves the list kept in the browser into the account (R2-11). Only after the member
+     * pressed the button. Nothing is logged: the slugs say what a person reads.
+     */
+    public function move(Request $request, SavedLibrary $library): RedirectResponse
+    {
+        $request->validate([
+            'slugs' => ['required', 'array', 'max:'.SavedLibrary::BROWSER_LIMIT],
+            'slugs.*' => ['required', 'string', 'max:120'],
+        ], [
+            'slugs.required' => 'There was nothing to move.',
+            'slugs.array' => 'There was nothing to move.',
+            'slugs.max' => 'The list in this browser holds more than '.SavedLibrary::BROWSER_LIMIT.' publications. Nothing was moved.',
+            'slugs.*.required' => 'There was nothing to move.',
+            'slugs.*.string' => 'There was nothing to move.',
+            'slugs.*.max' => 'There was nothing to move.',
+        ]);
+
+        $submitted = array_values(array_unique($request->input('slugs')));
+        $valid = array_values(array_filter($submitted, fn (string $slug) => preg_match('/\A[a-z0-9-]{1,120}\z/', $slug) === 1));
+
+        // A published entry counts as itself; a merged one as the entry it was merged into, if that is published.
+        $resolved = [];
+        foreach (Publication::whereIn('slug', $valid)->with('mergedInto')->get() as $publication) {
+            $target = $publication->isPublished() ? $publication : ($publication->mergedInto?->isPublished() ? $publication->mergedInto : null);
+            if ($target) {
+                $resolved[$publication->slug] = $target;
+            }
+        }
+
+        // The browser lists the newest first: when the library cannot take all, the first ones go in.
+        $resolved = collect($submitted)->filter(fn (string $slug) => isset($resolved[$slug]))->mapWithKeys(fn (string $slug) => [$slug => $resolved[$slug]])->all();
+
+        $result = $library->addMany($request->user(), collect($resolved)->unique('id'));
+        $moved = $result['added'] + $result['already'];
+        $leftOut = count($submitted) - count($resolved);
+
+        $message = $moved === 0
+            ? 'Nothing was moved.'
+            : ($moved === 1 ? 'Your saved item is now in your account.' : 'Your '.$moved.' saved items are now in your account.');
+        if ($leftOut > 0) {
+            $message .= ' '.($leftOut === 1 ? '1 was' : $leftOut.' were').' no longer in the database and '.($leftOut === 1 ? 'was' : 'were').' left out.';
+        }
+        if ($result['full'] > 0) {
+            $message .= ' Your library is full at '.SavedLibrary::LIMIT.' publications. '.$result['full'].' stay in this browser.';
+        }
+
+        // The browser forgets everything the server took care of, and keeps what the full library refused.
+        $keep = collect($resolved)->filter(fn (Publication $p) => in_array($p->id, $result['refused'], true))->keys()->all();
+        $forget = array_values(array_diff($submitted, $keep));
+
+        return redirect()->to(route('saved').'#publications')->with('status', $message)->with('browser_forget', $forget);
+    }
+
     /** Back to where the button was, at the same place, never to another site. */
     private function back(Request $request, Publication $publication, string $message): RedirectResponse
     {

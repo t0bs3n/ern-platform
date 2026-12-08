@@ -134,6 +134,7 @@ Release 2 questions, answered by Tobi on 7 December 2026:
 - The Haiku check of new articles is not switched on yet. It stays off without a key and the queue works by hand.
 
 - Saving in the browser for visitors (R2-11, decided by Tobi on 8 December 2026): the browser keeps the public details of each saved publication itself, and nothing is sent to ERN until the visitor presses "Move into my account" after signing in. The note "Kept in this browser only" appears once per page and on the saved list.
+  - Technical details: the browser key is `ern.saved.v1`, a JSON object with `publications` (newest first, at most 200: slug, title, authors, type and year, APA line). Only public citation data is stored, nothing about the visitor. The list is written only after "Save" is pressed and the key is removed when the list is empty. It is sent only by the move button (`POST /saved/move`, CSRF, throttled, not logged), and the browser forgets only the slugs the server took care of. The page note "Saving keeps publications in this browser only." shows once per page and only when browser saving is active. The script reads storage with `textContent` and checks every slug, so changed storage cannot inject markup. The content security policy is unchanged.
 
 Release 3 questions, answered by Tobi on 7 December 2026:
 

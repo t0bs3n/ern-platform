@@ -168,6 +168,7 @@ Route::get('feed/database.xml', [DatabaseController::class, 'feed'])->name('feed
 Route::get('saved', [SavedController::class, 'index'])->name('saved');
 Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1,saved-library'])->group(function () {
     Route::post('saved/publications/{slug}', [SavedController::class, 'store'])->where('slug', '[a-z0-9-]+')->name('saved.store');
+    Route::post('saved/move', [SavedController::class, 'move'])->name('saved.move');
     Route::delete('saved/publications/{slug}', [SavedController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->name('saved.destroy');
 });
 // The reading lists come before the entries, so that "lists" never counts as an entry (R2-07).

@@ -11,6 +11,8 @@
         ['involved', 'Get Involved', '/get-involved'],
     ];
     $current = trim($nav ?? '');
+    // Visitors without an account: the script fills the saved count from their browser (R2-11).
+    $guest = ! auth()->check();
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -44,7 +46,8 @@
                 <a href="{{ url('/saved') }}" class="x-savedlink"{!! $current === 'saved' ? ' aria-current="page"' : '' !!}>
                     <svg class="x-ic" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path></svg>
                     @if ($savedCount)<span class="x-count">{{ $savedCount }}</span>@endif
-                    <span class="x-vh">{{ $savedCount ? 'Saved library, '.$savedCount.' '.($savedCount === 1 ? 'item' : 'items') : 'Saved library' }}</span>
+                    @if ($guest)<span class="x-count" data-browser-count="badge" hidden></span>@endif
+                    <span class="x-vh"{!! $guest ? ' data-browser-count="label"' : '' !!}>{{ $savedCount ? 'Saved library, '.$savedCount.' '.($savedCount === 1 ? 'item' : 'items') : 'Saved library' }}</span>
                 </a>
                 <a href="{{ url('/members') }}" class="btn btn-primary x-btn-sm"{!! $current === 'members' ? ' aria-current="page"' : '' !!}>Member area</a>
             </div>
@@ -57,7 +60,7 @@
                 @foreach ($navigation as [$key, $label, $href])
                     <li{!! $current === $key ? ' class="current-menu-item"' : '' !!}><a href="{{ url($href) }}"{!! $current === $key ? ' aria-current="page"' : '' !!}>{{ $key === 'teaching' ? 'Teaching library' : $label }}</a></li>
                 @endforeach
-                <li{!! $current === 'saved' ? ' class="current-menu-item"' : '' !!}><a href="{{ url('/saved') }}"{!! $current === 'saved' ? ' aria-current="page"' : '' !!}>{{ $savedCount ? 'Saved library ('.$savedCount.')' : 'Saved library' }}</a></li>
+                <li{!! $current === 'saved' ? ' class="current-menu-item"' : '' !!}><a href="{{ url('/saved') }}"{!! $current === 'saved' ? ' aria-current="page"' : '' !!}{!! $guest ? ' data-browser-count="menu"' : '' !!}>{{ $savedCount ? 'Saved library ('.$savedCount.')' : 'Saved library' }}</a></li>
                 <li{!! $current === 'members' ? ' class="current-menu-item"' : '' !!}><a href="{{ url('/members') }}"{!! $current === 'members' ? ' aria-current="page"' : '' !!}>Member area</a></li>
             </ul>
         </nav>
@@ -70,6 +73,10 @@
 </main>
 {{-- Messages of the copy buttons. The answer to "Save" or "Remove" stands next to its button. --}}
 <div class="x-toast x-toast-off" id="toast" role="status"></div>
+@if ($guest)
+    {{-- The messages of the browser list (R2-11): the wording lives here, the script only shows it. --}}
+    <div hidden id="browser-list-text" data-saved="Saved to your library. It is kept in this browser. Sign in to keep it in your account." data-removed="Removed from your library." data-full="Your browser keeps at most {{ \App\Database\SavedLibrary::BROWSER_LIMIT }} publications. Sign in to keep more in your account." data-blocked="This browser does not let the site keep your list. Sign in to save."></div>
+@endif
 
 @include('partials.footer')
 </body>

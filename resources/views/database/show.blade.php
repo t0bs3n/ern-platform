@@ -54,6 +54,7 @@
                     <h2 class="x-card-h">Keep and share</h2>
                     <div class="x-stack" style="gap:.625rem;align-items:flex-start">
                         @include('database._save', ['publication' => $publication, 'variant' => 'page'])
+                        @include('database._browser_note')
                         <span hidden id="{{ $id }}-link">{{ route('database.show', $publication->slug) }}</span>
                         <button type="button" class="btn btn-outline x-btn-sm" data-copy="{{ $id }}-link" data-copied="The link is copied." data-blocked="Copying is blocked here. Copy the address from the address bar." hidden>Copy the link to this page</button>
                     </div>

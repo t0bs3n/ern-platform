@@ -2597,3 +2597,6 @@ a.x-chip[aria-current="page"] { background: hsl(var(--primary)); border-color: h
 .x-formerr p { margin: 0; }
 .x-formerr strong, .x-formerr a { color: hsl(var(--danger)); }
 .x-formerr a { font-weight: 600; text-decoration: underline; }
+
+/* The hidden attribute always wins, also over the display of a component (R2-11). */
+[hidden] { display: none !important; }

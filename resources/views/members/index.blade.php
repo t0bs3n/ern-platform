@@ -31,6 +31,8 @@
             <div class="x-card" role="status"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
         @endif
 
+        @include('saved._move')
+
         <div class="x-cols x-wide-side">
             <div class="x-stack" style="gap:2rem">
                 @if ($notices->isNotEmpty())
