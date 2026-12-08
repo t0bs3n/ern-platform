@@ -2611,3 +2611,11 @@ a.x-tr-seg { text-decoration: none; }
 .x-tr-plain { cursor: default; }
 .x-tr-plain:hover { background: none; }
 #tr-list li[hidden], #tr-empty[hidden] { display: none; }
+
+/* Accessibility and phone pass (R2-23). */
+/* A long title, author list, journal name or DOI wraps; it never makes the page scroll sideways. */
+.x-abstract article, .x-abstract aside, .x-item-main, .x-detail, .x-card { overflow-wrap: anywhere; }
+.x-abstract h1 { overflow-wrap: anywhere; hyphens: manual; }
+/* Highlighted search words keep dark text on a light tint, and stay visible in forced-colors mode. */
+.x-pub mark, .x-item-title mark, .x-item-by mark { color: hsl(var(--foreground)); box-shadow: inset 0 -2px 0 hsl(var(--primary) / .55); }
+@media (forced-colors: active) { mark { background: Mark; color: MarkText; } }
