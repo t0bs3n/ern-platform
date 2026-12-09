@@ -148,6 +148,7 @@ final class ProgramDates
             if ($current !== null) {
                 self::release($current->id, $row->id);
             }
+            self::restartClock($row->id);
             if ($target === null) {
                 TeachingLog::write(TeachingLog::DATE, $actorId, proposal: $row->id, detail: 'cleared');
 
@@ -184,6 +185,7 @@ final class ProgramDates
             return false;
         }
         self::release($lecture->id, $locked->id);
+        self::restartClock($locked->id);
         TeachingLog::write(TeachingLog::DATE, $actorId, proposal: $locked->id, detail: 'cleared');
 
         return true;
@@ -217,6 +219,12 @@ final class ProgramDates
         } catch (UniqueConstraintViolationException) {
             return false;
         }
+    }
+
+    /** A changed or freed date restarts the retention clock (R3-26). Called under the proposal lock. */
+    private static function restartClock(int $proposalId): void
+    {
+        LectureProposal::query()->whereKey($proposalId)->update(['step_changed_at' => now()]);
     }
 
     private static function release(int $lectureId, int $proposalId): void

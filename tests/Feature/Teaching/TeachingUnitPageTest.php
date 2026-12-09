@@ -268,7 +268,7 @@ class TeachingUnitPageTest extends TestCase
 
         $html = $this->page($unit);
 
-        $this->assertStringContainsString('<h3>Chapters</h3>', $html);
+        $this->assertStringContainsString('<h3 class="x-card-h">Chapters</h3>', $html);
         $this->assertStringContainsString('Jump to a part. The recording is not cut: it plays on from there.', $html);
         $this->assertStringContainsString('href="https://www.youtube.com/watch?v=abcdefghijk&amp;t=570s" target="_blank" rel="noopener noreferrer" data-t="570">9:30 Laboratory and field', $html);
         $this->assertStringContainsString('data-t="3725">1:02:05 Late part', $html);

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Members\EndMembership;
 use App\Members\ErasureList;
+use App\Models\LectureProposal;
 use App\Models\MemberAdminLog;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
@@ -84,6 +85,19 @@ class RestoreErasureTest extends TestCase
         $this->assertSame(0, DB::table('user_roles')->where('user_id', $this->member->id)->count());
         $this->assertSame(1, MemberAdminLog::where('action', MemberAdminLog::MEMBERSHIP_ENDED_AGAIN)->where('member_id', $this->member->id)->count());
         $this->assertSame('Ann', $this->admin->fresh()->first_name);
+    }
+
+    public function test_a_restore_unlinks_the_proposals_of_an_ended_member_again(): void
+    {
+        $proposal = LectureProposal::factory()->create(['user_id' => $this->member->id, 'step' => 1]);
+        $file = $this->backup();
+        $this->end($this->member);
+
+        $this->restore($file);
+
+        // The backup still had the link; the list of ended memberships removes it again.
+        $this->assertNotNull(LectureProposal::find($proposal->id));
+        $this->assertNull(LectureProposal::find($proposal->id)->user_id);
     }
 
     public function test_the_list_survives_the_database_wipe_of_a_restore(): void

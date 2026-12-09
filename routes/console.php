@@ -33,6 +33,9 @@ Schedule::command('ern:delete-old-logs')->daily();
 // Delete problem reports 30 days after they were marked done (R2-14).
 Schedule::command('ern:delete-closed-reports')->daily();
 
+// Delete lecture proposals that ran out of their keeping period (R3-26, question 4 in docs/DECISIONS.md).
+Schedule::command('ern:delete-old-proposals')->daily();
+
 // Delete leftover temporary teaching package files older than one hour (R3-09).
 Schedule::command('ern:delete-package-temp')->daily();
 

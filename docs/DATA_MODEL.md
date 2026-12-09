@@ -358,6 +358,7 @@ A proposal from `/teaching/propose`, or one the lecture team entered by hand. Se
 | step | tinyint unsigned, default 0 | 0 to 7: Proposed, Under review, Selected, Scheduled, Materials in preparation, Ready for live delivery, Recording ready, Teaching unit published. |
 | outcome | string(16), nullable | `needs_changes`, `declined`, `deferred`, `withdrawn`, `canceled`. |
 | outcome_at | timestamp, nullable | Retention counts from here. |
+| step_changed_at | timestamp, nullable | The last change of step or outcome (R3-26). Set by one `saving` hook on the model: when the proposal is made, and whenever `step` or `outcome` changes (next, back, outcome, reopen, revise, withdraw). A renewed link, a changed address, notes, owner, feedback, permissions and materials leave it alone. A changed or cleared draft program date of the proposal (R3-15) also restarts it. The retention rules "unchanged for 12 months" count from it. |
 | owner_id | foreignId → users, nullable, nullOnDelete | The "ERN owner". |
 | internal_notes | text, nullable | Lecture team only. Never shown to the speaker, never in an e-mail or a data download. |
 | perm_recording, perm_slides_share, perm_slides_adapt | boolean, default false | The speaker's answer in "My lectures" (open question 2). |
@@ -470,7 +471,9 @@ Who did what in the Teaching tab and in "My lectures". Ids and an action word on
 
 Indexes: `created_at` (the 2-year job), `(teaching_unit_id, created_at)` (the "Versions" list), `lecture_proposal_id`. The action words are at most 20 characters and are listed in `TeachingLog::ACTIONS`. R3-01 builds the table and the model and writes no line.
 
-### Retention (subject to open question 4)
+As built by R3-26 (one migration, `step_changed_at`, filled for existing rows from `updated_at`): the daily command `ern:delete-old-proposals` uses `App\Teaching\ProposalRetention` (all UTC, "due" means on or before the limit). Withdrawn, declined and canceled: 90 days after `outcome_at`. Deferred: 18 months after it. Needs changes: 12 months after it. No outcome and step 0 to 2: 12 months after `step_changed_at`. No outcome, step 3 or later: 12 months after the lecture date. With no lecture date: 12 months after `step_changed_at`, and only when no activity time (`permissions_at`, `permission_withdrawn_at`, `slides_uploaded_at`, `materials_changed_at`, `materials_sent_at`, `materials_accepted_at`, `mat_reading_at`, `mat_questions_at`, `mat_activity_at`) is newer than the limit and no teaching unit links to the proposal (this last rule comes from the table below, to be confirmed by Tobi). For every rule without an outcome (steps 0 to 2 as well), a lecture ahead on the published program that names the proposal in `public_proposal_id` keeps it, however old it is. Each proposal goes in its own transaction (lock order: proposal, lectures, unit) through `ProposalDeleter::remove()`, which the spam delete uses too: lecture dates ahead lose their public copy, past ones keep it, `from_speaker` leaves the draft of the linked unit, the unit and its permission record stay, feedback goes with the row, the slides folder after the commit. One `deleted_by_rule` line holds the count, only when something was deleted. When a membership ends, `lecture_proposals.user_id` is set empty (the proposal stays, the private link works).
+
+### Retention (question 4, answered 2026-12-07)
 
 | What | Deleted |
 |---|---|

@@ -50,7 +50,7 @@
 
                 @if ($stage === LectureStage::UPCOMING)
                     <div class="x-card">
-                        <h3>Before the lecture</h3>
+                        <h2 class="x-card-h">Before the lecture</h2>
                         <p class="x-small x-muted">Questions to prepare.</p>
                         @if ($lecture->hasPublicSpeaker() || $questions === [])
                             <p class="x-small" style="margin:0">They follow with the teaching materials.</p>
@@ -68,7 +68,7 @@
                         </div>
                     </div>
                 @elseif ($stage === LectureStage::RECORDING)
-                    @include('teaching.partials.watch', ['preparationText' => 'The recording appears on this page soon.'])
+                    @include('teaching.partials.watch', ['preparationText' => 'The recording appears on this page soon.', 'chaptersLevel' => 2])
                 @elseif ($stage === LectureStage::UNIT)
                     <div class="x-card x-notice" role="status">
                         <x-icon name="check" />
@@ -86,7 +86,7 @@
                 @endif
 
                 <div class="x-card">
-                    <h3>How to take part</h3>
+                    <h2 class="x-card-h">How to take part</h2>
                     <dl class="x-facts x-small">
                         <div><dt>Watch</dt><dd>On ERN Live, on this site. You need no account.</dd></div>
                         <div><dt>Ask a question</dt><dd>In the chat, which needs a free Twitch account. Without one, send your question to your teacher beforehand.</dd></div>
@@ -98,7 +98,7 @@
 
             <aside class="x-stack" style="gap:1rem">
                 <div class="x-card">
-                    <h3>When</h3>
+                    <h2 class="x-card-h">When</h2>
                     <p style="margin-bottom:.25rem"><strong>{{ $lecture->whenText() }}</strong></p>
                     <p class="x-small x-muted">About {{ (int) $lecture->minutes }} minutes, then questions.</p>
                     @if ($stage === LectureStage::UPCOMING || $stage === LectureStage::LIVE)
@@ -109,7 +109,7 @@
                     <p class="x-small x-muted" style="margin:.75rem 0 0">The link is permanent. Share it with students now, it still works when the recording is up.</p>
                 </div>
                 <div class="x-card">
-                    <h3>For</h3>
+                    <h2 class="x-card-h">For</h2>
                     <dl class="x-facts x-small">
                         <div style="{{ $facts }}"><dt>Level</dt><dd>{{ filled($lecture->public_level) ? $lecture->public_level : 'Bachelor and Master' }}</dd></div>
                         <div style="{{ $facts }}"><dt>Prerequisites</dt><dd>None</dd></div>

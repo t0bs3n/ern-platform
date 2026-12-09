@@ -6,6 +6,7 @@ use App\Backup\SqlDumper;
 use App\Enums\Role;
 use App\Mail\BackupFailed;
 use App\Models\Conference;
+use App\Models\LectureProposal;
 use App\Models\MembershipApplication;
 use App\Models\News;
 use App\Models\TeamSignIn;
@@ -439,6 +440,36 @@ class BackupTest extends TestCase
         $this->artisan('ern:restore-backup', ['file' => $backup, '--force' => true])->assertSuccessful();
 
         $this->assertSame(0, TeamSignIn::count());
+    }
+
+    public function test_a_restore_deletes_due_proposals_again_and_prints_the_teaching_warning(): void
+    {
+        $due = LectureProposal::factory()->create(['step' => 1, 'outcome' => 'declined', 'outcome_at' => now()->subDays(60)]);
+        $kept = LectureProposal::factory()->create(['step' => 1]);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $backup = $this->backups()[0];
+
+        $this->travelTo(now()->addDays(40));
+        $this->artisan('ern:restore-backup', ['file' => $backup, '--force' => true])
+            ->expectsOutputToContain('Teaching: changes made after the backup date are lost. Permissions that speakers withdrew, private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.')
+            ->assertSuccessful();
+
+        $this->assertNull(LectureProposal::find($due->id));
+        $this->assertNotNull(LectureProposal::find($kept->id));
+    }
+
+    public function test_the_restore_output_holds_no_proposal_data(): void
+    {
+        LectureProposal::factory()->create(['step' => 1, 'name' => 'Quentin Invented', 'email' => 'quentin.invented@example.test', 'title' => 'An invented secret title', 'outcome' => 'declined', 'outcome_at' => now()->subDays(60)]);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $backup = $this->backups()[0];
+        $this->travelTo(now()->addDays(40));
+
+        $this->artisan('ern:restore-backup', ['file' => $backup, '--force' => true])
+            ->doesntExpectOutputToContain('Quentin')
+            ->doesntExpectOutputToContain('quentin.invented')
+            ->doesntExpectOutputToContain('secret title')
+            ->assertSuccessful();
     }
 
     public function test_automatic_timestamps_keep_their_value_through_a_restore(): void

@@ -39,6 +39,24 @@ class LectureProposal extends Model
 
     protected $hidden = ['token_hash', 'internal_notes'];
 
+    /**
+     * `step_changed_at` (R3-26) is the time of the last change of step or outcome, the clock of the deletion rules. One
+     * hook sets it for every writer: the form, a proposal added by hand, next, back, outcome, reopen, revise and
+     * withdraw. A changed or cleared draft date restarts it too (ProgramDates). A renewed link, a changed address,
+     * notes, an owner, feedback, permissions and materials do not touch step or outcome, so they leave it alone. The
+     * rule for Scheduled or later without a date also looks at the activity times and at linked teaching units. A value set on purpose (tests) is kept.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $proposal): void {
+            if (! $proposal->exists) {
+                $proposal->step_changed_at ??= now();
+            } elseif (($proposal->isDirty('step') || $proposal->isDirty('outcome')) && ! $proposal->isDirty('step_changed_at')) {
+                $proposal->step_changed_at = now();
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -48,6 +66,7 @@ class LectureProposal extends Model
             'perm_slides_share' => 'boolean',
             'perm_slides_adapt' => 'boolean',
             'outcome_at' => 'immutable_datetime',
+            'step_changed_at' => 'immutable_datetime',
             'permissions_at' => 'immutable_datetime',
             'permission_withdrawn_at' => 'immutable_datetime',
             'slides_uploaded_at' => 'immutable_datetime',

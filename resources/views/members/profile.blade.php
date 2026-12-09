@@ -87,7 +87,7 @@
 
         <div class="x-card">
             <h2 class="x-card-h">Download my data</h2>
-            <p class="x-small">A file with everything the platform stores about you.</p>
+            <p class="x-small">A file with everything the platform stores about you, except the lecture team's internal notes. Ask the board for those.</p>
             <a class="btn btn-outline x-btn-sm" href="{{ route('members.profile.data') }}">Download my data</a>
         </div>
 

@@ -122,6 +122,8 @@ class RestoreBackup extends Command
             Artisan::call('auth:clear-resets');
             // Lines that ran out of their keeping period since the backup do not come back (R1-39).
             Artisan::call('ern:delete-old-logs');
+            // Proposals that ran out of their keeping period since the backup do not come back (R3-26).
+            Artisan::call('ern:delete-old-proposals');
 
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
@@ -136,6 +138,8 @@ class RestoreBackup extends Command
         }
 
         Artisan::call('up');
+        // Fixed text, nothing from the database (R3-26, security review P4).
+        $this->warn('Teaching: changes made after the backup date are lost. Permissions that speakers withdrew, private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.');
         $this->info('Ended memberships applied again: '.$reapplied.'.');
         if ($noAdminLeft) {
             $this->warn('No admin is left. Run "Create the first admin".');

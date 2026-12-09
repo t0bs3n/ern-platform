@@ -232,7 +232,9 @@ class ProgramPublishTest extends TestCase
         $proposal = $this->speaker($series, 1);
         $this->publishProgram($series);
         SeriesLecture::query()->whereKey($this->lectureOf($series, 1)->id)->update(['starts_at' => '2020-09-09 14:00:00']);
-        $proposal->delete();
+        // The real deletion by rule (R3-26): its lecture took place more than 12 months ago.
+        $this->artisan('ern:delete-old-proposals')->assertSuccessful();
+        $this->assertNull(LectureProposal::find($proposal->id));
 
         $html = $this->program();
         $this->assertStringContainsString('The public program matches this plan', $html);
