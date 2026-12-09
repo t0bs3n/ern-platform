@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Members\ActivationLink;
 use App\Models\Conference;
+use App\Models\LectureSeries;
 use App\Models\News;
 use App\Models\Publication;
 use App\Models\ReadingList;
+use App\Models\SeriesLecture;
 use App\Models\TeachingUnit;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
@@ -25,7 +27,7 @@ class PublicPagesTest extends TestCase
 
     private const FIXED = [
         '/', '/news', '/about', '/get-involved', '/join', '/conferences', '/events', '/database', '/database/lists',
-        '/teaching', '/teaching/guide', '/podcast', '/live', '/code-of-conduct', '/imprint', '/privacy',
+        '/teaching', '/teaching/guide', '/teaching/propose', '/teaching/my-lectures', '/podcast', '/live', '/code-of-conduct', '/imprint', '/privacy',
         '/members/sign-in', '/members/forgot-password', '/members/reset-password/some-token',
     ];
 
@@ -45,7 +47,11 @@ class PublicPagesTest extends TestCase
         $list->publications()->attach($publication->id);
         array_push($addresses, '/database/'.$publication->slug, '/database/lists/'.$list->slug, '/database?q=invented', '/database?q=nothingmatchesthis', '/saved');
 
-        $addresses[] = '/teaching/'.TeachingUnit::factory()->ready()->create(['title' => 'An invented unit for the address list'])->slug;
+        // R3-28: a unit page and its teacher guide, a lecture page, the library with a filter and the transcript search.
+        $unit = TeachingUnit::factory()->ready()->create(['title' => 'An invented unit for the address list', 'recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'chapters' => [[0, 'Start']]]);
+        $series = LectureSeries::factory()->published()->create(['year' => 2031]);
+        SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'topic' => 'An invented lecture topic for the address list', 'teaching_unit_id' => $unit->id]);
+        array_push($addresses, '/teaching/'.$unit->slug, '/teaching/'.$unit->slug.'/teacher-guide', '/teaching/series/2031/1', '/teaching?level=Master', '/teaching/'.$unit->slug.'?q=start');
         foreach (Conference::all() as $conference) {
             $addresses[] = '/conferences/'.$conference->slug;
             $addresses[] = '/conferences/'.$conference->slug.'/'.($conference->status === Conference::UPCOMING ? 'call' : 'summary');
@@ -123,6 +129,71 @@ class PublicPagesTest extends TestCase
         $this->assertMatchesRegularExpression('/\.x-pub mark[^{]*\{[^}]*color:\s*hsl\(var\(--foreground\)\)/', $css);
         $this->assertMatchesRegularExpression('/\.x-item-main,\s*\.x-detail,\s*\.x-card\s*\{[^}]*overflow-wrap:\s*anywhere/', $css);
         $this->assertMatchesRegularExpression('/@media \(forced-colors: active\)\s*\{[^{]*\.x-pub mark[^{]*\{[^}]*background:\s*Mark/', $css);
+    }
+
+    public function test_the_unit_page_and_the_lecture_page_load_nothing_from_outside_at_first(): void
+    {
+        // R3-28: the player and its chapters are links until the visitor presses "Play here". The first response has no
+        // script, frame, embed or style sheet from another host.
+        $this->seed([ContentSeeder::class]);
+        $unit = TeachingUnit::factory()->ready()->create(['title' => 'An invented unit for the outside check', 'recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'chapters' => [[0, 'Start'], [60, 'Next']]]);
+        $series = LectureSeries::factory()->published()->create(['year' => 2031]);
+        SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'teaching_unit_id' => $unit->id]);
+
+        foreach (['/teaching/'.$unit->slug, '/teaching/'.$unit->slug.'/teacher-guide', '/teaching/series/2031/1', '/teaching/propose', '/teaching/my-lectures'] as $address) {
+            $html = (string) $this->get($address)->assertOk()->getContent();
+
+            $this->assertDoesNotMatchRegularExpression('/<(iframe|frame|frameset|embed|object)\b/i', $html, $address.' should have no frame');
+            preg_match_all('/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]*)"/i', $html, $matches);
+            foreach ($matches[0] as $i => $tag) {
+                if (preg_match('/^<link\b(?![^>]*rel="(?:stylesheet|modulepreload|preload)")/i', $tag)) {
+                    continue;
+                }
+                $this->assertDoesNotMatchRegularExpression('#^(?:https?:)?//(?!'.preg_quote(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost', '#').'[/:])#i', $matches[1][$i], $address.' loads from outside: '.$tag);
+            }
+        }
+    }
+
+    public function test_the_teaching_pages_skip_no_heading_level(): void
+    {
+        $this->seed([ContentSeeder::class]);
+        $unit = TeachingUnit::factory()->ready()->create(['title' => 'An invented unit for the heading check', 'recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'chapters' => [[0, 'Start']]]);
+        $series = LectureSeries::factory()->published()->create(['year' => 2031]);
+        SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'teaching_unit_id' => $unit->id]);
+
+        foreach (['/teaching', '/teaching/guide', '/teaching/'.$unit->slug, '/teaching/'.$unit->slug.'/teacher-guide', '/teaching/series/2031/1', '/teaching/propose', '/teaching/my-lectures'] as $address) {
+            preg_match_all('/<h([1-6])[\s>]/i', (string) $this->get($address)->assertOk()->getContent(), $found);
+            $last = 0;
+            foreach ($found[1] as $level) {
+                $this->assertLessThanOrEqual($last + 1, (int) $level, $address.' skips a heading level (h'.$last.' then h'.$level.')');
+                $last = (int) $level;
+            }
+        }
+    }
+
+    public function test_no_teaching_view_or_teaching_mail_prints_unescaped_text(): void
+    {
+        // R3-28: the public teaching views, the Teaching tab views and the mails about proposals and "My lectures" escape
+        // everything (CLAUDE.md rule 6). The older member mails are not part of this release.
+        $files = array_merge(
+            glob(resource_path('views/teaching/*.blade.php')) ?: [],
+            glob(resource_path('views/teaching/partials/*.blade.php')) ?: [],
+            glob(resource_path('views/admin/teaching/*.blade.php')) ?: [],
+            glob(resource_path('views/mail/proposal-*.blade.php')) ?: [],
+            glob(resource_path('views/mail/my-lectures-*.blade.php')) ?: [],
+        );
+        $this->assertGreaterThan(30, count($files));
+
+        foreach ($files as $file) {
+            $this->assertStringNotContainsString('{!!', (string) file_get_contents($file), basename($file).' prints unescaped text');
+        }
+    }
+
+    public function test_the_stylesheet_wraps_a_long_title_in_the_admin_preview(): void
+    {
+        $css = (string) file_get_contents(public_path('css/ern.css'));
+
+        $this->assertMatchesRegularExpression('/\.x-mail\s*\{[^}]*overflow-wrap:\s*anywhere/', $css);
     }
 
     public function test_public_pages_use_us_spelling(): void
