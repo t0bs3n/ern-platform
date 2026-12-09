@@ -19,6 +19,10 @@
             <a class="x-link" href="{{ route('admin.assembly.index') }}">Back to the assemblies</a>
         </div>
 
+        @if ($errors->has('assembly'))
+            <div class="x-card" role="alert"><p class="x-small" style="margin:0">{{ $errors->first('assembly') }}</p></div>
+        @endif
+
         @if ($canceled)
             <div class="x-card x-stack" style="gap:.75rem">
                 <p style="margin:0">This assembly was canceled. It can no longer be changed.</p>
@@ -68,7 +72,7 @@
                             <label class="x-check" for="f-format-{{ $value }}"><input type="radio" id="f-format-{{ $value }}" name="format" value="{{ $value }}" @checked($chosenFormat === $value) @if ($errors->has('format')) aria-invalid="true" aria-describedby="f-format-err" @endif><span>{{ $text }}</span></label>
                         @endforeach
                         @if ($errors->has('format'))
-                            @php(\App\Support\FormErrorTargets::mark('f-format-in_person'))
+                            @php \App\Support\FormErrorTargets::mark('f-format-in_person'); @endphp
                             <span class="x-err" id="f-format-err">{{ $errors->first('format') }}</span>
                         @endif
                     </fieldset>
@@ -83,9 +87,79 @@
                         <small class="x-muted">A decision on these is only possible when the invitation names it (statutes § 13 (5)).</small>
                     </fieldset>
                 @endif
-                <x-textarea name="board_message" label="Words of the board in the invitation" :value="old('board_message', $assembly?->board_message)" rows="6" mark="optional" />
-                <div class="x-row"><button class="btn btn-primary" type="submit">Save the assembly</button></div>
+                <x-textarea name="board_message" label="Words of the board in the invitation" :value="old('board_message', $assembly?->board_message)" rows="6" mark="optional" :help="$draft ? null : 'The invitation has gone out. Changes here do not change it.'" />
+                <div class="x-row">
+                    <button class="btn btn-primary" type="submit">Save the assembly</button>
+                    @if ($assembly !== null && $draft)
+                        <button class="btn btn-outline" type="submit" name="do" value="preview">Preview the invitation</button>
+                    @endif
+                </div>
             </form>
+        @endif
+
+        @if ($assembly !== null && $mailing !== null)
+            @php
+                $time = fn ($at) => $at === null ? 'an unknown time' : $at->copy()->utc()->format('j F Y, H:i').' UTC';
+                $of = 'Sent to '.(int) $mailing->sent_count.' of '.(int) $mailing->recipients_count.' '.((int) $mailing->recipients_count === 1 ? 'member' : 'members').' by e-mail';
+            @endphp
+            <section class="x-card x-stack" style="gap:.5rem" aria-labelledby="invitation-h">
+                <h3 class="x-card-h" id="invitation-h" style="margin:0">Invitation</h3>
+                @if ($mailing->isActive() && ! $enabled)
+                    <p class="x-small" style="margin:0">{{ \App\Http\Controllers\Admin\MemberMailingSendController::OFF_MESSAGE }}</p>
+                @endif
+                @if ($mailing->status === \App\Models\MemberMailing::WAITING)
+                    <p class="x-small" style="margin:0">Waiting to start. Sending begins within a few minutes.</p>
+                @elseif ($mailing->status === \App\Models\MemberMailing::SENDING)
+                    <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}. {{ $of }} so far.</p>
+                @elseif ($mailing->status === \App\Models\MemberMailing::PAUSED)
+                    <p class="x-small" style="margin:0">Paused since {{ $time($mailing->paused_at ?? $mailing->updated_at) }}: the mail server refused an e-mail. Sending tries again every minute.</p>
+                    <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}. {{ $of }} so far.</p>
+                @elseif ($mailing->status === \App\Models\MemberMailing::SENT)
+                    <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}, finished {{ $time($mailing->finished_at) }}. {{ $of }}.</p>
+                @elseif ($mailing->status === \App\Models\MemberMailing::CANCELED)
+                    <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}, stopped {{ $time($mailing->finished_at) }}. {{ $of }}.</p>
+                @endif
+                <p class="x-small" style="margin:0">Invited by letter: {{ (int) $mailing->by_post_count }}.</p>
+                @if ($unusableCount > 0)
+                    <p class="x-small" style="margin:0">Could not be sent to {{ $unusableCount }}.</p>
+                @endif
+                @can('manage-members')
+                    <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('admin.members.by-post') }}">Invite in writing</a></p>
+                @endcan
+                @if ($assembly->invitationLate())
+                    <p class="x-small" role="alert" style="margin:0">Some invitations went out fewer than 14 days before the assembly. Ask the board whether it is properly called (statutes § 13 (4)).</p>
+                @endif
+                @if ($assembly->invitationStopped())
+                    <p class="x-small" role="alert" style="margin:0">Sending the invitation was stopped after {{ (int) $mailing->sent_count }} of {{ (int) $mailing->recipients_count }} members. The others were not invited by e-mail. Cancel this assembly and prepare it again, or ask the board how to invite the others.</p>
+                @endif
+            </section>
+        @endif
+
+        @if ($assembly !== null && ($draft || $mailing !== null))
+            <section id="preview" class="x-card x-stack" style="gap:1rem" aria-labelledby="preview-h">
+                <h3 class="x-card-h" id="preview-h" style="margin:0">{{ $draft ? 'Preview the invitation' : 'The invitation as sent' }}</h3>
+                @if ($draft)
+                    <p class="x-small x-muted" style="margin:0">This is the saved version. Save the assembly after a change to see it here.</p>
+                @endif
+                <p class="x-small" style="margin:0"><strong>Subject:</strong> {{ $inviteSubject }}</p>
+                <div class="x-two">
+                    <div style="min-width:0">
+                        <h4 class="x-small" style="margin:0 0 .5rem"><strong>As HTML</strong></h4>
+                        <div style="border:1px solid #d8dbe0;border-radius:.375rem;padding:1rem;overflow-wrap:anywhere">
+                            @include('mail._assembly-invitation-body', $invitePartial)
+                        </div>
+                    </div>
+                    <div style="min-width:0">
+                        <h4 class="x-small" style="margin:0 0 .5rem"><strong>As plain text</strong></h4>
+                        {{-- $invitationPlain is a string and is escaped here. It is never the HtmlString of the mail. --}}
+                        <pre class="x-pre">{{ $invitationPlain }}</pre>
+                    </div>
+                </div>
+            </section>
+        @endif
+
+        @if ($assembly !== null && $draft)
+            <div class="x-row"><a class="btn btn-primary" href="{{ route('admin.assembly.invite', $assembly) }}">Send the invitation</a></div>
         @endif
 
         @if ($assembly !== null && $draft)

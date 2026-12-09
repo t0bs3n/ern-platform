@@ -3,7 +3,10 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\Role;
+use App\Models\Assembly;
 use App\Models\MemberAdminLog;
+use App\Models\MemberMailing;
+use App\Models\MemberMailingFailure;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -265,5 +268,77 @@ class InviteByPostTest extends TestCase
         $user = User::factory()->withRoles(Role::Editor)->create();
 
         $this->actingAs($user)->get('/admin/members/'.$this->member->id)->assertForbidden();
+    }
+
+    /** An assembly with its invitation. @param  array<string, mixed>  $mailing @return array{Assembly, MemberMailing} */
+    private function invitation(string $status = Assembly::INVITED, array $mailing = [], string $title = 'Invented assembly'): array
+    {
+        $assembly = (new Assembly)->forceFill(['title' => $title, 'format' => 'online', 'timezone' => 'Europe/Berlin', 'starts_at' => '2027-03-12 17:00:00',
+            'video_link' => 'https://video.example.test/room', 'agenda' => 'One', 'status' => $status]);
+        $assembly->save();
+        $row = (new MemberMailing)->fill(['subject' => 'Invitation', 'body' => ''])->forceFill($mailing + ['kind' => 'invitation', 'assembly_id' => $assembly->id, 'status' => MemberMailing::SENT, 'finished_at' => '2026-12-10 10:00:00']);
+        $row->save();
+        $assembly->forceFill(['invitation_mailing_id' => $row->id])->save();
+
+        return [$assembly, $row];
+    }
+
+    public function test_each_invited_assembly_has_a_section_with_names_by_post_and_unusable_and_joined_later_without_addresses(): void
+    {
+        [$assembly, $mailing] = $this->invitation();
+        $post = User::factory()->create(['first_name' => 'Pia', 'last_name' => 'Postal', 'email' => 'pia.postal@example.test']);
+        $bad = User::factory()->create(['first_name' => 'Ulla', 'last_name' => 'Unusable', 'email' => 'ulla.unusable@example.test']);
+        $late = User::factory()->create(['first_name' => 'Lena', 'last_name' => 'Latecomer', 'email' => 'lena.late@example.test', 'approved_at' => '2026-12-11 08:00:00']);
+        $early = User::factory()->create(['first_name' => 'Emil', 'last_name' => 'Early', 'approved_at' => '2026-12-01 08:00:00']);
+        MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $post->id, 'reason' => 'by_post']);
+        MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $bad->id, 'reason' => 'unusable']);
+
+        $page = $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()
+            ->assertSee('Invented assembly, 12 March 2027')
+            ->assertSee('Invite by letter (1):')
+            ->assertSee('The e-mail could not be sent (1):')
+            ->assertSee('Joined after the invitation went out (1):')
+            ->assertSee('Pia Postal')->assertSee('Ulla Unusable')->assertSee('Lena Latecomer')
+            ->assertDontSee('Emil Early')
+            ->assertDontSee('The invitation is still going out.')
+            ->assertSee('href="'.route('admin.members.show', $late).'"', false);
+        $this->assertStringNotContainsString('@example.test', $page->getContent());
+        $this->assertStringNotContainsString($early->email, $page->getContent());
+    }
+
+    public function test_empty_parts_say_nobody_and_a_sending_invitation_says_the_list_grows(): void
+    {
+        $this->invitation(Assembly::INVITED, ['status' => MemberMailing::SENDING, 'finished_at' => null]);
+
+        $page = $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()
+            ->assertSee('Invite by letter (0):')
+            ->assertSee('The invitation is still going out. This list grows until it is finished.')
+            ->assertDontSee('Joined after the invitation went out');
+        $this->assertSame(2, substr_count($page->getContent(), 'Nobody.'));
+    }
+
+    public function test_members_who_sent_end_my_membership_are_not_listed(): void
+    {
+        [, $mailing] = $this->invitation();
+        $leaving = User::factory()->create(['first_name' => 'Lea', 'last_name' => 'Leaving', 'invite_by_post' => true, 'invite_by_post_at' => now(), 'membership_end_requested_at' => now()]);
+        $stays = User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Staying', 'invite_by_post' => true, 'invite_by_post_at' => now()]);
+        MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $stays->id, 'reason' => 'by_post']);
+
+        $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()
+            ->assertSee('Sam Staying')->assertDontSee('Lea Leaving');
+        $this->actingAs($this->admin)->get('/admin/members')->assertSee('Invite in writing (1)');
+    }
+
+    public function test_draft_ended_and_canceled_assemblies_have_no_section(): void
+    {
+        $this->invitation(Assembly::ENDED, [], 'The ended one');
+        $this->invitation(Assembly::CANCELED, [], 'The canceled one');
+        $draft = (new Assembly)->forceFill(['title' => 'The draft one', 'format' => 'online', 'timezone' => 'Europe/Berlin', 'starts_at' => '2027-03-12 17:00:00',
+            'video_link' => 'https://video.example.test/room', 'agenda' => 'One', 'status' => Assembly::DRAFT]);
+        $draft->save();
+
+        $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()
+            ->assertDontSee('The ended one')->assertDontSee('The canceled one')->assertDontSee('The draft one')
+            ->assertDontSee('Invite by letter (');
     }
 }

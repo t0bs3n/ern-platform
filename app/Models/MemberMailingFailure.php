@@ -11,6 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class MemberMailingFailure extends Model
 {
+    /** The address could not be used (R8-06). */
+    public const UNUSABLE = 'unusable';
+
+    /** An invitation only: the member was left out because of the switch "invitations by post" (R8-08). */
+    public const BY_POST = 'by_post';
+
     protected $table = 'member_mailing_failures';
 
     /** The key is two columns, so there is no single key: a model delete is not possible. Delete with a query only. */

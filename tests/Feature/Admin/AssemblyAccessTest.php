@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Enums\Role;
 use App\Models\Assembly;
 use App\Models\MemberAdminLog;
+use App\Models\MemberMailing;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -71,7 +72,7 @@ class AssemblyAccessTest extends TestCase
 
     private function snapshot(): string
     {
-        return json_encode([Assembly::orderBy('id')->get()->toArray(), MemberAdminLog::count()]);
+        return json_encode([Assembly::orderBy('id')->get()->toArray(), MemberAdminLog::count(), MemberMailing::count()]);
     }
 
     public function test_an_unknown_id_answers_404_before_the_gate(): void
@@ -120,5 +121,76 @@ class AssemblyAccessTest extends TestCase
         foreach ([Role::Editor, Role::LectureTeam, Role::DatabaseLead, Role::ConferenceTeam] as $role) {
             $this->actingAs(User::factory()->withRoles($role)->create())->get('/admin')->assertDontSee($tab, false);
         }
+    }
+
+    /** @return array<string, array{string, string, int}> R8-08: the invitation; method, address, status of an admin with a fresh password check */
+    public static function inviteAddresses(): array
+    {
+        return [
+            'invite page' => ['get', '/admin/assembly/{d}/invite', 200],
+            'invite' => ['post', '/admin/assembly/{d}/invite', 302],
+        ];
+    }
+
+    private function inviteAs(?User $user, string $method, string $address, bool $confirmed = true): TestResponse
+    {
+        config(['mail.default' => 'smtp', 'mail.from.address' => 'board@example.test']);
+        $address = str_replace('{d}', (string) $this->draft->id, $address);
+        $client = $confirmed ? $this->withSession(['auth.password_confirmed_at' => now()->unix()]) : $this;
+        $client = $user ? $client->actingAs($user) : $client;
+
+        return $client->{$method}($address);
+    }
+
+    #[DataProvider('inviteAddresses')]
+    public function test_an_admin_passes_the_invitation_addresses_with_a_fresh_password_check(string $method, string $address, int $status): void
+    {
+        $this->inviteAs(User::factory()->withRoles(Role::Admin)->create(), $method, $address)->assertStatus($status)->assertSessionHasNoErrors();
+    }
+
+    #[DataProvider('inviteAddresses')]
+    public function test_an_admin_without_a_fresh_check_sees_the_password_page_first_and_nothing_is_created(string $method, string $address, int $status = 0): void
+    {
+        $before = $this->snapshot();
+
+        $this->inviteAs(User::factory()->withRoles(Role::Admin)->create(), $method, $address, false)->assertRedirect('/members/confirm-password');
+
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    #[DataProvider('inviteAddresses')]
+    public function test_other_roles_get_403_without_a_password_page_and_nothing_is_created(string $method, string $address, int $status = 0): void
+    {
+        $before = $this->snapshot();
+        foreach ([[], [Role::Editor], [Role::LectureTeam], [Role::DatabaseLead], [Role::ConferenceTeam], [Role::Reviewer], [Role::FinalEditor]] as $roles) {
+            $user = User::factory()->withRoles(...$roles)->create();
+            $this->inviteAs($user, $method, $address, false)->assertForbidden();
+            $this->inviteAs($user, $method, $address, true)->assertForbidden();
+        }
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    #[DataProvider('inviteAddresses')]
+    public function test_a_guest_is_sent_to_sign_in_from_the_invitation_addresses(string $method, string $address, int $status = 0): void
+    {
+        $before = $this->snapshot();
+        $this->inviteAs(null, $method, $address, false)->assertRedirect('/members/sign-in');
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    #[DataProvider('inviteAddresses')]
+    public function test_an_unapproved_admin_is_refused_on_the_invitation_addresses(string $method, string $address, int $status = 0): void
+    {
+        $before = $this->snapshot();
+        $response = $this->inviteAs(User::factory()->unapproved()->withRoles(Role::Admin)->create(), $method, $address);
+        $this->assertContains($response->getStatusCode(), [302, 403]);
+        $this->assertNotSame(route('admin.assembly.edit', $this->draft), $response->headers->get('Location'));
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    #[DataProvider('inviteAddresses')]
+    public function test_an_unknown_id_answers_404_on_the_invitation_addresses(string $method, string $address, int $status = 0): void
+    {
+        $this->inviteAs(User::factory()->withRoles(Role::Admin)->create(), $method, str_replace('{d}', '999999', $address).'', true)->assertNotFound();
     }
 }

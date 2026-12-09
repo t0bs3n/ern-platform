@@ -14,10 +14,13 @@ use App\Members\DecisionException;
 use App\Members\DeclineApplication;
 use App\Members\EndMembership;
 use App\Members\InviteByPost;
+use App\Members\MailingRecipients;
 use App\Members\MemberListCsv;
 use App\Members\MembershipKind;
 use App\Members\SetMembershipKind;
+use App\Models\Assembly;
 use App\Models\MemberAdminLog;
+use App\Models\MemberMailingFailure;
 use App\Models\MembershipApplication;
 use App\Models\MembershipDecision;
 use App\Models\User;
@@ -70,17 +73,40 @@ class MembersAdminController extends Controller
         ]);
     }
 
-    /** Approved members whose membership has not ended and who excluded e-mail for assembly invitations (R8-04). */
+    /** Current members who excluded e-mail for assembly invitations (R8-04). The rule of who is a current member is in MailingRecipients (R8-08): members who sent "End my membership" are not listed. */
     private function byPostQuery(): Builder
     {
-        return User::whereNotNull('approved_at')->whereNull('membership_ended_at')->where('invite_by_post', true);
+        return (new MailingRecipients)->byPost();
     }
 
     /** "Invite in writing" (R8-04): the members who get no invitation e-mail. No address is shown and there is no paging, so that nobody is missed. Routes carry can:manage-members. */
     public function byPost(): View
     {
+        $named = fn (Builder $query) => $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')->get();
+
+        // Per assembly whose invitation went out (R8-08): names only, never an address.
+        $assemblies = Assembly::query()->whereIn('status', [Assembly::INVITED, Assembly::OPEN])->whereNotNull('invitation_mailing_id')
+            ->with('invitationMailing')->orderByDesc('starts_at')->orderByDesc('id')->get()
+            ->filter(fn (Assembly $assembly) => $assembly->invitationMailing !== null)
+            ->map(function (Assembly $assembly) use ($named): array {
+                $mailing = $assembly->invitationMailing;
+                $listed = fn (string $reason) => $named(User::query()->whereIn('id', MemberMailingFailure::query()
+                    ->where('mailing_id', $mailing->id)->where('reason', $reason)->select('user_id')));
+
+                return [
+                    'assembly' => $assembly,
+                    'mailing' => $mailing,
+                    'byPost' => $listed(MemberMailingFailure::BY_POST),
+                    'unusable' => $listed(MemberMailingFailure::UNUSABLE),
+                    // Members approved after the last e-mail went out never got the invitation.
+                    'joined' => $mailing->finished_at === null ? collect()
+                        : $named((new MailingRecipients)->query()->where('approved_at', '>', $mailing->finished_at)),
+                ];
+            });
+
         return view('admin.members.by-post', [
-            'members' => $this->byPostQuery()->orderBy('last_name')->orderBy('first_name')->orderBy('id')->get(),
+            'members' => $named($this->byPostQuery()),
+            'assemblies' => $assemblies,
         ]);
     }
 

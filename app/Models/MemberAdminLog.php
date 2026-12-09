@@ -58,6 +58,11 @@ class MemberAdminLog extends Model
 
     public const MAILING_CANCELED = 'mailing_canceled';
 
+    // The invitation of a General Assembly (R8-08): started (actor, detail `assembly:<id> mailing:<id>`) and finished sending (actor: who started it, detail `mailing:<id> sent:<n> post:<k>`). Ids and numbers only.
+    public const ASSEMBLY_INVITED = 'assembly_invited';
+
+    public const INVITATION_SENT = 'invitation_sent';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

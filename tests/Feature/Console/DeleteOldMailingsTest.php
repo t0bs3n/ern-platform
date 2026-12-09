@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Console;
 
+use App\Models\Assembly;
 use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
 use App\Models\User;
@@ -102,5 +103,49 @@ class DeleteOldMailingsTest extends TestCase
 
         $this->assertNotNull($event);
         $this->assertSame('0 0 * * *', $event->expression);
+    }
+
+    /** @return array{Assembly, MemberMailing} An invitation of an assembly that starts at the given time. */
+    private function invitation(string $startsAt, string $status = 'sent', ?string $finishedAt = null): array
+    {
+        $assembly = (new Assembly)->forceFill(['title' => 'Invented assembly', 'format' => 'online', 'timezone' => 'Europe/Berlin', 'starts_at' => $startsAt,
+            'video_link' => 'https://video.example.test/room', 'agenda' => 'One', 'status' => Assembly::INVITED]);
+        $assembly->save();
+        $mailing = $this->mailing($status, ['assembly_id' => $assembly->id, 'finished_at' => $finishedAt], MemberMailing::KIND_INVITATION);
+        $assembly->forceFill(['invitation_mailing_id' => $mailing->id])->save();
+
+        return [$assembly, $mailing];
+    }
+
+    public function test_invitation_failure_rows_go_90_days_after_the_assembly_date_not_after_sending(): void
+    {
+        // Sent long ago, but the assembly is still ahead or only 89 days past: the list "Invite in writing" needs the rows.
+        [, $ahead] = $this->invitation(now()->addDays(20)->toDateTimeString(), 'sent', now()->subDays(200)->toDateTimeString());
+        [, $recent] = $this->invitation(now()->subDays(89)->toDateTimeString(), 'sent', now()->subDays(300)->toDateTimeString());
+        [, $old] = $this->invitation(now()->subDays(91)->toDateTimeString(), 'sent', now()->subDays(95)->toDateTimeString());
+        $member = User::factory()->create();
+        foreach ([$ahead, $recent, $old] as $mailing) {
+            MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $member->id, 'reason' => 'by_post']);
+            MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => User::factory()->create()->id, 'reason' => 'unusable']);
+        }
+
+        $this->runJob();
+
+        $this->assertSame([$ahead->id, $ahead->id, $recent->id, $recent->id], MemberMailingFailure::orderBy('mailing_id')->pluck('mailing_id')->all());
+    }
+
+    public function test_an_invitation_that_is_going_out_keeps_its_rows_and_invitation_mailings_are_never_deleted(): void
+    {
+        [, $active] = $this->invitation(now()->subDays(200)->toDateTimeString(), MemberMailing::SENDING);
+        [, $sent] = $this->invitation(now()->subYears(6)->toDateTimeString(), 'sent', now()->subYears(6)->toDateTimeString());
+        $sent->forceFill(['created_at' => now()->subYears(6)])->save();
+        foreach ([$active, $sent] as $mailing) {
+            MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => User::factory()->create()->id, 'reason' => 'by_post']);
+        }
+
+        $this->runJob();
+
+        $this->assertSame(2, MemberMailing::where('kind', 'invitation')->count());
+        $this->assertSame([$active->id], MemberMailingFailure::pluck('mailing_id')->all());
     }
 }

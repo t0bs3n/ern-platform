@@ -144,7 +144,7 @@ class RestoreBackup extends Command
             // The cursor of a mailing that was going out is as old as the backup: going on would send to many members a
             // second time. So every open e-mail to all members is stopped (R8-06, decided by Tobi on 9 December 2026).
             $stoppedMailings = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)
-                ->update(['status' => MemberMailing::CANCELED, 'finished_at' => now(), 'pause_reason' => null, 'paused_at' => null, 'refused_runs' => 0, 'refused_user_id' => null]);
+                ->update(MemberMailing::stopValues());
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
             $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);

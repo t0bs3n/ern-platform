@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Calendar\CalendarEntry;
 use App\Teaching\Lines;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -46,6 +47,9 @@ class Assembly extends Model
     ];
 
     public const DEFAULT_TIMEZONE = 'Europe/Berlin';
+
+    /** Whole days that must lie between the invitation and the assembly (statutes § 13 (4)). */
+    public const INVITATION_DAYS = 14;
 
     public const MAX_AGENDA_ITEMS = 30;
 
@@ -89,6 +93,12 @@ class Assembly extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return BelongsTo<MemberMailing, $this> */
+    public function invitationMailing(): BelongsTo
+    {
+        return $this->belongsTo(MemberMailing::class, 'invitation_mailing_id');
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::DRAFT;
@@ -113,12 +123,73 @@ class Assembly extends Model
     /** The start in the assembly's own zone. */
     public function localStart(): CarbonImmutable
     {
-        return $this->starts_at->setTimezone($this->timezone ?: self::DEFAULT_TIMEZONE);
+        return $this->starts_at->setTimezone($this->zone());
     }
 
     /** "12 March 2027, 18:00 (Berlin time)" */
     public function whenText(): string
     {
         return $this->localStart()->format('j F Y, H:i').' ('.CalendarEntry::zoneName($this->timezone ?: self::DEFAULT_TIMEZONE).')';
+    }
+
+    /** The assembly's own time zone, never empty. */
+    private function zone(): string
+    {
+        return $this->timezone ?: self::DEFAULT_TIMEZONE;
+    }
+
+    /**
+     * Whole calendar days from `$day` to the assembly's date, both read as dates in the assembly's own zone (statutes § 13 (4)).
+     * Dates only, never hours: 1 March to 16 March is 15.
+     */
+    public function daysAhead(CarbonInterface $day): int
+    {
+        $from = CarbonImmutable::parse($day->setTimezone($this->zone())->toDateString(), 'UTC');
+        $to = CarbonImmutable::parse($this->localStart()->toDateString(), 'UTC');
+
+        return intdiv($to->getTimestamp() - $from->getTimestamp(), 86400);
+    }
+
+    /** The invitation may go out today: 14 whole days lie between today and the assembly (the date is at least 15 days away). */
+    public function mayInviteToday(): bool
+    {
+        return $this->daysAhead(CarbonImmutable::now('UTC')) >= self::INVITATION_DAYS + 1;
+    }
+
+    /**
+     * True when the invitation went out, or is still going out, fewer than 15 days before the assembly: the day of the last
+     * e-mail (today while it is still going out) in the assembly's zone. R8-21 uses it for the overview line.
+     */
+    public function invitationLate(): bool
+    {
+        $mailing = $this->invitationMailing;
+        if ($mailing === null || ! ($mailing->isActive() || $mailing->status === MemberMailing::SENT)) {
+            return false;
+        }
+        $day = $mailing->isActive() || $mailing->finished_at === null ? CarbonImmutable::now('UTC') : CarbonImmutable::instance($mailing->finished_at);
+
+        return $this->daysAhead($day) < self::INVITATION_DAYS + 1;
+    }
+
+    /** True when the sending of the invitation was stopped half way (a backup restore does it) while the assembly is still invited. */
+    public function invitationStopped(): bool
+    {
+        return $this->status === self::INVITED && $this->invitationMailing?->status === MemberMailing::CANCELED;
+    }
+
+    /** "Invitation: <title> on 12 March 2027" */
+    public function invitationSubject(): string
+    {
+        $tail = ' on '.$this->localStart()->format('j F Y');
+        $room = MemberMailing::MAX_SUBJECT - mb_strlen('Invitation: '.$tail);
+        $title = mb_strlen((string) $this->title) > $room ? mb_substr((string) $this->title, 0, $room - 1).'…' : (string) $this->title;
+
+        return 'Invitation: '.$title.$tail;
+    }
+
+    /** The members' page of this assembly (built by R8-09; until then it answers 404). One method, so R8-09 can switch it to route(). */
+    public function memberPageUrl(): string
+    {
+        return rtrim((string) config('app.url'), '/').'/members/assemblies/'.$this->id;
     }
 }

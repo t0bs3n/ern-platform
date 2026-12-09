@@ -68,6 +68,8 @@ final class LogLines
             MemberAdminLog::ASSEMBLY_CREATED => 'Prepared a General Assembly',
             MemberAdminLog::ASSEMBLY_CANCELED => 'Canceled a General Assembly',
             MemberAdminLog::MAILING_SENT => 'Sent an e-mail to all members',
+            MemberAdminLog::ASSEMBLY_INVITED => 'Started the invitation to a General Assembly',
+            MemberAdminLog::INVITATION_SENT => 'Finished sending the invitation to a General Assembly',
             MemberAdminLog::MAILING_CANCELED => 'Stopped sending an e-mail to all members',
             default => (string) $row->action,
         };

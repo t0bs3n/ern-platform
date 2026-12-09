@@ -71,6 +71,28 @@ class MemberMailing extends Model
         return in_array($this->status, self::ACTIVE, true);
     }
 
+    public function isInvitation(): bool
+    {
+        return $this->kind === self::KIND_INVITATION;
+    }
+
+    /**
+     * The values of a mailing that is stopped (by "Stop sending", by canceling its assembly, by a restore): one list, so that
+     * a later column is not forgotten in one of the places.
+     *
+     * @return array<string, mixed>
+     */
+    public static function stopValues(): array
+    {
+        return ['status' => self::CANCELED, 'finished_at' => now(), 'pause_reason' => null, 'paused_at' => null, 'refused_runs' => 0, 'refused_user_id' => null];
+    }
+
+    /** @return BelongsTo<Assembly, $this> */
+    public function assembly(): BelongsTo
+    {
+        return $this->belongsTo(Assembly::class, 'assembly_id');
+    }
+
     public function isGeneral(): bool
     {
         return $this->kind === self::KIND_GENERAL;

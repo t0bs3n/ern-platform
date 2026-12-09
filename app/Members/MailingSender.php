@@ -2,7 +2,9 @@
 
 namespace App\Members;
 
+use App\Mail\AssemblyInvitation;
 use App\Mail\MemberMailingMail;
+use App\Models\Assembly;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
@@ -25,6 +27,11 @@ use Throwable;
  * reads the cursor fresh, and the cursor moves in the same commit as the count. Only a process killed between
  * "sent" and "commit" makes one member get the e-mail twice on the next run (never more than one person). That
  * side was chosen on purpose: losing a member silently would be worse.
+ *
+ * R8-08: an invitation (kind `invitation`) goes first, before an ordinary e-mail that is going out (which then waits and
+ * is not touched), so that the 14 days of statutes § 13 (4) are not eaten by a long queue. A member with the switch
+ * "invitations by post" gets no e-mail: they are recorded (reason `by_post`) and counted, so the board can invite them
+ * by letter. The switch is read at the moment of the member's turn.
  */
 final class MailingSender
 {
@@ -45,7 +52,8 @@ final class MailingSender
             return $result;
         }
 
-        $id = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)->orderBy('started_at')->orderBy('id')->value('id');
+        $id = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)
+            ->orderByRaw("case when kind = 'invitation' then 0 else 1 end")->orderBy('started_at')->orderBy('id')->value('id');
         if ($id === null) {
             return $result;
         }
@@ -70,6 +78,9 @@ final class MailingSender
                 }
             } elseif ($outcome === 'skipped') {
                 $result['failed']++;
+            } elseif ($outcome === 'by_post') {
+                // No e-mail, so no pause: the next member is handled in the next step of this run.
+                continue;
             } else {
                 // finished, paused or no longer active: this run is over.
                 break;
@@ -79,7 +90,7 @@ final class MailingSender
         return $result;
     }
 
-    /** @return 'sent'|'skipped'|'paused'|'finished'|'stop' */
+    /** @return 'sent'|'skipped'|'by_post'|'paused'|'finished'|'stop' */
     private function sendOne(int $id): string
     {
         $mailing = MemberMailing::query()->lockForUpdate()->find($id);
@@ -87,16 +98,39 @@ final class MailingSender
             return 'stop';
         }
 
+        // An invitation of an assembly that is gone, canceled or past its invitation stage sends nothing more.
+        $assembly = null;
+        if ($mailing->isInvitation()) {
+            $assembly = $mailing->assembly_id === null ? null : Assembly::query()->find($mailing->assembly_id);
+            if ($assembly === null || ! in_array($assembly->status, [Assembly::INVITED, Assembly::OPEN], true)) {
+                $mailing->forceFill(MemberMailing::stopValues())->save();
+
+                return 'stop';
+            }
+        }
+
         $member = (new MailingRecipients)->query()->where('id', '>', $mailing->cursor_user_id)->orderBy('id')->first();
         if ($member === null) {
             $mailing->forceFill(['status' => MemberMailing::SENT, 'finished_at' => now(), 'pause_reason' => null, 'paused_at' => null, 'refused_runs' => 0, 'refused_user_id' => null])->save();
-            MemberAdminLog::write(MemberAdminLog::MAILING_SENT, $mailing->sent_by, null, null, 'mailing:'.$mailing->id.' sent:'.$mailing->sent_count);
+            if ($mailing->isInvitation()) {
+                MemberAdminLog::write(MemberAdminLog::INVITATION_SENT, $mailing->sent_by, null, null, 'mailing:'.$mailing->id.' sent:'.$mailing->sent_count.' post:'.$mailing->by_post_count);
+            } else {
+                MemberAdminLog::write(MemberAdminLog::MAILING_SENT, $mailing->sent_by, null, null, 'mailing:'.$mailing->id.' sent:'.$mailing->sent_count);
+            }
 
             return 'finished';
         }
 
+        // The switch "invitations by post" is read now, at this member's turn: no e-mail, a record, a count.
+        if ($mailing->isInvitation() && $member->invite_by_post) {
+            MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $member->id, 'reason' => MemberMailingFailure::BY_POST]);
+            $mailing->forceFill(['by_post_count' => $mailing->by_post_count + 1, 'cursor_user_id' => $member->id])->save();
+
+            return 'by_post';
+        }
+
         // A new e-mail object for every member, built outside the try: a wrong kind is a bug, not a mail server problem.
-        $mail = $this->mailFor($mailing);
+        $mail = $this->mailFor($mailing, $assembly);
 
         try {
             // One recipient: the bare address, no name, no Cc, no Bcc. Sent at once, never queued.
@@ -154,7 +188,7 @@ final class MailingSender
     /** The member is listed as "could not be sent" and sending goes on after them. */
     private function listAsFailed(MemberMailing $mailing, User $member): void
     {
-        MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $member->id]);
+        MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $member->id, 'reason' => MemberMailingFailure::UNUSABLE]);
         $mailing->forceFill(['failed_count' => $mailing->failed_count + 1, 'cursor_user_id' => $member->id, 'refused_runs' => 0, 'refused_user_id' => null])->save();
     }
 
@@ -188,10 +222,13 @@ final class MailingSender
         return false;
     }
 
-    private function mailFor(MemberMailing $mailing): Mailable
+    private function mailFor(MemberMailing $mailing, ?Assembly $assembly): Mailable
     {
         return match ($mailing->kind) {
             MemberMailing::KIND_GENERAL => new MemberMailingMail($mailing->subject, $mailing->body),
+            MemberMailing::KIND_INVITATION => $assembly === null
+                ? throw new LogicException('An invitation needs its assembly.')
+                : new AssemblyInvitation($mailing->subject, $mailing->body, $assembly),
             default => throw new LogicException('Unknown kind of e-mail to all members.'),
         };
     }

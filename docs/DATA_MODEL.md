@@ -619,7 +619,7 @@ One message to all approved members (DECISIONS: "an admin can e-mail one message
 |---|---|---|
 | id | bigint | |
 | kind | string(10) | `general` or `invitation` |
-| assembly_id | foreignId → assemblies, nullable, nullOnDelete | Set for `invitation`. |
+| assembly_id | foreignId → assemblies, nullable, **unique**, nullOnDelete | Set for `invitation`. Unique: a second invitation of the same assembly is impossible in the database too (several empty values are allowed). |
 | subject | string(150) | Typed by the admin (`general`); fixed for `invitation`. |
 | body | text | At most 10,000 characters, Markdown with raw HTML off. For `invitation` the board's optional words; the fixed parts come from the assembly. |
 | status | string(10), default `draft` | `draft`, `waiting`, `sending`, `paused`, `sent`, `canceled` |
@@ -641,9 +641,13 @@ As built by R8-06: two more columns, `paused_at` (timestamp, nullable: when the 
 
 **For R8-08 (invitations):** failure rows of an invitation are kept until 90 days after the assembly date, not 90 days after sending (Tobi, 9 December 2026), because the list "Invite in writing" needs them. `ern:delete-old-mailings` leaves every row of kind `invitation` alone, mailings and failure rows; R8-08 adds its own rule there.
 
+As built by R8-08: migration `2026_12_24_100000_link_assemblies_and_invitations` adds `member_mailings.assembly_id` (unique), `assemblies.invitation_mailing_id` and `member_mailing_failures.reason` (below). "Send the invitation" (`POST /admin/assembly/{id}/invite`) creates one `invitation` mailing in one transaction with the assembly row locked: `subject` is fixed then as "Invitation: <title> on <date>" (the title is cut if the subject would pass 150 characters) and `body` is the board's words at that moment (an empty string if none), so a later change of the title or the words (still allowed) never changes what members get; the rest of the e-mail comes from the assembly's locked fields. `recipients_count` is the number of members who get it by e-mail (`MailingRecipients::byEmail()`); members with `invite_by_post` are not in it. `started_at` is the day the invitation counts as sent. The sending job takes an `invitation` before any `general` mailing, so at most one mailing sends at a time per kind (the line above, "at most one is `sending` or `paused`", means one per kind). A member with the post switch on at the moment of their turn gets no e-mail: a failure row with reason `by_post` and `by_post_count` + 1. `failed_count` counts reason `unusable` only. If the assembly is canceled, the mailing is stopped in the same transaction (the same fields as "Stop sending", `MemberMailing::stopValues()`, log line `mailing_canceled`). A backup restore stops it too, and the assembly page then says so. Log lines: `assembly_invited` (actor, detail `assembly:<id> mailing:<id>`) and `invitation_sent` (detail `mailing:<id> sent:<n> post:<k>`). No title, no address in any line. `ern:delete-old-mailings` never deletes an `invitation` mailing; it deletes the failure rows of an invitation 90 days after the assembly's `starts_at` (never while the mailing is going out).
+
 ### member_mailing_failures (personal data)
 
-`mailing_id` (foreignId, cascadeOnDelete), `user_id` (foreignId → users, cascadeOnDelete); primary key both. A member whose address the mail library refused as unusable (never a temporary refusal of the mail server: then sending pauses and tries again). Shown to admins by name on the mailing page and, for an invitation, in the list "Invite in writing". Deleted 90 days after the mailing's `finished_at`. `REFERENCES`: `delete`. As built by R8-05: the table exists. As built by R8-06: the sending job writes a row when the mail library refuses an address as unusable, or the mail server refuses it for good in 3 runs in a row (a row is written once, `insertOrIgnore`); the pages show the names, never an address. `AnonymizeMember` also deletes the member's rows in the same transaction, and the key cascades when a mailing is deleted.
+`mailing_id` (foreignId, cascadeOnDelete), `user_id` (foreignId → users, cascadeOnDelete); primary key both. A member whose address the mail library refused as unusable (never a temporary refusal of the mail server: then sending pauses and tries again). Shown to admins by name on the mailing page and, for an invitation, in the list "Invite in writing". Deleted 90 days after the mailing's `finished_at` (an invitation: 90 days after the assembly date, R8-08). `REFERENCES`: `delete`. As built by R8-05: the table exists. As built by R8-06: the sending job writes a row when the mail library refuses an address as unusable, or the mail server refuses it for good in 3 runs in a row (a row is written once, `insertOrIgnore`); the pages show the names, never an address. `AnonymizeMember` also deletes the member's rows in the same transaction, and the key cascades when a mailing is deleted.
+
+As built by R8-08: one more column, `reason` (string(8), default `unusable`): `unusable` (the address could not be used, the R8-06 meaning, shown on the page of an ordinary e-mail) or `by_post` (invitations only: the member was left out because of the post switch at the moment their turn came). This is a deliberate addition to the plan, in the safe direction: without it the list "Invite in writing" could only show the switch as it is now, and a member who was skipped and then switched it off again would never be invited at all. The list shows both reasons per assembly, by name only. The page of an ordinary e-mail reads reason `unusable` only.
 
 ### assemblies
 
@@ -668,7 +672,7 @@ As built by R8-06: two more columns, `paused_at` (timestamp, nullable: when the 
 | created_by | foreignId → users, nullable, nullOnDelete | `REFERENCES`: `keep`. |
 | created_at, updated_at | timestamps | |
 
-As built by R8-07: the table has every column above except `invitation_mailing_id`. R8-08 adds that column together with `member_mailings.assembly_id` (the two keys point at each other, so one migration adds both). The timestamp columns are explicitly nullable (MySQL and MariaDB). `assemblies.created_by` is in `AnonymizeMember::REFERENCES` as `keep`. Log lines `assembly_created` and `assembly_canceled` in `member_admin_log` (detail `assembly:<id>`, no title).
+As built by R8-07: the table has every column above except `invitation_mailing_id`. As built by R8-08: that column is added together with `member_mailings.assembly_id` (the two keys point at each other, so one migration adds both); "Send the invitation" sets `status` `invited` and `invitation_mailing_id` in one step. The timestamp columns are explicitly nullable (MySQL and MariaDB). `assemblies.created_by` is in `AnonymizeMember::REFERENCES` as `keep`. Log lines `assembly_created` and `assembly_canceled` in `member_admin_log` (detail `assembly:<id>`, no title).
 
 After the invitation went out, date, time, format, place, video link, agenda and the four topic boxes are locked. Only a `draft` can be deleted; a later assembly can only be canceled. Readers: admins (gate `run-assembly`); approved members from `invited` on (never a draft or a canceled one); guests never. Kept as long as the association exists (decided 9 December 2026).
 
@@ -787,6 +791,6 @@ What this cannot prevent (to be accepted by Tobi and the board, R8-24): a person
 | Assemblies, votes with their counts, candidates with names and counts, attendance with names, the signed minutes | As long as the association exists (decided 9 December 2026). Members read them (§ 15 (7)). |
 | `general` mailings | 2 years after sending (proposed, Tobi confirms in R8-23) |
 | `invitation` mailings | With their assembly |
-| `member_mailing_failures` | 90 days after the mailing finished |
+| `member_mailing_failures` | `general`: 90 days after the mailing finished; `invitation`: 90 days after the assembly date |
 | Kind, honorary mark, invitation-by-post switch, photo | When the membership ends; the photo also when the member removes or replaces it |
 | `member_admin_log` lines of this release | 2 years, as the table |

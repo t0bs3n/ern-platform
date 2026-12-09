@@ -260,4 +260,17 @@ class MemberMailingSendTest extends TestCase
         $fresh->post('/admin/members/mailings/'.$sending->id.'/cancel')->assertSessionHasNoErrors();
         $this->assertSame(MemberMailing::CANCELED, $sending->fresh()->status);
     }
+
+    public function test_the_page_of_an_e_mail_lists_only_the_unusable_failures(): void
+    {
+        $ok = User::factory()->create(['first_name' => 'Ulla', 'last_name' => 'Unusable']);
+        $post = User::factory()->create(['first_name' => 'Pia', 'last_name' => 'Postal']);
+        $mailing = $this->mailing(['started_at' => '2026-12-10 09:05:00', 'finished_at' => '2026-12-10 09:15:00', 'recipients_count' => 5, 'sent_count' => 3, 'failed_count' => 1], MemberMailing::SENT);
+        MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $ok->id, 'reason' => 'unusable']);
+        MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $post->id, 'reason' => 'by_post']);
+
+        $this->asAdmin()->get('/admin/members/mailings/'.$mailing->id)->assertOk()
+            ->assertSee('Could not be sent to 1: Ulla Unusable.')
+            ->assertDontSee('Pia Postal');
+    }
 }

@@ -8,6 +8,7 @@ use App\Mail\MemberMailingMail;
 use App\Members\MailingRecipients;
 use App\Members\MailingSender;
 use App\Models\MemberMailing;
+use App\Models\MemberMailingFailure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -135,7 +136,7 @@ class MemberMailingController extends Controller
      */
     private function failedNames(MemberMailing $mailing): array
     {
-        return $mailing->failures()->with('member')->get()
+        return $mailing->failures()->where('reason', MemberMailingFailure::UNUSABLE)->with('member')->get()
             ->map(fn ($failure) => (string) $failure->member?->full_name)->filter(fn ($name) => trim($name) !== '')
             ->sort(SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
     }

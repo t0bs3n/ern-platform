@@ -4,6 +4,7 @@ use App\Http\Controllers\AboutController;
 use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\AssemblyAdminController;
+use App\Http\Controllers\Admin\AssemblyInvitationController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
@@ -481,6 +482,11 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('{assembly}', [AssemblyAdminController::class, 'destroy'])->whereNumber('assembly')->name('destroy');
         Route::get('{assembly}/cancel', [AssemblyAdminController::class, 'confirmCancel'])->whereNumber('assembly')->name('cancel');
         Route::post('{assembly}/cancel', [AssemblyAdminController::class, 'cancel'])->whereNumber('assembly')->name('cancel.store');
+        // The invitation (R8-08): the gate first, then the fresh password check, so a wrong role gets 403 and never sees the password page.
+        Route::get('{assembly}/invite', [AssemblyInvitationController::class, 'confirm'])->whereNumber('assembly')
+            ->middleware('password.confirm')->name('invite');
+        Route::post('{assembly}/invite', [AssemblyInvitationController::class, 'send'])->whereNumber('assembly')
+            ->middleware('password.confirm')->name('invite.store');
     });
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');

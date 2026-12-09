@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AssemblyRequest;
+use App\Mail\AssemblyInvitation;
+use App\Members\MailingSender;
 use App\Models\Assembly;
 use App\Models\MemberAdminLog;
+use App\Models\MemberMailing;
+use App\Models\MemberMailingFailure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +34,7 @@ class AssemblyAdminController extends Controller
 
     public function create(): View
     {
-        return view('admin.assembly.edit', ['assembly' => null]);
+        return view('admin.assembly.edit', ['assembly' => null, 'mailing' => null]);
     }
 
     public function store(AssemblyRequest $request): RedirectResponse
@@ -48,7 +52,23 @@ class AssemblyAdminController extends Controller
 
     public function edit(Assembly $assembly): View
     {
-        return view('admin.assembly.edit', ['assembly' => $assembly]);
+        $mailing = $assembly->invitationMailing;
+        // The draft shows the saved values as they would go out. After the start the page shows what was fixed then:
+        // the stored subject and board's words, and the locked fields of the assembly.
+        $mail = $mailing === null
+            ? new AssemblyInvitation($assembly->invitationSubject(), (string) $assembly->board_message, $assembly)
+            : new AssemblyInvitation($mailing->subject, $mailing->body, $assembly);
+
+        return view('admin.assembly.edit', [
+            'assembly' => $assembly,
+            'mailing' => $mailing,
+            'enabled' => MailingSender::enabled(),
+            // Plain values only: a Mailable is Renderable, and a view turns a Renderable in its data into a string.
+            'inviteSubject' => $mail->mailSubject,
+            'invitePartial' => $mail->partialData(),
+            'invitationPlain' => $mail->plainText(),
+            'unusableCount' => $mailing === null ? 0 : $mailing->failures()->where('reason', MemberMailingFailure::UNUSABLE)->count(),
+        ]);
     }
 
     public function update(AssemblyRequest $request, Assembly $assembly): RedirectResponse
@@ -79,8 +99,11 @@ class AssemblyAdminController extends Controller
             return null;
         });
 
+        // "Preview the invitation" saves like "Save the assembly" and jumps to the preview.
+        $to = route('admin.assembly.edit', $assembly).($request->input('do') === 'preview' ? '#preview' : '');
+
         return $error === null
-            ? redirect()->route('admin.assembly.edit', $assembly)->with('status', 'Assembly saved.')
+            ? redirect($to)->with('status', 'Assembly saved.')
             : redirect()->route('admin.assembly.edit', $assembly)->withErrors(['assembly' => $error]);
     }
 
@@ -110,7 +133,10 @@ class AssemblyAdminController extends Controller
             return redirect()->route('admin.assembly.edit', $assembly)->withErrors(['assembly' => 'Only an invited assembly can be canceled.']);
         }
 
-        return view('admin.assembly.cancel', ['assembly' => $assembly]);
+        return view('admin.assembly.cancel', [
+            'assembly' => $assembly,
+            'stillGoingOut' => $assembly->invitationMailing?->isActive() === true,
+        ]);
     }
 
     public function cancel(Request $request, Assembly $assembly): RedirectResponse
@@ -122,6 +148,15 @@ class AssemblyAdminController extends Controller
             }
             $locked->forceFill(['status' => Assembly::CANCELED])->save();
             MemberAdminLog::write(MemberAdminLog::ASSEMBLY_CANCELED, $request->user()->id, null, null, 'assembly:'.$locked->id);
+
+            // The invitation that is still going out stops at once (lock order: the assembly first, then its mailing).
+            if ($locked->invitation_mailing_id !== null) {
+                $mailing = MemberMailing::query()->lockForUpdate()->find($locked->invitation_mailing_id);
+                if ($mailing !== null && $mailing->isActive()) {
+                    $mailing->forceFill(MemberMailing::stopValues())->save();
+                    MemberAdminLog::write(MemberAdminLog::MAILING_CANCELED, $request->user()->id, null, null, 'mailing:'.$mailing->id);
+                }
+            }
 
             return null;
         });

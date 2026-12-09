@@ -26,5 +26,38 @@
                 </table>
             </div>
         @endif
+
+        @foreach ($assemblies as $row)
+            @php
+                $mailing = $row['mailing'];
+                $parts = [
+                    ['Invite by letter', $row['byPost']],
+                    ['The e-mail could not be sent', $row['unusable']],
+                ];
+                if ($mailing->finished_at !== null) {
+                    $parts[] = ['Joined after the invitation went out', $row['joined']];
+                }
+            @endphp
+            <section class="x-card x-stack" style="gap:.75rem;margin-top:1.5rem" aria-labelledby="assembly-{{ $row['assembly']->id }}-h">
+                <h3 class="x-card-h" id="assembly-{{ $row['assembly']->id }}-h" style="margin:0">{{ $row['assembly']->title }}, {{ $row['assembly']->localStart()->format('j F Y') }}</h3>
+                @if ($mailing->isActive())
+                    <p class="x-small" style="margin:0">The invitation is still going out. This list grows until it is finished.</p>
+                @endif
+                @foreach ($parts as [$label, $people])
+                    <div>
+                        <p class="x-small" style="margin:0 0 .25rem"><strong>{{ $label }} ({{ $people->count() }}):</strong></p>
+                        @if ($people->isEmpty())
+                            <p class="x-small" style="margin:0">Nobody.</p>
+                        @else
+                            <ul class="x-small" style="margin:0;padding-left:1.25rem">
+                                @foreach ($people as $person)
+                                    <li><a class="x-link" href="{{ route('admin.members.show', $person) }}">{{ $person->full_name }}</a></li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </div>
+                @endforeach
+            </section>
+        @endforeach
     </div>
 @endsection
