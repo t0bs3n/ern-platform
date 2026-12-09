@@ -69,6 +69,8 @@ class LectureProposalController extends Controller
                 'lecture_series_id' => $this->openSeries()?->id,
                 'user_id' => $member?->id,
                 'source' => LectureProposal::SOURCE_FORM,
+                // Sending the form counts as the speaker's agreement that name, title and description are published (R3-34).
+                'publish_agreed_at' => now(),
                 'name' => $name,
                 'email' => $email,
                 'step' => 0,

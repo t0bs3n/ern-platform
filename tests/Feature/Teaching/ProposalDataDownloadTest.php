@@ -42,7 +42,7 @@ class ProposalDataDownloadTest extends TestCase
             'perm_recording' => true, 'perm_slides_share' => false, 'perm_slides_adapt' => false, 'permissions_at' => '2027-03-01 10:00:00',
             'permissions_text_version' => 'v1', 'mat_reading' => 'Invented reading.', 'mat_questions' => 'Invented questions.', 'mat_activity' => 'Invented activity.',
             'slides_path' => 'teaching/proposals/1/slides-SECRETPATH.pdf', 'slides_ext' => 'pdf', 'slides_uploaded_at' => '2027-04-01 10:00:00',
-            'created_at' => '2027-01-03 12:00:00',
+            'created_at' => '2027-01-03 12:00:00', 'publish_agreed_at' => '2027-01-03 12:00:00',
         ]);
         ProposalLink::issue($proposal);
 
@@ -98,9 +98,10 @@ class ProposalDataDownloadTest extends TestCase
         }
         $p = $response->json('lecture_proposals.0');
         $this->assertSame('Declined', $p['status']);
+        $this->assertSame('2027-01-03T12:00:00+00:00', $p['agreed_to_publish_at']);
         $this->assertSame('2027-03-05T10:00:00+00:00', $p['status_changed_at']);
         $this->assertSame(['sent_at', 'series', 'status', 'status_changed_at', 'lecture_date', 'title', 'short_description', 'intended_students',
-            'format_and_length', 'what_students_can_do_afterwards', 'name', 'email', 'your_expertise', 'availability_in_autumn', 'your_time_zone',
+            'format_and_length', 'what_students_can_do_afterwards', 'name', 'agreed_to_publish_at', 'email', 'your_expertise', 'availability_in_autumn', 'your_time_zone',
             'materials_you_offer', 'support_you_wish', 'permissions', 'materials', 'last_changed_at', 'feedback'], array_keys($p));
     }
 

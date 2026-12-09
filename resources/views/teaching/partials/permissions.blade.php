@@ -20,6 +20,9 @@
     <fieldset class="x-fieldset">
         <legend>Permissions</legend>
         <p class="x-small x-muted" style="margin:0 0 .5rem">{{ PermissionTexts::NOT_CALLED_BACK }}</p>
+        <ul class="x-small x-muted" style="margin:0 0 .5rem">
+            @foreach (PermissionTexts::EFFECTS as $sentence)<li>{{ $sentence }}</li>@endforeach
+        </ul>
         @foreach (PermissionTexts::LABELS as $column => $label)
             @php
                 $name = $fields[$column];

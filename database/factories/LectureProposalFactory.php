@@ -20,6 +20,7 @@ class LectureProposalFactory extends Factory
     {
         return [
             'source' => LectureProposal::SOURCE_FORM,
+            'publish_agreed_at' => now(),
             'token_hash' => hash('sha256', Str::random(48)),
             'title' => 'An invented lecture about '.fake()->words(2, true),
             'description' => 'An invented description of a lecture.',

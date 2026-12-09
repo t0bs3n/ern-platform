@@ -7,6 +7,9 @@
     }
 @endphp
 <div id="date" class="x-stack" style="gap:.5rem;max-width:30rem;margin-top:.75rem">
+    @if ($proposal->publishAgreementMissing())
+        <p class="x-small" style="margin:0"><strong>{{ \App\Teaching\ProgramPlan::AGREEMENT_MISSING }}</strong></p>
+    @endif
     @if ($lecture !== null && $lectureStarted)
         <p class="x-small" style="margin:0">Date: {{ $lecture->whenText() }}. The lecture has taken place.</p>
     @else

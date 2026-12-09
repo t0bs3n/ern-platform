@@ -18,6 +18,11 @@
     <input type="hidden" name="permissions_stamp" value="{{ $oldStamp }}">
     <fieldset class="x-fieldset">
         <legend>Permissions of the speaker</legend>
+        <p class="x-small x-muted" style="margin:0">The speaker is told:</p>
+        <ul class="x-small x-muted" style="margin:0 0 .5rem">
+            <li>{{ PermissionTexts::NOT_CALLED_BACK }}</li>
+            @foreach (PermissionTexts::EFFECTS as $sentence)<li>{{ $sentence }}</li>@endforeach
+        </ul>
         @foreach (PermissionTexts::LABELS as $name => $label)
             @php
                 $on = $failed ? old($name) === '1' : (bool) $unit->{$name};

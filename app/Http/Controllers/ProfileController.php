@@ -277,6 +277,7 @@ class ProfileController extends Controller
                 'format_and_length' => $p->format,
                 'what_students_can_do_afterwards' => $p->outcomes,
                 'name' => $p->name,
+                'agreed_to_publish_at' => $time($p->publish_agreed_at),
                 'email' => $p->email,
                 'your_expertise' => $p->expertise,
                 'availability_in_autumn' => $p->availability,

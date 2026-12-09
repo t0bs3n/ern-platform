@@ -59,7 +59,7 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 ## Release 1
 
 - **R1-05 Privacy policy.** The text has to come from the board. It must also say that members keep the city from their application, seen only by the member and the admins, that nightly backups of the database are kept for 30 days (so deleted data stays in them for up to 30 more days), that membership applications are deleted 30 days after a decline, that the technical error logs are kept 14 days, the records of role changes, exports and content changes 2 years, and sign-ins of team accounts (time and a coded value of the network, no address) 90 days. Also from the security review: the session table and the cache keep no internet address and no browser details, only coded values for limits that expire within hours (SEC-13); that the hosting keeps no access logs (checked by Tobi on 8 December 2026), and that error log files, kept 14 days, can hold the values of a failed database request (SEC-29). From the security decisions of 7 December 2026, it must also say:
-  - a member who leaves asks the board; once the board agrees, the account is anonymized (name and contact details removed) within one month of the request, and this is applied again if an older backup is ever restored;
+  - a member who leaves tells the board (leaving is a right under § 6 of the statutes; the board confirms, it does not have to agree); the account is then anonymized (name and contact details removed) within one month of the request, and this is applied again if an older backup is ever restored;
   - once a week an encrypted copy of the database backup goes to ERN's cloud storage (the place named in R1-33), kept 30 days, readable only with a key that is kept offline;
   - when someone sets a password, the first five characters of a code made from it are sent to the Have I Been Pwned service to check for leaked passwords; nothing about the person leaves the server;
   - how long the hosting's own backups keep data (ask all-inkl for their period).
@@ -162,19 +162,18 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
 
 ## Small decisions from the hand-over notes
 
-Nothing is blocked by these. Answer in Claude Code in plain words; Claude records the answer in `docs/DECISIONS.md`.
-
-- `docs/briefs/R0-06.md`, "Questions for Tobi": should editors also manage teaching; do board members get the admin role; may the admin stand in for the final editor.
-- `docs/briefs/R1-13.md`: should the "Send through ERN" form be shown only for members who are open to collaboration?
-- `docs/briefs/R1-15.md`: e-mail addresses in the member export; how the final editor role moves to a new holder. (How long the records are kept: decided on 7 December 2026, 2 years, team sign-ins 90 days.)
-- `docs/briefs/R2-10.md`: the label of the save button ("Save" becomes "Saved", or one fixed label).
-- `docs/briefs/R2-15.md`: the sentence in the privacy policy about the three article sources (see R2-22).
-- From the review of 4 December 2026: "Mark as handled" for a request to end the membership. Decided: part of R1-31 (End membership), built on 7 December 2026.
-- From the security review (SEC-29): should the news feed and the events calendar (`/feed/news.xml`, `/events.ics`) be cached by browsers and proxies for 15 minutes, like the database feed? It lightens the server; changes then show up to 15 minutes later. Needed by R1-51.
-- From the review of 4 December 2026: the Teaching tab in the admin area says "This part of the admin area is being built." Hide it until release 3? (Overtaken once release 3 is built: R3-02 replaces the placeholder with the real Teaching tab.)
-- From the review of 4 December 2026: small corrections to Claude's own instructions (`CLAUDE.md` and `.claude/commands`), listed in `docs/briefs/REVIEW-2026-12-04.md`. Say "apply the command changes" if you agree.
+All answered on 9 December 2026; the answers are in `docs/DECISIONS.md`, section 4. New questions from later hand-over notes are added here.
 
 Already decided: the confirmation e-mail after "Become a Member" is a fixed text and repeats nothing that was typed in (4 December 2026).
+
+## Release 8: General Assembly, for the board
+
+The statutes (summary in `docs/STATUTES.md`) allow digital assemblies and secret online voting (§ 13 (6), § 15 (2)), so nothing needs to change there. The board still decides:
+
+- **Kind of membership:** before the first online vote, the board gives an admin the list of who is an ordinary and who is an extraordinary member, so the platform knows who may vote (only ordinary members, § 15 (4)).
+- **Data the statutes list but the platform does not collect:** date of birth, postal address and phone number (§ 4 (5)). If the board keeps them, it keeps them outside the platform; the privacy policy says so.
+- **How long** attendance lists, results and the record of who voted are kept.
+- The privacy policy gets a section on the assembly e-mails and on voting (drafted in `docs/privacy-policy-draft.md`).
 
 ## Decisions the board still owes
 

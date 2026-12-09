@@ -39,12 +39,17 @@ class LectureSeriesAdminController extends Controller
                 $lecture->setRelation('series', $selected);
             }
             $differs = ProgramPlan::differs($selected, $now);
+            $rows = ProgramPlan::rows($selected, $now);
+            // A hand-added speaker without the recorded agreement to publish (R3-34) is left out of the public list.
+            $missing = collect($rows)->contains(fn (array $row) => $row['ahead'] && $row['missing']);
+            $previewing = ($differs || $missing) && $request->query('preview') === '1';
             $plan = [
-                'rows' => ProgramPlan::rows($selected, $now),
+                'rows' => $rows,
                 'differs' => $differs,
+                'missing' => $missing,
                 'fingerprint' => ProgramPlan::fingerprint($selected, $now),
-                'previewing' => $differs && $request->query('preview') === '1',
-                'preview' => $differs && $request->query('preview') === '1' ? ProgramPlan::preview($selected, $now) : [],
+                'previewing' => $previewing,
+                'preview' => $previewing ? ProgramPlan::preview($selected, $now) : [],
             ];
         }
 

@@ -10,6 +10,11 @@ namespace App\Teaching;
  *
  * R3-22 added the sentence above the boxes. Like the three labels, it waits for the board's approval in R3-27, which
  * also sets the new version. VERSION stays as it is until then: nothing goes live before R3-27.
+ *
+ * R3-34 added four plain sentences about what the permissions mean (EFFECTS), also for the board's approval in R3-27 and
+ * also without a new version. Each one was checked against the code: the recording permission is read on every request
+ * (R3-07), the platform never touches the video on YouTube or Twitch (R3-04), withdrawing the share permission deletes
+ * the slides and the adapt permission cannot stand without it (R3-05, R3-22), the program copies name and title (R3-21).
  */
 final class PermissionTexts
 {
@@ -24,6 +29,22 @@ final class PermissionTexts
 
     /** The line above the boxes on the speaker's page (R3-22, new wording). */
     public const NOT_CALLED_BACK = 'Packages that teachers have already downloaded cannot be called back.';
+
+    /** What the permissions mean, in plain words (R3-34, new wording). Shown under NOT_CALLED_BACK. */
+    public const PUBLIC_PROGRAM = 'Your name and the title of your lecture appear in the public program.';
+
+    public const RECORDING_OFFLINE = 'If you withdraw the permission for the recording, the teaching unit goes offline at once.';
+
+    public const VIDEO_STAYS = 'A video on YouTube or Twitch stays there until it is taken down there.';
+
+    public const SLIDES_DELETED = 'If you withdraw both slide permissions, the slides are deleted.';
+
+    public const EFFECTS = [
+        self::PUBLIC_PROGRAM,
+        self::RECORDING_OFFLINE,
+        self::VIDEO_STAYS,
+        self::SLIDES_DELETED,
+    ];
 
     /** The three columns, each with its label. */
     public const LABELS = [

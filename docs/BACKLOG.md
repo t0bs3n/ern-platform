@@ -600,9 +600,31 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - The news feed removes control characters as the database feed does.
   - The Crossref lookup refuses redirects.
   - The reset link carries only the token; the reset form asks for the e-mail address, so the address no longer lands in the hosting's access log.
-  - Whether `/feed/news.xml` and `/events.ics` become publicly cacheable like the database feed: Tobi decides (`docs/HUMAN_TODO.md`, small decisions). Not built before he answers.
+  - `/feed/news.xml` and `/events.ics` become publicly cacheable for 15 minutes, like the database feed (decided by Tobi on 9 December 2026).
   - That error log files can hold the values of a failed database request goes into the privacy policy (R2-22).
-- Test: A news title with a control character gives a valid feed. A Crossref redirect is refused (`Http::fake`). A reset works with the address typed into the form, and the reset e-mail's link holds no address.
+- Test: A news title with a control character gives a valid feed. A Crossref redirect is refused (`Http::fake`). A reset works with the address typed into the form, and the reset e-mail's link holds no address. Both feeds send the 15-minute cache header.
+
+### [ ] R1-53 "End my membership" follows the statutes
+- Model: opus
+- Needs: R1-31
+- Can: A member who presses "End my membership" has left ERN; the board confirms instead of deciding. Leaving is a right without notice period (statutes § 6), and the request counts as the written declaration (decided by Tobi on 9 December 2026).
+- Do:
+  - The profile text says that sending ends the membership, that the board confirms by e-mail, and that the account is anonymized within one month (new wording, for Tobi to approve; today: "Your request goes to the board. Nothing is deleted until the board has spoken with you.").
+  - The e-mail to the admins no longer asks them to confirm before ending the membership; it says the member has left and that the membership must be ended in the admin area within one month.
+  - The "Needs attention" line and the admin member page read "Left on ..." instead of "Asked to end the membership on ...".
+  - Nothing else changes: the anonymization still happens when an admin presses "End membership", within one month.
+  - Update the brief of R1-31, `docs/privacy-policy-draft.md` section 4 and the release 1 check sheet where they describe the old process.
+- Test: The new texts show on the profile, in the e-mail and on the admin pages; the old sentences are gone; the request still needs the confirmation box; a wrong role still cannot end a membership.
+
+### [ ] R1-52 "Send through ERN" only for members open to collaboration
+- Model: sonnet
+- Needs: R1-13
+- Can: A member can write through ERN only to members who are open to collaboration. Decided by Tobi on 9 December 2026.
+- Do:
+  - The researcher page shows the "Send through ERN" form only when the member is open to collaboration and allows messages ("Members may write to me", SEC-25).
+  - The send action refuses a message to anyone else on the server, with the same answer as for a member who refused messages, so it reveals nothing more.
+  - Update the brief of R1-13 and the check sheet of release 1 where they say the form is shown for every listed member.
+- Test: The form shows for an open member and not for a member who is not open; a forged send to a member who is not open is refused and no e-mail goes out; a guest and an unapproved user are still refused.
 
 ---
 
@@ -1561,7 +1583,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Use one rule for both (the published `slides_ext` plus the permission), in `TeachingController::teacherGuide` and `Package::slidesLine`.
 - Test: With a file and sharing: both say the slides may be used; with sharing but no file: both say not part of this unit; without sharing: both say not part of this unit.
 
-### [ ] R3-34 Agreement of speakers added by hand, and the fuller permission draft
+### [x] R3-34 Agreement of speakers added by hand, and the fuller permission draft (2026-12-09)
 - Model: sonnet
 - Needs: R3-20, R3-22
 - Can: A proposal the lecture team adds by hand records that the speaker agreed to have name, title and description published; and the draft permission text tells speakers what withdrawing does. Decided by Tobi on 9 December 2026.
@@ -1577,6 +1599,24 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 ### [H] R3-31 Teaching on live
 - Needs: R3-30, R3-27, R1-23, R2-26
 - Tobi: See `docs/HUMAN_TODO.md`, R3-31. Uploading main to live also ships the release 2 code, so the database goes live first (R2-26), or together with this release after its check. The board names the lecture team. An admin gives them the role on live. After the upload to live, the lecture team enters the real 2027 series, publishes it, and adds the selected 2027 speakers by hand (question 5).
+
+## Release 8: General Assembly (outline)
+
+Built after release 3 and before release 4 (decided by Tobi on 9 December 2026). Run `/plan-release 8`. The rules come from the statutes, summarized in `docs/STATUTES.md` (§ 4, § 9, § 13 to § 15). There is no mockup for this part: the planner proposes the screens in the mockup's style and lists the new wording for Tobi. Every task here touches personal data or e-mail to people, so all are `Model: opus`.
+
+- Member export with the e-mail address (R1-15 question 1), logged as before
+- Kind of membership on each member (ordinary or extraordinary, honorary as a mark), set by an admin and carried by the member import; only ordinary members vote and stand for the board
+- Assemblies: an admin creates an assembly (date, place or video link, agenda as text); invitations at least 14 days ahead; the agenda names statute changes or dissolution when they are to be decided
+- Making an extraordinary member ordinary (statutes § 5 (6)): on the board's proposal the assembly votes on it like any question (more than 50% of the votes cast); when it passes, an admin changes the member's kind from the result with one click, logged with the assembly and the vote
+- A profile switch "Send assembly invitations by post, not by e-mail" (statutes § 13 (4)) and a list of those members for the board
+- E-mail to all approved members from the admin area: preview, sending in small batches by the scheduler, a record of when and to how many, no opt-out for assembly invitations except the switch above, no addresses visible to anyone
+- Attendance: who is present at an assembly (needed for the minutes), kept apart from the ballots
+- Votes during the meeting: the assembly leader opens and closes each vote; present ordinary members vote on their phone or computer; the subject of a vote (expulsion, honorary membership) is left out of it
+- Secret ballots: the platform stores who has voted, separately from the ballots, so nobody, admins included, can link a ballot to a person; a voter cannot vote twice
+- Single questions: Yes, No or Abstain; more than 50% of the votes cast, or three quarters where the statutes ask for it; abstentions count as not cast
+- Board elections: each voter gives up to 9 votes, at most one per candidate; most votes win; deputies numbered by result; single-person elections as well
+- Results: exact counts shown after closing, a result sheet for the minutes, minutes readable by every member, and what is deleted when
+- Check sheet and release check `[H]`, with a trial vote among the board before the first real assembly
 
 ## Release 4: Conference pages (outline)
 

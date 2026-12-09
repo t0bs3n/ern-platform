@@ -45,12 +45,12 @@ Everything in 1.1, and in addition:
 
 ### 1.3 Speaker added by hand by the lecture team
 
-Everything in 1.1, entered by a member of the lecture team: the lecture texts, the speaker's name and e-mail address, expertise, availability and time zone, and the step the proposal starts at (Proposed, Selected or Scheduled). It is marked "added by hand" and is never linked to a member account, even when the speaker is a member.
+Everything in 1.1, entered by a member of the lecture team: the lecture texts, the speaker's name and e-mail address, expertise, availability and time zone, and the step the proposal starts at (Proposed, Selected or Scheduled). The form has a required box "The speaker agreed that name, title and description are published."; the time it was ticked is stored with the proposal. The proposal is marked "added by hand" and is never linked to a member account, even when the speaker is a member.
 
 Two points the board should see:
 
 - **Data about the person is stored before the person is told.** The e-mail "Your lecture on the ERN platform" is the first notice (only if the team ticks "Send the speaker the link now"; if not, the speaker is told when the team makes a private link later).
-- **The name, title and description can become public** when the lecture team publishes the program (1.5). The lecture team must have the speaker's agreement first. The platform does not check this and does not store it (see part 7, point 1).
+- **The name, title and description can become public** when the lecture team publishes the program (1.5). For a speaker added by hand, the lecture team must tick a box saying that the speaker agreed. The platform stores the time of the tick and does not publish such a speaker without it. A speaker who sends the form agrees by sending it; the form does not yet say so in plain words **[open: a sentence on the form, for the board]** (see part 7, point 1).
 
 ### 1.4 Speaker after "Scheduled": permissions and materials
 
@@ -228,11 +228,19 @@ There is no self-service button to delete a proposal. The lecture team can delet
 
 **Draft, for the board to approve.** Current version number stored with every permission: **`q2-2026-12-07`**. After the board approves or changes the wording, Claude replaces the text and sets a new version number in a small follow-up commit. Nothing goes live before that.
 
-**Decided by Tobi on 9 December 2026:** before the text goes to the board, task R3-34 adds plain sentences saying that withdrawing the recording takes the unit offline at once, that a video on YouTube or Twitch stays there until it is taken down there, that withdrawing both slide permissions deletes the slides, and that the speaker's name and the title appear in the public program. This part will then show the complete draft.
+**Decided by Tobi on 9 December 2026 and built in task R3-34:** the draft carries plain sentences saying that the speaker's name and the title appear in the public program, that withdrawing the recording takes the unit offline at once, that a video on YouTube or Twitch stays there until it is taken down there, and that withdrawing both slide permissions deletes the slides. The version number stays as it is until the board has decided.
 
-A speaker sees, in "My lectures" under "Permissions" (from "Scheduled"), this line first:
+A speaker sees, in "My lectures" under "Permissions" (from "Scheduled"), these lines first. The lecture team sees the same lines in the editor of a teaching unit, under "Permissions of the speaker":
 
 > Packages that teachers have already downloaded cannot be called back.
+>
+> Your name and the title of your lecture appear in the public program.
+>
+> If you withdraw the permission for the recording, the teaching unit goes offline at once.
+>
+> A video on YouTube or Twitch stays there until it is taken down there.
+>
+> If you withdraw both slide permissions, the slides are deleted.
 
 and then three tick boxes:
 
@@ -245,15 +253,15 @@ Buttons and messages around the text (also new wording): "Give these permissions
 Points about the wording for the board to look at:
 
 - The text does not say how long the recording stays online. In the plan it stays as an archive as long as the permission stands (part 3).
-- It does not say that withdrawing the recording permission takes the unit offline at once, or that the video itself stays on YouTube or Twitch until ERN removes it, or that withdrawing both slide permissions deletes the slides file. These effects are only in this list, not in the text the speaker sees.
-- It does not say that the speaker's name and the title and description are published in the program. That is covered by the proposal form's note and the listing e-mail, not by the permission text.
+- The sentence about the program names the speaker's name and the title. The program also shows the description of the lecture; the proposal form does not yet say so in plain words **[open: a sentence on the form, for the board]**, and the listing e-mail does not name it. The board may want the permission text to name the description too.
+- The sentence about the video says that it stays on YouTube or Twitch until it is taken down there. It does not say who takes it down. Tobi does this by hand (part 4.4).
 - The text does not mention the transcript's speaker words being public, other than "its transcript may be shown".
 
 ---
 
 ## 7. Open points for the board
 
-1. **Agreement of speakers added by hand before their name is published.** The program shows name, title and description once the lecture team publishes it. For the 2027 speakers entered by hand, the platform neither asks for nor stores their agreement. The board should decide how the lecture team gets it (for example in writing, before "Publish the program"), where that is kept, and for how long. The first e-mail may be the only notice before the speaker's data is stored.
+1. **Agreement of speakers added by hand before their name is published.** The program shows name, title and description once the lecture team publishes it. For the 2027 speakers entered by hand, the platform asks the lecture team to tick that the speaker agreed, stores the time, and does not publish the speaker without it (task R3-34). It does not store how the agreement was given or the proof. The board should decide how the lecture team gets it (for example in writing, before "Publish the program"), where that is kept, and for how long. The first e-mail may be the only notice before the speaker's data is stored.
 2. **Members who end their membership.** The account is anonymized (name and contact details removed), but proposals keep their own copy of name and e-mail address until the deletion periods run out, which can be up to 18 months or more. The policy sentence about ending a membership ("name and contact details removed within one month") should say that lecture proposals follow their own periods, or the board should decide that proposals are deleted or anonymized with the account. Tobi decided on 8 December 2026 that they stay unlinked; the board must write it into the policy.
 3. **Paper permissions.** For speakers whose permission was given on paper, the platform stores only the date. Where is the paper kept, who has access, and for how long? The same for written agreement under point 1.
 4. **Past lectures keep the speaker's name.** The public program copy of lectures that took place (name, title, description) has no deletion period, and lecture pages are meant to be permanent. Decide whether that is acceptable, and what happens if a speaker asks to have the name removed later. **[not confirmed: whether the lecture team can change a past lecture's public copy in the admin area]**
