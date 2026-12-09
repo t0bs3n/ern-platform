@@ -185,7 +185,9 @@ class User extends Authenticatable
 
         try {
             return Storage::disk(ProfilePhoto::DISK)->exists($this->photo_path);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('A profile photo file could not be checked.', ['error' => $e::class]);
+
             return false;
         }
     }

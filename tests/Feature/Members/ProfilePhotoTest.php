@@ -237,7 +237,9 @@ class ProfilePhotoTest extends TestCase
         $this->actingAs($this->member)->get('/members/profile?photo=too-large')->assertOk()
             ->assertSee('The photo is too large. Choose one under 5 MB.')->assertSee('Not saved.');
         // Another post to another address keeps the framework's plain answer.
-        $this->actingAs($this->member)->call('POST', '/members/profile/email', [], [], [], ['CONTENT_LENGTH' => 4_000_000_000])->assertStatus(413);
+        $plain = $this->actingAs($this->member)->call('POST', '/members/profile/email', [], [], [], ['CONTENT_LENGTH' => 4_000_000_000]);
+        $plain->assertStatus(413);
+        $this->assertStringContainsString('no-store', (string) $plain->headers->get('Cache-Control'));
         // A get with another word shows no message.
         $this->actingAs($this->member)->get('/members/profile?photo=anything')->assertDontSee('The photo is too large');
     }

@@ -1860,7 +1860,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The member page (R8-01) shows the last change "Ordinary member since <date>, by the General Assembly of <date>".
 - Test: The happy path with its log line; each refusal; nothing changes for a not-passed vote; access and the fresh password check.
 
-### [ ] R8-17 Profile photo
+### [x] R8-17 Profile photo (2026-12-09)
 - Model: opus
 - Needs: R8-01
 - Can: A member adds one optional photo, shown where the initials are now, and removes it at any time (decided by Tobi on 9 December 2026).

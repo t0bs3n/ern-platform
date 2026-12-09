@@ -264,6 +264,25 @@ class AnonymizeMemberTest extends TestCase
         $this->assertNull(User::whereKey($member->id)->value('photo_path'));
     }
 
+    public function test_ending_with_a_stale_copy_still_clears_a_photo_saved_in_between(): void
+    {
+        Storage::fake('local');
+        $stale = User::factory()->create(['listed_in_directory' => true]);
+        $stale = $stale->fresh();
+        $this->assertNull($stale->photo_path);
+
+        $fresh = User::query()->findOrFail($stale->id);
+        app(ProfilePhoto::class)->save($fresh, TestImages::upload(TestImages::jpegBytes(TestImages::draw(300, 300))));
+        $this->assertCount(1, Storage::disk('local')->allFiles('photos'));
+
+        app(AnonymizeMember::class)($stale, now());
+
+        $row = User::whereKey($stale->id)->first();
+        $this->assertNull($row->photo_path);
+        $this->assertNull($row->photo_updated_at);
+        $this->assertSame([], Storage::disk('local')->allFiles('photos'));
+    }
+
     public function test_a_rolled_back_ending_keeps_the_file(): void
     {
         Storage::fake('local');
