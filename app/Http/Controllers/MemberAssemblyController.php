@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Assembly\Attendance;
+use App\Assembly\OpenVotes;
 use App\Assembly\PageState;
 use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
@@ -32,12 +33,28 @@ class MemberAssemblyController extends Controller
     {
         $assembly = Assembly::visibleToMembers()->findOrFail($assembly);
 
-        return view('members.assemblies.show', [
+        return view('members.assemblies.show', self::page($request, $assembly));
+    }
+
+    /**
+     * The data of the page, also used by the ballot controller when it answers a refused ballot directly. `$typed` maps a vote id to
+     * the candidate ids to tick again (plain page data, never from the session).
+     *
+     * @param  array<int, list<int>>  $typed
+     * @return array<string, mixed>
+     */
+    public static function page(Request $request, Assembly $assembly, array $typed = []): array
+    {
+        $me = $request->user();
+
+        return [
             'assembly' => $assembly,
-            'me' => $request->user(),
+            'me' => $me,
             'state' => PageState::of($assembly),
-            'mine' => AssemblyAttendance::query()->where('assembly_id', $assembly->id)->where('user_id', $request->user()->id)->first(),
-        ]);
+            'mine' => AssemblyAttendance::query()->where('assembly_id', $assembly->id)->where('user_id', $me->id)->first(),
+            'open' => OpenVotes::forMember($assembly, $me),
+            'typed' => $typed,
+        ];
     }
 
     public function state(string $assembly): JsonResponse

@@ -226,6 +226,9 @@ class AppServiceProvider extends ServiceProvider
         // "I am present" and "I am leaving the assembly" (R8-10): 10 a minute per member.
         RateLimiter::for('assembly-presence', fn (Request $request) => Limit::perMinute(10)
             ->by(LimitKey::for('assembly-presence', (string) $request->user()?->id)));
+        // Casting a ballot (R8-13): 10 a minute per member. The key holds the member through the HMAC and never a choice.
+        RateLimiter::for('assembly-ballot', fn (Request $request) => Limit::perMinute(10)
+            ->by(LimitKey::for('ballot', (string) $request->user()?->id)));
         RateLimiter::for('other-sessions', fn (Request $request) => Limit::perMinutes(10, 5)
             ->by('other-sessions|'.$request->user()?->id)
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')

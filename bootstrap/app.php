@@ -58,6 +58,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'concern_events', 'concern_event_other', 'concern_type', 'concern_type_other', 'concern_description',
             'concern_more', 'concern_first', 'concern_last', 'concern_email', 'concern_trap_hp',
         ]);
+        // A ballot is never kept in the session (R8-13, docs/DATA_MODEL.md "Secret ballots" point 5): not the answer, not the ticks.
+        $exceptions->dontFlash(['ballot_answer', 'ballot_candidates', 'ballot_abstain']);
 
         // The form of the concern page can be open for hours. If its session ran out, the text typed so far is shown again
         // with a fresh token instead of the plain 419 page (R1-17). Only for a post from the site itself: a post from another

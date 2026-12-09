@@ -76,6 +76,67 @@
             </div>
         @endif
 
+        @if ($open !== [])
+            <div class="x-stack" id="votes">
+                <h2 class="x-h2">Open votes</h2>
+                @foreach ($open as $item)
+                    @php
+                        $vote = $item['vote'];
+                        $reason = $item['reason'];
+                        $election = $vote->isElection();
+                        $ticked = $typed[$vote->id] ?? [];
+                        $refused = $errors->hasBag('vote_'.$vote->id) ? $errors->getBag('vote_'.$vote->id)->first('ballot') : null;
+                    @endphp
+                    <div class="x-card x-stack" style="gap:.75rem" id="vote-{{ $vote->id }}">
+                        <h3 class="x-card-h" style="margin:0">{{ $vote->title }}</h3>
+                        @if ($reason === null)
+                            <p class="x-small" style="margin:0">Your vote is secret. You cannot change it after casting it.</p>
+                            {{-- No member id, no old(): the choice is never kept by the server for the next page. --}}
+                            <form method="POST" action="{{ route('members.assemblies.ballot', [$assembly->id, $vote->id]) }}" autocomplete="off" data-ballot class="x-stack" style="gap:.75rem">
+                                @csrf
+                                @if ($election)
+                                    <fieldset class="x-stack" style="gap:.5rem;border:0;padding:0;margin:0">
+                                        <legend class="x-small">
+                                            @if ((int) $vote->places === 1)
+                                                You have 1 vote. You may also give none.
+                                            @else
+                                                You have up to {{ (int) $vote->places }} votes, at most one per candidate. You may give fewer.
+                                            @endif
+                                        </legend>
+                                        @foreach ($item['candidates'] as $candidate)
+                                            <label class="x-check" for="c-{{ $vote->id }}-{{ $candidate->id }}"><input type="checkbox" id="c-{{ $vote->id }}-{{ $candidate->id }}" name="ballot_candidates[]" value="{{ $candidate->id }}" @checked(in_array($candidate->id, $ticked, true))><span>{{ $candidate->name }}</span></label>
+                                        @endforeach
+                                    </fieldset>
+                                    <div class="x-row">
+                                        <button class="btn btn-primary" type="submit">Cast my vote</button>
+                                        <button class="btn btn-outline" type="submit" name="ballot_abstain" value="1">Abstain</button>
+                                    </div>
+                                @else
+                                    <fieldset class="x-stack" style="gap:.5rem;border:0;padding:0;margin:0">
+                                        <legend class="x-small">Your answer</legend>
+                                        @foreach (['yes' => 'Yes', 'no' => 'No', 'abstain' => 'Abstain'] as $value => $text)
+                                            <label class="x-check" for="a-{{ $vote->id }}-{{ $value }}"><input type="radio" id="a-{{ $vote->id }}-{{ $value }}" name="ballot_answer" value="{{ $value }}" required><span>{{ $text }}</span></label>
+                                        @endforeach
+                                    </fieldset>
+                                    <div class="x-row">
+                                        <button class="btn btn-primary" type="submit">Cast my vote</button>
+                                    </div>
+                                @endif
+                            </form>
+                        @elseif ($reason === \App\Assembly\Eligibility::VOTED)
+                            <p style="margin:0">{{ $reason }} Your vote is counted.</p>
+                        @elseif ($reason === \App\Assembly\Eligibility::NOT_ORDINARY && $me->membership_kind === \App\Members\MembershipKind::Extraordinary && $me->membership_end_requested_at === null)
+                            <p style="margin:0">{{ $reason }} You may speak.</p>
+                        @else
+                            <p style="margin:0">{{ $reason }}</p>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
+        {{-- R8-14 puts the results here. --}}
+
         @if ($assembly->status !== \App\Models\Assembly::ENDED)
             <div class="x-card">
                 <h2 class="x-card-h">Your membership</h2>

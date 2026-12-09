@@ -32,6 +32,8 @@ class CastBallot
 
     public const CHOICE_TOO_MANY = 'You have %d votes. Choose at most %d candidates.';
 
+    public const CHOICE_TOO_MANY_ONE = 'You have 1 vote. Choose at most 1 candidate.';
+
     public const CHOICE_TWICE = 'Choose each candidate only once.';
 
     public const CHOICE_NOT_ON_BALLOT = 'This candidate is not on this ballot.';
@@ -119,7 +121,7 @@ class CastBallot
         }
         $places = max(1, (int) $locked->places);
         if (count($ids) > $places) {
-            return sprintf(self::CHOICE_TOO_MANY, $places, $places);
+            return $places === 1 ? self::CHOICE_TOO_MANY_ONE : sprintf(self::CHOICE_TOO_MANY, $places, $places);
         }
         if (count(array_unique($ids)) !== count($ids)) {
             return self::CHOICE_TWICE;

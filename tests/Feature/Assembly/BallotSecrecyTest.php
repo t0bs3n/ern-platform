@@ -113,6 +113,29 @@ class BallotSecrecyTest extends TestCase
         }
     }
 
+    public function test_a_cast_through_the_member_page_changes_only_one_voter_row_and_one_ballot_row(): void
+    {
+        config(['cache.default' => 'database', 'session.driver' => 'database', 'cache.stores.database.table' => 'cache']);
+        $member = $this->voter($this->assembly);
+        $before = $this->snapshot();
+
+        $this->actingAs($member)->post('/members/assemblies/'.$this->assembly->id.'/votes/'.$this->question->id.'/ballot', ['ballot_answer' => 'yes'])->assertRedirect();
+        $after = $this->snapshot();
+
+        $changed = [];
+        foreach ($after as $table => $rows) {
+            if ($rows !== $before[$table]) {
+                $changed[] = $table;
+            }
+        }
+        // The throttle counter lives in the cache table and the session table holds the flash "Your vote is counted.".
+        // Neither holds the choice; the two ballot tables change by one row each.
+        $this->assertSame(['assembly_ballots', 'assembly_voters'], array_values(array_diff($changed, ['cache', 'sessions', 'cache_locks'])));
+        foreach (['sessions', 'cache'] as $table) {
+            $this->assertStringNotContainsString('ballot_answer', implode("\n", $after[$table] ?? []));
+        }
+    }
+
     public function test_no_table_except_assembly_ballots_holds_a_ballot_id(): void
     {
         $this->castEverything();

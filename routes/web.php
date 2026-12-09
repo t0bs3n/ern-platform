@@ -48,6 +48,7 @@ use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MemberAreaController;
 use App\Http\Controllers\MemberAssemblyController;
 use App\Http\Controllers\MyLecturesController;
+use App\Http\Controllers\MemberBallotController;
 use App\Http\Controllers\MyLecturesLinkController;
 use App\Http\Controllers\MyLecturesResendController;
 use App\Http\Controllers\NewsController as PublicNewsController;
@@ -249,6 +250,9 @@ Route::prefix('members')->group(function () {
     });
 
     // The member directory and researcher pages (R1-13). Last in this group, so the fixed addresses above win.
+        // Casting a ballot (R8-13): the choice is in the POST body only. The form carries no member id.
+        Route::post('{assembly}/votes/{vote}/ballot', [MemberBallotController::class, 'cast'])->whereNumber(['assembly', 'vote'])
+            ->middleware('throttle:assembly-ballot')->name('.ballot');
     $memberSlug = '(?!(?:'.implode('|', User::RESERVED_SLUGS).')(?![a-z0-9-]))[a-z0-9-]+';
     Route::middleware(['auth', 'can:use-member-area'])->group(function () use ($memberSlug) {
         Route::get('directory', [DirectoryController::class, 'index'])->name('members.directory');
