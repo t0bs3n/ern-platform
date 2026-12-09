@@ -132,6 +132,20 @@ class BackupCopyTest extends TestCase
         $this->assertNull($this->value(SystemValue::BACKUP_COPY_SEAL_PROBLEM));
     }
 
+    public function test_without_sodium_no_copy_is_written_and_the_plain_backup_works(): void
+    {
+        $this->useKeys();
+        SealedCopy::pretendAvailable(false);
+        try {
+            $this->artisan('ern:backup-database')->assertSuccessful();
+        } finally {
+            SealedCopy::pretendAvailable(null);
+        }
+
+        $this->assertSame(['db-'.self::STAMP.'.sql.gz'], $this->files());
+        $this->assertSame('no-sodium', $this->value(SystemValue::BACKUP_COPY_SEAL_PROBLEM));
+    }
+
     public function test_a_malformed_key_writes_no_copy_keeps_the_plain_backup_and_sends_no_failure_mail(): void
     {
         Mail::fake();
@@ -180,6 +194,8 @@ class BackupCopyTest extends TestCase
         $disk->put('ern-backup-2027-01-20-030000.zip', 'a plain zip left by a killed run');
         $disk->put('ern-backup-2027-01-20-030000.sealed.part', 'a half-written copy');
         $disk->put('ern-backup-2027-02-03-000000.zip', 'a zip less than a day old');
+        $disk->put('ern-backup-2027-01-20-030000.zip.aB3dE9', 'the zip extension\'s temporary file of a killed run');
+        $disk->put('ern-backup-2027-02-03-000000.zip.aB3dE9', 'a temporary zip less than a day old');
         $disk->put('notes.txt', 'not ours');
 
         $this->artisan('ern:backup-database')->assertSuccessful();
@@ -189,6 +205,7 @@ class BackupCopyTest extends TestCase
             'ern-backup-2027-02-01-013000.sealed',
             'ern-backup-2027-02-01-013001.sealed',
             'ern-backup-2027-02-03-000000.zip',
+            'ern-backup-2027-02-03-000000.zip.aB3dE9',
             'ern-backup-'.self::STAMP.'.sealed',
             'notes.txt',
         ], $this->files());

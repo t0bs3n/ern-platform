@@ -36,8 +36,16 @@ final class SealedCopy
     /** True when PHP has the sodium functions this class needs. */
     public static function available(): bool
     {
-        return function_exists('sodium_crypto_box_seal') && function_exists('sodium_crypto_secretstream_xchacha20poly1305_init_push');
+        return self::$availableOverride ?? (function_exists('sodium_crypto_box_seal') && function_exists('sodium_crypto_secretstream_xchacha20poly1305_init_push'));
     }
+
+    /** Test seam: true or false pretends sodium is there or not; null (the default) asks PHP. */
+    public static function pretendAvailable(?bool $available): void
+    {
+        self::$availableOverride = $available;
+    }
+
+    private static ?bool $availableOverride = null;
 
     /**
      * The raw bytes of the public key from the setting's line.
@@ -126,13 +134,22 @@ final class SealedCopy
             $ad = self::MAGIC.$sealed;
             self::write($out, $ad.$header);
 
+            $total = 0;
             $current = self::fill($in, self::CHUNK);
             do {
                 $next = self::fill($in, self::CHUNK);
+                $total += strlen($current);
                 $tag = $next === '' ? SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL : SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_MESSAGE;
                 self::write($out, sodium_crypto_secretstream_xchacha20poly1305_push($state, $current, $ad, $tag));
                 $current = $next;
             } while ($tag !== SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL);
+
+            // A read error must never pass as the end of the file: the copy would be silently short.
+            // feof() alone is not enough (PHP reports end of file after some read errors), so the size must match too.
+            clearstatcache(true, $from);
+            if (! feof($in) || $total !== @filesize($from)) {
+                throw $failed;
+            }
 
             $flushed = fflush($out);
             $closed = fclose($out);
@@ -244,8 +261,9 @@ final class SealedCopy
     {
         $data = '';
         while (strlen($data) < $length) {
-            $piece = fread($handle, $length - strlen($data));
+            $piece = @fread($handle, $length - strlen($data));
             if ($piece === false || $piece === '') {
+                // End of file or a read error: the caller checks feof() to tell them apart.
                 break;
             }
             $data .= $piece;

@@ -333,7 +333,7 @@ If a restore fails, the site stays on the "back in a minute" page, so that nobod
 ### What it is
 
 - Every night, right after the backup, the platform makes a **sealed copy** of it. It holds the database backup and the two lists that live outside the database (the list of ended memberships and the record of withdrawn permissions). It lies beside the backups, as `ern-backup-<date>.sealed`.
-- **Once a week** the newest sealed copy goes to ERN's folder in Koofr. The server sends it by itself, over a secure connection (WebDAV). Nobody downloads anything. The job runs every night at 03:30 UTC and sends only when the last successful send is 6 days 12 hours old or more. If a week fails, it tries again the next night.
+- **Once a week** the newest sealed copy goes to ERN's folder in Koofr. The server sends it by itself, over a secure connection (WebDAV). Nobody downloads anything. The job runs every night at 03:30 UTC and sends only when the last successful send is 6 days 12 hours old or more. If a week fails, it tries again the next night. One upload may take 150 seconds plus one second per megabyte of the copy, at most 480 seconds, before it counts as failed.
 - After each successful send, the server deletes the copies in that folder that are older than 30 days. It only ever touches files that are named like its own copies, directly in that one folder.
 - **Only the private key opens a copy.** The server has only the public half and can never open a sealed copy again. The private key is never on the server, never in GitHub, never in a chat and never in an e-mail.
 - Without the key setting nothing is sealed and nothing is sent, and the plain backup works as before. A problem with the encrypted copy never stops the plain backup and sends no e-mail. It shows on the **System** page, and the overview warns admins when no copy has reached the storage for more than 8 days.
@@ -351,7 +351,7 @@ The folder `tools` is not part of the upload. It exists only in the repository, 
 
 ### 2. Put the public line into the live settings
 
-Copy the public line (it starts with `ern-backup-public-v1:`). In the file manager of the hosting, open `shared/.env` of the live site and put the line after `ERN_BACKUP_PUBLIC_KEY=`. Then upload once more, so that the site reads the setting (as for every change in `.env`). After the next night, the **System** page shows "Backup public key" with the same fingerprint as the tool printed. If it differs, the wrong line is in `.env`.
+Copy the public line (it starts with `ern-backup-public-v1:`). In the file manager of the hosting, open `shared/.env` of the live site and put the line after `ERN_BACKUP_PUBLIC_KEY=`. Then upload once more, so that the site reads the setting (as for every change in `.env`). Right after the upload, the **System** page shows "Backup public key" with the same fingerprint as the tool printed. If it differs, the wrong line is in `.env`.
 
 If you paste the private key by mistake, the System page says so in red and nothing is sealed. Remove the line at once and make a new key pair.
 

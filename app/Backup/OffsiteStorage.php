@@ -61,7 +61,7 @@ class OffsiteStorage
                 if ($handle === false) {
                     throw new OffsiteStorageException('answer');
                 }
-                $response = $this->client()->withBody(Utils::streamFor($handle), 'application/octet-stream')->send('PUT', $url);
+                $response = $this->client(self::uploadSeconds($path))->withBody(Utils::streamFor($handle), 'application/octet-stream')->send('PUT', $url);
                 if ($response->successful()) {
                     return;
                 }
@@ -155,9 +155,17 @@ class OffsiteStorage
     }
 
     /** Redirects are not followed: a redirect could lead the password to another host. TLS verification stays on. */
-    private function client(): PendingRequest
+    private function client(int $timeout = 150): PendingRequest
     {
-        return Http::withBasicAuth($this->user, $this->password)->withoutRedirecting()->connectTimeout(15)->timeout(150);
+        return Http::withBasicAuth($this->user, $this->password)->withoutRedirecting()->connectTimeout(15)->timeout($timeout);
+    }
+
+    /** 150 seconds plus one per megabyte, at most 480: the scheduler's run of 600 seconds has to cover it. */
+    public static function uploadSeconds(string $path): int
+    {
+        $megabytes = (int) ceil((int) @filesize($path) / 1048576);
+
+        return min(480, 150 + $megabytes);
     }
 
     private function refused(Response $response): OffsiteStorageException

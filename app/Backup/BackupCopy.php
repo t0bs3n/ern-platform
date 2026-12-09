@@ -21,8 +21,8 @@ class BackupCopy
     /** A sealed copy: the time in the name is the time of the plain backup it was made from (UTC). */
     public const NAME = '/^ern-backup-(\d{4}-\d{2}-\d{2}-\d{6})\.sealed$/';
 
-    /** Leftovers of a run that was killed: the unsealed zip and the half-written sealed file. */
-    private const LEFTOVER = '/^ern-backup-(\d{4}-\d{2}-\d{2}-\d{6})\.(zip|sealed\.part)$/';
+    /** Leftovers of a run that was killed: the unsealed zip (also the zip extension's temporary name with 6 random characters) and the half-written sealed file. */
+    private const LEFTOVER = '/^ern-backup-(\d{4}-\d{2}-\d{2}-\d{6})\.(zip(\.[A-Za-z0-9]{6})?|sealed\.part)$/';
 
     /** The newest local copy must be younger than this to be sent, so a stale one never hides a broken nightly seal. */
     public const FRESH_HOURS = 48;

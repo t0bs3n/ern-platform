@@ -60,7 +60,10 @@ try {
             $handle = @fopen($target, 'xb');
             umask($umask);
             if ($handle === false || fwrite($handle, $private.PHP_EOL) === false || ! fclose($handle)) {
-                @unlink($target);
+                // Only a file this run created may be removed: when 'xb' failed, the file is not ours.
+                if ($handle !== false) {
+                    @unlink($target);
+                }
                 fail('The private key file could not be written here.');
             }
             @chmod($target, 0600);
@@ -69,7 +72,7 @@ try {
             echo 'Wrote '.PRIVATE_FILE.' in this folder. It is the PRIVATE key: it opens every backup copy.'.PHP_EOL;
             echo 'Keep it offline (two USB sticks kept apart), then delete it from this computer.'.PHP_EOL.PHP_EOL;
             echo 'Public key line, for ERN_BACKUP_PUBLIC_KEY in the live .env:'.PHP_EOL.$public.PHP_EOL.PHP_EOL;
-            echo 'Fingerprint (the System page shows the same after the next night): '.SealedCopy::fingerprint(SealedCopy::publicKey($public)).PHP_EOL;
+            echo 'Fingerprint (the System page shows the same right after the upload): '.SealedCopy::fingerprint(SealedCopy::publicKey($public)).PHP_EOL;
             break;
 
         case 'check':

@@ -113,6 +113,52 @@ class SealedCopyTest extends TestCase
         }
     }
 
+    public function test_a_dropped_or_swapped_chunk_is_refused(): void
+    {
+        [$public, $pair] = $this->keys();
+        $sealed = $this->seal(random_bytes(2 * SealedCopy::CHUNK + 5), $public);
+        $whole = (string) file_get_contents($sealed);
+        $chunk = SealedCopy::CHUNK + 17;
+        $head = substr($whole, 0, 112);
+        $chunks = [substr($whole, 112, $chunk), substr($whole, 112 + $chunk, $chunk), substr($whole, 112 + 2 * $chunk)];
+        $this->assertCount(3, $chunks);
+
+        $variants = [
+            'chunk 1 dropped' => $head.$chunks[1].$chunks[2],
+            'middle chunk dropped' => $head.$chunks[0].$chunks[2],
+            'two chunks swapped' => $head.$chunks[1].$chunks[0].$chunks[2],
+        ];
+        foreach ($variants as $label => $content) {
+            file_put_contents($this->folder.'/changed', $content);
+            try {
+                SealedCopy::open($this->folder.'/changed', $this->folder.'/opened', $pair);
+                $this->fail("A copy with $label was accepted.");
+            } catch (SealedCopyException $e) {
+                $this->assertSame('This copy is damaged or cut off.', $e->getMessage(), $label);
+            }
+            $this->assertFileDoesNotExist($this->folder.'/opened');
+            $this->assertFileDoesNotExist($this->folder.'/opened.part');
+        }
+    }
+
+    public function test_a_read_error_is_not_taken_for_the_end_of_the_file(): void
+    {
+        [$public] = $this->keys();
+        file_put_contents($this->folder.'/plain', 'invented dump');
+        // A directory opens for reading on Linux, but every read fails: that must not become an empty copy.
+        mkdir($this->folder.'/dir');
+        try {
+            SealedCopy::seal($this->folder.'/dir', $this->folder.'/sealed', $public);
+            $this->fail('A read error was accepted as an empty file.');
+        } catch (SealedCopyException $e) {
+            $this->assertSame('The encrypted copy could not be written.', $e->getMessage());
+        } finally {
+            rmdir($this->folder.'/dir');
+        }
+        $this->assertFileDoesNotExist($this->folder.'/sealed');
+        $this->assertFileDoesNotExist($this->folder.'/sealed.part');
+    }
+
     public function test_a_changed_byte_is_refused(): void
     {
         [$public, $pair] = $this->keys();

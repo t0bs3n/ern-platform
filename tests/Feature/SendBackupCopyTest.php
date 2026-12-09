@@ -244,6 +244,37 @@ class SendBackupCopyTest extends TestCase
         }
     }
 
+    public function test_a_too_many_requests_answer_is_retried_once(): void
+    {
+        $this->localCopy('2026-12-09-030000');
+        $this->putAnswers = [429, 201];
+
+        $this->send()->assertSuccessful();
+
+        $this->assertCount(2, $this->davRequests('PUT'));
+        Sleep::assertSequence([Sleep::for(30)->seconds()]);
+    }
+
+    public function test_the_upload_timeout_grows_with_the_size_and_is_capped(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'ern-size-');
+        try {
+            $this->assertSame(150, OffsiteStorage::uploadSeconds($file));
+            $handle = fopen($file, 'wb');
+            ftruncate($handle, 40 * 1048576 + 1);
+            fclose($handle);
+            clearstatcache();
+            $this->assertSame(191, OffsiteStorage::uploadSeconds($file));
+            $handle = fopen($file, 'wb');
+            ftruncate($handle, 900 * 1048576);
+            fclose($handle);
+            clearstatcache();
+            $this->assertSame(480, OffsiteStorage::uploadSeconds($file));
+        } finally {
+            @unlink($file);
+        }
+    }
+
     public function test_a_server_error_is_retried_once(): void
     {
         $this->localCopy('2026-12-09-030000');
