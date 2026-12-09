@@ -19,7 +19,7 @@ How to read it:
 5. [whether ERN has appointed a data protection officer, and if so, how to reach them]
 6. [all-inkl backup period]
 7. [whether and how long the hosting keeps copies of sent e-mail]
-8. [cloud storage provider for the encrypted copy] and [where that provider stores data]
+8. (decided on 9 December 2026: Koofr, Slovenia; check where Koofr stores data and sign its data processing terms)
 9. [roles of the people who keep the backup key]
 10. [how long the Ombudsperson keeps concern reports]
 11. [how long the board keeps requests to end a membership in its mailboxes]
@@ -324,7 +324,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Encryption in transit.** The site is reached over HTTPS.
 - **Records of team accounts.** For accounts with a role beyond member, each sign-in is recorded with the time and a coded value of the network (no address), for 90 days. Role changes, exports and content changes are recorded for 2 years, with numbers and action words only.
 - **Backups.** The database is backed up every night. Backups are kept for 30 days, so deleted data stays in them for up to 30 more days. Backups lie in a private folder on the server that cannot be opened from the web.
-- **Encrypted copy outside the hosting** [applies once this is live]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage ([cloud storage provider for the encrypted copy], [where that provider stores data]). It is kept 30 days and can be read only with a key that is kept offline by [roles of the people who keep the backup key].
+- **Encrypted copy outside the hosting** [applies once this is live]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address], in the EU [confirm with Koofr]). It is kept 30 days and can be read only with a key that is kept offline by [roles of the people who keep the backup key].
 - **Restores** apply again every ended membership and every withdrawn speaker permission made after the backup, before the site comes back.
 - **The hosting provider** keeps its own backups for [all-inkl backup period].
 
@@ -376,7 +376,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 **Processors.** We use service providers that process data on our behalf, under a processing agreement:
 
 - **all-inkl.com ([company name and address of the hosting provider]), Germany:** hosting of the website, the database, the files and backups, and ERN's mailbox that sends all e-mails from the platform.
-- **[cloud storage provider for the encrypted copy]** for the weekly encrypted backup copy [applies once this is live]. It cannot read the copy.
+- **Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address]** for the weekly encrypted backup copy [applies once this is live]. It cannot read the copy.
 
 **Within ERN.** Admins (board members), and team members as far as their role needs it: the database team for problem reports, the lecture team for proposals, the Ombudsperson for concern reports.
 
