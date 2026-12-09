@@ -1554,7 +1554,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Keep a small record of permission withdrawals outside the database (like the erasure list of R1-32): unit or proposal id, which permission, the time; no name, no text. `ern:restore-backup` reads it after `migrate` and withdraws those permissions again (recording off takes the unit offline; sharing off clears the slides as in decision 9), then deletes nothing else. Entries older than the backups kept are dropped. Update the restore warning and `docs/DEPLOY.md`.
 - Test: A withdrawal after the backup date is applied again after a restore; one before it changes nothing; the record holds no personal data; a missing or empty record file works; the restore output holds no personal data.
 
-### [ ] R3-33 The slides line says the same on the site and in the package
+### [x] R3-33 The slides line says the same on the site and in the package (2026-12-09)
 - Model: sonnet
 - Needs: R3-09, R3-08
 - Can: For a unit where sharing is allowed but no slides file exists, the teacher guide on the site and the downloaded package both say "The slides of the speaker are not part of this unit." Decided by Tobi on 9 December 2026.
