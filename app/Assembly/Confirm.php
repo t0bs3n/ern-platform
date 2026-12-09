@@ -27,6 +27,9 @@ class Confirm
 {
     public const ONLY_ELECTED = 'Only an elected candidate can accept the election.';
 
+    /** Wording for Tobi, 9 December 2026: at confirming the vote is already closed, so it does not say "stays open". */
+    public const MISMATCH = 'The counts do not match. Nothing was confirmed. Tell Tobi.';
+
     public const NO_RESULT = 'This vote has no result yet.';
 
     public function __construct(private readonly Tally $tally) {}
@@ -48,7 +51,7 @@ class Confirm
             if (! $this->stillMatches($row)) {
                 Log::warning('Vote counts did not match.', ['vote' => $row->id]);
 
-                return AssemblyVote::MISMATCH;
+                return self::MISMATCH;
             }
             AssemblyBallot::query()->where('vote_id', $row->id)->delete();
             AssemblyVoter::query()->where('vote_id', $row->id)->delete();

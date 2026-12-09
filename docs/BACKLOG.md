@@ -1824,7 +1824,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The candidates are shown only here, only while the vote is open, only to signed-in members (question 1).
 - Test: A present ordinary member votes once per vote; the second try is refused; each refusal reason shows instead of the form; a forged post for a closed vote, another assembly's vote, or by an extraordinary or absent member stores nothing; too many names shows the page again with the ticks and writes nothing to the session; the success message holds no choice; the HTML of the page holds no count while the vote is open; a guest is sent to sign-in; the candidates are not in any public page.
 
-### [ ] R8-14 Counting, results and confirming
+### [x] R8-14 Counting, results and confirming (2026-12-09)
 - Model: opus
 - Needs: R8-13, question 4
 - Can: When a vote closes, the exact counts and the outcome appear; when the admin confirms the result, the record of who voted is deleted.

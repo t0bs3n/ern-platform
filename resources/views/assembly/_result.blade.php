@@ -26,7 +26,7 @@
         </div>
         <p style="margin:0">Empty ballots: {{ (int) $vote->empty_count }}. Ballots cast: {{ (int) $vote->ballots_count }}. Ordinary members present and entitled: {{ (int) $vote->present_count }}.</p>
         @if ($hasTie)
-            <p style="margin:0">Tie: nobody is elected for the last place. Hold a new election between the tied candidates.</p>
+            <p style="margin:0">Tie: nobody is elected for the tied places. Hold a new election between the tied candidates.</p>
         @endif
         @foreach ($shared as $group)
             <p style="margin:0">Equal votes decide no order between {{ $group->pluck('name')->implode(', ') }}.</p>

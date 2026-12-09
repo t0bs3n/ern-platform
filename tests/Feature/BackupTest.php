@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Assembly\Attendance;
 use App\Assembly\CastBallot;
 use App\Assembly\UnfinishedVotes;
 use App\Backup\SqlDumper;
@@ -589,12 +590,12 @@ class BackupTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame(AssemblyVote::CANCELED, $open->fresh()->status);
-        $this->assertSame(AssemblyVote::CLOSED, $closed->fresh()->status);
+        $this->assertSame(AssemblyVote::CONFIRMED, $closed->fresh()->status);
         $this->assertSame([3, 2, 1, 0], [$closed->fresh()->ballots_count, $closed->fresh()->yes_count, $closed->fresh()->no_count, $closed->fresh()->abstain_count]);
         $this->assertSame(0, DB::table('assembly_voters')->count());
         $this->assertSame(0, DB::table('assembly_ballots')->count());
-        $this->assertSame([$closed->id], DB::table('assembly_vote_exclusions')->pluck('vote_id')->map(fn ($id) => (int) $id)->all());
-        $this->assertSame(1, app(UnfinishedVotes::class)->count($assembly), 'only the closed vote is unfinished');
+        $this->assertSame(0, DB::table('assembly_vote_exclusions')->count(), 'the exclusions of the closed vote are deleted as well');
+        $this->assertSame(0, app(UnfinishedVotes::class)->count($assembly), 'the open vote is canceled and the closed vote is confirmed');
         // The member may vote again in a vote that is held anew.
         $again = (new AssemblyVote)->forceFill(['assembly_id' => $assembly->id, 'position' => 3, 'kind' => 'question', 'topic' => 'general', 'title' => 'Held again', 'majority' => 'simple', 'status' => AssemblyVote::OPEN]);
         $again->save();
@@ -607,6 +608,54 @@ class BackupTest extends TestCase
 
         $this->artisan('ern:restore-backup', ['file' => $this->backups()[0], '--force' => true])
             ->expectsOutputToContain('Votes that were open in the backup and are canceled now: 0. Hold them again.')
+            ->expectsOutputToContain('Votes that were closed in the backup are confirmed now with their counts: 0.')
             ->assertSuccessful();
+    }
+
+    public function test_a_restore_confirms_closed_votes_with_their_counts_and_the_assembly_can_end(): void
+    {
+        [$assembly, $open, $closed] = $this->votesInOneAssembly();
+        $closed->forceFill(['present_count' => 4])->save();
+        $confirmed = (new AssemblyVote)->forceFill([
+            'assembly_id' => $assembly->id, 'position' => 3, 'kind' => 'question', 'topic' => 'general', 'title' => 'Done', 'majority' => 'simple', 'status' => AssemblyVote::CONFIRMED,
+            'confirmed_at' => '2027-01-01 08:00:00', 'ballots_count' => 1, 'yes_count' => 1, 'no_count' => 0, 'abstain_count' => 0,
+        ]);
+        $confirmed->save();
+        $left = User::factory()->ordinary()->create();
+        DB::table('assembly_vote_exclusions')->insert(['vote_id' => $closed->id, 'user_id' => $left->id]);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        // A hand-made backup that holds a voter row and a ballot row of the closed vote (the real dump leaves them out), so the
+        // restore itself has to delete them.
+        $lines = explode("\n", rtrim($this->lines($this->backups()[0]), "\n"));
+        $this->assertSame(SqlDumper::END, array_pop($lines));
+        $lines[] = "INSERT INTO assembly_voters (vote_id, user_id) VALUES ({$closed->id}, {$left->id});";
+        $lines[] = "INSERT INTO assembly_ballots (id, vote_id, answer, choices) VALUES ('".str_repeat('b', 32)."', {$closed->id}, 'yes', NULL);";
+        $lines[] = SqlDumper::END;
+        $backup = 'db-2027-01-01-000000.sql.gz';
+        Storage::disk('backups')->put($backup, gzencode(implode("\n", $lines)."\n"));
+        $this->travel(1)->minutes();
+
+        $this->artisan('ern:restore-backup', ['file' => $backup, '--force' => true])
+            ->expectsOutputToContain('Votes that were closed in the backup are confirmed now with their counts: 1.')
+            ->doesntExpectOutputToContain('Closed question')
+            ->assertSuccessful();
+
+        $vote = $closed->fresh();
+        $this->assertSame(AssemblyVote::CONFIRMED, $vote->status);
+        $this->assertSame([4, 3, 2, 1, 0], [$vote->present_count, $vote->ballots_count, $vote->yes_count, $vote->no_count, $vote->abstain_count], 'no recount');
+        $this->assertNotNull($vote->confirmed_at);
+        $this->assertTrue($vote->confirmed_at->greaterThan(now()->subMinutes(5)));
+        $this->assertNull($vote->confirmed_by);
+        $this->assertSame(0, DB::table('assembly_voters')->count());
+        $this->assertSame(0, DB::table('assembly_ballots')->count());
+        $this->assertSame(0, DB::table('assembly_vote_exclusions')->count());
+        $this->assertSame(AssemblyVote::CANCELED, $open->fresh()->status);
+        // A vote that was confirmed before keeps its own time.
+        $this->assertSame('2027-01-01 08:00:00', $confirmed->fresh()->confirmed_at->format('Y-m-d H:i:s'));
+
+        // "End the assembly" works afterwards.
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+        $this->assertNull(app(Attendance::class)->end($assembly->fresh(), $admin));
+        $this->assertSame(Assembly::ENDED, $assembly->fresh()->status);
     }
 }

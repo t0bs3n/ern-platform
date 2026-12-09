@@ -147,6 +147,7 @@ class RestoreBackup extends Command
             $stoppedMailings = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)
                 ->update(MemberMailing::stopValues());
             $canceledVotes = $this->cancelOpenVotes();
+            $confirmedVotes = $this->confirmClosedVotes();
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
             $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);
@@ -164,6 +165,7 @@ class RestoreBackup extends Command
         $this->info('Ended memberships applied again: '.$reapplied.'.');
         $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');
         $this->info('Votes that were open in the backup and are canceled now: '.$canceledVotes.'. Hold them again.');
+        $this->info('Votes that were closed in the backup are confirmed now with their counts: '.$confirmedVotes.'.');
         $this->info('Permissions withdrawn again: '.$withdrawn['units'].' units, '.$withdrawn['proposals'].' proposals.');
         if ($backupTime->lessThan(CarbonImmutable::now('UTC')->subDays(WithdrawalRecord::KEEP_DAYS))) {
             $this->warn('The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units.');
@@ -181,7 +183,7 @@ class RestoreBackup extends Command
      * A vote that was open in the backup has no ballots and no voter rows there (the backup leaves them out), so the members
      * who voted could vote again and the count could be wrong. It is canceled (R8-11, decided by Tobi on 9 December 2026), and
      * the rest of the secret record of every vote (voters, ballots, exclusions) is deleted with it. A vote that was closed in the
-     * backup keeps its counts. Returns the number of votes canceled. No name, no wording.
+     * backup keeps its counts and is confirmed (see below). Returns the number of votes canceled. No name, no wording.
      */
     private function cancelOpenVotes(): int
     {
@@ -195,6 +197,30 @@ class RestoreBackup extends Command
             }
 
             return count($open);
+        });
+    }
+
+    /**
+     * A vote that was closed but not confirmed in the backup cannot be confirmed by counting: its ballots are not in the backup, so
+     * "Confirm the result" would find no ballots and refuse for good, and the assembly could never end (R8-14, decided by Tobi on
+     * 9 December 2026: "restore confirms it"). It is confirmed here with the counts written at closing, without a recount. Its
+     * exclusions and any voter or ballot rows are deleted, confirmed_at is now and confirmed_by stays empty (nobody confirmed it).
+     * Returns the number of votes confirmed. No name, no wording.
+     */
+    private function confirmClosedVotes(): int
+    {
+        return DB::transaction(function (): int {
+            $closed = DB::table('assembly_votes')->where('status', AssemblyVote::CLOSED)->pluck('id')->all();
+            if ($closed !== []) {
+                DB::table('assembly_voters')->whereIn('vote_id', $closed)->delete();
+                DB::table('assembly_ballots')->whereIn('vote_id', $closed)->delete();
+                DB::table('assembly_vote_exclusions')->whereIn('vote_id', $closed)->delete();
+                DB::table('assembly_votes')->whereIn('id', $closed)->update([
+                    'status' => AssemblyVote::CONFIRMED, 'confirmed_at' => now(), 'confirmed_by' => null, 'updated_at' => now(),
+                ]);
+            }
+
+            return count($closed);
         });
     }
 

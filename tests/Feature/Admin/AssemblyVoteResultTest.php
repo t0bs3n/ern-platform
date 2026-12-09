@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\LogLines;
+use App\Assembly\Attendance;
 use App\Assembly\CastBallot;
 use App\Assembly\Confirm;
 use App\Assembly\PageState;
@@ -142,8 +143,23 @@ class AssemblyVoteResultTest extends TestCase
 
         $this->close($vote)->assertSessionHasNoErrors();
 
-        // The two who voted are the only ones still entitled: the extraordinary member, the member who left, the subject and the left-out member are not counted.
+        // The two who voted are the only ones still entitled: the extraordinary member, the member who left without voting, the subject and the left-out member are not counted.
         $this->assertSame(2, $vote->fresh()->present_count);
+    }
+
+    public function test_a_member_who_voted_and_then_left_is_counted_in_present_count(): void
+    {
+        $vote = $this->question(['yes', 'no', 'yes']);
+        $gone = AssemblyVoter::query()->where('vote_id', $vote->id)->orderBy('user_id')->value('user_id');
+        AssemblyAttendance::query()->where('user_id', $gone)->update(['left_at' => now()]);
+        $notVoted = $this->voter($this->assembly);
+        AssemblyAttendance::query()->where('user_id', $notVoted->id)->update(['left_at' => now()]);
+
+        $this->close($vote)->assertSessionHasNoErrors();
+
+        // Two are still entitled, the one who voted and left is added; the one who left without voting is not.
+        $this->assertSame(3, $vote->fresh()->present_count);
+        $this->assertSame(3, $vote->fresh()->ballots_count);
     }
 
     public function test_closing_refuses_when_voters_and_ballots_differ(): void
@@ -235,10 +251,38 @@ class AssemblyVoteResultTest extends TestCase
 
         $this->confirm($vote)->assertSessionHasErrors('vote');
 
-        $this->assertSame(AssemblyVote::MISMATCH, session('errors')->first('vote'));
+        $this->assertSame(Confirm::MISMATCH, session('errors')->first('vote'));
         $this->assertSame('closed', $vote->fresh()->status);
         $this->assertSame(3, AssemblyVoter::query()->count());
         $this->assertSame(3, AssemblyBallot::query()->count());
+    }
+
+    public function test_the_mismatch_at_confirming_has_its_own_words_without_stays_open(): void
+    {
+        $this->assertSame('The counts do not match. Nothing was confirmed. Tell Tobi.', Confirm::MISMATCH);
+        $this->assertStringNotContainsString('stays open', Confirm::MISMATCH);
+    }
+
+    /**
+     * After "restore confirms it" a closed vote whose counts do not match can only come from a real fault (a ballot lost or changed
+     * by hand). Then the vote stays closed, "Confirm the result" refuses with the words for Tobi, and "End the assembly" is refused with
+     * "Close and confirm every vote first.": the assembly stays in session until Tobi has found the fault. Nothing is deleted meanwhile.
+     */
+    public function test_a_mismatch_at_confirming_keeps_the_assembly_from_ending(): void
+    {
+        $vote = $this->question(['yes', 'no']);
+        $this->close($vote);
+        AssemblyBallot::query()->where('vote_id', $vote->id)->limit(1)->delete();
+
+        $this->confirm($vote)->assertSessionHasErrors(['vote' => Confirm::MISMATCH]);
+        $this->actingAs($this->admin)->post('/admin/assembly/'.$this->assembly->id.'/end')
+            ->assertSessionHasErrors(['assembly' => Attendance::OPEN_VOTES]);
+
+        $this->assertSame('closed', $vote->fresh()->status);
+        $this->assertSame('open', $this->assembly->fresh()->status);
+        $this->assertSame(2, AssemblyVoter::query()->where('vote_id', $vote->id)->count());
+        $this->assertSame(1, AssemblyBallot::query()->where('vote_id', $vote->id)->count());
+        $this->assertSame(0, MemberAdminLog::query()->where('action', MemberAdminLog::VOTE_CONFIRMED)->count());
     }
 
     public function test_confirm_refuses_when_a_ballot_was_removed_after_closing(): void
@@ -370,7 +414,7 @@ class AssemblyVoteResultTest extends TestCase
         $this->close($tie);
         $page = $this->actingAs($this->admin)->get($this->path($this->assembly, $tie))->assertOk();
         $page->assertSee('Candidate')->assertSee('Rank')->assertSee('Tie')->assertSee('Not elected')->assertSee('Elected')
-            ->assertSee('Empty ballots: 1. Ballots cast: 9.', false)->assertSee('Tie: nobody is elected for the last place. Hold a new election between the tied candidates.')
+            ->assertSee('Empty ballots: 1. Ballots cast: 9.', false)->assertSee('Tie: nobody is elected for the tied places. Hold a new election between the tied candidates.')
             ->assertDontSee('Equal votes decide no order');
 
         [$shared, $d] = $this->election([3, 2, 2, 1], 3);

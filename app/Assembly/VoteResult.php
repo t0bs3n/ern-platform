@@ -31,7 +31,7 @@ class VoteResult
         }
 
         $values = [
-            'present_count' => $this->eligibility->entitled($vote)->count(),
+            'present_count' => $this->presentCount($vote),
             'ballots_count' => (int) $tally['ballots'],
         ];
         if ($vote->isElection()) {
@@ -50,6 +50,18 @@ class VoteResult
         $vote->forceFill($values);
 
         return null;
+    }
+
+    /**
+     * Ordinary members present and entitled at the moment of closing, plus members who have a voter row in this vote and are not among
+     * them (they voted and then left, or their membership changed). Only ids are counted, never a choice (Tobi, 9 December 2026: "count them").
+     */
+    private function presentCount(AssemblyVote $vote): int
+    {
+        $entitled = $this->eligibility->entitled($vote);
+        $others = AssemblyVoter::query()->where('vote_id', $vote->id)->whereNotIn('user_id', (clone $entitled)->select('id'))->count();
+
+        return $entitled->count() + $others;
     }
 
     /**
