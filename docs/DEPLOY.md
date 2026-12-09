@@ -304,7 +304,14 @@ Everything entered after the backup was made is gone from the site. It is still 
 
 **A membership ended in the platform stays ended.** The platform keeps a list of ended memberships outside the database, in `ern-next/shared/storage/app/erasures`. A restore applies every ending on that list again before the site comes back. The list holds no names and no member numbers. Never delete or edit this folder. Anything else deleted **by hand** since the backup is back after a restore and must be deleted again.
 
-After a restore, ask members who changed their password after the backup date to change it again. Release 3 adds its own clean-up to the restore (R3-26). A copy restored from the off-site place (R1-34) goes to live only, never to staging (security decision SEC-04).
+After a restore, ask members who changed their password after the backup date to change it again. A copy restored from the off-site place (R1-34) goes to live only, never to staging (security decision SEC-04).
+
+**Teaching after a restore (R3-26).** The restore runs `ern:delete-old-proposals`, so proposals that ran out of their keeping period since the backup are deleted again by themselves. A proposal of a member whose membership ended is unlinked from the account again by the list of ended memberships. The restore prints a warning, and these things must be checked by hand, because the backup has the older state:
+- **A withdrawn permission is back.** If a speaker withdrew the recording permission after the backup date, the unit may be public again. Ask the lecture team at once which speakers withdrew since then, and take those units offline.
+- **A renewed private link is undone.** The old link works again, and the new one does not. The old link may be the one that was lost or leaked. The lecture team renews again the links it renewed since the backup date, and speakers use "Send me my link again".
+- **A changed speaker address is back to the old one.** Change it again.
+- **A proposal deleted by hand (spam) is back.** Delete it again.
+- **A slides path may point to a file that was deleted since.** The download then answers "not found", and the speaker uploads the file again.
 
 **The erasure key.** The list is protected by its own key, `ERN_ERASURE_KEY` in `ern-next/shared/.env`. It is not the application key. The first upload makes it (when the line is empty and no list exists yet) and never prints it. After the first live upload, copy it once from `shared/.env` in the file manager to the offline place of the key holders (R1-33), next to the backup private key. Never put it into GitHub, a chat or an e-mail. If a restore stops with "The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.", put the key from the key holders' copy back into `shared/.env`, upload once more (so the site reads the setting), then restore. Never make a new key while the list exists: the upload refuses that. On staging the list holds only invented members; if staging's key is lost, ask Claude.
 

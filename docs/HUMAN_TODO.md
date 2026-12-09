@@ -136,6 +136,7 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
      - the speaker's permissions, kept as long as the teaching unit exists;
      - uploaded slides, and that the slides file is deleted when a speaker withdraws both slide permissions;
      - that once a proposal is deleted, a speaker changes or withdraws a permission by writing to the lecture team;
+     - that when a membership ends, the member's lecture proposals are unlinked from the account and stay reachable by their private link until they are deleted by the rules above;
      - that recordings come from YouTube or Twitch and load only when a visitor presses "Play here", after which YouTube or Twitch sets its own cookies.
   4. Type `/done R3-27`. This must be done before release 3 goes live.
 - **R3-30 Release check (about two hours for the tester).**

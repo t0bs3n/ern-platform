@@ -6,11 +6,14 @@ use App\Database\SavedSearches;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
 use App\Models\ContentLog;
+use App\Models\LectureProposal;
+use App\Models\ProposalFeedback;
 use App\Models\Publication;
 use App\Models\TeamSignIn;
 use App\Models\User;
 use App\Search\PublicationQuery;
 use App\Support\LimitKey;
+use App\Teaching\ProposalLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -111,5 +114,38 @@ class AnonymizeMemberTest extends TestCase
 
         $this->assertDatabaseHas('content_log', ['actor_id' => $member->id, 'item_id' => 1]);
         $this->assertDatabaseHas('team_sign_ins', ['member_id' => $member->id]);
+    }
+
+    public function test_ending_a_membership_keeps_the_proposals_without_user_id_and_their_private_link_works(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $proposal = LectureProposal::factory()->create(['user_id' => $member->id, 'step' => 1, 'title' => 'An invented lecture title']);
+        $token = ProposalLink::issue($proposal);
+        $theirs = LectureProposal::factory()->create(['user_id' => $other->id]);
+        $clock = $proposal->fresh()->step_changed_at;
+
+        app(AnonymizeMember::class)($member, now());
+
+        $kept = $proposal->fresh();
+        $this->assertNotNull($kept);
+        $this->assertNull($kept->user_id);
+        $this->assertSame('An invented lecture title', $kept->title);
+        $this->assertEquals($clock, $kept->step_changed_at);
+        $this->assertSame($other->id, $theirs->fresh()->user_id);
+        $this->get('/teaching/my-lectures/'.$token)->assertOk()->assertSee('An invented lecture title');
+        $this->assertSame('unlink', AnonymizeMember::REFERENCES['lecture_proposals.user_id']);
+    }
+
+    public function test_the_owner_and_the_feedback_author_are_kept(): void
+    {
+        $member = User::factory()->withRoles(Role::LectureTeam)->create();
+        $proposal = LectureProposal::factory()->create(['owner_id' => $member->id]);
+        $feedback = ProposalFeedback::factory()->create(['lecture_proposal_id' => $proposal->id, 'sent_by' => $member->id]);
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertSame($member->id, $proposal->fresh()->owner_id);
+        $this->assertSame($member->id, $feedback->fresh()->sent_by);
     }
 }

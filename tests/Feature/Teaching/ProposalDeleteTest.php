@@ -63,6 +63,22 @@ class ProposalDeleteTest extends TestCase
         Storage::disk('local')->assertExists('teaching/proposals/'.$other->id.'/invented-slides.pdf');
     }
 
+    public function test_the_spam_delete_also_removes_from_speaker_from_the_unit_draft(): void
+    {
+        $proposal = LectureProposal::factory()->create(['step' => 1, 'outcome' => 'declined', 'outcome_at' => now()]);
+        $unit = TeachingUnit::factory()->create([
+            'lecture_proposal_id' => $proposal->id,
+            'draft' => ['title' => 'A draft title', 'from_speaker' => ['reading' => 'INVENTED', 'questions' => null, 'activity' => null, 'accepted_at' => 1800000000]],
+        ]);
+
+        $this->destroy($proposal)->assertRedirect('/admin/teaching/proposals');
+
+        $draft = $unit->fresh()->draft;
+        $this->assertArrayNotHasKey('from_speaker', $draft);
+        $this->assertSame('A draft title', $draft['title']);
+        $this->assertNull($unit->fresh()->lecture_proposal_id);
+    }
+
     public function test_declined_and_withdrawn_proposals_can_be_deleted(): void
     {
         foreach (['declined', 'withdrawn'] as $outcome) {

@@ -99,6 +99,12 @@ class ProfileTest extends TestCase
             ->assertDontSee('I am available as');
     }
 
+    public function test_the_profile_says_what_download_my_data_leaves_out(): void
+    {
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()
+            ->assertSee('A file with everything the platform stores about you, except the lecture team\'s internal notes. Ask the board for those.', false);
+    }
+
     public function test_a_member_saves_details_and_choices(): void
     {
         $this->actingAs($this->member)->put('/members/profile', $this->details() + ['listed_in_directory' => '1', 'show_discord_in_directory' => '1'])
