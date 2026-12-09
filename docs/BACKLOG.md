@@ -604,6 +604,18 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - That error log files can hold the values of a failed database request goes into the privacy policy (R2-22).
 - Test: A news title with a control character gives a valid feed. A Crossref redirect is refused (`Http::fake`). A reset works with the address typed into the form, and the reset e-mail's link holds no address. Both feeds send the 15-minute cache header.
 
+### [ ] R1-53 "End my membership" follows the statutes
+- Model: opus
+- Needs: R1-31
+- Can: A member who presses "End my membership" has left ERN; the board confirms instead of deciding. Leaving is a right without notice period (statutes § 6), and the request counts as the written declaration (decided by Tobi on 9 December 2026).
+- Do:
+  - The profile text says that sending ends the membership, that the board confirms by e-mail, and that the account is anonymized within one month (new wording, for Tobi to approve; today: "Your request goes to the board. Nothing is deleted until the board has spoken with you.").
+  - The e-mail to the admins no longer asks them to confirm before ending the membership; it says the member has left and that the membership must be ended in the admin area within one month.
+  - The "Needs attention" line and the admin member page read "Left on ..." instead of "Asked to end the membership on ...".
+  - Nothing else changes: the anonymization still happens when an admin presses "End membership", within one month.
+  - Update the brief of R1-31, `docs/privacy-policy-draft.md` section 4 and the release 1 check sheet where they describe the old process.
+- Test: The new texts show on the profile, in the e-mail and on the admin pages; the old sentences are gone; the request still needs the confirmation box; a wrong role still cannot end a membership.
+
 ### [ ] R1-52 "Send through ERN" only for members open to collaboration
 - Model: sonnet
 - Needs: R1-13

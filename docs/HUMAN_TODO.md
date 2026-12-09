@@ -171,7 +171,6 @@ Already decided: the confirmation e-mail after "Become a Member" is a fixed text
 The statutes (summary in `docs/STATUTES.md`) allow digital assemblies and secret online voting (§ 13 (6), § 15 (2)), so nothing needs to change there. The board still decides:
 
 - **Kind of membership:** before the first online vote, the board gives an admin the list of who is an ordinary and who is an extraordinary member, so the platform knows who may vote (only ordinary members, § 15 (4)).
-- **"Written" on the platform:** the statutes ask for a written application (§ 5), a written exit declaration (§ 6) and written invitations (§ 13 (4), where unsigned e-mail is enough). Does a form sent on the platform count as written for joining and leaving? If not, the platform's texts must tell members to also write to the board.
 - **Data the statutes list but the platform does not collect:** date of birth, postal address and phone number (§ 4 (5)). If the board keeps them, it keeps them outside the platform; the privacy policy says so.
 - **How long** attendance lists, results and the record of who voted are kept.
 - The privacy policy gets a section on the assembly e-mails and on voting (drafted in `docs/privacy-policy-draft.md`).

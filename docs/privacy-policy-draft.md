@@ -25,7 +25,7 @@ How to read it:
 11. [how long the board keeps requests to end a membership in its mailboxes]
 12. [how long the record of membership decisions is kept]
 13. [how and where the association keeps date of birth, address and phone, if it keeps them]
-14. [applies once release 8 is live: you can switch this in your profile, "Send assembly invitations by post, not by e-mail".]
+14. (resolved: release 8 adds a profile switch for this, see section 5)
 15. [how long assembly records are kept] (to be decided by the board)
 16. [how the lecture team records a hand-added speaker's agreement, and how long that proof is kept]
 17. [where paper permissions are kept, and for how long]
@@ -43,8 +43,8 @@ How to read it:
 
 ### Points where the statutes and the platform differ, or where the board must decide
 
-1. **Applying (§ 5).** The statutes speak of a written application and a written confirmation. The platform takes applications online and confirms by e-mail. Decide whether this counts as "written" (text form), or whether the statutes need a change.
-2. **Leaving (§ 6).** Leaving is a right, by written declaration, without the board's agreement. The platform's current process says otherwise: the profile answers "The board will contact you. Nothing is deleted until then.", the e-mail to admins says "Reply to the member to confirm before you end the membership", and the earlier R1-05 list says "once the board agrees". This draft says what the statutes say. The process and the wording on the platform should follow, and the board should decide whether the online button counts as a written declaration.
+1. **Applying (§ 5).** The statutes speak of a written application and a written confirmation. The platform takes applications online and confirms by e-mail. **Decided by Tobi on 9 December 2026:** the online application counts as written.
+2. **Leaving (§ 6).** Leaving is a right, by written declaration, without the board's agreement. The platform's current process says otherwise: the profile answers "The board will contact you. Nothing is deleted until then.", the e-mail to admins says "Reply to the member to confirm before you end the membership", and the earlier R1-05 list says "once the board agrees". This draft says what the statutes say. **Decided by Tobi on 9 December 2026:** the request sent with "End my membership" counts as the written declaration. Task R1-53 changes the platform's wording and process to match.
 3. **Data the association keeps (§ 4 (5)).** The statutes list date of birth, address and phone number. The platform collects none of these. It collects other data the statutes do not list (institution, country, city, career stage, research interests, ORCID iD, Discord name). Decide whether the association keeps the listed data anywhere else (for example the old member list), and whether the statutes or the policy should list what is really kept.
 4. **Kind of membership (§ 4, § 15).** The platform does not store whether a member is ordinary or extraordinary, nor honors or association penalties. Only ordinary members vote, so release 8 adds the kind of membership (now planned); the board gives an admin the list of ordinary and extraordinary members.
 5. **E-mail invitations (§ 13 (4)).** An e-mail invitation is valid unless the member has expressly excluded e-mail. Release 8 now plans a profile switch "Send assembly invitations by post, not by e-mail" and a list of those members for the board. The platform holds no postal address, so the board invites them from its own records.
@@ -215,7 +215,7 @@ A member can be expelled by the General Assembly on the board's request; the mem
 
 [applies once the assembly features are live]
 
-**Invitations.** The board invites members to the General Assembly at least 14 days ahead. Under § 13 (4) of the statutes an e-mail is enough, unless you have expressly excluded e-mail. [how a member excludes e-mail for invitations] If you have, the board invites you in another written form.
+**Invitations.** The board invites members to the General Assembly at least 14 days ahead. Under § 13 (4) of the statutes an e-mail is enough, unless you have expressly excluded e-mail. [applies once release 8 is live:] You can switch this in your profile with "Send assembly invitations by post, not by e-mail". If you have, the board invites you in another written form.
 
 **E-mails to all members.** Admins can send one message to all approved members from the admin area, for example the invitation. The e-mails go out in small batches. The platform records when a message was sent and to how many members, not the addresses. No member sees another member's address.
 
