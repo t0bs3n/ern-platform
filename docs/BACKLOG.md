@@ -1476,7 +1476,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The speaker's texts never reach a public page without publishing.
   - Access as stated for the release.
 
-### [ ] R3-25 Overview lines and tiles for teaching
+### [x] R3-25 Overview lines and tiles for teaching (2026-12-09)
 - Model: opus
 - Needs: R3-24
 - Can: The lecture team sees on the admin overview what waits for it.
@@ -1494,7 +1494,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Each line appears with matching data and counts.
   - A Database Lead, an editor, a reviewer and a plain member see none of them.
 
-### [ ] R3-26 Deleting old proposals
+### [x] R3-26 Deleting old proposals (2026-12-09)
 - Model: opus
 - Needs: R3-18, R3-21, R3-23, question 4, R1-32
 - Can: Proposals are deleted when the privacy policy says so, without anyone remembering to.
