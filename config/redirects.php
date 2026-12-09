@@ -7,7 +7,6 @@
 | routes/web.php and lead to the post of the same name.
 |
 | Not here yet, because their new page does not exist:
-|   concern/     -> /report-a-concern   (R1-17)
 |   submission/  stays on the old site until our own submission form exists (release 5)
 |
 | Old addresses that are the same on the new site (about, news, imprint, get-involved)
@@ -15,6 +14,7 @@
 */
 
 return [
+    'concern' => '/report-a-concern',
     'lectures' => '/teaching',
     'conference' => '/conferences',
     'getinvolved' => '/get-involved',

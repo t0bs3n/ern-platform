@@ -15,6 +15,7 @@ class OldAddressesTest extends TestCase
     {
         parent::setUp();
         $this->seed(ContentSeeder::class);
+        config(['ern.concern.address' => 'ombudsperson@example.test']);
     }
 
     public function test_each_listed_address_redirects_once_permanently_to_a_page_that_answers(): void
@@ -36,6 +37,8 @@ class OldAddressesTest extends TestCase
     {
         $this->get('/conference')->assertRedirect('/conferences')->assertStatus(301);
         $this->get('/getinvolved/')->assertRedirect('/get-involved');
+        $this->get('/concern/')->assertRedirect('/report-a-concern')->assertStatus(301);
+        $this->get('/concern')->assertRedirect('/report-a-concern')->assertStatus(301);
 
         // Same address on the new site: no redirect needed.
         foreach (['/about', '/get-involved', '/news', '/imprint', '/about/', '/imprint/'] as $same) {

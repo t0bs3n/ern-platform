@@ -114,6 +114,35 @@ return [
     // The lecture team's address (R3-14): named in the confirmation e-mail of a proposal and in the form's messages.
     'lecture_team_email' => env('ERN_LECTURE_TEAM_EMAIL', 'board@esportsresearch.net'),
 
+    // The concern form (R1-17). The address is the Ombudsperson's own mailbox and nobody else reads it
+    // (Tobi, 9 December 2026). Reports go there and nowhere else; empty: the form refuses to send.
+    // The fallback address is named in the message when sending fails; the Code of Conduct names it too.
+    // The lists are what the form offers. "Other" stays last in both. Once a year, add the new conference
+    // at the top of 'events'; old years stay, so an old report still makes sense.
+    'concern' => [
+        'address' => env('ERN_CONCERN_ADDRESS', ''),
+        'fallback_address' => 'ernc@esportsresearch.net',
+        'events' => [
+            'ERN Conference 2027',
+            'ERN Conference 2026',
+            'ERN Conference 2025',
+            'ERN Conference 2024',
+            'ERN Conference 2022',
+            'ERN Conference 2021',
+            'ERN Supported Event',
+            'ERN Discord',
+            'ERN Twitch',
+            'ERN Meeting',
+            'Other',
+        ],
+        'types' => [
+            'Harassment or discrimination',
+            'Safety and security',
+            'Code of conduct violation',
+            'Other',
+        ],
+    ],
+
     // Password of the invented test users (database/seeders). Local only: empty on the server.
     'seed_password' => env('SEED_PASSWORD'),
 

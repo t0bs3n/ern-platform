@@ -188,6 +188,19 @@ class FormErrorNoticeTest extends TestCase
         $this->assertNotice($page, 'Not sent.', 'f-first_name', 2);
     }
 
+    public function test_a_refused_concern_report_says_not_sent_and_links_to_the_first_list(): void
+    {
+        config(['ern.concern.address' => 'ombudsperson@example.test']);
+        $page = $this->post('/report-a-concern', ['concern_description' => 'Kept text.']);
+
+        $page->assertStatus(422);
+        $this->assertSame(1, count($this->find($page, self::NOTICE)));
+        $this->assertSame('Not sent.', trim($this->find($page, self::NOTICE.'//strong')[0]->textContent));
+        $this->assertSame('#f-concern_events', $this->find($page, self::NOTICE.'//a')[0]->getAttribute('href'));
+        $this->assertCount(1, $this->find($page, '//*[@id="f-concern_events"]'));
+        $this->assertCount(1, $this->find($page, '//*[@id="f-concern_type-err"]'));
+    }
+
     public function test_one_wrong_field_in_the_application_says_field(): void
     {
         Mail::fake();

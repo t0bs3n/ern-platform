@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\TeachingUnitDeleteController;
 use App\Http\Controllers\Admin\TeachingUnitPermissionsController;
 use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
+use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\DirectoryController;
@@ -142,6 +143,9 @@ Route::get('imprint', [LegalPageController::class, 'imprint'])->name('imprint');
 Route::get('privacy', [LegalPageController::class, 'privacy'])->name('privacy');
 
 // Become a member (R1-09).
+// The concern form (R1-17): public on purpose, like /join. No sign-in, no role; CSRF stays on.
+Route::get('report-a-concern', [ConcernController::class, 'show'])->name('concern');
+Route::post('report-a-concern', [ConcernController::class, 'send'])->middleware('throttle:concern')->name('concern.send');
 Route::get('join', [JoinController::class, 'show'])->name('join');
 Route::post('join', [JoinController::class, 'store'])->middleware('throttle:join')->name('join.store');
 

@@ -54,8 +54,8 @@ How to read it:
 9. **Online voting.** The statutes summary says a digital assembly with secret online voting is allowed (§ 13 (6), § 15). `docs/HUMAN_TODO.md` asks the board to confirm this against the German text before release 8 goes live.
 10. **Teaching library.** Open points from `docs/privacy-release-3.md`, part 7: proof of a hand-added speaker's agreement, paper permissions, past lectures keeping the speaker's name, how guests ask for a copy of their data.
 11. **Hosting and processors.** Ask all-inkl for its own backup period and whether it keeps copies of sent e-mail. Check that a processing agreement (Auftragsverarbeitungsvertrag) with all-inkl exists. The same for the cloud storage of the encrypted copy.
-12. **Not built yet:** the weekly encrypted copy (task R1-34), the concern form (R1-17), the switch "Members may write to me" (R1-47), the role history in "Download my data" (R1-49), and the General Assembly (release 8). The policy marks these parts.
-13. **Concern form wording.** The current form's text says ERN is "represented by its Chairperson" as controller and that reports may in serious cases be shared with the "executive committee" or authorities. The platform decision is that reports go to the Ombudsperson only. Decide the wording.
+12. **Not built yet:** the weekly encrypted copy (task R1-34), the switch "Members may write to me" (R1-47), the role history in "Download my data" (R1-49), and the General Assembly (release 8). The policy marks these parts.
+13. **Concern form wording. Settled (9 December 2026, built in R1-17).** The form keeps the text the board and the Ombudsperson approved on the current site, including "represented by its Chairperson" as controller and the sentence that in serious cases information may be shared with the "executive committee" or authorities. That sentence describes what the Ombudsperson may do later; the website sends a report only to the Ombudsperson's mailbox, which only the Ombudsperson reads. Section 8 follows what was built. Still open: points 10 and 28 (how long the Ombudsperson keeps reports, and when and with whom they may be shared).
 14. **Social media.** The old policy has a section "Social Media Presence". The platform only links to ERN's pages on X, LinkedIn, Twitch, Discord and YouTube. The board writes that section, or leaves it out.
 
 ---
@@ -306,13 +306,13 @@ No account, no tracking. Downloads of packages and files are not recorded. The p
 
 ## 8. Reporting a concern
 
-[applies once the concern form is live]
+The concern form (built in R1-17) sends your report by e-mail to the Ombudsperson's own mailbox, and to nobody else. The mailbox is read only by the Ombudsperson; it is not forwarded and not shared with the board (decided by Tobi on 9 December 2026). The e-mail is sent at once. The platform stores nothing of the report: no database entry, no session entry, no queued copy, no log line with content, no copy for admins. If sending fails, the page says so and shows your text again, so you can try later or write to ernc@esportsresearch.net. The text only stays on your screen; the platform does not keep it.
 
-The concern form sends your report by e-mail to the Ombudsperson, and to nobody else. The platform stores nothing: no database entry, no log line with content, no copy for admins. If sending fails, you are told, and nothing is kept.
+You can report anonymously. Name and e-mail address are optional. The form asks which ERN event or platform the concern is about (one or more, with a free text for "Other"), the type of concern (with a free text for "Other"), a description, and anything else you want us to know. If you give an e-mail address, the Ombudsperson can answer you; it is the only way to be answered. If you give details about other people, the Ombudsperson treats them with care.
 
-You can report anonymously. Name and e-mail address are optional. The form asks which ERN event or platform the concern is about, the type of concern, a description, and anything else you want us to know. If you give details about other people, the Ombudsperson treats them with care.
+The e-mail holds nothing about your visit: no internet address, no browser details, and no account, even if you are signed in as a member. The form page is not stored by your browser. A hidden field catches spam robots, and a limit of 10 reports an hour and 30 a day from one network protects the Ombudsperson from floods. For that limit the server keeps a coded value of your network (not readable, not an address) in a counter that expires within a day.
 
-The e-mail passes through ERN's mailbox at the hosting provider and is kept in the Ombudsperson's mailbox. [how long the Ombudsperson keeps concern reports] [when the Ombudsperson may share a report, and with whom]
+The e-mail passes through ERN's mailbox at the hosting provider and is kept in the Ombudsperson's mailbox. [how long the Ombudsperson keeps concern reports] [when the Ombudsperson may share a report, and with whom] The form's own text says that in serious cases (serious misconduct, threats to safety, legal violations) information may be shared with the ERN executive committee or appropriate authorities. That describes what the Ombudsperson may decide to do later. The website itself sends the report nowhere else.
 
 ## 9. How we protect your data
 

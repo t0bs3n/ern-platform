@@ -60,7 +60,7 @@ class SecurityHeaders
      */
     private static function shouldNotBeStored(Request $request, Response $response): bool
     {
-        $private = $request->is('members', 'members/*', 'admin', 'admin/*', 'saved', 'saved/*')
+        $private = $request->is('members', 'members/*', 'admin', 'admin/*', 'saved', 'saved/*', 'report-a-concern')
             || self::isMyLectures($request)
             || self::isSignedIn($request);
 

@@ -27,7 +27,7 @@ class PublicPagesTest extends TestCase
 
     private const FIXED = [
         '/', '/news', '/about', '/get-involved', '/join', '/conferences', '/events', '/database', '/database/lists',
-        '/teaching', '/teaching/guide', '/teaching/propose', '/teaching/my-lectures', '/podcast', '/live', '/code-of-conduct', '/imprint', '/privacy',
+        '/teaching', '/teaching/guide', '/teaching/propose', '/teaching/my-lectures', '/podcast', '/live', '/code-of-conduct', '/report-a-concern', '/imprint', '/privacy',
         '/members/sign-in', '/members/forgot-password', '/members/reset-password/some-token',
     ];
 
@@ -71,6 +71,7 @@ class PublicPagesTest extends TestCase
 
     public function test_every_public_address_answers_200_with_one_h1_and_a_title(): void
     {
+        config(['ern.concern.address' => 'ombudsperson@example.test']); // R1-17: without it the concern page says it cannot send
         $addresses = $this->addresses();
         $this->assertGreaterThan(count(self::FIXED) + 5, count($addresses));
 
