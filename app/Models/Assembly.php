@@ -9,6 +9,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One General Assembly (R8-07). `starts_at` is stored in UTC and shown in the assembly's own time zone.
@@ -101,6 +102,12 @@ class Assembly extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return HasMany<AssemblyVote, $this> In the order of the page. */
+    public function votes(): HasMany
+    {
+        return $this->hasMany(AssemblyVote::class)->orderBy('position')->orderBy('id');
     }
 
     /** @return BelongsTo<MemberMailing, $this> */

@@ -63,6 +63,7 @@ final class LogLines
             MemberAdminLog::KIND_SET => 'Set the kind of membership of {member}',
             MemberAdminLog::HONORARY_SET => 'Marked {member} as an honorary member',
             MemberAdminLog::HONORARY_REMOVED => 'Removed the honorary mark of {member}',
+            MemberAdminLog::KINDS_IMPORTED => "Set kinds of membership from the board's list",
             MemberAdminLog::BY_POST_ON => 'Switched on assembly invitations by post for {member}',
             MemberAdminLog::BY_POST_OFF => 'Switched off assembly invitations by post for {member}',
             MemberAdminLog::ASSEMBLY_CREATED => 'Prepared a General Assembly',
@@ -70,6 +71,16 @@ final class LogLines
             MemberAdminLog::MAILING_SENT => 'Sent an e-mail to all members',
             MemberAdminLog::ASSEMBLY_INVITED => 'Started the invitation to a General Assembly',
             MemberAdminLog::INVITATION_SENT => 'Finished sending the invitation to a General Assembly',
+            MemberAdminLog::ASSEMBLY_OPENED => 'Started a General Assembly',
+            MemberAdminLog::ASSEMBLY_ENDED => 'Ended a General Assembly',
+            MemberAdminLog::ATTENDANCE_ADDED => 'Added {member} to the attendance list of a General Assembly',
+            MemberAdminLog::ATTENDANCE_REMOVED => 'Removed {member} from the attendance list of a General Assembly',
+            MemberAdminLog::VOTE_OPENED => 'Opened a vote at a General Assembly',
+            MemberAdminLog::VOTE_CLOSED => 'Closed a vote at a General Assembly',
+            MemberAdminLog::VOTE_CANCELED => 'Canceled a vote at a General Assembly',
+            MemberAdminLog::VOTE_CONFIRMED => 'Confirmed a vote result at a General Assembly',
+            MemberAdminLog::ACCEPTANCE_SET => 'Recorded that an elected candidate accepted',
+            MemberAdminLog::ACCEPTANCE_REMOVED => 'Removed the acceptance of an elected candidate',
             MemberAdminLog::MAILING_CANCELED => 'Stopped sending an e-mail to all members',
             default => (string) $row->action,
         };
@@ -96,6 +107,13 @@ final class LogLines
 
     private static function content(ContentLog $row): string
     {
+        if ($row->kind === ContentLog::KIND_PERSON && $row->action === ContentLog::LINKED) {
+            return 'Linked a member account to person '.$row->item_id;
+        }
+        if ($row->kind === ContentLog::KIND_PERSON && $row->action === ContentLog::UNLINKED) {
+            return 'Unlinked the member account of person '.$row->item_id;
+        }
+
         $verb = match ($row->action) {
             ContentLog::CREATED => 'Created',
             ContentLog::EDITED => 'Edited',

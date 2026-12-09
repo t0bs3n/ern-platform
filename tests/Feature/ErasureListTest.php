@@ -51,8 +51,12 @@ class ErasureListTest extends TestCase
         $this->list->append($member, now());
 
         $content = $this->file();
-        foreach (['4711', 'Lukas', 'Brandt', 'lukas', 'uni-example', 'brandt'] as $text) {
+        // A hash is hex, so only text with letters beyond a-f cannot turn up in it by chance. The id is checked as a whole field.
+        foreach (['Lukas', 'Brandt', 'lukas', 'uni-example', 'brandt'] as $text) {
             $this->assertStringNotContainsString($text, $content);
+        }
+        foreach (array_slice($this->lines(), 1) as $line) {
+            $this->assertNotContains('4711', explode(' ', $line));
         }
         $this->assertNotSame(hash('sha256', '4711'), $this->list->hash($member));
         $this->assertNotContains(hash('sha256', 'member|4711'), explode(' ', $this->lines()[1]));

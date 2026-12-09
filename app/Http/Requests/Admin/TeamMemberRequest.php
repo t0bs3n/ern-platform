@@ -19,9 +19,13 @@ class TeamMemberRequest extends FormRequest
      */
     public function rules(): array
     {
+        // While the entry is linked, the name and the institution come from the profile and are not read (R8-18).
+        $person = $this->route('person');
+        $linked = $person instanceof TeamMember && $person->loadMissing('account')->isLinked();
+
         return [
             'group' => ['required', Rule::in(array_keys(TeamMember::GROUPS))],
-            'name' => ['required', 'string', 'max:120'],
+            'name' => [$linked ? 'nullable' : 'required', 'string', 'max:120'],
             'affiliation' => ['nullable', 'string', 'max:200'],
             'role_title' => ['required', 'string', 'max:120'],
             'position' => ['nullable', 'integer', 'min:0', 'max:9999'],

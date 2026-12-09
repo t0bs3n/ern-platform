@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\Role;
 use App\Models\Assembly;
+use App\Models\AssemblyAttendance;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
 use App\Models\User;
@@ -109,8 +110,7 @@ class AssemblyAccessTest extends TestCase
     {
         $before = $this->snapshot();
         $response = $this->asUser(User::factory()->unapproved()->withRoles(Role::Admin)->create(), $method, $address);
-        $this->assertNotSame($status, $response->getStatusCode());
-        $this->assertContains($response->getStatusCode(), [302, 403]);
+        $response->assertForbidden();
         $this->assertSame($before, $this->snapshot());
     }
 
@@ -183,8 +183,7 @@ class AssemblyAccessTest extends TestCase
     {
         $before = $this->snapshot();
         $response = $this->inviteAs(User::factory()->unapproved()->withRoles(Role::Admin)->create(), $method, $address);
-        $this->assertContains($response->getStatusCode(), [302, 403]);
-        $this->assertNotSame(route('admin.assembly.edit', $this->draft), $response->headers->get('Location'));
+        $response->assertForbidden();
         $this->assertSame($before, $this->snapshot());
     }
 
@@ -192,5 +191,70 @@ class AssemblyAccessTest extends TestCase
     public function test_an_unknown_id_answers_404_on_the_invitation_addresses(string $method, string $address, int $status = 0): void
     {
         $this->inviteAs(User::factory()->withRoles(Role::Admin)->create(), $method, str_replace('{d}', '999999', $address).'', true)->assertNotFound();
+    }
+
+    /** @return array<string, array{string, string, int}> R8-10: start, end and attendance; method, address ({i} invited, {o} open, {r} a row of the open one), status of an admin */
+    public static function attendanceAddresses(): array
+    {
+        return [
+            'open' => ['post', '/admin/assembly/{i}/open', 302],
+            'end' => ['post', '/admin/assembly/{o}/end', 302],
+            'attendance page' => ['get', '/admin/assembly/{o}/attendance', 200],
+            'attendance add' => ['post', '/admin/assembly/{o}/attendance', 302],
+            'attendance remove' => ['post', '/admin/assembly/{o}/attendance/{r}/remove', 302],
+        ];
+    }
+
+    private function attendanceAs(?User $user, string $method, string $address): TestResponse
+    {
+        $open = (new Assembly)->forceFill(['title' => 'Open one', 'format' => 'in_person', 'starts_at' => '2027-03-12 17:00:00', 'timezone' => 'Europe/Berlin', 'place' => 'Invented hall', 'agenda' => 'One', 'status' => Assembly::OPEN]);
+        $open->save();
+        $row = (new AssemblyAttendance)->forceFill(['assembly_id' => $open->id, 'user_id' => null, 'name' => 'Invented Person', 'checked_in_at' => now()]);
+        $row->save();
+        $address = str_replace(['{i}', '{o}', '{r}'], [(string) $this->invited->id, (string) $open->id, (string) $row->id], $address);
+        $client = $user ? $this->actingAs($user) : $this;
+
+        return $client->{$method}($address, $method === 'post' ? ['member' => (string) User::factory()->ordinary()->create()->id] : []);
+    }
+
+    #[DataProvider('attendanceAddresses')]
+    public function test_an_admin_passes_the_attendance_addresses(string $method, string $address, int $status): void
+    {
+        $this->attendanceAs(User::factory()->withRoles(Role::Admin)->create(), $method, $address)->assertStatus($status);
+    }
+
+    #[DataProvider('attendanceAddresses')]
+    public function test_a_guest_is_sent_to_sign_in_from_the_attendance_addresses(string $method, string $address, int $status = 0): void
+    {
+        $this->attendanceAs(null, $method, $address)->assertRedirect('/members/sign-in');
+        $this->assertSame(0, MemberAdminLog::whereIn('action', ['assembly_opened', 'assembly_ended', 'attendance_added', 'attendance_removed'])->count());
+    }
+
+    #[DataProvider('attendanceAddresses')]
+    public function test_other_roles_are_refused_with_403_on_the_attendance_addresses_and_nothing_changes(string $method, string $address, int $status = 0): void
+    {
+        foreach ([[], [Role::Editor], [Role::LectureTeam], [Role::DatabaseLead], [Role::ConferenceTeam], [Role::Reviewer], [Role::FinalEditor]] as $roles) {
+            $user = User::factory()->withRoles(...$roles)->create();
+            $response = $this->attendanceAs($user, $method, $address);
+            $response->assertForbidden();
+        }
+        $this->assertSame(0, AssemblyAttendance::query()->whereNotNull('left_at')->count());
+        $this->assertSame(0, MemberAdminLog::whereIn('action', ['assembly_opened', 'assembly_ended', 'attendance_added', 'attendance_removed'])->count());
+        $this->assertSame(0, Assembly::where('status', Assembly::ENDED)->count());
+    }
+
+    #[DataProvider('attendanceAddresses')]
+    public function test_an_unapproved_admin_is_refused_on_the_attendance_addresses(string $method, string $address, int $status = 0): void
+    {
+        $response = $this->attendanceAs(User::factory()->unapproved()->withRoles(Role::Admin)->create(), $method, $address);
+        $response->assertForbidden();
+        $this->assertSame(0, MemberAdminLog::whereIn('action', ['assembly_opened', 'assembly_ended', 'attendance_added', 'attendance_removed'])->count());
+    }
+
+    #[DataProvider('attendanceAddresses')]
+    public function test_an_unknown_id_answers_404_on_the_attendance_addresses(string $method, string $address, int $status = 0): void
+    {
+        $address = preg_replace('/\{[ior]\}/', '999999', $address, 1);
+        $this->actingAs(User::factory()->withRoles(Role::ConferenceTeam)->create())->{$method}($address)->assertNotFound();
     }
 }

@@ -43,6 +43,9 @@ class MemberAdminLog extends Model
 
     public const HONORARY_REMOVED = 'honorary_removed';
 
+    // The kinds set from the board's file on the live server (R8-02): no actor, no member, detail `rows:N`.
+    public const KINDS_IMPORTED = 'kinds_imported';
+
     // Assembly invitations by post (R8-04): the switch turned on or off by the member (no actor) or by an admin. Ids only.
     public const BY_POST_ON = 'by_post_on';
 
@@ -62,6 +65,29 @@ class MemberAdminLog extends Model
     public const ASSEMBLY_INVITED = 'assembly_invited';
 
     public const INVITATION_SENT = 'invitation_sent';
+
+    // A General Assembly started and ended, and the attendance list changed by an admin (R8-10): the actor, for attendance also the member, detail `assembly:<id>`. Ids only.
+    public const ASSEMBLY_OPENED = 'assembly_opened';
+
+    public const ASSEMBLY_ENDED = 'assembly_ended';
+
+    public const ATTENDANCE_ADDED = 'attendance_added';
+
+    public const ATTENDANCE_REMOVED = 'attendance_removed';
+
+    // A vote opened, closed or canceled at a General Assembly (R8-12): the actor, no member, detail `vote:<id>`. Ids only, never the wording or a name.
+    public const VOTE_OPENED = 'vote_opened';
+
+    public const VOTE_CLOSED = 'vote_closed';
+
+    public const VOTE_CANCELED = 'vote_canceled';
+
+    // A result confirmed and the acceptance of an elected candidate set or removed (R8-14): the actor, no member, details `vote:<id>` and `vote:<id> candidate:<id>`.
+    public const VOTE_CONFIRMED = 'vote_confirmed';
+
+    public const ACCEPTANCE_SET = 'acceptance_set';
+
+    public const ACCEPTANCE_REMOVED = 'acceptance_removed';
 
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;

@@ -13,8 +13,13 @@ use RuntimeException;
  */
 class SqlDumper
 {
-    /** Tables whose rows are not worth keeping: they rebuild themselves. Their structure is kept. */
-    public const SKIP_ROWS = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs'];
+    /**
+     * Tables whose rows are not worth keeping: they rebuild themselves. Their structure is kept.
+     * `assembly_voters` and `assembly_ballots` are left out on purpose (R8-11, decided by Tobi on 9 December 2026): the record of
+     * who voted never sits in a backup, and the counts are written into the vote when it is closed. A restore cancels the votes
+     * that were open in the backup (see RestoreBackup).
+     */
+    public const SKIP_ROWS = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'assembly_voters', 'assembly_ballots'];
 
     /** The last line of every backup. Without it, the file was cut off. */
     public const END = '-- end of ERN backup';

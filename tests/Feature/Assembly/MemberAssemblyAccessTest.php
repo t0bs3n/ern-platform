@@ -4,6 +4,7 @@ namespace Tests\Feature\Assembly;
 
 use App\Enums\Role;
 use App\Models\Assembly;
+use App\Models\AssemblyAttendance;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -116,5 +117,49 @@ class MemberAssemblyAccessTest extends TestCase
         $member = User::factory()->create(['slug' => 'assemblies-2', 'listed_in_directory' => true]);
 
         $this->actingAs(User::factory()->create())->get('/members/assemblies-2')->assertOk()->assertSee($member->first_name);
+    }
+
+    /** @return array<string, array{string}> R8-10 */
+    public static function presenceAddresses(): array
+    {
+        return ['present' => ['/members/assemblies/{id}/present'], 'leave' => ['/members/assemblies/{id}/leave']];
+    }
+
+    #[DataProvider('presenceAddresses')]
+    public function test_an_approved_member_may_post_presence(string $template): void
+    {
+        $address = $this->address($template);
+        foreach ([User::factory()->ordinary()->create(), User::factory()->extraordinary()->create(), User::factory()->create(), User::factory()->withRoles(Role::Admin)->create()] as $member) {
+            $this->actingAs($member)->post($address)->assertRedirect()->assertSessionHasNoErrors();
+        }
+    }
+
+    #[DataProvider('presenceAddresses')]
+    public function test_a_guest_is_sent_to_sign_in_from_the_presence_posts(string $template): void
+    {
+        $this->post($this->address($template))->assertRedirect('/members/sign-in');
+        $this->assertSame(0, AssemblyAttendance::count());
+    }
+
+    #[DataProvider('presenceAddresses')]
+    public function test_unapproved_ended_and_roleless_accounts_are_refused_with_403_on_the_presence_posts(string $template): void
+    {
+        $address = $this->address($template);
+        $editor = User::factory()->withRoles(Role::Editor)->create();
+        $editor->roles()->where('role', Role::Member)->delete();
+        $editor->unsetRelation('roles');
+
+        foreach ([User::factory()->unapproved()->ordinary()->create(), User::factory()->ordinary()->create(['membership_ended_at' => now()]), $editor] as $account) {
+            $this->actingAs($account)->post($address)->assertForbidden();
+        }
+        $this->assertSame(0, AssemblyAttendance::count());
+    }
+
+    #[DataProvider('presenceAddresses')]
+    public function test_the_gate_comes_before_the_404_on_the_presence_posts(string $template): void
+    {
+        $address = str_replace('{id}', (string) $this->assembly(Assembly::DRAFT)->id, $template);
+        $this->post($address)->assertRedirect('/members/sign-in');
+        $this->actingAs(User::factory()->unapproved()->create())->post($address)->assertForbidden();
     }
 }

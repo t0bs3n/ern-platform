@@ -2,8 +2,13 @@
 
 namespace App\Members;
 
+use App\Models\AssemblyAttendance;
+use App\Models\AssemblyCandidate;
+use App\Models\AssemblyVote;
+use App\Models\ContentLog;
 use App\Models\LectureProposal;
 use App\Models\MemberMailingFailure;
+use App\Models\TeamMember;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +33,7 @@ final class AnonymizeMember
         'show_discord_in_directory', 'pending_email', 'pending_email_requested_at',
         'membership_end_requested_at', 'two_factor_secret', 'two_factor_recovery_codes',
         'two_factor_confirmed_at', 'approved_at', 'imported_at', 'invited_at', 'membership_kind', 'honorary',
-        'invite_by_post', 'invite_by_post_at',
+        'invite_by_post', 'invite_by_post_at', 'photo_path', 'photo_updated_at', 'show_photo_on_about',
     ];
 
     /** Kept as they are, or set to a new value that holds nothing about the person. */
@@ -64,6 +69,24 @@ final class AnonymizeMember
         'member_mailings.created_by' => 'keep',
         'member_mailings.sent_by' => 'keep',
         'member_mailing_failures.user_id' => 'delete',
+        // R8-10: the attendance list is part of the minutes. The link to the account is emptied, the name and the kind stay
+        // (decided by Tobi on 9 December 2026). The admin who added a member stays as an id.
+        'assembly_attendance.user_id' => 'unlink',
+        'assembly_attendance.added_by' => 'keep',
+        // R8-11: the person a vote is about and a candidate are unlinked from the account; the wording and the candidate's name
+        // stay (statutes § 15 (6)). The admins who opened, closed, confirmed or applied a vote stay as ids. The exclusion and the
+        // voter row stay on purpose and go with the confirmation: deleting a voter row during an open vote would make voters and
+        // ballots differ and block the closing. A member whose membership ended cannot vote again (`mayVote()`).
+        'assembly_votes.subject_user_id' => 'unlink',
+        'assembly_votes.opened_by' => 'keep',
+        'assembly_votes.closed_by' => 'keep',
+        'assembly_votes.confirmed_by' => 'keep',
+        'assembly_votes.applied_by' => 'keep',
+        'assembly_candidates.user_id' => 'unlink',
+        'assembly_vote_exclusions.user_id' => 'keep',
+        'assembly_voters.user_id' => 'keep',
+        // R8-18: an About Us entry is unlinked. It keeps the member's current name as text, loses the institution, and shows no photo.
+        'team_members.user_id' => 'unlink',
     ];
 
     public function __construct(private readonly EndSessions $sessions) {}
@@ -75,15 +98,30 @@ final class AnonymizeMember
             Password::broker()->deleteToken($member);
             $this->sessions->forUser($member);
 
+            // The photo file goes after the commit (R8-17). The path is read inside the transaction, from the row itself and
+            // with the row locked, so an upload at the same moment either finishes first (and is seen here) or waits and is refused.
+            // The whole row is loaded under the lock and the model is refreshed from it, so a photo saved after the caller
+            // loaded the member is seen as a change when the columns are cleared below.
+            $locked = User::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
+            $photoPath = $locked->photo_path;
+            $member->setRawAttributes($locked->getAttributes(), true);
+            DB::afterCommit(fn () => ProfilePhoto::deleteFile(is_string($photoPath) ? $photoPath : null));
+
             $member->roles()->delete();
             $member->savedPublications()->detach();
             $member->savedSearches()->delete();
             MemberMailingFailure::query()->where('user_id', $member->id)->delete();
+            AssemblyAttendance::query()->where('user_id', $member->id)->update(['user_id' => null]);
+            AssemblyVote::query()->toBase()->where('subject_user_id', $member->id)->update(['subject_user_id' => null]);
+            AssemblyCandidate::query()->where('user_id', $member->id)->update(['user_id' => null]);
             // No step or outcome changes, so the deletion clock of the proposal does not restart.
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);
 
+            // R8-18: before the name columns are cleared, so that the entry keeps the name as it is now. The institution is not kept.
+            $this->unlinkAboutUs($member);
+
             $cleared = array_fill_keys(self::CLEARED_COLUMNS, null);
-            foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'honorary', 'invite_by_post'] as $flag) {
+            foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'honorary', 'invite_by_post', 'show_photo_on_about'] as $flag) {
                 $cleared[$flag] = false;
             }
             $cleared['first_name'] = '';
@@ -100,5 +138,23 @@ final class AnonymizeMember
             ])->save();
             $member->unsetRelation('roles');
         });
+    }
+
+    /**
+     * Every About Us entry linked to the member gets the member's current full name as text, loses the institution and the link
+     * (R8-18, decided by Tobi on 9 December 2026), and one `unlinked` line in the content log with no actor. Nothing to do on a
+     * second run (after a restore): the entries are not linked any more, and the name is already empty.
+     */
+    private function unlinkAboutUs(User $member): void
+    {
+        $entries = TeamMember::query()->where('user_id', $member->id)->lockForUpdate()->get();
+        foreach ($entries as $entry) {
+            $update = ['user_id' => null, 'affiliation' => null];
+            if (trim($member->full_name) !== '') {
+                $update['name'] = Str::limit($member->full_name, 120, '');
+            }
+            $entry->forceFill($update)->save();
+            ContentLog::write(ContentLog::KIND_PERSON, ContentLog::UNLINKED, null, $entry->id);
+        }
     }
 }

@@ -327,7 +327,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Backups.** The database is backed up every night. Backups are kept for 30 days, so deleted data stays in them for up to 30 more days. Backups lie in a private folder on the server that cannot be opened from the web.
 - **Encrypted copy outside the hosting** [applies once this is live; built in R1-34]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address], in the EU [confirm with Koofr]). It also holds the coded list of ended memberships and the record of withdrawn permissions. It is kept 30 days [Koofr trash period, if any: files the platform deleted may stay in Koofr's trash until it is emptied] and can be read only with a key that is kept offline by [roles of the people who keep the backup key].
 - **Restores** apply again every ended membership and every withdrawn speaker permission made after the backup, before the site comes back.
-- **The hosting provider** keeps its own backups for [all-inkl backup period].
+- **The hosting provider** keeps its own backups for [all-inkl backup period]. Profile photos are not in our backups (only the file name in the database is), but the hosting's own file backups may keep a deleted photo for that period.
 
 ## 10. How long we keep data
 

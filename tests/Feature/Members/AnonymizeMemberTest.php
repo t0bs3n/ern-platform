@@ -2,9 +2,16 @@
 
 namespace Tests\Feature\Members;
 
+use App\Assembly\CastBallot;
+use App\Assembly\Eligibility;
 use App\Database\SavedSearches;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
+use App\Members\ProfilePhoto;
+use App\Models\Assembly;
+use App\Models\AssemblyAttendance;
+use App\Models\AssemblyCandidate;
+use App\Models\AssemblyVote;
 use App\Models\ContentLog;
 use App\Models\LectureProposal;
 use App\Models\MemberMailing;
@@ -20,6 +27,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\TestImages;
 use Tests\TestCase;
 
 /** The class that ends a membership and that R1-32 runs again after a restore (R1-31). */
@@ -191,5 +200,207 @@ class AnonymizeMemberTest extends TestCase
         $this->assertSame($member->id, $kept->created_by);
         $this->assertSame($member->id, $kept->sent_by);
         $this->assertSame('delete', AnonymizeMember::REFERENCES['member_mailing_failures.user_id']);
+    }
+
+    private function memberWithPhoto(): User
+    {
+        $member = User::factory()->create(['listed_in_directory' => true]);
+        app(ProfilePhoto::class)->save($member, TestImages::upload(TestImages::jpegBytes(TestImages::draw(300, 300))));
+        $member->forceFill(['show_photo_on_about' => true])->save();
+
+        return $member->fresh();
+    }
+
+    public function test_ending_deletes_the_photo_file_after_the_commit_and_clears_the_columns(): void
+    {
+        Storage::fake('local');
+        $member = $this->memberWithPhoto();
+        $path = $member->photo_path;
+        $this->assertTrue(Storage::disk('local')->exists($path));
+
+        // Inside the transaction (while the member row is saved) the file is still there.
+        $seen = null;
+        User::saved(function () use ($path, &$seen) {
+            $seen = Storage::disk('local')->exists($path);
+        });
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertTrue($seen);
+        $this->assertFalse(Storage::disk('local')->exists($path));
+        $this->assertSame([], Storage::disk('local')->allFiles('photos'));
+        $row = User::whereKey($member->id)->first();
+        $this->assertNull($row->photo_path);
+        $this->assertNull($row->photo_updated_at);
+        $this->assertFalse((bool) $row->show_photo_on_about);
+        $this->assertNull(ProfilePhoto::dataUri($row));
+
+        // Applied again (after a restore) with the file already gone: no error.
+        app(AnonymizeMember::class)($row, now());
+    }
+
+    public function test_a_missing_photo_file_does_not_stop_the_ending(): void
+    {
+        Storage::fake('local');
+        $member = $this->memberWithPhoto();
+        Storage::disk('local')->delete($member->photo_path);
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertNotNull(User::whereKey($member->id)->value('membership_ended_at'));
+        $this->assertNull(User::whereKey($member->id)->value('photo_path'));
+    }
+
+    public function test_a_path_that_is_not_ours_is_cleared_but_its_file_is_never_deleted(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('secret.txt', 'keep me');
+        $member = User::factory()->create();
+        $member->forceFill(['photo_path' => 'secret.txt'])->save();
+
+        app(AnonymizeMember::class)($member->fresh(), now());
+
+        $this->assertTrue(Storage::disk('local')->exists('secret.txt'));
+        $this->assertNull(User::whereKey($member->id)->value('photo_path'));
+    }
+
+    public function test_ending_with_a_stale_copy_still_clears_a_photo_saved_in_between(): void
+    {
+        Storage::fake('local');
+        $stale = User::factory()->create(['listed_in_directory' => true]);
+        $stale = $stale->fresh();
+        $this->assertNull($stale->photo_path);
+
+        $fresh = User::query()->findOrFail($stale->id);
+        app(ProfilePhoto::class)->save($fresh, TestImages::upload(TestImages::jpegBytes(TestImages::draw(300, 300))));
+        $this->assertCount(1, Storage::disk('local')->allFiles('photos'));
+
+        app(AnonymizeMember::class)($stale, now());
+
+        $row = User::whereKey($stale->id)->first();
+        $this->assertNull($row->photo_path);
+        $this->assertNull($row->photo_updated_at);
+        $this->assertSame([], Storage::disk('local')->allFiles('photos'));
+    }
+
+    public function test_a_rolled_back_ending_keeps_the_file(): void
+    {
+        Storage::fake('local');
+        $member = $this->memberWithPhoto();
+        $path = $member->photo_path;
+
+        User::updating(fn () => throw new \RuntimeException('The database refused.'));
+
+        try {
+            app(AnonymizeMember::class)($member, now());
+            $this->fail('The ending should have failed.');
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertTrue(Storage::disk('local')->exists($path));
+        $this->assertSame($path, User::whereKey($member->id)->value('photo_path'));
+    }
+
+    public function test_the_attendance_link_is_emptied_and_the_copied_name_and_the_adding_admin_stay(): void
+    {
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+        $member = User::factory()->ordinary()->create();
+        $assembly = (new Assembly)->forceFill(['title' => 'Invented', 'format' => 'online', 'starts_at' => now(), 'agenda' => 'One', 'status' => 'open']);
+        $assembly->save();
+        $row = (new AssemblyAttendance)->forceFill(['assembly_id' => $assembly->id, 'user_id' => $member->id, 'name' => 'Invented Person', 'kind' => 'ordinary', 'checked_in_at' => now(), 'added_by' => $admin->id]);
+        $row->save();
+
+        app(AnonymizeMember::class)($admin, now());
+        app(AnonymizeMember::class)($member, now());
+
+        $row = $row->fresh();
+        $this->assertNull($row->user_id);
+        $this->assertSame('Invented Person', $row->name);
+        $this->assertSame('ordinary', $row->kind);
+        $this->assertSame($admin->id, $row->added_by);
+        $this->assertSame('unlink', AnonymizeMember::REFERENCES['assembly_attendance.user_id']);
+        $this->assertSame('keep', AnonymizeMember::REFERENCES['assembly_attendance.added_by']);
+    }
+
+    public function test_the_vote_references_are_listed_as_the_data_model_says(): void
+    {
+        $expected = [
+            'assembly_votes.subject_user_id' => 'unlink', 'assembly_votes.opened_by' => 'keep', 'assembly_votes.closed_by' => 'keep',
+            'assembly_votes.confirmed_by' => 'keep', 'assembly_votes.applied_by' => 'keep', 'assembly_candidates.user_id' => 'unlink',
+            'assembly_vote_exclusions.user_id' => 'keep', 'assembly_voters.user_id' => 'keep',
+        ];
+        foreach ($expected as $column => $what) {
+            $this->assertSame($what, AnonymizeMember::REFERENCES[$column], $column);
+        }
+    }
+
+    /** An open vote with one election and one question about the member, as the subject and as a candidate. */
+    private function voteSetUp(): array
+    {
+        $assembly = (new Assembly)->forceFill(['title' => 'Invented', 'format' => Assembly::IN_PERSON, 'timezone' => 'Europe/Berlin', 'starts_at' => now(), 'place' => 'Hall', 'agenda' => 'A', 'status' => Assembly::OPEN]);
+        $assembly->save();
+        $member = User::factory()->ordinary()->create(['first_name' => 'Vera', 'last_name' => 'Invented']);
+        $other = User::factory()->ordinary()->create();
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+        $about = (new AssemblyVote)->forceFill([
+            'assembly_id' => $assembly->id, 'position' => 1, 'kind' => 'question', 'topic' => 'expulsion', 'title' => 'Invented question about a member', 'majority' => 'three_quarters',
+            'status' => AssemblyVote::OPEN, 'subject_user_id' => $member->id, 'opened_by' => $admin->id,
+        ]);
+        $about->save();
+        $election = (new AssemblyVote)->forceFill([
+            'assembly_id' => $assembly->id, 'position' => 2, 'kind' => 'election', 'topic' => 'general', 'title' => 'Board (invented)', 'places' => 1, 'majority' => 'simple', 'status' => AssemblyVote::OPEN,
+        ]);
+        $election->save();
+        $candidate = (new AssemblyCandidate)->forceFill(['vote_id' => $election->id, 'user_id' => $member->id, 'name' => 'Vera Invented', 'position' => 1]);
+        $candidate->save();
+        $row = (new AssemblyAttendance)->forceFill(['assembly_id' => $assembly->id, 'user_id' => $member->id, 'name' => 'Vera Invented', 'kind' => 'ordinary', 'checked_in_at' => now()]);
+        $row->save();
+
+        return [$assembly, $member, $other, $admin, $about, $election, $candidate];
+    }
+
+    public function test_the_subject_and_the_candidate_are_unlinked_and_the_candidate_name_stays(): void
+    {
+        [, $member, , $admin, $about, , $candidate] = $this->voteSetUp();
+
+        app(AnonymizeMember::class)($member, now());
+
+        $about = $about->fresh();
+        $this->assertNull($about->subject_user_id);
+        $this->assertSame('Invented question about a member', $about->title);
+        $this->assertSame($admin->id, $about->opened_by);
+        $candidate = $candidate->fresh();
+        $this->assertNull($candidate->user_id);
+        $this->assertSame('Vera Invented', $candidate->name);
+    }
+
+    public function test_the_voter_row_and_the_exclusion_stay_and_the_counts_still_match(): void
+    {
+        [$assembly, $member, $other, , $about, $election] = $this->voteSetUp();
+        $other->forceFill(['membership_kind' => 'ordinary'])->save();
+        $row = (new AssemblyAttendance)->forceFill(['assembly_id' => $assembly->id, 'user_id' => $other->id, 'name' => 'Other Invented', 'kind' => 'ordinary', 'checked_in_at' => now()]);
+        $row->save();
+        $caster = app(CastBallot::class);
+        $this->assertNull($caster->election($member, $election, []));
+        $this->assertNull($caster->election($other, $election, []));
+        DB::table('assembly_vote_exclusions')->insert(['vote_id' => $about->id, 'user_id' => $member->id]);
+        $updated = DB::table('assembly_votes')->where('id', $election->id)->value('updated_at');
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertSame(2, DB::table('assembly_voters')->where('vote_id', $election->id)->count());
+        $this->assertSame(2, DB::table('assembly_ballots')->where('vote_id', $election->id)->count());
+        $this->assertSame(1, DB::table('assembly_vote_exclusions')->where('vote_id', $about->id)->count());
+        $this->assertSame($updated, DB::table('assembly_votes')->where('id', $election->id)->value('updated_at'));
+    }
+
+    public function test_an_anonymized_member_cannot_vote(): void
+    {
+        [, $member, , , $about, $election] = $this->voteSetUp();
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertSame(Eligibility::NOT_ORDINARY, app(Eligibility::class)->check($member->fresh(), $election->fresh()));
+        $this->assertSame(Eligibility::NOT_ORDINARY, app(CastBallot::class)->election($member->fresh(), $election, []));
+        $this->assertSame(0, DB::table('assembly_voters')->count());
     }
 }

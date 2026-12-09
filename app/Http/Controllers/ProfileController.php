@@ -11,8 +11,11 @@ use App\Members\EmailChangeLink;
 use App\Members\EndSessions;
 use App\Members\InviteByPost;
 use App\Members\MembershipKind;
+use App\Members\ProfilePhoto;
+use App\Models\AssemblyAttendance;
 use App\Models\LectureProposal;
 use App\Models\MembershipDecision;
+use App\Models\TeamMember;
 use App\Models\User;
 use App\Teaching\ProposalStatus;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -26,7 +29,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\View\View;
 use Throwable;
 
@@ -38,7 +43,16 @@ class ProfileController extends Controller
 {
     public function show(Request $request): View
     {
-        return view('members.profile', ['member' => $request->user()]);
+        $view = view('members.profile', ['member' => $request->user()]);
+
+        // A photo above the hosting's upload size never reaches the photo address (the framework refuses it first), so the
+        // refusal comes back as this fixed address (R8-17). Only this one word is read.
+        if ($request->query('photo') === 'too-large') {
+            // Shared, not given to the view alone: the field components read the shared errors.
+            view()->share('errors', (new ViewErrorBag)->put('default', new MessageBag(['photo' => ProfilePhotoController::TOO_LARGE])));
+        }
+
+        return $view;
     }
 
     public function update(ProfileRequest $request, InviteByPost $byPost): RedirectResponse
@@ -57,6 +71,11 @@ class ProfileController extends Controller
         // capitals or accents only ("maja" to "Maja") keeps the address, which would be the same.
         if (Str::slug(implode(' ', $oldName)) !== Str::slug($member->first_name.' '.$member->last_name)) {
             $member->slug = User::uniqueSlug($member->first_name, $member->last_name);
+        }
+
+        // R8-18: the switch is read only while the member is linked to an About Us entry, and only for the signed-in member.
+        if (TeamMember::query()->where('user_id', $member->id)->exists()) {
+            $member->show_photo_on_about = $request->boolean('show_photo_on_about');
         }
 
         $member->save();
@@ -233,6 +252,11 @@ class ProfileController extends Controller
             'show_me_in_the_member_directory' => $member->listed_in_directory,
             'open_to_collaboration_requests' => $member->open_to_collaboration,
             'show_my_discord_name_in_the_member_directory' => $member->show_discord_in_directory,
+            // R8-18: the switch for the photo on About Us (it only matters while a board or volunteer entry is linked to the member).
+            'show_my_photo_on_about_us' => (bool) $member->show_photo_on_about,
+            // R8-17: the photo as it is stored, 400 by 400 pixels, without camera or location data.
+            'photo' => ProfilePhoto::dataUri($member),
+            'photo_updated_at' => $time($member->photo_updated_at),
             'saved_publications' => $member->savedPublications()->orderByPivot('created_at')->get()
                 ->map(fn ($p) => ['slug' => $p->slug, 'title' => $p->title, 'saved_at' => $time($p->pivot->created_at ? Carbon::parse($p->pivot->created_at) : null)])->values()->all(),
             'saved_searches' => $member->savedSearches()->orderBy('created_at')->orderBy('id')->get()
@@ -242,6 +266,15 @@ class ProfileController extends Controller
             'honorary_member' => (bool) $member->honorary,
             'assembly_invitations_by_post' => (bool) $member->invite_by_post,
             'assembly_invitations_by_post_since' => $time($member->invite_by_post_at),
+            // R8-10: the assemblies the member was on the list of. Whether an admin added the member is a yes or no, never the admin's id.
+            'assemblies_attended' => AssemblyAttendance::query()->with('assembly')->where('user_id', $member->id)->orderBy('checked_in_at')->orderBy('id')->get()
+                ->map(fn ($row) => [
+                    'assembly' => $row->assembly?->title,
+                    'date' => $row->assembly?->localStart()->format('Y-m-d'),
+                    'checked_in_at' => $time($row->checked_in_at),
+                    'left_at' => $time($row->left_at),
+                    'added_by_an_admin' => $row->added_by !== null,
+                ])->values()->all(),
             'roles' => $member->roles->map(fn ($role) => $role->role->label())->values()->all(),
             'member_since' => $time($member->approved_at),
             'imported_from_old_member_list_at' => $time($member->imported_at),

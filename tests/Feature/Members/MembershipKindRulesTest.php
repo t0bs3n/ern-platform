@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Members;
 
+use App\Enums\Role;
 use App\Members\MembershipKind;
+use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /** R8-01: who may vote follows from the kind of membership, nothing else. */
@@ -56,5 +59,59 @@ class MembershipKindRulesTest extends TestCase
         $this->assertSame('Extraordinary', MembershipKind::Extraordinary->short());
         $this->assertSame('Not set', MembershipKind::labelOf(null));
         $this->assertSame('Ordinary member', MembershipKind::labelOf(MembershipKind::Ordinary));
+    }
+
+    private function adminView(User $member): TestResponse
+    {
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+
+        return $this->actingAs($admin)->get('/admin/members/'.$member->id)->assertOk();
+    }
+
+    private function boardEntry(?User $member, string $group = 'board', string $name = 'Someone Else'): TeamMember
+    {
+        $entry = TeamMember::create(['group' => $group, 'name' => $name, 'role_title' => 'Board Member']);
+        if ($member !== null) {
+            $entry->forceFill(['user_id' => $member->id])->save();
+        }
+
+        return $entry;
+    }
+
+    private const BOARD_WARNING = 'This member is on the board. The office ends with the ordinary membership (statutes § 9 (2)). Update About Us.';
+
+    public function test_board_warning_for_extraordinary_and_not_set_with_linked_board_entry(): void
+    {
+        $extra = User::factory()->extraordinary()->create();
+        $unset = User::factory()->create();
+        $this->boardEntry($extra);
+        $this->boardEntry($unset);
+
+        $this->adminView($extra)->assertSee(self::BOARD_WARNING);
+        $this->adminView($unset)->assertSee(self::BOARD_WARNING);
+    }
+
+    public function test_no_board_warning_for_ordinary_member(): void
+    {
+        $ordinary = User::factory()->ordinary()->create();
+        $this->boardEntry($ordinary);
+
+        $this->adminView($ordinary)->assertDontSee('This member is on the board');
+    }
+
+    public function test_no_board_warning_when_only_the_name_matches(): void
+    {
+        $member = User::factory()->extraordinary()->create(['first_name' => 'Rafael', 'last_name' => 'Monteiro']);
+        $this->boardEntry(null, 'board', 'Rafael Monteiro');
+
+        $this->adminView($member)->assertDontSee('This member is on the board');
+    }
+
+    public function test_no_board_warning_for_linked_volunteer_entry(): void
+    {
+        $member = User::factory()->extraordinary()->create();
+        $this->boardEntry($member, 'governance');
+
+        $this->adminView($member)->assertDontSee('This member is on the board');
     }
 }

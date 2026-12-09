@@ -572,4 +572,16 @@
         timer = window.setInterval(ask, 15000);
     })();
     // End of the General Assembly page block.
+    // Voting (R8-13): when the page comes back from the browser's history (the back button), no choice stays ticked, so the next
+    // person on a borrowed device sees nothing. Comfort only: the server also sends the page with no-store and autocomplete off.
+    // Only the ballot boxes are cleared, so the page that shows a refusal with choices ticked again is cleared too.
+    window.addEventListener('pageshow', function (event) {
+        if (!event.persisted) {
+            return;
+        }
+        var boxes = document.querySelectorAll('form[data-ballot] input[type="checkbox"], form[data-ballot] input[type="radio"]');
+        for (var i = 0; i < boxes.length; i++) {
+            boxes[i].checked = false;
+        }
+    });
 })();

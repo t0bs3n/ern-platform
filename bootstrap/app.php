@@ -8,6 +8,7 @@ use App\Http\Middleware\StartSessionWithoutPrivateLinks;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
@@ -57,6 +58,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'concern_events', 'concern_event_other', 'concern_type', 'concern_type_other', 'concern_description',
             'concern_more', 'concern_first', 'concern_last', 'concern_email', 'concern_trap_hp',
         ]);
+        // A ballot is never kept in the session (R8-13, docs/DATA_MODEL.md "Secret ballots" point 5): not the answer, not the ticks.
+        $exceptions->dontFlash(['ballot_answer', 'ballot_candidates', 'ballot_abstain']);
 
         // The form of the concern page can be open for hours. If its session ran out, the text typed so far is shown again
         // with a fresh token instead of the plain 419 page (R1-17). Only for a post from the site itself: a post from another
@@ -67,6 +70,18 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return null;
+        });
+
+        // A photo above the hosting's post limit (R8-17): the framework refuses it in its first middleware, before sign-in and
+        // the session exist. A plain page would say only "413", so the member is sent back to the profile with the plain message.
+        $exceptions->render(function (PostTooLargeException $e, Request $request) {
+            if (! ($request->isMethod('POST') && $request->is('members/profile/photo'))) {
+                return null;
+            }
+            $redirect = redirect('/members/profile?photo=too-large');
+
+            // This answer also comes before SecurityHeaders, so the headers are added here.
+            return (new SecurityHeaders)->handle($request, fn () => $redirect);
         });
 
         // The framework answers "413 too large" in its own first middleware, before SecurityHeaders (which runs later in

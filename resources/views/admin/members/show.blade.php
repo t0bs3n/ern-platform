@@ -17,6 +17,9 @@
         <form class="x-card" method="POST" action="{{ route('admin.members.kind', $member) }}" novalidate>
             @csrf
             @method('PUT')
+            @if ($onBoard ?? false)
+                <p class="x-small" role="note" id="board-warning"><strong>This member is on the board. The office ends with the ordinary membership (statutes § 9 (2)). Update About Us.</strong></p>
+            @endif
             <h2 class="x-card-h">Kind of membership</h2>
             @php
                 $kindError = $errors->first('kind') ?: $errors->first('honorary');

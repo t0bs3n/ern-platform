@@ -23,6 +23,7 @@ use App\Models\MemberAdminLog;
 use App\Models\MemberMailingFailure;
 use App\Models\MembershipApplication;
 use App\Models\MembershipDecision;
+use App\Models\TeamMember;
 use App\Models\User;
 use App\Support\Input;
 use App\Support\Like;
@@ -167,7 +168,11 @@ class MembersAdminController extends Controller
     {
         abort_unless($member->isApproved(), 404);
 
-        return view('admin.members.show', ['member' => $member->load('roles')]);
+        // R8-18: the warning matches on the account link only, never on the name. Extraordinary or not set: the office ends with
+        // the ordinary membership (statutes § 9 (2)). Nothing changes by itself.
+        $onBoard = $member->membership_kind !== MembershipKind::Ordinary && TeamMember::boardEntryOf($member);
+
+        return view('admin.members.show', ['member' => $member->load('roles'), 'onBoard' => $onBoard]);
     }
 
     /** An admin sets the kind of membership and the honorary mark (R8-01). Gate and fresh password check are on the route. */

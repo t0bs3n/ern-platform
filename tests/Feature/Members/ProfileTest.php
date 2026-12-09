@@ -8,14 +8,18 @@ use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
 use App\Members\EmailChangeLink;
 use App\Members\MembershipKind;
+use App\Members\ProfilePhoto;
 use App\Models\MembershipDecision;
+use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\TestImages;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -467,6 +471,36 @@ class ProfileTest extends TestCase
         }
     }
 
+    public function test_the_download_holds_the_photo_and_its_time(): void
+    {
+        Storage::fake('local');
+        app(ProfilePhoto::class)->save($this->member, TestImages::upload(TestImages::jpegBytes(TestImages::draw(300, 300))));
+        $member = $this->member->fresh();
+
+        $data = $this->actingAs($member)->get('/members/profile/data')->assertOk()->json();
+
+        $this->assertStringStartsWith('data:image/jpeg;base64,', $data['photo']);
+        $bytes = base64_decode(substr($data['photo'], strlen('data:image/jpeg;base64,')), true);
+        $this->assertSame(Storage::disk('local')->get($member->photo_path), $bytes);
+        $this->assertSame($member->photo_updated_at->toIso8601String(), $data['photo_updated_at']);
+        $this->assertStringNotContainsString('photos/', json_encode($data));
+    }
+
+    public function test_the_download_without_a_photo_has_null(): void
+    {
+        Storage::fake('local');
+
+        $data = $this->actingAs($this->member)->get('/members/profile/data')->assertOk()->json();
+
+        $this->assertArrayHasKey('photo', $data);
+        $this->assertNull($data['photo']);
+        $this->assertNull($data['photo_updated_at']);
+
+        // A path whose file is gone also gives null, not an error.
+        $this->member->forceFill(['photo_path' => 'photos/'.str_repeat('c', 40).'.jpg', 'photo_updated_at' => now()])->save();
+        $this->assertNull($this->actingAs($this->member->fresh())->get('/members/profile/data')->assertOk()->json('photo'));
+    }
+
     public function test_the_download_names_the_import_and_the_invitation_of_an_imported_member(): void
     {
         $this->member->forceFill(['imported_at' => '2026-12-20 09:00:00', 'invited_at' => '2026-12-21 10:30:00'])->save();
@@ -479,5 +513,51 @@ class ProfileTest extends TestCase
         $plain = $this->actingAs(User::factory()->create())->get('/members/profile/data')->json();
         $this->assertNull($plain['imported_from_old_member_list_at']);
         $this->assertNull($plain['invitation_sent_at']);
+    }
+
+    private function linkedEntry(?User $member = null, string $group = 'board'): TeamMember
+    {
+        $entry = TeamMember::create(['group' => $group, 'name' => 'Maja Lindqvist', 'role_title' => 'Board Member']);
+        $entry->forceFill(['user_id' => ($member ?? $this->member)->id])->save();
+
+        return $entry;
+    }
+
+    public function test_profile_switch_shown_and_saved_only_while_linked(): void
+    {
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()->assertDontSee('Show my photo on About Us');
+        $this->actingAs($this->member)->put('/members/profile', $this->details(['show_photo_on_about' => '1']))->assertRedirect();
+        $this->assertFalse((bool) $this->member->fresh()->show_photo_on_about);
+
+        $this->linkedEntry();
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()
+            ->assertSee('Show my photo on About Us')
+            ->assertSee('About Us is public. Your name and institution are shown there because you are on the board or a volunteer.');
+        $this->assertFalse((bool) $this->member->fresh()->show_photo_on_about);
+
+        $this->actingAs($this->member)->put('/members/profile', $this->details(['show_photo_on_about' => '1']))->assertRedirect();
+        $this->assertTrue((bool) $this->member->fresh()->show_photo_on_about);
+        $this->actingAs($this->member)->put('/members/profile', $this->details())->assertRedirect();
+        $this->assertFalse((bool) $this->member->fresh()->show_photo_on_about);
+    }
+
+    public function test_member_cannot_change_another_members_switch(): void
+    {
+        $other = User::factory()->create();
+        $this->linkedEntry($other);
+        $this->linkedEntry();
+
+        $this->actingAs($this->member)->put('/members/profile', $this->details(['show_photo_on_about' => '1', 'id' => $other->id, 'user_id' => $other->id, 'member' => $other->id]))->assertRedirect();
+
+        $this->assertFalse((bool) $other->fresh()->show_photo_on_about);
+        $this->assertTrue((bool) $this->member->fresh()->show_photo_on_about);
+    }
+
+    public function test_download_my_data_has_show_my_photo_on_about_us(): void
+    {
+        $this->assertFalse($this->actingAs($this->member)->get('/members/profile/data')->json('show_my_photo_on_about_us'));
+
+        $this->member->forceFill(['show_photo_on_about' => true])->save();
+        $this->assertTrue($this->actingAs($this->member)->get('/members/profile/data')->json('show_my_photo_on_about_us'));
     }
 }

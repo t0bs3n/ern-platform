@@ -171,7 +171,34 @@
         @endif
 
         @if ($assembly?->status === \App\Models\Assembly::INVITED)
+            <div class="x-card x-stack" style="gap:.75rem">
+                <h3 class="x-card-h" style="margin:0">The assembly day</h3>
+                <p class="x-small" style="margin:0">The assembly can be started on its day: {{ $assembly->dateText() }}.</p>
+                <form method="POST" action="{{ route('admin.assembly.open', $assembly) }}">
+                    @csrf
+                    <button class="btn btn-primary" type="submit">Start the assembly</button>
+                </form>
+            </div>
             <div class="x-row"><a class="btn btn-outline" href="{{ route('admin.assembly.cancel', $assembly) }}">Cancel the assembly</a></div>
+        @endif
+
+        @if ($assembly?->status === \App\Models\Assembly::OPEN)
+            <div class="x-card x-stack" style="gap:.75rem">
+                <h3 class="x-card-h" style="margin:0">The assembly is in session</h3>
+                <p class="x-row" style="margin:0"><a class="x-link" href="{{ route('admin.assembly.attendance', $assembly) }}">Attendance</a></p>
+                <form method="POST" action="{{ route('admin.assembly.end', $assembly) }}">
+                    @csrf
+                    <button class="btn btn-primary" type="submit">End the assembly</button>
+                </form>
+            </div>
+        @endif
+
+        @if ($assembly?->status === \App\Models\Assembly::ENDED)
+            <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('admin.assembly.attendance', $assembly) }}">Attendance</a></p>
+        @endif
+
+        @if ($assembly !== null && in_array($assembly->status, [\App\Models\Assembly::INVITED, \App\Models\Assembly::OPEN, \App\Models\Assembly::ENDED], true))
+            @include('admin.assembly._votes')
         @endif
     </div>
 @endsection

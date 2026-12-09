@@ -4,7 +4,7 @@
     <div class="container-ern content-wrap x-stack">
         <div class="x-row x-between">
             <div class="x-row">
-                <span class="x-av x-org" aria-hidden="true">{{ $me->initials() }}</span>
+                @include('members._avatar', ['person' => $me, 'class' => 'x-org', 'url' => $me->hasPhoto() ? route('members.profile.photo') : null])
                 <div>
                     <h1 style="font-size:1.75rem">Welcome back, {{ $me->first_name }}</h1>
                     <span class="x-small x-muted">{{ collect([$me->career_stage, $me->institution])->filter()->implode(' · ') }}</span>

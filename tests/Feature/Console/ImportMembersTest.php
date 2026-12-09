@@ -4,6 +4,7 @@ namespace Tests\Feature\Console;
 
 use App\Enums\Role;
 use App\Members\MemberImportFile;
+use App\Members\MembershipKind;
 use App\Models\MemberAdminLog;
 use App\Models\SystemValue;
 use App\Models\User;
@@ -597,5 +598,75 @@ class ImportMembersTest extends TestCase
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('is a link, not a real file', $out);
+    }
+
+    public function test_the_import_without_the_new_columns_leaves_the_kind_not_set(): void
+    {
+        $this->place($this->fixture());
+
+        $this->importRun();
+
+        $this->assertSame(12, User::whereNull('membership_kind')->where('honorary', false)->count());
+        $this->assertSame(0, MemberAdminLog::where('action', 'kind_set')->count());
+    }
+
+    public function test_the_import_with_kind_and_honorary_sets_them_and_logs_kind_set(): void
+    {
+        $header = self::HEADER.',kind,honorary';
+        $this->place($header."\n".$this->line(['email' => 'a@example.test']).",Ordinary,yes\n"
+            .$this->line(['email' => 'b@example.test']).",extraordinary,\n"
+            .$this->line(['email' => 'c@example.test']).",,no\n"
+            .$this->line(['email' => 'd@example.test']).",,\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $a = User::where('email', 'a@example.test')->sole();
+        $this->assertSame(MembershipKind::Ordinary, $a->membership_kind);
+        $this->assertTrue($a->honorary);
+        $b = User::where('email', 'b@example.test')->sole();
+        $this->assertSame(MembershipKind::Extraordinary, $b->membership_kind);
+        $this->assertFalse($b->honorary);
+        $this->assertNull(User::where('email', 'c@example.test')->sole()->membership_kind);
+        $this->assertNull(User::where('email', 'd@example.test')->sole()->membership_kind);
+
+        $kindLines = MemberAdminLog::where('action', 'kind_set')->orderBy('member_id')->get();
+        $this->assertSame([$a->id, $b->id], $kindLines->pluck('member_id')->all());
+        $this->assertSame(['ordinary', 'extraordinary'], $kindLines->pluck('detail')->all());
+        $this->assertNull($kindLines->first()->actor_id);
+        $this->assertSame([$a->id], MemberAdminLog::where('action', 'honorary_set')->pluck('member_id')->all());
+        $this->assertSame(1, MemberAdminLog::where('action', 'members_imported')->count());
+    }
+
+    public function test_a_wrong_kind_or_honorary_is_reported_by_row_and_nothing_is_imported(): void
+    {
+        $this->place(self::HEADER.",kind,honorary\n".$this->line(['email' => 'a@example.test']).",member,\n"
+            .$this->line(['email' => 'b@example.test']).",ordinary,maybe\n"
+            .$this->line(['email' => 'c@example.test']).",ordinary,yes\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Row 2: kind must be ordinary or extraordinary', $out);
+        $this->assertStringContainsString('Row 3: honorary must be yes, no or empty', $out);
+        $this->assertStringNotContainsString('Row 4', $out);
+        $this->assertStringNotContainsString('maybe', $out);
+        $this->assertSame(0, User::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_a_skipped_existing_member_keeps_their_kind(): void
+    {
+        $existing = User::factory()->extraordinary()->create(['email' => 'nora.probe@example.test']);
+        $this->place(self::HEADER.",kind,honorary\n".$this->line().",ordinary,yes\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Skipped 1 already on the platform.', $out);
+        $existing->refresh();
+        $this->assertSame(MembershipKind::Extraordinary, $existing->membership_kind);
+        $this->assertFalse($existing->honorary);
+        $this->assertSame(0, MemberAdminLog::where('action', 'kind_set')->count());
     }
 }

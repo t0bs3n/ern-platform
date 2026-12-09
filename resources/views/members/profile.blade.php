@@ -15,6 +15,25 @@
             <div class="x-card" role="status"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
         @endif
 
+        <div class="x-card x-profile">
+            <h2 class="x-card-h">Photo</h2>
+            <div class="x-row">
+                <span class="x-av x-org" style="width:5rem;height:5rem;font-size:1.5rem">@if ($member->hasPhoto())<img src="{{ route('members.profile.photo') }}" alt="Your photo" width="400" height="400">@else<span aria-hidden="true">{{ $member->initials() }}</span>@endif</span>
+                <form method="POST" action="{{ route('members.profile.photo.store') }}" enctype="multipart/form-data" novalidate style="flex:1">
+                    @csrf
+                    <x-field name="photo" label="Choose a photo" type="file" accept="image/jpeg,image/png" help="Optional. JPG or PNG, up to 5 MB. We make it small and remove location and camera data. Signed-in members see it in the directory and on your page if you are listed." />
+                    <button class="btn btn-outline" type="submit">Save the photo</button>
+                </form>
+            </div>
+            @if ($member->hasPhoto())
+                <form method="POST" action="{{ route('members.profile.photo.destroy') }}" style="margin-top:.75rem">
+                    @csrf
+                    @method('DELETE')
+                    <button class="btn btn-outline" type="submit">Remove the photo</button>
+                </form>
+            @endif
+        </div>
+
         <form class="x-card x-profile" method="POST" action="{{ route('members.profile.update') }}" novalidate>
             @csrf
             @method('PUT')
@@ -43,6 +62,10 @@
             ] as $field => $label)
                 <label class="x-check" for="f-{{ $field }}"><input type="checkbox" id="f-{{ $field }}" name="{{ $field }}" value="1" @checked($detailsSent ? old($field) : $member->{$field})><span>{{ $label }}</span></label>
             @endforeach
+            @if (\App\Models\TeamMember::query()->where('user_id', $member->id)->exists())
+                <label class="x-check" for="f-show_photo_on_about"><input type="checkbox" id="f-show_photo_on_about" name="show_photo_on_about" value="1" aria-describedby="f-show_photo_on_about-help" @checked($detailsSent ? old('show_photo_on_about') : $member->show_photo_on_about)><span>Show my photo on About Us</span></label>
+                <p class="x-small x-muted" id="f-show_photo_on_about-help">About Us is public. Your name and institution are shown there because you are on the board or a volunteer.</p>
+            @endif
 
             <h2 class="x-card-h" style="margin-top:1.5rem">General Assembly</h2>
             <label class="x-check" for="f-invite_by_post"><input type="checkbox" id="f-invite_by_post" name="invite_by_post" value="1" aria-describedby="f-invite_by_post-help" @checked($detailsSent ? old('invite_by_post') : $member->invite_by_post)><span>Send assembly invitations by post, not by e-mail</span></label>

@@ -1,7 +1,7 @@
 @props(['kind' => 'saved'])
 {{-- The notice at the top of the page after a refused form (R1-52). The first word depends on what the form does. --}}
 @php
-    $lead = ['saved' => 'Not saved.', 'signin' => 'Not signed in.', 'sent' => 'Not sent.', 'confirmed' => 'Not confirmed.'][$kind] ?? 'Not saved.';
+    $lead = ['saved' => 'Not saved.', 'signin' => 'Not signed in.', 'sent' => 'Not sent.', 'confirmed' => 'Not confirmed.', 'counted' => 'Not counted.'][$kind] ?? 'Not saved.';
     $bags = ($errors ?? new \Illuminate\Support\ViewErrorBag)->getBags();
     $targets = \App\Support\FormErrorTargets::all();
     $fallback = null;

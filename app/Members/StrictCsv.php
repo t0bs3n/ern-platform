@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Members;
+
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * The reading rules shared by the strict files that Tobi places on the server himself (the member file of R1-19,
+ * the kinds file of R8-02). It writes nothing. The file has a fixed place and name, so nothing can point elsewhere.
+ * Everything it reports is a row number and a fixed word: a cell, a name, an address or the text of a column name
+ * never appears in a message.
+ */
+final class StrictCsv
+{
+    public const MAX_BYTES = 2 * 1024 * 1024;
+
+    public const MAX_ROWS = 5000;
+
+    /**
+     * @param  string  $path  relative to the private disk
+     * @param  string  $shownPath  the same place as Tobi sees it in the file manager
+     * @param  list<string>  $columns  the columns the file may have
+     * @param  list<string>  $required  the columns it must have
+     * @param  array<string, string>  $aliases
+     * @param  string  $knownWords  how an unknown column is described: "the columns this import knows"
+     * @param  string  $nothing  the closing words of a refusal: "Nothing was imported."
+     */
+    public function __construct(
+        private readonly string $path,
+        private readonly string $shownPath,
+        private readonly array $columns,
+        private readonly array $required,
+        private readonly array $aliases,
+        private readonly string $headerMessage,
+        private readonly string $knownWords,
+        private readonly string $nothing,
+    ) {}
+
+    /**
+     * Rows are numbered as a spreadsheet shows them: the column-name row is 1. $check gets the cells by column name
+     * (trimmed, empty as null) and returns the clean values or the reason word.
+     *
+     * @param  callable(array<string, ?string>): (array<string, ?string>|string)  $check
+     * @return array{rows: array<int, array<string, ?string>>, problems: array<int, string>, empty: int, records: int}
+     *
+     * @throws MemberImportException when the file cannot be used at all
+     */
+    public function read(callable $check): array
+    {
+        $content = $this->content();
+        [$header, $delimiter] = $this->header($content);
+
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, $content);
+        rewind($stream);
+        fgetcsv($stream, null, $delimiter, '"', '');
+
+        $rows = [];
+        $problems = [];
+        $empty = 0;
+        $row = 1;
+        while (($cells = fgetcsv($stream, null, $delimiter, '"', '')) !== false) {
+            $row++;
+            if ($row - 1 > self::MAX_ROWS) {
+                fclose($stream);
+                throw new MemberImportException('The file has more than '.self::MAX_ROWS.' rows. '.$this->nothing);
+            }
+            if (count(array_filter($cells, fn ($c) => trim((string) $c) !== '')) === 0) {
+                $empty++;
+
+                continue;
+            }
+            if (count($cells) > count($header)) {
+                $problems[$row] = 'cannot be read';
+
+                continue;
+            }
+            $cells = array_pad($cells, count($header), null);
+            $result = $check(array_combine($header, array_map(fn ($c) => self::cell($c), $cells)));
+            if (is_string($result)) {
+                $problems[$row] = $result;
+            } else {
+                $rows[$row] = $result;
+            }
+        }
+        fclose($stream);
+
+        return ['rows' => $rows, 'problems' => $problems, 'empty' => $empty, 'records' => $row - 1];
+    }
+
+    public function delete(): bool
+    {
+        return Storage::disk('local')->delete($this->path);
+    }
+
+    public function exists(): bool
+    {
+        $path = Storage::disk('local')->path($this->path);
+
+        return is_link($path) || file_exists($path);
+    }
+
+    /** Trimmed; empty becomes null. */
+    public static function cell(?string $cell): ?string
+    {
+        $cell = trim((string) $cell);
+
+        return $cell === '' ? null : $cell;
+    }
+
+    private function content(): string
+    {
+        $path = Storage::disk('local')->path($this->path);
+
+        if (is_link($path) || is_link(dirname($path))) {
+            throw new MemberImportException('The file or its folder is a link, not a real file. '.$this->nothing);
+        }
+        if (! is_file($path)) {
+            throw new MemberImportException('There is no file at '.$this->shownPath.'. Place it there with the file manager.');
+        }
+        if (filesize($path) > self::MAX_BYTES) {
+            throw new MemberImportException('The file is larger than 2 MB. '.$this->nothing);
+        }
+
+        $content = (string) file_get_contents($path);
+        if (! mb_check_encoding($content, 'UTF-8')) {
+            throw new MemberImportException('The file is not saved as UTF-8. In the spreadsheet choose "CSV UTF-8" when saving. '.$this->nothing);
+        }
+
+        return str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content;
+    }
+
+    /**
+     * The column names of the first row, and the delimiter that gives them.
+     *
+     * @return array{list<string>, string}
+     */
+    private function header(string $content): array
+    {
+        $unknown = null;
+        foreach ([',', ';'] as $delimiter) {
+            $stream = fopen('php://temp', 'r+');
+            fwrite($stream, $content);
+            rewind($stream);
+            $cells = fgetcsv($stream, null, $delimiter, '"', '') ?: [];
+            fclose($stream);
+
+            $names = array_map(fn ($c) => $this->columnName((string) $c), $cells);
+            if (count(array_intersect($this->required, $names)) !== count($this->required) || count($names) !== count(array_unique($names))) {
+                continue;
+            }
+            foreach ($names as $index => $name) {
+                if (! in_array($name, $this->columns, true)) {
+                    $unknown ??= $index + 1;
+
+                    continue 2;
+                }
+            }
+
+            return [$names, $delimiter];
+        }
+
+        throw new MemberImportException($unknown !== null
+            ? 'Column '.$unknown.' is not one of '.$this->knownWords.'. Remove it from the file. '.$this->nothing
+            : $this->headerMessage);
+    }
+
+    private function columnName(string $cell): string
+    {
+        $name = preg_replace('/[\s\-]+/u', '_', trim(Str::lower($cell))) ?? '';
+
+        return $this->aliases[$name] ?? $name;
+    }
+}

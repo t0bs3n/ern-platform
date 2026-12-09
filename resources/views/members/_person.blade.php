@@ -1,5 +1,5 @@
 <div class="x-card x-person">
-    <span class="x-av" aria-hidden="true">{{ $person->initials() }}</span>
+    @include('members._avatar', ['person' => $person, 'url' => $person->hasPhoto() ? route('members.directory.photo', $person->slug) : null])
     <div>
         <a class="x-pname" href="{{ route('members.show', $person->slug) }}">{{ $person->full_name }}</a>
         <span class="x-small x-muted">{{ collect([$person->career_stage, $person->country])->filter()->implode(' · ') }}</span>

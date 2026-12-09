@@ -1,10 +1,13 @@
 <?php
 
 use App\Http\Controllers\AboutController;
+use App\Http\Controllers\AboutPhotoController;
 use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\AssemblyAdminController;
+use App\Http\Controllers\Admin\AssemblyAttendanceController;
 use App\Http\Controllers\Admin\AssemblyInvitationController;
+use App\Http\Controllers\Admin\AssemblyVoteController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
@@ -45,12 +48,14 @@ use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MemberAreaController;
 use App\Http\Controllers\MemberAssemblyController;
+use App\Http\Controllers\MemberBallotController;
 use App\Http\Controllers\MyLecturesController;
 use App\Http\Controllers\MyLecturesLinkController;
 use App\Http\Controllers\MyLecturesResendController;
 use App\Http\Controllers\NewsController as PublicNewsController;
 use App\Http\Controllers\NewsImageController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PublicationReportController;
 use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
@@ -82,6 +87,8 @@ Route::get('/', HomeController::class)->name('home');
 
 // About Us and Get Involved (R1-04).
 Route::get('about', [AboutController::class, 'about'])->name('about');
+// R8-18: the photo of a linked person on About Us. Public, but only with the member's own switch on.
+Route::get('about/people/{person}/photo', [AboutPhotoController::class, 'show'])->whereNumber('person')->name('about.person.photo');
 Route::get('get-involved', [AboutController::class, 'involved'])->name('involved');
 
 // Conferences (R1-06).
@@ -225,6 +232,10 @@ Route::prefix('members')->group(function () {
         Route::post('other-sessions', [ProfileController::class, 'signOutOtherSessions'])->middleware('throttle:other-sessions')->name('.other-sessions');
         Route::post('end-membership', [ProfileController::class, 'requestEnd'])->middleware('throttle:3,1440,end-membership')->name('.end');
         Route::get('data', [ProfileController::class, 'download'])->middleware('throttle:10,1,data-download')->name('.data');
+        // The profile photo (R8-17): the member's own photo only, never a member id in these addresses.
+        Route::get('photo', [ProfilePhotoController::class, 'own'])->name('.photo');
+        Route::post('photo', [ProfilePhotoController::class, 'store'])->middleware('throttle:profile-photo')->name('.photo.store');
+        Route::delete('photo', [ProfilePhotoController::class, 'destroy'])->name('.photo.destroy');
     });
 
     // The General Assemblies (R8-09). Before the researcher route: `assemblies` is a reserved slug. The controller looks the
@@ -234,12 +245,22 @@ Route::prefix('members')->group(function () {
         Route::get('{assembly}', [MemberAssemblyController::class, 'show'])->whereNumber('assembly')->name('.show');
         Route::get('{assembly}/state', [MemberAssemblyController::class, 'state'])->whereNumber('assembly')
             ->middleware('throttle:assembly-state')->name('.state');
+        // Attendance (R8-10): the member checks in or leaves. The forms carry no member id.
+        Route::post('{assembly}/present', [MemberAssemblyController::class, 'present'])->whereNumber('assembly')
+            ->middleware('throttle:assembly-presence')->name('.present');
+        Route::post('{assembly}/leave', [MemberAssemblyController::class, 'leave'])->whereNumber('assembly')
+            ->middleware('throttle:assembly-presence')->name('.leave');
+        // Casting a ballot (R8-13): the choice is in the POST body only. The form carries no member id.
+        Route::post('{assembly}/votes/{vote}/ballot', [MemberBallotController::class, 'cast'])->whereNumber(['assembly', 'vote'])
+            ->middleware('throttle:assembly-ballot')->name('.ballot');
     });
 
     // The member directory and researcher pages (R1-13). Last in this group, so the fixed addresses above win.
     $memberSlug = '(?!(?:'.implode('|', User::RESERVED_SLUGS).')(?![a-z0-9-]))[a-z0-9-]+';
     Route::middleware(['auth', 'can:use-member-area'])->group(function () use ($memberSlug) {
         Route::get('directory', [DirectoryController::class, 'index'])->name('members.directory');
+        // The photo of a listed member (R8-17).
+        Route::get('directory/{slug}/photo', [ProfilePhotoController::class, 'directory'])->where('slug', $memberSlug)->name('members.directory.photo');
         Route::get('{slug}', [DirectoryController::class, 'show'])->where('slug', $memberSlug)->name('members.show');
         Route::post('{slug}/contact', [DirectoryController::class, 'contact'])->where('slug', $memberSlug)
             ->middleware('throttle:member-contact')->name('members.contact');
@@ -347,9 +368,12 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::put('pages/{page}', [PageController::class, 'update'])->name('pages.update');
         Route::get('people/new', [TeamMemberController::class, 'create'])->name('people.create');
         Route::post('people', [TeamMemberController::class, 'store'])->name('people.store');
-        Route::get('people/{person}', [TeamMemberController::class, 'edit'])->name('people.edit');
-        Route::put('people/{person}', [TeamMemberController::class, 'update'])->name('people.update');
-        Route::delete('people/{person}', [TeamMemberController::class, 'destroy'])->name('people.destroy');
+        Route::get('people/{person}', [TeamMemberController::class, 'edit'])->whereNumber('person')->name('people.edit');
+        Route::put('people/{person}', [TeamMemberController::class, 'update'])->whereNumber('person')->name('people.update');
+        Route::delete('people/{person}', [TeamMemberController::class, 'destroy'])->whereNumber('person')->name('people.destroy');
+        // R8-18: link an About Us entry to a member account, and unlink it.
+        Route::put('people/{person}/account', [TeamMemberController::class, 'link'])->whereNumber('person')->name('people.link');
+        Route::delete('people/{person}/account', [TeamMemberController::class, 'unlink'])->whereNumber('person')->name('people.unlink');
         Route::get('notices/new', [NoticeAdminController::class, 'create'])->name('notices.create');
         Route::post('notices', [NoticeAdminController::class, 'store'])->name('notices.store');
         Route::get('notices/{notice}', [NoticeAdminController::class, 'edit'])->name('notices.edit');
@@ -497,6 +521,37 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             ->middleware('password.confirm')->name('invite');
         Route::post('{assembly}/invite', [AssemblyInvitationController::class, 'send'])->whereNumber('assembly')
             ->middleware('password.confirm')->name('invite.store');
+        // Start, end and attendance (R8-10): no fresh password check.
+        Route::post('{assembly}/open', [AssemblyAttendanceController::class, 'open'])->whereNumber('assembly')->name('open');
+        Route::post('{assembly}/end', [AssemblyAttendanceController::class, 'end'])->whereNumber('assembly')->name('end');
+        Route::get('{assembly}/attendance', [AssemblyAttendanceController::class, 'show'])->whereNumber('assembly')->name('attendance');
+        Route::post('{assembly}/attendance', [AssemblyAttendanceController::class, 'add'])->whereNumber('assembly')->name('attendance.add');
+        Route::post('{assembly}/attendance/{attendance}/remove', [AssemblyAttendanceController::class, 'remove'])
+            ->whereNumber(['assembly', 'attendance'])->name('attendance.remove');
+
+        // The votes of an assembly (R8-12): no fresh password check. The bindings are scoped: a vote of another assembly and a candidate of another vote answer 404.
+        Route::scopeBindings()->prefix('{assembly}/votes')->whereNumber('assembly')->name('votes.')->group(function () {
+            Route::get('new', [AssemblyVoteController::class, 'create'])->name('create');
+            Route::post('new', [AssemblyVoteController::class, 'store'])->name('store');
+            Route::get('{vote}', [AssemblyVoteController::class, 'edit'])->whereNumber('vote')->name('edit');
+            Route::put('{vote}', [AssemblyVoteController::class, 'update'])->whereNumber('vote')->name('update');
+            Route::put('{vote}/subject', [AssemblyVoteController::class, 'subject'])->whereNumber('vote')->name('subject');
+            Route::post('{vote}/candidates', [AssemblyVoteController::class, 'addCandidate'])->whereNumber('vote')->name('candidates.add');
+            Route::post('{vote}/candidates/{candidate}/remove', [AssemblyVoteController::class, 'removeCandidate'])
+                ->whereNumber(['vote', 'candidate'])->name('candidates.remove');
+            Route::post('{vote}/left-out', [AssemblyVoteController::class, 'leaveOut'])->whereNumber('vote')->name('left-out.add');
+            Route::post('{vote}/left-out/{member}/remove', [AssemblyVoteController::class, 'takeBack'])
+                ->whereNumber(['vote', 'member'])->name('left-out.remove');
+            Route::post('{vote}/open', [AssemblyVoteController::class, 'open'])->whereNumber('vote')->name('open');
+            Route::post('{vote}/close', [AssemblyVoteController::class, 'close'])->whereNumber('vote')->name('close');
+            // The result (R8-14): the gate first, then the fresh password check, so a wrong role gets 403 and never sees the password page. The acceptance has no password check.
+            Route::get('{vote}/confirm', [AssemblyVoteController::class, 'confirmPage'])->whereNumber('vote')->middleware('password.confirm')->name('confirm');
+            Route::post('{vote}/confirm', [AssemblyVoteController::class, 'confirm'])->whereNumber('vote')->middleware('password.confirm')->name('confirm.store');
+            Route::post('{vote}/candidates/{candidate}/accepted', [AssemblyVoteController::class, 'accepted'])
+                ->whereNumber(['vote', 'candidate'])->name('candidates.accepted');
+            Route::get('{vote}/cancel', [AssemblyVoteController::class, 'confirmCancel'])->whereNumber('vote')->name('cancel');
+            Route::post('{vote}/cancel', [AssemblyVoteController::class, 'cancel'])->whereNumber('vote')->name('cancel.store');
+        });
     });
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');

@@ -3,7 +3,6 @@
 namespace App\Members;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -24,15 +23,16 @@ final class MemberImportFile
 
     public const SHOWN_PATH = 'shared/storage/app/private/imports/members.csv';
 
-    public const MAX_BYTES = 2 * 1024 * 1024;
+    public const MAX_BYTES = StrictCsv::MAX_BYTES;
 
-    public const MAX_ROWS = 5000;
+    public const MAX_ROWS = StrictCsv::MAX_ROWS;
 
     public const REQUIRED = ['first_name', 'last_name', 'email'];
 
     public const COLUMNS = [
         'first_name', 'last_name', 'email', 'institution', 'country', 'city', 'career_stage',
         'interests', 'orcid', 'discord_name', 'member_since',
+        'kind', 'honorary',
     ];
 
     private const ALIASES = ['e_mail' => 'email', 'research_interests' => 'interests', 'discord' => 'discord_name'];
@@ -51,6 +51,8 @@ final class MemberImportFile
         'interests' => ['Max' => 'interests too long'],
         'orcid' => ['Regex' => 'ORCID not in the form 0000-0000-0000-0000'],
         'discord_name' => ['Max' => 'Discord name too long'],
+        'kind' => ['In' => 'kind must be ordinary or extraordinary'],
+        'honorary' => ['In' => 'honorary must be yes, no or empty'],
     ];
 
     private const FALLBACK = [
@@ -67,43 +69,12 @@ final class MemberImportFile
      */
     public static function read(): array
     {
-        $content = self::content();
-        [$header, $delimiter] = self::header($content);
-
-        $stream = fopen('php://temp', 'r+');
-        fwrite($stream, $content);
-        rewind($stream);
-        fgetcsv($stream, null, $delimiter, '"', '');
-
-        $rows = [];
-        $problems = [];
-        $empty = 0;
-        $row = 1;
-        while (($cells = fgetcsv($stream, null, $delimiter, '"', '')) !== false) {
-            $row++;
-            if ($row - 1 > self::MAX_ROWS) {
-                fclose($stream);
-                throw new MemberImportException('The file has more than '.self::MAX_ROWS.' rows. Nothing was imported.');
-            }
-            if (count(array_filter($cells, fn ($c) => trim((string) $c) !== '')) === 0) {
-                $empty++;
-
-                continue;
-            }
-            if (count($cells) > count($header)) {
-                $problems[$row] = 'cannot be read';
-
-                continue;
-            }
-            $cells = array_pad($cells, count($header), null);
-            $result = self::check(array_combine($header, array_map(fn ($c) => self::cell($c), $cells)));
-            if (is_string($result)) {
-                $problems[$row] = $result;
-            } else {
-                $rows[$row] = $result;
-            }
-        }
-        fclose($stream);
+        $csv = self::csv();
+        $parsed = $csv->read(fn (array $cells) => self::check($cells));
+        $rows = $parsed['rows'];
+        $problems = $parsed['problems'];
+        $empty = $parsed['empty'];
+        $row = $parsed['records'] + 1;
 
         // The same address twice: every row of it is a problem, the first one too. The import cannot know which is right.
         $byAddress = [];
@@ -135,86 +106,18 @@ final class MemberImportFile
 
     public static function delete(): bool
     {
-        return Storage::disk('local')->delete(self::PATH);
+        return self::csv()->delete();
     }
 
     public static function exists(): bool
     {
-        $path = Storage::disk('local')->path(self::PATH);
-
-        return is_link($path) || file_exists($path);
+        return self::csv()->exists();
     }
 
-    private static function content(): string
+    private static function csv(): StrictCsv
     {
-        $path = Storage::disk('local')->path(self::PATH);
-
-        if (is_link($path) || is_link(dirname($path))) {
-            throw new MemberImportException('The file or its folder is a link, not a real file. Nothing was imported.');
-        }
-        if (! is_file($path)) {
-            throw new MemberImportException('There is no file at '.self::SHOWN_PATH.'. Place it there with the file manager.');
-        }
-        if (filesize($path) > self::MAX_BYTES) {
-            throw new MemberImportException('The file is larger than 2 MB. Nothing was imported.');
-        }
-
-        $content = (string) file_get_contents($path);
-        if (! mb_check_encoding($content, 'UTF-8')) {
-            throw new MemberImportException('The file is not saved as UTF-8. In the spreadsheet choose "CSV UTF-8" when saving. Nothing was imported.');
-        }
-
-        return str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content;
-    }
-
-    /**
-     * The column names of the first row, and the delimiter that gives them.
-     *
-     * @return array{list<string>, string}
-     */
-    private static function header(string $content): array
-    {
-        $unknown = null;
-        foreach ([',', ';'] as $delimiter) {
-            $stream = fopen('php://temp', 'r+');
-            fwrite($stream, $content);
-            rewind($stream);
-            $cells = fgetcsv($stream, null, $delimiter, '"', '') ?: [];
-            fclose($stream);
-
-            $names = array_map(fn ($c) => self::columnName((string) $c), $cells);
-            if (count(array_intersect(self::REQUIRED, $names)) !== count(self::REQUIRED) || count($names) !== count(array_unique($names))) {
-                continue;
-            }
-            foreach ($names as $index => $name) {
-                if (! in_array($name, self::COLUMNS, true)) {
-                    $unknown ??= $index + 1;
-
-                    continue 2;
-                }
-            }
-
-            return [$names, $delimiter];
-        }
-
-        throw new MemberImportException($unknown !== null
-            ? 'Column '.$unknown.' is not one of the columns this import knows. Remove it from the file. Nothing was imported.'
-            : self::HEADER_MESSAGE);
-    }
-
-    private static function columnName(string $cell): string
-    {
-        $name = preg_replace('/[\s\-]+/u', '_', trim(Str::lower($cell))) ?? '';
-
-        return self::ALIASES[$name] ?? $name;
-    }
-
-    /** Trimmed; empty becomes null. */
-    private static function cell(?string $cell): ?string
-    {
-        $cell = trim((string) $cell);
-
-        return $cell === '' ? null : $cell;
+        return new StrictCsv(self::PATH, self::SHOWN_PATH, self::COLUMNS, self::REQUIRED, self::ALIASES, self::HEADER_MESSAGE,
+            'the columns this import knows', 'Nothing was imported.');
     }
 
     /**
@@ -234,6 +137,11 @@ final class MemberImportFile
         }
 
         $values += array_fill_keys(self::COLUMNS, null);
+        foreach (['kind', 'honorary'] as $field) {
+            if ($values[$field] !== null) {
+                $values[$field] = Str::lower($values[$field]);
+            }
+        }
         $validator = Validator::make($values, [
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
@@ -246,6 +154,8 @@ final class MemberImportFile
             'orcid' => ['nullable', 'string', 'regex:/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/'],
             'discord_name' => ['nullable', 'string', 'max:100'],
             'member_since' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:today'],
+            'kind' => ['nullable', Rule::in(array_map(fn (MembershipKind $k) => $k->value, MembershipKind::cases()))],
+            'honorary' => ['nullable', Rule::in(['yes', 'no'])],
         ]);
 
         // The mailer must be able to address it too (a stricter check than the validation rule).

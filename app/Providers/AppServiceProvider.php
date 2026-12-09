@@ -78,6 +78,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Applications (R1-09): five sends an hour from one address on the internet,
         // three a day for one e-mail address. Every send counts, duplicates included.
+        // A member changes the profile photo (R8-17): 10 an hour per member, counted on every post. Never keyed by the file.
+        RateLimiter::for('profile-photo', fn (Request $request) => Limit::perHour(10)
+            ->by(LimitKey::for('profile-photo', (string) $request->user()?->id))
+            ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
+                ->withErrors(['photo' => 'You changed your photo ten times in the last hour. Please try again later.'])));
+
         RateLimiter::for('join', fn (Request $request) => [
             Limit::perHour(5)->by(LimitKey::for('join-ip', LimitKey::address($request))),
             Limit::perDay(3)->by(LimitKey::for('join-mail', LimitKey::email($request->input('email')))),
@@ -217,6 +223,12 @@ class AppServiceProvider extends ServiceProvider
         // The page of an open General Assembly asks its state every 15 seconds (R8-09): 20 a minute per member.
         RateLimiter::for('assembly-state', fn (Request $request) => Limit::perMinute(20)
             ->by(LimitKey::for('assembly-state', (string) $request->user()?->id)));
+        // "I am present" and "I am leaving the assembly" (R8-10): 10 a minute per member.
+        RateLimiter::for('assembly-presence', fn (Request $request) => Limit::perMinute(10)
+            ->by(LimitKey::for('assembly-presence', (string) $request->user()?->id)));
+        // Casting a ballot (R8-13): 10 a minute per member. The key holds the member through the HMAC and never a choice.
+        RateLimiter::for('assembly-ballot', fn (Request $request) => Limit::perMinute(10)
+            ->by(LimitKey::for('ballot', (string) $request->user()?->id)));
         RateLimiter::for('other-sessions', fn (Request $request) => Limit::perMinutes(10, 5)
             ->by('other-sessions|'.$request->user()?->id)
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')

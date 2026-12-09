@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Role;
 use App\Mail\PasswordResetLink;
 use App\Members\MembershipKind;
+use App\Members\ProfilePhoto;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -17,6 +18,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Throwable;
@@ -29,7 +31,7 @@ use Throwable;
     'career_stage', 'interests', 'orcid', 'discord_name', 'listed_in_directory',
     'open_to_collaboration', 'show_discord_in_directory',
 ])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'photo_path'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -78,6 +80,7 @@ class User extends Authenticatable
             'honorary' => 'boolean',
             'invite_by_post' => 'boolean',
             'invite_by_post_at' => 'datetime',
+            'photo_updated_at' => 'datetime',
             'pending_email_requested_at' => 'datetime',
             'membership_end_requested_at' => 'datetime',
             'membership_ended_at' => 'datetime',
@@ -156,6 +159,8 @@ class User extends Authenticatable
     public const DIRECTORY_COLUMNS = [
         'id', 'slug', 'first_name', 'last_name', 'institution', 'country', 'career_stage',
         'interests', 'orcid', 'discord_name', 'show_discord_in_directory', 'open_to_collaboration',
+        // Only to know whether there is a photo (R8-17). The path is never printed.
+        'photo_path',
     ];
 
     /**
@@ -166,6 +171,25 @@ class User extends Authenticatable
     public function scopeInDirectory(Builder $query): void
     {
         $query->whereNotNull('approved_at')->where('listed_in_directory', true);
+    }
+
+    /**
+     * Whether the member has a profile photo (R8-17): a path made by the platform and a file that is there. After a restore of
+     * the database the files can be missing (they are not in the backup), and then the initials show, not an empty circle.
+     */
+    public function hasPhoto(): bool
+    {
+        if (! ProfilePhoto::isStoredPath($this->photo_path)) {
+            return false;
+        }
+
+        try {
+            return Storage::disk(ProfilePhoto::DISK)->exists($this->photo_path);
+        } catch (Throwable $e) {
+            Log::warning('A profile photo file could not be checked.', ['error' => $e::class]);
+
+            return false;
+        }
     }
 
     /** The Discord name, only if the member released it for the directory. */

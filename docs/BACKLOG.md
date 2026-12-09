@@ -1633,7 +1633,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 3. **How presence is recorded.** Only members present may vote, and the minutes name them. Recommended: while the assembly is open, a member presses "I am present" on the assembly page (and "I am leaving the assembly" when leaving). The admin sees the list during the meeting, can add a member (for example someone in the room whose phone is out of battery, who then votes on a borrowed device after signing in) and remove anyone who is not there. Only members on the list get a ballot. The chair reads the number out before each vote. (Needed by R8-10, R8-13.)
    Answered 2026-12-09: as recommended (members check in themselves; an admin can add or remove).
 4. **Board elections: chairs, places and ties.** DECISIONS gives each voter 9 votes and says deputies are numbered by result, but not how the 1st and 2nd chair are found. Recommended: an election has "Places to fill" from 1 to 9, and each voter has that many votes, so the assembly can hold one election for the whole board (9) or separate elections for 1st chair (1), 2nd chair (1) and deputies (up to 7). An election with a single candidate for one place is held as a question ("Do you elect ... as ...?", Yes, No, Abstain). On a tie at the last place, or a tie that decides the numbering, the platform marks "Tie" and elects nobody for those places; the assembly then holds a new election between the tied candidates. (Needed by R8-12, R8-14, R8-20.)
-   Answered 2026-12-09: as recommended.
+   Answered 2026-12-09: as recommended, with one detail (decided in R8-14): a tie at the last place elects none of the tied candidates; a tie inside the elected places elects both, with a shared rank, and R8-20 refuses to number the board until a new vote settles it.
 5. **A former board member who leaves ERN.** When a membership ends, the account is anonymized. Recommended: an About Us entry linked to that account is unlinked, its term ends on that day, and the name with the years stays under "Former board members" (association history, published with the person's agreement); the institution and the photo go. The privacy policy says so. If the answer is no, the entry is deleted instead. (Needed by R8-18, R8-19.)
    Answered 2026-12-09: as recommended.
 
@@ -1653,7 +1653,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Log lines `kind_set`, `honorary_set`, `honorary_removed` in `member_admin_log` (ids and words only, see `docs/DATA_MODEL.md`).
 - Test: An admin sets and changes the kind and the mark, with log lines that hold no name; without a fresh password check the password is asked first; an ended member is refused. Approving without a kind is refused, with one sets it. The member sees their own kind and finds it in the download, not another member's. The column and filter. `mayVote` for each kind, for an unapproved and an ended account. Access on both addresses as stated for the release. The anonymization clears both columns.
 
-### [ ] R8-02 Kinds of membership from a file, and in the member import
+### [x] R8-02 Kinds of membership from a file, and in the member import (2026-12-09)
 - Model: opus
 - Needs: R8-01, question 2
 - Can: The board's list of ordinary and extraordinary members is loaded on the live site in one go, without anyone clicking through 683 members, and without the list ever touching staging, GitHub or the chat.
@@ -1764,7 +1764,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A small script in `public/js/ern.js` asks `GET /members/assemblies/{assembly}/state` (a JSON number that changes when presence, votes or results change; no names, no counts per answer) every 15 seconds while the assembly is open and shows "Something changed. Reload the page." without reloading by itself. Without scripts the page has a "Reload" link.
 - Test: The list and the page for a member; a draft and a canceled assembly answer 404; a guest is sent to sign-in; an ended account cannot reach them; the three kind lines; the overview line; the state address answers only to members and holds no name; a member slugged `assemblies` is renamed and the researcher pages still work.
 
-### [ ] R8-10 Attendance
+### [x] R8-10 Attendance (2026-12-09)
 - Model: opus
 - Needs: R8-09, question 3
 - Can: The assembly is started and ended on the platform, and the attendance list needed for the minutes and for voting is kept, separate from the ballots.
@@ -1777,7 +1777,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The attendance list never shows or stores anything about votes.
 - Test: Start only on the day; check in, leave, come back; an admin adds and removes; nothing changes before start or after end; end refused with an open vote; the copied name stays after the membership ends and the link is gone; an extraordinary member can check in; access on every address (a member cannot add someone else: no member id in the member's form).
 
-### [ ] R8-11 Votes: the data and the secret ballot box
+### [x] R8-11 Votes: the data and the secret ballot box (2026-12-09)
 - Model: opus
 - Needs: R8-10
 - Can: The platform can take votes so that only those entitled vote, each only once, and nobody, admins included, can link a ballot to a person (§ 15 (2)).
@@ -1785,6 +1785,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - Migrations `assembly_votes`, `assembly_candidates`, `assembly_vote_exclusions`, `assembly_voters`, `assembly_ballots` exactly as in `docs/DATA_MODEL.md`, with their `REFERENCES` entries.
   - A member who sent "End my membership" (`membership_end_requested_at` set) never votes: `Eligibility` refuses them like an extraordinary member, using `MembershipKind::mayVote()`, which R8-09 changed (decided by Tobi, 9 December 2026). Test it.
+  - `App\Assembly\UnfinishedVotes::count(Assembly)` (built by R8-10, answers 0 until now) counts the assembly's votes with status `open` or `closed`; "End the assembly" refuses while it is above 0. Fill it in and add the real test next to R8-10's test with a fake (decided by Tobi, 9 December 2026).
   - `App\Assembly\Eligibility::check(User, AssemblyVote)`: the reasons "This vote is not open.", "Only ordinary members vote (statutes § 15).", "You are not on the attendance list. Press "I am present" first.", "You are the subject of this vote and do not vote on it (statutes § 7, § 4).", "You are left out of this vote.", "You have voted already in this vote." (new wording).
   - `App\Assembly\CastBallot` as in "Secret ballots", points 1 to 5: one transaction, vote row locked, eligibility checked inside the lock, voters row then ballot row with a random 32-character hex id, nothing else written. A question takes `yes`, `no` or `abstain`; an election takes 0 to `places` distinct candidate ids of that vote, stored sorted. A database error is caught and thrown again as `App\Assembly\BallotNotStored` without message or bindings.
   - The `AssemblyBallot` model: no timestamps, not incrementing, string key, no `HasUuids`, nothing fillable from a request.
@@ -1797,7 +1798,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - After a cast: the session holds no choice, no log line was written, the jobs table is empty, no cache key holds a choice; a forced database error logs no choice and no binding.
   - An election ballot with too many names, a name of another vote, or a name twice is refused and stores nothing.
 
-### [ ] R8-12 Votes in the admin area: questions and elections
+### [x] R8-12 Votes in the admin area: questions and elections (2026-12-09)
 - Model: opus
 - Needs: R8-11, question 1, question 4
 - Can: During the assembly an admin prepares each vote, opens it, watches how many have voted, closes it, or cancels it.
@@ -1811,7 +1812,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Log lines `vote_opened`, `vote_closed`, `vote_canceled` (detail `vote:<id>`).
 - Test: Create both kinds; the three-quarter topics only with the agenda box; making ordinary only for an extraordinary member; candidates only ordinary and approved; the single-candidate election cannot be opened; open, close, cancel, with ballots and voters deleted on cancel; nothing can be opened before the assembly is open or after it ended; the open page holds no count per answer or candidate; access on every address as stated for the release.
 
-### [ ] R8-13 Voting on the member's page
+### [x] R8-13 Voting on the member's page (2026-12-09)
 - Model: opus
 - Needs: R8-12, question 1, question 3
 - Can: A present ordinary member votes on a phone or computer, secretly, once per vote.
@@ -1823,7 +1824,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The candidates are shown only here, only while the vote is open, only to signed-in members (question 1).
 - Test: A present ordinary member votes once per vote; the second try is refused; each refusal reason shows instead of the form; a forged post for a closed vote, another assembly's vote, or by an extraordinary or absent member stores nothing; too many names shows the page again with the ticks and writes nothing to the session; the success message holds no choice; the HTML of the page holds no count while the vote is open; a guest is sent to sign-in; the candidates are not in any public page.
 
-### [ ] R8-14 Counting, results and confirming
+### [x] R8-14 Counting, results and confirming (2026-12-09)
 - Model: opus
 - Needs: R8-13, question 4
 - Can: When a vote closes, the exact counts and the outcome appear; when the admin confirms the result, the record of who voted is deleted.
@@ -1859,7 +1860,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The member page (R8-01) shows the last change "Ordinary member since <date>, by the General Assembly of <date>".
 - Test: The happy path with its log line; each refusal; nothing changes for a not-passed vote; access and the fresh password check.
 
-### [ ] R8-17 Profile photo
+### [x] R8-17 Profile photo (2026-12-09)
 - Model: opus
 - Needs: R8-01
 - Can: A member adds one optional photo, shown where the initials are now, and removes it at any time (decided by Tobi on 9 December 2026).
@@ -1872,7 +1873,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Download my data" adds `photo` as a `data:image/jpeg;base64,...` value and `photo_updated_at`.
 - Test: A JPEG with a GPS block is stored without it; a PNG is stored as JPEG 400 by 400; a renamed text file, a too large file and a too large image are refused; replace and remove delete the old file; another member's photo cannot be changed; the directory photo answers for a listed member and 404 for an unlisted one, a guest is sent to sign-in; the download holds the photo; ending the membership deletes the file and clears the columns.
 
-### [ ] R8-18 Board entries linked to accounts
+### [x] R8-18 Board entries linked to accounts (2026-12-09)
 - Model: opus
 - Needs: R8-17, question 5
 - Can: An About Us entry can be linked to a member's account, so name, institution and (if the member allows it) photo come from the profile; volunteers without an account can still be typed in (decided by Tobi on 9 December 2026).
@@ -1903,7 +1904,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: After a board election an admin makes the elected the current board on About Us, numbered by result, and the others former, in one step. Admin rights stay a separate manual step (decided 9 December 2026).
 - Mockup: none: new screen, wording listed in the task
 - Do:
-  - Under the confirmed board elections of an ended assembly: "Update the board list" (`GET /admin/assembly/{assembly}/board` shows a preview, `POST` applies; `administer`, fresh password check). The admin picks the elections that form the board (one block election, or 1st chair, 2nd chair and deputies, question 4). Refused while any of them has a "Tie" among the places or an elected person without "Accepted the election".
+  - Under the confirmed board elections of an ended assembly: "Update the board list" (`GET /admin/assembly/{assembly}/board` shows a preview, `POST` applies; `administer`, fresh password check). The admin picks the elections that form the board (one block election, or 1st chair, 2nd chair and deputies, question 4). Refused while any of them has a "Tie" among the places or an elected person without "Accepted the election". Refused also while two elected candidates of an election that sets the order share a rank (equal votes inside the places, R8-14): the assembly votes again first.
   - Preview: "These become the board, in this order: 1. <name> (<role>) ..." and "These move to Former board members: ...", with the roles "1st Chair", "2nd Chair", "Deputy 1" to "Deputy 7" from the order of the result (separate elections: the chair elections first) (new wording).
   - Applying, in one transaction: a re-elected member keeps their entry with the new role and position; a newly elected member gets a new entry linked to the account, `term_from` the assembly's date; current board entries not elected get `term_until` the day before. Volunteers are not touched. `content_log` lines per entry.
   - Afterwards the line "About Us shows the new board. Admin rights did not change: give or remove them under Members." (new wording). Nobody gets or loses a role here.
