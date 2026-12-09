@@ -32,7 +32,7 @@ class UpdateMembershipKindRequest extends FormRequest
      */
     public function messages(): array
     {
-        return ['kind.*' => 'Choose the kind of membership.', 'honorary.*' => 'Choose the kind of membership.'];
+        return ['kind.*' => 'Choose the kind of membership.'];
     }
 
     /** @return array<int, callable> */

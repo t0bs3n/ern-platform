@@ -336,6 +336,33 @@ class MembershipKindTest extends TestCase
         Mail::assertSent(WelcomeMember::class, fn ($mail) => ! str_contains($mail->render(), 'xtraordinary') && ! str_contains($mail->render(), 'Ordinary member'));
     }
 
+    public function test_an_error_from_another_form_keeps_the_stored_kind_on_the_card(): void
+    {
+        $this->member->forceFill(['membership_kind' => MembershipKind::Ordinary, 'honorary' => true])->save();
+        $page = '/admin/members/'.$this->member->id;
+
+        $this->fresh()->actingAs($this->admin)->from($page)->put($page.'/roles', ['roles' => ['not-a-role']])
+            ->assertRedirect($page)->assertSessionHasErrors('roles.0');
+
+        $html = $this->actingAs($this->admin)->get($page)->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/id="kind-ordinary"[^>]*checked/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="kind-not-set"[^>]*checked/', $html);
+        $this->assertMatchesRegularExpression('/id="kind-honorary"[^>]*checked/', $html);
+    }
+
+    public function test_the_welcome_email_after_approval_does_not_mention_the_kind(): void
+    {
+        $application = MembershipApplication::factory()->create(['email' => 'new@example.test']);
+
+        $this->actingAs($this->admin)->post('/admin/members/applications/'.$application->id.'/approve', ['kind' => 'ordinary']);
+
+        Mail::assertSent(WelcomeMember::class, function ($mail) {
+            $text = strtolower($mail->render());
+
+            return ! str_contains($text, 'kind of membership') && ! str_contains($text, 'ordinary') && ! str_contains($text, 'honorary');
+        });
+    }
+
     public function test_the_approve_form_has_radios_with_unique_ids_and_none_checked(): void
     {
         $one = MembershipApplication::factory()->create();

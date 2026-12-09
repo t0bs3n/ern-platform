@@ -1637,7 +1637,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 5. **A former board member who leaves ERN.** When a membership ends, the account is anonymized. Recommended: an About Us entry linked to that account is unlinked, its term ends on that day, and the name with the years stays under "Former board members" (association history, published with the person's agreement); the institution and the photo go. The privacy policy says so. If the answer is no, the entry is deleted instead. (Needed by R8-18, R8-19.)
    Answered 2026-12-09: as recommended.
 
-### [ ] R8-01 Kind of membership on each member
+### [x] R8-01 Kind of membership on each member (2026-12-09)
 - Model: opus
 - Needs: R3-34, question 2
 - Can: An admin sees and sets whether a member is an ordinary or an extraordinary member, and whether honorary, so the platform knows who may vote and stand for the board.

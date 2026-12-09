@@ -20,8 +20,9 @@
             <h2 class="x-card-h">Kind of membership</h2>
             @php
                 $kindError = $errors->first('kind') ?: $errors->first('honorary');
-                $currentKind = old('kind', $errors->any() ? null : $member->membership_kind?->value);
-                $currentHonorary = $errors->any() ? (bool) old('honorary') : (bool) $member->honorary;
+                $kindFailed = $errors->has('kind') || $errors->has('honorary');
+                $currentKind = old('kind', $kindFailed ? null : $member->membership_kind?->value);
+                $currentHonorary = $kindFailed ? (bool) old('honorary') : (bool) $member->honorary;
             @endphp
             <fieldset class="x-fieldset" id="f-kind" @if ($kindError) aria-describedby="f-kind-err" @endif>
                 <legend>Kind of membership</legend>
