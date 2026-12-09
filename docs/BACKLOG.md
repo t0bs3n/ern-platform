@@ -242,7 +242,7 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 - Can: A person with an admin role sees at a glance what waits for them: open applications, drafts, and later the other queues.
 - Test: The counts match the data and show only what the person's roles cover.
 
-### [ ] R1-17 Report a Concern
+### [x] R1-17 Report a Concern (2026-12-09)
 - Model: opus
 - Needs: R1-05
 - Tobi: See `docs/HUMAN_TODO.md`, R1-17. The Ombudsperson agreed (confirmed by Tobi on 9 December 2026), so it can be built. The build adds `ERN_CONCERN_ADDRESS=` to `.env.staging.example`; Tobi then fills it in on the server and uploads again before R1-22.
