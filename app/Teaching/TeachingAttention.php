@@ -85,7 +85,7 @@ final class TeachingAttention
         }
 
         $proposals = LectureProposal::query()->whereNull('outcome')->where('perm_recording', false)->where('permission_withdrawn_at', '>=', $since)
-            ->whereNotExists(fn ($q) => $q->select('teaching_units.id')->from('teaching_units')->whereColumn('teaching_units.lecture_proposal_id', 'lecture_proposals.id'))
+            ->whereNotExists(fn ($q) => $q->select('teaching_units.id')->from('teaching_units')->whereColumn('teaching_units.lecture_proposal_id', 'lecture_proposals.id')->where('teaching_units.permission_recording', false))
             ->orderByDesc('permission_withdrawn_at')->orderBy('id')->get(['id']);
         foreach ($proposals as $proposal) {
             $lines[] = $this->line('A speaker withdrew permission for a recording', 'Open the proposal', route('admin.teaching.proposals.show', $proposal->id));
@@ -143,7 +143,7 @@ final class TeachingAttention
             ->where(fn (Builder $q) => $q->whereNull('materials_accepted_at')->orWhereColumn('materials_sent_at', '>', 'materials_accepted_at'))
             ->where(fn (Builder $q) => $q->where('step', '>=', UnitFromProposal::FIRST_STEP)
                 ->orWhereExists(fn ($u) => $u->select('teaching_units.id')->from('teaching_units')->whereColumn('teaching_units.lecture_proposal_id', 'lecture_proposals.id')))
-            ->limit(100)->get()
+            ->lazyById(200)
             ->filter(fn (LectureProposal $proposal) => MaterialsAcceptance::waiting($proposal))
             ->count();
         if ($n === 0) {

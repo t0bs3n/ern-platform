@@ -56,6 +56,47 @@ class TeachingOverviewTest extends TestCase
         $this->assertSame(1, substr_count($html, 'A speaker withdrew permission for a recording'));
     }
 
+    public function test_a_proposal_withdrawal_shows_a_line_when_its_unit_still_has_the_recording_permission(): void
+    {
+        $proposal = $this->proposal(['step' => 4, 'perm_recording' => false, 'permission_withdrawn_at' => now()->subDay()]);
+        $this->unit(['lecture_proposal_id' => $proposal->id, 'permission_recording' => true]);
+
+        $html = $this->overview($this->team)->assertOk()
+            ->assertSee('Open the proposal')
+            ->assertSee(route('admin.teaching.proposals.show', $proposal->id), false)
+            ->getContent();
+        $this->assertSame(1, substr_count($html, 'A speaker withdrew permission for a recording'));
+    }
+
+    public function test_the_withdrawal_line_edge_is_thirty_days(): void
+    {
+        $unit = $this->unit(['permission_recording' => false, 'permission_withdrawn_at' => now()->subDays(30)->addMinute()]);
+        $this->overview($this->team)->assertSee('A speaker withdrew permission for a recording');
+
+        $unit->forceFill(['permission_withdrawn_at' => now()->subDays(30)->subMinute()])->save();
+        $this->overview($this->team)->assertDontSee('A speaker withdrew permission for a recording');
+
+        $proposal = $this->proposal(['step' => 3, 'perm_recording' => false, 'permission_withdrawn_at' => now()->subDays(30)->addMinute()]);
+        $this->overview($this->team)->assertSee(route('admin.teaching.proposals.show', $proposal->id), false);
+        $proposal->forceFill(['permission_withdrawn_at' => now()->subDays(30)->subMinute()])->save();
+        $this->overview($this->team)->assertDontSee('A speaker withdrew permission for a recording');
+    }
+
+    public function test_a_unit_withdrawal_line_survives_deleting_its_proposal(): void
+    {
+        $proposal = $this->proposal(['step' => 4, 'perm_recording' => false, 'permission_withdrawn_at' => now()->subDay()]);
+        $unit = $this->unit(['lecture_proposal_id' => $proposal->id, 'permission_recording' => false, 'permission_withdrawn_at' => now()->subDay()]);
+
+        $proposal->delete();
+
+        $html = $this->overview($this->team)->assertOk()
+            ->assertSee('Open the unit')
+            ->assertSee(route('admin.teaching.units.edit', $unit->id), false)
+            ->assertDontSee(route('admin.teaching.proposals.show', $proposal->id), false)
+            ->getContent();
+        $this->assertSame(1, substr_count($html, 'A speaker withdrew permission for a recording'));
+    }
+
     public function test_the_withdrawal_line_goes_after_thirty_days_and_when_the_permission_is_given_again(): void
     {
         $old = $this->unit(['permission_recording' => false, 'permission_withdrawn_at' => now()->subDays(31)]);
@@ -96,6 +137,22 @@ class TeachingOverviewTest extends TestCase
         $this->overview($this->team)->assertOk()
             ->assertSee('3 proposals wait for an answer, due 15 April 2027')
             ->assertSee('Review');
+    }
+
+    public function test_the_answer_date_comes_from_the_series_of_the_waiting_proposals_only(): void
+    {
+        $waiting = LectureSeries::factory()->create(['year' => 2027]);
+        $waiting->forceFill(['answer_by' => '2027-04-15'])->save();
+        $this->proposal(['step' => 0, 'lecture_series_id' => $waiting->id]);
+
+        $earlier = LectureSeries::factory()->create(['year' => 2028]);
+        $earlier->forceFill(['answer_by' => '2027-03-01'])->save();
+        $this->proposal(['step' => 2, 'lecture_series_id' => $earlier->id]);
+        $this->proposal(['step' => 1, 'lecture_series_id' => $earlier->id, 'outcome' => 'declined']);
+
+        $this->overview($this->team)->assertOk()
+            ->assertSee('1 proposal waits for an answer, due 15 April 2027')
+            ->assertDontSee('1 March 2027');
     }
 
     public function test_one_waiting_proposal_reads_in_the_singular(): void
@@ -231,15 +288,23 @@ class TeachingOverviewTest extends TestCase
         $this->overview($this->team)->assertDontSee('The autumn program has changes that are not public');
     }
 
-    public function test_program_line_ignores_draft_series_and_past_lectures(): void
+    public function test_program_line_ignores_a_draft_series(): void
     {
         $draft = $this->seriesWithLectures(2032, 2, false);
         $this->scheduled($draft, 1);
 
-        $past = LectureSeries::factory()->published()->create(['year' => 2026]);
-        $this->lectureIn($past, 1, -48, $this->proposal(['step' => 3]));
-
         $this->overview($this->team)->assertDontSee('The autumn program has changes that are not public');
+    }
+
+    public function test_program_line_ignores_a_published_series_whose_only_lecture_is_past(): void
+    {
+        $past = LectureSeries::factory()->published()->create(['year' => 2026]);
+        $proposal = $this->proposal(['step' => 3, 'lecture_series_id' => $past->id]);
+        $lecture = $this->lectureIn($past, 1, -48, $proposal);
+        // The public copy is different from the draft, so only the "ahead" rule keeps the line away.
+        $lecture->forceFill(['public_title' => 'An old public title', 'public_speaker' => 'Someone Else', 'public_proposal_id' => null])->save();
+
+        $this->overview($this->team)->assertOk()->assertDontSee('The autumn program has changes that are not public');
     }
 
     public function test_the_program_chip_says_draft_to_publish_only_when_the_draft_differs(): void
