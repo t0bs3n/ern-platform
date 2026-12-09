@@ -42,8 +42,9 @@ class LectureProposal extends Model
     /**
      * `step_changed_at` (R3-26) is the time of the last change of step or outcome, the clock of the deletion rules. One
      * hook sets it for every writer: the form, a proposal added by hand, next, back, outcome, reopen, revise and
-     * withdraw. A renewed link, a changed address, notes, an owner, feedback, permissions and materials do not touch
-     * step or outcome, so they leave it alone. A value set on purpose (tests) is kept.
+     * withdraw. A changed or cleared draft date restarts it too (ProgramDates). A renewed link, a changed address,
+     * notes, an owner, feedback, permissions and materials do not touch step or outcome, so they leave it alone. The
+     * rule for Scheduled or later without a date also looks at the activity times and at linked teaching units. A value set on purpose (tests) is kept.
      */
     protected static function booted(): void
     {

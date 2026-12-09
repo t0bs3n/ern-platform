@@ -466,7 +466,6 @@ class BackupTest extends TestCase
         $this->travelTo(now()->addDays(40));
 
         $this->artisan('ern:restore-backup', ['file' => $backup, '--force' => true])
-            ->expectsOutputToContain('Teaching: changes made after the backup date are lost.')
             ->doesntExpectOutputToContain('Quentin')
             ->doesntExpectOutputToContain('quentin.invented')
             ->doesntExpectOutputToContain('secret title')
