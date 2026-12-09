@@ -112,3 +112,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-09 R3-25: The admin overview shows the lecture team and admins what needs doing in teaching (proposals to answer, materials due, changes from speakers, an unpublished program, withdrawn recordings), without speaker names.
 - 2026-12-09 R3-26: Old proposals are deleted every night by the agreed periods, keeping anything still in use; a membership end unlinks a member's proposals, and the profile names what "Download my data" leaves out.
 - 2026-12-09 R3-28: The teaching pages were checked at phone width, with the keyboard and without scripts; a long title no longer makes the admin preview too wide, and the lecture page headings no longer skip a level.
+- 2026-12-09 R3-29: The check sheet for release 3 (docs/checks/release-3.md) leads a tester through the teaching library, proposals, "My lectures", the lecture team's work and the refusal of withheld talks on staging.

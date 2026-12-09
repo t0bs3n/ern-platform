@@ -1536,7 +1536,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The unit page and the lecture page contain no external script or frame in their first response.
   - No `{!!` in the teaching views, the Teaching tab views or the teaching mails.
 
-### [ ] R3-29 Release notes and check sheet
+### [x] R3-29 Release notes and check sheet (2026-12-09)
 - Model: sonnet
 - Needs: R3-28
 - Can: A person who did not build the release can check it.
