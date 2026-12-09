@@ -183,6 +183,31 @@ class ProgramDatesTest extends TestCase
         $this->assertSame('cleared', TeachingLog::where('action', 'date')->sole()->detail);
     }
 
+    public function test_clearing_the_date_restarts_the_retention_clock(): void
+    {
+        $series = $this->seriesWithLectures();
+        $proposal = $this->scheduled($series, 1, ['step' => 4, 'step_changed_at' => now()->subMonths(13)]);
+
+        $this->setDate($proposal, null)->assertSessionHas('status', ProgramDates::CLEARED);
+        $this->artisan('ern:delete-old-proposals')->assertSuccessful();
+
+        $this->assertNotNull(LectureProposal::find($proposal->id));
+        $this->assertTrue($proposal->fresh()->step_changed_at->greaterThan(now()->subMinute()));
+    }
+
+    public function test_changing_the_date_restarts_the_retention_clock_and_choosing_the_same_date_does_not(): void
+    {
+        $series = $this->seriesWithLectures();
+        $old = now()->subMonths(13)->startOfSecond();
+        $proposal = $this->scheduled($series, 1, ['step' => 4, 'step_changed_at' => $old]);
+
+        $this->setDate($proposal, $this->lectureOf($series, 1)->id)->assertSessionHas('status', ProgramDates::SAME);
+        $this->assertSame($old->format('Y-m-d H:i:s'), $proposal->fresh()->step_changed_at->format('Y-m-d H:i:s'));
+
+        $this->setDate($proposal, $this->lectureOf($series, 2)->id)->assertSessionHas('status', ProgramDates::CHANGED);
+        $this->assertTrue($proposal->fresh()->step_changed_at->greaterThan(now()->subMinute()));
+    }
+
     public function test_the_date_is_freed_on_step_back_from_scheduled(): void
     {
         $series = $this->seriesWithLectures();

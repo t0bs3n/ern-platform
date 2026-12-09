@@ -175,6 +175,53 @@ class DeleteOldProposalsTest extends TestCase
         $this->assertTrue($this->gone($go));
     }
 
+    public function test_the_limits_are_exact_for_the_18_and_12_month_rules(): void
+    {
+        $now = Carbon::now();
+        $deferredOn = $this->make(['step' => 1, 'outcome' => 'deferred', 'outcome_at' => $now->copy()->subMonthsNoOverflow(18)]);
+        $deferredAfter = $this->make(['step' => 1, 'outcome' => 'deferred', 'outcome_at' => $now->copy()->subMonthsNoOverflow(18)->addSecond()]);
+        $changesOn = $this->make(['step' => 1, 'outcome' => 'needs_changes', 'outcome_at' => $now->copy()->subMonthsNoOverflow(12)]);
+        $changesAfter = $this->make(['step' => 1, 'outcome' => 'needs_changes', 'outcome_at' => $now->copy()->subMonthsNoOverflow(12)->addSecond()]);
+
+        $this->run_();
+
+        $this->assertTrue($this->gone($deferredOn));
+        $this->assertFalse($this->gone($deferredAfter));
+        $this->assertTrue($this->gone($changesOn));
+        $this->assertFalse($this->gone($changesAfter));
+    }
+
+    public function test_a_month_end_does_not_overflow_into_the_next_month(): void
+    {
+        // 29 February 2028 minus 12 months is 28 February 2027 (not 1 March), minus 18 months is 29 August 2026.
+        Carbon::setTestNow(Carbon::parse('2028-02-29 12:00:00', 'UTC'));
+        $changesOn = $this->make(['step' => 1, 'outcome' => 'needs_changes', 'outcome_at' => '2027-02-28 12:00:00']);
+        $changesKept = $this->make(['step' => 1, 'outcome' => 'needs_changes', 'outcome_at' => '2027-02-28 12:00:01']);
+        $deferredOn = $this->make(['step' => 1, 'outcome' => 'deferred', 'outcome_at' => '2026-08-29 12:00:00']);
+        $deferredKept = $this->make(['step' => 1, 'outcome' => 'deferred', 'outcome_at' => '2026-08-29 12:00:01']);
+
+        $this->run_();
+
+        $this->assertTrue($this->gone($changesOn));
+        $this->assertFalse($this->gone($changesKept));
+        $this->assertTrue($this->gone($deferredOn));
+        $this->assertFalse($this->gone($deferredKept));
+    }
+
+    public function test_a_proposal_named_on_a_published_lecture_ahead_stays_without_a_draft_date(): void
+    {
+        $p = $this->make(['step' => 4, 'step_changed_at' => Carbon::now()->subYears(2)]);
+        $lonely = $this->make(['step' => 4, 'step_changed_at' => Carbon::now()->subYears(2)]);
+        $lecture = SeriesLecture::factory()->withPublicSpeaker()->create(['public_proposal_id' => $p->id, 'number' => 1, 'starts_at' => Carbon::now()->addMonths(2)]);
+
+        $this->run_();
+
+        $this->assertFalse($this->gone($p));
+        $this->assertNotNull($lecture->fresh()->public_speaker);
+        $this->assertSame($p->id, (int) $lecture->fresh()->public_proposal_id);
+        $this->assertTrue($this->gone($lonely));
+    }
+
     public function test_open_proposals_stay(): void
     {
         $kept = [];
@@ -296,7 +343,13 @@ class DeleteOldProposalsTest extends TestCase
     {
         $p = $this->make(['step' => 1, 'outcome' => 'declined', 'outcome_at' => Carbon::now()->subDays(100), 'name' => 'Quentin Invented', 'email' => 'quentin@example.test', 'title' => 'An invented secret title']);
 
-        $this->artisan('ern:delete-old-proposals')->expectsOutput('Deleted 1 old proposal(s).')->assertSuccessful();
+        $this->artisan('ern:delete-old-proposals')
+            ->expectsOutput('Deleted 1 old proposal(s).')
+            ->doesntExpectOutputToContain('Quentin')
+            ->doesntExpectOutputToContain('quentin@example.test')
+            ->doesntExpectOutputToContain('secret title')
+            ->doesntExpectOutputToContain((string) $p->id)
+            ->assertSuccessful();
 
         $this->assertTrue($this->gone($p));
     }
