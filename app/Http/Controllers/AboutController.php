@@ -15,8 +15,8 @@ class AboutController extends Controller
             'mission' => $this->block('about-mission'),
             'history' => $this->block('about-history'),
             'former' => $this->block('about-former-board'),
-            'board' => TeamMember::inGroup('board')->get(),
-            'governance' => TeamMember::inGroup('governance')->get(),
+            'board' => TeamMember::inGroup('board')->withAccount()->get(),
+            'governance' => TeamMember::inGroup('governance')->withAccount()->get(),
             'figures' => config('ern.member_figures'),
         ]);
     }

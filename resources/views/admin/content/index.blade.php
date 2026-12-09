@@ -58,9 +58,9 @@
             @foreach (\App\Models\TeamMember::GROUPS as $group => $groupLabel)
                 <h3 class="x-h4">{{ $groupLabel }}</h3>
                 <ul class="x-admlist">
-                    @forelse (\App\Models\TeamMember::inGroup($group)->get() as $person)
+                    @forelse (\App\Models\TeamMember::inGroup($group)->withAccount()->get() as $person)
                         <li>
-                            <span>{{ $person->name }} <small class="x-muted">{{ $person->role_title }}</small></span>
+                            <span>{{ $person->shownName() }} <small class="x-muted">{{ $person->role_title }}</small>@if ($person->isLinked()) <small class="x-muted">Linked</small>@endif</span>
                             <a class="x-link" href="{{ route('admin.content.people.edit', $person) }}">Edit<span class="x-vh"> {{ $person->name }}</span></a>
                         </li>
                     @empty

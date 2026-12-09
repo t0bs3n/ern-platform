@@ -5,8 +5,10 @@ namespace App\Members;
 use App\Models\AssemblyAttendance;
 use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
+use App\Models\ContentLog;
 use App\Models\LectureProposal;
 use App\Models\MemberMailingFailure;
+use App\Models\TeamMember;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +85,8 @@ final class AnonymizeMember
         'assembly_candidates.user_id' => 'unlink',
         'assembly_vote_exclusions.user_id' => 'keep',
         'assembly_voters.user_id' => 'keep',
+        // R8-18: an About Us entry is unlinked. It keeps the member's current name as text, loses the institution, and shows no photo.
+        'team_members.user_id' => 'unlink',
     ];
 
     public function __construct(private readonly EndSessions $sessions) {}
@@ -113,6 +117,9 @@ final class AnonymizeMember
             // No step or outcome changes, so the deletion clock of the proposal does not restart.
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);
 
+            // R8-18: before the name columns are cleared, so that the entry keeps the name as it is now. The institution is not kept.
+            $this->unlinkAboutUs($member);
+
             $cleared = array_fill_keys(self::CLEARED_COLUMNS, null);
             foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'honorary', 'invite_by_post', 'show_photo_on_about'] as $flag) {
                 $cleared[$flag] = false;
@@ -131,5 +138,23 @@ final class AnonymizeMember
             ])->save();
             $member->unsetRelation('roles');
         });
+    }
+
+    /**
+     * Every About Us entry linked to the member gets the member's current full name as text, loses the institution and the link
+     * (R8-18, decided by Tobi on 9 December 2026), and one `unlinked` line in the content log with no actor. Nothing to do on a
+     * second run (after a restore): the entries are not linked any more, and the name is already empty.
+     */
+    private function unlinkAboutUs(User $member): void
+    {
+        $entries = TeamMember::query()->where('user_id', $member->id)->lockForUpdate()->get();
+        foreach ($entries as $entry) {
+            $update = ['user_id' => null, 'affiliation' => null];
+            if (trim($member->full_name) !== '') {
+                $update['name'] = Str::limit($member->full_name, 120, '');
+            }
+            $entry->forceFill($update)->save();
+            ContentLog::write(ContentLog::KIND_PERSON, ContentLog::UNLINKED, null, $entry->id);
+        }
     }
 }

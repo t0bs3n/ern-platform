@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AboutController;
+use App\Http\Controllers\AboutPhotoController;
 use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\AssemblyAdminController;
@@ -86,6 +87,8 @@ Route::get('/', HomeController::class)->name('home');
 
 // About Us and Get Involved (R1-04).
 Route::get('about', [AboutController::class, 'about'])->name('about');
+// R8-18: the photo of a linked person on About Us. Public, but only with the member's own switch on.
+Route::get('about/people/{person}/photo', [AboutPhotoController::class, 'show'])->whereNumber('person')->name('about.person.photo');
 Route::get('get-involved', [AboutController::class, 'involved'])->name('involved');
 
 // Conferences (R1-06).
@@ -365,9 +368,12 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::put('pages/{page}', [PageController::class, 'update'])->name('pages.update');
         Route::get('people/new', [TeamMemberController::class, 'create'])->name('people.create');
         Route::post('people', [TeamMemberController::class, 'store'])->name('people.store');
-        Route::get('people/{person}', [TeamMemberController::class, 'edit'])->name('people.edit');
-        Route::put('people/{person}', [TeamMemberController::class, 'update'])->name('people.update');
-        Route::delete('people/{person}', [TeamMemberController::class, 'destroy'])->name('people.destroy');
+        Route::get('people/{person}', [TeamMemberController::class, 'edit'])->whereNumber('person')->name('people.edit');
+        Route::put('people/{person}', [TeamMemberController::class, 'update'])->whereNumber('person')->name('people.update');
+        Route::delete('people/{person}', [TeamMemberController::class, 'destroy'])->whereNumber('person')->name('people.destroy');
+        // R8-18: link an About Us entry to a member account, and unlink it.
+        Route::put('people/{person}/account', [TeamMemberController::class, 'link'])->whereNumber('person')->name('people.link');
+        Route::delete('people/{person}/account', [TeamMemberController::class, 'unlink'])->whereNumber('person')->name('people.unlink');
         Route::get('notices/new', [NoticeAdminController::class, 'create'])->name('notices.create');
         Route::post('notices', [NoticeAdminController::class, 'store'])->name('notices.store');
         Route::get('notices/{notice}', [NoticeAdminController::class, 'edit'])->name('notices.edit');

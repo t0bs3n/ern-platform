@@ -104,6 +104,13 @@ final class LogLines
 
     private static function content(ContentLog $row): string
     {
+        if ($row->kind === ContentLog::KIND_PERSON && $row->action === ContentLog::LINKED) {
+            return 'Linked a member account to person '.$row->item_id;
+        }
+        if ($row->kind === ContentLog::KIND_PERSON && $row->action === ContentLog::UNLINKED) {
+            return 'Unlinked the member account of person '.$row->item_id;
+        }
+
         $verb = match ($row->action) {
             ContentLog::CREATED => 'Created',
             ContentLog::EDITED => 'Edited',

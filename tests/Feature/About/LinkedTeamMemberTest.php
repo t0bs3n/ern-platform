@@ -1,0 +1,341 @@
+<?php
+
+namespace Tests\Feature\About;
+
+use App\Admin\LogLines;
+use App\Enums\Role;
+use App\Members\AnonymizeMember;
+use App\Members\ProfilePhoto;
+use App\Models\ContentLog;
+use App\Models\TeamMember;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\TestImages;
+use Tests\TestCase;
+
+/** R8-18: About Us entries linked to member accounts. Invented people only. */
+class LinkedTeamMemberTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $editor;
+
+    private User $member;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        $this->editor = User::factory()->withRoles(Role::Editor)->create();
+        $this->member = User::factory()->ordinary()->create([
+            'first_name' => 'Rafael', 'last_name' => 'Monteiro', 'slug' => 'rafael-monteiro',
+            'institution' => 'Porto Games Lab (example)', 'country' => 'Portugal', 'career_stage' => 'Postdoc',
+            'orcid' => '0000-0002-1825-0097', 'email' => 'rafael@example.test', 'interests' => 'Esports and wellbeing',
+            'listed_in_directory' => true,
+        ]);
+    }
+
+    private function entry(array $override = []): TeamMember
+    {
+        return TeamMember::create($override + ['group' => 'board', 'name' => 'Typed Name', 'affiliation' => 'Typed Institute (example)', 'role_title' => 'Treasurer']);
+    }
+
+    private function linked(?User $member = null): TeamMember
+    {
+        $entry = $this->entry();
+        $entry->forceFill(['user_id' => ($member ?? $this->member)->id, 'name' => 'Rafael Monteiro', 'affiliation' => null])->save();
+
+        return $entry->fresh();
+    }
+
+    private function savePhoto(User $member, bool $switch = true): void
+    {
+        app(ProfilePhoto::class)->save($member, TestImages::upload(TestImages::jpegBytes(TestImages::draw(300, 300))));
+        $member->forceFill(['show_photo_on_about' => $switch])->save();
+    }
+
+    public function test_migration_adds_nullable_user_id_and_rolls_back(): void
+    {
+        $this->assertTrue(Schema::hasColumn('team_members', 'user_id'));
+        $this->assertNull($this->entry()->user_id);
+
+        $this->artisan('migrate:rollback', ['--step' => 1, '--path' => 'database/migrations/2026_12_29_100000_add_user_id_to_team_members.php'])->assertSuccessful();
+        $this->assertFalse(Schema::hasColumn('team_members', 'user_id'));
+        $this->artisan('migrate')->assertSuccessful();
+        $this->assertTrue(Schema::hasColumn('team_members', 'user_id'));
+    }
+
+    public function test_user_id_is_not_fillable_from_the_person_form(): void
+    {
+        $this->actingAs($this->editor)->post('/admin/content/people', [
+            'group' => 'board', 'name' => 'Forger', 'role_title' => 'Chair', 'user_id' => $this->member->id,
+        ])->assertRedirect();
+
+        $this->assertNull(TeamMember::where('name', 'Forger')->firstOrFail()->user_id);
+
+        $entry = $this->entry();
+        $this->actingAs($this->editor)->put('/admin/content/people/'.$entry->id, [
+            'group' => 'board', 'name' => 'Typed Name', 'role_title' => 'Treasurer', 'user_id' => $this->member->id,
+        ])->assertRedirect();
+        $this->assertNull($entry->fresh()->user_id);
+    }
+
+    public function test_editor_links_entry_writes_content_log_linked_with_ids_only(): void
+    {
+        $entry = $this->entry();
+
+        $this->actingAs($this->editor)->put('/admin/content/people/'.$entry->id.'/account', ['user_id' => $this->member->id])
+            ->assertRedirect('/admin/content/people/'.$entry->id)
+            ->assertSessionHas('status', "Linked. Name and institution now come from the member's profile.");
+
+        $this->assertSame($this->member->id, $entry->fresh()->user_id);
+        $line = ContentLog::where('action', 'linked')->firstOrFail();
+        $this->assertSame([ContentLog::KIND_PERSON, $this->editor->id, $entry->id], [$line->kind, $line->actor_id, $line->item_id]);
+        $this->assertSame(['id', 'actor_id', 'kind', 'item_id', 'action', 'created_at'], array_keys($line->getAttributes()));
+        $this->assertSame('Linked a member account to person '.$entry->id, LogLines::describe('content', $line));
+    }
+
+    public function test_editor_unlinks_entry_writes_content_log_unlinked_and_keeps_name(): void
+    {
+        $entry = $this->linked();
+        $this->member->forceFill(['first_name' => 'Rafaela'])->save();
+
+        $this->actingAs($this->editor)->delete('/admin/content/people/'.$entry->id.'/account')
+            ->assertRedirect('/admin/content/people/'.$entry->id)
+            ->assertSessionHas('status', 'Unlinked. The name stays as typed; add the institution if it should show.');
+
+        $fresh = $entry->fresh();
+        $this->assertNull($fresh->user_id);
+        $this->assertSame('Rafaela Monteiro', $fresh->name);
+        $this->assertNull($fresh->affiliation);
+        $line = ContentLog::where('action', 'unlinked')->firstOrFail();
+        $this->assertSame([$this->editor->id, $entry->id], [$line->actor_id, $line->item_id]);
+        $this->assertSame('Unlinked the member account of person '.$entry->id, LogLines::describe('content', $line));
+    }
+
+    public function test_link_refuses_ended_unapproved_end_requested_and_unknown_member(): void
+    {
+        $entry = $this->entry();
+        $ended = User::factory()->create(['membership_ended_at' => now()]);
+        $unapproved = User::factory()->unapproved()->create();
+        $leaving = User::factory()->create(['membership_end_requested_at' => now()]);
+
+        foreach ([$ended->id, $unapproved->id, $leaving->id, 999999, 'abc', ''] as $id) {
+            $this->actingAs($this->editor)->from('/admin/content/people/'.$entry->id)->put('/admin/content/people/'.$entry->id.'/account', ['user_id' => $id])
+                ->assertRedirect('/admin/content/people/'.$entry->id)
+                ->assertSessionHasErrors(['user_id' => 'Choose a current member.']);
+        }
+
+        $this->assertNull($entry->fresh()->user_id);
+        $this->assertSame(0, ContentLog::where('action', 'linked')->count());
+    }
+
+    public function test_linking_empties_typed_affiliation(): void
+    {
+        $entry = $this->entry();
+
+        $this->actingAs($this->editor)->put('/admin/content/people/'.$entry->id.'/account', ['user_id' => $this->member->id]);
+
+        $fresh = $entry->fresh();
+        $this->assertNull($fresh->affiliation);
+        $this->assertSame('Rafael Monteiro', $fresh->name);
+        $this->get('/about')->assertSee('Porto Games Lab (example)')->assertDontSee('Typed Institute (example)');
+    }
+
+    public function test_save_while_linked_ignores_posted_name_and_affiliation_and_refreshes_copy(): void
+    {
+        $entry = $this->linked();
+        $this->member->forceFill(['last_name' => 'Monteiro-Silva'])->save();
+
+        $this->actingAs($this->editor)->put('/admin/content/people/'.$entry->id, [
+            'group' => 'board', 'name' => 'Posted Name', 'affiliation' => 'Posted Place (example)', 'role_title' => 'Chair',
+        ])->assertRedirect('/admin/content');
+
+        $fresh = $entry->fresh();
+        $this->assertSame('Rafael Monteiro-Silva', $fresh->name);
+        $this->assertNull($fresh->affiliation);
+        $this->assertSame('Chair', $fresh->role_title);
+
+        // The name is not even needed in the post while linked.
+        $this->actingAs($this->editor)->put('/admin/content/people/'.$entry->id, ['group' => 'board', 'role_title' => 'Chair'])->assertRedirect('/admin/content');
+    }
+
+    public function test_save_without_a_link_still_needs_a_name(): void
+    {
+        $entry = $this->entry();
+
+        $this->actingAs($this->editor)->put('/admin/content/people/'.$entry->id, ['group' => 'board', 'role_title' => 'Chair'])
+            ->assertSessionHasErrors('name');
+    }
+
+    public function test_search_finds_current_members_by_name_only(): void
+    {
+        $entry = $this->entry();
+        User::factory()->create(['first_name' => 'Rafaela', 'last_name' => 'Costa', 'email' => 'raf-costa@example.test']);
+        User::factory()->create(['first_name' => 'Ended', 'last_name' => 'Rafa', 'membership_ended_at' => now()]);
+
+        $page = $this->actingAs($this->editor)->get('/admin/content/people/'.$entry->id.'?q=rafa+mont')->assertOk();
+        $page->assertSee('Rafael Monteiro')->assertDontSee('Rafaela Costa')->assertDontSee('Ended Rafa');
+
+        $this->actingAs($this->editor)->get('/admin/content/people/'.$entry->id.'?q=rafael%40example.test')->assertOk()
+            ->assertSee('No member found.')->assertDontSee('Rafael Monteiro');
+        $this->actingAs($this->editor)->get('/admin/content/people/'.$entry->id.'?q=Games+Lab')->assertDontSee('Porto Games Lab (example)');
+        $this->actingAs($this->editor)->get('/admin/content/people/'.$entry->id.'?q='.str_repeat('a', 500))->assertOk();
+    }
+
+    public function test_form_shows_the_card_and_the_read_only_values_while_linked(): void
+    {
+        $this->actingAs($this->editor)->get('/admin/content/people/new')->assertOk()
+            ->assertSee('Linked member account')->assertSee('Save the person first, then link a member account.');
+        $this->actingAs($this->editor)->get('/admin/content/people/'.$this->entry()->id)->assertOk()
+            ->assertSee('No account: type the name.')->assertSee('Search for a member');
+
+        $entry = $this->linked();
+        $this->actingAs($this->editor)->get('/admin/content/people/'.$entry->id)->assertOk()
+            ->assertSee('Rafael Monteiro')->assertSee('(linked)', false)->assertSee('Porto Games Lab (example)')
+            ->assertSee('Unlink')->assertDontSee('name="name"', false);
+        $this->actingAs($this->editor)->get('/admin/content')->assertSee('Linked');
+    }
+
+    public function test_about_shows_profile_name_and_institution_while_linked(): void
+    {
+        $this->linked();
+
+        $this->get('/about')->assertOk()->assertSee('Rafael Monteiro')->assertSee('Porto Games Lab (example)')->assertSee('Treasurer');
+    }
+
+    public function test_about_follows_a_profile_name_change(): void
+    {
+        $this->linked();
+        $this->member->forceFill(['first_name' => 'Rafa', 'institution' => 'Lisbon Esports Institute (example)'])->save();
+
+        $this->get('/about')->assertSee('Rafa Monteiro')->assertSee('Lisbon Esports Institute (example)')
+            ->assertDontSee('Porto Games Lab (example)');
+    }
+
+    public function test_about_shows_no_other_profile_field(): void
+    {
+        $this->linked();
+
+        $this->get('/about')->assertOk()
+            ->assertDontSee('Portugal')->assertDontSee('Postdoc')->assertDontSee('0000-0002-1825-0097')
+            ->assertDontSee('rafael@example.test')->assertDontSee('Esports and wellbeing')->assertDontSee('rafael-monteiro');
+    }
+
+    public function test_photo_shows_only_with_switch(): void
+    {
+        $entry = $this->linked();
+        $this->savePhoto($this->member, false);
+
+        $this->get('/about')->assertDontSee('/about/people/'.$entry->id.'/photo')->assertSee('RM');
+
+        $this->member->forceFill(['show_photo_on_about' => true])->save();
+        $this->get('/about')->assertSee('/about/people/'.$entry->id.'/photo')->assertSee('alt=""', false);
+    }
+
+    public function test_researcher_link_only_for_signed_in_member_and_listed_account(): void
+    {
+        $this->linked();
+        $viewer = User::factory()->create();
+
+        $this->get('/about')->assertDontSee('/members/rafael-monteiro');
+        $this->actingAs($viewer)->get('/about')->assertSee('href="'.url('/members/rafael-monteiro').'"', false);
+
+        $this->member->forceFill(['listed_in_directory' => false])->save();
+        $this->actingAs($viewer)->get('/about')->assertDontSee('/members/rafael-monteiro')->assertSee('Rafael Monteiro');
+
+        $this->member->forceFill(['listed_in_directory' => true, 'approved_at' => null])->save();
+        $this->actingAs($viewer)->get('/about')->assertDontSee('/members/rafael-monteiro');
+    }
+
+    public function test_unlinking_turns_the_switch_off_when_no_other_entry_is_linked(): void
+    {
+        $first = $this->linked();
+        $second = $this->entry(['name' => 'Second']);
+        $second->forceFill(['user_id' => $this->member->id])->save();
+        $this->savePhoto($this->member);
+
+        $this->actingAs($this->editor)->delete('/admin/content/people/'.$first->id.'/account');
+        $this->assertTrue((bool) $this->member->fresh()->show_photo_on_about);
+
+        $this->actingAs($this->editor)->delete('/admin/content/people/'.$second->id.'/account');
+        $this->assertFalse((bool) $this->member->fresh()->show_photo_on_about);
+    }
+
+    public function test_unlink_by_editor_turns_switch_off_when_no_other_link(): void
+    {
+        $entry = $this->linked();
+        $this->savePhoto($this->member);
+
+        $this->actingAs($this->editor)->delete('/admin/content/people/'.$entry->id.'/account');
+
+        $this->assertFalse((bool) $this->member->fresh()->show_photo_on_about);
+        $this->get('/about/people/'.$entry->id.'/photo')->assertNotFound();
+    }
+
+    public function test_ending_membership_unlinks_keeps_current_name_empties_affiliation_hides_photo(): void
+    {
+        $entry = $this->linked();
+        $volunteer = $this->entry(['group' => 'governance', 'name' => 'Old Copy']);
+        $volunteer->forceFill(['user_id' => $this->member->id])->save();
+        $this->savePhoto($this->member);
+        $this->member->forceFill(['first_name' => 'Rafaela'])->save();
+
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+
+        foreach ([$entry, $volunteer] as $row) {
+            $fresh = $row->fresh();
+            $this->assertNull($fresh->user_id);
+            $this->assertSame('Rafaela Monteiro', $fresh->name);
+            $this->assertNull($fresh->affiliation);
+        }
+        $this->assertSame(2, ContentLog::where('action', 'unlinked')->whereNull('actor_id')->count());
+        $this->get('/about')->assertSee('Rafaela Monteiro')->assertDontSee('Porto Games Lab (example)')->assertDontSee('/about/people/');
+        $this->get('/about/people/'.$entry->id.'/photo')->assertNotFound();
+    }
+
+    public function test_ending_membership_twice_after_restore_is_harmless(): void
+    {
+        $entry = $this->linked();
+
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+
+        $this->assertSame('Rafael Monteiro', $entry->fresh()->name);
+        $this->assertSame(1, ContentLog::where('action', 'unlinked')->count());
+
+        // A restore brings the link back: it is undone again, and the name is the restored member's.
+        $entry->forceFill(['user_id' => $this->member->id])->save();
+        $this->member->forceFill(['first_name' => 'Rafael', 'last_name' => 'Monteiro'])->save();
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+        $this->assertNull($entry->fresh()->user_id);
+        $this->assertSame('Rafael Monteiro', $entry->fresh()->name);
+    }
+
+    public function test_references_list_names_team_members_user_id(): void
+    {
+        $this->assertSame('unlink', AnonymizeMember::REFERENCES['team_members.user_id']);
+    }
+
+    public function test_text_is_escaped_on_about_and_form(): void
+    {
+        $entry = $this->entry(['name' => '<b>Bold</b> Person', 'affiliation' => '<script>alert(1)</script>']);
+        $this->member->forceFill(['institution' => '<i>Evil</i> Lab'])->save();
+        $linked = $this->linked();
+
+        $this->get('/about')->assertDontSee('<b>Bold</b>', false)->assertSee('&lt;b&gt;Bold&lt;/b&gt; Person', false)
+            ->assertDontSee('<script>alert(1)</script>', false)->assertDontSee('<i>Evil</i>', false)->assertSee('&lt;i&gt;Evil&lt;/i&gt; Lab', false);
+        $this->actingAs($this->editor)->get('/admin/content/people/'.$entry->id)->assertDontSee('<script>alert(1)</script>', false);
+        $this->actingAs($this->editor)->get('/admin/content/people/'.$linked->id)->assertDontSee('<i>Evil</i>', false);
+    }
+
+    public function test_about_answers_200_with_one_h1(): void
+    {
+        $this->linked();
+
+        $html = $this->get('/about')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, '<h1'));
+    }
+}

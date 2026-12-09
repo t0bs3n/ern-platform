@@ -15,6 +15,7 @@ use App\Members\ProfilePhoto;
 use App\Models\AssemblyAttendance;
 use App\Models\LectureProposal;
 use App\Models\MembershipDecision;
+use App\Models\TeamMember;
 use App\Models\User;
 use App\Teaching\ProposalStatus;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -70,6 +71,11 @@ class ProfileController extends Controller
         // capitals or accents only ("maja" to "Maja") keeps the address, which would be the same.
         if (Str::slug(implode(' ', $oldName)) !== Str::slug($member->first_name.' '.$member->last_name)) {
             $member->slug = User::uniqueSlug($member->first_name, $member->last_name);
+        }
+
+        // R8-18: the switch is read only while the member is linked to an About Us entry, and only for the signed-in member.
+        if (TeamMember::query()->where('user_id', $member->id)->exists()) {
+            $member->show_photo_on_about = $request->boolean('show_photo_on_about');
         }
 
         $member->save();
@@ -246,6 +252,8 @@ class ProfileController extends Controller
             'show_me_in_the_member_directory' => $member->listed_in_directory,
             'open_to_collaboration_requests' => $member->open_to_collaboration,
             'show_my_discord_name_in_the_member_directory' => $member->show_discord_in_directory,
+            // R8-18: the switch for the photo on About Us (it only matters while a board or volunteer entry is linked to the member).
+            'show_my_photo_on_about_us' => (bool) $member->show_photo_on_about,
             // R8-17: the photo as it is stored, 400 by 400 pixels, without camera or location data.
             'photo' => ProfilePhoto::dataUri($member),
             'photo_updated_at' => $time($member->photo_updated_at),

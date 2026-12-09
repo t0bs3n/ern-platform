@@ -26,6 +26,10 @@ class ContentLog extends Model
 
     public const DELETED = 'deleted';
 
+    public const LINKED = 'linked';
+
+    public const UNLINKED = 'unlinked';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 
