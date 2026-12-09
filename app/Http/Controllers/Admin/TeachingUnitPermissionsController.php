@@ -14,6 +14,7 @@ use App\Teaching\SpeakerPermissions;
 use App\Teaching\UnitDraft;
 use App\Teaching\UnitPermissions;
 use App\Teaching\UnitSlides;
+use App\Teaching\WithdrawalRecord;
 use App\Teaching\WithheldTalks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -63,13 +64,26 @@ class TeachingUnitPermissionsController extends Controller
                 return $result + ['stale' => false];
             }
 
+            $withdrawals = [];
+            foreach ($result['taken'] as $key) {
+                $withdrawals[] = ['unit', (int) $locked->id, (int) $locked->created_at?->getTimestamp(), WithdrawalRecord::WORDS[$key], 'team'];
+            }
             $proposalFiles = [];
             if ($proposal !== null) {
+                $before = [];
+                foreach (SpeakerPermissions::FLAGS as $key => $column) {
+                    $before[$key] = $proposal->getAttribute($column) === true;
+                }
                 $proposalFiles = SpeakerPermissions::mirrorFromUnit($proposal, $locked);
+                foreach (SpeakerPermissions::FLAGS as $key => $column) {
+                    if ($before[$key] && $proposal->getAttribute($column) !== true) {
+                        $withdrawals[] = ['proposal', (int) $proposal->id, (int) $proposal->created_at?->getTimestamp(), WithdrawalRecord::WORDS[$key], 'team'];
+                    }
+                }
             }
             TeachingLog::write(TeachingLog::PERMISSIONS, $actor, $locked->id, $proposal?->id, $result['detail']);
 
-            return $result + ['stale' => false, 'proposalFiles' => $proposalFiles, 'notify' => $proposal !== null && $gives && $afterWithdrawal ? $proposal->id : null];
+            return $result + ['stale' => false, 'proposalFiles' => $proposalFiles, 'withdrawals' => $withdrawals, 'notify' => $proposal !== null && $gives && $afterWithdrawal ? $proposal->id : null];
         });
 
         if ($result['errors'] !== []) {
@@ -79,7 +93,8 @@ class TeachingUnitPermissionsController extends Controller
             return $result['stale'] ? $back : $back->withInput($request->only([...array_keys($wanted), 'permissions_paper_date', 'permissions_stamp']));
         }
 
-        // After the commit, so that a file is never deleted for a change that was rolled back.
+        // After the commit, so that a file is never deleted and a line never written for a change that was rolled back.
+        WithdrawalRecord::appendSafely($result['withdrawals']);
         UnitSlides::deleteFiles($result['files']);
         ProposalFiles::deleteFiles($result['proposalFiles']);
 

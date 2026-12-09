@@ -153,6 +153,7 @@ Deleting a proposal removes, with it: the contact details, all texts, the feedba
 
 - Counters for limits (for example 3 proposals an hour per network) are kept only in the cache, in coded form, with no address, and expire within hours or a day.
 - The session table holds no internet address and no browser details (already in the R1-05 list). The private link is not written into it.
+- **Record of withdrawn permissions (pseudonymous).** When a speaker or the lecture team takes a permission away, one line is added to a small file on the server (`withdrawals-YYYY-MM.txt` in the protected folder next to the list of ended memberships, outside the database). It holds the time, "unit" or "proposal", the row number and creation time, the permission (recording, sharing or adapting) and who did it (speaker or team): no name, address, title or text. Together with the database a number points to a speaker, so it counts as pseudonymous data. Purpose: after a restore of an older backup, the withdrawal is applied again, so a lecture does not go public again by mistake. Kept: a month's file is deleted by the nightly backup when the month ended more than 45 days ago (the backups are kept 30 days, plus 15 days for the safety copies and the weekly off-site copy). The off-site copy may carry these files too, with the same keeping.
 - Technical error logs: 14 days. They can hold the values of a failed database request (SEC-29), so a proposal's text could appear in one. Failed e-mails and failed deletions are logged without addresses or texts.
 
 ---

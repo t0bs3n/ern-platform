@@ -451,7 +451,7 @@ class BackupTest extends TestCase
 
         $this->travelTo(now()->addDays(40));
         $this->artisan('ern:restore-backup', ['file' => $backup, '--force' => true])
-            ->expectsOutputToContain('Teaching: changes made after the backup date are lost. Permissions that speakers withdrew, private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.')
+            ->expectsOutputToContain('Teaching: changes made after the backup date are lost. Private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.')
             ->assertSuccessful();
 
         $this->assertNull(LectureProposal::find($due->id));

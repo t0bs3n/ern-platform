@@ -108,6 +108,8 @@ return [
     // The key is its own, never the application key. The upload makes it when it is empty and no list exists.
     'erasure_key' => env('ERN_ERASURE_KEY', ''),
     'erasure_list' => storage_path('app/erasures/ended-memberships.txt'),
+    // The month files of withdrawn permissions (R3-32): same protected folder, no key.
+    'withdrawal_folder' => storage_path('app/erasures'),
 
     // The lecture team's address (R3-14): named in the confirmation e-mail of a proposal and in the form's messages.
     'lecture_team_email' => env('ERN_LECTURE_TEAM_EMAIL', 'board@esportsresearch.net'),

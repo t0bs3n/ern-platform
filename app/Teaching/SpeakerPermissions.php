@@ -113,7 +113,8 @@ final class SpeakerPermissions
         if ($changed['errors'] !== []) {
             return ['result' => 'refused', 'validator' => $validator, 'errors' => $changed['errors']];
         }
-        // After the commit, so that a file is never deleted for a change that was rolled back.
+        // After the commit, so that a file is never deleted and a line never written for a change that was rolled back.
+        WithdrawalRecord::appendSafely($changed['withdrawals']);
         UnitSlides::deleteFiles($changed['unitFiles']);
         ProposalFiles::deleteFiles($changed['proposalFiles']);
 
@@ -124,11 +125,11 @@ final class SpeakerPermissions
      * Saves what the speaker wants, or says why not. One transaction; the files are deleted by the caller after it.
      *
      * @param  array<string, bool>  $wanted  keyed by the unit's column names (PermissionTexts::LABELS)
-     * @return array{errors: array<string, string>, stale: bool, unitFiles: list<string>, proposalFiles: list<string>}
+     * @return array{errors: array<string, string>, stale: bool, unitFiles: list<string>, proposalFiles: list<string>, withdrawals: list<array{0: string, 1: int, 2: int, 3: string, 4: string}>}
      */
     public static function change(int $proposalId, array $wanted, string $stamp, ?int $actorId): array
     {
-        $none = ['errors' => [], 'stale' => false, 'unitFiles' => [], 'proposalFiles' => []];
+        $none = ['errors' => [], 'stale' => false, 'unitFiles' => [], 'proposalFiles' => [], 'withdrawals' => []];
 
         return DB::transaction(function () use ($proposalId, $wanted, $stamp, $actorId, $none): array {
             $proposal = LectureProposal::query()->whereKey($proposalId)->lockForUpdate()->firstOrFail();
@@ -180,11 +181,22 @@ final class SpeakerPermissions
                 }
                 $values += ['slides_path' => null, 'slides_ext' => null, 'slides_uploaded_at' => null];
             }
+            $withdrawals = [];
+            foreach (self::FLAGS as $key => $column) {
+                if ($proposal->getAttribute($column) === true && $values[$column] === false) {
+                    $withdrawals[] = ['proposal', (int) $proposal->id, (int) $proposal->created_at?->getTimestamp(), WithdrawalRecord::WORDS[$key], 'speaker'];
+                }
+            }
             $proposal->forceFill($values)->save();
 
             $unitFiles = [];
             if ($unit !== null) {
                 if (! UnitDraft::isWithheld($unit)) {
+                    foreach (self::FLAGS as $key => $column) {
+                        if ($unit->getAttribute($key) === true && $values[$column] === false) {
+                            $withdrawals[] = ['unit', (int) $unit->id, (int) $unit->created_at?->getTimestamp(), WithdrawalRecord::WORDS[$key], 'speaker'];
+                        }
+                    }
                     // Only a unit that is written loses its files: a withheld unit keeps its columns, so it keeps its files.
                     $unitFiles = $share ? [] : UnitSlides::paths($unit);
                     $unitValues = $values;
@@ -206,7 +218,7 @@ final class SpeakerPermissions
 
             TeachingLog::write(TeachingLog::PERMISSIONS, $actorId, $unit?->id, $proposal->id, self::detail($proposal));
 
-            return ['unitFiles' => $unitFiles, 'proposalFiles' => $proposalFiles] + $none;
+            return ['unitFiles' => $unitFiles, 'proposalFiles' => $proposalFiles, 'withdrawals' => $withdrawals] + $none;
         });
     }
 
