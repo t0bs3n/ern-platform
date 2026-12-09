@@ -97,6 +97,9 @@ class ImportMembershipKindsTest extends TestCase
                 [$code, $out] = $this->kinds($options);
                 $this->assertSame(1, $code, $env);
                 $this->assertStringContainsString('This command runs on the live site only. Real member data never goes to staging.', $out);
+                // The guard runs before the file is read.
+                $this->assertStringNotContainsString('Rows read', $out);
+                $this->assertStringNotContainsString('Problems', $out);
             }
         }
         $this->assertSame($before, $this->snapshot());
@@ -109,6 +112,9 @@ class ImportMembershipKindsTest extends TestCase
         $this->people();
         $this->place($this->fixture());
         $this->env('staging');
+        // What --env=production does on the command line: only the application's environment name changes.
+        $this->app['env'] = 'production';
+        $this->assertSame('staging', config('app.env'));
 
         $this->artisan('ern:import-membership-kinds', ['--env' => 'production'])
             ->expectsOutputToContain('This command runs on the live site only.')
@@ -383,6 +389,67 @@ class ImportMembershipKindsTest extends TestCase
         $this->assertStringNotContainsString('chloe', $out);
         $this->assertSame(0, User::whereNotNull('membership_kind')->count());
         $this->assertSame(0, MemberAdminLog::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_an_error_after_the_last_row_is_not_reported_as_a_row(): void
+    {
+        $this->people();
+        $this->place($this->fixture());
+        MemberAdminLog::creating(function (MemberAdminLog $log) {
+            if ($log->action === MemberAdminLog::KINDS_IMPORTED) {
+                throw new \RuntimeException('Closing line refused');
+            }
+        });
+
+        try {
+            [$code, $out] = $this->kinds();
+        } finally {
+            MemberAdminLog::flushEventListeners();
+        }
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The database refused the change (RuntimeException). Nothing was changed.', $out);
+        $this->assertStringNotContainsString('refused row', $out);
+        $this->assertSame(0, User::whereNotNull('membership_kind')->count());
+        $this->assertSame(0, MemberAdminLog::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_a_real_run_with_no_rows_stops_and_keeps_the_file(): void
+    {
+        $this->people();
+        $this->place("email,kind,honorary\n");
+
+        [$code, $out] = $this->kinds();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The file has no rows. Nothing was changed.', $out);
+        $this->assertStringNotContainsString('The file was deleted', $out);
+        $this->assertSame(0, MemberAdminLog::count());
+        $this->assertTrue($this->fileIsThere());
+
+        [$trial, $out] = $this->kinds(['--dry-run' => true]);
+        $this->assertSame(0, $trial, $out);
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_a_file_that_cannot_be_deleted_is_reported_after_the_kinds_were_saved(): void
+    {
+        $p = $this->people();
+        $this->place($this->fixture());
+        $disk = \Mockery::mock(Storage::disk('local'))->makePartial();
+        $disk->shouldReceive('delete')->andReturn(false);
+        Storage::set('local', $disk);
+
+        [$code, $out] = $this->kinds();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The file could not be deleted: delete it now with the file manager.', $out);
+        $this->assertStringContainsString('Changed: 4. Unchanged: 0.', $out);
+        $this->assertSame(MembershipKind::Ordinary, $p['Ada']->fresh()->membership_kind);
+        $this->assertSame(4, User::whereNotNull('membership_kind')->count());
+        $this->assertSame(1, MemberAdminLog::where('action', 'kinds_imported')->count());
         $this->assertTrue($this->fileIsThere());
     }
 

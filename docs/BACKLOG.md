@@ -1653,7 +1653,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Log lines `kind_set`, `honorary_set`, `honorary_removed` in `member_admin_log` (ids and words only, see `docs/DATA_MODEL.md`).
 - Test: An admin sets and changes the kind and the mark, with log lines that hold no name; without a fresh password check the password is asked first; an ended member is refused. Approving without a kind is refused, with one sets it. The member sees their own kind and finds it in the download, not another member's. The column and filter. `mayVote` for each kind, for an unapproved and an ended account. Access on both addresses as stated for the release. The anonymization clears both columns.
 
-### [ ] R8-02 Kinds of membership from a file, and in the member import
+### [x] R8-02 Kinds of membership from a file, and in the member import (2026-12-09)
 - Model: opus
 - Needs: R8-01, question 2
 - Can: The board's list of ordinary and extraordinary members is loaded on the live site in one go, without anyone clicking through 683 members, and without the list ever touching staging, GitHub or the chat.

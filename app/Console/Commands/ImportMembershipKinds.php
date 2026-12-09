@@ -65,6 +65,11 @@ class ImportMembershipKinds extends Command
         if ($dry) {
             return self::SUCCESS;
         }
+        if ($file['rows'] === []) {
+            $this->error('The file has no rows. Nothing was changed.');
+
+            return self::FAILURE;
+        }
 
         return $this->apply($file);
     }
@@ -145,6 +150,8 @@ class ImportMembershipKinds extends Command
                     $changed++;
                 }
 
+                // Past the rows: an error from here on (the closing log line, the commit) is not a row's.
+                $current = 0;
                 MemberAdminLog::write(MemberAdminLog::KINDS_IMPORTED, null, null, null, 'rows:'.count($file['rows']));
             });
         } catch (ImportRowRefused $e) {
@@ -153,7 +160,9 @@ class ImportMembershipKinds extends Command
             return self::FAILURE;
         } catch (Throwable $e) {
             // Never the message: it holds the values of the row.
-            $this->error('The database refused row '.$current.' ('.class_basename($e).'). Nothing was changed.');
+            $this->error($current > 0
+                ? 'The database refused row '.$current.' ('.class_basename($e).'). Nothing was changed.'
+                : 'The database refused the change ('.class_basename($e).'). Nothing was changed.');
 
             return self::FAILURE;
         }
