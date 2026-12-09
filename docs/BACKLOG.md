@@ -1547,7 +1547,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Include one task that tries to create a unit titled "Equality Work in Esports" and expects the refusal.
   - List what is not part of this release. Plain words.
 
-### [ ] R3-32 A restore applies withdrawn permissions again
+### [x] R3-32 A restore applies withdrawn permissions again (2026-12-09)
 - Model: opus
 - Needs: R3-26
 - Can: After a backup is restored, a permission that a speaker withdrew after the backup date stays withdrawn, so no unit goes public again by mistake. Decided by Tobi on 9 December 2026.
