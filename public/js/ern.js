@@ -524,4 +524,52 @@
 
         showCount();
     })();
+
+    // General Assembly page (R8-09): while the assembly is open, ask every 15 seconds whether anything changed.
+    // A different number shows the notice and stops. The page is never reloaded by itself. Any other answer stops it quietly.
+    // The ajax header keeps the framework from storing this address as the "previous address" and gives 401 instead of a redirect.
+    (function () {
+        var marker = document.querySelector('[data-assembly-state]');
+        var notice = document.querySelector('[data-assembly-notice]');
+        if (!marker || !notice || !window.fetch) {
+            return;
+        }
+        var url = marker.getAttribute('data-assembly-state');
+        var known = marker.getAttribute('data-state');
+        var timer = null;
+        var stop = function () {
+            if (timer !== null) {
+                window.clearInterval(timer);
+                timer = null;
+            }
+        };
+        var ask = function () {
+            if (document.hidden) {
+                return;
+            }
+            fetch(url, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            }).then(function (response) {
+                if (response.status !== 200) {
+                    stop();
+                    return null;
+                }
+                return response.json();
+            }).then(function (data) {
+                if (data === null) {
+                    return;
+                }
+                if (!data || typeof data.state !== 'number') {
+                    stop();
+                } else if (String(data.state) !== known) {
+                    notice.hidden = false;
+                    stop();
+                }
+            }).catch(stop);
+        };
+        timer = window.setInterval(ask, 15000);
+    })();
+    // End of the General Assembly page block.
 })();

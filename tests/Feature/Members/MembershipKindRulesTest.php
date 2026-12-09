@@ -35,6 +35,12 @@ class MembershipKindRulesTest extends TestCase
         $this->assertFalse(MembershipKind::mayVote($member));
     }
 
+    public function test_may_vote_is_false_for_a_member_who_asked_to_end_the_membership(): void
+    {
+        $this->assertFalse(MembershipKind::mayVote(User::factory()->ordinary()->create(['membership_end_requested_at' => now()])));
+        $this->assertTrue(MembershipKind::mayVote(User::factory()->ordinary()->create(['membership_end_requested_at' => null])));
+    }
+
     public function test_honorary_does_not_change_may_vote(): void
     {
         $this->assertTrue(MembershipKind::mayVote(User::factory()->ordinary()->honorary()->create()));

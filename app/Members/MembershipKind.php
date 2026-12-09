@@ -35,9 +35,12 @@ enum MembershipKind: string
         return $kind?->label() ?? 'Not set';
     }
 
-    /** Approved, membership not ended, and the kind is ordinary. */
+    /**
+     * Approved, membership not ended, no request to end it, and the kind is ordinary. "End my membership" is the written
+     * exit declaration (DECISIONS section 6): a member who sent it does not vote, although the account works until an admin ends it.
+     */
     public static function mayVote(User $member): bool
     {
-        return $member->isApproved() && $member->membership_kind === self::Ordinary;
+        return $member->isApproved() && $member->membership_end_requested_at === null && $member->membership_kind === self::Ordinary;
     }
 }

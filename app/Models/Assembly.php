@@ -6,6 +6,7 @@ use App\Calendar\CalendarEntry;
 use App\Teaching\Lines;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -32,6 +33,15 @@ class Assembly extends Model
         self::OPEN => 'In session',
         self::ENDED => 'Ended',
         self::CANCELED => 'Canceled',
+    ];
+
+    /** What members see (R8-09): never a draft, never a canceled assembly. Use `scopeVisibleToMembers()`, nowhere else. */
+    public const MEMBER_STATUSES = [self::INVITED, self::OPEN, self::ENDED];
+
+    public const MEMBER_STATUS_LABELS = [
+        self::INVITED => 'Upcoming',
+        self::OPEN => 'In session',
+        self::ENDED => 'Ended',
     ];
 
     public const IN_PERSON = 'in_person';
@@ -99,6 +109,27 @@ class Assembly extends Model
         return $this->belongsTo(MemberMailing::class, 'invitation_mailing_id');
     }
 
+    /**
+     * The one place that decides which assemblies a member may read: invited, open and ended. A draft and a canceled
+     * assembly are not there for members (404, the same as an unknown number).
+     *
+     * @param  Builder<Assembly>  $query
+     */
+    public function scopeVisibleToMembers(Builder $query): void
+    {
+        $query->whereIn('status', self::MEMBER_STATUSES);
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->status === self::OPEN;
+    }
+
+    public function memberStatusLabel(): string
+    {
+        return self::MEMBER_STATUS_LABELS[$this->status] ?? (string) $this->status;
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::DRAFT;
@@ -130,6 +161,18 @@ class Assembly extends Model
     public function whenText(): string
     {
         return $this->localStart()->format('j F Y, H:i').' ('.CalendarEntry::zoneName($this->timezone ?: self::DEFAULT_TIMEZONE).')';
+    }
+
+    /** "12 March 2027" in the assembly's own zone. */
+    public function dateText(): string
+    {
+        return $this->localStart()->format('j F Y');
+    }
+
+    /** "18:00 (Berlin time)" in the assembly's own zone. */
+    public function timeText(): string
+    {
+        return $this->localStart()->format('H:i').' ('.CalendarEntry::zoneName($this->zone()).')';
     }
 
     /** The assembly's own time zone, never empty. */
@@ -187,7 +230,10 @@ class Assembly extends Model
         return 'Invitation: '.$title.$tail;
     }
 
-    /** The members' page of this assembly (built by R8-09; until then it answers 404). One method, so R8-09 can switch it to route(). */
+    /**
+     * The members' page of this assembly (R8-09): the same address as the route `members.assemblies.show`. A string on
+     * `config('app.url')`, not `route()`, because the invitation e-mail is built in the console, where the request has no host.
+     */
     public function memberPageUrl(): string
     {
         return rtrim((string) config('app.url'), '/').'/members/assemblies/'.$this->id;

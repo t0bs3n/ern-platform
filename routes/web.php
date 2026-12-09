@@ -44,6 +44,7 @@ use App\Http\Controllers\LectureProposalController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MemberAreaController;
+use App\Http\Controllers\MemberAssemblyController;
 use App\Http\Controllers\MyLecturesController;
 use App\Http\Controllers\MyLecturesLinkController;
 use App\Http\Controllers\MyLecturesResendController;
@@ -224,6 +225,15 @@ Route::prefix('members')->group(function () {
         Route::post('other-sessions', [ProfileController::class, 'signOutOtherSessions'])->middleware('throttle:other-sessions')->name('.other-sessions');
         Route::post('end-membership', [ProfileController::class, 'requestEnd'])->middleware('throttle:3,1440,end-membership')->name('.end');
         Route::get('data', [ProfileController::class, 'download'])->middleware('throttle:10,1,data-download')->name('.data');
+    });
+
+    // The General Assemblies (R8-09). Before the researcher route: `assemblies` is a reserved slug. The controller looks the
+    // assembly up itself (draft, canceled and unknown all answer 404, after the gate).
+    Route::middleware(['auth', 'can:use-member-area'])->prefix('assemblies')->name('members.assemblies')->group(function () {
+        Route::get('/', [MemberAssemblyController::class, 'index']);
+        Route::get('{assembly}', [MemberAssemblyController::class, 'show'])->whereNumber('assembly')->name('.show');
+        Route::get('{assembly}/state', [MemberAssemblyController::class, 'state'])->whereNumber('assembly')
+            ->middleware('throttle:assembly-state')->name('.state');
     });
 
     // The member directory and researcher pages (R1-13). Last in this group, so the fixed addresses above win.

@@ -24,6 +24,7 @@
         <nav class="x-tabs x-many" aria-label="Member area">
             <a class="x-tab" href="{{ route('members') }}" aria-current="page">Overview</a>
             <a class="x-tab" href="{{ route('members.directory') }}">Directory</a>
+            <a class="x-tab" href="{{ route('members.assemblies') }}">Assemblies</a>
             <a class="x-tab" href="{{ route('members.profile') }}">My profile</a>
         </nav>
 
@@ -51,10 +52,13 @@
                         </ul>
                     </div>
                 @endif
-                @if ($nextLecture || $newestProposal)
+                @if ($nextLecture || $newestProposal || $nextAssembly)
                     <div>
                         <h2 class="x-h2">For you</h2>
                         <ul class="x-list">
+                            @if ($nextAssembly)
+                                <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ route('members.assemblies.show', $nextAssembly->id) }}"><span class="x-item-meta">General Assembly</span><span class="x-item-title">General Assembly on {{ $nextAssembly->dateText() }}</span><span class="x-item-by">See the agenda</span></a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
+                            @endif
                             @if ($newestProposal)
                                 <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ route('teaching.my-lectures') }}"><span class="x-item-meta">My lectures</span><span class="x-item-title">{{ $newestProposal->title }}</span><span class="x-item-by">{{ \App\Teaching\ProposalStatus::label($newestProposal) }}</span></a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
                             @endif

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Members;
 
 use App\Enums\Role;
+use App\Models\Assembly;
 use App\Models\Event;
 use App\Models\LectureSeries;
 use App\Models\Notice;
@@ -10,10 +11,12 @@ use App\Models\SeriesLecture;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Assembly\MakesAssemblies;
 use Tests\TestCase;
 
 class MemberOverviewTest extends TestCase
 {
+    use MakesAssemblies;
     use RefreshDatabase;
 
     private function notice(string $title, string $status = Notice::PUBLISHED): Notice
@@ -227,5 +230,44 @@ class MemberOverviewTest extends TestCase
 
         $this->get('/')->assertDontSee('Members only notice');
         $this->get('/news')->assertDontSee('Members only notice');
+    }
+
+    public function test_the_overview_names_an_invited_or_open_assembly_with_see_the_agenda(): void
+    {
+        $later = $this->assembly(Assembly::INVITED, '2027-09-01 18:00');
+        $earlier = $this->assembly(Assembly::OPEN, '2027-03-12 18:00');
+
+        $this->actingAs(User::factory()->create())->get('/members')->assertOk()
+            ->assertSee('For you')
+            ->assertSee('General Assembly on 12 March 2027')
+            ->assertSee('See the agenda')
+            ->assertSee('href="'.url('/members/assemblies/'.$earlier->id).'"', false)
+            ->assertDontSee('General Assembly on 1 September 2027')
+            ->assertDontSee('/members/assemblies/'.$later->id, false);
+    }
+
+    public function test_an_invited_assembly_whose_date_has_passed_stays_on_the_overview(): void
+    {
+        $this->assembly(Assembly::INVITED, '2020-01-10 18:00');
+
+        $this->actingAs(User::factory()->create())->get('/members')->assertSee('General Assembly on 10 January 2020');
+    }
+
+    public function test_the_overview_has_no_assembly_line_for_draft_canceled_or_ended(): void
+    {
+        $this->assembly(Assembly::DRAFT);
+        $this->assembly(Assembly::CANCELED);
+        $this->assembly(Assembly::ENDED, '2025-03-12 18:00');
+
+        $this->actingAs(User::factory()->create())->get('/members')->assertOk()
+            ->assertDontSee('General Assembly on')
+            ->assertDontSee('See the agenda');
+    }
+
+    public function test_the_overview_has_the_assemblies_tab(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/members')->assertOk()
+            ->assertSeeInOrder(['>Overview</a>', '>Directory</a>', '>Assemblies</a>', '>My profile</a>'], false)
+            ->assertSee('href="'.url('/members/assemblies').'"', false);
     }
 }

@@ -214,6 +214,9 @@ class AppServiceProvider extends ServiceProvider
             ->by('password-change|'.$request->user()?->id)
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
                 ->withErrors(['current_password' => self::tooMany($headers)], 'updatePassword')));
+        // The page of an open General Assembly asks its state every 15 seconds (R8-09): 20 a minute per member.
+        RateLimiter::for('assembly-state', fn (Request $request) => Limit::perMinute(20)
+            ->by(LimitKey::for('assembly-state', (string) $request->user()?->id)));
         RateLimiter::for('other-sessions', fn (Request $request) => Limit::perMinutes(10, 5)
             ->by('other-sessions|'.$request->user()?->id)
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
