@@ -81,7 +81,8 @@
                 <a class="x-link" href="{{ route('admin.members.by-post') }}">Invite in writing ({{ $byPostCount }})</a>
                 <form method="POST" action="{{ route('admin.members.export') }}">
                     @csrf
-                    <button class="btn btn-outline x-btn-sm" type="submit">Export the list</button>
+                    <p class="x-small x-muted" id="export-note" style="margin:0 0 .5rem;max-width:22rem">The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done.</p>
+                    <button class="btn btn-outline x-btn-sm" type="submit" aria-describedby="export-note">Export the list</button>
                 </form>
             </div>
         </div>

@@ -593,6 +593,8 @@ Personal data in this release: the kind of membership and the honorary mark (ass
 | photo_updated_at | timestamp, nullable | |
 | show_photo_on_about | boolean, default false | "Show my photo on About Us". Has an effect only while a board or volunteer entry is linked to the account (R8-18). |
 
+As built by R8-03: the member export (Admin only) holds `email`, `membership_kind`, `honorary` and `invite_by_post` for approved members whose membership has not ended and who have not asked to end it. Never `pending_email`. The file is streamed and never stored.
+
 Who reads them: the member (profile, "Download my data"); admins (member page, member list, export). `membership_kind` and `honorary` are never shown in the directory or on a public page. The photo is shown to signed-in members wherever the member's name is shown in the member area (directory and researcher page, only when listed), and publicly on About Us only with `show_photo_on_about` and a linked entry.
 
 When the membership ends (`AnonymizeMember`): all seven are cleared (`CLEARED_COLUMNS`); the photo file is deleted after the commit. After a restore, the reapplied anonymization clears the columns again; a photo file that is already gone is not an error. Backups keep the old values 30 days like every other column; the photo files are not in the database backup.

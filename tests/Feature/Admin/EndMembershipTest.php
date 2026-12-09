@@ -236,6 +236,7 @@ class EndMembershipTest extends TestCase
         $this->assertStringContainsString('Admin', $csv);
         $this->assertStringNotContainsString('Brandt', $csv);
         $this->assertStringNotContainsString('Nordfjord', $csv);
+        $this->assertStringNotContainsString('members.invalid', $csv);
         $this->assertSame(2, count(array_filter(explode("\n", trim($csv)))));
     }
 
