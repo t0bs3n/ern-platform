@@ -1600,7 +1600,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R3-30, R3-27, R1-23, R2-26
 - Tobi: See `docs/HUMAN_TODO.md`, R3-31. Uploading main to live also ships the release 2 code, so the database goes live first (R2-26), or together with this release after its check. The board names the lecture team. An admin gives them the role on live. After the upload to live, the lecture team enters the real 2027 series, publishes it, and adds the selected 2027 speakers by hand (question 5).
 
-## Release 8: General Assembly (outline)
+## Release 8: General Assembly and board (outline)
 
 Built after release 3 and before release 4 (decided by Tobi on 9 December 2026). Run `/plan-release 8`. The rules come from the statutes, summarized in `docs/STATUTES.md` (§ 4, § 9, § 13 to § 15). There is no mockup for this part: the planner proposes the screens in the mockup's style and lists the new wording for Tobi. Every task here touches personal data or e-mail to people, so all are `Model: opus`.
 
@@ -1616,6 +1616,10 @@ Built after release 3 and before release 4 (decided by Tobi on 9 December 2026).
 - Single questions: Yes, No or Abstain; more than 50% of the votes cast, or three quarters where the statutes ask for it; abstentions count as not cast
 - Board elections: each voter gives up to 9 votes, at most one per candidate; most votes win; deputies numbered by result; single-person elections as well
 - Results: exact counts shown after closing, a result sheet for the minutes, minutes readable by every member, and what is deleted when
+- Profile photo (decided by Tobi on 9 December 2026): a member may upload one optional photo (JPG or PNG, made small, location and camera data removed, like news images in R1-50); shown where the initials are now (researcher page, directory, About Us); removable any time; deleted when the membership ends; part of "Download my data"
+- Board entries linked to accounts: an About Us entry can be linked to a member's account, so name, affiliation and photo come from the profile and the entry links to the researcher page; volunteers without an account can still be typed in
+- Board terms and former board members: each board entry gets a term (from, until); when it ends the person moves to a "Former board members" section on About Us with the years ("Board member 2024 to 2026")
+- After a board election, an admin applies the result with "Update the board list": the elected become the current board, numbered by result (§ 9 (1)), the others become former. Admin rights stay a separate manual step, so nobody gets or loses rights by accident
 - Check sheet and release check `[H]`, with a trial vote among the board before the first real assembly
 
 ## Release 4: Conference pages (outline)
