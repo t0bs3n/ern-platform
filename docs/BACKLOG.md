@@ -242,13 +242,13 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 - Can: A person with an admin role sees at a glance what waits for them: open applications, drafts, and later the other queues.
 - Test: The counts match the data and show only what the person's roles cover.
 
-### [H] R1-17 Report a Concern
+### [x] R1-17 Report a Concern (2026-12-09)
 - Model: opus
 - Needs: R1-05
-- Tobi: See `docs/HUMAN_TODO.md`, R1-17. Build after he confirms with `/done R1-17` that the Ombudsperson agrees. The build adds `ERN_CONCERN_ADDRESS=` to `.env.staging.example`; Tobi then fills it in on the server and uploads again before R1-22.
+- Tobi: See `docs/HUMAN_TODO.md`, R1-17. The Ombudsperson agreed (confirmed by Tobi on 9 December 2026), so it can be built. The build adds `ERN_CONCERN_ADDRESS=` to `.env.staging.example`; Tobi then fills it in on the server and uploads again before R1-22.
 - Mockup: `js/50-about.js` (`concern`), `data.json` (`concern`)
 - Can: Anyone reports a concern. It reaches the Ombudsperson by e-mail and nobody else.
-- Do: The form sends one e-mail to the configured address and stores nothing: no database row, no log line with content, no copy to admins. Anonymous reports are possible. If sending fails, the person is told clearly and nothing is kept. Wording from the mockup.
+- Do: The form sends one e-mail to the configured address and stores nothing: no database row, no log line with content, no copy to admins. Anonymous reports are possible. If sending fails, the person is told clearly and nothing is kept. Wording from the mockup. The board and the Ombudsperson approved the current form at esportsresearch.net/concern/ (Tobi, 9 December 2026); the mockup's `concern` data holds the same texts, fields and choices (event checkboxes with "Other" and its text field, concern type with "Other" and its text field, description required, additional information, optional first name, last name and e-mail). Like the old form, it has a hidden spam trap field, and the usual rate limit.
 - Also: add `'concern' => '/report-a-concern'` to `config/redirects.php` (the old site's form address, left out by R1-18 until this page exists).
 - Test: The e-mail goes to the configured address only. The database and the log hold no content afterwards. A send failure is reported to the person.
 
@@ -400,17 +400,17 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - `docs/DEPLOY.md`, "Backups": ended memberships are applied again by themselves; after a restore, ask members who changed their password after the backup date to change it again. Release 3 adds its own clean-up to the restore (R3-26). A copy restored from the off-site place goes to live only, never staging (security decision SEC-04).
 - Test: End a membership, restore an older backup: the member is anonymized again. The list survives the database wipe of a restore and holds no plain id. A role difference shows as a number in the output and as members on the System page; the output holds no member id. A restore with an empty or missing list works. A changed application key does not change the hashes. A restore with a list and a wrong erasure key stops and changes nothing.
 
-### [H] R1-33 Place for the encrypted backup copy
+### [x] R1-33 Place for the encrypted backup copy (2026-12-09, confirmed by Tobi)
 - Needs: none
 - Tobi: See `docs/HUMAN_TODO.md`, R1-33. Name the place in ERN's cloud storage for the weekly encrypted copy of the database, and say whether the server can send it there or someone fetches it by hand. Decide with the board who keeps the private key offline (recommended: Tobi and one board member). Never GitHub. Confirm with `/done R1-33`; Claude records the answers in `docs/DECISIONS.md`.
 
-### [ ] R1-34 Encrypted weekly backup copy
+### [x] R1-34 Encrypted weekly backup copy (2026-12-09)
 - Model: opus
 - Needs: R0-12, R1-33
 - Can: If the hosting account is lost, ERN still has a recent copy of its database, which nobody without the private key can read (SEC-05).
 - Do:
   - The nightly backup also writes an encrypted copy, sealed with libsodium's sealed box (`sodium_crypto_box_seal`, part of PHP, no Composer package) to the public key in `ERN_BACKUP_PUBLIC_KEY`. Without that key no copy is written and the plain backup works as before. Add `ERN_BACKUP_PUBLIC_KEY=` (empty) to `.env.staging.example`; staging keeps it empty.
-  - Once a week the newest encrypted copy goes to the place named in R1-33, in the way chosen there. Never into GitHub artifacts or caches. The same 30-day rule applies there. Each copy also holds the current list of ended memberships of R1-32 and the record of withdrawn permissions of R3-32 (decided by Tobi on 9 December 2026), so a restore on a new hosting can apply both.
+  - Once a week the newest encrypted copy goes to the place named in R1-33: a folder in Koofr (Slovenia, free plan) on an account registered to an ERN e-mail address, sent by the server over WebDAV with the framework's HTTP client and a Koofr app password. Address, user and app password live only in the server's `.env` as `ERN_BACKUP_DAV_URL`, `ERN_BACKUP_DAV_USER` and `ERN_BACKUP_DAV_PASSWORD` (empty in `.env.staging.example`), and never appear in the log or the output. The server writes only into its own folder. Never into GitHub artifacts or caches. The same 30-day rule applies there: after each successful upload the server deletes its own copies in that folder that are older than 30 days. Each copy also holds the current list of ended memberships of R1-32 and the record of withdrawn permissions of R3-32 (decided by Tobi on 9 December 2026), so a restore on a new hosting can apply both.
   - If R1-33 chose "fetched by hand": a download of the newest encrypted copy on the System page, gate `administer`.
   - If the server sends it: the access it uses may only add files, not read or delete them, where the storage allows it. No new Composer package; if the chosen place needs one, stop and record the reason in `docs/DECISIONS.md` first.
   - The private key never touches the server. `docs/DEPLOY.md` explains in plain words how to make the key pair on one's own computer, where the public half goes, how the key holders keep the private half, and how to decrypt a copy and restore it with `ern:restore-backup`.
@@ -604,7 +604,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - That error log files can hold the values of a failed database request goes into the privacy policy (R2-22).
 - Test: A news title with a control character gives a valid feed. A Crossref redirect is refused (`Http::fake`). A reset works with the address typed into the form, and the reset e-mail's link holds no address. Both feeds send the 15-minute cache header.
 
-### [ ] R1-53 "End my membership" follows the statutes
+### [x] R1-53 "End my membership" follows the statutes (2026-12-09)
 - Model: opus
 - Needs: R1-31
 - Can: A member who presses "End my membership" has left ERN; the board confirms instead of deciding. Leaving is a right without notice period (statutes § 6), and the request counts as the written declaration (decided by Tobi on 9 December 2026).
@@ -616,7 +616,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - Update the brief of R1-31, `docs/privacy-policy-draft.md` section 4 and the release 1 check sheet where they describe the old process.
 - Test: The new texts show on the profile, in the e-mail and on the admin pages; the old sentences are gone; the request still needs the confirmation box; a wrong role still cannot end a membership.
 
-### [ ] R1-52 "Send through ERN" only for members open to collaboration
+### [x] R1-54 "Send through ERN" only for members open to collaboration (2026-12-09)
 - Model: sonnet
 - Needs: R1-13
 - Can: A member can write through ERN only to members who are open to collaboration. Decided by Tobi on 9 December 2026.

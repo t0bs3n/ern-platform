@@ -59,6 +59,7 @@ class LaunchCheckTest extends TestCase
             'session.secure' => true,
             'mail.default' => 'smtp',
             'mail.from.address' => 'platform@esportsresearch.net',
+            'ern.concern.address' => 'ombudsperson@example.test',
             'ern.schedule_token' => str_repeat('t', 64),
             'logging.default' => 'single',
             'logging.channels.single.level' => 'warning',
@@ -187,6 +188,17 @@ class LaunchCheckTest extends TestCase
         config(['mail.default' => 'log']);
 
         $this->assertRefusedWith('MAIL_MAILER in shared/.env is not smtp.');
+    }
+
+    public function test_it_refuses_an_empty_or_wrong_concern_address(): void
+    {
+        foreach ([null, '', 'not an address'] as $address) {
+            $this->ready();
+            config(['ern.concern.address' => $address]);
+
+            $out = $this->assertRefusedWith('ERN_CONCERN_ADDRESS in shared/.env is empty or not an e-mail address. The concern form cannot send reports.');
+            $this->assertStringNotContainsString('not an address', $out);
+        }
     }
 
     public function test_it_refuses_the_array_mailer(): void

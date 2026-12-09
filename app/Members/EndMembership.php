@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * An admin ends a membership (R1-31, SEC-09). The board decides outside the platform.
+ * An admin ends a membership (R1-31, SEC-09). The member has left (statutes § 6), by the platform request or by letter or e-mail; the board confirms.
  * Refused while the member holds the admin or final editor role. One transaction; one log line with ids only.
  */
 final class EndMembership

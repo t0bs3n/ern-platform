@@ -17,7 +17,7 @@
             <aside class="x-card">
                 <h2 class="x-card-h">Something happened?</h2>
                 <p class="x-small x-muted">You can report a concern at any time, also anonymously. The ERN Ombudsperson reads every report.</p>
-                <a href="{{ url('/report-a-concern') }}" class="btn btn-primary x-btn-sm">Report a concern</a>
+                <a href="{{ route('concern') }}" class="btn btn-primary x-btn-sm">Report a concern</a>
             </aside>
         </div>
     </div>

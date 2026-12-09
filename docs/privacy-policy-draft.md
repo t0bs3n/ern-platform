@@ -19,14 +19,14 @@ How to read it:
 5. [whether ERN has appointed a data protection officer, and if so, how to reach them]
 6. [all-inkl backup period]
 7. [whether and how long the hosting keeps copies of sent e-mail]
-8. [cloud storage provider for the encrypted copy] and [where that provider stores data]
+8. (decided on 9 December 2026: Koofr, Slovenia; check where Koofr stores data and sign its data processing terms)
 9. [roles of the people who keep the backup key]
 10. [how long the Ombudsperson keeps concern reports]
 11. [how long the board keeps requests to end a membership in its mailboxes]
 12. [how long the record of membership decisions is kept]
 13. [how and where the association keeps date of birth, address and phone, if it keeps them]
 14. (resolved: release 8 adds a profile switch for this, see section 5)
-15. [how long assembly records are kept] (to be decided by the board)
+15. (decided by Tobi on 9 December 2026: see section 5)
 16. [how the lecture team records a hand-added speaker's agreement, and how long that proof is kept]
 17. [where paper permissions are kept, and for how long]
 18. [whether past lectures keep the speaker's name for good]
@@ -40,11 +40,12 @@ How to read it:
 26. [whether and where ERN publishes member data in its media]
 27. [whether and how the association keeps a record of an expulsion]
 28. [when the Ombudsperson may share a report, and with whom]
+29. [Koofr trash period, if any] (Tobi checks whether Koofr keeps deleted files, and for how long; the monthly step in `docs/HUMAN_TODO.md` empties the trash)
 
 ### Points where the statutes and the platform differ, or where the board must decide
 
 1. **Applying (§ 5).** The statutes speak of a written application and a written confirmation. The platform takes applications online and confirms by e-mail. **Decided by Tobi on 9 December 2026:** the online application counts as written.
-2. **Leaving (§ 6).** Leaving is a right, by written declaration, without the board's agreement. The platform's current process says otherwise: the profile answers "The board will contact you. Nothing is deleted until then.", the e-mail to admins says "Reply to the member to confirm before you end the membership", and the earlier R1-05 list says "once the board agrees". This draft says what the statutes say. **Decided by Tobi on 9 December 2026:** the request sent with "End my membership" counts as the written declaration. Task R1-53 changes the platform's wording and process to match.
+2. **Leaving (§ 6).** Leaving is a right, by written declaration, without the board's agreement. Done by R1-53 on 9 December 2026: the profile, the e-mail to the admins and the admin pages now say that the member has left; the board confirms, and the account is anonymized within one month. This draft says what the statutes say. **Decided by Tobi on 9 December 2026:** the request sent with "End my membership" counts as the written declaration.
 3. **Data the association keeps (§ 4 (5)).** The statutes list date of birth, address and phone number. The platform collects none of these. It collects other data the statutes do not list (institution, country, city, career stage, research interests, ORCID iD, Discord name). Decide whether the association keeps the listed data anywhere else (for example the old member list), and whether the statutes or the policy should list what is really kept.
 4. **Kind of membership (§ 4, § 15).** The platform does not store whether a member is ordinary or extraordinary, nor honors or association penalties. Only ordinary members vote, so release 8 adds the kind of membership (now planned); the board gives an admin the list of ordinary and extraordinary members.
 5. **E-mail invitations (§ 13 (4)).** An e-mail invitation is valid unless the member has expressly excluded e-mail. Release 8 now plans a profile switch "Send assembly invitations by post, not by e-mail" and a list of those members for the board. The platform holds no postal address, so the board invites them from its own records.
@@ -54,8 +55,8 @@ How to read it:
 9. **Online voting.** The statutes summary says a digital assembly with secret online voting is allowed (§ 13 (6), § 15). `docs/HUMAN_TODO.md` asks the board to confirm this against the German text before release 8 goes live.
 10. **Teaching library.** Open points from `docs/privacy-release-3.md`, part 7: proof of a hand-added speaker's agreement, paper permissions, past lectures keeping the speaker's name, how guests ask for a copy of their data.
 11. **Hosting and processors.** Ask all-inkl for its own backup period and whether it keeps copies of sent e-mail. Check that a processing agreement (Auftragsverarbeitungsvertrag) with all-inkl exists. The same for the cloud storage of the encrypted copy.
-12. **Not built yet:** the weekly encrypted copy (task R1-34), the concern form (R1-17), the switch "Members may write to me" (R1-47), "Send through ERN" only for members open to collaboration (R1-52), the role history in "Download my data" (R1-49), and the General Assembly (release 8). The policy marks these parts.
-13. **Concern form wording.** The current form's text says ERN is "represented by its Chairperson" as controller and that reports may in serious cases be shared with the "executive committee" or authorities. The platform decision is that reports go to the Ombudsperson only. Decide the wording.
+12. **Not built yet:** the switch "Members may write to me" (R1-47), the role history in "Download my data" (R1-49), and the General Assembly (release 8). The policy marks these parts.
+13. **Concern form wording. Settled (9 December 2026, built in R1-17).** The form keeps the text the board and the Ombudsperson approved on the current site, including "represented by its Chairperson" as controller and the sentence that in serious cases information may be shared with the "executive committee" or authorities. That sentence describes what the Ombudsperson may do later; the website sends a report only to the Ombudsperson's mailbox, which only the Ombudsperson reads. Section 8 follows what was built. Still open: points 10 and 28 (how long the Ombudsperson keeps reports, and when and with whom they may be shared).
 14. **Social media.** The old policy has a section "Social Media Presence". The platform only links to ERN's pages on X, LinkedIn, Twitch, Discord and YouTube. The board writes that section, or leaves it out.
 
 ---
@@ -178,9 +179,9 @@ If you are listed, other members see: your name, institution, country, career st
 
 ### "Send through ERN": messages between members
 
-A signed-in member can write to a listed member with the form on that member's page. ERN forwards the message by e-mail. The platform does not store the message. The e-mail shows the sender's name and e-mail address, so the recipient can answer directly. The recipient's address stays private until they answer. If sending fails, a technical note without the message is written to the error log.
+A signed-in member can write to a listed member who is open to collaboration, with the form on that member's page. ERN forwards the message by e-mail. The platform does not store the message. The e-mail shows the sender's name and e-mail address, so the recipient can answer directly. The recipient's address stays private until they answer. If sending fails, a technical note without the message is written to the error log.
 
-[applies once these features are live: a listed member can switch off "Members may write to me" and stay listed. The form is shown only for members who are open to collaboration and allow messages. Every message e-mail says how to report misuse.]
+[applies once these features are live: a listed member can switch off "Members may write to me" and stay listed; the form then disappears. Every message e-mail says how to report misuse.]
 
 ### Requests for another member's contact details
 
@@ -194,7 +195,7 @@ The names and roles of the board and the team are shown on the "About Us" page w
 
 ### Leaving
 
-Leaving is your right (§ 6 of the statutes). You declare it to the board in writing; no notice period applies and the board does not have to agree. You can do this under "My details" with "End my membership", or by letter or e-mail to the board.
+Leaving is your right (§ 6 of the statutes). You declare it to the board in writing; no notice period applies and the board does not have to agree. You can do this under "My details" with "End my membership"; sending it is your written declaration and ends your membership. The board confirms by e-mail. You can also do it by letter or e-mail to the board.
 
 When you send the request on the platform, the admins receive an e-mail with your name, e-mail address and member-since date. [how long the board keeps requests to end a membership in its mailboxes]
 
@@ -225,7 +226,7 @@ A member can be expelled by the General Assembly on the board's request; the mem
 
 **Results and minutes.** After a vote closes, the counts are shown. The result goes into the minutes. Under § 15 of the statutes the minutes name the members present, the decisions and elections, who was elected and the exact results, and every member may read them.
 
-**How long.** [how long assembly records are kept] (to be decided by the board): the list of members entitled to vote, the record of who voted, the ballots, the results, the record of e-mails sent, and the minutes.
+**How long.** Results, result sheets and attendance lists are kept as long as the association exists, as the record of its decisions. The record of who has voted in a vote is deleted once its result is confirmed. Ballots are never linked to a person. [how long the record of assembly e-mails sent is kept]
 
 ## 6. The research database
 
@@ -306,13 +307,13 @@ No account, no tracking. Downloads of packages and files are not recorded. The p
 
 ## 8. Reporting a concern
 
-[applies once the concern form is live]
+The concern form (built in R1-17) sends your report by e-mail to the Ombudsperson's own mailbox, and to nobody else. The mailbox is read only by the Ombudsperson; it is not forwarded and not shared with the board (decided by Tobi on 9 December 2026). The e-mail is sent at once. The platform stores nothing of the report: no database entry, no session entry, no queued copy, no log line with content, no copy for admins. If sending fails, the page says so and shows your text again, so you can try later or write to ernc@esportsresearch.net. The text only stays on your screen; the platform does not keep it.
 
-The concern form sends your report by e-mail to the Ombudsperson, and to nobody else. The platform stores nothing: no database entry, no log line with content, no copy for admins. If sending fails, you are told, and nothing is kept.
+You can report anonymously. Name and e-mail address are optional. The form asks which ERN event or platform the concern is about (one or more, with a free text for "Other"), the type of concern (with a free text for "Other"), a description, and anything else you want us to know. If you give an e-mail address, the Ombudsperson can answer you; it is the only way to be answered. If you give details about other people, the Ombudsperson treats them with care.
 
-You can report anonymously. Name and e-mail address are optional. The form asks which ERN event or platform the concern is about, the type of concern, a description, and anything else you want us to know. If you give details about other people, the Ombudsperson treats them with care.
+The e-mail holds nothing about your visit: no internet address, no browser details, and no account, even if you are signed in as a member. The form page is not stored by your browser. A hidden field catches spam robots, and a limit of 10 reports an hour and 30 a day from one network protects the Ombudsperson from floods. For that limit the server keeps a coded value of your network (not readable, not an address) in a counter that expires within a day.
 
-The e-mail passes through ERN's mailbox at the hosting provider and is kept in the Ombudsperson's mailbox. [how long the Ombudsperson keeps concern reports] [when the Ombudsperson may share a report, and with whom]
+The e-mail passes through ERN's mailbox at the hosting provider and is kept in the Ombudsperson's mailbox. [how long the Ombudsperson keeps concern reports] [when the Ombudsperson may share a report, and with whom] The form's own text says that in serious cases (serious misconduct, threats to safety, legal violations) information may be shared with the ERN executive committee or appropriate authorities. That describes what the Ombudsperson may decide to do later. The website itself sends the report nowhere else.
 
 ## 9. How we protect your data
 
@@ -324,7 +325,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Encryption in transit.** The site is reached over HTTPS.
 - **Records of team accounts.** For accounts with a role beyond member, each sign-in is recorded with the time and a coded value of the network (no address), for 90 days. Role changes, exports and content changes are recorded for 2 years, with numbers and action words only.
 - **Backups.** The database is backed up every night. Backups are kept for 30 days, so deleted data stays in them for up to 30 more days. Backups lie in a private folder on the server that cannot be opened from the web.
-- **Encrypted copy outside the hosting** [applies once this is live]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage ([cloud storage provider for the encrypted copy], [where that provider stores data]). It is kept 30 days and can be read only with a key that is kept offline by [roles of the people who keep the backup key].
+- **Encrypted copy outside the hosting** [applies once this is live; built in R1-34]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address], in the EU [confirm with Koofr]). It also holds the coded list of ended memberships and the record of withdrawn permissions. It is kept 30 days [Koofr trash period, if any: files the platform deleted may stay in Koofr's trash until it is emptied] and can be read only with a key that is kept offline by [roles of the people who keep the backup key].
 - **Restores** apply again every ended membership and every withdrawn speaker permission made after the backup, before the site comes back.
 - **The hosting provider** keeps its own backups for [all-inkl backup period].
 
@@ -355,7 +356,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 | List of ended memberships (coded, no names) | Kept for good, so an ending is never undone by a restore |
 | Paper permissions | [where paper permissions are kept, and for how long] |
 | Concern reports | Not stored by the platform; [how long the Ombudsperson keeps concern reports] |
-| General Assembly records | [how long assembly records are kept] |
+| General Assembly records | Results and attendance: as long as the association exists; who has voted: until the result is confirmed |
 | Nightly backups | 30 days |
 | Weekly encrypted copy | 30 days |
 | Hosting provider's backups | [all-inkl backup period] |
@@ -376,7 +377,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 **Processors.** We use service providers that process data on our behalf, under a processing agreement:
 
 - **all-inkl.com ([company name and address of the hosting provider]), Germany:** hosting of the website, the database, the files and backups, and ERN's mailbox that sends all e-mails from the platform.
-- **[cloud storage provider for the encrypted copy]** for the weekly encrypted backup copy [applies once this is live]. It cannot read the copy.
+- **Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address]** for the weekly encrypted backup copy [applies once this is live]. It cannot read the copy.
 
 **Within ERN.** Admins (board members), and team members as far as their role needs it: the database team for problem reports, the lecture team for proposals, the Ombudsperson for concern reports.
 

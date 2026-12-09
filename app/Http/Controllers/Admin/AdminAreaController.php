@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Admin\Attention;
+use App\Backup\BackupCopy;
 use App\Backup\NewestBackup;
 use App\Calendar\EventCalendar;
 use App\Http\Controllers\Controller;
@@ -82,6 +83,8 @@ class AdminAreaController extends Controller
             $backups = app(NewestBackup::class);
             $data['newestBackup'] = $backups->at();
             $data['backupOverdue'] = $backups->isOverdue($data['newestBackup'], true);
+            // The encrypted copy and its transfer (R1-34): times, the key's fingerprint and fixed problem sentences. Never the address.
+            $data['backupCopy'] = BackupCopy::status();
             $data['roleDifferences'] = RestoreRoleDifference::with('member')->orderBy('member_id')->get();
         }
 

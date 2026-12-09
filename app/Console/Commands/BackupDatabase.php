@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Backup\BackupCopy;
 use App\Backup\SqlDumper;
 use App\Mail\BackupFailed;
 use App\Models\User;
@@ -90,6 +91,9 @@ class BackupDatabase extends Command
                 } catch (\Throwable $e) {
                     Log::warning('The record of withdrawn permissions could not be cleaned up.', ['error' => $e::class]);
                 }
+                // The encrypted copy for the off-site storage (R1-34). It never fails the plain backup, and never
+                // for the restore's safety copy (--no-prune): that one only has to be restorable here.
+                BackupCopy::makeQuietly($name);
             }
         } catch (\Throwable $e) {
             // A half-written file would hold personal data that the 30-day clean-up never finds.

@@ -37,7 +37,7 @@
                         <p class="x-small" style="margin:0 0 .75rem">This is your page as other members see it.</p>
                         <a class="btn btn-outline x-btn-sm" href="{{ route('members.profile') }}">Update my details</a>
                     </div>
-                @else
+                @elseif ($person->acceptsMessages())
                     <form class="x-card" method="POST" action="{{ route('members.contact', $person->slug) }}" novalidate>
                         @csrf
                         <h2 class="x-card-h">Write to {{ $person->first_name }}</h2>

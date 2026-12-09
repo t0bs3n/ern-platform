@@ -121,8 +121,8 @@ class MemberListAndRightsTest extends TestCase
     {
         $this->member->forceFill(['membership_end_requested_at' => '2026-11-20 10:00:00'])->save();
 
-        $this->actingAs($this->admin)->get('/admin/members')->assertSee('Asked to end the membership on 20 November 2026');
-        $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertSee('Asked to end the membership on 20 November 2026');
+        $this->actingAs($this->admin)->get('/admin/members')->assertSee('Left on 20 November 2026');
+        $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertSee('Left on 20 November 2026');
     }
 
     public function test_an_admin_gives_and_removes_roles_and_each_change_is_logged(): void

@@ -170,7 +170,7 @@ class ProfileController extends Controller
         return redirect()->route('members.profile')->with('status', 'Your other sessions are signed out.');
     }
 
-    /** Sends a request to end the membership to the people who manage members. Deletes nothing. */
+    /** The member's declaration to leave (statutes § 6): tells the people who manage members and stores the date. Deletes nothing yet; an admin ends the membership within one month. */
     public function requestEnd(Request $request): RedirectResponse
     {
         $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Please check the box to confirm.']);
@@ -179,7 +179,7 @@ class ProfileController extends Controller
 
         // An open request stays as it is: a repeat keeps the first date (the one-month clock) and sends nothing.
         if ($member->membership_end_requested_at !== null) {
-            return redirect()->route('members.profile')->with('status', 'Your request is sent. The board will contact you. Nothing is deleted until then.');
+            return redirect()->route('members.profile')->with('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');
         }
 
         $admins = User::whereNotNull('approved_at')
@@ -197,12 +197,12 @@ class ProfileController extends Controller
         }
 
         if ($sent === 0) {
-            return redirect()->route('members.profile')->with('status', 'Your request could not be sent. Please try again later, or write to board@esportsresearch.net.');
+            return redirect()->route('members.profile')->with('status', 'Your request could not be sent, so you are still a member. Please try again later, or write to board@esportsresearch.net.');
         }
 
         $member->forceFill(['membership_end_requested_at' => now()])->save();
 
-        return redirect()->route('members.profile')->with('status', 'Your request is sent. The board will contact you. Nothing is deleted until then.');
+        return redirect()->route('members.profile')->with('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');
     }
 
     /** Everything the platform stores about the member, as a JSON file. Built from a fixed list of fields. */

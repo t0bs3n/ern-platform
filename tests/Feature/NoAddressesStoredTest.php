@@ -130,6 +130,26 @@ class NoAddressesStoredTest extends TestCase
     }
 
     #[DataProvider('addresses')]
+    public function test_nothing_readable_in_the_cache_after_a_concern_report(string $ip): void
+    {
+        config(['ern.concern.address' => 'ombudsperson@example.test']);
+
+        $this->fromAddress($ip)->post('/report-a-concern', [
+            'concern_events' => ['ERN Discord'], 'concern_type' => 'Safety and security',
+            'concern_description' => 'cachemarker description', 'concern_email' => self::EMAIL,
+        ])->assertRedirect('/report-a-concern');
+
+        $this->assertNoReadableKeys($ip, [
+            md5('concern'.LimitKey::for('concern-net', $this->network($ip))),
+            md5('concern'.LimitKey::for('concern-net-day', $this->network($ip))),
+        ]);
+        foreach (DB::table('cache')->get() as $row) {
+            $this->assertStringNotContainsString('cachemarker', json_encode($row));
+        }
+        $this->assertSame(0, DB::table('jobs')->count());
+    }
+
+    #[DataProvider('addresses')]
     public function test_nothing_readable_in_the_cache_after_join(string $ip): void
     {
         $this->fromAddress($ip)->post('/join', [
@@ -241,7 +261,7 @@ class NoAddressesStoredTest extends TestCase
     public function test_nothing_readable_in_the_cache_after_a_member_message(string $ip): void
     {
         $me = User::factory()->create(['slug' => 'nora-sender', 'listed_in_directory' => true]);
-        User::factory()->create(['slug' => 'rafael-monteiro', 'email' => 'rafael@example.test', 'listed_in_directory' => true]);
+        User::factory()->create(['slug' => 'rafael-monteiro', 'email' => 'rafael@example.test', 'listed_in_directory' => true, 'open_to_collaboration' => true]);
 
         $this->fromAddress($ip)->actingAs($me)->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hello from an invented member.']);
 

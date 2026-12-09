@@ -91,13 +91,21 @@
             <a class="btn btn-outline x-btn-sm" href="{{ route('members.profile.data') }}">Download my data</a>
         </div>
 
+        @if ($member->membership_end_requested_at)
+            <div class="x-card">
+                <h2 class="x-card-h">End my membership</h2>
+                <p class="x-small">You left ERN on {{ $member->membership_end_requested_at->format('j F Y') }}.</p>
+                <p class="x-small">Your account is anonymized within one month.</p>
+            </div>
+        @else
         <form class="x-card" method="POST" action="{{ route('members.profile.end') }}" novalidate>
             @csrf
             <h2 class="x-card-h">End my membership</h2>
-            <p class="x-small">Your request goes to the board. Nothing is deleted until the board has spoken with you.</p>
+            <p class="x-small">Sending this ends your ERN membership. The board does not have to agree and there is no notice period (§ 6 of the statutes). The board confirms by e-mail. Within one month your account is anonymized: your name and contact details are removed from the platform.</p>
             <label class="x-check" for="f-confirm"><input type="checkbox" id="f-confirm" name="confirm" value="1" @error('confirm') aria-invalid="true" aria-describedby="f-confirm-err" @enderror><span>I want to end my ERN membership</span></label>
             <x-field-error name="confirm" id="f-confirm" />
-            <div style="margin-top:.75rem"><button class="btn btn-outline" type="submit">Send the request</button></div>
+            <div style="margin-top:.75rem"><button class="btn btn-outline" type="submit">End my membership</button></div>
         </form>
+        @endif
     </div>
 @endsection

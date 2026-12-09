@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Auth\Permissions;
 use App\Database\SavedLibrary;
 use App\Enums\Role;
+use App\Http\Controllers\ConcernController;
 use App\Models\User;
 use App\Search\FulltextPublicationSearch;
 use App\Search\LikePublicationSearch;
@@ -68,9 +69,11 @@ class AppServiceProvider extends ServiceProvider
             Gate::define($gate, fn (User $user) => $user->hasRole(...$roles));
         }
 
-        // Writing to another member through the directory (R1-13): never to oneself, only to listed members.
+        // Writing to another member through the directory (R1-13): never to oneself, only to listed members
+        // who accept messages (R1-54: open to collaboration; the refusal is the same 403 as for oneself).
         Gate::define('contact-member', fn (User $sender, User $recipient) => $sender->hasRole(Role::Member)
             && ! $sender->is($recipient)
+            && $recipient->acceptsMessages()
             && User::inDirectory()->whereKey($recipient->id)->exists());
 
         // Applications (R1-09): five sends an hour from one address on the internet,
@@ -78,6 +81,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('join', fn (Request $request) => [
             Limit::perHour(5)->by(LimitKey::for('join-ip', LimitKey::address($request))),
             Limit::perDay(3)->by(LimitKey::for('join-mail', LimitKey::email($request->input('email')))),
+        ]);
+
+        // The concern form (R1-17): 10 posts an hour and 30 a day from one network, every post counted, the refused and the
+        // robot's too. There is no limit for the whole site: someone could use it to keep real reports out. A refusal shows
+        // the form again with what was typed (never through the session). The key never holds the network in plain form.
+        $concernTooMany = fn (Request $request, array $headers) => ConcernController::tooMany($request, $headers);
+        RateLimiter::for('concern', fn (Request $request) => [
+            Limit::perHour(10)->by(LimitKey::for('concern-net', LimitKey::network($request)))->response($concernTooMany),
+            Limit::perDay(30)->by(LimitKey::for('concern-net-day', LimitKey::network($request)))->response($concernTooMany),
         ]);
 
         // The proposal form (R3-14): a flood guard of 20 posts an hour per network, counting every post. The real limits
@@ -201,7 +213,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /** @param  array<string, mixed>  $headers */
-    private static function tooMany(array $headers): string
+    public static function tooMany(array $headers): string
     {
         $minutes = max(1, (int) ceil(((int) ($headers['Retry-After'] ?? 60)) / 60));
 

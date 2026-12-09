@@ -41,6 +41,15 @@ class NoStoreTest extends TestCase
         }
     }
 
+    public function test_the_concern_form_is_not_stored(): void
+    {
+        config(['ern.concern.address' => 'ombudsperson@example.test']);
+
+        $this->assertNoStore($this->get('/report-a-concern'), 'concern form, guest');
+        $this->assertNoStore($this->actingAs(User::factory()->create())->get('/report-a-concern'), 'concern form, member');
+        $this->assertNoStore($this->post('/report-a-concern', []), 'concern form, refused');
+    }
+
     public function test_every_admin_tab_is_not_stored(): void
     {
         $admin = User::factory()->withRoles(Role::Admin)->create();

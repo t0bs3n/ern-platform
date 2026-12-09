@@ -293,7 +293,7 @@ class DeployScriptTest extends TestCase
         preg_match('/tar czf \S+ (.*)$/m', $out, $match);
         $package = explode(' ', $match[1]);
         $neverUploaded = ['tests', 'docs', '.github', '.claude', 'phpunit.xml', 'README.md', 'CLAUDE.md',
-            '.env.example', '.env.staging.example', '.editorconfig', '.gitattributes', '.gitignore'];
+            'tools', '.env.example', '.env.staging.example', '.editorconfig', '.gitattributes', '.gitignore'];
 
         exec('git -C '.escapeshellarg(base_path()).' ls-files', $tracked);
         $this->assertNotEmpty($tracked, 'git ls-files must list the repository.');

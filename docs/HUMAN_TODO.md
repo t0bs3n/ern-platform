@@ -63,7 +63,9 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
   - once a week an encrypted copy of the database backup goes to ERN's cloud storage (the place named in R1-33), kept 30 days, readable only with a key that is kept offline;
   - when someone sets a password, the first five characters of a code made from it are sent to the Have I Been Pwned service to check for leaked passwords; nothing about the person leaves the server;
   - how long the hosting's own backups keep data (ask all-inkl for their period).
-- **R1-17 Concern form.** Get the Ombudsperson's agreement and type `/done R1-17`. After Claude has built the form, put the address in the line `ERN_CONCERN_ADDRESS=` of `ern-next/shared/.env` and start the upload to staging once more.
+- **R1-17 Concern form.** The Ombudsperson agreed (Tobi, 9 December 2026). After Claude has built the form, put the address in the line `ERN_CONCERN_ADDRESS=` of `ern-next/shared/.env` and start the upload to staging once more.
+  - After the upload, ask all-inkl whether their SMTP accepts the concern address as the Return-Path (envelope sender) of the mails sent through the platform's account. If it does not, tell Claude: then bounces, which hold the full report, would reach the platform's sender mailbox, which others read.
+  - Once a year, when the next ERN conference is announced: ask Claude to add "ERN Conference <year>" at the top of the concern form's event list (`config/ern.php`, `concern.events`). Old years stay in the list, and "Other" stays last.
 - **Old addresses (before R1-23).** Save the page list of the old site (from the WordPress export or Google Search Console, the addresses only) and give it to Claude as `docs/old-site-addresses.txt`. Claude then adds a forwarding for each one (R1-18).
 - **R1-19 Member import.** Real member data goes to the live site only, never to staging (security decision of 7 December 2026). On the day of the cutover, once live is set up: export the current member list, place the file on the live server yourself with the hosting's file manager, and start the import with its button on GitHub (environment `live`), first as a trial run. The import refuses to run anywhere else. The file never touches the repository or the chat. `docs/CUTOVER.md` lists it as a step.
   Steps on the day (details in `docs/DEPLOY.md`, "Importing the members"):
@@ -76,7 +78,11 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
   1. Proxy check (SEC-10, about 15 minutes, with Claude). After R1-26 is on staging, sign in as admin and open the System page. It says which internet address the platform sees for you. Compare it with your own address (Claude tells you where to look it up). If they differ, the hosting puts a proxy in front of the site: tell Claude, who adds a task before the cutover.
   2. You, or better someone who did not build it, click through staging next to the mockup, on a computer and on a phone.
 - **R1-32 Copy the erasure key (about 5 minutes, after the first live upload with R1-32).** The first upload makes `ERN_ERASURE_KEY` in `ern-next/shared/.env` on live. Open that file in the file manager and copy the value once to the offline place the key holders use (R1-33), next to the backup private key. Do it in the file manager only: never paste it into GitHub, a chat or an e-mail. Without it, a restore of the live site cannot apply ended memberships and stops. This is not a `/done` task.
-- **R1-33 Place for the encrypted backup copy (about 20 minutes, plus the board).** Name the folder in ERN's cloud storage for the weekly encrypted copy (not a personal folder), and say whether it accepts files sent by a server or someone copies the file there by hand. With the board, decide who keeps the private key offline (recommended: you and one board member). Tell Claude the place and the names of the roles, never a password. Type `/done R1-33`.
+- **R1-33 Place for the encrypted backup copy.** Decided on 9 December 2026: Koofr (Slovenia, free plan), on an account registered to an ERN e-mail address, not a personal one. The private key is kept offline by Tobi and one board member (Tobi names who). When R1-34 is built: create the Koofr account, make a folder for the copies and an app password in Koofr's settings, and put the WebDAV address, the user and the app password into `ERN_BACKUP_DAV_URL=`, `ERN_BACKUP_DAV_USER=` and `ERN_BACKUP_DAV_PASSWORD=` in `ern-next/shared/.env` on live. Never paste them here. Koofr says on its own site that the first 10 GB are free (Tobi, 9 December 2026); the copies need far less.
+  - **How to do it (R1-34 is built):** `docs/DEPLOY.md`, section "Encrypted copy off-site", has every step in plain words: make the key pair on your own computer (type it yourself, never through Claude), put the public line and the three Koofr values into the live `.env`, and hand the private key to its keepers.
+  - **Test on staging first (decided 9 December 2026).** You may fill the four lines on staging with a throwaway key pair and a separate Koofr test folder (staging has invented members only). Throw both away before the cutover: delete the four lines in staging's `.env`, the test folder and the throwaway private key file.
+  - **Koofr's trash (open).** Look in Koofr whether deleted files go to a trash and for how long. Tell Claude the answer; the privacy policy draft has a placeholder, `[Koofr trash period, if any]`, for it.
+  - **Every month: look at Koofr's trash and empty it**, so that copies the server deleted after 30 days are really gone. Not a `/done` task.
 - **R1-35 Live on the hosting (before live is set up).**
   1. Look again at moving `alsob.de` into its own folder, or ERN into its own hosting package, so that the old WordPress shares less with the live site (SEC-03; the shared SSH user is accepted for now as a known risk). Tell Claude what you decide.
   2. Make a separate SSH key pair for live, as for staging in R0-09, and store it only in the `live` environment on GitHub. Then it can be revoked alone.
@@ -88,13 +94,13 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
   1. tick the "GitHub settings" list in `docs/DEPLOY.md` again;
   2. store live's own SSH key (R1-35) in the `live` environment;
   3. give live its own scheduler token of 64 characters, different from staging's;
-  4. make the backup key pair on your own computer as `docs/DEPLOY.md` explains (R1-34), put the public half into the live `.env`, and give the private half to its keepers, offline only;
+  4. make the backup key pair on your own computer as `docs/DEPLOY.md` explains ("Encrypted copy off-site", R1-34), put the public half and the three Koofr values into the live `.env`, give the private half to its keepers, offline only, and check on the System page that the fingerprint matches and that the first copy reached Koofr;
   5. at all-inkl: web statistics not public, cron result e-mails off or only to you;
   6. run the member import on live (R1-19).
 
 ### Release 1 after the launch
 
-- **R1-45 Mailbox limit.** Read the daily sending limit of the platform's mailbox in the customer area and tell Claude the number (it is not a secret).
+- **R1-45 Mailbox limit.** Tobi reported on 9 December 2026, from an all-inkl support answer quoted in a forum: up to 1,000 e-mails per 10 minutes, then a 10-minute pause. When convenient, confirm the limit for ERN's own package in the customer area or with all-inkl support; the platform stays well below it.
 - **R1-46 Two hosting checks.** Ask all-inkl, or check in the customer area: whether an SSH command keeps running when the connection drops (Claude needs the answer for the database step of an upload), and that HTTPS is forced for the live domain.
 
 ## Release 2

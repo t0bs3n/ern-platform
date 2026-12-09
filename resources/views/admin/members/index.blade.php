@@ -89,7 +89,7 @@
                             <tr>
                                 <td>{{ $member->full_name }}
                                     @if ($member->membership_end_requested_at)
-                                        <span class="x-tag x-grey" style="display:block;width:max-content;margin-top:.25rem">Asked to end the membership on {{ $member->membership_end_requested_at->format('j F Y') }}</span>
+                                        <span class="x-tag x-grey" style="display:block;width:max-content;margin-top:.25rem">Left on {{ $member->membership_end_requested_at->format('j F Y') }}</span>
                                     @endif
                                 </td>
                                 <td>{{ $member->career_stage }}</td>

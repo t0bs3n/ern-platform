@@ -278,6 +278,8 @@ Every night at 03:00 UTC (04:00 German time in winter, 05:00 in summer) the plat
 
 The backup needs the scheduled job (see "Scheduled jobs"). Whether it ran shows on the server as a new file every morning, and on the System page as "Newest backup".
 
+Beside each nightly backup the platform makes an encrypted copy that only the key holders can open. It goes to ERN's cloud storage once a week. See "Encrypted copy off-site" below.
+
 If a backup fails, every admin gets an e-mail that names the step that failed (never an error text). If no backup was made for more than 26 hours, for example because the scheduled job stopped, the System page shows "The newest backup is older than a day. Check the scheduled job." After a restore, the safety copy counts as the newest backup, so the warning stays away for a day even if the nightly backup is broken.
 
 The technical log files are kept 14 days. At the cutover, the live `.env` gets `LOG_DAILY_DAYS=14` next to `LOG_STACK=daily` (the staging example has both).
@@ -307,10 +309,10 @@ Everything entered after the backup was made is gone from the site. It is still 
 
 **Restores go only through the workflow "Restore a backup".** A restore with the hosting's own tools (all-inkl) applies nothing again: ended memberships and withdrawn permissions would be back, and a unit could be public again. If that ever happened, start the workflow afterwards with the newest backup of the platform, or tell Claude.
 
-After a restore, ask members who changed their password after the backup date to change it again. A copy restored from the off-site place (R1-34) goes to live only, never to staging (security decision SEC-04).
+After a restore, ask members who changed their password after the backup date to change it again. A copy restored from the off-site place (R1-34) goes to live only, never to staging (security decision SEC-04). How to open such a copy and restore it: see "Encrypted copy off-site".
 
 **Teaching after a restore (R3-26).** The restore runs `ern:delete-old-proposals`, so proposals that ran out of their keeping period since the backup are deleted again by themselves. A proposal of a member whose membership ended is unlinked from the account again by the list of ended memberships. The restore prints a warning, and these things must be checked by hand, because the backup has the older state:
-- **A withdrawn permission stays withdrawn.** The platform keeps a small record of withdrawn permissions outside the database, in the same folder as the list of ended memberships (`ern-next/shared/storage/app/erasures/`, one file `withdrawals-YYYY-MM.txt` per month). A line holds only a time, "unit" or "proposal", the row's number and creation time, the word rec, share or adapt, and "speaker" or "team": no name, address, title or text. After the restore, every withdrawal made after the backup is applied again before the site comes back: recording off takes the unit offline, sharing off clears the slides and deletes the slides files. The restore prints "Permissions withdrawn again: N units, M proposals." Nothing is given back and nothing else is deleted. One case is not covered: a speaker who withdrew a permission and gave it back after the backup date has it withdrawn after the restore, and gives it again. A nightly backup deletes month files whose month ended more than 45 days ago. If the backup is older than that, the restore says: "The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units." Then ask the lecture team at once, and take those units offline by hand. If a withdrawal could not be written to the record (the disk was full), it stands in the database, but a restore will not repeat it: after any restore, ask the lecture team anyway when a log line or an error mentions it. Never delete or edit these files. The off-site copy of R1-34 should carry this folder too (task R1-34).
+- **A withdrawn permission stays withdrawn.** The platform keeps a small record of withdrawn permissions outside the database, in the same folder as the list of ended memberships (`ern-next/shared/storage/app/erasures/`, one file `withdrawals-YYYY-MM.txt` per month). A line holds only a time, "unit" or "proposal", the row's number and creation time, the word rec, share or adapt, and "speaker" or "team": no name, address, title or text. After the restore, every withdrawal made after the backup is applied again before the site comes back: recording off takes the unit offline, sharing off clears the slides and deletes the slides files. The restore prints "Permissions withdrawn again: N units, M proposals." Nothing is given back and nothing else is deleted. One case is not covered: a speaker who withdrew a permission and gave it back after the backup date has it withdrawn after the restore, and gives it again. A nightly backup deletes month files whose month ended more than 45 days ago. If the backup is older than that, the restore says: "The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units." Then ask the lecture team at once, and take those units offline by hand. If a withdrawal could not be written to the record (the disk was full), it stands in the database, but a restore will not repeat it: after any restore, ask the lecture team anyway when a log line or an error mentions it. Never delete or edit these files. The encrypted copy of R1-34 carries this folder too (see "Encrypted copy off-site").
 - **A renewed private link is undone.** The old link works again, and the new one does not. The old link may be the one that was lost or leaked. The lecture team renews again the links it renewed since the backup date, and speakers use "Send me my link again".
 - **A changed speaker address is back to the old one.** Change it again.
 - **A proposal deleted by hand (spam) is back.** Delete it again.
@@ -323,3 +325,68 @@ Before it changes anything, a restore reads the whole backup once. A backup that
 If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude. Do not upload or go back before that restore has worked: an upload would open the site on the half-filled database. While the site is on that page, the nightly backup does not run either.
 
 **Once a month**, restore the latest backup on staging, to prove that backups work (CLAUDE.md, "Upkeep"). Staging has its own backups. The live site's backups stay on the live site.
+
+## Encrypted copy off-site
+
+*Built in R1-34. Decisions: SEC-05 in `docs/DECISIONS.md`.*
+
+### What it is
+
+- Every night, right after the backup, the platform makes a **sealed copy** of it. It holds the database backup and the two lists that live outside the database (the list of ended memberships and the record of withdrawn permissions). It lies beside the backups, as `ern-backup-<date>.sealed`.
+- **Once a week** the newest sealed copy goes to ERN's folder in Koofr. The server sends it by itself, over a secure connection (WebDAV). Nobody downloads anything. The job runs every night at 03:30 UTC and sends only when the last successful send is 6 days 12 hours old or more. If a week fails, it tries again the next night. One upload may take 150 seconds plus one second per megabyte of the copy, at most 480 seconds, before it counts as failed. After a failure the server tries once more after 30 seconds, but only if the whole send can still end within 540 seconds of its start (the scheduler stops a run at 600); otherwise the first failure is recorded at once and the next night tries again.
+- After each successful send, the server deletes the copies in that folder that are older than 30 days. It only ever touches files that are named like its own copies, directly in that one folder.
+- **Only the private key opens a copy.** The server has only the public half and can never open a sealed copy again. The private key is never on the server, never in GitHub, never in a chat and never in an e-mail.
+- Without the key setting nothing is sealed and nothing is sent, and the plain backup works as before. A problem with the encrypted copy never stops the plain backup and sends no e-mail. It shows on the **System** page, and the overview warns admins when no copy has reached the storage for more than 8 days.
+
+### 1. Make the key pair, once, on your own computer
+
+Tobi does this, or the other key holder. Never on the server, and never through Claude, because what the tool prints would land in the chat.
+
+1. You need PHP on your computer. On a Mac, install Homebrew (brew.sh), then type `brew install php` in Terminal. On Windows, install PHP from php.net and switch on `extension=sodium` in its `php.ini`.
+2. On GitHub, open the repository, press **Code**, then **Download ZIP**. Unzip it. The folder is named like the repository.
+3. Open Terminal in that folder and type: `php tools/backup-key.php make`
+4. The tool writes the file `ern-backup-private-key.txt` into that folder (only you can read it, and it refuses to overwrite an existing one). It prints **only the public line** and a fingerprint, such as `a1b2 c3d4 e5f6 0718`. It never prints the private key.
+
+The folder `tools` is not part of the upload. It exists only in the repository, so the key can never be made on the server.
+
+### 2. Put the public line into the live settings
+
+Copy the public line (it starts with `ern-backup-public-v1:`). In the file manager of the hosting, open `shared/.env` of the live site and put the line after `ERN_BACKUP_PUBLIC_KEY=`. Then upload once more, so that the site reads the setting (as for every change in `.env`). Right after the upload, the **System** page shows "Backup public key" with the same fingerprint as the tool printed. If it differs, the wrong line is in `.env`.
+
+If you paste the private key by mistake, the System page says so in red and nothing is sealed. Remove the line at once and make a new key pair.
+
+### 3. Keep the private key
+
+- Tobi and one board member each keep a copy of `ern-backup-private-key.txt` on a USB stick, the two sticks kept apart. A paper print is the last resort. Keep them next to the copy of the erasure key (see "The erasure key" above).
+- Then delete the file from the computer, and empty the trash.
+- To check that a stick still holds the right key, type `php tools/backup-key.php check <the file>`. It prints the fingerprint. It must match the System page.
+- If the private key is lost, no sealed copy can be opened any more. Make a new pair at once, put the new public line into `.env`, and keep the new private key as above.
+
+### 4. Koofr (storage)
+
+1. Make the Koofr account with an ERN e-mail address, not a personal one.
+2. Make a folder just for the copies, for example `ern-backups`, and an **app password** in Koofr's settings (not the account password).
+3. In the live `shared/.env` fill the three lines: `ERN_BACKUP_DAV_URL=` (the WebDAV address of that folder, starting with `https://`, without a name or password in it), `ERN_BACKUP_DAV_USER=` (the account's e-mail address) and `ERN_BACKUP_DAV_PASSWORD=` (the app password). The platform refuses an address that is not `https` or that holds a name or password.
+4. Never paste these three values anywhere else: not into GitHub, a chat, an e-mail or a note. The platform never writes them into a log, a page or a message.
+5. The first send happens in the night after all four settings are filled. The System page then shows "Sent off-site" with the time. Look into the Koofr folder once to see that the file is there.
+
+If something is wrong, the System page says what in one sentence: the sign-in was refused (check the user and the app password), the folder was not found (check the address), the storage is full, the storage could not be reached, or the copy did not arrive complete. The details are in the technical log (only a word and a number, never the address).
+
+**A test on staging.** Staging keeps all four settings empty. Before the cutover Tobi may fill them on staging with a **throwaway** key pair and a **separate** Koofr test folder (the staging site has invented members only). Throw both away before the cutover: delete the four lines, the test folder and the throwaway private key.
+
+### 5. If live stops sending for good
+
+If the live site moves or closes, the old copies in Koofr are no longer cleaned up by the server. Delete them by hand, and empty Koofr's trash (see `docs/HUMAN_TODO.md`, R1-33).
+
+### 6. Restore from the off-site copy (live only, SEC-04)
+
+Never on staging. You need one key holder with the private key file and a computer with PHP (see 1).
+
+1. Download the newest `ern-backup-<date>.sealed` from the Koofr folder to your computer.
+2. In Terminal, in the folder with the tool: `php tools/backup-key.php open <the .sealed file> <the private key file>`. It writes a `.zip` next to the copy. If it says "This copy does not open with this key", the wrong private key is used. If it says "damaged or cut off", download the copy again, or use the next older one.
+3. Unzip it. It holds `db-<date>.sql.gz` and a folder `erasures` with the lists.
+4. **On a new hosting:** before the first upload, put `ERN_ERASURE_KEY` from the key holders into the new `shared/.env`, and the files from the zip's `erasures` folder into `shared/storage/app/erasures/`. Without both, a restore stops (see "The erasure key").
+5. **On the existing hosting:** never replace the folder `erasures`. It is newer than the copy.
+6. Put `db-<date>.sql.gz` into `shared/storage/app/backups/` with the file manager.
+7. Start **Restore a backup** with that file name, as in "Restoring a backup", for live.
+8. Afterwards delete the unzipped files and the `.zip` from your computer. They hold personal data: never send them by e-mail and never put them into GitHub.

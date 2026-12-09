@@ -170,6 +170,36 @@ class DirectoryTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_the_form_shows_only_for_a_member_who_is_open_to_collaboration(): void
+    {
+        $this->actingAs($this->me)->get('/members/rafael-monteiro')->assertOk()
+            ->assertSee('Write to Rafael')->assertSee('Send through ERN');
+
+        $this->listed->update(['open_to_collaboration' => false]);
+        $this->actingAs($this->me)->get('/members/rafael-monteiro')->assertOk()
+            ->assertSee('Rafael Monteiro')
+            ->assertDontSee('Write to Rafael')
+            ->assertDontSee('Send through ERN')
+            ->assertDontSee('contact_message');
+    }
+
+    public function test_a_forged_send_to_a_member_who_is_not_open_is_refused_and_no_mail_goes_out(): void
+    {
+        $this->listed->update(['open_to_collaboration' => false]);
+
+        // The same answer as for writing to oneself: the gate's 403.
+        $this->actingAs($this->me)->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hello Rafael'])->assertForbidden();
+        // The refusal comes before the message is read: an empty text gives the same answer.
+        $this->actingAs($this->me)->post('/members/rafael-monteiro/contact', ['contact_message' => ''])->assertForbidden();
+        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
+
+        // An open member still gets the message.
+        $this->listed->update(['open_to_collaboration' => true]);
+        $this->actingAs($this->me)->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hello Rafael'])->assertRedirect();
+        Mail::assertSentCount(1);
+    }
+
     public function test_the_own_page_has_no_contact_form(): void
     {
         $this->actingAs($this->me)->get('/members/ada-viewer')->assertOk()
@@ -237,7 +267,7 @@ class DirectoryTest extends TestCase
         }
         $this->actingAs($this->me)->post('/members/rafael-monteiro/contact', ['contact_message' => 'Note 4'])->assertStatus(429);
 
-        $others = User::factory()->count(3)->create(['listed_in_directory' => true]);
+        $others = User::factory()->count(3)->create(['listed_in_directory' => true, 'open_to_collaboration' => true]);
         foreach ($others as $n => $other) {
             $response = $this->actingAs($this->me)->post('/members/'.$other->slug.'/contact', ['contact_message' => 'Hi']);
             $n < 2 ? $response->assertRedirect() : $response->assertStatus(429);
@@ -247,7 +277,7 @@ class DirectoryTest extends TestCase
 
     public function test_a_sender_writes_at_most_twenty_messages_a_day(): void
     {
-        $others = User::factory()->count(21)->create(['listed_in_directory' => true]);
+        $others = User::factory()->count(21)->create(['listed_in_directory' => true, 'open_to_collaboration' => true]);
 
         foreach ($others as $n => $other) {
             if ($n > 0 && $n % 5 === 0) {

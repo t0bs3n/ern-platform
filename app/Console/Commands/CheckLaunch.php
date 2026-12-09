@@ -133,6 +133,10 @@ class CheckLaunch extends Command
             $problems[] = 'MAIL_FROM_ADDRESS in shared/.env is empty or not an e-mail address.';
         }
 
+        if (filter_var(config('ern.concern.address'), FILTER_VALIDATE_EMAIL) === false) {
+            $problems[] = 'ERN_CONCERN_ADDRESS in shared/.env is empty or not an e-mail address. The concern form cannot send reports.';
+        }
+
         $token = (string) config('ern.schedule_token');
         if ($token !== '' && strlen($token) < 64) {
             $problems[] = 'ERN_SCHEDULE_TOKEN in shared/.env is shorter than 64 characters. Make it 64 characters long or leave it empty.';

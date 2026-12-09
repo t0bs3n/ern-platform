@@ -2,6 +2,10 @@
 
 The tables of the platform and how they connect, written release by release. Release 0 and 1 tables are described in their migrations under `database/migrations`.
 
+## Release 1: concern reports (R1-17)
+
+Concern reports: nothing stored. No table, no column, no session entry, no queued job, no log line with content. The report exists only in the Ombudsperson's mailbox. The only trace of a send is the rate limiter's counters (keyed by a hash of a coded value of the network, value: a count), which expire within a day and are deleted by the daily cache clean-up.
+
 ## Release 1: users, two-factor columns (R1-29)
 
 Three columns on `users`, the same as Fortify's own: `two_factor_secret` (text, nullable), `two_factor_recovery_codes` (text, nullable) and `two_factor_confirmed_at` (timestamp, nullable). The first two are encrypted with the application key (Fortify's design; the codes are encrypted, not hashed). Nobody sees them: they are hidden on the model and never in "Download my data" (only the "on since" time is), the member export, an admin page, a log or an e-mail. They are emptied when the member switches two-factor off, when an admin removes it, when the reset command runs and (R1-31) when a membership ends. Backups keep them for 30 days like every other column. The members log (`member_admin_log`) gets two action words, without a migration: `two_factor_removed` (actor: the admin, member: the member) and `two_factor_reset` (no actor, member: the admin; written by the command). Ids only.
@@ -16,7 +20,7 @@ The member file itself lives only on the live server, placed by Tobi, at `storag
 
 ## Release 1: ending a membership (R1-31)
 
-Security decision SEC-09: a membership ends by anonymizing, not by deleting the row, so that ids in logs stay valid. A member asks, the board decides outside the platform, then an admin presses "End membership" (gate `administer`, fresh password check). An admin can also end a membership when the request came by letter or e-mail. One transaction does everything; `App\Members\AnonymizeMember` does the work (R1-32 runs it again after a restore) and `App\Members\EndMembership` checks the rules and writes the log line. Nothing is sent to the former member.
+Security decision SEC-09: a membership ends by anonymizing, not by deleting the row, so that ids in logs stay valid. A member leaves with "End my membership" (statutes § 6: no agreement and no notice period needed), the board confirms by e-mail, then an admin presses "End membership" within one month (gate `administer`, fresh password check). Since R1-53 `users.membership_end_requested_at` means the day the member left by the platform request (the date the declaration arrived); the column and its name are unchanged. The profile shows "You left ERN on <date>." instead of the form while it is set. An admin can also end a membership when the request came by letter or e-mail. One transaction does everything; `App\Members\AnonymizeMember` does the work (R1-32 runs it again after a restore) and `App\Members\EndMembership` checks the rules and writes the log line. Nothing is sent to the former member.
 
 A new column `users.membership_ended_at` (timestamp, nullable, indexed) holds the time. An ended account also has `approved_at` empty, so every query and gate that needs an approved member leaves it out (directory, member list, export, counts, messages, sign-in, activation, password reset). `User::isApproved()` is false while `membership_ended_at` is set, even if `approved_at` is ever restored.
 
@@ -269,6 +273,8 @@ Kept 2 years (R1-39).
 
 `db_fetch.<source>.last_success` (time), `db_fetch.<source>.last_error` (short text without addresses or keys), `db_fetch.<source>.failures` (count of days in a row), `db_fetch.<source>.last_found` (count), `db_fetch.<source>.last_attempt` (time of the last attempt, so a second run on the same day does not count a second failing day). `<source>` is `crossref`, `openalex` or `pubmed`. Only `App\Database\SearchStatus` reads and writes them (R2-16).
 
+`system_values` also holds the keys of the encrypted backup copy (R1-34, no migration): `backup_copy_sent_at` and `backup_copy_sent_file` (the last successful send: ISO time and the copy's file name, which holds only a date), `backup_copy_send_problem` and `backup_copy_seal_problem` (a fixed word such as `sign-in` or `answer-502`, never a message), their `_at` times, and `backup_copy_cleanup_problem_at`. Never the address, user or password of the storage. Not kept across a restore: the restore brings back the values of the backup, which at worst causes one extra send.
+
 `system_values` also holds the article check's keys (R2-18): `classifier.day` (UTC date of the count), `classifier.calls` (requests sent that day), `classifier.last_error` (one fixed text, never an answer, an address or a key), `classifier.last_run` (time). Only `App\Database\ClassifierStatus` reads and writes them. The check writes `esports`, `suggested_topic`, `classifier_note`, `classified_at` and `classify_attempts` of a candidate and nothing else. `suggested_topic` is filled only when the answer is esports.
 
 ### Code that connects it
@@ -505,6 +511,8 @@ As built by R3-26 (one migration, `step_changed_at`, filled for existing rows fr
 | Permission record on the unit | As long as the unit exists (proof of consent). After its proposal is deleted, the speaker changes or withdraws a permission by writing to the lecture team. |
 | Public program copy (`public_*`) | Stays when the proposal is deleted: it is what was published |
 | teaching_log | Ids and action words only. Kept 2 years, like the other record tables (decided 7 December 2026, built by R1-39). |
+| Encrypted backup copy, on the server (R1-34) | `ern-backup-<date>.sealed` beside the backups. Made every night with the backup. Other copies are deleted after 2 days, the newest stays. Leftovers of a killed run (an unsealed zip, a half-written file) are deleted after a day. The server cannot open them. |
+| Encrypted backup copy, at the storage (R1-34) | Sent once a week to ERN's Koofr folder. After every successful send the server deletes its own copies there that are older than 30 days. Koofr's trash may keep deleted files longer (open: Tobi checks; the monthly step in `docs/HUMAN_TODO.md` empties it). If sending stops, the old copies stay until someone deletes them by hand. |
 | Record of withdrawn permissions (files, R3-32) | A month file is deleted by the nightly backup when its month ended more than 45 days ago (30 days of backups plus 15 days for the safety copies and the weekly off-site copy). |
 | A proposal spam-deleted by the lecture team | At once |
 

@@ -2,6 +2,7 @@
 
 namespace App\Admin;
 
+use App\Backup\BackupCopy;
 use App\Database\CandidateQueue;
 use App\Database\SearchStatus;
 use App\Models\MembershipApplication;
@@ -36,10 +37,10 @@ final class Attention
             if ($leaving > 0) {
                 $oldest = $waiting->orderBy('membership_end_requested_at')->orderBy('id')->first();
                 $url = route('admin.members.show', $oldest);
-                $items[] = ['text' => $leaving.' request'.($leaving > 1 ? 's' : '').' to end a membership '.($leaving > 1 ? 'wait' : 'waits'), 'owner' => 'Admin', 'action' => 'Open the member', 'url' => $url];
+                $items[] = ['text' => $leaving.' '.($leaving > 1 ? 'members have' : 'member has').' left and '.($leaving > 1 ? 'wait' : 'waits').' to be ended', 'owner' => 'Admin', 'action' => 'Open the member', 'url' => $url];
                 if ($oldest->membership_end_requested_at->lt(now()->subDays(21))) {
                     // Data protection law allows one month: the warning goes first.
-                    array_unshift($items, ['text' => 'A request to end a membership has waited more than 21 days. Data protection law allows one month.', 'owner' => 'Admin', 'action' => 'Open the member', 'url' => $url]);
+                    array_unshift($items, ['text' => 'A member left more than 21 days ago and is not ended yet. Data protection law allows one month.', 'owner' => 'Admin', 'action' => 'Open the member', 'url' => $url]);
                 }
             }
         }
@@ -72,6 +73,10 @@ final class Attention
             if ($noticeDrafts > 0) {
                 $items[] = ['text' => $noticeDrafts.' '.($noticeDrafts > 1 ? 'notices are' : 'notice is').' still a draft', 'owner' => 'Editor', 'action' => 'Open the content', 'url' => route('admin.tab', 'content')];
             }
+        }
+
+        if (Gate::allows('administer') && ($overdue = BackupCopy::overdueSentence()) !== null) {
+            $items[] = ['text' => $overdue, 'owner' => 'Admin', 'action' => 'Open System', 'url' => route('admin.tab', 'system')];
         }
 
         return $items;

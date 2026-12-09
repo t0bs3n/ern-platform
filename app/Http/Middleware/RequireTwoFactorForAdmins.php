@@ -16,6 +16,8 @@ class RequireTwoFactorForAdmins
     private const ALLOWED = [
         'two-factor.show', 'two-factor.enable', 'two-factor.confirm', 'two-factor.recovery-codes',
         'logout', 'password.confirm', 'password.confirm.store',
+        // The concern form is for everyone, also an admin who has not set up two-factor yet (R1-17).
+        'concern', 'concern.send',
     ];
 
     public function handle(Request $request, Closure $next): Response

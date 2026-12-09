@@ -27,7 +27,7 @@
                         <li><a href="{{ route('admin') }}">Admin area</a></li>
                     @endcan
                     <li><a href="{{ url('/code-of-conduct') }}">Code of Conduct</a></li>
-                    <li><a href="{{ url('/report-a-concern') }}">Report a Concern</a></li>
+                    <li><a href="{{ route('concern') }}">Report a Concern</a></li>
                 </ul>
             </nav>
             <div class="footer-section">

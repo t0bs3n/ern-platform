@@ -20,11 +20,11 @@
                 <p class="x-err" id="f-end-err">{{ $errors->first('end') }}</p>
             @endif
             @if ($member->membership_end_requested_at)
-                <p class="x-small">Asked to end the membership on {{ $member->membership_end_requested_at->format('j F Y') }}</p>
+                <p class="x-small">Left on {{ $member->membership_end_requested_at->format('j F Y') }}</p>
                 <form method="POST" action="{{ route('admin.members.end-request.destroy', $member) }}">
                     @csrf
                     @method('DELETE')
-                    <p class="x-small x-muted">For when the board said no, or the member changed their mind. The membership continues.</p>
+                    <p class="x-small x-muted">Only if the request was sent by mistake and the member withdrew it at once. The membership continues.</p>
                     <button class="btn btn-outline" type="submit">Mark as handled</button>
                 </form>
             @endif
@@ -32,7 +32,7 @@
                 @if ($member->hasRole(\App\Enums\Role::Admin, \App\Enums\Role::FinalEditor))
                     <p class="x-small">Give the role to someone else first.</p>
                 @else
-                    <p class="x-small x-muted">Only after the board has agreed.</p>
+                    <p class="x-small x-muted">For a member who has left: by the request on the platform, or by letter or e-mail to the board.</p>
                     <a class="btn btn-outline" href="{{ route('admin.members.end', $member) }}">End membership</a>
                 @endif
             @endcan
