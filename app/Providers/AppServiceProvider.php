@@ -78,6 +78,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Applications (R1-09): five sends an hour from one address on the internet,
         // three a day for one e-mail address. Every send counts, duplicates included.
+        // A member changes the profile photo (R8-17): 10 an hour per member, counted on every post. Never keyed by the file.
+        RateLimiter::for('profile-photo', fn (Request $request) => Limit::perHour(10)
+            ->by(LimitKey::for('profile-photo', (string) $request->user()?->id))
+            ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
+                ->withErrors(['photo' => 'You changed your photo ten times in the last hour. Please try again later.'])));
+
         RateLimiter::for('join', fn (Request $request) => [
             Limit::perHour(5)->by(LimitKey::for('join-ip', LimitKey::address($request))),
             Limit::perDay(3)->by(LimitKey::for('join-mail', LimitKey::email($request->input('email')))),

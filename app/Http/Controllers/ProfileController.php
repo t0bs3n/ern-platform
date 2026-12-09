@@ -11,6 +11,7 @@ use App\Members\EmailChangeLink;
 use App\Members\EndSessions;
 use App\Members\InviteByPost;
 use App\Members\MembershipKind;
+use App\Members\ProfilePhoto;
 use App\Models\AssemblyAttendance;
 use App\Models\LectureProposal;
 use App\Models\MembershipDecision;
@@ -27,7 +28,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\View\View;
 use Throwable;
 
@@ -39,7 +42,16 @@ class ProfileController extends Controller
 {
     public function show(Request $request): View
     {
-        return view('members.profile', ['member' => $request->user()]);
+        $view = view('members.profile', ['member' => $request->user()]);
+
+        // A photo above the hosting's upload size never reaches the photo address (the framework refuses it first), so the
+        // refusal comes back as this fixed address (R8-17). Only this one word is read.
+        if ($request->query('photo') === 'too-large') {
+            // Shared, not given to the view alone: the field components read the shared errors.
+            view()->share('errors', (new ViewErrorBag)->put('default', new MessageBag(['photo' => ProfilePhotoController::TOO_LARGE])));
+        }
+
+        return $view;
     }
 
     public function update(ProfileRequest $request, InviteByPost $byPost): RedirectResponse
@@ -234,6 +246,9 @@ class ProfileController extends Controller
             'show_me_in_the_member_directory' => $member->listed_in_directory,
             'open_to_collaboration_requests' => $member->open_to_collaboration,
             'show_my_discord_name_in_the_member_directory' => $member->show_discord_in_directory,
+            // R8-17: the photo as it is stored, 400 by 400 pixels, without camera or location data.
+            'photo' => ProfilePhoto::dataUri($member),
+            'photo_updated_at' => $time($member->photo_updated_at),
             'saved_publications' => $member->savedPublications()->orderByPivot('created_at')->get()
                 ->map(fn ($p) => ['slug' => $p->slug, 'title' => $p->title, 'saved_at' => $time($p->pivot->created_at ? Carbon::parse($p->pivot->created_at) : null)])->values()->all(),
             'saved_searches' => $member->savedSearches()->orderBy('created_at')->orderBy('id')->get()

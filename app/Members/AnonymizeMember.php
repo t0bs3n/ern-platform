@@ -31,7 +31,7 @@ final class AnonymizeMember
         'show_discord_in_directory', 'pending_email', 'pending_email_requested_at',
         'membership_end_requested_at', 'two_factor_secret', 'two_factor_recovery_codes',
         'two_factor_confirmed_at', 'approved_at', 'imported_at', 'invited_at', 'membership_kind', 'honorary',
-        'invite_by_post', 'invite_by_post_at',
+        'invite_by_post', 'invite_by_post_at', 'photo_path', 'photo_updated_at', 'show_photo_on_about',
     ];
 
     /** Kept as they are, or set to a new value that holds nothing about the person. */
@@ -94,6 +94,10 @@ final class AnonymizeMember
             Password::broker()->deleteToken($member);
             $this->sessions->forUser($member);
 
+            // The photo file goes after the commit (R8-17). The path is read inside the transaction, from the row itself.
+            $photoPath = User::query()->whereKey($member->id)->value('photo_path');
+            DB::afterCommit(fn () => ProfilePhoto::deleteFile(is_string($photoPath) ? $photoPath : null));
+
             $member->roles()->delete();
             $member->savedPublications()->detach();
             $member->savedSearches()->delete();
@@ -105,7 +109,7 @@ final class AnonymizeMember
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);
 
             $cleared = array_fill_keys(self::CLEARED_COLUMNS, null);
-            foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'honorary', 'invite_by_post'] as $flag) {
+            foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'honorary', 'invite_by_post', 'show_photo_on_about'] as $flag) {
                 $cleared[$flag] = false;
             }
             $cleared['first_name'] = '';

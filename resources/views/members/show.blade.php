@@ -9,7 +9,7 @@
         <div class="x-cols">
             <article class="x-stack" style="gap:1.5rem">
                 <div class="x-row">
-                    <span class="x-av" aria-hidden="true" style="width:3.5rem;height:3.5rem;font-size:1.125rem">{{ $person->initials() }}</span>
+                    @include('members._avatar', ['person' => $person, 'url' => $person->hasPhoto() ? route('members.directory.photo', $person->slug) : null, 'style' => 'width:3.5rem;height:3.5rem;font-size:1.125rem'])
                     <div>
                         <h1 style="margin:0">{{ $person->full_name }}</h1>
                         <span class="x-muted">{{ collect([$person->career_stage, $person->country])->filter()->implode(' · ') }}</span>

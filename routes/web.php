@@ -52,6 +52,7 @@ use App\Http\Controllers\MyLecturesResendController;
 use App\Http\Controllers\NewsController as PublicNewsController;
 use App\Http\Controllers\NewsImageController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PublicationReportController;
 use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
@@ -226,6 +227,10 @@ Route::prefix('members')->group(function () {
         Route::post('other-sessions', [ProfileController::class, 'signOutOtherSessions'])->middleware('throttle:other-sessions')->name('.other-sessions');
         Route::post('end-membership', [ProfileController::class, 'requestEnd'])->middleware('throttle:3,1440,end-membership')->name('.end');
         Route::get('data', [ProfileController::class, 'download'])->middleware('throttle:10,1,data-download')->name('.data');
+        // The profile photo (R8-17): the member's own photo only, never a member id in these addresses.
+        Route::get('photo', [ProfilePhotoController::class, 'own'])->name('.photo');
+        Route::post('photo', [ProfilePhotoController::class, 'store'])->middleware('throttle:profile-photo')->name('.photo.store');
+        Route::delete('photo', [ProfilePhotoController::class, 'destroy'])->name('.photo.destroy');
     });
 
     // The General Assemblies (R8-09). Before the researcher route: `assemblies` is a reserved slug. The controller looks the
@@ -246,6 +251,8 @@ Route::prefix('members')->group(function () {
     $memberSlug = '(?!(?:'.implode('|', User::RESERVED_SLUGS).')(?![a-z0-9-]))[a-z0-9-]+';
     Route::middleware(['auth', 'can:use-member-area'])->group(function () use ($memberSlug) {
         Route::get('directory', [DirectoryController::class, 'index'])->name('members.directory');
+        // The photo of a listed member (R8-17).
+        Route::get('directory/{slug}/photo', [ProfilePhotoController::class, 'directory'])->where('slug', $memberSlug)->name('members.directory.photo');
         Route::get('{slug}', [DirectoryController::class, 'show'])->where('slug', $memberSlug)->name('members.show');
         Route::post('{slug}/contact', [DirectoryController::class, 'contact'])->where('slug', $memberSlug)
             ->middleware('throttle:member-contact')->name('members.contact');

@@ -202,6 +202,7 @@ The platform collects no date of birth, postal address or phone number, although
   5. Step "import". The file is deleted from the server. Delete your own copy too.
   6. If the board's list is ready before the cutover, it can instead go into the member import file of R1-19 as the two extra columns `kind` and `honorary`.
   7. Never paste the list into Claude Code, a chat, an e-mail or GitHub. Type `/done R8-26`.
+- **R8-17 PHP settings for profile photos (about 15 minutes, before R8-29).** In the all-inkl customer area, look up the PHP settings of the staging and the live package and tell Claude the three values (or raise them): the upload limit (`upload_max_filesize`) at least 6 MB, the post limit (`post_max_size`) at least 8 MB and the memory limit (`memory_limit`) at least 256 MB. A photo of 4,000 by 4,000 pixels needs about 80 MB while it is made small, and a lower upload limit would show members a plain "too large" message for photos under 5 MB. Also check that the extensions `gd` and `exif` are switched on there (the upload tells you if one is missing).
 - **R8-29 Release check with a trial vote (about two hours for the tester, 30 minutes for the board).**
   1. Start the upload to staging.
   2. Give the tester the admin role on staging, and set up two more staging accounts for them (an ordinary and an extraordinary member). Staging sends real e-mail: the tester uses e-mail addresses of their own and invented names.

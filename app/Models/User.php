@@ -29,7 +29,7 @@ use Throwable;
     'career_stage', 'interests', 'orcid', 'discord_name', 'listed_in_directory',
     'open_to_collaboration', 'show_discord_in_directory',
 ])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'photo_path'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -78,6 +78,7 @@ class User extends Authenticatable
             'honorary' => 'boolean',
             'invite_by_post' => 'boolean',
             'invite_by_post_at' => 'datetime',
+            'photo_updated_at' => 'datetime',
             'pending_email_requested_at' => 'datetime',
             'membership_end_requested_at' => 'datetime',
             'membership_ended_at' => 'datetime',
@@ -156,6 +157,8 @@ class User extends Authenticatable
     public const DIRECTORY_COLUMNS = [
         'id', 'slug', 'first_name', 'last_name', 'institution', 'country', 'career_stage',
         'interests', 'orcid', 'discord_name', 'show_discord_in_directory', 'open_to_collaboration',
+        // Only to know whether there is a photo (R8-17). The path is never printed.
+        'photo_path',
     ];
 
     /**
@@ -166,6 +169,12 @@ class User extends Authenticatable
     public function scopeInDirectory(Builder $query): void
     {
         $query->whereNotNull('approved_at')->where('listed_in_directory', true);
+    }
+
+    /** Whether the member has a profile photo (R8-17). */
+    public function hasPhoto(): bool
+    {
+        return filled($this->photo_path);
     }
 
     /** The Discord name, only if the member released it for the directory. */

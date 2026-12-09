@@ -7,6 +7,7 @@ use App\Assembly\Eligibility;
 use App\Database\SavedSearches;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
+use App\Members\ProfilePhoto;
 use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
 use App\Models\AssemblyCandidate;
@@ -26,6 +27,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\TestImages;
 use Tests\TestCase;
 
 /** The class that ends a membership and that R1-32 runs again after a restore (R1-31). */
@@ -197,6 +200,86 @@ class AnonymizeMemberTest extends TestCase
         $this->assertSame($member->id, $kept->created_by);
         $this->assertSame($member->id, $kept->sent_by);
         $this->assertSame('delete', AnonymizeMember::REFERENCES['member_mailing_failures.user_id']);
+    }
+
+    private function memberWithPhoto(): User
+    {
+        $member = User::factory()->create(['listed_in_directory' => true]);
+        app(ProfilePhoto::class)->save($member, TestImages::upload(TestImages::jpegBytes(TestImages::draw(300, 300))));
+        $member->forceFill(['show_photo_on_about' => true])->save();
+
+        return $member->fresh();
+    }
+
+    public function test_ending_deletes_the_photo_file_after_the_commit_and_clears_the_columns(): void
+    {
+        Storage::fake('local');
+        $member = $this->memberWithPhoto();
+        $path = $member->photo_path;
+        $this->assertTrue(Storage::disk('local')->exists($path));
+
+        // Inside the transaction (while the member row is saved) the file is still there.
+        $seen = null;
+        User::saved(function () use ($path, &$seen) {
+            $seen = Storage::disk('local')->exists($path);
+        });
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertTrue($seen);
+        $this->assertFalse(Storage::disk('local')->exists($path));
+        $this->assertSame([], Storage::disk('local')->allFiles('photos'));
+        $row = User::whereKey($member->id)->first();
+        $this->assertNull($row->photo_path);
+        $this->assertNull($row->photo_updated_at);
+        $this->assertFalse((bool) $row->show_photo_on_about);
+        $this->assertNull(ProfilePhoto::dataUri($row));
+
+        // Applied again (after a restore) with the file already gone: no error.
+        app(AnonymizeMember::class)($row, now());
+    }
+
+    public function test_a_missing_photo_file_does_not_stop_the_ending(): void
+    {
+        Storage::fake('local');
+        $member = $this->memberWithPhoto();
+        Storage::disk('local')->delete($member->photo_path);
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertNotNull(User::whereKey($member->id)->value('membership_ended_at'));
+        $this->assertNull(User::whereKey($member->id)->value('photo_path'));
+    }
+
+    public function test_a_path_that_is_not_ours_is_cleared_but_its_file_is_never_deleted(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('secret.txt', 'keep me');
+        $member = User::factory()->create();
+        $member->forceFill(['photo_path' => 'secret.txt'])->save();
+
+        app(AnonymizeMember::class)($member->fresh(), now());
+
+        $this->assertTrue(Storage::disk('local')->exists('secret.txt'));
+        $this->assertNull(User::whereKey($member->id)->value('photo_path'));
+    }
+
+    public function test_a_rolled_back_ending_keeps_the_file(): void
+    {
+        Storage::fake('local');
+        $member = $this->memberWithPhoto();
+        $path = $member->photo_path;
+
+        User::updating(fn () => throw new \RuntimeException('The database refused.'));
+
+        try {
+            app(AnonymizeMember::class)($member, now());
+            $this->fail('The ending should have failed.');
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertTrue(Storage::disk('local')->exists($path));
+        $this->assertSame($path, User::whereKey($member->id)->value('photo_path'));
     }
 
     public function test_the_attendance_link_is_emptied_and_the_copied_name_and_the_adding_admin_stay(): void

@@ -8,6 +8,7 @@ use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
 use App\Members\EmailChangeLink;
 use App\Members\MembershipKind;
+use App\Members\ProfilePhoto;
 use App\Models\MembershipDecision;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
@@ -15,7 +16,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\TestImages;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -465,6 +468,36 @@ class ProfileTest extends TestCase
         foreach (['password', 'remember_token', 'Somebody', 'other@example.test', '"id"', 'decided_by'] as $never) {
             $this->assertStringNotContainsString($never, $raw);
         }
+    }
+
+    public function test_the_download_holds_the_photo_and_its_time(): void
+    {
+        Storage::fake('local');
+        app(ProfilePhoto::class)->save($this->member, TestImages::upload(TestImages::jpegBytes(TestImages::draw(300, 300))));
+        $member = $this->member->fresh();
+
+        $data = $this->actingAs($member)->get('/members/profile/data')->assertOk()->json();
+
+        $this->assertStringStartsWith('data:image/jpeg;base64,', $data['photo']);
+        $bytes = base64_decode(substr($data['photo'], strlen('data:image/jpeg;base64,')), true);
+        $this->assertSame(Storage::disk('local')->get($member->photo_path), $bytes);
+        $this->assertSame($member->photo_updated_at->toIso8601String(), $data['photo_updated_at']);
+        $this->assertStringNotContainsString('photos/', json_encode($data));
+    }
+
+    public function test_the_download_without_a_photo_has_null(): void
+    {
+        Storage::fake('local');
+
+        $data = $this->actingAs($this->member)->get('/members/profile/data')->assertOk()->json();
+
+        $this->assertArrayHasKey('photo', $data);
+        $this->assertNull($data['photo']);
+        $this->assertNull($data['photo_updated_at']);
+
+        // A path whose file is gone also gives null, not an error.
+        $this->member->forceFill(['photo_path' => 'photos/'.str_repeat('c', 40).'.jpg', 'photo_updated_at' => now()])->save();
+        $this->assertNull($this->actingAs($this->member->fresh())->get('/members/profile/data')->assertOk()->json('photo'));
     }
 
     public function test_the_download_names_the_import_and_the_invitation_of_an_imported_member(): void

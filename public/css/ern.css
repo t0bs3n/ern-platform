@@ -2220,6 +2220,7 @@ textarea.x-input { min-height: 5.5rem; resize: vertical; }
 .x-login .x-field, .x-profile .x-field { margin-bottom: 1rem; }
 .x-profile .x-check { margin-bottom: .625rem; }
 .x-av { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: hsl(var(--accent)); color: hsl(var(--primary)); font-weight: 600; font-size: .875rem; }
+.x-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .x-av.x-org { background: hsl(var(--primary)); color: #fff; }
 .x-post { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; }
 .x-post-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .625rem; margin-bottom: .375rem; }

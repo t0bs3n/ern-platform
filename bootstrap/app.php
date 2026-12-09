@@ -8,6 +8,7 @@ use App\Http\Middleware\StartSessionWithoutPrivateLinks;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
@@ -67,6 +68,14 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return null;
+        });
+
+        // A photo above the hosting's post limit (R8-17): the framework refuses it in its first middleware, before sign-in and
+        // the session exist. A plain page would say only "413", so the member is sent back to the profile with the plain message.
+        $exceptions->render(function (PostTooLargeException $e, Request $request) {
+            return $request->isMethod('POST') && $request->is('members/profile/photo')
+                ? redirect('/members/profile?photo=too-large')
+                : null;
         });
 
         // The framework answers "413 too large" in its own first middleware, before SecurityHeaders (which runs later in

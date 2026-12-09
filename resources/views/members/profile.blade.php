@@ -15,6 +15,25 @@
             <div class="x-card" role="status"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
         @endif
 
+        <div class="x-card x-profile">
+            <h2 class="x-card-h">Photo</h2>
+            <div class="x-row">
+                <span class="x-av x-org" style="width:5rem;height:5rem;font-size:1.5rem">@if ($member->hasPhoto())<img src="{{ route('members.profile.photo') }}" alt="Your photo" width="400" height="400">@else<span aria-hidden="true">{{ $member->initials() }}</span>@endif</span>
+                <form method="POST" action="{{ route('members.profile.photo.store') }}" enctype="multipart/form-data" novalidate style="flex:1">
+                    @csrf
+                    <x-field name="photo" label="Choose a photo" type="file" accept="image/jpeg,image/png" help="Optional. JPG or PNG, up to 5 MB. We make it small and remove location and camera data. Signed-in members see it in the directory and on your page if you are listed." />
+                    <button class="btn btn-outline" type="submit">Save the photo</button>
+                </form>
+            </div>
+            @if ($member->hasPhoto())
+                <form method="POST" action="{{ route('members.profile.photo.destroy') }}" style="margin-top:.75rem">
+                    @csrf
+                    @method('DELETE')
+                    <button class="btn btn-outline" type="submit">Remove the photo</button>
+                </form>
+            @endif
+        </div>
+
         <form class="x-card x-profile" method="POST" action="{{ route('members.profile.update') }}" novalidate>
             @csrf
             @method('PUT')
