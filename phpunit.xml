@@ -24,6 +24,10 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
+        <env name="ERN_BACKUP_PUBLIC_KEY" value="" force="true"/>
+        <env name="ERN_BACKUP_DAV_URL" value="" force="true"/>
+        <env name="ERN_BACKUP_DAV_USER" value="" force="true"/>
+        <env name="ERN_BACKUP_DAV_PASSWORD" value="" force="true"/>
         <env name="ERN_ERASURE_KEY" value="test-erasure-key-not-a-secret-0123456789abcdef"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>

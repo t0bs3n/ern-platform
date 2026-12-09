@@ -22,9 +22,41 @@
                         None yet.
                     @endif
                 </dd></div>
+                <div><dt>Encrypted copy</dt><dd>
+                    @if ($backupCopy['sealedAt'])
+                        {{ $backupCopy['sealedAt']->utc()->format('j F Y, H:i') }} UTC
+                    @elseif (! $backupCopy['keySet'])
+                        Not set up: no backup public key.
+                    @else
+                        None yet.
+                    @endif
+                </dd></div>
+                <div><dt>Sent off-site</dt><dd>
+                    @if ($backupCopy['sentAt'])
+                        {{ $backupCopy['sentAt']->utc()->format('j F Y, H:i') }} UTC
+                    @elseif (! $backupCopy['storageSet'])
+                        Not set up.
+                    @else
+                        Not yet.
+                    @endif
+                </dd></div>
+                @if ($backupCopy['fingerprint'])
+                    <div><dt>Backup public key</dt><dd>{{ $backupCopy['fingerprint'] }}</dd></div>
+                @endif
             </dl>
             @if ($backupOverdue)
                 <p class="x-err x-small" style="margin:.75rem 0 0">{{ $newestBackup ? 'The newest backup is older than a day. Check the scheduled job.' : 'There is no backup yet. Check the scheduled job.' }}</p>
+            @endif
+            @foreach ([['sealProblem', 'sealProblemAt'], ['sendProblem', 'sendProblemAt']] as [$problem, $problemAt])
+                @if ($backupCopy[$problem])
+                    <p class="x-err x-small" style="margin:.75rem 0 0">{{ $backupCopy[$problem] }}@if ($backupCopy[$problemAt]) ({{ $backupCopy[$problemAt]->utc()->format('j F Y, H:i') }} UTC)@endif</p>
+                @endif
+            @endforeach
+            @if ($backupCopy['cleanupProblemAt'])
+                <p class="x-err x-small" style="margin:.75rem 0 0">Old copies at the off-site storage could not be deleted ({{ $backupCopy['cleanupProblemAt']->utc()->format('j F Y, H:i') }} UTC). They stay until the next successful send.</p>
+            @endif
+            @if ($backupCopy['overdue'])
+                <p class="x-err x-small" style="margin:.75rem 0 0">{{ $backupCopy['overdue'] }}.</p>
             @endif
             <p class="x-small" style="margin:.75rem 0 0">The platform sees your internet address as {{ $address }}.</p>
             <form method="POST" action="{{ route('admin.system.test-mail') }}" style="margin-top:1rem">

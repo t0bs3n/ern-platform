@@ -111,6 +111,16 @@ return [
     // The month files of withdrawn permissions (R3-32): same protected folder, no key.
     'withdrawal_folder' => storage_path('app/erasures'),
 
+    // The encrypted backup copy (R1-34, docs/DEPLOY.md, "Encrypted copy off-site"). Only on live (and on staging for a test
+    // with a throwaway key). The public key is not secret; the address, user and app password of the storage are: they live
+    // only in the server's .env and never appear in a log, an output or a page. Empty: no copy, nothing is sent.
+    'backup_copy' => [
+        'public_key' => env('ERN_BACKUP_PUBLIC_KEY', ''),
+        'dav_url' => env('ERN_BACKUP_DAV_URL', ''),
+        'dav_user' => env('ERN_BACKUP_DAV_USER', ''),
+        'dav_password' => env('ERN_BACKUP_DAV_PASSWORD', ''),
+    ],
+
     // The lecture team's address (R3-14): named in the confirmation e-mail of a proposal and in the form's messages.
     'lecture_team_email' => env('ERN_LECTURE_TEAM_EMAIL', 'board@esportsresearch.net'),
 

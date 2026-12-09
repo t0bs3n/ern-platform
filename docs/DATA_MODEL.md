@@ -273,6 +273,8 @@ Kept 2 years (R1-39).
 
 `db_fetch.<source>.last_success` (time), `db_fetch.<source>.last_error` (short text without addresses or keys), `db_fetch.<source>.failures` (count of days in a row), `db_fetch.<source>.last_found` (count), `db_fetch.<source>.last_attempt` (time of the last attempt, so a second run on the same day does not count a second failing day). `<source>` is `crossref`, `openalex` or `pubmed`. Only `App\Database\SearchStatus` reads and writes them (R2-16).
 
+`system_values` also holds the keys of the encrypted backup copy (R1-34, no migration): `backup_copy_sent_at` and `backup_copy_sent_file` (the last successful send: ISO time and the copy's file name, which holds only a date), `backup_copy_send_problem` and `backup_copy_seal_problem` (a fixed word such as `sign-in` or `answer-502`, never a message), their `_at` times, and `backup_copy_cleanup_problem_at`. Never the address, user or password of the storage. Not kept across a restore: the restore brings back the values of the backup, which at worst causes one extra send.
+
 `system_values` also holds the article check's keys (R2-18): `classifier.day` (UTC date of the count), `classifier.calls` (requests sent that day), `classifier.last_error` (one fixed text, never an answer, an address or a key), `classifier.last_run` (time). Only `App\Database\ClassifierStatus` reads and writes them. The check writes `esports`, `suggested_topic`, `classifier_note`, `classified_at` and `classify_attempts` of a candidate and nothing else. `suggested_topic` is filled only when the answer is esports.
 
 ### Code that connects it
@@ -509,6 +511,8 @@ As built by R3-26 (one migration, `step_changed_at`, filled for existing rows fr
 | Permission record on the unit | As long as the unit exists (proof of consent). After its proposal is deleted, the speaker changes or withdraws a permission by writing to the lecture team. |
 | Public program copy (`public_*`) | Stays when the proposal is deleted: it is what was published |
 | teaching_log | Ids and action words only. Kept 2 years, like the other record tables (decided 7 December 2026, built by R1-39). |
+| Encrypted backup copy, on the server (R1-34) | `ern-backup-<date>.sealed` beside the backups. Made every night with the backup. Other copies are deleted after 2 days, the newest stays. Leftovers of a killed run (an unsealed zip, a half-written file) are deleted after a day. The server cannot open them. |
+| Encrypted backup copy, at the storage (R1-34) | Sent once a week to ERN's Koofr folder. After every successful send the server deletes its own copies there that are older than 30 days. Koofr's trash may keep deleted files longer (open: Tobi checks; the monthly step in `docs/HUMAN_TODO.md` empties it). If sending stops, the old copies stay until someone deletes them by hand. |
 | Record of withdrawn permissions (files, R3-32) | A month file is deleted by the nightly backup when its month ended more than 45 days ago (30 days of backups plus 15 days for the safety copies and the weekly off-site copy). |
 | A proposal spam-deleted by the lecture team | At once |
 

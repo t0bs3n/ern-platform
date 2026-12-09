@@ -2,6 +2,7 @@
 
 namespace App\Admin;
 
+use App\Backup\BackupCopy;
 use App\Database\CandidateQueue;
 use App\Database\SearchStatus;
 use App\Models\MembershipApplication;
@@ -72,6 +73,10 @@ final class Attention
             if ($noticeDrafts > 0) {
                 $items[] = ['text' => $noticeDrafts.' '.($noticeDrafts > 1 ? 'notices are' : 'notice is').' still a draft', 'owner' => 'Editor', 'action' => 'Open the content', 'url' => route('admin.tab', 'content')];
             }
+        }
+
+        if (Gate::allows('administer') && ($overdue = BackupCopy::overdueSentence()) !== null) {
+            $items[] = ['text' => $overdue, 'owner' => 'Admin', 'action' => 'Open System', 'url' => route('admin.tab', 'system')];
         }
 
         return $items;

@@ -24,6 +24,22 @@ class SystemValue extends Model
     // The old member list was imported (R1-19): the date. The import runs once.
     public const MEMBERS_IMPORTED_AT = 'members_imported_at';
 
+    // The encrypted backup copy (R1-34). Times are ISO times, problems are fixed words (the sentences live in
+    // App\Backup\BackupCopy). Never an address, a user, a password or an error text.
+    public const BACKUP_COPY_SENT_AT = 'backup_copy_sent_at';
+
+    public const BACKUP_COPY_SENT_FILE = 'backup_copy_sent_file';
+
+    public const BACKUP_COPY_SEND_PROBLEM = 'backup_copy_send_problem';
+
+    public const BACKUP_COPY_SEND_PROBLEM_AT = 'backup_copy_send_problem_at';
+
+    public const BACKUP_COPY_SEAL_PROBLEM = 'backup_copy_seal_problem';
+
+    public const BACKUP_COPY_SEAL_PROBLEM_AT = 'backup_copy_seal_problem_at';
+
+    public const BACKUP_COPY_CLEANUP_PROBLEM_AT = 'backup_copy_cleanup_problem_at';
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;
@@ -33,6 +49,11 @@ class SystemValue extends Model
     public static function put(string $key, string $value): void
     {
         static::query()->updateOrCreate(['key' => $key], ['value' => $value]);
+    }
+
+    public static function forget(string ...$keys): void
+    {
+        static::query()->whereIn('key', $keys)->delete();
     }
 
     public static function time(string $key): ?CarbonImmutable

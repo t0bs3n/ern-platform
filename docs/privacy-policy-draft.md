@@ -40,6 +40,7 @@ How to read it:
 26. [whether and where ERN publishes member data in its media]
 27. [whether and how the association keeps a record of an expulsion]
 28. [when the Ombudsperson may share a report, and with whom]
+29. [Koofr trash period, if any] (Tobi checks whether Koofr keeps deleted files, and for how long; the monthly step in `docs/HUMAN_TODO.md` empties the trash)
 
 ### Points where the statutes and the platform differ, or where the board must decide
 
@@ -54,7 +55,7 @@ How to read it:
 9. **Online voting.** The statutes summary says a digital assembly with secret online voting is allowed (§ 13 (6), § 15). `docs/HUMAN_TODO.md` asks the board to confirm this against the German text before release 8 goes live.
 10. **Teaching library.** Open points from `docs/privacy-release-3.md`, part 7: proof of a hand-added speaker's agreement, paper permissions, past lectures keeping the speaker's name, how guests ask for a copy of their data.
 11. **Hosting and processors.** Ask all-inkl for its own backup period and whether it keeps copies of sent e-mail. Check that a processing agreement (Auftragsverarbeitungsvertrag) with all-inkl exists. The same for the cloud storage of the encrypted copy.
-12. **Not built yet:** the weekly encrypted copy (task R1-34), the switch "Members may write to me" (R1-47), the role history in "Download my data" (R1-49), and the General Assembly (release 8). The policy marks these parts.
+12. **Not built yet:** the switch "Members may write to me" (R1-47), the role history in "Download my data" (R1-49), and the General Assembly (release 8). The policy marks these parts.
 13. **Concern form wording. Settled (9 December 2026, built in R1-17).** The form keeps the text the board and the Ombudsperson approved on the current site, including "represented by its Chairperson" as controller and the sentence that in serious cases information may be shared with the "executive committee" or authorities. That sentence describes what the Ombudsperson may do later; the website sends a report only to the Ombudsperson's mailbox, which only the Ombudsperson reads. Section 8 follows what was built. Still open: points 10 and 28 (how long the Ombudsperson keeps reports, and when and with whom they may be shared).
 14. **Social media.** The old policy has a section "Social Media Presence". The platform only links to ERN's pages on X, LinkedIn, Twitch, Discord and YouTube. The board writes that section, or leaves it out.
 
@@ -324,7 +325,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Encryption in transit.** The site is reached over HTTPS.
 - **Records of team accounts.** For accounts with a role beyond member, each sign-in is recorded with the time and a coded value of the network (no address), for 90 days. Role changes, exports and content changes are recorded for 2 years, with numbers and action words only.
 - **Backups.** The database is backed up every night. Backups are kept for 30 days, so deleted data stays in them for up to 30 more days. Backups lie in a private folder on the server that cannot be opened from the web.
-- **Encrypted copy outside the hosting** [applies once this is live]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address], in the EU [confirm with Koofr]). It is kept 30 days and can be read only with a key that is kept offline by [roles of the people who keep the backup key].
+- **Encrypted copy outside the hosting** [applies once this is live; built in R1-34]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address], in the EU [confirm with Koofr]). It also holds the coded list of ended memberships and the record of withdrawn permissions. It is kept 30 days [Koofr trash period, if any: files the platform deleted may stay in Koofr's trash until it is emptied] and can be read only with a key that is kept offline by [roles of the people who keep the backup key].
 - **Restores** apply again every ended membership and every withdrawn speaker permission made after the backup, before the site comes back.
 - **The hosting provider** keeps its own backups for [all-inkl backup period].
 

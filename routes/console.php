@@ -27,6 +27,11 @@ Schedule::command('ern:clear-expired-email-changes')->daily();
 // itself after an hour at most.
 Schedule::command('ern:backup-database')->dailyAt('03:00')->withoutOverlapping(60);
 
+// Send the newest encrypted backup copy to the off-site storage (R1-34). The command itself sends only when the last
+// successful send is 6 days 12 hours old or more, so a failed week is tried again the next night. Its own minute, so it
+// does not share the 600-second budget of the web scheduler address with the backup at 03:00. Without settings it does nothing.
+Schedule::command('ern:send-backup-copy')->dailyAt('03:30')->withoutOverlapping(30);
+
 // Delete log lines after their keeping period and technical log files after 14 days (R1-39, docs/DATA_MODEL.md).
 Schedule::command('ern:delete-old-logs')->daily();
 
