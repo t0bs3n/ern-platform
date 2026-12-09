@@ -67,13 +67,15 @@ class RestoreBackup extends Command
 
         // Before anything changes: a wrong key or a damaged list stops the restore here.
         $list = app(ErasureList::class);
+        $stage = 'ended';
         try {
             $list->assertUsable(forWriting: false);
             $list->entries();
+            $stage = 'withdrawn';
             app(WithdrawalRecord::class)->entries();
-        } catch (ErasureListException|WithdrawalRecordException $e) {
-            $this->error($e->getMessage());
-            if (! str_contains($e->getMessage(), 'Nothing was changed')) {
+        } catch (\Throwable $e) {
+            $this->error($this->listProblem($e, $stage));
+            if (! str_contains($this->listProblem($e, $stage), 'Nothing was changed')) {
                 $this->error('Nothing was changed.');
             }
 
@@ -101,13 +103,16 @@ class RestoreBackup extends Command
         $safety = collect($disk->files())->filter(fn ($f) => preg_match(self::NAME, $f))->sort()->last();
 
         // The site is down, so the list and the roles are final now.
+        $stage = 'ended';
         try {
             $entries = $list->entries();
+            $stage = 'withdrawn';
             $withdrawals = app(WithdrawalRecord::class)->entries();
+            $stage = 'roles';
             $rolesBefore = PrivilegedRoles::snapshot();
         } catch (\Throwable $e) {
             Artisan::call('up');
-            $this->error($e instanceof ErasureListException || $e instanceof WithdrawalRecordException ? $e->getMessage() : 'The list of ended memberships could not be read.');
+            $this->error($this->listProblem($e, $stage));
             $this->error('The database was not changed. The safety copy '.$safety.' was saved before.');
 
             return self::FAILURE;
@@ -161,6 +166,20 @@ class RestoreBackup extends Command
         $this->info('Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
 
         return self::SUCCESS;
+    }
+
+    /** A fixed text for a list that could not be read. Never the message of an unknown error: it can hold a path. */
+    private function listProblem(\Throwable $e, string $stage): string
+    {
+        if ($e instanceof ErasureListException || $e instanceof WithdrawalRecordException) {
+            return $e->getMessage();
+        }
+
+        return match ($stage) {
+            'withdrawn' => 'The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.',
+            'roles' => 'The roles of the members could not be read.',
+            default => 'The list of ended memberships could not be read.',
+        };
     }
 
     /**

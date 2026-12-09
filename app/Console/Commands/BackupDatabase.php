@@ -86,7 +86,7 @@ class BackupDatabase extends Command
             if (! $this->option('no-prune')) {
                 // The month files of withdrawn permissions (R3-32). A failure here never fails the backup.
                 try {
-                    (new WithdrawalRecord)->prune();
+                    app(WithdrawalRecord::class)->prune();
                 } catch (\Throwable $e) {
                     Log::warning('The record of withdrawn permissions could not be cleaned up.', ['error' => $e::class]);
                 }

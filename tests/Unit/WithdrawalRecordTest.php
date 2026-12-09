@@ -8,6 +8,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\UnreadableFolderStream;
 use Tests\TestCase;
 
 /** R3-32: the record of withdrawn permissions, as a file. No database, no real person. */
@@ -22,6 +23,7 @@ class WithdrawalRecordTest extends TestCase
     protected function tearDown(): void
     {
         Carbon::setTestNow();
+        UnreadableFolderStream::unregister();
         parent::tearDown();
     }
 
@@ -186,5 +188,22 @@ class WithdrawalRecordTest extends TestCase
     public function test_prune_with_no_folder_does_nothing(): void
     {
         $this->assertSame(0, (new WithdrawalRecord)->prune());
+    }
+
+    public function test_an_unreadable_folder_or_file_gives_the_fixed_text_and_never_a_path(): void
+    {
+        foreach (['folder', 'file'] as $mode) {
+            UnreadableFolderStream::register($mode);
+            config(['ern.withdrawal_folder' => 'unreadable://secret-server-path/erasures']);
+
+            try {
+                (new WithdrawalRecord)->entries();
+                $this->fail('An unreadable record must throw.');
+            } catch (WithdrawalRecordException $e) {
+                $this->assertSame('The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.', $e->getMessage());
+                $this->assertStringNotContainsString('secret-server-path', $e->getMessage());
+            }
+            UnreadableFolderStream::unregister();
+        }
     }
 }

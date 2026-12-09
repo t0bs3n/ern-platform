@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
  * count as pseudonymous data and are deleted with their month file (see prune()). Lines are only ever added, after the
  * withdrawal was committed, and never cut short.
  */
-final class WithdrawalRecord
+class WithdrawalRecord
 {
     /** The backups are kept 30 days. 15 more days cover the safety copies and the weekly off-site copy (R1-34). */
     public const KEEP_DAYS = BackupDatabase::KEEP_DAYS + 15;
@@ -112,7 +112,11 @@ final class WithdrawalRecord
         }
     }
 
-    /** @return list<string> the full paths of the month files, oldest first */
+    /**
+     * @return list<string> the full paths of the month files, oldest first
+     *
+     * @throws WithdrawalRecordException
+     */
     private function files(): array
     {
         $dir = $this->folder();
@@ -120,7 +124,12 @@ final class WithdrawalRecord
             return [];
         }
         $files = [];
-        foreach (scandir($dir) ?: [] as $name) {
+        // @: an unreadable folder must not raise an error whose text holds the server path.
+        $names = @scandir($dir);
+        if ($names === false) {
+            throw $this->unreadable();
+        }
+        foreach ($names as $name) {
             if (preg_match(self::FILE, $name) === 1 && is_file($dir.'/'.$name)) {
                 $files[] = $dir.'/'.$name;
             }
@@ -141,9 +150,9 @@ final class WithdrawalRecord
     {
         $entries = [];
         foreach ($this->files() as $path) {
-            $content = file_get_contents($path);
+            $content = @file_get_contents($path);
             if ($content === false) {
-                throw $this->damaged();
+                throw $this->unreadable();
             }
             if ($content === '') {
                 continue;
@@ -200,6 +209,11 @@ final class WithdrawalRecord
         }
 
         return true;
+    }
+
+    private function unreadable(): WithdrawalRecordException
+    {
+        return new WithdrawalRecordException('The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.');
     }
 
     private function damaged(): WithdrawalRecordException

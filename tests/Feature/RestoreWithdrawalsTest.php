@@ -10,6 +10,10 @@ use App\Models\User;
 use App\Teaching\PermissionTexts;
 use App\Teaching\SpeakerPermissions;
 use App\Teaching\UnitPermissions;
+use App\Teaching\WithdrawalRecord;
+use App\Teaching\WithdrawalRecordException;
+use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +24,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\Feature\Teaching\MakesMyLectures;
 use Tests\Feature\Teaching\MakesPackageUnits;
+use Tests\Support\UnreadableFolderStream;
 use Tests\TestCase;
 
 /**
@@ -43,6 +48,36 @@ class RestoreWithdrawalsTest extends TestCase
         parent::setUp();
         Storage::fake('backups');
         Storage::fake('local');
+    }
+
+    protected function tearDown(): void
+    {
+        UnreadableFolderStream::unregister();
+        parent::tearDown();
+    }
+
+    /** A record whose reading and clean-up are replaced, for the failures that a real folder cannot show here. */
+    private function fakeRecord(?Closure $entries = null, ?Closure $prune = null): WithdrawalRecord
+    {
+        return new class($entries, $prune) extends WithdrawalRecord
+        {
+            public function __construct(private ?Closure $onEntries, private ?Closure $onPrune) {}
+
+            public function entries(): array
+            {
+                return $this->onEntries === null ? parent::entries() : ($this->onEntries)();
+            }
+
+            public function prune(): int
+            {
+                return $this->onPrune === null ? parent::prune() : ($this->onPrune)();
+            }
+        };
+    }
+
+    private function backupTime(string $file): CarbonImmutable
+    {
+        return CarbonImmutable::createFromFormat('Y-m-d-His', substr($file, 3, 17), 'UTC');
     }
 
     /**
@@ -536,10 +571,14 @@ class RestoreWithdrawalsTest extends TestCase
         $this->artisan('ern:backup-database', ['--no-prune' => true])->assertSuccessful();
         $this->assertFileExists($folder.'/withdrawals-2026-02.txt');
 
-        // A folder that cannot be read never fails the backup.
-        config(['ern.withdrawal_folder' => '/proc/ern-no-such-folder']);
+        // A clean-up that throws never fails the backup, and only the class is logged (never the message, which can hold a path).
+        $this->app->instance(WithdrawalRecord::class, $this->fakeRecord(null, fn () => throw new \RuntimeException('/secret/server/path/erasures could not be cleaned')));
+        Log::spy();
         $this->travel(1)->minutes();
         $this->artisan('ern:backup-database')->assertSuccessful();
+
+        Log::shouldHaveReceived('warning')->once();
+        Log::shouldHaveReceived('warning')->with('The record of withdrawn permissions could not be cleaned up.', ['error' => \RuntimeException::class])->once();
     }
 
     public function test_the_log_line_permissions_again_holds_flags_only(): void
@@ -554,5 +593,151 @@ class RestoreWithdrawalsTest extends TestCase
         $this->assertMatchesRegularExpression('/^rec=[01] share=[01] adapt=[01]( online)?( \d{4}-\d{2}-\d{2})?( [\w.\-]+)?$/', $line->detail);
         $this->assertStringNotContainsString(self::NAME, $line->detail);
         $this->assertSame(1, DB::table('teaching_log')->where('action', 'permissions_again')->count());
+    }
+
+    public function test_a_team_withdrawal_on_a_unit_without_a_proposal_is_applied_again(): void
+    {
+        $unit = $this->makeUnit(['permission_recording' => true, 'permission_slides_adapt' => false, 'permissions_source' => 'online', 'permissions_at' => '2026-12-01 09:00:00', 'permissions_text_version' => PermissionTexts::VERSION]);
+        $this->assertNull($unit->lecture_proposal_id);
+        $file = $this->backup();
+        $this->assertTrue($this->isPublic($unit));
+
+        $this->teamSaves($unit, []);
+        $this->assertFalse($this->isPublic($unit));
+        $this->assertStringContainsString(' unit '.$unit->id.' ', $this->record());
+        $this->assertStringNotContainsString(' proposal ', $this->record());
+
+        $output = $this->restore($file);
+
+        $this->assertFalse($this->isPublic($unit->fresh()));
+        $this->assertFalse($unit->fresh()->permission_recording);
+        $this->assertStringContainsString('Permissions withdrawn again: 1 units, 0 proposals.', $output);
+    }
+
+    public function test_the_owner_withdrawing_through_the_member_route_writes_a_line_and_is_applied_again(): void
+    {
+        $owner = User::factory()->create();
+        $w = $this->world(['user_id' => $owner->id]);
+        $file = $this->backup();
+
+        $this->actingAs($owner)->post('/teaching/my-lectures/proposals/'.$w['proposal']->id.'/permissions', ['perm_stamp' => SpeakerPermissions::fingerprint($w['proposal'])])
+            ->assertSessionHasNoErrors();
+        $this->app['auth']->forgetGuards();
+
+        $lines = array_filter(explode("\n", $this->record()));
+        $this->assertCount(6, $lines);
+        foreach ($lines as $line) {
+            $this->assertMatchesRegularExpression('/^\d+ (unit|proposal) \d+ \d+ (rec|share|adapt) speaker$/', $line);
+        }
+        $this->assertFalse($this->isPublic($w['unit']));
+
+        $this->restore($file);
+
+        $this->assertFalse($this->isPublic($w['unit']->fresh()));
+        $this->assertFalse($w['proposal']->fresh()->perm_recording);
+        $this->assertNull($w['unit']->fresh()->slides_path);
+    }
+
+    public function test_a_line_three_minutes_before_the_backup_time_is_applied_and_one_six_minutes_before_is_not(): void
+    {
+        $w = $this->world();
+        $file = $this->backup();
+        $time = $this->backupTime($file);
+        $created = $w['unit']->created_at->getTimestamp();
+        File::ensureDirectoryExists(dirname($this->recordFile()));
+
+        File::put($this->recordFile(), ($time->getTimestamp() - 360).' unit '.$w['unit']->id.' '.$created.' rec team'."\n");
+        $this->assertStringContainsString('Permissions withdrawn again: 0 units, 0 proposals.', $this->restore($file));
+        $this->assertTrue($this->isPublic($w['unit']->fresh()));
+
+        File::put($this->recordFile(), ($time->getTimestamp() - 180).' unit '.$w['unit']->id.' '.$created.' rec team'."\n");
+        $this->assertStringContainsString('Permissions withdrawn again: 1 units, 0 proposals.', $this->restore($file));
+        $this->assertFalse($this->isPublic($w['unit']->fresh()));
+        $this->assertFalse($w['unit']->fresh()->permission_recording);
+    }
+
+    public function test_the_withdrawal_time_is_the_later_of_the_stored_time_and_the_line_time(): void
+    {
+        $later = now()->addDays(10)->startOfSecond();
+        $w = $this->world(['permission_withdrawn_at' => $later], ['permission_withdrawn_at' => $later]);
+        $file = $this->backup();
+        $this->speakerSaves($w['proposal'], $w['token'], ['perm_slides_share', 'perm_slides_adapt']);
+
+        $this->restore($file);
+
+        // The restored rows hold a time later than the line: it stays.
+        $this->assertSame($later->getTimestamp(), $w['unit']->fresh()->permission_withdrawn_at->getTimestamp());
+        $this->assertSame($later->getTimestamp(), $w['proposal']->fresh()->permission_withdrawn_at->getTimestamp());
+        $this->assertFalse($w['unit']->fresh()->permission_recording);
+    }
+
+    public function test_an_unreadable_record_stops_the_restore_before_anything_changes_with_the_fixed_text(): void
+    {
+        $w = $this->world();
+        $file = $this->backup();
+        $w['unit']->forceFill(['title' => 'Changed after the backup'])->save();
+        UnreadableFolderStream::register('file');
+        config(['ern.withdrawal_folder' => 'unreadable://secret-server-path/erasures']);
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])
+            ->expectsOutputToContain('The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.')
+            ->doesntExpectOutputToContain('secret-server-path')
+            ->assertFailed();
+
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertSame('Changed after the backup', $w['unit']->fresh()->title);
+        $this->assertCount(1, Storage::disk('backups')->files());
+    }
+
+    public function test_a_record_damaged_only_at_the_second_read_stops_the_restore_and_brings_the_site_back_up(): void
+    {
+        $w = $this->world();
+        $file = $this->backup();
+        $w['unit']->forceFill(['title' => 'Changed after the backup'])->save();
+        $reads = 0;
+        $this->app->instance(WithdrawalRecord::class, $this->fakeRecord(function () use (&$reads) {
+            if (++$reads === 2) {
+                throw new WithdrawalRecordException('The list of withdrawn permissions is damaged. Nothing was changed. Tell the person who maintains the platform.');
+            }
+
+            return [];
+        }));
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])
+            ->expectsOutputToContain('The list of withdrawn permissions is damaged. Nothing was changed.')
+            ->expectsOutputToContain('The database was not changed. The safety copy ')
+            ->assertFailed();
+
+        $this->assertSame(2, $reads);
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertSame('Changed after the backup', $w['unit']->fresh()->title);
+        // The original backup and the safety copy that was saved before the second read.
+        $this->assertCount(2, Storage::disk('backups')->files());
+    }
+
+    public function test_an_unknown_error_at_the_second_read_shows_the_fixed_text_for_this_record_and_never_the_message(): void
+    {
+        $w = $this->world();
+        $file = $this->backup();
+        $reads = 0;
+        $this->app->instance(WithdrawalRecord::class, $this->fakeRecord(function () use (&$reads) {
+            if (++$reads === 2) {
+                throw new \ErrorException('file_get_contents(/secret/server/path/withdrawals-2026-12.txt): Failed to open stream');
+            }
+
+            return [];
+        }));
+
+        $this->travel(1)->minutes();
+        $this->artisan('ern:restore-backup', ['file' => $file])
+            ->expectsOutputToContain('The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.')
+            ->doesntExpectOutputToContain('/secret/server/path')
+            ->doesntExpectOutputToContain('ended memberships')
+            ->assertFailed();
+
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertTrue($this->isPublic($w['unit']->fresh()));
     }
 }
