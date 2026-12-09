@@ -30,6 +30,11 @@ class AssemblyVote extends Model
 
     public const ELECTION = 'election';
 
+    /** The refusal when the counts do not add up, at closing and at confirming (the wording is Tobi's, 9 December 2026). */
+    public const MISMATCH = 'The counts do not match. The vote stays open. Cancel it and hold it again, and tell Tobi.';
+
+    public const NOT_CLOSED = 'Only a closed vote can be confirmed.';
+
     public const STATUS_LABELS = [
         self::DRAFT => 'Draft',
         self::OPEN => 'Open',
@@ -94,6 +99,17 @@ class AssemblyVote extends Model
     public function isOpen(): bool
     {
         return $this->status === self::OPEN;
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->status === self::CLOSED;
+    }
+
+    /** Closed or confirmed: the counts exist and may be shown. Never true while the vote is open. */
+    public function hasResult(): bool
+    {
+        return in_array($this->status, [self::CLOSED, self::CONFIRMED], true);
     }
 
     public function isElection(): bool

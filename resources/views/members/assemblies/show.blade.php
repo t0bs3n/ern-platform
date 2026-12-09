@@ -134,7 +134,14 @@
             </div>
         @endif
 
-        {{-- R8-14 puts the results here. --}}
+        @if ($results->isNotEmpty())
+            <div class="x-stack" id="results">
+                <h2 class="x-h2">Results</h2>
+                @foreach ($results as $result)
+                    @include('assembly._result', ['vote' => $result, 'candidates' => $result->candidates])
+                @endforeach
+            </div>
+        @endif
 
         @if ($assembly->status !== \App\Models\Assembly::ENDED)
             <div class="x-card">

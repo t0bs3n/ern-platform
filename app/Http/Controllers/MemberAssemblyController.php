@@ -7,6 +7,7 @@ use App\Assembly\OpenVotes;
 use App\Assembly\PageState;
 use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
+use App\Models\AssemblyVote;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,6 +54,9 @@ class MemberAssemblyController extends Controller
             'state' => PageState::of($assembly),
             'mine' => AssemblyAttendance::query()->where('assembly_id', $assembly->id)->where('user_id', $me->id)->first(),
             'open' => OpenVotes::forMember($assembly, $me),
+            // The results of closed and confirmed votes, in the chair's order (R8-14). Never an open vote: no count exists for it.
+            'results' => AssemblyVote::query()->where('assembly_id', $assembly->id)->whereIn('status', [AssemblyVote::CLOSED, AssemblyVote::CONFIRMED])
+                ->orderBy('position')->orderBy('id')->with('candidates')->get(),
             'typed' => $typed,
         ];
     }

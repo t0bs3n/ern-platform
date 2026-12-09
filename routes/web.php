@@ -544,6 +544,11 @@ Route::prefix('admin')->middleware('admin')->group(function () {
                 ->whereNumber(['vote', 'member'])->name('left-out.remove');
             Route::post('{vote}/open', [AssemblyVoteController::class, 'open'])->whereNumber('vote')->name('open');
             Route::post('{vote}/close', [AssemblyVoteController::class, 'close'])->whereNumber('vote')->name('close');
+            // The result (R8-14): the gate first, then the fresh password check, so a wrong role gets 403 and never sees the password page. The acceptance has no password check.
+            Route::get('{vote}/confirm', [AssemblyVoteController::class, 'confirmPage'])->whereNumber('vote')->middleware('password.confirm')->name('confirm');
+            Route::post('{vote}/confirm', [AssemblyVoteController::class, 'confirm'])->whereNumber('vote')->middleware('password.confirm')->name('confirm.store');
+            Route::post('{vote}/candidates/{candidate}/accepted', [AssemblyVoteController::class, 'accepted'])
+                ->whereNumber(['vote', 'candidate'])->name('candidates.accepted');
             Route::get('{vote}/cancel', [AssemblyVoteController::class, 'confirmCancel'])->whereNumber('vote')->name('cancel');
             Route::post('{vote}/cancel', [AssemblyVoteController::class, 'cancel'])->whereNumber('vote')->name('cancel.store');
         });

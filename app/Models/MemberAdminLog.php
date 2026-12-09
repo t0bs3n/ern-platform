@@ -82,6 +82,13 @@ class MemberAdminLog extends Model
 
     public const VOTE_CANCELED = 'vote_canceled';
 
+    // A result confirmed and the acceptance of an elected candidate set or removed (R8-14): the actor, no member, details `vote:<id>` and `vote:<id> candidate:<id>`.
+    public const VOTE_CONFIRMED = 'vote_confirmed';
+
+    public const ACCEPTANCE_SET = 'acceptance_set';
+
+    public const ACCEPTANCE_REMOVED = 'acceptance_removed';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

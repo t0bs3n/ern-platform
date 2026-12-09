@@ -49,6 +49,23 @@
             </div>
         @endif
 
+        @if (! $isNew && $vote->hasResult())
+            @include('assembly._result', ['vote' => $vote, 'candidates' => $candidates])
+            @if ($election && $candidates->contains(fn ($c) => $c->isElected()))
+                <div class="x-card x-stack" style="gap:.75rem">
+                    <h3 class="x-card-h" style="margin:0">Accepted the election</h3>
+                    @foreach ($candidates->filter(fn ($c) => $c->isElected()) as $person)
+                        <form class="x-row x-between" method="POST" action="{{ route('admin.assembly.votes.candidates.accepted', [$assembly, $vote, $person]) }}">
+                            @csrf
+                            <label class="x-check" for="accepted-{{ $person->id }}"><input type="checkbox" id="accepted-{{ $person->id }}" name="accepted" value="1" @checked($person->accepted_at !== null)><span>Accepted the election<span class="x-vh"> for {{ $person->name }}</span></span></label>
+                            <span class="x-small">{{ $person->name }}@if ($person->accepted_at !== null). Accepted the election on {{ $person->accepted_at->setTimezone($assembly->timezone ?: 'Europe/Berlin')->format('j F Y') }}.@endif</span>
+                            <button class="btn btn-outline x-btn-sm" type="submit">Save<span class="x-vh"> for {{ $person->name }}</span></button>
+                        </form>
+                    @endforeach
+                </div>
+            @endif
+        @endif
+
         @if ($draft)
             @if (! $inSession && ! $isNew)
                 <p class="x-small x-muted" style="margin:0">The vote can be opened when the assembly is in session.</p>
@@ -176,6 +193,9 @@
                         @csrf
                         <button class="btn btn-primary" type="submit">Close the vote</button>
                     </form>
+                @endif
+                @if ($vote->isClosed() && $inSession)
+                    <div class="x-row"><a class="btn btn-primary" href="{{ route('admin.assembly.votes.confirm', [$assembly, $vote]) }}">Confirm the result</a></div>
                 @endif
                 @if (in_array($vote->status, [\App\Models\AssemblyVote::DRAFT, \App\Models\AssemblyVote::OPEN], true) && $inSession)
                     <div class="x-row"><a class="btn btn-outline" href="{{ route('admin.assembly.votes.cancel', [$assembly, $vote]) }}">Cancel the vote</a></div>

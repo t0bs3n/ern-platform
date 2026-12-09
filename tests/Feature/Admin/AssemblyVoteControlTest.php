@@ -301,6 +301,8 @@ class AssemblyVoteControlTest extends TestCase
             // The ballots are never read on these pages, not even to count them.
             $this->assertStringNotContainsString('assembly_ballots', $sql);
         }
+        // Closing counts (R8-14), so the throwing Tally goes away before it.
+        $this->app->offsetUnset(Tally::class);
         $this->actingAs($this->admin)->post($this->path($assembly, $election, '/close'))->assertSessionHasNoErrors();
         $this->assertSame('closed', $election->fresh()->status);
     }

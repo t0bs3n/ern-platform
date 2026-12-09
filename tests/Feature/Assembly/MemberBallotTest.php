@@ -381,8 +381,11 @@ class MemberBallotTest extends TestCase
         }
 
         $member = $this->voter($this->assembly);
+        // Closed: the names stand in the result (R8-14), inside the member area, and not in the voting form.
         $this->election->forceFill(['status' => AssemblyVote::CLOSED])->save();
-        $this->page($member)->assertDontSee('Ada Alpha');
+        $html = $this->page($member)->getContent();
+        $this->assertStringContainsString('Ada Alpha', $html);
+        $this->assertStringNotContainsString('ballot_candidates', $html);
         $this->election->forceFill(['status' => AssemblyVote::DRAFT])->save();
         $this->page($member)->assertDontSee('Ada Alpha');
     }

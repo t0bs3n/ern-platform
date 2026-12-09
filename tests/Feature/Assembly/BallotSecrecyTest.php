@@ -449,6 +449,10 @@ class BallotSecrecyTest extends TestCase
             'app/Assembly/CastBallot.php', 'app/Assembly/Eligibility.php', 'app/Assembly/Tally.php',
             // Counts voters for "N of M have voted" and deletes voters and ballots when a vote is canceled (R8-12). Never calls Tally.
             'app/Assembly/VoteControl.php',
+            // Closing counts the voters against the ballots by grouped counts and writes the result (R8-14). Never a single ballot.
+            'app/Assembly/VoteResult.php',
+            // Confirming counts again, then deletes the vote's ballots, voters and exclusions in one transaction (R8-14).
+            'app/Assembly/Confirm.php',
             // The list of references to users, the dump that leaves the rows out, and the restore that cancels open votes.
             'app/Members/AnonymizeMember.php', 'app/Backup/SqlDumper.php', 'app/Console/Commands/RestoreBackup.php',
         ];

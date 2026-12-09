@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Assembly\Confirm;
 use App\Assembly\VoteControl;
 use App\Assembly\VoteSetup;
 use App\Assembly\VoteTopic;
@@ -22,8 +23,9 @@ use Illuminate\View\View;
 /**
  * The votes of a General Assembly in the Assembly tab (R8-12). Every route sits behind `can:run-assembly` and the bindings are
  * scoped, so a vote of another assembly and a candidate of another vote answer 404. The work is done by `VoteSetup` (drafts) and
- * `VoteControl` (open, close, cancel). These pages show "N of M have voted" and nothing about choices: no count per answer
- * or candidate, no name of a voter, and `Tally` is never called here.
+ * `VoteControl` (open, close, cancel) and `Confirm` (confirm a result, record an acceptance). While a vote is open these pages show "N of M have voted"
+ * and nothing about choices: no count per answer or candidate, no name of a voter, and `Tally` is never called here. The counts of a closed or confirmed vote
+ * are read from the stored columns (R8-14).
  */
 class AssemblyVoteController extends Controller
 {
@@ -107,6 +109,27 @@ class AssemblyVoteController extends Controller
     public function close(Request $request, Assembly $assembly, AssemblyVote $vote, VoteControl $control): RedirectResponse
     {
         return $this->answer($assembly, $vote, $control->close($assembly, $vote, $request->user()), 'The vote is closed.');
+    }
+
+    /** The page "Confirm this result?" (behind the fresh password check). */
+    public function confirmPage(Assembly $assembly, AssemblyVote $vote): View|RedirectResponse
+    {
+        if (! $vote->isClosed()) {
+            return $this->answer($assembly, $vote, AssemblyVote::NOT_CLOSED, '');
+        }
+
+        return view('admin.assembly.vote-confirm', ['assembly' => $assembly, 'vote' => $vote, 'candidates' => $vote->candidates()->get()]);
+    }
+
+    public function confirm(Request $request, Assembly $assembly, AssemblyVote $vote, Confirm $confirm): RedirectResponse
+    {
+        return $this->answer($assembly, $vote, $confirm->confirm($assembly, $vote, $request->user()), 'The result is confirmed.');
+    }
+
+    /** "Accepted the election": a ticked box sets the mark, an empty one removes it. */
+    public function accepted(Request $request, Assembly $assembly, AssemblyVote $vote, AssemblyCandidate $candidate, Confirm $confirm): RedirectResponse
+    {
+        return $this->answer($assembly, $vote, $confirm->accept($assembly, $vote, $candidate, $request->boolean('accepted'), $request->user()), 'Saved.');
     }
 
     public function confirmCancel(Assembly $assembly, AssemblyVote $vote): View|RedirectResponse

@@ -78,6 +78,9 @@ final class LogLines
             MemberAdminLog::VOTE_OPENED => 'Opened a vote at a General Assembly',
             MemberAdminLog::VOTE_CLOSED => 'Closed a vote at a General Assembly',
             MemberAdminLog::VOTE_CANCELED => 'Canceled a vote at a General Assembly',
+            MemberAdminLog::VOTE_CONFIRMED => 'Confirmed a vote result at a General Assembly',
+            MemberAdminLog::ACCEPTANCE_SET => 'Recorded that an elected candidate accepted',
+            MemberAdminLog::ACCEPTANCE_REMOVED => 'Removed the acceptance of an elected candidate',
             MemberAdminLog::MAILING_CANCELED => 'Stopped sending an e-mail to all members',
             default => (string) $row->action,
         };

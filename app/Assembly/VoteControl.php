@@ -39,7 +39,7 @@ class VoteControl
 
     public const NO_CANDIDATES = 'Add at least one candidate.';
 
-    public function __construct(private readonly Eligibility $eligibility) {}
+    public function __construct(private readonly Eligibility $eligibility, private readonly VoteResult $result) {}
 
     public function open(Assembly $assembly, AssemblyVote $vote, User $admin): ?string
     {
@@ -58,12 +58,16 @@ class VoteControl
         });
     }
 
-    /** Closes an open vote. R8-14 counts inside this same transaction. */
+    /** Closes an open vote and writes its counts in the same transaction. A refusal (the counts do not match) writes nothing and the vote stays open. */
     public function close(Assembly $assembly, AssemblyVote $vote, User $admin): ?string
     {
         return $this->inSession($assembly, $vote, function (Assembly $locked, AssemblyVote $row) use ($admin): ?string {
             if (! $row->isOpen()) {
                 return self::NOT_OPEN;
+            }
+            $refused = $this->result->record($row);
+            if ($refused !== null) {
+                return $refused;
             }
             $row->forceFill(['status' => AssemblyVote::CLOSED, 'closed_at' => CarbonImmutable::now('UTC'), 'closed_by' => $admin->id])->save();
             MemberAdminLog::write(MemberAdminLog::VOTE_CLOSED, $admin->id, null, null, 'vote:'.$row->id);
