@@ -1764,7 +1764,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A small script in `public/js/ern.js` asks `GET /members/assemblies/{assembly}/state` (a JSON number that changes when presence, votes or results change; no names, no counts per answer) every 15 seconds while the assembly is open and shows "Something changed. Reload the page." without reloading by itself. Without scripts the page has a "Reload" link.
 - Test: The list and the page for a member; a draft and a canceled assembly answer 404; a guest is sent to sign-in; an ended account cannot reach them; the three kind lines; the overview line; the state address answers only to members and holds no name; a member slugged `assemblies` is renamed and the researcher pages still work.
 
-### [ ] R8-10 Attendance
+### [x] R8-10 Attendance (2026-12-09)
 - Model: opus
 - Needs: R8-09, question 3
 - Can: The assembly is started and ended on the platform, and the attendance list needed for the minutes and for voting is kept, separate from the ballots.

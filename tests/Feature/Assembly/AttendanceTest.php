@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Assembly;
 
+use App\Assembly\PageState;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
 use App\Models\Assembly;
@@ -33,7 +34,7 @@ class AttendanceTest extends TestCase
         $assembly = $this->assembly(Assembly::OPEN);
         $member = User::factory()->ordinary()->create(['first_name' => 'Cleo', 'last_name' => 'Invented']);
 
-        $this->present($member, $assembly)->assertRedirect('/members/assemblies/'.$assembly->id)->assertSessionHas('status', 'You are on the attendance list.');
+        $this->present($member, $assembly)->assertRedirect('/members/assemblies/'.$assembly->id)->assertSessionMissing('status');
 
         $row = AssemblyAttendance::sole();
         $this->assertSame([$assembly->id, $member->id, 'Cleo Invented', 'ordinary', null], [$row->assembly_id, $row->user_id, $row->name, $row->kind, $row->added_by]);
@@ -127,6 +128,46 @@ class AttendanceTest extends TestCase
             $this->actingAs($member)->get('/members/assemblies/'.$assembly->id)->assertDontSee('I am present');
         }
         $this->assertSame(0, AssemblyAttendance::count());
+    }
+
+    public function test_a_refusal_after_the_end_is_shown_on_the_page(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $member = User::factory()->ordinary()->create();
+        $this->present($member, $assembly);
+        $assembly->forceFill(['status' => Assembly::ENDED, 'ended_at' => now()])->save();
+        $page = '/members/assemblies/'.$assembly->id;
+
+        $this->actingAs($member)->from($page)->post($page.'/present')->assertRedirect($page);
+        $this->actingAs($member)->get($page)->assertSee('Nothing changed: the assembly is not in session.');
+        $this->actingAs($member)->from($page)->post($page.'/leave');
+        $this->actingAs($member)->get($page)->assertSee('Nothing changed: the assembly is not in session.');
+    }
+
+    public function test_the_sentence_on_the_attendance_list_shows_once_after_checking_in(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $member = User::factory()->ordinary()->create();
+        $page = '/members/assemblies/'.$assembly->id;
+
+        $this->present($member, $assembly)->assertRedirect($page);
+        $html = $this->actingAs($member)->get($page)->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($html, 'You are on the attendance list.'));
+    }
+
+    public function test_the_page_number_ignores_a_member_whose_membership_ended(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $member = User::factory()->ordinary()->create();
+        $this->present($member, $assembly);
+        $other = User::factory()->ordinary()->create();
+        $this->present($other, $assembly);
+        $before = PageState::of($assembly);
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertNotSame($before, PageState::of($assembly->fresh()));
     }
 
     public function test_leaving_after_the_end_keeps_the_list_as_it_was(): void

@@ -47,14 +47,15 @@
             </div>
         @endif
 
+        @if ($errors->has('attendance'))
+            <p class="x-small" role="alert" style="margin:0">{{ $errors->first('attendance') }}</p>
+        @elseif (session('status'))
+            <p class="x-small" role="status" style="margin:0">{{ session('status') }}</p>
+        @endif
+
         @if ($assembly->isOpen())
             <div class="x-card x-stack" style="gap:.75rem" id="attendance">
                 <h2 class="x-card-h" style="margin:0">Attendance</h2>
-                @if ($errors->has('attendance'))
-                    <p class="x-small" role="alert" style="margin:0">{{ $errors->first('attendance') }}</p>
-                @elseif (session('status'))
-                    <p class="x-small" role="status" style="margin:0">{{ session('status') }}</p>
-                @endif
                 @if ($mine !== null && $mine->left_at === null)
                     <p style="margin:0">You are on the attendance list.</p>
                     <form method="POST" action="{{ route('members.assemblies.leave', $assembly->id) }}">

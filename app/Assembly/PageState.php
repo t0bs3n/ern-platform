@@ -26,7 +26,7 @@ final class PageState
             'status' => $assembly->status,
             'opened_at' => $assembly->opened_at?->getTimestamp(),
             'ended_at' => $assembly->ended_at?->getTimestamp(),
-            'present' => AssemblyAttendance::query()->where('assembly_id', $assembly->id)->whereNull('left_at')->count(),
+            'present' => AssemblyAttendance::query()->present()->where('assembly_id', $assembly->id)->count(),
             'left' => AssemblyAttendance::query()->where('assembly_id', $assembly->id)->whereNotNull('left_at')->count(),
         ];
 

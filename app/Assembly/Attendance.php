@@ -124,14 +124,14 @@ class Attendance
     }
 
     /**
-     * The numbers of the count line, by the kind copied at check-in. Members on the list now (`present`, split into `ordinary`,
+     * The numbers of the count line, by the kind copied at check-in. Members on the list now (`AssemblyAttendance::present()`, the same rows R8-11 uses; `present`, split into `ordinary`,
      * `extraordinary` and `unset`) and members who left (`left`).
      *
      * @return array{present: int, ordinary: int, extraordinary: int, unset: int, left: int}
      */
     public function counts(Assembly $assembly): array
     {
-        $present = AssemblyAttendance::query()->where('assembly_id', $assembly->id)->whereNull('left_at');
+        $present = AssemblyAttendance::query()->present()->where('assembly_id', $assembly->id);
         $byKind = (clone $present)->selectRaw('kind, count(*) as total')->groupBy('kind')->pluck('total', 'kind');
         $ordinary = (int) ($byKind['ordinary'] ?? 0);
         $extraordinary = (int) ($byKind['extraordinary'] ?? 0);

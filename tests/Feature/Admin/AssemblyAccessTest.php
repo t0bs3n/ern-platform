@@ -110,8 +110,7 @@ class AssemblyAccessTest extends TestCase
     {
         $before = $this->snapshot();
         $response = $this->asUser(User::factory()->unapproved()->withRoles(Role::Admin)->create(), $method, $address);
-        $this->assertNotSame($status, $response->getStatusCode());
-        $this->assertContains($response->getStatusCode(), [302, 403]);
+        $response->assertForbidden();
         $this->assertSame($before, $this->snapshot());
     }
 
@@ -184,8 +183,7 @@ class AssemblyAccessTest extends TestCase
     {
         $before = $this->snapshot();
         $response = $this->inviteAs(User::factory()->unapproved()->withRoles(Role::Admin)->create(), $method, $address);
-        $this->assertContains($response->getStatusCode(), [302, 403]);
-        $this->assertNotSame(route('admin.assembly.edit', $this->draft), $response->headers->get('Location'));
+        $response->assertForbidden();
         $this->assertSame($before, $this->snapshot());
     }
 
@@ -249,7 +247,7 @@ class AssemblyAccessTest extends TestCase
     public function test_an_unapproved_admin_is_refused_on_the_attendance_addresses(string $method, string $address, int $status = 0): void
     {
         $response = $this->attendanceAs(User::factory()->unapproved()->withRoles(Role::Admin)->create(), $method, $address);
-        $this->assertContains($response->getStatusCode(), [302, 403]);
+        $response->assertForbidden();
         $this->assertSame(0, MemberAdminLog::whereIn('action', ['assembly_opened', 'assembly_ended', 'attendance_added', 'attendance_removed'])->count());
     }
 

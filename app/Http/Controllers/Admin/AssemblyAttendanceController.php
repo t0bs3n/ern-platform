@@ -76,12 +76,15 @@ class AssemblyAttendanceController extends Controller
     public function remove(Request $request, Assembly $assembly, AssemblyAttendance $attendance, Attendance $list): RedirectResponse
     {
         abort_unless($attendance->assembly_id === $assembly->id, 404);
+        $wasPresent = $attendance->left_at === null;
         $error = $list->leave($assembly, $attendance, $request->user());
         $to = redirect()->route('admin.assembly.attendance', $assembly);
 
-        return $error === null
-            ? $to->with('status', $attendance->name.' was removed from the attendance list.')
-            : $to->withErrors(['attendance' => $error]);
+        if ($error !== null) {
+            return $to->withErrors(['attendance' => $error]);
+        }
+
+        return $to->with('status', $attendance->name.($wasPresent ? ' was removed from the attendance list.' : ' was not on the attendance list.'));
     }
 
     /**

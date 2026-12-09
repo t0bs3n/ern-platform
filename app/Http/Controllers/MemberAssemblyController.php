@@ -54,7 +54,8 @@ class MemberAssemblyController extends Controller
         $error = $attendance->checkIn($assembly, $request->user(), null);
         $to = redirect()->route('members.assemblies.show', $assembly->id);
 
-        return $error === null ? $to->with('status', 'You are on the attendance list.') : $to->withErrors(['attendance' => $error]);
+        // No success flash: the page itself says "You are on the attendance list."
+        return $error === null ? $to : $to->withErrors(['attendance' => $error]);
     }
 
     /** "I am leaving the assembly". */

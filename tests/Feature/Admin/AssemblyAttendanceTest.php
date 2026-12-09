@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Assembly\UnfinishedVotes;
 use App\Enums\Role;
+use App\Members\AnonymizeMember;
 use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
 use App\Models\MemberAdminLog;
@@ -183,6 +184,32 @@ class AssemblyAttendanceTest extends TestCase
         $this->assertNull($row->fresh()->left_at);
         $this->assertEquals($first, $row->fresh()->checked_in_at);
         $this->assertSame(1, AssemblyAttendance::count());
+    }
+
+    public function test_removing_a_member_who_already_left_says_so(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $this->add($assembly, User::factory()->ordinary()->create(['first_name' => 'Bea', 'last_name' => 'Invented']));
+        $row = AssemblyAttendance::first();
+        $row->forceFill(['left_at' => now()])->save();
+
+        $this->actingAs($this->admin)->post('/admin/assembly/'.$assembly->id.'/attendance/'.$row->id.'/remove')
+            ->assertSessionHas('status', 'Bea Invented was not on the attendance list.');
+
+        $this->assertSame(0, MemberAdminLog::where('action', MemberAdminLog::ATTENDANCE_REMOVED)->count());
+    }
+
+    public function test_the_count_line_leaves_out_a_member_whose_membership_ended_during_the_meeting(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $page = '/admin/assembly/'.$assembly->id.'/attendance';
+        $this->add($assembly, User::factory()->ordinary()->create());
+        $gone = User::factory()->ordinary()->create();
+        $this->add($assembly, $gone);
+        app(AnonymizeMember::class)($gone, now());
+
+        $this->assertSame(1, AssemblyAttendance::present()->count());
+        $this->actingAs($this->admin)->get($page)->assertSee('1 member present: 1 ordinary, 0 extraordinary');
     }
 
     public function test_remove_of_a_row_of_another_assembly_answers_404(): void
