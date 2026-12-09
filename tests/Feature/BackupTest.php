@@ -2,9 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Assembly\CastBallot;
+use App\Assembly\UnfinishedVotes;
 use App\Backup\SqlDumper;
 use App\Enums\Role;
 use App\Mail\BackupFailed;
+use App\Models\Assembly;
+use App\Models\AssemblyAttendance;
+use App\Models\AssemblyVote;
 use App\Models\Conference;
 use App\Models\LectureProposal;
 use App\Models\MembershipApplication;
@@ -514,5 +519,88 @@ class BackupTest extends TestCase
     {
         $this->assertSame(storage_path('app/backups'), config('filesystems.disks.backups.root'));
         $this->assertArrayNotHasKey('serve', config('filesystems.disks.backups'));
+    }
+
+    /** An open assembly with one question (open) and one closed vote that already holds its counts, for the tests of R8-11. */
+    private function votesInOneAssembly(): array
+    {
+        $assembly = (new Assembly)->forceFill(['title' => 'Invented', 'format' => Assembly::IN_PERSON, 'timezone' => 'Europe/Berlin', 'starts_at' => now(), 'place' => 'Hall', 'agenda' => 'A', 'status' => Assembly::OPEN]);
+        $assembly->save();
+        $open = (new AssemblyVote)->forceFill(['assembly_id' => $assembly->id, 'position' => 1, 'kind' => 'question', 'topic' => 'general', 'title' => 'Open question', 'majority' => 'simple', 'status' => AssemblyVote::OPEN]);
+        $open->save();
+        $closed = (new AssemblyVote)->forceFill([
+            'assembly_id' => $assembly->id, 'position' => 2, 'kind' => 'question', 'topic' => 'general', 'title' => 'Closed question', 'majority' => 'simple', 'status' => AssemblyVote::CLOSED,
+            'ballots_count' => 3, 'yes_count' => 2, 'no_count' => 1, 'abstain_count' => 0,
+        ]);
+        $closed->save();
+
+        return [$assembly, $open, $closed];
+    }
+
+    public function test_the_backup_leaves_out_voter_and_ballot_rows_but_keeps_their_tables(): void
+    {
+        [$assembly, $open] = $this->votesInOneAssembly();
+        $member = User::factory()->ordinary()->create();
+        (new AssemblyAttendance)->forceFill(['assembly_id' => $assembly->id, 'user_id' => $member->id, 'name' => 'Invented', 'kind' => 'ordinary', 'checked_in_at' => now()])->save();
+        $this->assertNull(app(CastBallot::class)->question($member, $open, 'abstain'));
+        $this->assertSame(1, DB::table('assembly_voters')->count());
+
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $sql = $this->lines($this->backups()[0]);
+
+        foreach (['assembly_voters', 'assembly_ballots'] as $table) {
+            $this->assertStringContainsString('CREATE TABLE '.$this->q($table), $sql);
+            $this->assertStringNotContainsString('INSERT INTO '.$this->q($table), $sql);
+        }
+        $this->assertStringContainsString('INSERT INTO '.$this->q('assembly_votes'), $sql);
+        $this->assertStringNotContainsString(bin2hex('abstain'), $sql);
+        $in = gzopen(Storage::disk('backups')->path($this->backups()[0]), 'rb');
+        try {
+            app(SqlDumper::class)->verify($in);
+        } finally {
+            gzclose($in);
+        }
+        $this->assertContains('assembly_voters', SqlDumper::SKIP_ROWS);
+        $this->assertContains('assembly_ballots', SqlDumper::SKIP_ROWS);
+    }
+
+    public function test_a_restore_cancels_open_votes_and_deletes_their_secret_rows_and_says_how_many(): void
+    {
+        [$assembly, $open, $closed] = $this->votesInOneAssembly();
+        $member = User::factory()->ordinary()->create();
+        (new AssemblyAttendance)->forceFill(['assembly_id' => $assembly->id, 'user_id' => $member->id, 'name' => 'Invented', 'kind' => 'ordinary', 'checked_in_at' => now()])->save();
+        $left = User::factory()->ordinary()->create();
+        DB::table('assembly_vote_exclusions')->insert([['vote_id' => $open->id, 'user_id' => $left->id], ['vote_id' => $closed->id, 'user_id' => $left->id]]);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $backup = $this->backups()[0];
+        // A member votes after the backup: the restore must not leave a half record.
+        $this->assertNull(app(CastBallot::class)->question($member, $open, 'yes'));
+        $this->travel(1)->minutes();
+
+        $this->artisan('ern:restore-backup', ['file' => $backup, '--force' => true])
+            ->expectsOutputToContain('Votes that were open in the backup and are canceled now: 1. Hold them again.')
+            ->doesntExpectOutputToContain('Open question')
+            ->assertSuccessful();
+
+        $this->assertSame(AssemblyVote::CANCELED, $open->fresh()->status);
+        $this->assertSame(AssemblyVote::CLOSED, $closed->fresh()->status);
+        $this->assertSame([3, 2, 1, 0], [$closed->fresh()->ballots_count, $closed->fresh()->yes_count, $closed->fresh()->no_count, $closed->fresh()->abstain_count]);
+        $this->assertSame(0, DB::table('assembly_voters')->count());
+        $this->assertSame(0, DB::table('assembly_ballots')->count());
+        $this->assertSame([$closed->id], DB::table('assembly_vote_exclusions')->pluck('vote_id')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame(1, app(UnfinishedVotes::class)->count($assembly), 'only the closed vote is unfinished');
+        // The member may vote again in a vote that is held anew.
+        $again = (new AssemblyVote)->forceFill(['assembly_id' => $assembly->id, 'position' => 3, 'kind' => 'question', 'topic' => 'general', 'title' => 'Held again', 'majority' => 'simple', 'status' => AssemblyVote::OPEN]);
+        $again->save();
+        $this->assertNull(app(CastBallot::class)->question($member, $again, 'yes'));
+    }
+
+    public function test_a_restore_without_open_votes_cancels_none(): void
+    {
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        $this->artisan('ern:restore-backup', ['file' => $this->backups()[0], '--force' => true])
+            ->expectsOutputToContain('Votes that were open in the backup and are canceled now: 0. Hold them again.')
+            ->assertSuccessful();
     }
 }

@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Members\AnonymizeMember;
 use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
+use App\Models\AssemblyVote;
 use App\Models\MemberAdminLog;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -118,6 +119,54 @@ class AssemblyAttendanceTest extends TestCase
 
         $this->assertSame(Assembly::OPEN, $assembly->fresh()->status);
         $this->assertNull($assembly->fresh()->ended_at);
+    }
+
+    /** R8-11: the real count, next to the test with a fake above. */
+    public function test_end_is_refused_with_a_real_open_vote(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $this->vote($assembly, AssemblyVote::OPEN);
+
+        $this->actingAs($this->admin)->post('/admin/assembly/'.$assembly->id.'/end')->assertSessionHasErrors(['assembly' => 'Close and confirm every vote first.']);
+
+        $this->assertSame(Assembly::OPEN, $assembly->fresh()->status);
+        $this->assertSame(1, app(UnfinishedVotes::class)->count($assembly));
+    }
+
+    public function test_end_is_refused_with_a_real_closed_vote(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $this->vote($assembly, AssemblyVote::CLOSED);
+
+        $this->actingAs($this->admin)->post('/admin/assembly/'.$assembly->id.'/end')->assertSessionHasErrors(['assembly' => 'Close and confirm every vote first.']);
+
+        $this->assertSame(Assembly::OPEN, $assembly->fresh()->status);
+    }
+
+    public function test_end_works_when_every_vote_is_draft_confirmed_or_canceled(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        foreach ([AssemblyVote::DRAFT, AssemblyVote::CONFIRMED, AssemblyVote::CANCELED] as $position => $status) {
+            $this->vote($assembly, $status, ['position' => $position + 1]);
+        }
+        $this->assertSame(0, app(UnfinishedVotes::class)->count($assembly));
+
+        $this->actingAs($this->admin)->post('/admin/assembly/'.$assembly->id.'/end')->assertSessionHasNoErrors();
+
+        $this->assertSame(Assembly::ENDED, $assembly->fresh()->status);
+    }
+
+    public function test_votes_of_another_assembly_do_not_block_the_end(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $other = $this->assembly(Assembly::OPEN);
+        $this->vote($other, AssemblyVote::OPEN);
+        $this->vote($other, AssemblyVote::CLOSED, ['position' => 2]);
+
+        $this->actingAs($this->admin)->post('/admin/assembly/'.$assembly->id.'/end')->assertSessionHasNoErrors();
+
+        $this->assertSame(Assembly::ENDED, $assembly->fresh()->status);
+        $this->assertSame(2, app(UnfinishedVotes::class)->count($other));
     }
 
     public function test_an_admin_adds_a_member_while_open_with_added_by_and_a_log_line(): void

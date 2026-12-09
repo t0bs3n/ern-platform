@@ -8,6 +8,7 @@ use App\Members\ErasureList;
 use App\Members\ErasureListException;
 use App\Members\PrivilegedRoles;
 use App\Members\ReapplyEndedMemberships;
+use App\Models\AssemblyVote;
 use App\Models\MemberMailing;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
@@ -145,6 +146,7 @@ class RestoreBackup extends Command
             // second time. So every open e-mail to all members is stopped (R8-06, decided by Tobi on 9 December 2026).
             $stoppedMailings = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)
                 ->update(MemberMailing::stopValues());
+            $canceledVotes = $this->cancelOpenVotes();
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
             $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);
@@ -161,6 +163,7 @@ class RestoreBackup extends Command
         $this->warn('Teaching: changes made after the backup date are lost. Private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.');
         $this->info('Ended memberships applied again: '.$reapplied.'.');
         $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');
+        $this->info('Votes that were open in the backup and are canceled now: '.$canceledVotes.'. Hold them again.');
         $this->info('Permissions withdrawn again: '.$withdrawn['units'].' units, '.$withdrawn['proposals'].' proposals.');
         if ($backupTime->lessThan(CarbonImmutable::now('UTC')->subDays(WithdrawalRecord::KEEP_DAYS))) {
             $this->warn('The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units.');
@@ -172,6 +175,27 @@ class RestoreBackup extends Command
         $this->info('Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * A vote that was open in the backup has no ballots and no voter rows there (the backup leaves them out), so the members
+     * who voted could vote again and the count could be wrong. It is canceled (R8-11, decided by Tobi on 9 December 2026), and
+     * the rest of the secret record of every vote (voters, ballots, exclusions) is deleted with it. A vote that was closed in the
+     * backup keeps its counts. Returns the number of votes canceled. No name, no wording.
+     */
+    private function cancelOpenVotes(): int
+    {
+        return DB::transaction(function (): int {
+            $open = DB::table('assembly_votes')->where('status', AssemblyVote::OPEN)->pluck('id')->all();
+            if ($open !== []) {
+                DB::table('assembly_voters')->whereIn('vote_id', $open)->delete();
+                DB::table('assembly_ballots')->whereIn('vote_id', $open)->delete();
+                DB::table('assembly_vote_exclusions')->whereIn('vote_id', $open)->delete();
+                DB::table('assembly_votes')->whereIn('id', $open)->update(['status' => AssemblyVote::CANCELED, 'updated_at' => now()]);
+            }
+
+            return count($open);
+        });
     }
 
     /** A fixed text for a list that could not be read. Never the message of an unknown error: it can hold a path. */

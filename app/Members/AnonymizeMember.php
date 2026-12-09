@@ -3,6 +3,8 @@
 namespace App\Members;
 
 use App\Models\AssemblyAttendance;
+use App\Models\AssemblyCandidate;
+use App\Models\AssemblyVote;
 use App\Models\LectureProposal;
 use App\Models\MemberMailingFailure;
 use App\Models\User;
@@ -69,6 +71,18 @@ final class AnonymizeMember
         // (decided by Tobi on 9 December 2026). The admin who added a member stays as an id.
         'assembly_attendance.user_id' => 'unlink',
         'assembly_attendance.added_by' => 'keep',
+        // R8-11: the person a vote is about and a candidate are unlinked from the account; the wording and the candidate's name
+        // stay (statutes § 15 (6)). The admins who opened, closed, confirmed or applied a vote stay as ids. The exclusion and the
+        // voter row stay on purpose and go with the confirmation: deleting a voter row during an open vote would make voters and
+        // ballots differ and block the closing. A member whose membership ended cannot vote again (`mayVote()`).
+        'assembly_votes.subject_user_id' => 'unlink',
+        'assembly_votes.opened_by' => 'keep',
+        'assembly_votes.closed_by' => 'keep',
+        'assembly_votes.confirmed_by' => 'keep',
+        'assembly_votes.applied_by' => 'keep',
+        'assembly_candidates.user_id' => 'unlink',
+        'assembly_vote_exclusions.user_id' => 'keep',
+        'assembly_voters.user_id' => 'keep',
     ];
 
     public function __construct(private readonly EndSessions $sessions) {}
@@ -85,6 +99,8 @@ final class AnonymizeMember
             $member->savedSearches()->delete();
             MemberMailingFailure::query()->where('user_id', $member->id)->delete();
             AssemblyAttendance::query()->where('user_id', $member->id)->update(['user_id' => null]);
+            AssemblyVote::query()->toBase()->where('subject_user_id', $member->id)->update(['subject_user_id' => null]);
+            AssemblyCandidate::query()->where('user_id', $member->id)->update(['user_id' => null]);
             // No step or outcome changes, so the deletion clock of the proposal does not restart.
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);
 
