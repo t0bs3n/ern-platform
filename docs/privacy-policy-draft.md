@@ -169,7 +169,7 @@ Only admins (board members hold this role) see applications. If the board confir
 
 If you were on the association's member list before the platform started, your name, e-mail address and the details the list held (institution, country, city, career stage, research interests, ORCID iD, Discord name, member since) were imported once into the platform. You then received an invitation e-mail.
 
-**Who sees your account.** You see and change your own details. Admins see member accounts in the admin area and can export a member list as a spreadsheet. That list holds name, e-mail address, career stage, institution, country, member since, kind of membership, whether you are an honorary member, whether you asked for assembly invitations by post, roles and whether an end of membership was requested. The board uses it to invite members to the General Assembly and to keep the register of members. Every export is recorded.
+**Who sees your account.** You see and change your own details. Admins see member accounts in the admin area and can export a member list as a spreadsheet. That list holds name, e-mail address, career stage, institution, country, member since, kind of membership, whether you are an honorary member, whether you asked for assembly invitations by post, roles. Members who asked to end their membership are not in it. The board uses it to invite members to the General Assembly and to keep the register of members. Every export is recorded.
 
 ### The member directory and researcher pages
 

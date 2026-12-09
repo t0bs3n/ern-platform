@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class MemberListCsv
 {
-    public const COLUMNS = ['First name', 'Last name', 'E-mail', 'Status', 'Institution', 'Country', 'Member since', 'Kind', 'Honorary', 'Invitation by post', 'Roles', 'End of membership requested'];
+    public const COLUMNS = ['First name', 'Last name', 'E-mail', 'Status', 'Institution', 'Country', 'Member since', 'Kind', 'Honorary', 'Invitation by post', 'Roles'];
 
     public function count(): int
     {
@@ -50,7 +50,6 @@ final class MemberListCsv
                             $member->honorary ? 'Yes' : 'No',
                             $member->invite_by_post ? 'Yes' : 'No',
                             $member->roles->sortBy(fn ($r) => array_search($r->role, Role::cases(), true))->map(fn ($r) => $r->role->label())->implode(', '),
-                            $member->membership_end_requested_at?->toDateString(),
                         ]), ',', '"', '');
                     }
                 });

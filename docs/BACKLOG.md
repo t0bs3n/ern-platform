@@ -1667,7 +1667,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `docs/DEPLOY.md`: a section "Setting the kinds of membership (live only)" in the form of "Importing the members".
 - Test: An invented file sets kinds and marks; a dry run changes nothing; one bad row stops all; unknown and ended addresses are reported by row only; the output holds no name or address; the file is deleted after success and kept after a refusal; the command refuses outside production, also as a dry run; the workflow offers only `live` and passes the workflow file tests. The import of R1-19 with and without the new columns.
 
-### [ ] R8-03 Member export with the e-mail address
+### [x] R8-03 Member export with the e-mail address (2026-12-09)
 - Model: opus
 - Needs: R8-01
 - Can: The board gets a member list with e-mail addresses, kinds and the invitation choice, to invite members and check the register (decided by Tobi on 9 December 2026, R1-15 question 1).

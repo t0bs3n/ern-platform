@@ -122,3 +122,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-09 R1-34: Each night the backup also writes an encrypted copy that only the two key holders can open; once a week the server sends it to ERN's Koofr folder and deletes its copies there that are older than 30 days.
 - 2026-12-09 R8-01: Each member has a kind of membership (ordinary, extraordinary, not set) and an honorary mark, set by an admin and chosen when an application is approved; only ordinary members will vote.
 - 2026-12-09 R8-04: Members can ask for assembly invitations by post instead of e-mail (statutes § 13 (4)); admins see the list "Invite in writing", and changing the choice for a member asks for the password again.
+- 2026-12-09 R8-03: The member export now holds the e-mail address, the kind of membership, the honorary mark and the invitation choice; members who have left are not in it.
