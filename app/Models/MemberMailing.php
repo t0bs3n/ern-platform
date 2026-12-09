@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * One e-mail to all members (R8-05, docs/DATA_MODEL.md). Only the subject and the body are fillable;
+ * `kind`, `status` and `created_by` are set with forceFill from the server's own values.
+ * No address is stored: the recipients are read from `users` at sending time (App\Members\MailingRecipients).
+ */
+class MemberMailing extends Model
+{
+    public const KIND_GENERAL = 'general';
+
+    public const KIND_INVITATION = 'invitation';
+
+    public const DRAFT = 'draft';
+
+    public const WAITING = 'waiting';
+
+    public const SENDING = 'sending';
+
+    public const PAUSED = 'paused';
+
+    public const SENT = 'sent';
+
+    public const CANCELED = 'canceled';
+
+    public const STATUS_LABELS = [
+        self::DRAFT => 'Draft',
+        self::WAITING => 'Waiting',
+        self::SENDING => 'Sending',
+        self::PAUSED => 'Paused',
+        self::SENT => 'Sent',
+        self::CANCELED => 'Canceled',
+    ];
+
+    public const MAX_SUBJECT = 150;
+
+    public const MAX_BODY = 10000;
+
+    protected $table = 'member_mailings';
+
+    protected $fillable = ['subject', 'body'];
+
+    protected function casts(): array
+    {
+        return [
+            'started_at' => 'datetime',
+            'finished_at' => 'datetime',
+        ];
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::DRAFT;
+    }
+
+    public function isGeneral(): bool
+    {
+        return $this->kind === self::KIND_GENERAL;
+    }
+
+    public function statusLabel(): string
+    {
+        return self::STATUS_LABELS[$this->status] ?? $this->status;
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function sender(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sent_by');
+    }
+
+    /** @return HasMany<MemberMailingFailure, $this> */
+    public function failures(): HasMany
+    {
+        return $this->hasMany(MemberMailingFailure::class, 'mailing_id');
+    }
+}

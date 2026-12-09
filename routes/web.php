@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\LectureProposalAdminController;
 use App\Http\Controllers\Admin\LectureSeriesAdminController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\ManualProposalController;
+use App\Http\Controllers\Admin\MemberMailingController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
@@ -275,6 +276,16 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('members/export', [MembersAdminController::class, 'export'])->middleware('password.confirm')->name('admin.members.export');
         // "Invite in writing" (R8-04): the members who excluded e-mail for assembly invitations.
         Route::get('members/by-post', [MembersAdminController::class, 'byPost'])->name('admin.members.by-post');
+        // E-mails to all members (R8-05): write, preview and test. Admins only, no fresh password check
+        // (the release asks it only for sending, R8-06). Before `members/{member}`; `{mailing}` is a number.
+        Route::get('members/mailings', [MemberMailingController::class, 'index'])->name('admin.members.mailings.index');
+        Route::get('members/mailings/new', [MemberMailingController::class, 'create'])->name('admin.members.mailings.create');
+        Route::post('members/mailings', [MemberMailingController::class, 'store'])->name('admin.members.mailings.store');
+        Route::get('members/mailings/{mailing}', [MemberMailingController::class, 'edit'])->whereNumber('mailing')->name('admin.members.mailings.edit');
+        Route::put('members/mailings/{mailing}', [MemberMailingController::class, 'update'])->whereNumber('mailing')->name('admin.members.mailings.update');
+        Route::delete('members/mailings/{mailing}', [MemberMailingController::class, 'destroy'])->whereNumber('mailing')->name('admin.members.mailings.destroy');
+        Route::post('members/mailings/{mailing}/test', [MemberMailingController::class, 'test'])->whereNumber('mailing')
+            ->middleware('throttle:mailing-test')->name('admin.members.mailings.test');
         Route::get('members/{member}', [MembersAdminController::class, 'show'])->whereNumber('member')->name('admin.members.show');
         // The kind of membership (R8-01). The gate comes before the password check.
         Route::put('members/{member}/kind', [MembersAdminController::class, 'updateKind'])->whereNumber('member')

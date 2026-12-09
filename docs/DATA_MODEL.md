@@ -635,9 +635,11 @@ At most one mailing is `sending` or `paused` at a time; others wait. Who reads a
 
 Kept: `general` mailings 2 years after `finished_at` (or after `created_at` for drafts and canceled ones), deleted by the daily job of R8-06; `invitation` mailings as long as their assembly (the proof of the calling). Proposed in the safe direction; Tobi confirms with the privacy text (R8-23).
 
+As built by R8-05: the table has every column above except `assembly_id`. R8-08 adds it together with `assemblies.invitation_mailing_id` (the two keys point at each other, so one migration adds both). The timestamp columns are explicitly nullable (MySQL and MariaDB). Written only by R8-05: `kind` `general`, `status` `draft`, `subject`, `body`, `created_by`; the other columns wait for R8-06. A draft can be changed and deleted; any other status is read-only. A mailing of kind `invitation` is never shown or changed on the e-mail pages of R8-05. The recipients are chosen in one class, `App\Members\MailingRecipients`: approved members whose membership has not ended and who have not sent "End my membership" (decided by Tobi, 9 December 2026, the same rule as the export). `created_by` and `sent_by` are in `AnonymizeMember::REFERENCES` as `keep`.
+
 ### member_mailing_failures (personal data)
 
-`mailing_id` (foreignId, cascadeOnDelete), `user_id` (foreignId → users, cascadeOnDelete); primary key both. A member whose address the mail library refused as unusable (never a temporary refusal of the mail server: then sending pauses and tries again). Shown to admins by name on the mailing page and, for an invitation, in the list "Invite in writing". Deleted 90 days after the mailing's `finished_at`. `REFERENCES`: `delete`.
+`mailing_id` (foreignId, cascadeOnDelete), `user_id` (foreignId → users, cascadeOnDelete); primary key both. A member whose address the mail library refused as unusable (never a temporary refusal of the mail server: then sending pauses and tries again). Shown to admins by name on the mailing page and, for an invitation, in the list "Invite in writing". Deleted 90 days after the mailing's `finished_at`. `REFERENCES`: `delete`. As built by R8-05: the table exists, nothing writes to it yet (R8-06). `AnonymizeMember` also deletes the member's rows in the same transaction, and the key cascades when a mailing is deleted.
 
 ### assemblies
 

@@ -127,6 +127,11 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // "Send a test to me" on an e-mail to all members (R8-05): five an hour per admin. The key holds no readable id.
+        RateLimiter::for('mailing-test', fn (Request $request) => Limit::perHour(5)
+            ->by(LimitKey::for('mailing-test', (string) $request->user()?->id))
+            ->response(fn (Request $request, array $headers) => back()->with('status', 'You sent five tests in the last hour. Please try again later.')));
+
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [
             Limit::perHour(5)->by('contact-hour|'.$request->user()?->id),

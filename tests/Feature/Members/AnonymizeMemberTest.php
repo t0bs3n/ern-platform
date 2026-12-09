@@ -7,6 +7,8 @@ use App\Enums\Role;
 use App\Members\AnonymizeMember;
 use App\Models\ContentLog;
 use App\Models\LectureProposal;
+use App\Models\MemberMailing;
+use App\Models\MemberMailingFailure;
 use App\Models\ProposalFeedback;
 use App\Models\Publication;
 use App\Models\TeamSignIn;
@@ -169,5 +171,25 @@ class AnonymizeMemberTest extends TestCase
 
         $this->assertSame($member->id, $proposal->fresh()->owner_id);
         $this->assertSame($member->id, $feedback->fresh()->sent_by);
+    }
+
+    public function test_ending_a_membership_deletes_the_members_mailing_failures_and_keeps_the_mailing(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $mailing = (new MemberMailing)->fill(['subject' => 'Invented subject', 'body' => 'Invented text'])
+            ->forceFill(['kind' => 'general', 'status' => 'sent', 'created_by' => $member->id, 'sent_by' => $member->id]);
+        $mailing->save();
+        MemberMailingFailure::create(['mailing_id' => $mailing->id, 'user_id' => $member->id]);
+        MemberMailingFailure::create(['mailing_id' => $mailing->id, 'user_id' => $other->id]);
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertSame([$other->id], MemberMailingFailure::query()->pluck('user_id')->all());
+        $kept = $mailing->fresh();
+        $this->assertNotNull($kept);
+        $this->assertSame($member->id, $kept->created_by);
+        $this->assertSame($member->id, $kept->sent_by);
+        $this->assertSame('delete', AnonymizeMember::REFERENCES['member_mailing_failures.user_id']);
     }
 }

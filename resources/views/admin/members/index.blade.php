@@ -79,6 +79,7 @@
             <h2 class="x-h2" style="margin:0">Member list</h2>
             <div class="x-row">
                 <a class="x-link" href="{{ route('admin.members.by-post') }}">Invite in writing ({{ $byPostCount }})</a>
+                <a class="x-link" href="{{ route('admin.members.mailings.index') }}">E-mails to all members</a>
                 <form method="POST" action="{{ route('admin.members.export') }}">
                     @csrf
                     <p class="x-small x-muted" id="export-note" style="margin:0 0 .5rem;max-width:22rem">The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done.</p>

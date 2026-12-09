@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * A member an e-mail to all members could not be addressed to (R8-05 creates the table, R8-06 fills it).
+ * The key is both columns; there is no id and no timestamp. Deleted 90 days after the mailing finished.
+ */
+class MemberMailingFailure extends Model
+{
+    protected $table = 'member_mailing_failures';
+
+    public $incrementing = false;
+
+    public $timestamps = false;
+
+    protected $guarded = [];
+
+    /** @return BelongsTo<MemberMailing, $this> */
+    public function mailing(): BelongsTo
+    {
+        return $this->belongsTo(MemberMailing::class, 'mailing_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+}
