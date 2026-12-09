@@ -12,7 +12,7 @@ Each task names:
 - **Mockup:** where to look in `docs/mockup/`.
 - **Test:** what must be proven by tests.
 
-Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release starts, `/plan-release <n>` turns its outline into detailed tasks in this file.
+Releases 0 to 3 and 8 are detailed (release 8 is built after release 3 and before release 4). Releases 4 to 7 are outlines. Before a release starts, `/plan-release <n>` turns its outline into detailed tasks in this file.
 
 ---
 
@@ -589,7 +589,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Model: sonnet
 - Needs: R1-23
 - Can: A news image never gives away where or with which camera it was taken (SEC-28).
-- Do: `App\Http\Controllers\Admin\NewsController` saves every uploaded image again with PHP's GD, which drops the metadata. Add `"ext-gd": "*"` to `composer.json`, the same check as for `intl` in `scripts/server.sh` with a plain message, and the reason in `docs/DECISIONS.md`.
+- Do: `App\Http\Controllers\Admin\NewsController` saves every uploaded image again with PHP's GD, which drops the metadata. If R8-17 is built first, reuse its `App\Support\CleanImage` and its `ext-gd` check (keeping the news image's own size rules); otherwise add `"ext-gd": "*"` to `composer.json`, the same check as for `intl` in `scripts/server.sh` with a plain message, and the reason in `docs/DECISIONS.md`.
 - Test: A JPEG with a GPS block is stored without it. The other allowed types still upload. An editor passes, a member is refused with 403, a guest is sent to sign-in.
 
 ### [ ] R1-51 Smaller application points
@@ -1600,23 +1600,383 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R3-30, R3-27, R1-23, R2-26
 - Tobi: See `docs/HUMAN_TODO.md`, R3-31. Uploading main to live also ships the release 2 code, so the database goes live first (R2-26), or together with this release after its check. The board names the lecture team. An admin gives them the role on live. After the upload to live, the lecture team enters the real 2027 series, publishes it, and adds the selected 2027 speakers by hand (question 5).
 
-## Release 8: General Assembly (outline)
+## Release 8: General Assembly and board
 
-Built after release 3 and before release 4 (decided by Tobi on 9 December 2026). Run `/plan-release 8`. The rules come from the statutes, summarized in `docs/STATUTES.md` (§ 4, § 9, § 13 to § 15). There is no mockup for this part: the planner proposes the screens in the mockup's style and lists the new wording for Tobi. Every task here touches personal data or e-mail to people, so all are `Model: opus`.
+Built after release 3 and before release 4 (decided by Tobi on 9 December 2026). Planned on 9 December 2026 by `/plan-release 8`. The rules come from the statutes, summarized in `docs/STATUTES.md` (§ 4, § 5 (6), § 7, § 9, § 13 to § 15), and from `docs/DECISIONS.md` section 4 ("General Assembly", "Answers of 9 December 2026 (later in the day)", "Photos and the board list"). Data model: `docs/DATA_MODEL.md`, section "Release 8". There is no mockup for this part: each task proposes its screen in the mockup's style (admin tabs as in `js/65-admin.js`: `x-tabs`, `x-card`, `x-table` with `x-plaintable`, `x-list` and `x-item` rows, `x-tag`, `x-facts`; About Us as in `js/50-about.js`: `x-team`, `x-member`, `x-av`) and lists its new wording for Tobi. Tobi approves the wording in the release check (R8-29); anything odd becomes a new task.
 
-- Member export with the e-mail address (R1-15 question 1), logged as before
-- Kind of membership on each member (ordinary or extraordinary, honorary as a mark), set by an admin and carried by the member import; only ordinary members vote and stand for the board
-- Assemblies: an admin creates an assembly (date, place or video link, agenda as text); invitations at least 14 days ahead; the agenda names statute changes or dissolution when they are to be decided
-- Making an extraordinary member ordinary (statutes § 5 (6)): on the board's proposal the assembly votes on it like any question (more than 50% of the votes cast); when it passes, an admin changes the member's kind from the result with one click, logged with the assembly and the vote
-- A profile switch "Send assembly invitations by post, not by e-mail" (statutes § 13 (4)) and a list of those members for the board
-- E-mail to all approved members from the admin area: preview, sending in small batches by the scheduler, a record of when and to how many, no opt-out for assembly invitations except the switch above, no addresses visible to anyone
-- Attendance: who is present at an assembly (needed for the minutes), kept apart from the ballots
-- Votes during the meeting: the assembly leader opens and closes each vote; present ordinary members vote on their phone or computer; the subject of a vote (expulsion, honorary membership) is left out of it
-- Secret ballots: the platform stores who has voted, separately from the ballots, so nobody, admins included, can link a ballot to a person; a voter cannot vote twice
-- Single questions: Yes, No or Abstain; more than 50% of the votes cast, or three quarters where the statutes ask for it; abstentions count as not cast
-- Board elections: each voter gives up to 9 votes, at most one per candidate; most votes win; deputies numbered by result; single-person elections as well
-- Results: exact counts shown after closing, a result sheet for the minutes, minutes readable by every member, and what is deleted when
-- Check sheet and release check `[H]`, with a trial vote among the board before the first real assembly
+Release 8 needs only tasks that are done, tasks of this release, and the cutover (R1-23) where the live site is needed. It does not wait for the open tasks of release 1 after the launch: R8-17 brings the image cleaning (GD) that R1-50 then reuses.
+
+Applies to every task of this release:
+
+- **Access.** Every address under `/admin/assembly` uses `can:run-assembly`, a new gate for Admin only (in `App\Auth\Permissions`). Kinds of membership, e-mails to all members and the list "Invite in writing" sit in the Members tab under `can:manage-members` (Admin). Every admin task tests, for each of its addresses: an admin passes; a member, an editor, a lecture team member and a Database Lead are refused with 403; a guest is sent to sign-in. Every member page tests: an approved member passes; a guest is sent to sign-in; an account whose membership ended cannot reach it.
+- **Fresh password check (R1-28)** after the gate for: changing a kind of membership or the honorary mark, sending an e-mail to all members or an invitation, confirming a result, applying a result to a member, "Update the board list". Not for opening or closing a vote during the meeting.
+- **Secret ballots.** Follow `docs/DATA_MODEL.md`, "Secret ballots", to the letter. No log line, session value, flash, cache key, queued job, address or e-mail ever holds what a member voted. While a vote is open, nobody sees counts per answer or candidate.
+- **Only ordinary members vote and stand for the board** (§ 15 (4), § 9 (2)). Extraordinary members may attend and speak. The subject of a vote is left out of it (§ 7 (6), § 4 (4)).
+- **E-mails** are classes with HTML and plain text, sent one by one to the bare address (never with a display name, never with other addresses in To, Cc or Bcc), never queued, links built on the host of `config('app.url')`. They never hold a vote, a result, a candidate's name, another member's address or a password link.
+- **Text from people** is printed only with `{{ }}`; Markdown goes through the framework's converter with raw HTML off. No `{!!` in the new views or mails.
+- **Every limit** uses `App\Support\LimitKey` (R1-37).
+- **Ending a membership.** Every new foreign key to `users` goes into `AnonymizeMember::REFERENCES` and every new `users` column into `CLEARED_COLUMNS` or `REPLACED_COLUMNS`, as `docs/DATA_MODEL.md` says for it.
+- **New addresses** are added to `docs/DECISIONS.md` section 2 by the task that makes them. Every `{id}` uses `whereNumber`. The member pages sit under `/members/assemblies`, so `assemblies` joins `User::RESERVED_SLUGS` (R8-09).
+- **Times** are stored in UTC and shown in the assembly's time zone with the zone named ("18:00 (Berlin time)").
+- **Pages work without JavaScript.** Scripts only add comfort.
+- **US spelling, no em dashes.** "Ombudsperson" is the role. Candidates are never shown on a public page (question 1).
+- **Not part of this release:** postal addresses, dates of birth or phone numbers (decided 9 December 2026: the platform collects less than § 4 (5) allows); membership fees; the consent of all members to a change of purpose (§ 15 (5): in writing, outside the platform); voting by show of hands on the platform; proxies; candidates' own pages or texts; video meetings on the platform (the video link is a link); minutes written on the platform (they are written and signed outside, then uploaded); an opt-out of assembly invitations other than the switch of R8-04.
+
+### Open questions for Tobi
+
+When Tobi answers a question, write under it `Answered <date>: <answer>` and record the decision in `docs/DECISIONS.md`. A task that needs a question counts as waiting for Tobi until that line exists. Never build on the recommended answer alone.
+
+1. **Candidates on the ballot.** `docs/DECISIONS.md` section 3 says "Candidates of board elections are never shown on the platform." An online election cannot work without showing the names on the ballot. Recommended: the names are shown only to signed-in members on the assembly page while the election is open, and in the result inside the member area afterwards (§ 15 (6) asks for who was elected and the exact result). Never on a public page, never in an e-mail, never before the vote is opened. About Us shows only the elected board, after "Update the board list". Section 3 is changed to say so. (Needed by R8-12, R8-13, R8-14, R8-15, R8-20.)
+   Answered 2026-12-09: as recommended (names shown only to signed-in members while the election is open and in the result inside the member area; never public, never in an e-mail).
+2. **Kind of membership for new and existing members.** The platform does not know yet who is ordinary or extraordinary. Recommended: every existing member starts as "Not set" and cannot vote until the board's list is loaded (R8-02, R8-26) or an admin sets the kind. The join form does not ask (its wording stays as in the mockup); "Approve" asks the admin to choose "Ordinary member" or "Extraordinary member", and approving without a choice is refused. (Needed by R8-01, R8-02.)
+   Answered 2026-12-09: as recommended.
+3. **How presence is recorded.** Only members present may vote, and the minutes name them. Recommended: while the assembly is open, a member presses "I am present" on the assembly page (and "I am leaving the assembly" when leaving). The admin sees the list during the meeting, can add a member (for example someone in the room whose phone is out of battery, who then votes on a borrowed device after signing in) and remove anyone who is not there. Only members on the list get a ballot. The chair reads the number out before each vote. (Needed by R8-10, R8-13.)
+   Answered 2026-12-09: as recommended (members check in themselves; an admin can add or remove).
+4. **Board elections: chairs, places and ties.** DECISIONS gives each voter 9 votes and says deputies are numbered by result, but not how the 1st and 2nd chair are found. Recommended: an election has "Places to fill" from 1 to 9, and each voter has that many votes, so the assembly can hold one election for the whole board (9) or separate elections for 1st chair (1), 2nd chair (1) and deputies (up to 7). An election with a single candidate for one place is held as a question ("Do you elect ... as ...?", Yes, No, Abstain). On a tie at the last place, or a tie that decides the numbering, the platform marks "Tie" and elects nobody for those places; the assembly then holds a new election between the tied candidates. (Needed by R8-12, R8-14, R8-20.)
+   Answered 2026-12-09: as recommended.
+5. **A former board member who leaves ERN.** When a membership ends, the account is anonymized. Recommended: an About Us entry linked to that account is unlinked, its term ends on that day, and the name with the years stays under "Former board members" (association history, published with the person's agreement); the institution and the photo go. The privacy policy says so. If the answer is no, the entry is deleted instead. (Needed by R8-18, R8-19.)
+   Answered 2026-12-09: as recommended.
+
+### [ ] R8-01 Kind of membership on each member
+- Model: opus
+- Needs: R3-34, question 2
+- Can: An admin sees and sets whether a member is an ordinary or an extraordinary member, and whether honorary, so the platform knows who may vote and stand for the board.
+- Mockup: none: new screen, wording listed in the task (Members tab of `js/65-admin.js`: member list and member page)
+- Do:
+  - Migration: `users.membership_kind` (string(14), nullable) and `users.honorary` (boolean, default false), not fillable. `AnonymizeMember::CLEARED_COLUMNS` gets both.
+  - `App\Members\MembershipKind` with the two kinds, their labels ("Ordinary member", "Extraordinary member", empty: "Not set") and `mayVote(User)`: approved, not ended, kind `ordinary`.
+  - Member page in the admin area: a card "Kind of membership" with the radios "Ordinary member", "Extraordinary member", "Not set", the checkbox "Honorary member" and "Save the kind of membership"; help line: "Only ordinary members vote at the General Assembly and can be elected to the board (statutes § 15, § 9). Honorary members keep their kind." `PUT /admin/members/{member}/kind`, `can:manage-members` and the fresh password check. Message: "Kind of membership saved." Refused for an ended membership.
+  - When the member holds an open board entry (R8-19 once built; until then any linked entry) and the kind leaves `ordinary`, the page shows: "This member is on the board. The office ends with the ordinary membership (statutes § 9 (2)). Update About Us." Nothing changes by itself.
+  - Member list: a column "Kind" ("Ordinary", "Extraordinary", "Not set", with ", honorary") and a filter "Kind not set".
+  - "Approve" on an application (R1-10) gets the required radios "Ordinary member" / "Extraordinary member" (question 2). Refused without: "Choose the kind of membership."
+  - The profile shows the member's own kind read-only under "My details": "Your membership: Ordinary member" (plus ", honorary member"; "Not set yet. The board adds it." when empty). "Download my data" adds `kind_of_membership` and `honorary_member`.
+  - Log lines `kind_set`, `honorary_set`, `honorary_removed` in `member_admin_log` (ids and words only, see `docs/DATA_MODEL.md`).
+- Test: An admin sets and changes the kind and the mark, with log lines that hold no name; without a fresh password check the password is asked first; an ended member is refused. Approving without a kind is refused, with one sets it. The member sees their own kind and finds it in the download, not another member's. The column and filter. `mayVote` for each kind, for an unapproved and an ended account. Access on both addresses as stated for the release. The anonymization clears both columns.
+
+### [ ] R8-02 Kinds of membership from a file, and in the member import
+- Model: opus
+- Needs: R8-01, question 2
+- Can: The board's list of ordinary and extraordinary members is loaded on the live site in one go, without anyone clicking through 683 members, and without the list ever touching staging, GitHub or the chat.
+- Mockup: none: new screen, wording listed in the task (no screen: a command and a workflow button)
+- Do:
+  - A command `ern:import-membership-kinds` with `--dry-run`, using the live-only guard of R1-25 (`RunsOnLiveOnly`), reading only `storage/app/private/imports/membership-kinds.csv`. Columns `email` (required), `kind` (`ordinary` or `extraordinary`, required), `honorary` (`yes`, `no` or empty, optional); the same reading rules as R1-19 (UTF-8, comma or semicolon, column names without capitals, at most 2 MB and 5,000 rows, unknown columns stop the file).
+  - All rows or none. Problems are reported by row number and a short reason only ("Row 7: no member with this e-mail address", "Row 9: kind must be ordinary or extraordinary"). An address of an ended membership counts as unknown. The output never holds a name or an address. Members not in the file stay as they are.
+  - After a successful run the file is deleted. One `kind_set` line per changed member (actor empty, detail the kind) and one `kinds_imported` line with `rows:N`.
+  - A workflow "Set kinds of membership" like "Import members": branch `main`, environment `live` only, steps "trial run" and "import", the same pinned actions and no secrets in a step that runs Composer (R1-24, R1-40).
+  - The member import of R1-19 accepts the same two optional columns `kind` and `honorary`, in case the board's list is ready before the cutover. Its other rules stay.
+  - `docs/DEPLOY.md`: a section "Setting the kinds of membership (live only)" in the form of "Importing the members".
+- Test: An invented file sets kinds and marks; a dry run changes nothing; one bad row stops all; unknown and ended addresses are reported by row only; the output holds no name or address; the file is deleted after success and kept after a refusal; the command refuses outside production, also as a dry run; the workflow offers only `live` and passes the workflow file tests. The import of R1-19 with and without the new columns.
+
+### [ ] R8-03 Member export with the e-mail address
+- Model: opus
+- Needs: R8-01
+- Can: The board gets a member list with e-mail addresses, kinds and the invitation choice, to invite members and check the register (decided by Tobi on 9 December 2026, R1-15 question 1).
+- Mockup: none: new screen, wording listed in the task (the existing "Export" of the Members tab)
+- Do:
+  - `MemberListCsv::COLUMNS` adds "E-mail", "Kind", "Honorary" and "Invitation by post" (the last from R8-04 when built; until then left out). Ended memberships stay out. Every cell keeps the formula guard.
+  - The line above the button reads: "The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done." (new wording).
+  - Still `manage-members`, the fresh password check and the `list_exported` log line.
+  - `docs/privacy-policy-draft.md` section 4: the sentence "It holds no e-mail addresses." becomes the new content (the marker for release 8 goes).
+- Test: The file holds the address, kind and mark of approved members and nothing of an ended one; formula guard on the new cells; the log line; a member and an editor are refused with 403, a guest is sent to sign-in; without a fresh password check the password is asked first.
+
+### [ ] R8-04 "Send assembly invitations by post"
+- Model: opus
+- Needs: R8-01
+- Can: A member who does not want invitations by e-mail says so in the profile (statutes § 13 (4)); the board sees whom to invite in writing.
+- Mockup: none: new screen, wording listed in the task (`js/60-members.js`, profile, "Visibility" card; Members tab)
+- Do:
+  - Migration: `users.invite_by_post` (boolean, default false) and `users.invite_by_post_at` (timestamp, nullable); both in `CLEARED_COLUMNS`.
+  - Profile, a card "General Assembly": the switch "Send assembly invitations by post, not by e-mail" with the help line "Under the statutes (§ 13 (4)) an e-mail is enough unless you exclude it. If you switch this on, the board invites you by letter to the address it has for you. The platform does not store postal addresses: if the board may not have yours, write to board@esportsresearch.net." Saved with the profile; turning it on stores the time.
+  - Admin member page: the same switch for a member who excluded e-mail by letter (`PUT /admin/members/{member}/by-post`, `manage-members`). Log lines `by_post_on`, `by_post_off`.
+  - `GET /admin/members/by-post`, "Invite in writing": the members with the switch on (name, member since, kind, "since <date>"), and, per assembly invitation (R8-08), the members whose address could not be used. Line on top: "These members get no invitation e-mail. Invite them by letter at least 14 days before the assembly." A link "Invite in writing (N)" on the Members tab.
+  - "Download my data" adds `assembly_invitations_by_post` and its time.
+- Test: The member switches it on and off, the time is stored and cleared; another member's switch cannot be changed (no member id in the form); the admin switch with log lines; the list shows exactly the members with the switch and no ended member; access on both admin addresses as stated for the release; a guest posting the profile is sent to sign-in.
+
+### [ ] R8-05 E-mail to all members: write, preview and test
+- Model: opus
+- Needs: R8-04
+- Can: An admin writes one message to all members, sees exactly how it will look, and sends a test to their own address.
+- Mockup: none: new screen, wording listed in the task (Members tab of `js/65-admin.js`)
+- Do:
+  - Migrations `member_mailings` and `member_mailing_failures` as in `docs/DATA_MODEL.md`; models; `created_by`, `sent_by` and `member_mailing_failures.user_id` in `REFERENCES`.
+  - `GET /admin/members/mailings`: the list "E-mails to all members" (subject, status, started, "sent to N of M", by whom), newest first, with "Write an e-mail to all members".
+  - `GET /admin/members/mailings/new` and `/{mailing}`: fields "Subject" (at most 150) and "Message" (at most 10,000, Markdown, help line "Plain text. Lines starting with - become a list. Links are written as https://... ."); "Save the draft"; "Preview" shows the HTML and the plain text side by side; "Send a test to me" sends it once to the admin's own address (5 an hour per admin) with "[Test]" before the subject.
+  - Every message ends with the fixed footer: "You receive this e-mail because you are a member of the Esports Research Network. Questions: board@esportsresearch.net." No unsubscribe link (DECISIONS: members cannot opt out of association messages; R8-04 covers invitations).
+  - The page states who will receive it: "This goes to N approved members, one e-mail each. Nobody sees another member's address." Ended, unapproved and imported members without a password are counted as members (they are members); ended ones are never counted.
+  - A draft can be changed and deleted; once sending started it is read-only.
+  - `App\Mail\MemberMailingMail` (HTML and plain text).
+- Test: Draft, change, preview, delete; the test goes only to the admin's own address and is limited; raw HTML in the message is not rendered; the footer is in both versions; the count leaves out ended and unapproved accounts; access on every address as stated for the release.
+
+### [ ] R8-06 E-mail to all members: sending in batches
+- Model: opus
+- Needs: R8-05
+- Can: The message reaches every member through the hosting's mailbox without hitting its limit, and the board sees when it went out and to how many.
+- Mockup: none: new screen, wording listed in the task
+- Do:
+  - "Send to all members" on a draft (`POST /admin/members/mailings/{mailing}/send`, `manage-members`, fresh password check) asks on its own page: "Send this e-mail to N members now? It goes out in small batches over the next minutes and cannot be called back." (new wording). The status becomes `waiting`, then `sending`; `started_at` and `recipients_count` are set.
+  - A command `ern:send-member-mailings`, scheduled every minute with `withoutOverlapping(10)`: takes the oldest `waiting` or `sending` mailing (one at a time), sends up to `ern.mailing.batch` (default 40) e-mails, one by one, with `ern.mailing.pause_ms` (default 1,000) between them, to approved, not ended members with `id > cursor_user_id` in id order (invitations also leave out `invite_by_post`, counted in `by_post_count`), and moves the cursor after each one. Never through the jobs table.
+  - An address the mail library refuses as unusable: a `member_mailing_failures` row, `failed_count` + 1, a log line with member id and error class only, go on. Any other error: stop this run, status `paused` with `pause_reason` `mail-server`, try again next minute; after 30 minutes paused the overview says so (R8-21).
+  - When no member is left above the cursor: status `sent`, `finished_at`. Log line `mailing_sent` in `member_admin_log` (actor: who pressed send, detail `mailing:<id> sent:<n>`).
+  - "Stop sending" (`POST /admin/members/mailings/{mailing}/cancel`) sets `canceled`; what went out stays counted.
+  - The mailing page shows: "Started <time>, finished <time>. Sent to N of M members. Could not be sent to K: <names>." (new wording; names, never addresses).
+  - A daily job deletes `general` mailings 2 years after `finished_at` (or `created_at`) and failure rows 90 days after `finished_at`.
+  - The mailer must be `smtp` on staging and live (as `ern:invite-members`); otherwise the command sends nothing and the page says "Sending is switched off: the mail settings are not complete." (new wording).
+- Test: A run sends at most one batch in id order and moves the cursor; a member approved during sending above the cursor gets it, one below does not; an ended member never; an unusable address is skipped and listed; a transport error pauses and the next run continues without sending anyone twice; two runs at once send nothing twice; the record counts; a canceled mailing sends no more; no e-mail address in any log line or the database; one recipient per e-mail; the delete job with a fake clock; access and the fresh password check on the send and cancel addresses.
+
+### [ ] R8-07 Assemblies in the admin area
+- Model: opus
+- Needs: R8-01
+- Can: An admin prepares a General Assembly: title, date and time, in person, hybrid or online, place or video link, and the agenda.
+- Mockup: none: new screen, wording listed in the task (a new admin tab "Assembly" after "Members", in the style of the Teaching tab of `js/65-admin.js`)
+- Do:
+  - Gate `run-assembly` (Admin) in `App\Auth\Permissions`, the tab "Assembly" in `AdminAreaController::TABS`. Migration `assemblies` as in `docs/DATA_MODEL.md` (`created_by` in `REFERENCES`).
+  - `GET /admin/assembly`: "General Assemblies", a table (Title, Date, Format, Status: "Draft", "Invited", "In session", "Ended", "Canceled") and "Prepare an assembly".
+  - `GET /admin/assembly/new`, `GET|PUT /admin/assembly/{assembly}`: "Title", "Date", "Time", "Time zone", "Format" ("In person", "Hybrid", "Online"), "Place" (required for in person and hybrid), "Video link" (https only, required for hybrid and online), "Agenda" (help: "One item per line. The invitation lists them with numbers."), four boxes under "The agenda names" ("a change of the statutes", "the dissolution of the association", "a merger or split", "a change of the legal form") with the help line "A decision on these is only possible when the invitation names it (statutes § 13 (5)).", and "Words of the board in the invitation" (optional).
+  - "Delete the draft" for a draft only; "Cancel the assembly" for an invited one (status `canceled`; the page reminds: "Tell the members with an e-mail to all members.").
+  - Once invited, the fields named in `docs/DATA_MODEL.md` are read-only, with the line "The invitation has gone out. To change date, place or agenda, cancel this assembly and invite again."
+  - Log lines `assembly_created`, `assembly_canceled` in `member_admin_log` (detail `assembly:<id>`).
+- Test: Create, change, delete a draft; the format rules for place and link; a link that is not https is refused; the agenda limits; locked fields after the status `invited` (set directly in the test); cancel; raw HTML in the agenda is not rendered; access on every address as stated for the release.
+
+### [ ] R8-08 The invitation
+- Model: opus
+- Needs: R8-06, R8-07
+- Can: The board invites every member at least 14 days ahead, with the agenda, the time and the place, by e-mail, except members who asked for post (§ 13 (4), (5)).
+- Mockup: none: new screen, wording listed in the task
+- Do:
+  - On the assembly page: "Preview the invitation" (HTML and plain text) and "Send the invitation" (`POST /admin/assembly/{assembly}/invite`, fresh password check, its own confirmation page as in R8-06).
+  - `App\Mail\AssemblyInvitation`, subject "Invitation: <title> on <date>" (new wording), body: the date and time with the zone named; "In person at <place>", "Online: <video link>" or both; the numbered agenda; the board's words; the line "Only ordinary members vote (statutes § 15). All members may attend and speak."; "To vote, sign in to the member area at <link to the assembly page>. If you have not set a password yet, use "Forgot your password?" on the sign-in page."; and the footer of R8-05. The video link is in the e-mail because the statutes ask the invitation to name the place.
+  - Sending creates a `member_mailings` row of kind `invitation` and uses the batching of R8-06; the assembly becomes `invited` and keeps `invitation_mailing_id`.
+  - The 14 days (§ 13 (4)): sending is refused when the assembly's date, in its time zone, is less than 15 days after today, so that 14 whole days lie between: "The assembly is less than 14 days away. Move the date, or the assembly is not properly called (statutes § 13 (4))." (new wording; the reading is checked by the board in R8-24). When the last batch goes out on a later day than the first and that day is too late, the assembly page and the overview warn (R8-21).
+  - A second invitation of the same assembly is refused.
+  - The list "Invite in writing" (R8-04) shows, for this assembly, the members with the post switch and those whose address could not be used.
+- Test: The preview; sending refused 14 and accepted 15 days ahead (fake clock, Berlin and another zone); the members with the post switch get nothing and are counted; the e-mail holds date, zone, place or link and the numbered agenda in both versions, and no other member's address; a second send is refused; the late-batch warning; access and the fresh password check.
+
+### [ ] R8-09 Assembly pages for members
+- Model: opus
+- Needs: R8-08
+- Can: A member finds the next General Assembly in the member area, with date, place or video link and agenda, and later reads what was decided.
+- Mockup: none: new screen, wording listed in the task (member area of `js/60-members.js`: `x-card`, `x-facts`)
+- Do:
+  - `assemblies` joins `User::RESERVED_SLUGS`; a migration renames a member whose slug is `assemblies` to the next free one. Routes before the researcher route.
+  - `GET /members/assemblies`: "General Assemblies", upcoming first, then past ones (invited, open, ended; never draft or canceled).
+  - `GET /members/assemblies/{assembly}`: the facts (Date, Time with zone, Format, Place, Video link), the numbered agenda, "Your membership: Ordinary member, you may vote." / "Extraordinary member: you may attend and speak. Only ordinary members vote (statutes § 15)." / "Your kind of membership is not set yet. Write to board@esportsresearch.net before the assembly." The parts for presence (R8-10), ballots (R8-13) and results (R8-14, R8-15) come with those tasks.
+  - The member overview (R1-14) gets the line "General Assembly on <date>" with "See the agenda" while an assembly is invited or open.
+  - A small script in `public/js/ern.js` asks `GET /members/assemblies/{assembly}/state` (a JSON number that changes when presence, votes or results change; no names, no counts per answer) every 15 seconds while the assembly is open and shows "Something changed. Reload the page." without reloading by itself. Without scripts the page has a "Reload" link.
+- Test: The list and the page for a member; a draft and a canceled assembly answer 404; a guest is sent to sign-in; an ended account cannot reach them; the three kind lines; the overview line; the state address answers only to members and holds no name; a member slugged `assemblies` is renamed and the researcher pages still work.
+
+### [ ] R8-10 Attendance
+- Model: opus
+- Needs: R8-09, question 3
+- Can: The assembly is started and ended on the platform, and the attendance list needed for the minutes and for voting is kept, separate from the ballots.
+- Mockup: none: new screen, wording listed in the task
+- Do:
+  - Migration `assembly_attendance` as in `docs/DATA_MODEL.md` (`user_id` `unlink`, `added_by` `keep` in `REFERENCES`; `AnonymizeMember` empties `user_id`, the name stays).
+  - Admin: "Start the assembly" (`POST /admin/assembly/{assembly}/open`, only when invited and on its day) and "End the assembly" (`/end`, refused while a vote is open or not confirmed: "Close and confirm every vote first.").
+  - Member page while open: "I am present" (`POST /members/assemblies/{assembly}/present`) and "I am leaving the assembly" (`POST .../leave`). After pressing: "You are on the attendance list." Only approved members; the name and kind are copied.
+  - `GET /admin/assembly/{assembly}/attendance`: "Attendance": "N members present: M ordinary, K extraordinary", the list (name, kind, "added by an admin" when so, "left" when so), "Add a member" (search by name among approved members) and "Remove" per row. Changes only while open.
+  - The attendance list never shows or stores anything about votes.
+- Test: Start only on the day; check in, leave, come back; an admin adds and removes; nothing changes before start or after end; end refused with an open vote; the copied name stays after the membership ends and the link is gone; an extraordinary member can check in; access on every address (a member cannot add someone else: no member id in the member's form).
+
+### [ ] R8-11 Votes: the data and the secret ballot box
+- Model: opus
+- Needs: R8-10
+- Can: The platform can take votes so that only those entitled vote, each only once, and nobody, admins included, can link a ballot to a person (§ 15 (2)).
+- Mockup: none: new screen, wording listed in the task (no screen: data and one function)
+- Do:
+  - Migrations `assembly_votes`, `assembly_candidates`, `assembly_vote_exclusions`, `assembly_voters`, `assembly_ballots` exactly as in `docs/DATA_MODEL.md`, with their `REFERENCES` entries.
+  - `App\Assembly\Eligibility::check(User, AssemblyVote)`: the reasons "This vote is not open.", "Only ordinary members vote (statutes § 15).", "You are not on the attendance list. Press "I am present" first.", "You are the subject of this vote and do not vote on it (statutes § 7, § 4).", "You are left out of this vote.", "You have voted already in this vote." (new wording).
+  - `App\Assembly\CastBallot` as in "Secret ballots", points 1 to 5: one transaction, vote row locked, eligibility checked inside the lock, voters row then ballot row with a random 32-character hex id, nothing else written. A question takes `yes`, `no` or `abstain`; an election takes 0 to `places` distinct candidate ids of that vote, stored sorted. A database error is caught and thrown again as `App\Assembly\BallotNotStored` without message or bindings.
+  - The `AssemblyBallot` model: no timestamps, not incrementing, string key, no `HasUuids`, nothing fillable from a request.
+  - `App\Assembly\Tally::forVote()`: counts only (grouped), never single ballots.
+- Test:
+  - The tables have exactly the columns of the data model: `assembly_ballots` has no user, session, network or time column, `assembly_voters` no id and no time.
+  - Eligibility for each reason; an extraordinary, a not-set, an absent, a left, an excluded member and the subject are refused; an ended account is refused.
+  - A second ballot is refused, also when two casts race (the second sees the key); the counts of voters and ballots always match.
+  - 50 ballots cast in a row: their ids are not in insertion order and not sorted by time; reading them without an order gives no insertion order on MariaDB and MySQL (the GitHub runs).
+  - After a cast: the session holds no choice, no log line was written, the jobs table is empty, no cache key holds a choice; a forced database error logs no choice and no binding.
+  - An election ballot with too many names, a name of another vote, or a name twice is refused and stores nothing.
+
+### [ ] R8-12 Votes in the admin area: questions and elections
+- Model: opus
+- Needs: R8-11, question 1, question 4
+- Can: During the assembly an admin prepares each vote, opens it, watches how many have voted, closes it, or cancels it.
+- Mockup: none: new screen, wording listed in the task
+- Do:
+  - On the assembly page, "Votes": "Add a question" and "Add an election" (`GET|POST /admin/assembly/{assembly}/votes/new`), and each vote at `GET|PUT /admin/assembly/{assembly}/votes/{vote}`.
+  - A question: "Wording" and "Topic" ("General", "Change of the statutes", "Dissolution", "Merger or split", "Change of the legal form", "Expulsion of a member", "Honorary membership", "Making an extraordinary member ordinary"). The three-quarter topics are offered only when the assembly's agenda named them; their help line: "Needs three quarters of the votes cast (statutes § 15)." Expulsion, honorary and making ordinary need "Member" (search among approved members; for making ordinary only extraordinary members); that member is left out of the vote by itself. "Also leave out" adds further members (help line: "Only when the board decided so."). No topic for a change of purpose; the help line says: "A change of purpose needs the consent of all members in writing (statutes § 15). The platform cannot record it."
+  - An election: "Office" (for example "Board", "Auditor"), "Places to fill" (1 to 9; help: "Each voter has this many votes, at most one per candidate, and may give fewer."), and "Candidates": "Add a candidate" (search among approved ordinary members only; help: "Only ordinary members can be elected to the board (statutes § 9)."), "Remove". Candidates are listed alphabetically by last name. With one candidate for one place the page says: "Hold this as a question instead: "Do you elect <name> as <office>?"" and refuses to open it (question 4).
+  - Only while the assembly is open: "Open the vote" (`POST .../votes/{vote}/open`), "Close the vote" (`/close`), "Cancel the vote" (`/cancel`, confirmation: "Cancel this vote? Every ballot cast so far is deleted and nothing is counted."). A vote can be changed only as a draft. Several votes may be open at once.
+  - While open the page shows only "N of M have voted" (M: ordinary members present and not left out) and never counts per answer or candidate.
+  - Log lines `vote_opened`, `vote_closed`, `vote_canceled` (detail `vote:<id>`).
+- Test: Create both kinds; the three-quarter topics only with the agenda box; making ordinary only for an extraordinary member; candidates only ordinary and approved; the single-candidate election cannot be opened; open, close, cancel, with ballots and voters deleted on cancel; nothing can be opened before the assembly is open or after it ended; the open page holds no count per answer or candidate; access on every address as stated for the release.
+
+### [ ] R8-13 Voting on the member's page
+- Model: opus
+- Needs: R8-12, question 1, question 3
+- Can: A present ordinary member votes on a phone or computer, secretly, once per vote.
+- Mockup: none: new screen, wording listed in the task (member area: `x-card`, `x-check`, the buttons of `js/60-members.js`)
+- Do:
+  - On the assembly page, under "Open votes", one card per open vote. A question: the wording, the radios "Yes", "No", "Abstain", and "Cast my vote". An election: the office, "You have up to N votes, at most one per candidate. You may give fewer.", one checkbox per candidate (alphabetical), "Cast my vote" and "Abstain" (an empty ballot). Above both: "Your vote is secret. You cannot change it after casting it." (new wording).
+  - `POST /members/assemblies/{assembly}/votes/{vote}/ballot` (`throttle` 10 a minute per member through `LimitKey`) calls `CastBallot`. Success: redirect to the page with "Your vote is counted." and nothing else. A refusal of the choice (too many names) answers the page directly with the choice still ticked as plain page data, `no-store`, never through a redirect or the session; the ballot fields are added to `dontFlash`.
+  - After voting, or when not entitled, the card shows the reason from `Eligibility` instead of the form ("You have voted already in this vote.", and so on). An extraordinary member sees "Only ordinary members vote (statutes § 15). You may speak."
+  - The candidates are shown only here, only while the vote is open, only to signed-in members (question 1).
+- Test: A present ordinary member votes once per vote; the second try is refused; each refusal reason shows instead of the form; a forged post for a closed vote, another assembly's vote, or by an extraordinary or absent member stores nothing; too many names shows the page again with the ticks and writes nothing to the session; the success message holds no choice; the HTML of the page holds no count while the vote is open; a guest is sent to sign-in; the candidates are not in any public page.
+
+### [ ] R8-14 Counting, results and confirming
+- Model: opus
+- Needs: R8-13, question 4
+- Can: When a vote closes, the exact counts and the outcome appear; when the admin confirms the result, the record of who voted is deleted.
+- Mockup: none: new screen, wording listed in the task
+- Do:
+  - Closing (R8-12) runs `Tally` in the same transaction and writes `present_count`, `ballots_count`, the counts, `passed`, and for elections `votes`, `rank` and `outcome` on the candidates. It checks that the voters and ballots counts match and refuses to close otherwise ("The counts do not match. The vote stays open. Tell Claude." new wording).
+  - Rules (§ 15 (3), (5), DECISIONS): votes cast are yes plus no; abstentions do not count. `simple` passes when yes is more than half of the votes cast; `three_quarters` when yes is at least three quarters of them (integer arithmetic: `yes * 4 >= cast * 3`); no votes cast means not passed. Elections: most votes first; the first `places` with at least one vote are elected; a tie at the last place marks those candidates "Tie" and elects none of them; ties inside the elected keep the shared rank (question 4).
+  - The result card, for admins and members, once closed: questions "Yes: a, No: b, Abstain: c. Votes cast: a + b. Ordinary members present and entitled: n. Passed." or "Not passed." (with "Needs three quarters of the votes cast." for those topics); elections: each candidate with votes, rank and "Elected", "Tie" or "Not elected", empty ballots, ballots cast and members entitled. Until confirmed it carries "Not confirmed yet."
+  - "Confirm the result" (`POST .../votes/{vote}/confirm`, fresh password check) deletes the vote's voters, ballots and exclusions in the same transaction as setting `confirmed`. "Recorded who has voted, then deleted it when the result was confirmed. The ballots were never linked to anyone." is the line under every confirmed result (new wording).
+  - For an elected candidate, the admin ticks "Accepted the election" (`POST .../candidates/{candidate}/accepted`).
+- Test: Each majority rule at the edge (50% exactly is not passed, 75% exactly passes for three quarters, abstentions ignored, zero votes cast); elections with clear ranks, a tie at the last place, a tie inside, a candidate with no vote not elected; the mismatch refusal; confirm deletes voters, ballots and exclusions and keeps the counts; results show to a member only after closing; "Accepted the election"; access and the fresh password check on the confirm address.
+
+### [ ] R8-15 Result sheet and minutes
+- Model: opus
+- Needs: R8-14, question 1
+- Can: The minute taker gets a result sheet with everything the minutes need, and every member reads the attendance, the results and the signed minutes (§ 15 (6), (7)).
+- Mockup: none: new screen, wording listed in the task
+- Do:
+  - `GET /admin/assembly/{assembly}/result-sheet`: a page made for printing: title, date, time with zone, format, place or "Online"; "Chair of the assembly" and "Minute taker" (typed on the assembly page, saved to `chair_name`, `minute_taker_name`); "Members present: N (M ordinary, K extraordinary)" with the names; for each confirmed vote the wording, the counts and the outcome; for each election the elected with "Accepted the election" or "Acceptance not recorded"; the line "Votes were cast online and secretly (statutes § 15 (2))." A print stylesheet rule hides the frame.
+  - "Upload the signed minutes" (`POST /admin/assembly/{assembly}/minutes`, after the assembly ended): a PDF only, judged by its content (extension `fileinfo`), at most 10 MB, private disk at a random name; replacing deletes the old file after the commit.
+  - Member page of an ended assembly: "Record of the assembly" with the attendance names and numbers, the confirmed results, and "Download the signed minutes" (`GET /members/assemblies/{assembly}/minutes.pdf`, members only, `no-store`, `Content-Disposition: attachment`) once uploaded; otherwise "The signed minutes follow."
+  - Nothing of this on a public page.
+- Test: The sheet holds the names present, the counts and the elected; a PDF uploads and a renamed image is refused; the download for a member, 404 before upload, a guest sent to sign-in, an ended account refused; the record shows only confirmed results; access on the admin addresses as stated for the release.
+
+### [ ] R8-16 Making an extraordinary member ordinary from the result
+- Model: opus
+- Needs: R8-14
+- Can: After the assembly votes an extraordinary member into an ordinary one (§ 5 (6)), an admin applies it with one click, logged with the assembly and the vote (decided 9 December 2026).
+- Mockup: none: new screen, wording listed in the task
+- Do:
+  - Under a confirmed, passed vote of topic `make_ordinary`: "Make <name> an ordinary member" (`POST /admin/assembly/{assembly}/votes/{vote}/apply`, fresh password check). Sets `membership_kind` to `ordinary`, `applied_at`, `applied_by`; log line `kind_set` with detail `ordinary vote:<id>`. Afterwards: "Applied on <date>."
+  - Refused when not passed, not confirmed, already applied, the member is no longer approved, or already ordinary, each with a plain sentence.
+  - The member page (R8-01) shows the last change "Ordinary member since <date>, by the General Assembly of <date>".
+- Test: The happy path with its log line; each refusal; nothing changes for a not-passed vote; access and the fresh password check.
+
+### [ ] R8-17 Profile photo
+- Model: opus
+- Needs: R8-01
+- Can: A member adds one optional photo, shown where the initials are now, and removes it at any time (decided by Tobi on 9 December 2026).
+- Mockup: none: new screen, wording listed in the task (`js/60-members.js`: profile, directory and researcher page with `x-av`)
+- Do:
+  - `"ext-gd": "*"` in `composer.json`, the check in `scripts/server.sh` with a plain message like `intl`, and the reason in `docs/DECISIONS.md` (photos now, news images in R1-50). `App\Support\CleanImage`: accepts JPEG and PNG judged by content, at most 5 MB and 4,000 by 4,000 pixels (checked before decoding), crops to a centered square, scales to 400 by 400 and writes a new JPEG with GD, which keeps no metadata. R1-50 uses the same class.
+  - Migration: `users.photo_path`, `photo_updated_at`, `show_photo_on_about` (in `CLEARED_COLUMNS`). Private disk, `photos/<40 random characters>.jpg`; a replaced or removed file is deleted after the commit; `AnonymizeMember` deletes the file after the commit, and a missing file is not an error.
+  - Profile, a card "Photo": the photo or the initials, "Choose a photo" (`POST /members/profile/photo`), "Remove the photo" (`DELETE /members/profile/photo`), help line "Optional. JPG or PNG, up to 5 MB. We make it small and remove location and camera data. Signed-in members see it in the directory and on your page if you are listed." Messages: "Photo saved.", "Photo removed.", "This file is not a JPG or PNG photo.", "The photo is too large. Choose one under 5 MB." (new wording). 10 uploads an hour per member.
+  - Served by a controller: `GET /members/profile/photo` (own), `GET /members/directory/{slug}/photo` (listed members, `use-member-area`), both `no-store`, `image/jpeg`, `nosniff`. The directory cards and the researcher page show it in the `x-av` circle with `alt=""` (the name stands next to it); without a photo the initials stay.
+  - "Download my data" adds `photo` as a `data:image/jpeg;base64,...` value and `photo_updated_at`.
+- Test: A JPEG with a GPS block is stored without it; a PNG is stored as JPEG 400 by 400; a renamed text file, a too large file and a too large image are refused; replace and remove delete the old file; another member's photo cannot be changed; the directory photo answers for a listed member and 404 for an unlisted one, a guest is sent to sign-in; the download holds the photo; ending the membership deletes the file and clears the columns.
+
+### [ ] R8-18 Board entries linked to accounts
+- Model: opus
+- Needs: R8-17, question 5
+- Can: An About Us entry can be linked to a member's account, so name, institution and (if the member allows it) photo come from the profile; volunteers without an account can still be typed in (decided by Tobi on 9 December 2026).
+- Mockup: none: new screen, wording listed in the task (`js/50-about.js`, `personCard`; the Content tab's person form)
+- Do:
+  - Migration: `team_members.user_id` (foreignId, nullable, nullOnDelete; `REFERENCES` `unlink`).
+  - The person form (R1-04, `edit-content`) gets "Linked member account" (search among approved members by name; "No account: type the name"). While linked, "Name" and "Affiliation" are read from the profile and shown read-only; the typed `name` is refreshed as a copy on every save.
+  - Profile: when an entry is linked, the switch "Show my photo on About Us" (help line: "About Us is public. Your name and institution are shown there because you are on the board or a volunteer.") (new wording).
+  - About Us: a linked entry shows the profile's name and institution, the photo only with the switch (served at `GET /about/people/{person}/photo`, public, `Cache-Control: public, max-age=300`, 404 without link, switch or photo), and, for signed-in members only and only when the member is listed, a link to the researcher page.
+  - `AnonymizeMember`: a linked entry is unlinked, keeps the `name` copy, loses the affiliation (question 5; if the answer is no, the entry is deleted instead).
+- Test: Link and unlink with `content_log` lines; the page shows profile data while linked; the photo shows only with the switch; the photo address answers 404 without a link, without the switch or without a photo; the researcher link only for a signed-in member and a listed account; ending the membership unlinks and keeps the name; an editor links, a member and a Database Lead are refused with 403, a guest is sent to sign-in.
+
+### [ ] R8-19 Board terms and former board members
+- Model: opus
+- Needs: R8-18, question 5
+- Can: Each board entry has a term; ended terms move to "Former board members" on About Us with their years (decided by Tobi on 9 December 2026).
+- Mockup: none: new screen, wording listed in the task (`js/50-about.js`: "Former ERN Board Members")
+- Do:
+  - Migration: `team_members.term_from` and `term_until` (date, nullable). The person form gets "Term from" and "Term until" (help: "Leave empty while the term runs.").
+  - About Us: "Board Members" shows board entries whose term has not ended; "Former ERN Board Members" lists ended ones, newest end first: "<name>, Board member 2024 to 2026" (one year when both are the same) (new wording). The page block `about-former-board` stays below the list for names from before the platform, until an editor removes it.
+  - `AnonymizeMember`: an open term of a linked entry ends on the day the membership ends (§ 9 (2)).
+- Test: Current and former split by date (fake clock); years shown as one or two; the old text block still shows; ending a membership ends an open term; an editor changes terms, a member is refused with 403, a guest is sent to sign-in; About Us answers 200 with one h1.
+
+### [ ] R8-20 "Update the board list" after an election
+- Model: opus
+- Needs: R8-14, R8-19, question 1, question 4
+- Can: After a board election an admin makes the elected the current board on About Us, numbered by result, and the others former, in one step. Admin rights stay a separate manual step (decided 9 December 2026).
+- Mockup: none: new screen, wording listed in the task
+- Do:
+  - Under the confirmed board elections of an ended assembly: "Update the board list" (`GET /admin/assembly/{assembly}/board` shows a preview, `POST` applies; `administer`, fresh password check). The admin picks the elections that form the board (one block election, or 1st chair, 2nd chair and deputies, question 4). Refused while any of them has a "Tie" among the places or an elected person without "Accepted the election".
+  - Preview: "These become the board, in this order: 1. <name> (<role>) ..." and "These move to Former board members: ...", with the roles "1st Chair", "2nd Chair", "Deputy 1" to "Deputy 7" from the order of the result (separate elections: the chair elections first) (new wording).
+  - Applying, in one transaction: a re-elected member keeps their entry with the new role and position; a newly elected member gets a new entry linked to the account, `term_from` the assembly's date; current board entries not elected get `term_until` the day before. Volunteers are not touched. `content_log` lines per entry.
+  - Afterwards the line "About Us shows the new board. Admin rights did not change: give or remove them under Members." (new wording). Nobody gets or loses a role here.
+- Test: A block election and three separate elections give the right order and roles; ties and missing acceptances refuse; re-elected keep their entry; not re-elected become former; roles in `user_roles` are unchanged; access and the fresh password check.
+
+### [ ] R8-21 Overview lines for the assembly
+- Model: opus
+- Needs: R8-20
+- Can: Admins see on the admin overview what the assembly and the e-mails to members need next.
+- Mockup: none: new screen, wording listed in the task (`js/65-admin.js`, "Needs attention")
+- Do: In `App\Admin\Attention`, for `run-assembly` and `manage-members` only (owner "Admin"):
+  - "N members have no kind of membership set" (action "Open the member list", only while an assembly is prepared or invited);
+  - "Invite to <title> by <date> at the latest" (a draft assembly 15 to 30 days ahead; action "Open the assembly");
+  - "N members are invited in writing to <title>" (action "Invite in writing");
+  - "Some invitations to <title> went out fewer than 14 days ahead" (R8-08);
+  - "An e-mail to all members has paused for more than 30 minutes" (action "Open the e-mail");
+  - "A vote result of <title> waits for confirmation" (action "Open the assembly");
+  - "The signed minutes of <title> are not uploaded yet" (30 days after the end);
+  - "The board list waits for the election result of <title>" (an ended assembly with a confirmed board election and no update).
+- Test: Each line appears with matching data and goes when done; a lecture team member, an editor, a Database Lead and a plain member see none of them.
+
+### [ ] R8-22 Privacy list and policy draft for the General Assembly
+- Model: sonnet
+- Needs: R8-21
+- Can: The board has everything it needs to write the privacy section of release 8.
+- Mockup: none: new screen, wording listed in the task (documents only)
+- Do: Write `docs/privacy-release-8.md` in the form of `docs/privacy-release-3.md`, taken from `docs/DATA_MODEL.md`: the kind of membership and honorary mark, the post switch, the e-mails to all members and their record, assemblies, attendance with names kept as long as the association exists (also after leaving), candidates and results, the record of who voted and when it goes, what can never be linked and what the hosting could see (R8-24), the photo, linked board entries and former board members (question 5), the export with e-mail addresses. Update `docs/privacy-policy-draft.md` section 5: its sentence "For each assembly an admin marks which members are entitled to vote" is out of date (DECISIONS: the kind of membership decides), and the placeholders for this release.
+- Test: none. Documents; Tobi and the board check them in R8-23.
+
+### [H] R8-23 Privacy policy for the General Assembly and the photos
+- Needs: R8-22
+- Tobi: See `docs/HUMAN_TODO.md`, R8-23. The board adds section 5 of the privacy policy and the lines on photos, linked board entries and the export, from Claude's list, and confirms the keeping periods proposed for e-mails to all members. Must be done before release 8 goes live.
+
+### [H] R8-24 The statutes check
+- Needs: R8-14
+- Tobi: See `docs/HUMAN_TODO.md`, R8-24. The board compares `docs/STATUTES.md` and the voting rules as built with the German text: the 14 days, the majorities, who is left out of a vote, how the board is elected, and the limit of secrecy (someone with access to the hosting's database during an open vote). Confirm with `/done R8-24`; Claude records the answers in `docs/DECISIONS.md` and adds a task for every difference.
+
+### [H] R8-25 Mailbox limit and database logs at the hosting
+- Needs: none
+- Tobi: See `docs/HUMAN_TODO.md`, R8-25. Confirm the sending limit of ERN's mailbox (R1-45 has the forum figure), and ask all-inkl whether the database keeps a transaction log (binary log) or a query log, and for how long. Confirm with `/done R8-25`; Claude records the answers in `docs/DECISIONS.md` and adjusts `ern.mailing.batch` if needed.
+
+### [H] R8-26 The list of ordinary and extraordinary members
+- Needs: R8-02, R1-23
+- Tobi: See `docs/HUMAN_TODO.md`, R8-26. The board gives an admin the list of who is an ordinary and who is an extraordinary member, and who is honorary. Tobi places it on the live server and runs "Set kinds of membership" (trial run first). Never on staging, never in the chat or GitHub.
+
+### [ ] R8-27 Accessibility and phone pass
+- Model: sonnet
+- Needs: R8-21
+- Can: Every page of release 8 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off; voting on a phone is easy.
+- Mockup: none: new screen, wording listed in the task
+- Do:
+  - Go through every template of this release as in R1-20 and R3-28: one h1; labels on every field, radio and checkbox (the ballot as a `fieldset` with a `legend`); errors tied to their fields and the top notice of R1-52 (kind "Not saved." for forms, "Not sent." for mailings, and "Not counted." for a refused ballot, new wording); visible focus; buttons of at least 44 pixels on the ballot; the result tables in `x-table`; no horizontal scrolling at 360 pixels; the print view of the result sheet.
+  - With scripts off: check in, vote, read results, every admin form. Extend the R1-20 test to the new addresses that answer 200 for a member. Write what could only be checked by reading the code into the hand-over note.
+- Test: Every new page answers with exactly one h1 and a title; no `{!!` in the new views and mails; the ballot is a fieldset with a legend; a refused ballot shows the top notice.
+
+### [ ] R8-28 Release notes and check sheet
+- Model: sonnet
+- Needs: R8-27
+- Can: A person who did not build the release can check it, and the board can hold a trial vote.
+- Mockup: none: new screen, wording listed in the task
+- Do: Write `docs/checks/release-8.md` in the form of `docs/checks/release-3.md`, with about twenty tasks, each with the expected result (there is no mockup page; compare with the wording in the tasks):
+  - an admin: set kinds, export, write and test an e-mail to all members and send it, prepare an assembly, try to invite 13 days ahead (refused), invite, read "Invite in writing", start the assembly, add and remove a member, a question, a three-quarter question, an election with three candidates for two places, close, confirm, record acceptance, the result sheet, upload the minutes, make an extraordinary member ordinary, update the board list;
+  - a member (ordinary, extraordinary, and the subject of a vote): the post switch, the photo, the assembly page, check in, vote, try to vote twice, read the results and the minutes;
+  - a visitor: About Us with the board, a photo and former board members;
+  - the trial vote among the board (R8-29): at least three people, one question and one election, and the check that nobody can tell from the admin pages who voted what.
+  - List what is not part of this release. Plain words.
+- Test: none. The check sheet is a document; the people who check it in R8-29 are the test.
+
+### [H] R8-29 Release check on staging, with a trial vote among the board
+- Needs: R8-28, R8-24, R8-25
+- Tobi: See `docs/HUMAN_TODO.md`, R8-29. Start the upload to staging. A person who did not build it works through `docs/checks/release-8.md`. Then the board holds a trial vote on staging with their own staging accounts (invented names are fine; their own e-mail addresses), before the first real assembly. Findings go back to Claude as new tasks at the end of this release.
+
+### [H] R8-30 General Assembly on live
+- Needs: R8-29, R8-23, R8-26, R1-23
+- Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (the overview line of R8-21 is gone), and that the first invitation goes out at least 14 days before the assembly.
 
 ## Release 4: Conference pages (outline)
 

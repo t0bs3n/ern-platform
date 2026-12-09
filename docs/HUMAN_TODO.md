@@ -172,14 +172,48 @@ All answered on 9 December 2026; the answers are in `docs/DECISIONS.md`, section
 
 Already decided: the confirmation e-mail after "Become a Member" is a fixed text and repeats nothing that was typed in (4 December 2026).
 
-## Release 8: General Assembly, for the board
+## Release 8: General Assembly and board
 
-The statutes (summary in `docs/STATUTES.md`) allow digital assemblies and secret online voting (§ 13 (6), § 15 (2)), so nothing needs to change there. The board still decides:
+The statutes (summary in `docs/STATUTES.md`) allow digital assemblies and secret online voting (§ 13 (6), § 15 (2)). How long attendance lists, results and the record of who voted are kept was decided on 9 December 2026 (`docs/DECISIONS.md`). Before building, answer the five open questions at the top of release 8 in `docs/BACKLOG.md`; each has a recommended answer.
 
-- **Kind of membership:** before the first online vote, the board gives an admin the list of who is an ordinary and who is an extraordinary member, so the platform knows who may vote (only ordinary members, § 15 (4)).
-- **Data the statutes list but the platform does not collect:** date of birth, postal address and phone number (§ 4 (5)). If the board keeps them, it keeps them outside the platform; the privacy policy says so.
-- **How long** attendance lists, results and the record of who voted are kept.
-- The privacy policy gets a section on the assembly e-mails and on voting (drafted in `docs/privacy-policy-draft.md`).
+The platform collects no date of birth, postal address or phone number, although the statutes list them (§ 4 (5)); you confirmed on 9 December 2026 that less is better. If the board keeps them, it keeps them outside the platform, and the privacy policy says so.
+
+- **R8-23 Privacy policy for the General Assembly and the photos (about 30 minutes for you, plus the board).**
+  1. When R8-22 is built, Claude gives you `docs/privacy-release-8.md`: a plain list of what release 8 stores, who sees it and when it is deleted.
+  2. The board writes section 5 of the privacy policy from it (the draft in `docs/privacy-policy-draft.md` is updated by R8-22), and adds: the kind of membership and the honorary mark; the switch for invitations by post; that the member export now holds e-mail addresses; the profile photo (optional, members only, on About Us only with the member's own switch); that attendance lists with names, and the names and counts of candidates, are kept as long as the association exists, also after a member leaves; what happens to an About Us entry when a former board member leaves (question 5).
+  3. Confirm or change the keeping period Claude proposed for e-mails to all members (2 years; invitations as long as their assembly).
+  4. Type `/done R8-23`. Must be done before release 8 goes live.
+- **R8-24 The statutes check (about one hour for the board).** Claude's summary of the statutes is a working summary; the German text is binding. Please check these points against it and tell Claude the answers (they are not secrets):
+  1. **The 14 days (§ 13 (4)).** The platform refuses to send an invitation unless 14 whole days lie between the day it is sent and the day of the assembly (so: sent on 1 March, assembly on 16 March at the earliest). Is that the right reading, or is one day less enough?
+  2. **Majorities (§ 15).** More than half of the votes cast; three quarters of the votes cast for statute changes, dissolution, merger or split, and change of legal form; abstentions do not count. Exactly half is not enough. Right?
+  3. **Who is left out.** The member who is the subject of an expulsion or honorary membership vote does not vote. Should board members also be left out of the vote on the discharge of the board (§ 13 (3))? The platform lets an admin leave out further members for one vote, but does not do it by itself.
+  4. **How the board is elected (§ 9 (1)).** One election for the whole board, or separate elections for 1st chair, 2nd chair and deputies (question 4)?
+  5. **The limit of secrecy.** Nobody using the platform, admins included, can see who voted what. Someone with access to the hosting's database itself while a vote is open could, with effort, match the moment a member voted with the moment a ballot appeared. Admin rights in the platform do not give this access; the hosting account does. The board accepts this, or tells Claude.
+  6. Type `/done R8-24`.
+- **R8-25 Mailbox limit and database logs (about 15 minutes, an e-mail to all-inkl).**
+  1. Confirm the sending limit of ERN's mailbox for ERN's own package (the forum figure is 1,000 e-mails per 10 minutes, then 10 minutes pause; see R1-45 above). The platform sends at most about 40 a minute.
+  2. Ask all-inkl: "Does the MySQL/MariaDB server of our package keep a binary log or a general query log, and if so, for how long?" Tell Claude the answer. It matters for the secrecy of votes (R8-24, point 5).
+  3. Type `/done R8-25`.
+- **R8-26 The list of ordinary and extraordinary members (live only, after the cutover).** Real member data goes to the live site only.
+  1. The board decides for every member: ordinary or extraordinary, and whether honorary (§ 4).
+  2. Make a spreadsheet with three columns: `email`, `kind` (the word `ordinary` or `extraordinary`) and `honorary` (`yes` or empty). Save it as "CSV UTF-8" named `membership-kinds.csv`. `docs/DEPLOY.md` ("Setting the kinds of membership") has the details once R8-02 is built.
+  3. Put it with the live hosting's file manager into `ern-next/shared/storage/app/private/imports/`.
+  4. GitHub, Actions, "Set kinds of membership", branch main, step "trial run", type `live`, approve. Read the numbers: they name rows, never people. Fix the rows it names and repeat until green.
+  5. Step "import". The file is deleted from the server. Delete your own copy too.
+  6. If the board's list is ready before the cutover, it can instead go into the member import file of R1-19 as the two extra columns `kind` and `honorary`.
+  7. Never paste the list into Claude Code, a chat, an e-mail or GitHub. Type `/done R8-26`.
+- **R8-29 Release check with a trial vote (about two hours for the tester, 30 minutes for the board).**
+  1. Start the upload to staging.
+  2. Give the tester the admin role on staging, and set up two more staging accounts for them (an ordinary and an extraordinary member). Staging sends real e-mail: the tester uses e-mail addresses of their own and invented names.
+  3. The tester works through `docs/checks/release-8.md` and sends you the filled-in sheet. Pass it to Claude.
+  4. **Trial vote among the board:** each board member who takes part applies on staging with their own e-mail address (invented names are fine), you approve them as ordinary members, and the tester runs a short assembly with one question and one election. Afterwards, look at the admin pages together: nobody should be able to tell who voted what. Tell Claude anything that felt unclear.
+  5. Remove the board members' staging accounts afterwards with "End membership", if they want.
+  6. Type `/done R8-29`.
+- **R8-30 General Assembly on live.** After the cutover (R1-23), the release check, the privacy policy (R8-23) and the list of kinds (R8-26).
+  1. Upload to live with its button on GitHub.
+  2. On the admin overview, check that the line "members have no kind of membership set" is gone, or set the remaining ones by hand.
+  3. Prepare the first real assembly early enough that the invitation goes out at least 14 days ahead; invite the members on the list "Invite in writing" by letter on the same day.
+  4. Type `/done R8-30`.
 
 ## Decisions the board still owes
 
