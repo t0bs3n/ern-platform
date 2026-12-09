@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Assembly\Attendance;
 use App\Assembly\PageState;
 use App\Models\Assembly;
+use App\Models\AssemblyAttendance;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -33,6 +36,7 @@ class MemberAssemblyController extends Controller
             'assembly' => $assembly,
             'me' => $request->user(),
             'state' => PageState::of($assembly),
+            'mine' => AssemblyAttendance::query()->where('assembly_id', $assembly->id)->where('user_id', $request->user()->id)->first(),
         ]);
     }
 
@@ -41,5 +45,25 @@ class MemberAssemblyController extends Controller
         $assembly = Assembly::visibleToMembers()->findOrFail($assembly);
 
         return response()->json(['state' => PageState::of($assembly)]);
+    }
+
+    /** "I am present". The member is always the signed-in one: the form carries no member id. */
+    public function present(Request $request, string $assembly, Attendance $attendance): RedirectResponse
+    {
+        $assembly = Assembly::visibleToMembers()->findOrFail($assembly);
+        $error = $attendance->checkIn($assembly, $request->user(), null);
+        $to = redirect()->route('members.assemblies.show', $assembly->id);
+
+        return $error === null ? $to->with('status', 'You are on the attendance list.') : $to->withErrors(['attendance' => $error]);
+    }
+
+    /** "I am leaving the assembly". */
+    public function leave(Request $request, string $assembly, Attendance $attendance): RedirectResponse
+    {
+        $assembly = Assembly::visibleToMembers()->findOrFail($assembly);
+        $error = $attendance->leave($assembly, $request->user(), null);
+        $to = redirect()->route('members.assemblies.show', $assembly->id);
+
+        return $error === null ? $to : $to->withErrors(['attendance' => $error]);
     }
 }

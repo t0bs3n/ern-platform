@@ -11,6 +11,7 @@ use App\Members\EmailChangeLink;
 use App\Members\EndSessions;
 use App\Members\InviteByPost;
 use App\Members\MembershipKind;
+use App\Models\AssemblyAttendance;
 use App\Models\LectureProposal;
 use App\Models\MembershipDecision;
 use App\Models\User;
@@ -242,6 +243,15 @@ class ProfileController extends Controller
             'honorary_member' => (bool) $member->honorary,
             'assembly_invitations_by_post' => (bool) $member->invite_by_post,
             'assembly_invitations_by_post_since' => $time($member->invite_by_post_at),
+            // R8-10: the assemblies the member was on the list of. Whether an admin added the member is a yes or no, never the admin's id.
+            'assemblies_attended' => AssemblyAttendance::query()->with('assembly')->where('user_id', $member->id)->orderBy('checked_in_at')->orderBy('id')->get()
+                ->map(fn ($row) => [
+                    'assembly' => $row->assembly?->title,
+                    'date' => $row->assembly?->localStart()->format('Y-m-d'),
+                    'checked_in_at' => $time($row->checked_in_at),
+                    'left_at' => $time($row->left_at),
+                    'added_by_an_admin' => $row->added_by !== null,
+                ])->values()->all(),
             'roles' => $member->roles->map(fn ($role) => $role->role->label())->values()->all(),
             'member_since' => $time($member->approved_at),
             'imported_from_old_member_list_at' => $time($member->imported_at),

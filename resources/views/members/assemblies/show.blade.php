@@ -47,6 +47,34 @@
             </div>
         @endif
 
+        @if ($assembly->isOpen())
+            <div class="x-card x-stack" style="gap:.75rem" id="attendance">
+                <h2 class="x-card-h" style="margin:0">Attendance</h2>
+                @if ($errors->has('attendance'))
+                    <p class="x-small" role="alert" style="margin:0">{{ $errors->first('attendance') }}</p>
+                @elseif (session('status'))
+                    <p class="x-small" role="status" style="margin:0">{{ session('status') }}</p>
+                @endif
+                @if ($mine !== null && $mine->left_at === null)
+                    <p style="margin:0">You are on the attendance list.</p>
+                    <form method="POST" action="{{ route('members.assemblies.leave', $assembly->id) }}">
+                        @csrf
+                        <button class="btn btn-outline" type="submit">I am leaving the assembly</button>
+                    </form>
+                @elseif ($me->membership_end_requested_at !== null)
+                    <p style="margin:0">{{ \App\Assembly\Attendance::LEFT_ERN }}</p>
+                @else
+                    @if ($mine !== null)
+                        <p style="margin:0">You left the assembly. Press "I am present" when you are back.</p>
+                    @endif
+                    <form method="POST" action="{{ route('members.assemblies.present', $assembly->id) }}">
+                        @csrf
+                        <button class="btn btn-primary" type="submit">I am present</button>
+                    </form>
+                @endif
+            </div>
+        @endif
+
         @if ($assembly->status !== \App\Models\Assembly::ENDED)
             <div class="x-card">
                 <h2 class="x-card-h">Your membership</h2>

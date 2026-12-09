@@ -5,6 +5,8 @@ namespace Tests\Feature\Members;
 use App\Database\SavedSearches;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
+use App\Models\Assembly;
+use App\Models\AssemblyAttendance;
 use App\Models\ContentLog;
 use App\Models\LectureProposal;
 use App\Models\MemberMailing;
@@ -191,5 +193,26 @@ class AnonymizeMemberTest extends TestCase
         $this->assertSame($member->id, $kept->created_by);
         $this->assertSame($member->id, $kept->sent_by);
         $this->assertSame('delete', AnonymizeMember::REFERENCES['member_mailing_failures.user_id']);
+    }
+
+    public function test_the_attendance_link_is_emptied_and_the_copied_name_and_the_adding_admin_stay(): void
+    {
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+        $member = User::factory()->ordinary()->create();
+        $assembly = (new Assembly)->forceFill(['title' => 'Invented', 'format' => 'online', 'starts_at' => now(), 'agenda' => 'One', 'status' => 'open']);
+        $assembly->save();
+        $row = (new AssemblyAttendance)->forceFill(['assembly_id' => $assembly->id, 'user_id' => $member->id, 'name' => 'Invented Person', 'kind' => 'ordinary', 'checked_in_at' => now(), 'added_by' => $admin->id]);
+        $row->save();
+
+        app(AnonymizeMember::class)($admin, now());
+        app(AnonymizeMember::class)($member, now());
+
+        $row = $row->fresh();
+        $this->assertNull($row->user_id);
+        $this->assertSame('Invented Person', $row->name);
+        $this->assertSame('ordinary', $row->kind);
+        $this->assertSame($admin->id, $row->added_by);
+        $this->assertSame('unlink', AnonymizeMember::REFERENCES['assembly_attendance.user_id']);
+        $this->assertSame('keep', AnonymizeMember::REFERENCES['assembly_attendance.added_by']);
     }
 }

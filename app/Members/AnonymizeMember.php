@@ -2,6 +2,7 @@
 
 namespace App\Members;
 
+use App\Models\AssemblyAttendance;
 use App\Models\LectureProposal;
 use App\Models\MemberMailingFailure;
 use App\Models\User;
@@ -64,6 +65,10 @@ final class AnonymizeMember
         'member_mailings.created_by' => 'keep',
         'member_mailings.sent_by' => 'keep',
         'member_mailing_failures.user_id' => 'delete',
+        // R8-10: the attendance list is part of the minutes. The link to the account is emptied, the name and the kind stay
+        // (decided by Tobi on 9 December 2026). The admin who added a member stays as an id.
+        'assembly_attendance.user_id' => 'unlink',
+        'assembly_attendance.added_by' => 'keep',
     ];
 
     public function __construct(private readonly EndSessions $sessions) {}
@@ -79,6 +84,7 @@ final class AnonymizeMember
             $member->savedPublications()->detach();
             $member->savedSearches()->delete();
             MemberMailingFailure::query()->where('user_id', $member->id)->delete();
+            AssemblyAttendance::query()->where('user_id', $member->id)->update(['user_id' => null]);
             // No step or outcome changes, so the deletion clock of the proposal does not restart.
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);
 

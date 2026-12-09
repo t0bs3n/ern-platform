@@ -4,6 +4,7 @@ use App\Http\Controllers\AboutController;
 use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\AssemblyAdminController;
+use App\Http\Controllers\Admin\AssemblyAttendanceController;
 use App\Http\Controllers\Admin\AssemblyInvitationController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
@@ -234,6 +235,11 @@ Route::prefix('members')->group(function () {
         Route::get('{assembly}', [MemberAssemblyController::class, 'show'])->whereNumber('assembly')->name('.show');
         Route::get('{assembly}/state', [MemberAssemblyController::class, 'state'])->whereNumber('assembly')
             ->middleware('throttle:assembly-state')->name('.state');
+        // Attendance (R8-10): the member checks in or leaves. The forms carry no member id.
+        Route::post('{assembly}/present', [MemberAssemblyController::class, 'present'])->whereNumber('assembly')
+            ->middleware('throttle:assembly-presence')->name('.present');
+        Route::post('{assembly}/leave', [MemberAssemblyController::class, 'leave'])->whereNumber('assembly')
+            ->middleware('throttle:assembly-presence')->name('.leave');
     });
 
     // The member directory and researcher pages (R1-13). Last in this group, so the fixed addresses above win.
@@ -497,6 +503,13 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             ->middleware('password.confirm')->name('invite');
         Route::post('{assembly}/invite', [AssemblyInvitationController::class, 'send'])->whereNumber('assembly')
             ->middleware('password.confirm')->name('invite.store');
+        // Start, end and attendance (R8-10): no fresh password check.
+        Route::post('{assembly}/open', [AssemblyAttendanceController::class, 'open'])->whereNumber('assembly')->name('open');
+        Route::post('{assembly}/end', [AssemblyAttendanceController::class, 'end'])->whereNumber('assembly')->name('end');
+        Route::get('{assembly}/attendance', [AssemblyAttendanceController::class, 'show'])->whereNumber('assembly')->name('attendance');
+        Route::post('{assembly}/attendance', [AssemblyAttendanceController::class, 'add'])->whereNumber('assembly')->name('attendance.add');
+        Route::post('{assembly}/attendance/{attendance}/remove', [AssemblyAttendanceController::class, 'remove'])
+            ->whereNumber(['assembly', 'attendance'])->name('attendance.remove');
     });
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');

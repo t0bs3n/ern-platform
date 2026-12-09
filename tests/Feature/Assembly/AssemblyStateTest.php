@@ -108,4 +108,27 @@ class AssemblyStateTest extends TestCase
         // Another member has their own allowance.
         $this->actingAs(User::factory()->create())->getJson('/members/assemblies/'.$assembly->id.'/state')->assertOk();
     }
+
+    public function test_the_state_changes_when_someone_checks_in_or_leaves(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $member = User::factory()->ordinary()->create();
+        $before = PageState::of($assembly);
+
+        $this->actingAs($member)->post('/members/assemblies/'.$assembly->id.'/present');
+        $in = PageState::of($assembly->fresh());
+        $this->actingAs($member)->post('/members/assemblies/'.$assembly->id.'/leave');
+        $out = PageState::of($assembly->fresh());
+
+        $this->assertCount(3, array_unique([$before, $in, $out]));
+    }
+
+    public function test_the_state_holds_no_name_after_a_check_in(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $member = User::factory()->ordinary()->create(['first_name' => 'Nameless', 'last_name' => 'Check']);
+        $this->actingAs($member)->post('/members/assemblies/'.$assembly->id.'/present');
+
+        $this->actingAs(User::factory()->ordinary()->create())->getJson('/members/assemblies/'.$assembly->id.'/state')->assertOk()->assertDontSee('Nameless');
+    }
 }

@@ -66,6 +66,15 @@ class MemberAdminLog extends Model
 
     public const INVITATION_SENT = 'invitation_sent';
 
+    // A General Assembly started and ended, and the attendance list changed by an admin (R8-10): the actor, for attendance also the member, detail `assembly:<id>`. Ids only.
+    public const ASSEMBLY_OPENED = 'assembly_opened';
+
+    public const ASSEMBLY_ENDED = 'assembly_ended';
+
+    public const ATTENDANCE_ADDED = 'attendance_added';
+
+    public const ATTENDANCE_REMOVED = 'attendance_removed';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 
