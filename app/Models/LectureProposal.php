@@ -43,6 +43,7 @@ class LectureProposal extends Model
     {
         return [
             'step' => 'integer',
+            'owner_id' => 'integer',
             'perm_recording' => 'boolean',
             'perm_slides_share' => 'boolean',
             'perm_slides_adapt' => 'boolean',
@@ -50,6 +51,9 @@ class LectureProposal extends Model
             'permissions_at' => 'immutable_datetime',
             'permission_withdrawn_at' => 'immutable_datetime',
             'slides_uploaded_at' => 'immutable_datetime',
+            'mat_reading_at' => 'immutable_datetime',
+            'mat_questions_at' => 'immutable_datetime',
+            'mat_activity_at' => 'immutable_datetime',
             'materials_changed_at' => 'immutable_datetime',
             'materials_sent_at' => 'immutable_datetime',
             'materials_accepted_at' => 'immutable_datetime',

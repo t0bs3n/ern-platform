@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LectureProposalRequest;
 use App\Teaching\ProposalLink;
 use App\Teaching\ProposalSpeaker;
+use App\Teaching\SpeakerMaterials;
+use App\Teaching\SpeakerPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -41,7 +43,7 @@ class MyLecturesLinkController extends Controller
             return $this->invalid();
         }
 
-        // Only the word "do" and the seven revision fields are read. An id, a step, an outcome, a name or an address in the post is ignored.
+        // Only the word "do", the seven revision fields, the permission fields, the slides file and the three texts are read. An id, a step, an outcome, a name or an address in the post is ignored.
         $do = $request->input('do');
         $own = $this->own($token);
 
@@ -66,6 +68,36 @@ class MyLecturesLinkController extends Controller
             }
 
             return $own->with('status', 'Sent again. The lecture team reviews the revised proposal.');
+        }
+
+        if ($do === 'permissions') {
+            // The proposal is the one of the token. An id in the post is never read.
+            $done = SpeakerPermissions::submit($proposal->id, $request->all(), null);
+            $bag = 'permissions'.$proposal->id;
+
+            return match ($done['result']) {
+                'invalid' => $own->withErrors($done['validator'], $bag)->withInput($request->only(SpeakerPermissions::FIELDS))
+                    ->with('permissions_card', $proposal->id),
+                'refused' => $own->withErrors($done['errors'], $bag),
+                default => $own->with('status', SpeakerPermissions::SAVED),
+            };
+        }
+
+        if ($do === 'slides' || $do === 'texts' || $do === 'send') {
+            // The proposal is the one of the token. An id in the post is never read; the file is never flashed back.
+            $done = match ($do) {
+                'slides' => SpeakerMaterials::uploadSlides($proposal->id, $request->file('slides')),
+                'texts' => SpeakerMaterials::saveTexts($proposal->id, $request->only(array_keys(SpeakerMaterials::TEXTS))),
+                default => SpeakerMaterials::send($proposal->id, null),
+            };
+            if ($done['result'] === 'saved') {
+                return $own->with('status', $done['status']);
+            }
+            $answer = $own->withErrors($done['errors'], 'materials'.$proposal->id);
+
+            return $do === 'texts' && $done['result'] === 'invalid'
+                ? $answer->withInput($request->only(array_keys(SpeakerMaterials::TEXTS)))->with('materials_card', $proposal->id)
+                : $answer;
         }
 
         return $own->withErrors(['do' => 'This field is needed.']);

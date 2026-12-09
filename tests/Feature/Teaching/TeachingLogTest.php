@@ -15,7 +15,7 @@ class TeachingLogTest extends TestCase
 
     public function test_every_action_word_is_at_most_20_characters_of_small_letters_and_underscores(): void
     {
-        $this->assertCount(24, TeachingLog::ACTIONS);
+        $this->assertCount(26, TeachingLog::ACTIONS);
         $this->assertSame(TeachingLog::ACTIONS, array_values(array_unique(TeachingLog::ACTIONS)));
         foreach (TeachingLog::ACTIONS as $word) {
             $this->assertMatchesRegularExpression('/^[a-z_]{1,20}$/', $word);
@@ -27,7 +27,7 @@ class TeachingLogTest extends TestCase
         foreach (TeachingLog::ACTIONS as $word) {
             TeachingLog::write($word, null, 5, 6, '1.3');
         }
-        $this->assertSame(24, TeachingLog::count());
+        $this->assertSame(26, TeachingLog::count());
         $line = TeachingLog::first();
         $this->assertSame(5, $line->teaching_unit_id);
         $this->assertSame(6, $line->lecture_proposal_id);

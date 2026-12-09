@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -49,6 +50,17 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // A message between members is never kept in the session (R1-13), nor the lists a visitor moves from the browser (R2-11, R2-12).
         $exceptions->dontFlash(['contact_message', 'searches', 'slugs']);
+
+        // The framework answers "413 too large" in its own first middleware, before SecurityHeaders (which runs later in
+        // the stack) is reached. That answer would then lack the private headers of "My lectures" (R3-23), where a
+        // speaker's upload can be refused on a page whose address holds the private token. The same headers are added here.
+        $exceptions->respond(function (SymfonyResponse $response, Throwable $e, Request $request): SymfonyResponse {
+            if ($response->getStatusCode() === 413 && ! $response->headers->has('X-Frame-Options')) {
+                return (new SecurityHeaders)->handle($request, fn () => $response);
+            }
+
+            return $response;
+        });
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

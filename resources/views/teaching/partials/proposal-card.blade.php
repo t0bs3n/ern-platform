@@ -3,6 +3,8 @@
 @php
     use App\Teaching\ProposalSpeaker;
     use App\Teaching\ProposalStatus;
+    use App\Teaching\SpeakerMaterials;
+    use App\Teaching\SpeakerPermissions;
 
     $outcome = ProposalStatus::outcome($proposal);
     $zone = $proposal->series?->timezone ?: 'Europe/Oslo';
@@ -51,6 +53,14 @@
     @empty
         <p class="x-small x-muted" style="margin:0">None yet.</p>
     @endforelse
+
+    @if (SpeakerPermissions::shows($proposal))
+        @include('teaching.partials.permissions')
+    @endif
+
+    @if (SpeakerMaterials::canChange($proposal))
+        @include('teaching.partials.speaker-materials')
+    @endif
 
     @if (ProposalStatus::showsUploadsNote($proposal))
         <p class="x-small x-muted" style="margin:1.25rem 0 0">Uploads open once your lecture is scheduled.</p>

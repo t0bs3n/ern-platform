@@ -21,6 +21,9 @@
             $oldStamp = old('draft_saved_at', $stamp);
             $oldStamp = is_scalar($oldStamp) ? $oldStamp : '';
         @endphp
+        @if ($fromSpeaker !== null)
+            @include('admin.teaching._from-speaker')
+        @endif
         <form class="x-card x-stack" style="gap:1rem;max-width:44rem" method="POST" novalidate action="{{ route('admin.teaching.units.update', $unit) }}">
             @csrf
             @method('PUT')

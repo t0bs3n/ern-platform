@@ -60,8 +60,8 @@ class AdminAreaTest extends TestCase
 
         $response->assertOk();
         foreach (['members', 'conference', 'database', 'teaching', 'content', 'system'] as $tab) {
-            // The Database tab opens on its queue (R2-17), the Teaching tab on its library (R3-02).
-            $response->assertSee('class="x-tab" href="'.url('/admin/'.$tab.(['database' => '/queue', 'teaching' => '/library'][$tab] ?? '')).'"', false);
+            // The Database tab opens on its queue (R2-17), the Teaching tab on its proposals (R3-17).
+            $response->assertSee('class="x-tab" href="'.url('/admin/'.$tab.(['database' => '/queue', 'teaching' => '/proposals'][$tab] ?? '')).'"', false);
         }
         $response->assertSee('Board and admins only')
             ->assertSee('Back to the member area');
@@ -74,7 +74,7 @@ class AdminAreaTest extends TestCase
         $response->assertSee('class="x-tab" href="'.url('/admin').'"', false)
             ->assertSee('class="x-tab" href="'.url('/admin/content').'"', false);
         foreach (['members', 'conference', 'database', 'teaching', 'system'] as $tab) {
-            $response->assertDontSee('class="x-tab" href="'.url('/admin/'.$tab.(['database' => '/queue', 'teaching' => '/library'][$tab] ?? '')).'"', false);
+            $response->assertDontSee('class="x-tab" href="'.url('/admin/'.$tab.(['database' => '/queue', 'teaching' => '/proposals'][$tab] ?? '')).'"', false);
         }
 
         $this->actingAs(User::factory()->withRoles(Role::Reviewer)->create())->get('/admin')

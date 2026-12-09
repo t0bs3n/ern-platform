@@ -16,7 +16,7 @@
 
         <nav class="x-tabs x-many" aria-label="Admin area">
             @foreach (\App\Http\Controllers\Admin\AdminAreaController::visibleTabs() as $key => [$tabLabel])
-                <a class="x-tab" href="{{ match ($key) { 'overview' => route('admin'), 'database' => route('admin.database.queue'), 'teaching' => route('admin.teaching.library'), default => route('admin.tab', $key) } }}"{!! $key === $tab ? ' aria-current="page"' : '' !!}>{{ $tabLabel }}@if ($key === 'database' && ($queueOpen = \App\Database\CandidateQueue::openCount()) > 0)<small>{{ $queueOpen }}<span class="x-vh"> articles to check</span></small>@endif</a>
+                <a class="x-tab" href="{{ match ($key) { 'overview' => route('admin'), 'database' => route('admin.database.queue'), 'teaching' => route('admin.teaching.proposals'), default => route('admin.tab', $key) } }}"{!! $key === $tab ? ' aria-current="page"' : '' !!}>{{ $tabLabel }}@if ($key === 'database' && ($queueOpen = \App\Database\CandidateQueue::openCount()) > 0)<small>{{ $queueOpen }}<span class="x-vh"> articles to check</span></small>@elseif ($key === 'teaching' && ($proposalsOpen = \App\Teaching\ProposalQueue::toAnswerCount()) > 0)<small>{{ $proposalsOpen }}<span class="x-vh"> proposals to answer</span></small>@endif</a>
             @endforeach
         </nav>
 

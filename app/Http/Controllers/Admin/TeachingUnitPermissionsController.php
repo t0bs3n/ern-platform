@@ -4,8 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\TeachingPermissionsRequest;
+use App\Models\LectureProposal;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
+use App\Teaching\PermissionTexts;
+use App\Teaching\ProposalFiles;
+use App\Teaching\ProposalNews;
+use App\Teaching\SpeakerPermissions;
 use App\Teaching\UnitDraft;
 use App\Teaching\UnitPermissions;
 use App\Teaching\UnitSlides;
@@ -30,8 +35,15 @@ class TeachingUnitPermissionsController extends Controller
         $date = $request->validated('permissions_paper_date');
         $wanted = $request->wanted();
 
-        $result = DB::transaction(function () use ($unit, $actor, $isAdmin, $stamp, $date, $wanted): array {
+        // Read before the transaction, so that the proposal is locked first, then the unit (the speaker's save uses the same order).
+        $proposalId = $unit->lecture_proposal_id === null ? null : (int) $unit->lecture_proposal_id;
+
+        $result = DB::transaction(function () use ($unit, $actor, $isAdmin, $stamp, $date, $wanted, $proposalId): array {
+            $proposal = $proposalId === null ? null : LectureProposal::query()->whereKey($proposalId)->lockForUpdate()->first();
             $locked = TeachingUnit::query()->whereKey($unit->getKey())->lockForUpdate()->firstOrFail();
+            if ((int) $locked->lecture_proposal_id !== (int) $proposalId) {
+                return ['errors' => ['permissions' => UnitPermissions::STALE], 'stale' => true];
+            }
             if (UnitDraft::isWithheld($locked)) {
                 return ['errors' => ['permissions' => WithheldTalks::MESSAGE], 'stale' => false];
             }
@@ -39,12 +51,25 @@ class TeachingUnitPermissionsController extends Controller
                 return ['errors' => ['permissions' => UnitPermissions::STALE], 'stale' => true];
             }
 
+            // Did the lecture team give something that was not given before, after the speaker withdrew online?
+            $gives = false;
+            foreach (array_keys(PermissionTexts::LABELS) as $key) {
+                $gives = $gives || (($wanted[$key] ?? false) === true && $locked->getAttribute($key) !== true);
+            }
+            $afterWithdrawal = $locked->permission_withdrawn_at !== null;
+
             $result = UnitPermissions::change($locked, $wanted, is_string($date) ? $date : null, $isAdmin);
-            if ($result['errors'] === []) {
-                TeachingLog::write(TeachingLog::PERMISSIONS, $actor, $locked->id, null, $result['detail']);
+            if ($result['errors'] !== []) {
+                return $result + ['stale' => false];
             }
 
-            return $result + ['stale' => false];
+            $proposalFiles = [];
+            if ($proposal !== null) {
+                $proposalFiles = SpeakerPermissions::mirrorFromUnit($proposal, $locked);
+            }
+            TeachingLog::write(TeachingLog::PERMISSIONS, $actor, $locked->id, $proposal?->id, $result['detail']);
+
+            return $result + ['stale' => false, 'proposalFiles' => $proposalFiles, 'notify' => $proposal !== null && $gives && $afterWithdrawal ? $proposal->id : null];
         });
 
         if ($result['errors'] !== []) {
@@ -56,7 +81,18 @@ class TeachingUnitPermissionsController extends Controller
 
         // After the commit, so that a file is never deleted for a change that was rolled back.
         UnitSlides::deleteFiles($result['files']);
+        ProposalFiles::deleteFiles($result['proposalFiles']);
 
-        return $back->with('status', $result['recordingTakenAway'] ? UnitPermissions::RECORDING_OFFLINE : UnitPermissions::SAVED);
+        $status = $result['recordingTakenAway'] ? UnitPermissions::RECORDING_OFFLINE : UnitPermissions::SAVED;
+        if ($result['notify'] !== null) {
+            // The speaker's own link keeps working: the notice holds no link and renews nothing (decision of 8 December 2026).
+            $sent = ProposalNews::send($result['notify'], 'paper_permission');
+            TeachingLog::write(TeachingLog::PAPER_NOTICE, $actor, $unit->id, $result['notify'], $sent ? 'sent' : 'failed');
+            if (! $sent) {
+                $status .= ' The e-mail could not be sent.';
+            }
+        }
+
+        return $back->with('status', $status);
     }
 }

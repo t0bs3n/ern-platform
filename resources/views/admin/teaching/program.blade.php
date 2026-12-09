@@ -48,16 +48,67 @@
                 @if ($series->lectures->isEmpty())
                     <div class="x-empty">No lectures yet.</div>
                 @else
+                    @if (session('mail_failed'))
+                        <div class="x-notice" style="padding:0" role="alert"><x-icon name="x" /><div><strong>Some e-mails to speakers could not be sent.</strong></div></div>
+                    @endif
+                    <div class="x-card x-notice" role="status">
+                        <x-icon :name="$plan['differs'] ? 'pen' : 'check'" />
+                        <div>
+                            <strong>{{ $plan['differs'] ? 'The draft differs from the public program' : 'The public program matches this plan' }}</strong>
+                            @if ($plan['differs'])
+                                <p class="x-small" style="margin:.125rem 0 .5rem">Visitors still see the published version. Check the preview, then publish. Publishing changes the Teaching page, the lecture pages and the events calendar. The speakers of newly listed lectures get an e-mail, nobody else.</p>
+                                <div class="x-row">
+                                    @if ($series->isPublished())
+                                        <form method="POST" action="{{ route('admin.teaching.program.publish-program', $series) }}">
+                                            @csrf
+                                            <input type="hidden" name="plan" value="{{ $plan['fingerprint'] }}">
+                                            <button class="btn btn-primary x-btn-sm" type="submit">Publish the program</button>
+                                        </form>
+                                    @else
+                                        <span class="x-small">Publish the series first, then the program.</span>
+                                    @endif
+                                    <a class="btn btn-outline x-btn-sm" href="{{ route('admin.teaching.program', ['year' => $series->year, 'preview' => 1]) }}"@if ($plan['previewing']) aria-current="true"@endif>Preview the public list</a>
+                                </div>
+                            @else
+                                <p class="x-small" style="margin:.125rem 0 0">What you see here is what visitors see on the Teaching page and in the events calendar.</p>
+                                <a class="x-small" href="{{ url('/teaching').'#sec-autumn' }}">See it on the Teaching page</a>
+                            @endif
+                        </div>
+                    </div>
+                    @if ($plan['previewing'])
+                        <div class="x-mail">
+                            <p class="x-small x-muted" style="margin:0 0 .375rem">Preview: the public list after publishing</p>
+                            <ol class="x-small" style="margin:0;padding-left:1.25rem">
+                                @foreach ($plan['preview'] as $entry)
+                                    <li>{{ $entry['date'] }}: @if ($entry['title'] !== null)<strong>{{ $entry['title'] }}</strong>, {{ $entry['speaker'] }}@else{{ $entry['topic'] }}, speaker to be announced @endif</li>
+                                @endforeach
+                            </ol>
+                        </div>
+                    @endif
                     <div class="x-table">
-                        <table class="x-plaintable" style="min-width:46rem">
-                            <thead><tr><th>Lecture</th><th>Date and time</th><th>Topic</th><th>Teaching unit</th><th><span class="x-vh">Actions</span></th></tr></thead>
+                        <table class="x-plaintable" style="min-width:56rem">
+                            <thead><tr><th>Date</th><th>Lecture</th><th>Speaker</th><th>ERN owner</th><th>Step</th><th>Public</th><th><span class="x-vh">Actions</span></th></tr></thead>
                             <tbody>
-                                @foreach ($series->lectures as $lecture)
+                                @foreach ($plan['rows'] as $row)
+                                    @php($lecture = $row['lecture'])
+                                    @php($proposal = $row['proposal'])
                                     <tr>
-                                        <td>Lecture {{ $lecture->number }}</td>
                                         <td>{{ $lecture->whenText() }}</td>
-                                        <td><strong>{{ $lecture->topic }}</strong></td>
-                                        <td>{{ $lecture->teachingUnit?->title ?? 'None yet' }}</td>
+                                        <td>
+                                            <span class="x-small x-muted">Lecture {{ $lecture->number }}</span><br>
+                                            @if ($proposal !== null)
+                                                <a class="x-link" href="{{ route('admin.teaching.proposals.show', $proposal) }}"><strong>{{ $proposal->title }}</strong></a>
+                                            @else
+                                                <span class="x-muted">Open slot: {{ $lecture->topic }}</span>
+                                            @endif
+                                            @if ($lecture->teachingUnit !== null)
+                                                <br><span class="x-small x-muted">Teaching unit: {{ $lecture->teachingUnit->title }}</span>
+                                            @endif
+                                        </td>
+                                        <td>@if ($proposal !== null){{ $proposal->name }}@else<span class="x-muted">To be found</span>@endif</td>
+                                        <td>{{ $proposal?->owner?->full_name }}</td>
+                                        <td>{{ $proposal !== null ? \App\Models\LectureProposal::STEPS[(int) $proposal->step] : '' }}</td>
+                                        <td>@if (! $row['ahead'])Took place @elseif ($row['differs'])<strong>Draft only</strong>@else Yes @endif</td>
                                         <td>
                                             <div class="x-row">
                                                 <a class="btn btn-outline x-btn-sm" href="{{ route('admin.teaching.program.lectures.edit', $lecture) }}">Edit<span class="x-vh"> lecture {{ $lecture->number }}</span></a>
@@ -73,6 +124,7 @@
                             </tbody>
                         </table>
                     </div>
+                    <p class="x-small x-muted" style="margin:0">A proposal enters the draft when it is scheduled. Its date is set in the proposal.</p>
                 @endif
             </div>
 

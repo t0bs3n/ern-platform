@@ -9,12 +9,18 @@ use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\DatabaseDuplicatesController;
 use App\Http\Controllers\Admin\DatabaseQueueController;
 use App\Http\Controllers\Admin\EventAdminController;
+use App\Http\Controllers\Admin\LectureProposalAdminController;
 use App\Http\Controllers\Admin\LectureSeriesAdminController;
 use App\Http\Controllers\Admin\LogsController;
+use App\Http\Controllers\Admin\ManualProposalController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\ProposalContactController;
+use App\Http\Controllers\Admin\ProposalDeleteController;
+use App\Http\Controllers\Admin\ProposalSlidesController;
+use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
 use App\Http\Controllers\Admin\SystemController;
@@ -99,6 +105,10 @@ Route::get('teaching/my-lectures', [MyLecturesController::class, 'index'])->name
 Route::middleware(['auth', 'can:use-member-area', 'throttle:my-lectures-member'])->prefix('teaching/my-lectures/proposals/{id}')->group(function () {
     Route::post('withdraw', [MyLecturesController::class, 'withdraw'])->whereNumber('id')->name('teaching.my-lectures.withdraw');
     Route::post('revise', [MyLecturesController::class, 'revise'])->whereNumber('id')->name('teaching.my-lectures.revise');
+    Route::post('permissions', [MyLecturesController::class, 'permissions'])->whereNumber('id')->name('teaching.my-lectures.permissions');
+    Route::post('slides', [MyLecturesController::class, 'slides'])->whereNumber('id')->name('teaching.my-lectures.slides');
+    Route::post('materials', [MyLecturesController::class, 'texts'])->whereNumber('id')->name('teaching.my-lectures.texts');
+    Route::post('materials/send', [MyLecturesController::class, 'send'])->whereNumber('id')->name('teaching.my-lectures.send');
 });
 // "Send me my link again" (R3-16): anyone, no GET. The limits are counted before the address is read or looked up.
 Route::post('teaching/my-lectures/link', [MyLecturesResendController::class, 'store'])
@@ -356,14 +366,39 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('lists/{list}', [ReadingListAdminController::class, 'destroy'])->whereNumber('list')->name('lists.destroy');
     });
 
-    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. The autumn program is in the same group (R3-11). Proposals (R3-17) come later.
+    // Teaching tab (R3-02): the lecture team and admins keep the teaching library. The autumn program is in the same group (R3-11), the proposals too (R3-17).
     Route::middleware('can:manage-teaching')->prefix('teaching')->name('admin.teaching.')->group(function () {
-        Route::redirect('/', '/admin/teaching/library')->name('index');
+        Route::redirect('/', '/admin/teaching/proposals')->name('index');
+        // Proposals and the eight steps (R3-17). Every {proposal} is numeric. Every action answers with a redirect to the proposal.
+        Route::get('proposals', [LectureProposalAdminController::class, 'index'])->name('proposals');
+        // R3-20: add a proposal by hand. The fixed address "new" stays above {proposal}; the save is limited per account.
+        Route::get('proposals/new', [ManualProposalController::class, 'create'])->name('proposals.create');
+        Route::post('proposals', [ManualProposalController::class, 'store'])->middleware('throttle:30,60,teaching-proposal-add')->name('proposals.store');
+        Route::get('proposals/{proposal}', [LectureProposalAdminController::class, 'show'])->whereNumber('proposal')->name('proposals.show');
+        Route::get('proposals/{proposal}/slides', [ProposalSlidesController::class, 'download'])->whereNumber('proposal')->name('proposals.slides');
+        Route::post('proposals/{proposal}/next', [LectureProposalAdminController::class, 'next'])->whereNumber('proposal')->name('proposals.next');
+        Route::post('proposals/{proposal}/back', [LectureProposalAdminController::class, 'back'])->whereNumber('proposal')->name('proposals.back');
+        Route::post('proposals/{proposal}/outcome', [LectureProposalAdminController::class, 'outcome'])->whereNumber('proposal')->name('proposals.outcome');
+        // R3-21: the date of a scheduled proposal in the draft program (an empty value is "No date").
+        Route::put('proposals/{proposal}/date', [LectureProposalAdminController::class, 'date'])->whereNumber('proposal')->name('proposals.date');
+        Route::post('proposals/{proposal}/reopen', [LectureProposalAdminController::class, 'reopen'])->whereNumber('proposal')->name('proposals.reopen');
+        Route::post('proposals/{proposal}/feedback', [LectureProposalAdminController::class, 'feedback'])->whereNumber('proposal')->name('proposals.feedback');
+        Route::put('proposals/{proposal}/owner', [LectureProposalAdminController::class, 'owner'])->whereNumber('proposal')->name('proposals.owner');
+        Route::put('proposals/{proposal}/notes', [LectureProposalAdminController::class, 'notes'])->whereNumber('proposal')->name('proposals.notes');
+        // R3-18: a new private link, a changed name or address, and deleting spam (the gate of this group comes before the password check).
+        Route::post('proposals/{proposal}/link', [ProposalContactController::class, 'link'])->whereNumber('proposal')->name('proposals.link');
+        Route::put('proposals/{proposal}/contact', [ProposalContactController::class, 'contact'])->whereNumber('proposal')->name('proposals.contact');
+        Route::get('proposals/{proposal}/delete', [ProposalDeleteController::class, 'confirm'])->whereNumber('proposal')
+            ->middleware('password.confirm')->name('proposals.delete');
+        Route::delete('proposals/{proposal}', [ProposalDeleteController::class, 'destroy'])->whereNumber('proposal')
+            ->middleware('password.confirm')->name('proposals.destroy');
         // The autumn program (R3-11): series, their lectures, publishing. Every {series} and {lecture} is numeric.
         Route::get('program', [LectureSeriesAdminController::class, 'show'])->name('program');
         Route::post('program', [LectureSeriesAdminController::class, 'store'])->name('program.store');
         Route::put('program/series/{series}', [LectureSeriesAdminController::class, 'update'])->whereNumber('series')->name('program.update');
         Route::post('program/series/{series}/publish', [LectureSeriesAdminController::class, 'publish'])->whereNumber('series')->name('program.publish');
+        // R3-21: "Publish the program" copies the draft speakers of the lectures ahead into the public copy.
+        Route::post('program/series/{series}/publish-program', [LectureSeriesAdminController::class, 'publishProgram'])->whereNumber('series')->name('program.publish-program');
         Route::post('program/series/{series}/draft', [LectureSeriesAdminController::class, 'draft'])->whereNumber('series')->name('program.draft');
         Route::post('program/series/{series}/lectures', [SeriesLectureAdminController::class, 'store'])->whereNumber('series')->name('program.lectures.store');
         Route::get('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'edit'])->whereNumber('lecture')->name('program.lectures.edit');
@@ -371,6 +406,9 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('program/lectures/{lecture}', [SeriesLectureAdminController::class, 'destroy'])->whereNumber('lecture')->name('program.lectures.destroy');
         Route::get('library', [TeachingUnitAdminController::class, 'library'])->name('library');
         Route::post('library', [TeachingUnitAdminController::class, 'store'])->name('store');
+        // R3-24: a teaching unit from a proposal, and the speaker's changes into the unit's draft.
+        Route::post('proposals/{proposal}/unit', [ProposalUnitController::class, 'store'])->whereNumber('proposal')->name('proposals.unit');
+        Route::post('units/{unit}/accept', [ProposalUnitController::class, 'accept'])->whereNumber('unit')->name('units.accept');
         Route::get('units/{unit}', [TeachingUnitAdminController::class, 'edit'])->whereNumber('unit')->name('units.edit');
         Route::put('units/{unit}', [TeachingUnitAdminController::class, 'update'])->whereNumber('unit')->name('units.update');
         Route::get('units/{unit}/preview', [TeachingUnitAdminController::class, 'preview'])->whereNumber('unit')->name('units.preview');

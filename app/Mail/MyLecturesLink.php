@@ -13,8 +13,18 @@ use Illuminate\Mail\Mailables\Envelope;
  */
 class MyLecturesLink extends Mailable
 {
-    /** @param  list<array{sent_on: string, url: string}>  $links Newest proposal first. */
-    public function __construct(#[\SensitiveParameter] public array $links) {}
+    public const REQUESTED = 'requested';
+
+    public const RENEWED = 'renewed';
+
+    public const ADDRESS = 'address';
+
+    /**
+     * @param  list<array{sent_on: string, url: string}>  $links  Newest proposal first.
+     * @param  string  $reason  `requested` (the speaker asked, R3-16), `renewed` or `address` (the lecture team, R3-18). Only
+     *                          the first paragraph and the last line change. No other input.
+     */
+    public function __construct(#[\SensitiveParameter] public array $links, public string $reason = self::REQUESTED) {}
 
     public function envelope(): Envelope
     {
@@ -26,7 +36,7 @@ class MyLecturesLink extends Mailable
         return new Content(
             view: 'mail.my-lectures-link',
             text: 'mail.my-lectures-link-text',
-            with: ['team' => (string) config('ern.lecture_team_email')],
+            with: ['team' => (string) config('ern.lecture_team_email'), 'reason' => $this->reason],
         );
     }
 }

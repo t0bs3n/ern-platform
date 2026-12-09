@@ -181,6 +181,12 @@ class TeachingUnit extends Model
             ->withPivot('position')->orderByPivot('position');
     }
 
+    /** The proposal the unit was made from (R3-24). @return BelongsTo<LectureProposal, $this> */
+    public function proposal(): BelongsTo
+    {
+        return $this->belongsTo(LectureProposal::class, 'lecture_proposal_id');
+    }
+
     /** @return BelongsTo<User, $this> */
     public function draftSavedBy(): BelongsTo
     {

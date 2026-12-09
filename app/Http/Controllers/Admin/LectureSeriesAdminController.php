@@ -7,10 +7,13 @@ use App\Http\Requests\Admin\LectureSeriesRequest;
 use App\Models\LectureSeries;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
+use App\Teaching\ProgramPlan;
+use App\Teaching\ProposalNews;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 /**
@@ -26,18 +29,29 @@ class LectureSeriesAdminController extends Controller
         $all = LectureSeries::query()->orderByDesc('year')->get(['id', 'year', 'status']);
         $year = $request->query('year');
         $selected = null;
+        $now = now();
+        $plan = [];
         if (! $request->has('new') && $all->isNotEmpty()) {
             // An unknown or forged year is ignored: the newest series is shown.
             $id = is_string($year) && ctype_digit($year) ? $all->firstWhere('year', (int) $year)?->id : null;
-            $selected = LectureSeries::with(['lectures.teachingUnit'])->find($id ?? $all->first()->id);
+            $selected = LectureSeries::with(['lectures.teachingUnit', 'lectures.proposal.owner'])->find($id ?? $all->first()->id);
             foreach ($selected->lectures as $lecture) {
                 $lecture->setRelation('series', $selected);
             }
+            $differs = ProgramPlan::differs($selected, $now);
+            $plan = [
+                'rows' => ProgramPlan::rows($selected, $now),
+                'differs' => $differs,
+                'fingerprint' => ProgramPlan::fingerprint($selected, $now),
+                'previewing' => $differs && $request->query('preview') === '1',
+                'preview' => $differs && $request->query('preview') === '1' ? ProgramPlan::preview($selected, $now) : [],
+            ];
         }
 
         return view('admin.teaching.program', [
             'all' => $all,
             'series' => $selected,
+            'plan' => $plan,
             'units' => $selected === null ? collect() : TeachingUnit::query()->orderBy('title')->orderBy('id')->pluck('title', 'id'),
             'nextNumber' => $selected === null ? 1 : min(20, ($selected->lectures->max('number') ?? 0) + 1),
         ]);
@@ -111,6 +125,34 @@ class LectureSeriesAdminController extends Controller
         });
 
         return $this->back($series, $error, 'The series is published. Its dates and topics are public. Speakers stay hidden until the program is published.');
+    }
+
+    /**
+     * "Publish the program" (R3-21): copies the draft speakers of the lectures ahead into the public copy. The page sends
+     * the fingerprint of the draft it showed; another draft is refused. The e-mails to newly listed speakers go out
+     * after the commit; a failed one does not undo the publication.
+     */
+    public function publishProgram(Request $request, LectureSeries $series): RedirectResponse
+    {
+        $input = Validator::make($request->all(), ['plan' => ['required', 'string', 'size:64']]);
+        if ($input->fails()) {
+            return $this->back($series, ProgramPlan::STALE, '');
+        }
+
+        try {
+            $result = ProgramPlan::publish($series->id, (string) $input->validated()['plan'], $request->user()->id, now());
+        } catch (SeriesRefused $e) {
+            return $this->back($series, $e->getMessage(), '');
+        }
+        if ($result['changed'] === 0) {
+            return $this->back($series, null, ProgramPlan::NOTHING);
+        }
+        $failed = false;
+        foreach ($result['listed'] as $proposalId) {
+            $failed = ! ProposalNews::send($proposalId, 'listed') || $failed;
+        }
+
+        return $this->back($series, null, ProgramPlan::DONE)->with('mail_failed', $failed);
     }
 
     public function draft(Request $request, LectureSeries $series): RedirectResponse

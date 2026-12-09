@@ -976,7 +976,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
     - the source, either "Given by the speaker in My lectures on <date>" (read only, set by R3-22 and R3-24) or "Given on paper" with a required date;
     - "Save the permissions" logs `permissions`.
     - Unticking the recording takes the unit out of `public()` at once: "The unit is offline until the recording may be shown again."
-    - After a speaker withdrew a permission online (`permission_withdrawn_at` is set), the lecture team can only take permissions away. Giving one back needs the speaker in "My lectures", or an admin (gate `administer`) recording "Given on paper" with a date that is after the withdrawal and not in the future (security review P3). The speaker then gets a fixed notice with the private link, when the proposal still exists: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording). It is logged. So the lecture team never overrides the speaker's latest recorded choice.
+    - After a speaker withdrew a permission online (`permission_withdrawn_at` is set), the lecture team can only take permissions away. Giving one back needs the speaker in "My lectures", or an admin (gate `administer`) recording "Given on paper" with a date that is after the withdrawal and not in the future (security review P3). The speaker then gets a fixed notice without a link (decided by Tobi on 8 December 2026, built in R3-22), when the proposal still exists: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording). It is logged. So the lecture team never overrides the speaker's latest recorded choice.
     - Every change runs under a row lock and is compared with the stored row, not the loaded form. The rules between the three permissions hold ("Teachers may adapt the slides" only together with "The slides may be shared"). Every change is logged with the values, the source, the date and `permissions_text_version`, never free text. A withdrawal takes effect on the next request.
     - When both slide permissions are withdrawn, by the speaker or recorded by the lecture team for a paper permission, the unit's slides files (published and draft) are deleted after the commit (security decision 9).
   - Slides, in the draft:
@@ -1299,7 +1299,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Send me my link again" mails a known address with new links, mails nothing to an unknown one, and answers the same. The old links answer 404 afterwards, the new ones work. The lookup and the e-mail run after the answer. Its rate limits, the site-wide cap and the honeypot.
   - The data download contains the member's proposals and no internal notes, and no other member's proposals.
 
-### [ ] R3-17 Teaching tab: proposals and the eight steps
+### [x] R3-17 Teaching tab: proposals and the eight steps (2026-12-08)
 - Model: opus
 - Needs: R3-15
 - Can: The lecture team reads every proposal, moves it through the eight steps or sets another outcome, keeps internal notes and names an ERN owner.
@@ -1327,7 +1327,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The owner select offers only the lecture team and admins. A posted id of a plain member is refused and nothing changes.
   - The log lines. Access as stated for the release, on every address.
 
-### [ ] R3-18 Teaching tab: a new private link, a changed address, and deleting spam
+### [x] R3-18 Teaching tab: a new private link, a changed address, and deleting spam (2026-12-08)
 - Model: opus
 - Needs: R3-17, question 3, R1-28
 - Can: The lecture team renews a leaked private link, changes a speaker's name or e-mail address on request, and deletes spam proposals.
@@ -1342,7 +1342,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The delete rules, including the files. Deleting asks for the password when the check has expired.
   - The log lines. Access as stated for the release, on every address.
 
-### [ ] R3-19 Feedback and news to the speaker
+### [x] R3-19 Feedback and news to the speaker (2026-12-08)
 - Model: opus
 - Needs: R3-17, question 3
 - Can: The lecture team sends feedback and outcomes. The speaker gets an e-mail that there is news and reads it in "My lectures".
@@ -1365,7 +1365,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Empty feedback gives the error.
   - Access as stated for the release, on every address.
 
-### [ ] R3-20 Add a proposal by hand
+### [x] R3-20 Add a proposal by hand (2026-12-08)
 - Model: opus
 - Needs: R3-19, question 5
 - Can: The lecture team enters a speaker who was selected outside the platform, and the speaker gets a private link for permissions and materials.
@@ -1381,12 +1381,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The duplicate warning.
   - Access as stated for the release.
 
-### [ ] R3-21 Autumn program: draft and publish
+### [x] R3-21 Autumn program: draft and publish (2026-12-08)
 - Model: opus
 - Needs: R3-20, R3-13, question 3
 - Can: The lecture team schedules proposals into lecture dates as a draft, previews the public list and publishes it. Speakers of newly listed lectures get an e-mail.
 - Mockup: `js/65-admin.js` (view "Autumn program", `draftProg`, `progDiffers`, `freeSlot`, the select "Date" in `propDetail`), `js/90-router.js` (`progpub`, `progprev`, `wf-slot`, `wfnext`)
 - Do:
+  - A proposal that R3-20 added by hand at "Scheduled" has no date yet: the lecture team picks one here, like for any other scheduled proposal.
   - In the proposal detail, from "Scheduled": the select "Date" with the lectures of the series; taken dates are marked "(taken)" and refused with "This date is taken by another lecture."
   - Moving to "Scheduled" takes the first free date. Going below it, or setting an outcome, frees the date.
   - A lecture of the series with a scheduled proposal cannot be removed in the Autumn program (moved here from R3-11): "Unschedule the proposal first."
@@ -1395,7 +1396,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Publish the program" (POST, one transaction):
     - copies title, name, description and level of each scheduled proposal into `public_*`, or clears them for an open slot;
     - the "differs" check and publishing touch only lectures whose `starts_at` is in the future, so past lectures keep their public copies even after their proposal was deleted by rule (R3-26);
-    - sends `LectureListed` (a fixed text, the date in the series' time zone with its name, the address of the lecture page, the private link) only to speakers who are newly listed;
+    - sends the news e-mail of kind `listed` (a new line in `App\Teaching\ProposalNews::KINDS`, no new mail class) only to speakers who are newly listed. It follows the rule of R3-19 (decided by Tobi on 8 December 2026): a fixed text, no private link, no renewal, no date, no title, no name, no address of the lecture page. It tells the speaker to open "My lectures" with the link they already have;
     - logs `program_published`;
     - says "Published. The Teaching page and the events calendar show the new program."
   - "My lectures" shows ", not public yet." until then.
@@ -1404,12 +1405,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Assign; a taken date is refused; the date is freed on step back and on an outcome.
   - The "differs" notice. The preview leaves the public pages unchanged.
   - Publishing copies the values, and later changes to a proposal stay private until the next publication.
-  - E-mail only to newly listed speakers (publishing again sends none). A speaker who was unscheduled disappears from the public list when published.
+  - E-mail only to newly listed speakers (publishing again sends none); it holds no private link. A speaker who was unscheduled disappears from the public list when published.
   - A lecture with a scheduled proposal cannot be removed.
   - After a past lecture's proposal is deleted by rule, the notice does not report a difference for it, and publishing again keeps its public copy.
   - Access as stated for the release.
 
-### [ ] R3-22 Speaker permissions in My lectures
+### [x] R3-22 Speaker permissions in My lectures (2026-12-08)
 - Model: opus
 - Needs: R3-17, R3-05, question 2
 - Can: A scheduled speaker gives, changes or withdraws the permissions for the recording and the slides.
@@ -1422,7 +1423,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Withdrawing the recording permission takes a linked unit offline at once (on the next request), sets `permission_withdrawn_at` on the proposal and the unit, logs, and adds the overview line of R3-25.
   - Withdrawing both slide permissions deletes the speaker's uploaded slides and the linked unit's slides files after the commit (security decision 9).
   - Message: "Thank you. Your permissions are saved."
-  - Moved here from R3-05 (decided by Tobi on 8 December 2026): when the lecture team records a permission "Given on paper" (an admin, after the speaker withdrew online), the speaker gets a fixed notice with a private link: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording), when the proposal still exists, and it is logged. Links are stored only as a hash, so this notice must issue a new link (the old one stops working); this task's planner decides how. The notice never holds the unit title, the speaker's name, permission values or a file name. It needs `lecture_proposals` (R3-14) and the proposal link on the unit, which do not exist in R3-05. Its test belongs here.
+  - Moved here from R3-05 (decided by Tobi on 8 December 2026): when the lecture team records a permission "Given on paper" (an admin, after the speaker withdrew online), the speaker gets a fixed notice, when the proposal still exists: "The ERN lecture team recorded a permission you gave on paper. Check your permissions in My lectures." (new wording), and it is logged. The notice carries no private link and renews nothing (see the next line). It never holds the unit title, the speaker's name, permission values or a file name. It needs `lecture_proposals` (R3-14) and the proposal link on the unit, which do not exist in R3-05. Its test belongs here.
+  - The notice e-mail follows the rule of R3-19 (decided by Tobi on 8 December 2026): no private link, no renewal. It names what happened and tells the speaker to open "My lectures" with the link they already have, or to use "Send me my link again". Add it as a new kind in `App\Teaching\ProposalNews` (one line in `KINDS`, no second mail class), unless Tobi decides otherwise.
   - Works through the private link and the member route.
 - Test:
   - Give, change, withdraw; the unit goes offline at once and `permission_withdrawn_at` is set.
@@ -1433,7 +1435,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - On every member route, a guest is sent to sign-in, and a signed-in user without the member role (for example lecture team only) is refused with 403.
   - Log lines with the values, the source and the text version.
 
-### [ ] R3-23 Speaker materials
+### [x] R3-23 Speaker materials (2026-12-08)
 - Model: opus
 - Needs: R3-22
 - Can: A scheduled speaker uploads the slides, writes the reading list, two questions to prepare and an idea for the activity, and submits the changes for review.
@@ -1454,7 +1456,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Both routes. Another member's proposal answers 404.
   - On every member route, a guest is sent to sign-in, and a signed-in user without the member role (for example lecture team only) is refused with 403.
 
-### [ ] R3-24 From proposal to teaching unit
+### [x] R3-24 From proposal to teaching unit (2026-12-08)
 - Model: opus
 - Needs: R3-23, R3-21
 - Can: The lecture team creates the unit from a proposal and accepts the speaker's changes into the unit's draft.
@@ -1500,9 +1502,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - Command `ern:delete-old-proposals`, scheduled daily in `routes/console.php`, with the rules of question 4.
   - Deletes rows, their feedback and their files.
+  - Also remove `from_speaker` (the texts accepted in R3-24) from the draft of the linked unit.
   - The public program copies and the units keep their speaker line and permission record.
   - Logs one `deleted_by_rule` line with the count. The command's output holds counts only.
   - Including the two gap rules: "Selected" (not yet scheduled) unchanged for 12 months, and "Needs changes" never revised, 12 months after the outcome.
+  - Set `step_changed_at` also in `App\Teaching\ManualProposal::add` (R3-20), for a proposal added by hand.
+  - Count the time from a new column `step_changed_at`, not from `updated_at` (renewed links change `updated_at`): add the column, set it in `App\Teaching\ProposalWorkflow` and in `ProposalSpeaker::revise`, and use it for "unchanged for 12 months" (proposed by R3-17).
   - Once a proposal is deleted, its speaker can change or withdraw a permission only by writing to the lecture team (the unit keeps the permission record). Say so in the hand-over note and in the privacy list of R3-27.
   - When a membership ends (R1-32, `App\Members\AnonymizeMember`), the member's proposals stay but are unlinked from the account: `lecture_proposals.user_id` becomes empty (today `REFERENCES` says `keep`). The speaker keeps access through the private link. Decided by Tobi on 8 December 2026. Test: after the end of a membership, the proposals still exist, have no `user_id`, and their private link still works.
   - Change the sentence under "Download my data" on the profile page (`resources/views/members/profile.blade.php`) to "A file with everything the platform stores about you, except the lecture team's internal notes. Ask the board for those." Decided by Tobi on 8 December 2026.
