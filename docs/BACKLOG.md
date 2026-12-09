@@ -248,7 +248,7 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 - Tobi: See `docs/HUMAN_TODO.md`, R1-17. The Ombudsperson agreed (confirmed by Tobi on 9 December 2026), so it can be built. The build adds `ERN_CONCERN_ADDRESS=` to `.env.staging.example`; Tobi then fills it in on the server and uploads again before R1-22.
 - Mockup: `js/50-about.js` (`concern`), `data.json` (`concern`)
 - Can: Anyone reports a concern. It reaches the Ombudsperson by e-mail and nobody else.
-- Do: The form sends one e-mail to the configured address and stores nothing: no database row, no log line with content, no copy to admins. Anonymous reports are possible. If sending fails, the person is told clearly and nothing is kept. Wording from the mockup.
+- Do: The form sends one e-mail to the configured address and stores nothing: no database row, no log line with content, no copy to admins. Anonymous reports are possible. If sending fails, the person is told clearly and nothing is kept. Wording from the mockup. The board and the Ombudsperson approved the current form at esportsresearch.net/concern/ (Tobi, 9 December 2026); the mockup's `concern` data holds the same texts, fields and choices (event checkboxes with "Other" and its text field, concern type with "Other" and its text field, description required, additional information, optional first name, last name and e-mail). Like the old form, it has a hidden spam trap field, and the usual rate limit.
 - Also: add `'concern' => '/report-a-concern'` to `config/redirects.php` (the old site's form address, left out by R1-18 until this page exists).
 - Test: The e-mail goes to the configured address only. The database and the log hold no content afterwards. A send failure is reported to the person.
 
