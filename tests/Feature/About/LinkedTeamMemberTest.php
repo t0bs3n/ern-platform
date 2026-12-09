@@ -104,7 +104,7 @@ class LinkedTeamMemberTest extends TestCase
 
         $this->actingAs($this->editor)->delete('/admin/content/people/'.$entry->id.'/account')
             ->assertRedirect('/admin/content/people/'.$entry->id)
-            ->assertSessionHas('status', 'Unlinked. The name stays as typed; add the institution if it should show.');
+            ->assertSessionHas('status', 'Unlinked. The name stays as it is now; add the institution if it should show.');
 
         $fresh = $entry->fresh();
         $this->assertNull($fresh->user_id);
@@ -262,6 +262,46 @@ class LinkedTeamMemberTest extends TestCase
 
         $this->actingAs($this->editor)->delete('/admin/content/people/'.$second->id.'/account');
         $this->assertFalse((bool) $this->member->fresh()->show_photo_on_about);
+    }
+
+    public function test_put_on_a_linked_entry_changes_nothing_and_asks_to_unlink_first(): void
+    {
+        $entry = $this->linked();
+        $other = User::factory()->ordinary()->create(['first_name' => 'Ana', 'last_name' => 'Silva']);
+        $logs = ContentLog::count();
+
+        $this->actingAs($this->editor)->put('/admin/content/people/'.$entry->id.'/account', ['user_id' => $other->id])
+            ->assertRedirect('/admin/content/people/'.$entry->id)
+            ->assertSessionHasErrors(['user_id' => 'Unlink the current member account first.']);
+
+        $fresh = $entry->fresh();
+        $this->assertSame($this->member->id, $fresh->user_id);
+        $this->assertSame('Rafael Monteiro', $fresh->name);
+        $this->assertSame($logs, ContentLog::count());
+    }
+
+    public function test_deleting_a_linked_entry_unlinks_first_and_logs_both(): void
+    {
+        $entry = $this->linked();
+        $this->savePhoto($this->member);
+
+        $this->actingAs($this->editor)->delete('/admin/content/people/'.$entry->id)->assertRedirect();
+
+        $this->assertNull(TeamMember::find($entry->id));
+        $this->assertFalse((bool) $this->member->fresh()->show_photo_on_about);
+        $this->assertSame(['unlinked', 'deleted'], ContentLog::where('item_id', $entry->id)->orderBy('id')->pluck('action')->all());
+    }
+
+    public function test_deleting_a_linked_entry_keeps_the_switch_while_another_entry_links_the_member(): void
+    {
+        $entry = $this->linked();
+        $second = $this->entry(['name' => 'Second']);
+        $second->forceFill(['user_id' => $this->member->id])->save();
+        $this->savePhoto($this->member);
+
+        $this->actingAs($this->editor)->delete('/admin/content/people/'.$entry->id)->assertRedirect();
+
+        $this->assertTrue((bool) $this->member->fresh()->show_photo_on_about);
     }
 
     public function test_unlink_by_editor_turns_switch_off_when_no_other_link(): void

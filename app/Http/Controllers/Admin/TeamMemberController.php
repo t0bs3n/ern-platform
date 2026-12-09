@@ -89,7 +89,7 @@ class TeamMemberController extends Controller
 
         $links->unlink($person, $request->user());
 
-        return redirect()->route('admin.content.people.edit', $person)->with('status', 'Unlinked. The name stays as typed; add the institution if it should show.');
+        return redirect()->route('admin.content.people.edit', $person)->with('status', 'Unlinked. The name stays as it is now; add the institution if it should show.');
     }
 
     /**
@@ -108,12 +108,14 @@ class TeamMemberController extends Controller
         return $query->select(['id', 'first_name', 'last_name'])->orderBy('last_name')->orderBy('first_name')->orderBy('id')->limit(10)->get();
     }
 
-    public function destroy(Request $request, TeamMember $person): RedirectResponse
+    public function destroy(Request $request, TeamMember $person, LinkTeamMember $links): RedirectResponse
     {
         abort_unless(Gate::allows('edit-content'), 403);
 
-        DB::transaction(function () use ($person, $request) {
+        DB::transaction(function () use ($person, $request, $links) {
             $id = $person->id;
+            // A linked entry is unlinked first, so the member's photo switch and the log stay right.
+            $links->unlink($person, $request->user());
             $person->delete();
             ContentLog::write(ContentLog::KIND_PERSON, ContentLog::DELETED, $request->user()->id, $id);
         });

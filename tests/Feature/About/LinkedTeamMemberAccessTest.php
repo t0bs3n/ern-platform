@@ -70,8 +70,9 @@ class LinkedTeamMemberAccessTest extends TestCase
 
     public function test_guest_is_sent_to_sign_in(): void
     {
-        $this->put($this->link(), ['user_id' => $this->target->id])->assertRedirect();
-        $this->delete($this->link())->assertRedirect();
+        $this->put($this->link(), ['user_id' => $this->target->id])->assertRedirect(route('login'));
+        $this->delete($this->link())->assertRedirect(route('login'));
+        $this->get('/admin/content/people/'.$this->entry->id)->assertRedirect(route('login'));
         $this->assertNull($this->entry->fresh()->user_id);
     }
 

@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
  */
 final class LinkTeamMember
 {
+    public const ALREADY_LINKED = 'Unlink the current member account first.';
+
     /** @return string|null The reason the member cannot be linked, or null when the link is made. */
     public function link(TeamMember $entry, ?int $memberId, User $editor): ?string
     {
@@ -28,6 +30,10 @@ final class LinkTeamMember
             $locked = TeamMember::query()->whereKey($entry->id)->lockForUpdate()->first();
             if ($locked === null) {
                 return VoteTopic::NOT_A_MEMBER;
+            }
+
+            if ($locked->user_id !== null) {
+                return self::ALREADY_LINKED;
             }
 
             // The institution is read live from the profile, never copied: a typed one would go stale (decided by Tobi).
