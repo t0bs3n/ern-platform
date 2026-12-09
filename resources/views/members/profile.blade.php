@@ -41,6 +41,10 @@
             ] as $field => $label)
                 <label class="x-check" for="f-{{ $field }}"><input type="checkbox" id="f-{{ $field }}" name="{{ $field }}" value="1" @checked(old($field, $member->{$field}))><span>{{ $label }}</span></label>
             @endforeach
+
+            <h2 class="x-card-h" style="margin-top:1.5rem">General Assembly</h2>
+            <label class="x-check" for="f-invite_by_post"><input type="checkbox" id="f-invite_by_post" name="invite_by_post" value="1" aria-describedby="f-invite_by_post-help" @checked(old('invite_by_post', $errors->any() ? null : $member->invite_by_post))><span>Send assembly invitations by post, not by e-mail</span></label>
+            <p class="x-small x-muted" id="f-invite_by_post-help">Under the statutes (§ 13 (4)) an e-mail is enough unless you exclude it. If you switch this on, the board invites you by letter to the address it has for you. The platform does not store postal addresses: if the board may not have yours, write to board@esportsresearch.net.</p>
             <button class="btn btn-primary" type="submit" style="margin-top:.75rem">Save changes</button>
         </form>
 

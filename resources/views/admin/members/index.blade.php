@@ -77,10 +77,13 @@
     <div style="min-width:0">
         <div class="x-row x-between" style="margin-bottom:1rem">
             <h2 class="x-h2" style="margin:0">Member list</h2>
-            <form method="POST" action="{{ route('admin.members.export') }}">
-                @csrf
-                <button class="btn btn-outline x-btn-sm" type="submit">Export the list</button>
-            </form>
+            <div class="x-row">
+                <a class="x-link" href="{{ route('admin.members.by-post') }}">Invite in writing ({{ $byPostCount }})</a>
+                <form method="POST" action="{{ route('admin.members.export') }}">
+                    @csrf
+                    <button class="btn btn-outline x-btn-sm" type="submit">Export the list</button>
+                </form>
+            </div>
         </div>
         <form method="GET" id="members-search" action="{{ route('admin.members.index') }}" class="x-search" role="search" style="margin-bottom:.75rem">
             <x-icon name="search" />

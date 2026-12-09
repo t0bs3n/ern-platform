@@ -1,0 +1,29 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Assembly invitations by post (R8-04, statutes § 13 (4)): a member who excluded e-mail gets no invitation
+ * e-mail. `invite_by_post_at` is when the switch was last turned on, the proof of the express exclusion.
+ * The time column is explicitly nullable (a MySQL or MariaDB server with explicit_defaults_for_timestamp off
+ * would otherwise fill it). No index: the table holds about 700 rows.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('users', function (Blueprint $table) {
+            $table->boolean('invite_by_post')->default(false);
+            $table->timestamp('invite_by_post_at')->nullable();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropColumn(['invite_by_post', 'invite_by_post_at']);
+        });
+    }
+};

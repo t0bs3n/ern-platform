@@ -43,6 +43,11 @@ class MemberAdminLog extends Model
 
     public const HONORARY_REMOVED = 'honorary_removed';
 
+    // Assembly invitations by post (R8-04): the switch turned on or off by the member (no actor) or by an admin. Ids only.
+    public const BY_POST_ON = 'by_post_on';
+
+    public const BY_POST_OFF = 'by_post_off';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

@@ -272,10 +272,15 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('members/applications/{application}/decline', [MembersAdminController::class, 'decline'])->name('admin.members.applications.decline');
         // Member list and rights editor (R1-15). Only admins change roles.
         Route::post('members/export', [MembersAdminController::class, 'export'])->middleware('password.confirm')->name('admin.members.export');
+        // "Invite in writing" (R8-04): the members who excluded e-mail for assembly invitations.
+        Route::get('members/by-post', [MembersAdminController::class, 'byPost'])->name('admin.members.by-post');
         Route::get('members/{member}', [MembersAdminController::class, 'show'])->whereNumber('member')->name('admin.members.show');
         // The kind of membership (R8-01). The gate comes before the password check.
         Route::put('members/{member}/kind', [MembersAdminController::class, 'updateKind'])->whereNumber('member')
             ->middleware('password.confirm')->name('admin.members.kind');
+        // Assembly invitations by post (R8-04). The gate comes before the password check.
+        Route::put('members/{member}/by-post', [MembersAdminController::class, 'updateByPost'])->whereNumber('member')
+            ->middleware('password.confirm')->name('admin.members.by-post.update');
         Route::put('members/{member}/roles', [MembersAdminController::class, 'updateRoles'])->whereNumber('member')
             ->middleware(['can:administer', 'password.confirm'])->name('admin.members.roles');
         // Remove a member's two-factor sign-in (R1-29): for a member who lost the phone and the recovery codes.

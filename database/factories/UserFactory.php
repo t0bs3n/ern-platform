@@ -123,6 +123,12 @@ class UserFactory extends Factory
         return $this->state(fn () => ['honorary' => true]);
     }
 
+    /** A member who excluded e-mail for assembly invitations (R8-04). */
+    public function byPost(): static
+    {
+        return $this->state(fn () => ['invite_by_post' => true, 'invite_by_post_at' => now()]);
+    }
+
     public function unverified(): static
     {
         return $this->state(fn () => ['email_verified_at' => null]);

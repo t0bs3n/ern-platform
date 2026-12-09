@@ -67,6 +67,9 @@ class MemberSeeder extends Seeder
                 'listed_in_directory' => $listed,
                 'membership_kind' => array_key_exists($first, self::KINDS) ? self::KINDS[$first] : MembershipKind::Ordinary,
                 'honorary' => $first === 'Lukas',
+                // R8-04: one invented member excluded e-mail for assembly invitations.
+                'invite_by_post' => $first === 'Emma',
+                'invite_by_post_at' => $first === 'Emma' ? now() : null,
             ], $roles);
         }
     }

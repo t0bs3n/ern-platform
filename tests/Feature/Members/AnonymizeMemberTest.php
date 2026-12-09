@@ -63,6 +63,17 @@ class AnonymizeMemberTest extends TestCase
         $this->assertSame(0, (int) $row->honorary);
     }
 
+    public function test_ending_a_membership_clears_the_post_switch_and_its_time(): void
+    {
+        $member = User::factory()->byPost()->create();
+
+        app(AnonymizeMember::class)($member, now());
+
+        $row = DB::table('users')->find($member->id);
+        $this->assertSame(0, (int) $row->invite_by_post);
+        $this->assertNull($row->invite_by_post_at);
+    }
+
     public function test_it_is_idempotent_and_works_on_a_row_restored_with_roles_and_saved_items(): void
     {
         config(['session.driver' => 'database']);

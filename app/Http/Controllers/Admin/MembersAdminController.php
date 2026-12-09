@@ -13,6 +13,7 @@ use App\Members\ChangeRoles;
 use App\Members\DecisionException;
 use App\Members\DeclineApplication;
 use App\Members\EndMembership;
+use App\Members\InviteByPost;
 use App\Members\MemberListCsv;
 use App\Members\MembershipKind;
 use App\Members\SetMembershipKind;
@@ -22,6 +23,7 @@ use App\Models\MembershipDecision;
 use App\Models\User;
 use App\Support\Input;
 use App\Support\Like;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +65,22 @@ class MembersAdminController extends Controller
             'kindNotSet' => $kindNotSet,
             'members' => $members->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(50)->withQueryString(),
             'memberTotal' => User::whereNotNull('approved_at')->count(),
+            'byPostCount' => $this->byPostQuery()->count(),
             'approved' => MembershipDecision::with('member')->where('decision', MembershipDecision::APPROVED)->where('created_at', '>=', $since)->latest()->get(),
+        ]);
+    }
+
+    /** Approved members whose membership has not ended and who excluded e-mail for assembly invitations (R8-04). */
+    private function byPostQuery(): Builder
+    {
+        return User::whereNotNull('approved_at')->whereNull('membership_ended_at')->where('invite_by_post', true);
+    }
+
+    /** "Invite in writing" (R8-04): the members who get no invitation e-mail. No address is shown and there is no paging, so that nobody is missed. Routes carry can:manage-members. */
+    public function byPost(): View
+    {
+        return view('admin.members.by-post', [
+            'members' => $this->byPostQuery()->orderBy('last_name')->orderBy('first_name')->orderBy('id')->get(),
         ]);
     }
 
@@ -135,6 +152,16 @@ class MembersAdminController extends Controller
         $set($request->user(), $member, $request->kind(), $request->honorary());
 
         return redirect()->route('admin.members.show', $member)->with('status', 'Kind of membership saved.');
+    }
+
+    /** An admin sets the switch for assembly invitations by post (R8-04). Gate and fresh password check are on the route. */
+    public function updateByPost(Request $request, User $member, InviteByPost $byPost): RedirectResponse
+    {
+        abort_unless($member->isApproved(), 404);
+
+        $byPost($request->user(), $member, $request->boolean('invite_by_post'));
+
+        return redirect()->route('admin.members.show', $member)->with('status', 'Invitation choice saved.');
     }
 
     public function updateRoles(UpdateRolesRequest $request, User $member, ChangeRoles $change): RedirectResponse

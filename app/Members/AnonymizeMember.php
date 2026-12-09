@@ -27,6 +27,7 @@ final class AnonymizeMember
         'show_discord_in_directory', 'pending_email', 'pending_email_requested_at',
         'membership_end_requested_at', 'two_factor_secret', 'two_factor_recovery_codes',
         'two_factor_confirmed_at', 'approved_at', 'imported_at', 'invited_at', 'membership_kind', 'honorary',
+        'invite_by_post', 'invite_by_post_at',
     ];
 
     /** Kept as they are, or set to a new value that holds nothing about the person. */
@@ -74,7 +75,7 @@ final class AnonymizeMember
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);
 
             $cleared = array_fill_keys(self::CLEARED_COLUMNS, null);
-            foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'honorary'] as $flag) {
+            foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'honorary', 'invite_by_post'] as $flag) {
                 $cleared[$flag] = false;
             }
             $cleared['first_name'] = '';

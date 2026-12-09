@@ -23,7 +23,7 @@ use Throwable;
 
 // approved_at, imported_at and invited_at are deliberately not fillable: only the approval (R1-10) and the
 // import and invitations (R1-19) set them. The same holds for membership_kind and honorary: only the admin form,
-// the approval, R8-02 and R8-16.
+// the approval, R8-02 and R8-16. invite_by_post and invite_by_post_at (R8-04) are set only by App\Members\InviteByPost.
 #[Fillable([
     'first_name', 'last_name', 'slug', 'email', 'password', 'institution', 'country', 'city',
     'career_stage', 'interests', 'orcid', 'discord_name', 'listed_in_directory',
@@ -76,6 +76,8 @@ class User extends Authenticatable
             'show_discord_in_directory' => 'boolean',
             'membership_kind' => MembershipKind::class,
             'honorary' => 'boolean',
+            'invite_by_post' => 'boolean',
+            'invite_by_post_at' => 'datetime',
             'pending_email_requested_at' => 'datetime',
             'membership_end_requested_at' => 'datetime',
             'membership_ended_at' => 'datetime',
