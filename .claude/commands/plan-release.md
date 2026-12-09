@@ -1,6 +1,6 @@
 ---
 description: Turn the outline of a release into detailed tasks
-argument-hint: <release number, 2 to 7>
+argument-hint: <release number, 2 to 8>
 ---
 
 Plan release $ARGUMENTS. Write no application code.
@@ -16,4 +16,4 @@ Give this work to the `planner` agent with these instructions, then put its resu
 
 For release 7 (Ernie): refuse unless releases 1 to 6 are marked done, and say why.
 
-Afterwards commit the changed documents on a branch, open a pull request, and give Tobi a summary: number of tasks, the open questions, and what waits for him.
+Afterwards commit the changed documents on a branch (the branch of the open pull request if there is one, otherwise `build/<date>-plan-r<n>` from the current main), open a pull request, and give Tobi a summary: number of tasks, the open questions, and what waits for him.

@@ -10,6 +10,7 @@ Read these before working:
 
 - `docs/DECISIONS.md`: the technical decisions and the address plan. They are binding. If a task seems to need a different decision, stop and say so.
 - `docs/BACKLOG.md`: the tasks, in order, with their status. This is the single source of truth for what is done.
+- `docs/DATA_MODEL.md`: the tables, their fields, who may read and write them, and when personal data is deleted.
 - `docs/mockup/`: the specification for look, wording and behaviour. Read `docs/mockup/README.md` first.
 
 The owner of the project is Tobi. He is not a developer. Write to him in plain words, say what happened and what you need, and leave out jargon he does not need.

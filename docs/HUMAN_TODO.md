@@ -162,19 +162,15 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
 
 ## Small decisions from the hand-over notes
 
-Nothing is blocked by these. Answer in Claude Code in plain words; Claude records the answer in `docs/DECISIONS.md`.
-
-- `docs/briefs/R0-06.md`, "Questions for Tobi": should editors also manage teaching; do board members get the admin role; may the admin stand in for the final editor.
-- `docs/briefs/R1-13.md`: should the "Send through ERN" form be shown only for members who are open to collaboration?
-- `docs/briefs/R1-15.md`: e-mail addresses in the member export; how the final editor role moves to a new holder. (How long the records are kept: decided on 7 December 2026, 2 years, team sign-ins 90 days.)
-- `docs/briefs/R2-10.md`: the label of the save button ("Save" becomes "Saved", or one fixed label).
-- `docs/briefs/R2-15.md`: the sentence in the privacy policy about the three article sources (see R2-22).
-- From the review of 4 December 2026: "Mark as handled" for a request to end the membership. Decided: part of R1-31 (End membership), built on 7 December 2026.
-- From the security review (SEC-29): should the news feed and the events calendar (`/feed/news.xml`, `/events.ics`) be cached by browsers and proxies for 15 minutes, like the database feed? It lightens the server; changes then show up to 15 minutes later. Needed by R1-51.
-- From the review of 4 December 2026: the Teaching tab in the admin area says "This part of the admin area is being built." Hide it until release 3? (Overtaken once release 3 is built: R3-02 replaces the placeholder with the real Teaching tab.)
-- From the review of 4 December 2026: small corrections to Claude's own instructions (`CLAUDE.md` and `.claude/commands`), listed in `docs/briefs/REVIEW-2026-12-04.md`. Say "apply the command changes" if you agree.
+All answered on 9 December 2026; the answers are in `docs/DECISIONS.md`, section 4. New questions from later hand-over notes are added here.
 
 Already decided: the confirmation e-mail after "Become a Member" is a fixed text and repeats nothing that was typed in (4 December 2026).
+
+## Release 8: General Assembly, for the board
+
+- Before release 8 goes live, the board confirms that the statutes allow members to vote and to elect the board online (German association law, section 32 of the BGB, allows a virtual or hybrid assembly; check what the statutes say about elections and secret ballots). If they do not, the statutes need a change first.
+- The board decides who counts as entitled to vote (for example full members with paid fees), so the admin knows whom to mark.
+- The privacy policy gets a section on the assembly e-mails and on voting: what is stored, that ballots cannot be linked to a person, and when the records are deleted.
 
 ## Decisions the board still owes
 

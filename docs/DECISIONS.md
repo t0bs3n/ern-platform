@@ -197,3 +197,20 @@ Security decisions, taken by Tobi on 7 December 2026 (review in `docs/briefs/SEC
 - **Named people (SEC-22).** Tobi confirmed that the people named in `config/ern.php` and the seeded team list agreed to be named publicly.
 - **This review** stays in the public repository (decision 13).
 - **News e-mails to speakers carry no private link (R3-19, decided by Tobi on 8 December 2026).** The e-mail "News about your lecture proposal" (new feedback, Selected, and the outcomes Needs changes, Declined, Deferred and Canceled; never when the speaker withdrew or the team sets Withdrawn) is a fixed text from `App\Teaching\ProposalNews`. It holds no token and renews nothing: the speaker opens "My lectures" with the link they already have, or uses "Send me my link again" on `/teaching/my-lectures`. The reason: a link is stored only as a hash, so ERN cannot put the existing one into an e-mail, and a new link per e-mail would end the old one and lose what the speaker is typing. R3-22's notice for a permission the lecture team recorded on paper (kind `paper_permission`, only when an admin gives a permission back after the speaker withdrew it online, and the proposal still exists) follows the same rule and goes through the same class; the speaker's link keeps working. The mail is sent at once, never queued, to the bare address; a failure is logged with the proposal id, the kind and the error class only.
+- **Answers on the small open questions (decided by Tobi on 9 December 2026).**
+  - Teaching is managed by the lecture team and admins only; an editor who should help gets the lecture team role as well (R0-06, question 1).
+  - Board members get the admin role. An admin may stand in for the final editor and decide a submission (R0-06, questions 2 and 3).
+  - The final editor role moves automatically when an admin gives it to someone new, as built (R1-15, question 3).
+  - "Send through ERN" is shown and accepted only for members who are open to collaboration (R1-13). Built in R1-52.
+  - The save button keeps "Save" and "Saved", as in the mockup (R2-10).
+  - `/feed/news.xml` and `/events.ics` may be kept by browsers and calendar apps for 15 minutes, like the database feed (SEC-29). Built in R1-51.
+  - "Offline" stays the status word for a published unit that lost its recording permission, and bringing a unit back after "Take offline" means publishing again with a new version number (R3-02, R3-03).
+  - The suggested corrections to Claude's own instructions from the review of 4 December 2026 are applied.
+- **General Assembly (decided by Tobi on 9 December 2026).** A release of its own, Release 8, built after release 3 and before release 4:
+  - The member export gets the e-mail address (R1-15, question 1). The privacy policy must say so.
+  - An admin can e-mail one message to all approved members from the admin area (sent in small batches, with a record of when and to how many). Members cannot opt out of assembly invitations.
+  - Online voting during the meeting (in person, hybrid or video). Only members an admin has marked as entitled to vote for that assembly get a ballot.
+  - Votes are secret: the platform records that someone voted, never what they voted, and nobody, admins included, can link a ballot to a person.
+  - Single questions are answered Yes, No or Abstain.
+  - Board elections: each voter has as many votes as the largest possible board (9), at most one per candidate; fewer is allowed.
+  - Whether the statutes allow online voting and online elections is for the board to confirm before the release goes live (see `docs/HUMAN_TODO.md`).

@@ -6,7 +6,7 @@ Work through `docs/BACKLOG.md` one task after the other. For each task, do exact
 
 Keep going after a finished task without asking. Stop only when one of these is true:
 
-- The next task waits for Tobi (`[H]`) and no other open task has all its needs met.
+- The next task waits for Tobi (`[H]`) and no other open task has all its needs met. A task whose "Needs" name an open question for Tobi counts as waiting for him.
 - A task ended blocked (`[!]`).
 - The next open task belongs to a release that is still an outline.
 - `composer check` fails before you start. Then repair nothing blindly: say what fails.

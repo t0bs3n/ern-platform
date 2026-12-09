@@ -600,9 +600,19 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - The news feed removes control characters as the database feed does.
   - The Crossref lookup refuses redirects.
   - The reset link carries only the token; the reset form asks for the e-mail address, so the address no longer lands in the hosting's access log.
-  - Whether `/feed/news.xml` and `/events.ics` become publicly cacheable like the database feed: Tobi decides (`docs/HUMAN_TODO.md`, small decisions). Not built before he answers.
+  - `/feed/news.xml` and `/events.ics` become publicly cacheable for 15 minutes, like the database feed (decided by Tobi on 9 December 2026).
   - That error log files can hold the values of a failed database request goes into the privacy policy (R2-22).
-- Test: A news title with a control character gives a valid feed. A Crossref redirect is refused (`Http::fake`). A reset works with the address typed into the form, and the reset e-mail's link holds no address.
+- Test: A news title with a control character gives a valid feed. A Crossref redirect is refused (`Http::fake`). A reset works with the address typed into the form, and the reset e-mail's link holds no address. Both feeds send the 15-minute cache header.
+
+### [ ] R1-52 "Send through ERN" only for members open to collaboration
+- Model: sonnet
+- Needs: R1-13
+- Can: A member can write through ERN only to members who are open to collaboration. Decided by Tobi on 9 December 2026.
+- Do:
+  - The researcher page shows the "Send through ERN" form only when the member is open to collaboration and allows messages ("Members may write to me", SEC-25).
+  - The send action refuses a message to anyone else on the server, with the same answer as for a member who refused messages, so it reveals nothing more.
+  - Update the brief of R1-13 and the check sheet of release 1 where they say the form is shown for every listed member.
+- Test: The form shows for an open member and not for a member who is not open; a forged send to a member who is not open is refused and no e-mail goes out; a guest and an unapproved user are still refused.
 
 ---
 
@@ -1577,6 +1587,20 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 ### [H] R3-31 Teaching on live
 - Needs: R3-30, R3-27, R1-23, R2-26
 - Tobi: See `docs/HUMAN_TODO.md`, R3-31. Uploading main to live also ships the release 2 code, so the database goes live first (R2-26), or together with this release after its check. The board names the lecture team. An admin gives them the role on live. After the upload to live, the lecture team enters the real 2027 series, publishes it, and adds the selected 2027 speakers by hand (question 5).
+
+## Release 8: General Assembly (outline)
+
+Built after release 3 and before release 4 (decided by Tobi on 9 December 2026). Run `/plan-release 8`. There is no mockup for this part: the planner proposes the screens in the mockup's style and lists the new wording for Tobi. Every task here touches personal data or e-mail to people, so all are `Model: opus`.
+
+- Member export with the e-mail address (R1-15 question 1), logged as before
+- Assemblies: an admin creates an assembly (date, place or video link, agenda as text) and marks which members are entitled to vote
+- E-mail to all approved members from the admin area: preview, sending in small batches by the scheduler, a record of when and to how many, no opt-out for assembly invitations, no addresses visible to anyone
+- Votes during the meeting: the assembly leader opens and closes each vote; entitled members vote on their phone or computer
+- Secret ballots: the platform stores who has voted, separately from the ballots, so nobody, admins included, can link a ballot to a person; a voter cannot vote twice
+- Single questions: Yes, No or Abstain
+- Board elections: each voter gives up to 9 votes, at most one per candidate
+- Results: counts shown after closing, a result sheet to keep with the minutes, and what is deleted when
+- Check sheet and release check `[H]`, with a trial vote among the board before the first real assembly
 
 ## Release 4: Conference pages (outline)
 
