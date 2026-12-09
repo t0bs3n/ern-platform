@@ -52,6 +52,17 @@ class AnonymizeMemberTest extends TestCase
         $this->assertSame([], array_values(array_diff(array_keys(AnonymizeMember::REFERENCES), $found)));
     }
 
+    public function test_ending_a_membership_clears_the_kind_and_the_honorary_mark(): void
+    {
+        $member = User::factory()->ordinary()->honorary()->create();
+
+        app(AnonymizeMember::class)($member, now());
+
+        $row = DB::table('users')->find($member->id);
+        $this->assertNull($row->membership_kind);
+        $this->assertSame(0, (int) $row->honorary);
+    }
+
     public function test_it_is_idempotent_and_works_on_a_row_restored_with_roles_and_saved_items(): void
     {
         config(['session.driver' => 'database']);

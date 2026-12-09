@@ -36,6 +36,13 @@ class MemberAdminLog extends Model
 
     public const INVITATIONS_SENT = 'invitations_sent';
 
+    // The kind of membership (R8-01): set by an admin or by the approval; the honorary mark set or removed. Ids and words only.
+    public const KIND_SET = 'kind_set';
+
+    public const HONORARY_SET = 'honorary_set';
+
+    public const HONORARY_REMOVED = 'honorary_removed';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

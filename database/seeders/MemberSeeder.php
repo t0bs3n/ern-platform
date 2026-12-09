@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Role;
+use App\Members\MembershipKind;
 use Database\Seeders\Concerns\MakesTestUsers;
 use Illuminate\Database\Seeder;
 
@@ -39,6 +40,16 @@ class MemberSeeder extends Seeder
         ['Grace', 'Wanjiru', 'Highlands University (example)', 'Kenya', 'Student', 'Esports policy, youth participation', false, []],
     ];
 
+    /**
+     * R8-01: most invented members are ordinary, so that staging shows every case: two extraordinary, one honorary
+     * (Lukas, who is also ordinary) and one not set (Grace, a null value).
+     */
+    private const KINDS = [
+        'Priya' => MembershipKind::Extraordinary,
+        'Emma' => MembershipKind::Extraordinary,
+        'Grace' => null,
+    ];
+
     public function run(): void
     {
         foreach (self::MEMBERS as [$first, $last, $institution, $country, $stage, $interests, $listed, $roles]) {
@@ -54,6 +65,8 @@ class MemberSeeder extends Seeder
                 'show_discord_in_directory' => in_array($first, ['Maja', 'Rafael'], true),
                 'open_to_collaboration' => in_array($first, ['Maja', 'Rafael', 'Priya', 'Aiko', 'Mateo', 'Mei'], true),
                 'listed_in_directory' => $listed,
+                'membership_kind' => array_key_exists($first, self::KINDS) ? self::KINDS[$first] : MembershipKind::Ordinary,
+                'honorary' => $first === 'Lukas',
             ], $roles);
         }
     }

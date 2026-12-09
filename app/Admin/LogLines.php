@@ -60,6 +60,9 @@ final class LogLines
             MemberAdminLog::ADMIN_CREATED => 'Created the first admin: {member}',
             MemberAdminLog::MEMBERS_IMPORTED => 'Imported members from the old member list',
             MemberAdminLog::INVITATIONS_SENT => 'Sent invitations to imported members',
+            MemberAdminLog::KIND_SET => 'Set the kind of membership of {member}',
+            MemberAdminLog::HONORARY_SET => 'Marked {member} as an honorary member',
+            MemberAdminLog::HONORARY_REMOVED => 'Removed the honorary mark of {member}',
             default => (string) $row->action,
         };
     }

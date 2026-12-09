@@ -19,6 +19,7 @@
             @csrf
             @method('PUT')
             <h2 class="x-card-h">My details</h2>
+            <p class="x-small" id="my-membership">Your membership: {{ $member->membership_kind ? $member->membership_kind->label().($member->honorary ? ', honorary member' : '') : 'Not set yet. The board adds it.' }}</p>
             <div class="x-two">
                 <x-field name="first_name" label="First name" :value="old('first_name', $member->first_name)" autocomplete="given-name" />
                 <x-field name="last_name" label="Last name" :value="old('last_name', $member->last_name)" autocomplete="family-name" />

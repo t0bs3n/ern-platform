@@ -72,7 +72,7 @@ class MemberListAndRightsTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/members')->assertOk()
             ->assertSee('Member list')
             ->assertSee('Export the list')
-            ->assertSee('<th>Name</th><th>Status</th><th>Country</th><th>Role on the platform</th>', false)
+            ->assertSee('<th>Name</th><th>Status</th><th>Country</th><th>Kind</th><th>Role on the platform</th>', false)
             ->assertSee('Lukas Brandt')
             ->assertSee('Professor')
             ->assertSee('Edit rights')

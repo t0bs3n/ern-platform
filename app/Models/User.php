@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Role;
 use App\Mail\PasswordResetLink;
+use App\Members\MembershipKind;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -21,7 +22,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 use Throwable;
 
 // approved_at, imported_at and invited_at are deliberately not fillable: only the approval (R1-10) and the
-// import and invitations (R1-19) set them.
+// import and invitations (R1-19) set them. The same holds for membership_kind and honorary: only the admin form,
+// the approval, R8-02 and R8-16.
 #[Fillable([
     'first_name', 'last_name', 'slug', 'email', 'password', 'institution', 'country', 'city',
     'career_stage', 'interests', 'orcid', 'discord_name', 'listed_in_directory',
@@ -72,6 +74,8 @@ class User extends Authenticatable
             'listed_in_directory' => 'boolean',
             'open_to_collaboration' => 'boolean',
             'show_discord_in_directory' => 'boolean',
+            'membership_kind' => MembershipKind::class,
+            'honorary' => 'boolean',
             'pending_email_requested_at' => 'datetime',
             'membership_end_requested_at' => 'datetime',
             'membership_ended_at' => 'datetime',

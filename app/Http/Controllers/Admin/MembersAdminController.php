@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateMembershipKindRequest;
 use App\Http\Requests\Admin\UpdateRolesRequest;
 use App\Mail\ApplicationDeclined;
 use App\Mail\WelcomeMember;
@@ -13,6 +14,8 @@ use App\Members\DecisionException;
 use App\Members\DeclineApplication;
 use App\Members\EndMembership;
 use App\Members\MemberListCsv;
+use App\Members\MembershipKind;
+use App\Members\SetMembershipKind;
 use App\Models\MemberAdminLog;
 use App\Models\MembershipApplication;
 use App\Models\MembershipDecision;
@@ -37,6 +40,11 @@ class MembersAdminController extends Controller
     {
         $q = Str::limit(trim(Input::text($request->query('q'))), 100, '');
         $members = User::whereNotNull('approved_at')->with('roles');
+        // R8-01: the only filter value is "not-set"; any other value is ignored.
+        $kindNotSet = $request->query('kind') === 'not-set';
+        if ($kindNotSet) {
+            $members->whereNull('membership_kind');
+        }
         foreach (preg_split('/\s+/', $q, -1, PREG_SPLIT_NO_EMPTY) as $word) {
             $like = Like::contains($word);
             $members->where(function ($query) use ($like) {
@@ -52,6 +60,7 @@ class MembersAdminController extends Controller
             'open' => MembershipApplication::where('status', MembershipApplication::OPEN)->latest()->get(),
             'declined' => MembershipApplication::where('status', MembershipApplication::DECLINED)->where('decided_at', '>=', $since)->latest('decided_at')->get(),
             'q' => $q,
+            'kindNotSet' => $kindNotSet,
             'members' => $members->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(50)->withQueryString(),
             'memberTotal' => User::whereNotNull('approved_at')->count(),
             'approved' => MembershipDecision::with('member')->where('decision', MembershipDecision::APPROVED)->where('created_at', '>=', $since)->latest()->get(),
@@ -60,8 +69,14 @@ class MembersAdminController extends Controller
 
     public function approve(Request $request, MembershipApplication $application, ApproveApplication $approve): RedirectResponse
     {
+        // R8-01: the kind comes first. Without a valid choice nothing is created and nothing is sent.
+        $kind = is_string($request->input('kind')) ? MembershipKind::tryFrom($request->input('kind')) : null;
+        if ($kind === null) {
+            return back()->withErrors(['kind_'.$application->id => 'Choose the kind of membership.']);
+        }
+
         try {
-            $member = $approve($application, $request->user());
+            $member = $approve($application, $request->user(), $kind);
         } catch (DecisionException $e) {
             return back()->with('status', $e->getMessage());
         }
@@ -110,6 +125,16 @@ class MembersAdminController extends Controller
         abort_unless($member->isApproved(), 404);
 
         return view('admin.members.show', ['member' => $member->load('roles')]);
+    }
+
+    /** An admin sets the kind of membership and the honorary mark (R8-01). Gate and fresh password check are on the route. */
+    public function updateKind(UpdateMembershipKindRequest $request, User $member, SetMembershipKind $set): RedirectResponse
+    {
+        abort_unless($member->isApproved(), 404);
+
+        $set($request->user(), $member, $request->kind(), $request->honorary());
+
+        return redirect()->route('admin.members.show', $member)->with('status', 'Kind of membership saved.');
     }
 
     public function updateRoles(UpdateRolesRequest $request, User $member, ChangeRoles $change): RedirectResponse

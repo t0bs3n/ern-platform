@@ -210,7 +210,7 @@ class SecondReviewTest extends TestCase
             }
         });
 
-        $this->actingAs($admin)->post('/admin/members/applications/'.$application->id.'/approve')
+        $this->actingAs($admin)->post('/admin/members/applications/'.$application->id.'/approve', ['kind' => 'ordinary'])
             ->assertSessionHas('status', 'Someone approved another application at the same moment. Please try again.');
         $this->assertSame(MembershipApplication::OPEN, $application->refresh()->status);
     }

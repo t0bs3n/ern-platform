@@ -597,7 +597,7 @@ Who reads them: the member (profile, "Download my data"); admins (member page, m
 
 When the membership ends (`AnonymizeMember`): all seven are cleared (`CLEARED_COLUMNS`); the photo file is deleted after the commit. After a restore, the reapplied anonymization clears the columns again; a photo file that is already gone is not an error. Backups keep the old values 30 days like every other column; the photo files are not in the database backup.
 
-Log lines in `member_admin_log` (ids and words only, kept 2 years): `kind_set` (actor: the admin, or empty for the kinds file; member; detail `ordinary`, `extraordinary`, `not set`, or `ordinary vote:<id>` when applied from a result), `honorary_set`, `honorary_removed`, `by_post_on`, `by_post_off` (actor empty when the member switched it), `kinds_imported` (detail `rows:N`).
+Log lines in `member_admin_log` (ids and words only, kept 2 years): `kind_set` (actor: the admin, or empty for the kinds file; member; detail `ordinary`, `extraordinary`, `not set`, or `ordinary vote:<id>` when applied from a result), `honorary_set`, `honorary_removed`, `by_post_on`, `by_post_off` (actor empty when the member switched it), `kinds_imported` (detail `rows:N`). As built by R8-01: `kind_set` is also written by the approval of an application (actor: the admin, member: the new member, detail the kind); the card on the member page writes `kind_set` only when the kind changed, and `honorary_set` or `honorary_removed` only when the mark changed. `AnonymizeMember` sets `honorary` to `false` (the column is not nullable) and `membership_kind` to empty.
 
 ### team_members: new columns (About Us)
 

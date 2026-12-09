@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\Role;
+use App\Members\MembershipKind;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -104,6 +105,22 @@ class UserFactory extends Factory
     public function withoutPassword(): static
     {
         return $this->state(fn () => ['password' => null]);
+    }
+
+    /** An ordinary member (R8-01). A factory user has no kind unless a state sets it. */
+    public function ordinary(): static
+    {
+        return $this->state(fn () => ['membership_kind' => MembershipKind::Ordinary]);
+    }
+
+    public function extraordinary(): static
+    {
+        return $this->state(fn () => ['membership_kind' => MembershipKind::Extraordinary]);
+    }
+
+    public function honorary(): static
+    {
+        return $this->state(fn () => ['honorary' => true]);
     }
 
     public function unverified(): static

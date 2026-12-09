@@ -266,7 +266,7 @@ class PasswordConfirmationTest extends TestCase
         $one = MembershipApplication::factory()->create(['institution' => 'Example Institute (example)']);
         $two = MembershipApplication::factory()->create(['institution' => 'Example Institute (example)']);
 
-        $this->actingAs($this->admin)->post('/admin/members/applications/'.$one->id.'/approve')->assertRedirect()->assertSessionMissing('url.intended');
+        $this->actingAs($this->admin)->post('/admin/members/applications/'.$one->id.'/approve', ['kind' => 'ordinary'])->assertRedirect()->assertSessionMissing('url.intended');
         $this->actingAs($this->admin)->post('/admin/members/applications/'.$two->id.'/decline')->assertRedirect()->assertSessionMissing('url.intended');
 
         $this->assertSame(2, MembershipDecision::count());
@@ -297,7 +297,7 @@ class PasswordConfirmationTest extends TestCase
     public function test_the_sensitive_routes_check_the_gate_before_the_password(): void
     {
         // R1-31, R3-05 and R3-18 add their routes to this list (R2-20 added the merge of duplicates).
-        foreach (['admin.members.roles', 'admin.members.export', 'admin.members.two-factor.destroy', 'two-factor.disable', 'two-factor.regenerate-recovery-codes', 'admin.database.duplicates.confirm', 'admin.database.duplicates.merge'] as $name) {
+        foreach (['admin.members.roles', 'admin.members.kind', 'admin.members.export', 'admin.members.two-factor.destroy', 'two-factor.disable', 'two-factor.regenerate-recovery-codes', 'admin.database.duplicates.confirm', 'admin.database.duplicates.merge'] as $name) {
             $middleware = array_values(Route::getRoutes()->getByName($name)->gatherMiddleware());
             $this->assertContains('password.confirm', $middleware, $name);
             $position = array_search('password.confirm', $middleware, true);

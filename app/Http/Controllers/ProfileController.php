@@ -9,6 +9,7 @@ use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
 use App\Members\EmailChangeLink;
 use App\Members\EndSessions;
+use App\Members\MembershipKind;
 use App\Models\LectureProposal;
 use App\Models\MembershipDecision;
 use App\Models\User;
@@ -233,6 +234,8 @@ class ProfileController extends Controller
             'saved_searches' => $member->savedSearches()->orderBy('created_at')->orderBy('id')->get()
                 ->map(fn ($s) => ['label' => $s->toQuery()->label(), 'params' => $s->toQuery()->toParams(), 'saved_at' => $time($s->created_at)])->values()->all(),
             'lecture_proposals' => $this->proposalsForDownload($member, $time),
+            'kind_of_membership' => MembershipKind::labelOf($member->membership_kind),
+            'honorary_member' => (bool) $member->honorary,
             'roles' => $member->roles->map(fn ($role) => $role->role->label())->values()->all(),
             'member_since' => $time($member->approved_at),
             'imported_from_old_member_list_at' => $time($member->imported_at),

@@ -13,6 +13,42 @@
             </dl>
         </div>
 
+        @can('manage-members')
+        <form class="x-card" method="POST" action="{{ route('admin.members.kind', $member) }}" novalidate>
+            @csrf
+            @method('PUT')
+            <h2 class="x-card-h">Kind of membership</h2>
+            @php
+                $kindError = $errors->first('kind') ?: $errors->first('honorary');
+                $currentKind = old('kind', $errors->any() ? null : $member->membership_kind?->value);
+                $currentHonorary = $errors->any() ? (bool) old('honorary') : (bool) $member->honorary;
+            @endphp
+            <fieldset class="x-fieldset" id="f-kind" @if ($kindError) aria-describedby="f-kind-err" @endif>
+                <legend>Kind of membership</legend>
+                @foreach (\App\Members\MembershipKind::cases() as $kind)
+                    <label class="x-check" for="kind-{{ $kind->value }}">
+                        <input type="radio" id="kind-{{ $kind->value }}" name="kind" value="{{ $kind->value }}" @checked($currentKind === $kind->value)>
+                        <span>{{ $kind->label() }}</span>
+                    </label>
+                @endforeach
+                <label class="x-check" for="kind-not-set">
+                    <input type="radio" id="kind-not-set" name="kind" value="" @checked($currentKind === null || $currentKind === '')>
+                    <span>Not set</span>
+                </label>
+                <label class="x-check" for="kind-honorary">
+                    <input type="checkbox" id="kind-honorary" name="honorary" value="1" @checked($currentHonorary)>
+                    <span>Honorary member</span>
+                </label>
+                @if ($kindError)
+                    @php \App\Support\FormErrorTargets::mark('f-kind') @endphp
+                    <p class="x-err" id="f-kind-err">{{ $kindError }}</p>
+                @endif
+            </fieldset>
+            <p class="x-small x-muted">Only ordinary members vote at the General Assembly and can be elected to the board (statutes § 15, § 9). Honorary members keep their kind.</p>
+            <button class="btn btn-primary" type="submit">Save the kind of membership</button>
+        </form>
+        @endcan
+
         <div class="x-card">
             <h2 class="x-card-h">End of membership</h2>
             @if ($errors->first('end'))
