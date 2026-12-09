@@ -94,8 +94,9 @@ final class AnonymizeMember
             Password::broker()->deleteToken($member);
             $this->sessions->forUser($member);
 
-            // The photo file goes after the commit (R8-17). The path is read inside the transaction, from the row itself.
-            $photoPath = User::query()->whereKey($member->id)->value('photo_path');
+            // The photo file goes after the commit (R8-17). The path is read inside the transaction, from the row itself and
+            // with the row locked, so an upload at the same moment either finishes first (and is seen here) or waits and is refused.
+            $photoPath = User::query()->whereKey($member->id)->lockForUpdate()->value('photo_path');
             DB::afterCommit(fn () => ProfilePhoto::deleteFile(is_string($photoPath) ? $photoPath : null));
 
             $member->roles()->delete();

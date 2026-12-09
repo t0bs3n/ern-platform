@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Role;
 use App\Mail\PasswordResetLink;
 use App\Members\MembershipKind;
+use App\Members\ProfilePhoto;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -17,6 +18,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Throwable;
@@ -171,10 +173,21 @@ class User extends Authenticatable
         $query->whereNotNull('approved_at')->where('listed_in_directory', true);
     }
 
-    /** Whether the member has a profile photo (R8-17). */
+    /**
+     * Whether the member has a profile photo (R8-17): a path made by the platform and a file that is there. After a restore of
+     * the database the files can be missing (they are not in the backup), and then the initials show, not an empty circle.
+     */
     public function hasPhoto(): bool
     {
-        return filled($this->photo_path);
+        if (! ProfilePhoto::isStoredPath($this->photo_path)) {
+            return false;
+        }
+
+        try {
+            return Storage::disk(ProfilePhoto::DISK)->exists($this->photo_path);
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /** The Discord name, only if the member released it for the directory. */

@@ -66,6 +66,8 @@ final class TestImages
         if ($comment) {
             $segments .= "\xFF\xFE".pack('n', 2 + strlen(self::MARKER) + 8).self::MARKER.' comment';
         }
+        $xmp = "http://ns.adobe.com/xap/1.0/\0<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><!-- ".self::MARKER.' xmp --></x:xmpmeta>';
+        $segments .= "\xFF\xE1".pack('n', 2 + strlen($xmp)).$xmp;
         if ($icc) {
             $profile = "ICC_PROFILE\0\x01\x01".self::MARKER.str_repeat("\0", 20);
             $segments .= "\xFF\xE2".pack('n', 2 + strlen($profile)).$profile;

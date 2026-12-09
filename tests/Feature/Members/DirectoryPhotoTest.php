@@ -64,8 +64,10 @@ class DirectoryPhotoTest extends TestCase
 
     public function test_an_unapproved_listed_account_is_not_in_the_directory(): void
     {
-        $applicant = User::factory()->unapproved()->create(['slug' => 'not-yet', 'listed_in_directory' => true]);
+        // A photo cannot be saved for an account that is not approved, so it is approved for the upload and set back.
+        $applicant = User::factory()->create(['slug' => 'not-yet', 'listed_in_directory' => true]);
         $this->photoFor($applicant);
+        $applicant->forceFill(['approved_at' => null])->save();
 
         $this->actingAs($this->me)->get('/members/directory/not-yet/photo')->assertNotFound();
     }

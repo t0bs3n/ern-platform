@@ -70,6 +70,18 @@ class CleanImageTest extends TestCase
         $this->assertStringNotContainsString('ICC_PROFILE', $clean);
     }
 
+    public function test_xmp_data_is_gone(): void
+    {
+        $original = TestImages::withMetadata(TestImages::jpegBytes(TestImages::draw(500, 500)), null, gps: false, comment: false, icc: false);
+        $this->assertStringContainsString('http://ns.adobe.com/xap/1.0/', $original);
+
+        $clean = CleanImage::square(TestImages::upload($original));
+
+        $this->assertStringNotContainsString('ns.adobe.com/xap', $clean);
+        $this->assertStringNotContainsString('xmpmeta', $clean);
+        $this->assertStringNotContainsString(TestImages::MARKER, $clean);
+    }
+
     public function test_a_png_becomes_a_jpeg_of_400_by_400(): void
     {
         $clean = CleanImage::square(TestImages::upload(TestImages::pngBytes(TestImages::draw(900, 900)), 'photo.png'));

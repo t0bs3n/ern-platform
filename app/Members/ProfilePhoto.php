@@ -102,6 +102,10 @@ final class ProfilePhoto
         try {
             DB::transaction(function () use ($member, $newPath) {
                 $row = User::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
+                // A new photo is never stored for an account that ended or was never approved (an upload racing "End membership").
+                if ($newPath !== null && ($row->membership_ended_at !== null || $row->approved_at === null)) {
+                    throw new \RuntimeException('This account cannot have a photo.');
+                }
                 $old = $row->photo_path;
 
                 $changes = ['photo_path' => $newPath, 'photo_updated_at' => $newPath === null ? null : now()];

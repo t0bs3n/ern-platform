@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Members;
 
+use App\Members\AnonymizeMember;
 use App\Members\ProfilePhoto;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -139,6 +140,34 @@ class ProfilePhotoTest extends TestCase
         $this->assertSame([$old], $this->files());
     }
 
+    public function test_a_save_that_races_the_end_of_the_membership_stores_nothing(): void
+    {
+        $stale = User::find($this->member->id);
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+
+        try {
+            app(ProfilePhoto::class)->save($stale, $this->jpeg());
+            $this->fail('The save should have been refused.');
+        } catch (RuntimeException) {
+            // refused
+        }
+
+        $this->assertSame([], $this->files());
+        $this->assertNull(User::whereKey($this->member->id)->value('photo_path'));
+    }
+
+    public function test_a_row_whose_file_is_missing_shows_the_initials(): void
+    {
+        $this->upload();
+        $member = $this->member->fresh();
+        $this->assertTrue($member->hasPhoto());
+
+        Storage::disk('local')->delete($member->photo_path);
+
+        $this->assertFalse($member->hasPhoto());
+        $this->actingAs($member)->get('/members/profile')->assertOk()->assertDontSee('alt="Your photo"', false)->assertSee($member->initials());
+    }
+
     public static function refusals(): array
     {
         return [
@@ -204,6 +233,7 @@ class ProfilePhotoTest extends TestCase
         $response = $this->actingAs($this->member)->call('POST', '/members/profile/photo', [], [], [], ['CONTENT_LENGTH' => 4_000_000_000]);
 
         $response->assertRedirect('/members/profile?photo=too-large');
+        $response->assertHeader('X-Frame-Options');
         $this->actingAs($this->member)->get('/members/profile?photo=too-large')->assertOk()
             ->assertSee('The photo is too large. Choose one under 5 MB.')->assertSee('Not saved.');
         // Another post to another address keeps the framework's plain answer.
