@@ -1547,8 +1547,22 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Include one task that tries to create a unit titled "Equality Work in Esports" and expects the refusal.
   - List what is not part of this release. Plain words.
 
+### [ ] R3-32 A restore applies withdrawn permissions again
+- Model: opus
+- Needs: R3-26
+- Can: After a backup is restored, a permission that a speaker withdrew after the backup date stays withdrawn, so no unit goes public again by mistake. Decided by Tobi on 9 December 2026.
+- Do: Keep a small record of permission withdrawals outside the database (like the erasure list of R1-32): unit or proposal id, which permission, the time; no name, no text. `ern:restore-backup` reads it after `migrate` and withdraws those permissions again (recording off takes the unit offline; sharing off clears the slides as in decision 9), then deletes nothing else. Entries older than the backups kept are dropped. Update the restore warning and `docs/DEPLOY.md`.
+- Test: A withdrawal after the backup date is applied again after a restore; one before it changes nothing; the record holds no personal data; a missing or empty record file works; the restore output holds no personal data.
+
+### [ ] R3-33 The slides line says the same on the site and in the package
+- Model: sonnet
+- Needs: R3-09, R3-08
+- Can: For a unit where sharing is allowed but no slides file exists, the teacher guide on the site and the downloaded package both say "The slides of the speaker are not part of this unit." Decided by Tobi on 9 December 2026.
+- Do: Use one rule for both (the published `slides_ext` plus the permission), in `TeachingController::teacherGuide` and `Package::slidesLine`.
+- Test: With a file and sharing: both say the slides may be used; with sharing but no file: both say not part of this unit; without sharing: both say not part of this unit.
+
 ### [H] R3-30 Release check on staging
-- Needs: R3-29
+- Needs: R3-29, R3-32, R3-33
 - Tobi: See `docs/HUMAN_TODO.md`, R3-30. Start the upload to staging. Give the tester the lecture team role in the rights editor. A person who did not build it works through `docs/checks/release-3.md`, with two e-mail addresses of their own. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R3-31 Teaching on live

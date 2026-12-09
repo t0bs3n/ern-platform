@@ -172,6 +172,11 @@ Release 3 questions, answered by Tobi on 7 December 2026:
 
 Security decisions, taken by Tobi on 7 December 2026 (review in `docs/briefs/SECURITY-REVIEW-2026-12-06.md`):
 
+- **Answers on release 3 questions (decided by Tobi on 9 December 2026).**
+  - A proposal at "Scheduled" or later without a lecture date is deleted after 12 months without any change (rule 6 of R3-26), unless someone worked on it in that time or a teaching unit was made from it, or a published lecture ahead names it.
+  - A restore of a backup applies permissions that speakers withdrew after the backup date again (task R3-32).
+  - The teacher guide on the site and the package say the same about the slides when no slides file exists (task R3-33).
+  - Claude prepares a plain list of what the teaching part stores for the board's privacy policy text (R3-27): docs/privacy-release-3.md.
 - **The hardening plan is approved in full.** Its items become ordinary tasks before the cutover (R1-23), built with the usual loop.
 - **Staging and live (SEC-03, SEC-04).** The hosting has one SSH user, shared by staging, live, `alsob.de` and its WordPress. This is accepted as a known risk, offset by a separate upload key for live, the directory password on staging, keeping WordPress updated, and encrypted off-site backups. Real member data goes only to live, never to staging, and the import commands refuse to run anywhere else. Before going live, moving `alsob.de` into its own folder or ERN into its own hosting package is looked at again.
 - **Two-factor sign-in (SEC-08)** with Fortify's authenticator codes is required for admin roles only, and offered as an option to every other member.
