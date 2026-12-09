@@ -557,3 +557,226 @@ The command `ern:delete-old-logs` runs every day and once after every restore (s
 The framework's daily log driver keeps the newest 14 files, not 14 days, so with rare errors a file could stay for months. The job therefore also deletes files of that name that are older than the days, in the configured log folder only (never `laravel.log`, never another file). `teaching_log` joined the job in release 3 (R3-01). Never touched by the job: `membership_decisions`, `restore_role_differences`, `publication_reports`, the erasure list and the backups.
 
 The Logs list (admin area, System, Logs, `/admin/system/logs/{log}`) is read-only and shows four lists: members, database, content and sign-ins, newest first, 50 a page. It shows the names of the people in the lines while their account exists, and "A member who has since left" afterwards. It never shows the network value of a sign-in.
+
+## Release 8: General Assembly and board
+
+Planned on 9 December 2026 by `/plan-release 8`. Binding rules: `docs/STATUTES.md` and `docs/DECISIONS.md` section 4 ("General Assembly", "Answers of 9 December 2026 (later in the day)", "Photos and the board list"). Nine new tables, new columns on `users` and `team_members`. All migrations run on SQLite, MySQL and MariaDB. Times in UTC, shown in the assembly's time zone with the zone named. Every new foreign key to `users` goes into `AnonymizeMember::REFERENCES` and every new `users` column into `CLEARED_COLUMNS` or `REPLACED_COLUMNS` (the test of R1-31 enforces it). Open questions 1 to 5 at the top of release 8 in `docs/BACKLOG.md` can still change the parts marked "(question n)".
+
+### Overview
+
+```
+users ─┬─ membership_kind, honorary, invite_by_post, photo_path (new columns)
+       ├─< team_members.user_id (a board entry linked to an account; term_from, term_until)
+       ├─< member_mailings (created_by, sent_by) ──< member_mailing_failures (user_id)
+       ├─< assembly_attendance (user_id, name copied)
+       ├─< assembly_candidates (user_id, name copied)
+       ├─< assembly_vote_exclusions (user_id)       deleted when the result is confirmed
+       └─< assembly_voters (user_id)                 deleted when the result is confirmed
+assemblies ──< assembly_votes ──< assembly_candidates
+     │                  ├──< assembly_vote_exclusions
+     │                  ├──< assembly_voters   (who has voted: never linked to a ballot)
+     │                  └──< assembly_ballots  (what was voted: never linked to a person)
+     └── invitation_mailing_id → member_mailings
+```
+
+Personal data in this release: the kind of membership and the honorary mark (association data, statutes § 4 (5)); the switch for invitations by post and its time; the profile photo; attendance lists with names (kept as long as the association exists, decided 9 December 2026); candidate names and their counts; who has voted (until the result is confirmed); members left out of a vote (until the result is confirmed); members an e-mail could not be addressed to (90 days). Never stored anywhere: what a member voted, linked to that member.
+
+### users: new columns
+
+| Column | Type | Notes |
+|---|---|---|
+| membership_kind | string(14), nullable | `ordinary` or `extraordinary`. Empty means "Not set": such a member cannot vote or stand as a candidate (question 2). Not fillable: only the admin form (R8-01), the approval (R8-01), the kinds file (R8-02), the member import (R8-02) and a confirmed vote (R8-16) set it. |
+| honorary | boolean, default false | Honorary member (§ 4 (3), (4)). Does not change the kind. Set only by an admin. |
+| invite_by_post | boolean, default false | "Send assembly invitations by post, not by e-mail" (§ 13 (4)). Set by the member in the profile or by an admin when the member excluded e-mail by letter. |
+| invite_by_post_at | timestamp, nullable | When the switch was last turned on: the proof that the member expressly excluded e-mail. Emptied when it is turned off. |
+| photo_path | string(255), nullable | Private disk, `photos/<40 random characters>.jpg`. Never the name the member's computer gave. |
+| photo_updated_at | timestamp, nullable | |
+| show_photo_on_about | boolean, default false | "Show my photo on About Us". Has an effect only while a board or volunteer entry is linked to the account (R8-18). |
+
+Who reads them: the member (profile, "Download my data"); admins (member page, member list, export). `membership_kind` and `honorary` are never shown in the directory or on a public page. The photo is shown to signed-in members wherever the member's name is shown in the member area (directory and researcher page, only when listed), and publicly on About Us only with `show_photo_on_about` and a linked entry.
+
+When the membership ends (`AnonymizeMember`): all seven are cleared (`CLEARED_COLUMNS`); the photo file is deleted after the commit. After a restore, the reapplied anonymization clears the columns again; a photo file that is already gone is not an error. Backups keep the old values 30 days like every other column; the photo files are not in the database backup.
+
+Log lines in `member_admin_log` (ids and words only, kept 2 years): `kind_set` (actor: the admin, or empty for the kinds file; member; detail `ordinary`, `extraordinary`, `not set`, or `ordinary vote:<id>` when applied from a result), `honorary_set`, `honorary_removed`, `by_post_on`, `by_post_off` (actor empty when the member switched it), `kinds_imported` (detail `rows:N`).
+
+### team_members: new columns (About Us)
+
+| Column | Type | Notes |
+|---|---|---|
+| user_id | foreignId → users, nullable, nullOnDelete | The linked account. While linked, About Us shows the profile's name and institution and, with `show_photo_on_about`, the photo, and links to the researcher page for signed-in members when the member is listed. The typed `name` is kept as a copy, refreshed on every save and by "Update the board list". |
+| term_from | date, nullable | Start of the term. |
+| term_until | date, nullable | End of the term. A board entry whose `term_until` lies before today shows under "Former board members" with the years ("Board member 2024 to 2026"). |
+
+When the membership of a linked member ends (question 5, recommended answer): the entry is unlinked (`user_id` empty), an open term ends on the day of ending (§ 9 (2)), the `name` copy and the years stay, the affiliation is emptied and no photo is shown. `AnonymizeMember::REFERENCES`: `team_members.user_id` => `unlink`. Changes are logged in `content_log` (kind `person`) as before.
+
+### member_mailings (an e-mail to all members)
+
+One message to all approved members (DECISIONS: "an admin can e-mail one message to all approved members"), or the invitation of an assembly. No address is stored: the recipients are read from `users` at sending time.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| kind | string(10) | `general` or `invitation` |
+| assembly_id | foreignId → assemblies, nullable, nullOnDelete | Set for `invitation`. |
+| subject | string(150) | Typed by the admin (`general`); fixed for `invitation`. |
+| body | text | At most 10,000 characters, Markdown with raw HTML off. For `invitation` the board's optional words; the fixed parts come from the assembly. |
+| status | string(10), default `draft` | `draft`, `waiting`, `sending`, `paused`, `sent`, `canceled` |
+| created_by, sent_by | foreignId → users, nullable, nullOnDelete | `REFERENCES`: `keep`. |
+| started_at, finished_at | timestamp, nullable | `started_at` is the day an invitation counts as sent (§ 13 (4)). |
+| cursor_user_id | unsigned bigint, default 0 | The last member id handled. Sending goes on above it. |
+| recipients_count | unsigned int, nullable | Members to receive it when sending started. |
+| sent_count, failed_count, by_post_count | unsigned int, default 0 | `by_post_count`: members left out because of `invite_by_post` (invitations only). |
+| pause_reason | string(20), nullable | A fixed word: `mail-server`, `limit`. Never an error text. |
+| created_at, updated_at | timestamps | |
+
+At most one mailing is `sending` or `paused` at a time; others wait. Who reads and writes: admins (gate `manage-members`), and the sending command. Members never see this table.
+
+Kept: `general` mailings 2 years after `finished_at` (or after `created_at` for drafts and canceled ones), deleted by the daily job of R8-06; `invitation` mailings as long as their assembly (the proof of the calling). Proposed in the safe direction; Tobi confirms with the privacy text (R8-23).
+
+### member_mailing_failures (personal data)
+
+`mailing_id` (foreignId, cascadeOnDelete), `user_id` (foreignId → users, cascadeOnDelete); primary key both. A member whose address the mail library refused as unusable (never a temporary refusal of the mail server: then sending pauses and tries again). Shown to admins by name on the mailing page and, for an invitation, in the list "Invite in writing". Deleted 90 days after the mailing's `finished_at`. `REFERENCES`: `delete`.
+
+### assemblies
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| title | string(150) | "General Assembly 2027" |
+| format | string(10) | `in_person`, `hybrid`, `online` (§ 13 (6): the board decides) |
+| starts_at | dateTime | UTC. A `dateTime`, not a `timestamp` (as `series_lectures.starts_at`). |
+| timezone | string(64), default `Europe/Berlin` | |
+| place | string(300), nullable | Required for `in_person` and `hybrid`. |
+| video_link | string(500), nullable | `https://` only. Required for `hybrid` and `online`. Named in the invitation e-mail (§ 13 (5) names the place) and on the members' page; never on a public page. |
+| agenda | text | One item per line, at most 30 lines of 300 characters. |
+| names_statutes, names_dissolution, names_merger, names_legal_form | boolean, default false | The agenda names a change of the statutes, the dissolution, a merger or split, a change of legal form (§ 13 (5)). A vote on such a topic can only be made when the box was ticked before the invitation went out. |
+| board_message | text, nullable | Optional words of the board in the invitation, at most 3,000. |
+| status | string(10), default `draft` | `draft`, `invited`, `open`, `ended`, `canceled` |
+| invitation_mailing_id | foreignId → member_mailings, nullable, nullOnDelete | |
+| opened_at, ended_at | timestamp, nullable | "Start the assembly", "End the assembly". |
+| chair_name, minute_taker_name | string(150), nullable | Typed for the record (§ 15 (6)). |
+| minutes_path | string(255), nullable | The signed minutes as PDF, private disk `assemblies/{id}/minutes-<random>.pdf`. |
+| minutes_uploaded_at | timestamp, nullable | |
+| created_by | foreignId → users, nullable, nullOnDelete | `REFERENCES`: `keep`. |
+| created_at, updated_at | timestamps | |
+
+After the invitation went out, date, time, format, place, video link, agenda and the four topic boxes are locked. Only a `draft` can be deleted; a later assembly can only be canceled. Readers: admins (gate `run-assembly`); approved members from `invited` on (never a draft or a canceled one); guests never. Kept as long as the association exists (decided 9 December 2026).
+
+### assembly_attendance (personal data, part of the minutes)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| assembly_id | foreignId → assemblies, cascadeOnDelete | |
+| user_id | foreignId → users, nullable, nullOnDelete | Unique with `assembly_id`. `REFERENCES`: `unlink`. |
+| name | string(250) | Copied from the account at check-in: the minutes keep the name after the membership ends (§ 15 (6), decided 9 December 2026). |
+| kind | string(14), nullable | The kind at check-in, copied, for "N ordinary and M extraordinary members present". |
+| checked_in_at | timestamp | |
+| left_at | timestamp, nullable | "I am leaving the assembly", or an admin removed the member. Coming back clears it. |
+| added_by | foreignId → users, nullable, nullOnDelete | Empty when the member checked in. `REFERENCES`: `keep`. |
+
+Written only while the assembly is `open`: by the member ("I am present", "I am leaving the assembly", question 3) and by an admin ("Add a member", "Remove"). Readers: admins, and approved members once the assembly has ended (names and numbers, § 15 (7)). Kept as long as the association exists. In "Download my data": the assemblies the member attended. The attendance times say nothing about a ballot, because ballots have no time.
+
+### assembly_votes
+
+One question or one election.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| assembly_id | foreignId → assemblies, cascadeOnDelete | |
+| position | smallint unsigned | Order on the page. |
+| kind | string(10) | `question` or `election` |
+| topic | string(16) | `general`, `statutes`, `dissolution`, `merger`, `legal_form`, `expulsion`, `honorary`, `make_ordinary`, `election` |
+| title | string(300) | The wording of the question, or the office ("Board", "Auditor"). Shown to members; never names candidates. |
+| places | tinyint unsigned, nullable | Elections only: places to fill and votes per voter, 1 to 9 (§ 9 (1), § 15 (1); question 4). |
+| majority | string(16) | `simple` (more than 50% of the votes cast) or `three_quarters` (`statutes`, `dissolution`, `merger`, `legal_form`, § 15 (5)). Set from the topic, never typed. |
+| subject_user_id | foreignId → users, nullable, nullOnDelete | The member the vote is about (`expulsion`, `honorary`, `make_ordinary`). Left out of the vote (§ 7 (6), § 4 (4)). `REFERENCES`: `unlink`. |
+| status | string(10), default `draft` | `draft`, `open`, `closed`, `confirmed`, `canceled` |
+| opened_at, closed_at, confirmed_at | timestamp, nullable | |
+| opened_by, closed_by, confirmed_by | foreignId → users, nullable, nullOnDelete | `REFERENCES`: `keep`. |
+| present_count | smallint unsigned, nullable | Ordinary members present and not left out, at closing. |
+| ballots_count | smallint unsigned, nullable | At closing. Always equals the count of `assembly_voters` at that moment (checked). |
+| yes_count, no_count, abstain_count | smallint unsigned, nullable | Questions, at closing. |
+| empty_count | smallint unsigned, nullable | Elections: ballots without a name ("Abstain"). |
+| passed | boolean, nullable | Questions: the rule of `majority` on yes and no (abstentions not cast). |
+| applied_at | timestamp, nullable | `make_ordinary`: when an admin changed the member's kind from the result (R8-16). |
+| applied_by | foreignId → users, nullable, nullOnDelete | `REFERENCES`: `keep`. |
+| created_at, updated_at | timestamps | Casting a ballot never writes this row, so `updated_at` says nothing about when anyone voted. |
+
+Kept as long as the association exists. Readers: admins; approved members see a vote while it is open (wording and, for an election, the candidates, question 1) and its result once it is closed.
+
+### assembly_candidates
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| vote_id | foreignId → assembly_votes, cascadeOnDelete | |
+| user_id | foreignId → users, nullable, nullOnDelete | Only an approved ordinary member can be added (§ 9 (2)). Unique with `vote_id`. `REFERENCES`: `unlink`. |
+| name | string(250) | Copied when added; the result keeps it (§ 15 (6): who was elected, the exact result). |
+| position | tinyint unsigned | Order on the ballot: alphabetical by last name. |
+| votes | smallint unsigned, nullable | At closing. |
+| rank | tinyint unsigned, nullable | 1 for the most votes. Equal votes share a rank. |
+| outcome | string(12), nullable | `elected`, `tie`, `not_elected` (question 4). |
+| accepted_at | timestamp, nullable | The admin records that the elected person accepted (§ 15 (6)). |
+
+Kept as long as the association exists. Never on a public page and never in an e-mail (question 1). After "Update the board list" (R8-20) the elected appear on About Us as the board, which is the published result.
+
+### assembly_vote_exclusions
+
+`vote_id` (foreignId, cascadeOnDelete), `user_id` (foreignId → users, cascadeOnDelete); primary key both. Members left out of one vote besides the subject: an admin may add them (for example if the board decides, in the statutes check R8-24, that board members do not vote on their own discharge). Deleted when the result is confirmed or the vote canceled; the vote keeps only `present_count`. `REFERENCES`: `keep` (deleted with the confirmation).
+
+### Secret ballots: assembly_voters and assembly_ballots
+
+Statutes § 15 (2) and DECISIONS: the platform records that someone voted, never what they voted, and nobody can link a ballot to a person. Two tables that share nothing but the vote id:
+
+`assembly_voters` (who has voted, personal data)
+
+| Column | Type | Notes |
+|---|---|---|
+| vote_id | foreignId → assembly_votes, cascadeOnDelete | |
+| user_id | foreignId → users, cascadeOnDelete | |
+
+Primary key `(vote_id, user_id)`. No id, no timestamps. The key stops a second vote, also from two open tabs at once. `REFERENCES`: `keep` (the rows go with the confirmation).
+
+`assembly_ballots` (what was voted, anonymous)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(32), primary key | 16 bytes from `random_bytes()`, as hex. Never an auto-increment number, never a time-ordered id. |
+| vote_id | foreignId → assembly_votes, cascadeOnDelete | Index. |
+| answer | string(8), nullable | Questions: `yes`, `no`, `abstain`. |
+| choices | string(120), nullable | Elections: the chosen candidate ids, sorted ascending, comma-separated; empty text for "Abstain". Sorted, so the order of ticking is not kept. |
+
+No user id, no session id, no network value, no timestamp of any kind.
+
+The design, and why:
+
+1. **No shared key.** The two tables have no column in common except `vote_id`. Nothing in a ballot names, hashes or encodes a person or a session.
+2. **No time.** Neither table has a time column, and casting does not touch `assembly_votes` (no counter, no `updated_at`), so no stored time can pair a voter with a ballot.
+3. **No order.** `assembly_voters` has no id; on MariaDB and MySQL (InnoDB) its rows are stored in primary key order, that is by member id, not by the order of voting. `assembly_ballots` has a random primary key, so its rows are stored and read in random order. Laravel's `HasUuids` and `Str::orderedUuid()` / UUID version 7 contain the time and must never be used here; the model sets `$incrementing = false`, `$keyType = 'string'`, `$timestamps = false` and makes the id itself. Every read of ballots is an aggregate (`count` grouped by answer or by candidate); no screen, export or log lists single ballots. SQLite (development and tests only) keeps a hidden row number in insertion order; this does not matter there, because only invented members vote.
+4. **One transaction.** Casting (`App\Assembly\CastBallot`) locks the vote row (`FOR UPDATE`, read only), checks that the vote is `open` and that the member may vote (`App\Assembly\Eligibility`: approved and not ended, `membership_kind` `ordinary`, present at this assembly and not left, not the subject, not on the exclusion list), inserts the `assembly_voters` row (a duplicate key means "You have voted already in this vote.") and the ballot, and commits. Either both rows exist or neither does, so the two counts always match.
+5. **Nothing elsewhere.** The choice is never written to the session (no `withInput()`, no flash: the ballot fields are in `dontFlash`, and a refused ballot is shown again as plain page data in the answer, as the concern form does), never into a log (no log line at all for casting; a database error is caught and rethrown without its message or bindings, because the framework's error log adds the user id and a failed query's values; the choice parameters carry `#[\SensitiveParameter]`), never into the jobs table or the cache (the limit key is `LimitKey::for('ballot', member id)` and holds no choice), never into an address (POST body only), never into an e-mail. The confirmation reads "Your vote is counted." and repeats nothing.
+6. **Nothing while open.** While a vote is open, admins and members see only "N of M have voted", never counts per answer or candidate. Otherwise someone watching the screen could see which count moved after a person pressed the button.
+7. **Deleted when confirmed.** "Confirm the result" (R8-14) writes the counts into `assembly_votes` and `assembly_candidates` and, in the same transaction, deletes the vote's `assembly_voters`, `assembly_ballots` and `assembly_vote_exclusions`. Canceling an open vote deletes them too and counts nothing. An assembly cannot end while one of its votes is open or closed but not confirmed, so no record of who voted is forgotten.
+
+What this cannot prevent (to be accepted by Tobi and the board, R8-24): a person with access to the database server itself while a vote is open could watch rows appear in real time, and a database transaction log kept by the hosting (binary log), if any, holds the two inserts next to each other. Admins in the platform have no such access; the hosting account does. `docs/HUMAN_TODO.md` (R8-25) asks all-inkl whether such logs exist and for how long. Also inherent in any secret vote: when everybody votes the same way, or only one person votes, the counts show what they voted.
+
+### Code that connects it
+
+- Gate `run-assembly` (Admin only, in `App\Auth\Permissions`) for everything under `/admin/assembly`; `manage-members` (Admin) for kinds, the mailings and the list "Invite in writing"; `administer` for "Update the board list"; `edit-content` for board entries as before; `use-member-area` for the members' pages. Casting is decided by `App\Assembly\Eligibility`, never by a hidden button.
+- `App\Assembly\CastBallot`, `App\Assembly\Eligibility`, `App\Assembly\Tally` (counts, majority rules, ranks and ties), `App\Assembly\Confirm`.
+- `App\Mail\MemberMailingMail` and `App\Mail\AssemblyInvitation`, sent by `ern:send-member-mailings` (every minute) one by one to the bare address; never queued.
+- `App\Support\CleanImage` (R8-17): reads a JPEG or PNG with GD and writes a new JPEG without metadata. R1-50 reuses it for news images.
+
+### Retention (release 8)
+
+| What | Deleted |
+|---|---|
+| Who has voted (`assembly_voters`), the ballots, the exclusions | When the result is confirmed, or the vote canceled |
+| Assemblies, votes with their counts, candidates with names and counts, attendance with names, the signed minutes | As long as the association exists (decided 9 December 2026). Members read them (§ 15 (7)). |
+| `general` mailings | 2 years after sending (proposed, Tobi confirms in R8-23) |
+| `invitation` mailings | With their assembly |
+| `member_mailing_failures` | 90 days after the mailing finished |
+| Kind, honorary mark, invitation-by-post switch, photo | When the membership ends; the photo also when the member removes or replaces it |
+| `member_admin_log` lines of this release | 2 years, as the table |
