@@ -1,0 +1,84 @@
+name: Set kinds of membership
+
+# Started by hand only, for the live site only (docs/DEPLOY.md, "Setting the kinds of membership"). Sets the kind
+# of membership of the members from the board's list on the server. The file is placed on the server by Tobi
+# himself and never passes through GitHub. The output is public: counts and row numbers only.
+# Nothing is typed here except the word live: no address, no file name, no path.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which site (the kinds are set on the live site only)'
+        required: true
+        type: choice
+        options:
+          - live
+      step:
+        description: 'What to do. Always start with the trial run.'
+        required: true
+        default: 'trial run'
+        type: choice
+        options:
+          - 'trial run'
+          - import
+      confirm:
+        description: 'Type the word live'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: confirmation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: The word live, the right choices, the branch main
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          STEP: ${{ inputs.step }}
+          TARGET: ${{ inputs.target }}
+          REF: ${{ github.ref }}
+        run: |
+          # GitHub runs the copy of this file on the chosen branch, so only main may reach the server.
+          [ "$REF" = "refs/heads/main" ] || { echo "Choose the branch main when you press Run workflow."; exit 1; }
+          [ "$TARGET" = "live" ] || { echo "The kinds of membership are set on the live site only."; exit 1; }
+          [ "$CONFIRM" = "live" ] || { echo "To set the kinds of membership, type the word live."; exit 1; }
+          case "$STEP" in "trial run"|import) ;; *) echo "Choose one of the steps in the list."; exit 1 ;; esac
+
+  run:
+    name: set kinds of membership
+    needs: guard
+    runs-on: ubuntu-24.04
+    environment: live
+    timeout-minutes: 15
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: main
+
+      - name: Run the step on the live server
+        env:
+          STEP: ${{ inputs.step }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          PHP_BIN: ${{ vars.PHP_BIN }}
+        run: |
+          case "$STEP" in
+            "trial run") WORD=trial ;;
+            import) WORD=import ;;
+            *) echo "Choose one of the steps in the list."; exit 1 ;;
+          esac
+          bash scripts/deploy.sh membership-kinds live "$WORD"

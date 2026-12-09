@@ -6,6 +6,7 @@ use App\Console\Concerns\RunsOnLiveOnly;
 use App\Enums\Role;
 use App\Members\MemberImportException;
 use App\Members\MemberImportFile;
+use App\Members\MembershipKind;
 use App\Models\MemberAdminLog;
 use App\Models\SystemValue;
 use App\Models\User;
@@ -140,6 +141,8 @@ class ImportMembers extends Command
                     }
 
                     $since = $values['member_since'] === null ? $now : CarbonImmutable::createFromFormat('!Y-m-d', $values['member_since'], 'UTC');
+                    $kind = $values['kind'] === null ? null : MembershipKind::from($values['kind']);
+                    $honorary = $values['honorary'] === 'yes';
                     $member = (new User)->forceFill([
                         'first_name' => $values['first_name'],
                         'last_name' => $values['last_name'],
@@ -153,6 +156,8 @@ class ImportMembers extends Command
                         'interests' => $values['interests'],
                         'orcid' => $values['orcid'],
                         'discord_name' => $values['discord_name'],
+                        'membership_kind' => $kind,
+                        'honorary' => $honorary,
                         'listed_in_directory' => false,
                         'open_to_collaboration' => false,
                         'show_discord_in_directory' => false,
@@ -161,6 +166,12 @@ class ImportMembers extends Command
                     ]);
                     $member->save();
                     $member->giveRole(Role::Member);
+                    if ($kind !== null) {
+                        MemberAdminLog::write(MemberAdminLog::KIND_SET, null, $member->id, null, $kind->value);
+                    }
+                    if ($honorary) {
+                        MemberAdminLog::write(MemberAdminLog::HONORARY_SET, null, $member->id);
+                    }
                     $created[$member->id] = $number;
                 }
 

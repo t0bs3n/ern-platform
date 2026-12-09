@@ -469,6 +469,29 @@ class DeployScriptTest extends TestCase
         }
     }
 
+    public function test_deploy_script_sets_kinds_on_live_only(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run membership-kinds staging trial');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Kinds of membership are set on the live site only.', $out);
+        $this->assertStringNotContainsString('artisan', $out);
+
+        [$code, $out] = $this->deploy('--dry-run membership-kinds live trial');
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('artisan ern:import-membership-kinds --dry-run --no-interaction', $out);
+
+        [$code, $out] = $this->deploy('--dry-run membership-kinds live import');
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('artisan ern:import-membership-kinds --no-interaction', $out);
+        $this->assertStringNotContainsString('--dry-run --no-interaction', $out);
+
+        foreach (['trial;id', 'IMPORT', 'invite-50', ''] as $bad) {
+            [$code, $out] = $this->deploy(trim('--dry-run membership-kinds live '.$bad));
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString('Name the step: trial or import.', $out);
+        }
+    }
+
     public function test_reset_two_factor_stops_without_an_address(): void
     {
         [$code, $out] = $this->deploy('--dry-run reset-two-factor staging');

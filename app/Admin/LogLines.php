@@ -63,6 +63,7 @@ final class LogLines
             MemberAdminLog::KIND_SET => 'Set the kind of membership of {member}',
             MemberAdminLog::HONORARY_SET => 'Marked {member} as an honorary member',
             MemberAdminLog::HONORARY_REMOVED => 'Removed the honorary mark of {member}',
+            MemberAdminLog::KINDS_IMPORTED => "Set kinds of membership from the board's list",
             MemberAdminLog::BY_POST_ON => 'Switched on assembly invitations by post for {member}',
             MemberAdminLog::BY_POST_OFF => 'Switched off assembly invitations by post for {member}',
             MemberAdminLog::ASSEMBLY_CREATED => 'Prepared a General Assembly',

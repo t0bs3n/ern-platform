@@ -228,6 +228,8 @@ A spreadsheet export saved as **CSV UTF-8** (in Excel: "CSV UTF-8 (comma delimit
 | `orcid` | no | the form `0000-0002-1825-0097` | ORCID iD |
 | `discord_name` | no | up to 100 characters | Discord name |
 | `member_since` | no | a date as `YYYY-MM-DD`, not in the future, not before 2000-01-01. Empty means the day of the import. | member since |
+| `kind` | no | `ordinary` or `extraordinary` (any capitals). Empty means "Not set". | kind of membership (R8-02) |
+| `honorary` | no | `yes`, `no` or empty (empty means no) | honorary mark (R8-02) |
 
 **Before you export:** remove every person whose membership was ended on the platform before the import but who is still in the old list. The import cannot see them (the address of an ended member is gone from the platform) and would create them again.
 
@@ -255,6 +257,33 @@ If the connection drops during a run, start it again: an import that did not fin
 If a run stops at the same point every time, the mail server most likely refuses one recipient for good. The run says so and the technical log names the member's number only. Tell Claude: that member is then invited by hand or skipped, so the others can go on.
 
 What is stored: two dates on the member (`imported_at`, `invited_at`), one line in the members log per step ("Imported members from the old member list", "Sent invitations to imported members", with the count) and the date of the import in `system_values`. They go into "Download my data" and are cleared when a membership ends.
+
+## Setting the kinds of membership (live only)
+
+The board decides for every member whether they are an ordinary or an extraordinary member, and whether they are honorary (R8-02, statutes § 4). The kinds come from a file, once the members are on the live site. Real member data goes to the live site only, never to staging and never into GitHub or the chat. If the board's list is ready before the members are imported, it can instead go into the member file as the columns `kind` and `honorary` (see "Importing the members").
+
+### The file
+
+A spreadsheet export saved as **CSV UTF-8**, named `membership-kinds.csv`. The same rules as the member file: comma or semicolon, first row names the columns, at most 2 MB and 5000 rows, one wrong row stops the whole file.
+
+| Column | Needed | Rule |
+|---|---|---|
+| `email` | yes | the address the member has on the platform |
+| `kind` | yes | `ordinary` or `extraordinary` (any capitals) |
+| `honorary` | no | `yes` marks an honorary member. `no` or an empty cell removes the mark. Without the column, the marks stay as they are. |
+
+No other column is allowed. A member counts only when they are approved and their membership has not ended. Every other address (unknown, applicant, ended) is reported as "no member with this e-mail address". Members who are not in the file stay as they are. The file cannot set a kind back to "Not set".
+
+### Steps
+
+1. Put `membership-kinds.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place it reads.
+2. **Actions**, then **Set kinds of membership**, then **Run workflow**. Branch `main`, step **trial run**, type `live`, approve.
+3. Read the numbers: `Rows read`, `Ready: N (O ordinary, E extraordinary)`, `Would change: N`, `Empty rows skipped`, `Problems: N` and rows like `Row 7: no member with this e-mail address`. They name rows, never people. A trial run with problems turns the run red. Fix the rows, place the file again and repeat. The file stays on the server after a trial run and after a refused run. If you stop, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
+4. Step **import**. All rows or none. The file is deleted from the server. Delete your own copy as well. A later run with a new file works too.
+
+### What is stored
+
+The kind and the honorary mark on the member, one line per changed kind or mark in the members log ("Set the kind of membership of ...", "Marked ... as an honorary member", "Removed the honorary mark of ...", no actor) and one line "Set kinds of membership from the board's list" with the number of rows. Nothing from the file is kept, printed or logged.
 
 ## Article check (switched off)
 

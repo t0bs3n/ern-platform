@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class WorkflowFilesTest extends TestCase
 {
-    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'restore'];
+    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'set-membership-kinds', 'restore'];
 
     private const PINNED = '/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(\/[A-Za-z0-9._\/-]+)?@[0-9a-f]{40}$/';
 
@@ -236,6 +236,44 @@ class WorkflowFilesTest extends TestCase
         $this->assertSame('string', $inputs['confirm']['type']);
     }
 
+    public function test_the_kinds_workflow_offers_only_live(): void
+    {
+        $kinds = $this->workflow('set-membership-kinds');
+
+        $this->assertSame(['live'], $kinds['on']['workflow_dispatch']['inputs']['target']['options']);
+        $this->assertSame('live', $kinds['jobs']['run']['environment']);
+        $this->assertSame('guard', $kinds['jobs']['run']['needs']);
+        $this->assertSame('deploy-live', $kinds['concurrency']['group']);
+        $this->assertFalse($kinds['concurrency']['cancel-in-progress']);
+        $this->assertStringContainsString('[ "$TARGET" = "live" ]', $kinds['jobs']['guard']['steps'][0]['run']);
+        $this->assertStringContainsString('membership-kinds live "$WORD"', end($kinds['jobs']['run']['steps'])['run']);
+    }
+
+    public function test_the_kinds_workflow_needs_main_and_the_word_live(): void
+    {
+        $kinds = $this->workflow('set-membership-kinds');
+        $guard = $kinds['jobs']['guard']['steps'][0]['run'];
+
+        $this->assertTrue($kinds['on']['workflow_dispatch']['inputs']['confirm']['required']);
+        $this->assertStringContainsString('[ "$CONFIRM" = "live" ]', $guard);
+        $this->assertStringContainsString('[ "$REF" = "refs/heads/main" ]', $guard);
+        $this->assertStringContainsString('case "$STEP" in "trial run"|import)', $guard);
+        $this->assertSame('main', $kinds['jobs']['run']['steps'][0]['with']['ref']);
+        $this->assertSame(['workflow_dispatch'], array_keys($kinds['on']));
+    }
+
+    public function test_the_kinds_workflow_types_in_no_personal_data(): void
+    {
+        $inputs = $this->workflow('set-membership-kinds')['on']['workflow_dispatch']['inputs'];
+
+        $this->assertSame(['target', 'step', 'confirm'], array_keys($inputs));
+        $this->assertSame('choice', $inputs['step']['type']);
+        $this->assertSame('choice', $inputs['target']['type']);
+        $this->assertSame('trial run', $inputs['step']['default']);
+        $this->assertSame(['trial run', 'import'], $inputs['step']['options']);
+        $this->assertSame('string', $inputs['confirm']['type']);
+    }
+
     public function test_an_upload_never_runs_twice_at_once(): void
     {
         foreach (self::MANUAL as $name) {
@@ -372,7 +410,7 @@ class WorkflowFilesTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(14, $count);
+        $this->assertSame(15, $count);
     }
 
     public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
@@ -393,7 +431,7 @@ class WorkflowFilesTest extends TestCase
             }
         }
         sort($found);
-        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'import-members/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback'], $found);
+        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'import-members/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback', 'set-membership-kinds/run'], $found);
     }
 
     public function test_every_job_names_its_runner_image(): void

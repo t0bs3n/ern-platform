@@ -43,6 +43,9 @@ class MemberAdminLog extends Model
 
     public const HONORARY_REMOVED = 'honorary_removed';
 
+    // The kinds set from the board's file on the live server (R8-02): no actor, no member, detail `rows:N`.
+    public const KINDS_IMPORTED = 'kinds_imported';
+
     // Assembly invitations by post (R8-04): the switch turned on or off by the member (no actor) or by an admin. Ids only.
     public const BY_POST_ON = 'by_post_on';
 

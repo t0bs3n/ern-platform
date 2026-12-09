@@ -196,9 +196,9 @@ The platform collects no date of birth, postal address or phone number, although
   3. Type `/done R8-25`.
 - **R8-26 The list of ordinary and extraordinary members (live only, after the cutover).** Real member data goes to the live site only.
   1. The board decides for every member: ordinary or extraordinary, and whether honorary (§ 4).
-  2. Make a spreadsheet with three columns: `email`, `kind` (the word `ordinary` or `extraordinary`) and `honorary` (`yes` or empty). Save it as "CSV UTF-8" named `membership-kinds.csv`. `docs/DEPLOY.md` ("Setting the kinds of membership") has the details once R8-02 is built.
+  2. Make a spreadsheet with three columns: `email`, `kind` (the word `ordinary` or `extraordinary`) and `honorary` (`yes`, `no` or empty; empty means not honorary). Use the e-mail addresses the members have on the platform. Save it as "CSV UTF-8" named exactly `membership-kinds.csv`. `docs/DEPLOY.md` ("Setting the kinds of membership") has the details.
   3. Put it with the live hosting's file manager into `ern-next/shared/storage/app/private/imports/`.
-  4. GitHub, Actions, "Set kinds of membership", branch main, step "trial run", type `live`, approve. Read the numbers: they name rows, never people. Fix the rows it names and repeat until green.
+  4. GitHub, Actions, "Set kinds of membership", Run workflow, branch main, step "trial run", type `live`, approve. Read the numbers: they name rows, never people. Fix the rows it names and repeat until green.
   5. Step "import". The file is deleted from the server. Delete your own copy too.
   6. If the board's list is ready before the cutover, it can instead go into the member import file of R1-19 as the two extra columns `kind` and `honorary`.
   7. Never paste the list into Claude Code, a chat, an e-mail or GitHub. Type `/done R8-26`.
