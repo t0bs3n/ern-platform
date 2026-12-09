@@ -71,7 +71,7 @@ class MemberMailingSendController extends Controller
                 'cursor_user_id' => 0,
                 'sent_count' => 0,
                 'failed_count' => 0,
-                'refused_runs' => 0,
+                'refused_runs' => 0, 'refused_user_id' => null,
                 'pause_reason' => null,
                 'paused_at' => null,
             ])->save();
@@ -100,7 +100,7 @@ class MemberMailingSendController extends Controller
                 return self::NOT_SENDING_MESSAGE;
             }
 
-            $locked->forceFill(['status' => MemberMailing::CANCELED, 'finished_at' => now(), 'pause_reason' => null, 'paused_at' => null, 'refused_runs' => 0])->save();
+            $locked->forceFill(['status' => MemberMailing::CANCELED, 'finished_at' => now(), 'pause_reason' => null, 'paused_at' => null, 'refused_runs' => 0, 'refused_user_id' => null])->save();
             MemberAdminLog::write(MemberAdminLog::MAILING_CANCELED, $request->user()->id, null, null, 'mailing:'.$locked->id);
 
             return null;

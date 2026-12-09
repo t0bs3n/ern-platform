@@ -1707,7 +1707,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `App\Mail\MemberMailingMail` (HTML and plain text).
 - Test: Draft, change, preview, delete; the test goes only to the admin's own address and is limited; raw HTML in the message is not rendered; the footer is in both versions; the count leaves out ended and unapproved accounts; access on every address as stated for the release.
 
-### [ ] R8-06 E-mail to all members: sending in batches
+### [x] R8-06 E-mail to all members: sending in batches (2026-12-09)
 - Model: opus
 - Needs: R8-05
 - Can: The message reaches every member through the hosting's mailbox without hitting its limit, and the board sees when it went out and to how many.

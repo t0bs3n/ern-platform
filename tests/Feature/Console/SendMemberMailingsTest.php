@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as Events;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Sleep;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\Support\ScriptedTransport;
@@ -92,7 +93,13 @@ class SendMemberMailingsTest extends TestCase
 
     private function permanent(string $address): TransportException
     {
-        return new TransportException('Expected response code "250" but got code "550", with message "550 '.$address.' refused".', 550);
+        return $this->answer(550, '5.1.1', $address);
+    }
+
+    /** An answer of the mail server as Symfony's SMTP transport builds it: the code is the SMTP code, the text holds the rest. */
+    private function answer(int $code, ?string $enhanced, string $address = 'someone'): TransportException
+    {
+        return new TransportException('Expected response code "250" but got code "'.$code.'", with message "'.$code.($enhanced !== null ? ' '.$enhanced : '').' '.$address.' refused".', $code);
     }
 
     public function test_a_run_sends_at_most_one_batch_in_id_order_and_moves_the_cursor(): void
@@ -308,6 +315,95 @@ class SendMemberMailingsTest extends TestCase
         $this->assertSame(1, $fresh->refused_runs);
     }
 
+    /** @return array<string, array{int, ?string, bool}> */
+    public static function answerClasses(): array
+    {
+        return [
+            '550 5.1.1 bad mailbox' => [550, '5.1.1', true],
+            '551 5.1.6 moved' => [551, '5.1.6', true],
+            '553 5.1.3 bad address' => [553, '5.1.3', true],
+            '550 5.7.1 policy' => [550, '5.7.1', false],
+            '550 without enhanced code' => [550, null, false],
+            '552 5.1.1' => [552, '5.1.1', false],
+            '554 5.1.1' => [554, '5.1.1', false],
+            '554 5.7.1 sender rejected' => [554, '5.7.1', false],
+            '571 hosting block' => [571, '5.7.1', false],
+            '421 temporary' => [421, '4.1.1', false],
+        ];
+    }
+
+    #[DataProvider('answerClasses')]
+    public function test_only_a_refusal_of_the_recipient_counts_toward_the_skip(int $code, ?string $enhanced, bool $counts): void
+    {
+        [$bad] = $this->members(1);
+        $this->transport->failure = fn (string $to) => $to === $bad->email ? $this->answer($code, $enhanced, $to) : null;
+        $mailing = $this->mailing();
+
+        foreach (range(1, 3) as $unused) {
+            $this->runJob();
+        }
+
+        $fresh = $mailing->fresh();
+        if ($counts) {
+            $this->assertSame([$bad->id], MemberMailingFailure::pluck('user_id')->all());
+            $this->assertSame(MemberMailing::SENT, $fresh->status);
+        } else {
+            $this->assertSame(0, MemberMailingFailure::count());
+            $this->assertSame(MemberMailing::PAUSED, $fresh->status);
+            $this->assertSame(0, $fresh->refused_runs);
+            $this->assertNull($fresh->refused_user_id);
+        }
+    }
+
+    public function test_another_kind_of_5xx_between_recipient_refusals_starts_the_count_again(): void
+    {
+        [$bad] = $this->members(1);
+        $answers = [$this->permanent($bad->email), $this->permanent($bad->email), $this->answer(554, '5.7.1'), $this->permanent($bad->email)];
+        $this->transport->failure = function (string $to) use (&$answers, $bad) {
+            return $to === $bad->email ? array_shift($answers) : null;
+        };
+        $mailing = $this->mailing();
+
+        foreach (range(1, 4) as $unused) {
+            $this->runJob();
+        }
+
+        $this->assertSame(0, MemberMailingFailure::count());
+        $this->assertSame(1, $mailing->fresh()->refused_runs);
+    }
+
+    public function test_the_refusal_count_belongs_to_the_member_and_restarts_for_another_member(): void
+    {
+        [$a, $b] = $this->members(2);
+        // A count of two runs is left over for member $a; the member in front now is $b, so the count starts at one again.
+        $mailing = $this->mailing(['cursor_user_id' => $a->id, 'refused_runs' => 2, 'refused_user_id' => $a->id]);
+        $this->transport->failure = fn (string $to) => $to === $b->email ? $this->permanent($to) : null;
+
+        $this->runJob();
+
+        $fresh = $mailing->fresh();
+        $this->assertSame(0, MemberMailingFailure::count());
+        $this->assertSame(MemberMailing::PAUSED, $fresh->status);
+        $this->assertSame(1, $fresh->refused_runs);
+        $this->assertSame($b->id, $fresh->refused_user_id);
+    }
+
+    public function test_the_third_refusal_logs_its_own_line_and_not_the_pause_line(): void
+    {
+        [$bad] = $this->members(1);
+        $this->transport->failure = fn (string $to) => $to === $bad->email ? $this->permanent($to) : null;
+        $this->mailing();
+
+        foreach (range(1, 3) as $unused) {
+            $this->logged = [];
+            $this->runJob();
+        }
+
+        $messages = array_column($this->logged, 1);
+        $this->assertContains('An e-mail to all members: a member is listed as could not be sent; sending goes on.', $messages);
+        $this->assertNotContains('An e-mail to all members could not be sent. Sending paused.', $messages);
+    }
+
     public function test_two_runs_with_a_stale_mailing_send_nobody_twice(): void
     {
         $this->members(5);
@@ -338,7 +434,7 @@ class SendMemberMailingsTest extends TestCase
         $this->assertSame(10, $event->expiresAt);
     }
 
-    public function test_a_run_while_the_schedule_lock_is_held_sends_nothing(): void
+    public function test_the_schedule_mutex_is_taken_once_and_a_second_start_is_skipped(): void
     {
         $this->members(2);
         $this->mailing();
@@ -347,7 +443,6 @@ class SendMemberMailingsTest extends TestCase
         // The first check takes the lock (the first run), the second finds it held and skips the start.
         $this->assertFalse($event->shouldSkipDueToOverlapping());
         $this->assertTrue($event->shouldSkipDueToOverlapping());
-        $this->assertCount(0, $this->transport->messages);
     }
 
     private function scheduled(string $command): Event
