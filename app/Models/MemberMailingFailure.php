@@ -13,6 +13,9 @@ class MemberMailingFailure extends Model
 {
     protected $table = 'member_mailing_failures';
 
+    /** The key is two columns, so there is no single key: a model delete is not possible. Delete with a query only. */
+    protected $primaryKey = null;
+
     public $incrementing = false;
 
     public $timestamps = false;

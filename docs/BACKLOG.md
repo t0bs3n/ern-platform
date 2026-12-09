@@ -1692,7 +1692,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Download my data" adds `assembly_invitations_by_post` and its time.
 - Test: The member switches it on and off, the time is stored and cleared; another member's switch cannot be changed (no member id in the form); the admin switch with log lines; the list shows exactly the members with the switch and no ended member; access on both admin addresses as stated for the release; a guest posting the profile is sent to sign-in.
 
-### [ ] R8-05 E-mail to all members: write, preview and test
+### [x] R8-05 E-mail to all members: write, preview and test (2026-12-09)
 - Model: opus
 - Needs: R8-04
 - Can: An admin writes one message to all members, sees exactly how it will look, and sends a test to their own address.
@@ -1702,7 +1702,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `GET /admin/members/mailings`: the list "E-mails to all members" (subject, status, started, "sent to N of M", by whom), newest first, with "Write an e-mail to all members".
   - `GET /admin/members/mailings/new` and `/{mailing}`: fields "Subject" (at most 150) and "Message" (at most 10,000, Markdown, help line "Plain text. Lines starting with - become a list. Links are written as https://..."); "Save the draft"; "Preview" shows the HTML and the plain text side by side; "Send a test to me" sends it once to the admin's own address (5 an hour per admin) with "[Test]" before the subject.
   - Every message ends with the fixed footer: "You receive this e-mail because you are a member of the Esports Research Network. Questions: board@esportsresearch.net." No unsubscribe link (DECISIONS: members cannot opt out of association messages; R8-04 covers invitations).
-  - The page states who will receive it: "This goes to N approved members, one e-mail each. Nobody sees another member's address." Ended, unapproved and imported members without a password are counted as members (they are members); ended ones are never counted.
+  - The page states who will receive it: "This goes to N approved members, one e-mail each. Nobody sees another member's address." Approved members count, including imported members without a password; ended accounts, unapproved accounts and members who sent "End my membership" never count (decided by Tobi on 9 December 2026).
   - A draft can be changed and deleted; once sending started it is read-only.
   - `App\Mail\MemberMailingMail` (HTML and plain text).
 - Test: Draft, change, preview, delete; the test goes only to the admin's own address and is limited; raw HTML in the message is not rendered; the footer is in both versions; the count leaves out ended and unapproved accounts; access on every address as stated for the release.

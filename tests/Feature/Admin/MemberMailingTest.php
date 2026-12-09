@@ -356,6 +356,29 @@ class MemberMailingTest extends TestCase
         $this->get('/admin/members/mailings')->assertDontSee('News from the board');
     }
 
+    public function test_a_mailing_that_started_sending_cannot_be_tested(): void
+    {
+        Mail::fake();
+        $mailing = $this->mailing(['status' => 'sending']);
+
+        $this->actingAs($this->admin)->post('/admin/members/mailings/'.$mailing->id.'/test')->assertNotFound();
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_a_wrong_role_gets_403_on_every_test_post_and_is_never_throttled(): void
+    {
+        Mail::fake();
+        $mailing = $this->mailing();
+        $editor = User::factory()->withRoles(Role::Editor)->create();
+
+        for ($i = 0; $i < 6; $i++) {
+            $this->actingAs($editor)->post('/admin/members/mailings/'.$mailing->id.'/test')->assertForbidden();
+        }
+
+        Mail::assertNothingSent();
+    }
+
     public function test_an_unknown_mailing_answers_404(): void
     {
         $this->actingAs($this->admin);
@@ -367,10 +390,11 @@ class MemberMailingTest extends TestCase
 
     public function test_nothing_is_written_to_the_jobs_table(): void
     {
-        Mail::fake();
+        // The array mailer really sends (no fake), so a queued mail would show up in the jobs table.
+        config(['mail.default' => 'array', 'queue.default' => 'database']);
         $mailing = $this->mailing();
 
-        $this->actingAs($this->admin)->post('/admin/members/mailings/'.$mailing->id.'/test')->assertRedirect();
+        $this->actingAs($this->admin)->post('/admin/members/mailings/'.$mailing->id.'/test')->assertSessionHas('status', 'Test sent to your own address.');
         $this->write()->assertRedirect();
 
         $this->assertSame(0, DB::table('jobs')->count());

@@ -108,6 +108,8 @@ class MemberMailingController extends Controller
     public function test(Request $request, MemberMailing $mailing): RedirectResponse
     {
         $this->mustBeGeneral($mailing);
+        // The test belongs to the draft page: the address answers 404 as the page does.
+        abort_unless($mailing->isDraft(), 404);
         $back = redirect()->route('admin.members.mailings.edit', $mailing);
 
         try {

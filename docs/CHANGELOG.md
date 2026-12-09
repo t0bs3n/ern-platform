@@ -124,3 +124,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-09 R8-04: Members can ask for assembly invitations by post instead of e-mail (statutes § 13 (4)); admins see the list "Invite in writing", and changing the choice for a member asks for the password again.
 - 2026-12-09 R8-03: The member export now holds the e-mail address, the kind of membership, the honorary mark and the invitation choice; members who have left are not in it.
 - 2026-12-09 R8-07: Admins prepare General Assemblies in a new "Assembly" tab: date and time with its time zone, in person or online, the agenda, and canceling an assembly once invited.
+- 2026-12-09 R8-05: Admins write an e-mail to all members with simple formatting, see a preview that is exactly the e-mail, and send a test to their own address.
