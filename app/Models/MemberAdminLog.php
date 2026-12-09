@@ -48,6 +48,11 @@ class MemberAdminLog extends Model
 
     public const BY_POST_OFF = 'by_post_off';
 
+    // A General Assembly prepared or canceled (R8-07): the actor, no member, detail `assembly:<id>`.
+    public const ASSEMBLY_CREATED = 'assembly_created';
+
+    public const ASSEMBLY_CANCELED = 'assembly_canceled';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

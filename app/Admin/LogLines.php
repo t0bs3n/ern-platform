@@ -65,6 +65,8 @@ final class LogLines
             MemberAdminLog::HONORARY_REMOVED => 'Removed the honorary mark of {member}',
             MemberAdminLog::BY_POST_ON => 'Switched on assembly invitations by post for {member}',
             MemberAdminLog::BY_POST_OFF => 'Switched off assembly invitations by post for {member}',
+            MemberAdminLog::ASSEMBLY_CREATED => 'Prepared a General Assembly',
+            MemberAdminLog::ASSEMBLY_CANCELED => 'Canceled a General Assembly',
             default => (string) $row->action,
         };
     }

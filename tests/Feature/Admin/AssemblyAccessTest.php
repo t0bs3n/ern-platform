@@ -1,0 +1,119 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\Role;
+use App\Models\Assembly;
+use App\Models\MemberAdminLog;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/** R8-07: access to every address of the Assembly tab. */
+class AssemblyAccessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Assembly $draft;
+
+    private Assembly $invited;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        CarbonImmutable::setTestNow('2026-12-09 12:00:00');
+        $base = ['title' => 'Invented assembly', 'format' => 'in_person', 'starts_at' => '2027-03-12 17:00:00', 'timezone' => 'Europe/Berlin', 'place' => 'Invented hall', 'agenda' => "One\nTwo"];
+        $this->draft = (new Assembly)->forceFill($base + ['status' => Assembly::DRAFT]);
+        $this->draft->save();
+        $this->invited = (new Assembly)->forceFill($base + ['status' => Assembly::INVITED]);
+        $this->invited->save();
+    }
+
+    protected function tearDown(): void
+    {
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
+    }
+
+    /** @return array<string, array{string, string, int}> method, address ({d} draft, {i} invited), status of an admin */
+    public static function addresses(): array
+    {
+        return [
+            'list' => ['get', '/admin/assembly', 200],
+            'new' => ['get', '/admin/assembly/new', 200],
+            'store' => ['post', '/admin/assembly', 302],
+            'edit' => ['get', '/admin/assembly/{d}', 200],
+            'update' => ['put', '/admin/assembly/{d}', 302],
+            'delete' => ['delete', '/admin/assembly/{d}', 302],
+            'cancel page' => ['get', '/admin/assembly/{i}/cancel', 200],
+            'cancel' => ['post', '/admin/assembly/{i}/cancel', 302],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function body(string $method): array
+    {
+        return in_array($method, ['post', 'put'], true)
+            ? ['title' => 'Changed', 'date' => '2027-04-12', 'time' => '18:00', 'timezone' => 'Europe/Berlin', 'format' => 'in_person', 'place' => 'A hall', 'agenda' => 'One']
+            : [];
+    }
+
+    private function asUser(?User $user, string $method, string $address): TestResponse
+    {
+        $address = str_replace(['{d}', '{i}'], [(string) $this->draft->id, (string) $this->invited->id], $address);
+        $client = $user ? $this->actingAs($user) : $this;
+
+        return $client->{$method}($address, $this->body($method));
+    }
+
+    private function snapshot(): string
+    {
+        return json_encode([Assembly::orderBy('id')->get()->toArray(), MemberAdminLog::count()]);
+    }
+
+    #[DataProvider('addresses')]
+    public function test_an_admin_passes(string $method, string $address, int $status): void
+    {
+        $this->asUser(User::factory()->withRoles(Role::Admin)->create(), $method, $address)->assertStatus($status)->assertSessionHasNoErrors();
+    }
+
+    #[DataProvider('addresses')]
+    public function test_a_guest_is_sent_to_sign_in(string $method, string $address, int $status = 0): void
+    {
+        $before = $this->snapshot();
+        $this->asUser(null, $method, $address)->assertRedirect('/members/sign-in');
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    #[DataProvider('addresses')]
+    public function test_a_member_an_editor_a_lecture_team_member_a_database_lead_and_the_conference_team_are_refused_with_403(string $method, string $address, int $status = 0): void
+    {
+        $before = $this->snapshot();
+        foreach ([[], [Role::Editor], [Role::LectureTeam], [Role::DatabaseLead], [Role::ConferenceTeam], [Role::Reviewer], [Role::FinalEditor]] as $roles) {
+            $this->asUser(User::factory()->withRoles(...$roles)->create(), $method, $address)->assertForbidden();
+        }
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    #[DataProvider('addresses')]
+    public function test_an_unapproved_admin_is_refused(string $method, string $address, int $status = 0): void
+    {
+        $before = $this->snapshot();
+        $response = $this->asUser(User::factory()->unapproved()->withRoles(Role::Admin)->create(), $method, $address);
+        $this->assertNotSame($status, $response->getStatusCode());
+        $this->assertContains($response->getStatusCode(), [302, 403]);
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    public function test_the_tab_shows_only_for_admins(): void
+    {
+        $tab = 'class="x-tab" href="'.url('/admin/assembly').'"';
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin')->assertSee($tab, false);
+        foreach ([Role::Editor, Role::LectureTeam, Role::DatabaseLead, Role::ConferenceTeam] as $role) {
+            $this->actingAs(User::factory()->withRoles($role)->create())->get('/admin')->assertDontSee($tab, false);
+        }
+    }
+}

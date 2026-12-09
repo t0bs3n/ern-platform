@@ -107,6 +107,7 @@ class GatesTest extends TestCase
             'manage-teaching' => ['lecture_team', 'admin'],
             'edit-content' => ['editor', 'admin'],
             'administer' => ['admin'],
+            'run-assembly' => ['admin'],
             'use-member-area' => ['member'],
             'open-admin-area' => ['reviewer', 'final_editor', 'conference_team', 'database_lead', 'lecture_team', 'editor', 'admin'],
         ];

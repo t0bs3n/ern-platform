@@ -662,6 +662,8 @@ Kept: `general` mailings 2 years after `finished_at` (or after `created_at` for 
 | created_by | foreignId → users, nullable, nullOnDelete | `REFERENCES`: `keep`. |
 | created_at, updated_at | timestamps | |
 
+As built by R8-07: the table has every column above except `invitation_mailing_id`. R8-08 adds that column together with `member_mailings.assembly_id` (the two keys point at each other, so one migration adds both). The timestamp columns are explicitly nullable (MySQL and MariaDB). `assemblies.created_by` is in `AnonymizeMember::REFERENCES` as `keep`. Log lines `assembly_created` and `assembly_canceled` in `member_admin_log` (detail `assembly:<id>`, no title).
+
 After the invitation went out, date, time, format, place, video link, agenda and the four topic boxes are locked. Only a `draft` can be deleted; a later assembly can only be canceled. Readers: admins (gate `run-assembly`); approved members from `invited` on (never a draft or a canceled one); guests never. Kept as long as the association exists (decided 9 December 2026).
 
 ### assembly_attendance (personal data, part of the minutes)

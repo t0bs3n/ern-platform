@@ -57,6 +57,7 @@ final class AnonymizeMember
         'lecture_proposals.user_id' => 'unlink',
         'lecture_proposals.owner_id' => 'keep',
         'proposal_feedback.sent_by' => 'keep',
+        'assemblies.created_by' => 'keep',
     ];
 
     public function __construct(private readonly EndSessions $sessions) {}

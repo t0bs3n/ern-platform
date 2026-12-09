@@ -3,6 +3,7 @@
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
+use App\Http\Controllers\Admin\AssemblyAdminController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
@@ -449,6 +450,18 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::middleware('can:administer')->prefix('system/logs')->name('admin.system.logs.')->group(function () {
         Route::redirect('/', '/admin/system/logs/members')->name('index');
         Route::get('{log}', [LogsController::class, 'index'])->name('show');
+    });
+
+    // Assembly tab (R8-07): the admins prepare a General Assembly. The gate is route middleware, so a wrong role gets 403 before any 404.
+    Route::middleware('can:run-assembly')->prefix('assembly')->name('admin.assembly.')->group(function () {
+        Route::get('/', [AssemblyAdminController::class, 'index'])->name('index');
+        Route::get('new', [AssemblyAdminController::class, 'create'])->name('create');
+        Route::post('/', [AssemblyAdminController::class, 'store'])->name('store');
+        Route::get('{assembly}', [AssemblyAdminController::class, 'edit'])->whereNumber('assembly')->name('edit');
+        Route::put('{assembly}', [AssemblyAdminController::class, 'update'])->whereNumber('assembly')->name('update');
+        Route::delete('{assembly}', [AssemblyAdminController::class, 'destroy'])->whereNumber('assembly')->name('destroy');
+        Route::get('{assembly}/cancel', [AssemblyAdminController::class, 'confirmCancel'])->whereNumber('assembly')->name('cancel');
+        Route::post('{assembly}/cancel', [AssemblyAdminController::class, 'cancel'])->whereNumber('assembly')->name('cancel.store');
     });
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');
