@@ -144,8 +144,10 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
      The extension must also be on for the PHP that runs the website, not only for the one the upload uses (the two can differ at all-inkl). To check: open a teaching unit that is ready on staging and press "Download the whole package". If the page says "The package cannot be made right now. Please try again later.", switch on "zip" for the web PHP in the PHP settings and press the button again (R3-09).
   2. Sign in to staging as admin. In the admin area, open Members, open the tester's account and tick "Lecture team". If the tester has no account on staging yet, they apply through "Become a Member" first and you confirm the application.
   3. The tester needs two e-mail addresses of their own: one to propose a lecture as a guest, one for their member account.
-  4. The tester works through `docs/checks/release-3.md` next to the mockup, on a computer and then on a phone, and sends you the filled-in sheet. Pass it to Claude.
-  5. Type `/done R3-30`.
+  4. Give the tester a short YouTube video that may be shown (a link) and its length in minutes. The tester uses it as the recording of every teaching unit.
+  5. Staging sends real e-mail. Tell the tester so, and check that the lecture team address is set in the staging `.env` (you never paste it into the chat). Without it, "Questions?" and the e-mails have no team address.
+  6. The tester works through `docs/checks/release-3.md` next to the mockup, on a computer and then on a phone, and sends you the filled-in sheet. Pass it to Claude.
+  7. Type `/done R3-30`.
 - **R3-31 Teaching on live.** After the cutover (R1-23), the release check and the privacy policy.
   1. Upload to live with its button on GitHub.
   2. In the admin area on live, give the lecture team members the role "Lecture team" in the rights editor.
