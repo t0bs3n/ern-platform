@@ -1812,7 +1812,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Log lines `vote_opened`, `vote_closed`, `vote_canceled` (detail `vote:<id>`).
 - Test: Create both kinds; the three-quarter topics only with the agenda box; making ordinary only for an extraordinary member; candidates only ordinary and approved; the single-candidate election cannot be opened; open, close, cancel, with ballots and voters deleted on cancel; nothing can be opened before the assembly is open or after it ended; the open page holds no count per answer or candidate; access on every address as stated for the release.
 
-### [ ] R8-13 Voting on the member's page
+### [x] R8-13 Voting on the member's page (2026-12-09)
 - Model: opus
 - Needs: R8-12, question 1, question 3
 - Can: A present ordinary member votes on a phone or computer, secretly, once per vote.
