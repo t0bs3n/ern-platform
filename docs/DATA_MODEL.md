@@ -92,6 +92,19 @@ Keeping periods (built by R1-39, see "Release 1: keeping periods" below): `conte
 
 The admin role alert (a fixed e-mail to every approved admin and to the person) has no table. It is sent after the database change is final; a failing e-mail is logged with ids only and never undoes the change.
 
+## Release 3: withdrawn permissions after a restore (R3-32)
+
+**The record.** Text files outside the database, so that a restore cannot remove them: `storage/app/erasures/withdrawals-YYYY-MM.txt` (one file per UTC month; on the server `ern-next/shared/storage/app/erasures/`). Same folder as the list of ended memberships: mode 700, files 600, never served. Only `App\Teaching\WithdrawalRecord` writes them, only by adding lines (`a+`, one write under an exclusive lock, never truncated; a cut-off last line is ended with a line break before the next write). No key and no check line: the lines hold numbers, not something to hide.
+
+- A line: `<unix seconds> <unit|proposal> <id> <created_at of the row, unix seconds> <rec|share|adapt> <speaker|team>`, for example `1797160000 unit 12 1795000000 share speaker`. One line per row and per permission that was on and is off after the change. Taking sharing away always also takes adapting away, and both are recorded. The creation time keeps a database that started fresh (ids reused) from matching an old line.
+- No name, address, title, text, token, file path or member id. With the database an id points to a speaker, so the lines are pseudonymous data.
+- Written after the commit, never for a change that was rolled back, and never for a give, a refused or stale save, or "Nothing changed". Speaker path (`SpeakerPermissions::submit`, member route and private link): proposal lines, and unit lines when the unit was written (not withheld), by `speaker`. Lecture team path (`TeachingUnitPermissionsController`): unit lines, and proposal lines when a linked proposal was mirrored, by `team`. A write that fails is reported with the class of the exception only and never blocks the withdrawal.
+- The restore (`ern:restore-backup`) reads all files before anything changes (a damaged line stops it: "The list of withdrawn permissions is damaged. Nothing was changed."; a missing folder or an empty file means none; a cut-off last line is skipped). After `migrate` and before the clean-ups, `App\Teaching\ReapplyWithdrawals` applies the lines with a time of at least the backup time minus 5 minutes. Each proposal with its unit is one transaction (lock order: proposal, then unit); a row that is missing or whose creation time differs is left alone; a unit with a withheld title is not saved. The flags go to false (sharing also adapting); by `speaker` `permission_withdrawn_at` becomes the later of the stored time and the line's time, by `team` it is left alone (as on the live site). Sharing off clears the unit's slides (published and draft) and the proposal's `slides_path`, `slides_ext` and `slides_uploaded_at`, and deletes the files after the commit. Recording off leaves `status` as it is (the unit is not public through `scopePublic()`). One `teaching_log` line `permissions_again` (actor empty, unit and proposal ids, the flags as in `permissions`) per group where a flag changed.
+- A permission given back after the backup and after a withdrawal is withdrawn again by the restore (decided in the plan: a withdrawal is always safe).
+- Output: "Permissions withdrawn again: N units, M proposals." Numbers only. When the backup is older than 45 days: "The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units."
+- Keeping: the nightly backup deletes a whole month file when its month ended more than 45 days ago (`WithdrawalRecord::KEEP_DAYS`, backups 30 days plus 15). Nothing is ever rewritten, and no other file in the folder is touched. A failure of this clean-up is logged with the exception class and never fails the backup.
+- No migration. New action word in `teaching_log`: `permissions_again`.
+
 ## Release 1: ended memberships after a restore (R1-32)
 
 **The list.** A text file outside the database, so that a restore cannot remove it: `storage/app/erasures/ended-memberships.txt`, which on the server is `ern-next/shared/storage/app/erasures/`. The folder has mode 700 and the file 600. It is never served. Only `App\Members\ErasureList` writes it, and only by adding lines (no truncating mode, no delete).
@@ -463,7 +476,7 @@ Who did what in the Teaching tab and in "My lectures". Ids and an action word on
 |---|---|---|
 | id | bigint | |
 | actor_id | foreignId → users, nullable, nullOnDelete | Null for a speaker using the private link, and for the scheduler. |
-| action | string(24) | `unit_created`, `draft_saved`, `published`, `offline`, `permissions`, `unit_deleted`, `proposed`, `added`, `revised`, `withdrawn`, `step`, `outcome`, `reopened`, `owner`, `feedback`, `notes`, `link_renewed`, `contact_changed`, `date`, `series_changed`, `program_published`, `materials_sent`, `materials_accepted`, `proposal_deleted`, `deleted_by_rule`, `paper_notice` |
+| action | string(24) | `unit_created`, `draft_saved`, `published`, `offline`, `permissions`, `unit_deleted`, `proposed`, `added`, `revised`, `withdrawn`, `step`, `outcome`, `reopened`, `owner`, `feedback`, `notes`, `link_renewed`, `contact_changed`, `date`, `series_changed`, `program_published`, `materials_sent`, `materials_accepted`, `proposal_deleted`, `deleted_by_rule`, `paper_notice`, `permissions_again` |
 | lecture_proposal_id | unsigned bigint, nullable | No foreign key, because proposals are deleted by rule. |
 | teaching_unit_id | unsigned bigint, nullable | No foreign key, for the same reason. |
 | detail | string(60), nullable | A step name, a version "1.3", a count. Never free text from a person. |
@@ -489,6 +502,7 @@ As built by R3-26 (one migration, `step_changed_at`, filled for existing rows fr
 | Permission record on the unit | As long as the unit exists (proof of consent). After its proposal is deleted, the speaker changes or withdraws a permission by writing to the lecture team. |
 | Public program copy (`public_*`) | Stays when the proposal is deleted: it is what was published |
 | teaching_log | Ids and action words only. Kept 2 years, like the other record tables (decided 7 December 2026, built by R1-39). |
+| Record of withdrawn permissions (files, R3-32) | A month file is deleted by the nightly backup when its month ended more than 45 days ago (30 days of backups plus 15 days for the safety copies and the weekly off-site copy). |
 | A proposal spam-deleted by the lecture team | At once |
 
 Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. The proposal keeps its own name and address and follows the rules above.

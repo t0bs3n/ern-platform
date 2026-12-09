@@ -23,7 +23,7 @@ abstract class TestCase extends BaseTestCase
 
         // The list of ended memberships (R1-32) goes to a temporary folder, never into the checkout's storage/.
         $this->erasureFolder = sys_get_temp_dir().'/ern-erasures-'.bin2hex(random_bytes(6));
-        config(['ern.erasure_list' => $this->erasureFolder.'/ended-memberships.txt']);
+        config(['ern.erasure_list' => $this->erasureFolder.'/ended-memberships.txt', 'ern.withdrawal_folder' => $this->erasureFolder]);
 
         // No test reaches the network. The leaked-password check (R1-36) is answered here; a test sets
         // $leakedPasswords or $leakCheckFailure. Any other outside request fails the test.

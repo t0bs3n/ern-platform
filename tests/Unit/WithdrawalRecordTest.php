@@ -1,0 +1,209 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Teaching\WithdrawalRecord;
+use App\Teaching\WithdrawalRecordException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\UnreadableFolderStream;
+use Tests\TestCase;
+
+/** R3-32: the record of withdrawn permissions, as a file. No database, no real person. */
+class WithdrawalRecordTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2026-12-09 10:00:00', 'UTC'));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        UnreadableFolderStream::unregister();
+        parent::tearDown();
+    }
+
+    private function folder(): string
+    {
+        return config('ern.withdrawal_folder');
+    }
+
+    private function file(string $month = '2026-12'): string
+    {
+        return $this->folder().'/withdrawals-'.$month.'.txt';
+    }
+
+    public function test_a_missing_folder_and_an_empty_file_mean_no_entries(): void
+    {
+        $this->assertSame([], (new WithdrawalRecord)->entries());
+
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->file(), '');
+
+        $this->assertSame([], (new WithdrawalRecord)->entries());
+    }
+
+    public function test_a_line_is_added_and_read_back(): void
+    {
+        (new WithdrawalRecord)->append([['unit', 12, 1795000000, 'share', 'speaker'], ['proposal', 7, 1794000000, 'rec', 'team']]);
+
+        $this->assertSame(Carbon::now()->getTimestamp().' unit 12 1795000000 share speaker'."\n".Carbon::now()->getTimestamp().' proposal 7 1794000000 rec team'."\n", file_get_contents($this->file()));
+        $this->assertSame([
+            ['time' => Carbon::now()->getTimestamp(), 'kind' => 'unit', 'id' => 12, 'created' => 1795000000, 'permission' => 'share', 'by' => 'speaker'],
+            ['time' => Carbon::now()->getTimestamp(), 'kind' => 'proposal', 'id' => 7, 'created' => 1794000000, 'permission' => 'rec', 'by' => 'team'],
+        ], (new WithdrawalRecord)->entries());
+    }
+
+    public function test_the_record_holds_no_personal_data(): void
+    {
+        (new WithdrawalRecord)->append([['unit', 12, 1795000000, 'rec', 'speaker']]);
+
+        foreach (explode("\n", trim((string) file_get_contents($this->file()))) as $line) {
+            $this->assertMatchesRegularExpression('/^\d+ (unit|proposal) \d+ \d+ (rec|share|adapt) (speaker|team)$/', $line);
+        }
+        // A line with anything else is refused, never written.
+        $this->expectException(WithdrawalRecordException::class);
+        (new WithdrawalRecord)->append([['unit', 12, 1795000000, 'Zora Invented', 'speaker']]);
+    }
+
+    public function test_the_files_are_created_with_mode_600_in_a_700_folder(): void
+    {
+        $folder = $this->folder().'/new-folder';
+        config(['ern.withdrawal_folder' => $folder]);
+        $old = umask(0022);
+        try {
+            (new WithdrawalRecord)->append([['unit', 1, 1795000000, 'rec', 'speaker']]);
+        } finally {
+            umask($old);
+        }
+
+        $this->assertSame('0700', substr(sprintf('%o', fileperms($folder)), -4));
+        $this->assertSame('0600', substr(sprintf('%o', fileperms($folder.'/withdrawals-2026-12.txt')), -4));
+    }
+
+    public function test_lines_are_only_added_and_never_cut_short(): void
+    {
+        $record = new WithdrawalRecord;
+        $record->append([['unit', 1, 1795000000, 'rec', 'speaker']]);
+        $first = (string) file_get_contents($this->file());
+        $record->append([['unit', 2, 1795000000, 'rec', 'speaker']]);
+
+        $this->assertStringStartsWith($first, (string) file_get_contents($this->file()));
+        $this->assertCount(2, $record->entries());
+    }
+
+    public function test_a_cut_off_last_line_is_skipped_and_the_next_write_ends_it(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->file(), "1797160000 unit 12 1795000000 share speaker\n1797160001 unit 13 17950");
+
+        $this->assertCount(1, (new WithdrawalRecord)->entries());
+
+        (new WithdrawalRecord)->append([['unit', 14, 1795000000, 'rec', 'team']]);
+        $entries = (new WithdrawalRecord)->entries();
+
+        $this->assertSame([12, 14], array_column($entries, 'id'));
+    }
+
+    #[DataProvider('cutOffLines')]
+    public function test_every_start_of_a_line_counts_as_cut_off(string $line): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->file(), "1797160000 unit 12 1795000000 share speaker\n".$line);
+
+        $this->assertCount(1, (new WithdrawalRecord)->entries());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function cutOffLines(): array
+    {
+        return ['digits' => ['17971'], 'time and space' => ['1797160001 '], 'kind part' => ['1797160001 prop'], 'id' => ['1797160001 unit 1'], 'created' => ['1797160001 unit 1 17950'], 'permission' => ['1797160001 unit 1 1795000000 sh'], 'by' => ['1797160001 unit 1 1795000000 share spe']];
+    }
+
+    #[DataProvider('damagedLines')]
+    public function test_a_damaged_line_stops_the_reading(string $content): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->file(), $content);
+
+        $this->expectException(WithdrawalRecordException::class);
+        $this->expectExceptionMessage('The list of withdrawn permissions is damaged. Nothing was changed.');
+        (new WithdrawalRecord)->entries();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function damagedLines(): array
+    {
+        return [
+            'words' => ["hello world\n"],
+            'a name' => ["1797160000 unit 12 1795000000 share Zora\n"],
+            'a bad middle line' => ["1797160000 unit 12 1795000000 share speaker\nnonsense\n1797160000 unit 12 1795000000 share speaker\n"],
+            'a bad last line' => ["1797160000 unit 12 1795000000 share speaker\n1797160000 unit x"],
+            'too many parts' => ["1797160000 unit 12 1795000000 share speaker extra\n"],
+        ];
+    }
+
+    public function test_a_failed_write_is_reported_with_the_class_only_and_does_not_throw(): void
+    {
+        // The "folder" is a file, so nothing can be written there.
+        $file = sys_get_temp_dir().'/ern-not-a-folder-'.bin2hex(random_bytes(4));
+        File::put($file, 'x');
+        config(['ern.withdrawal_folder' => $file]);
+        Log::spy();
+
+        WithdrawalRecord::appendSafely([['unit', 1, 1795000000, 'rec', 'speaker']]);
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context) => $context === ['error' => WithdrawalRecordException::class]);
+        File::delete($file);
+    }
+
+    public function test_prune_deletes_month_files_older_than_45_days_and_nothing_else(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        // Today is 9 December 2026. 45 days ago is 25 October: a month that ended on 31 October stays, one that ended on 30 September goes.
+        foreach (['2026-08', '2026-09', '2026-10', '2026-11', '2026-12'] as $month) {
+            File::put($this->file($month), "1797160000 unit 12 1795000000 share speaker\n");
+        }
+        File::put($this->folder().'/ended-memberships.txt', 'keep');
+        File::put($this->folder().'/withdrawals-2026-09.txt.bak', 'keep');
+        File::put($this->folder().'/notes.txt', 'keep');
+
+        $deleted = (new WithdrawalRecord)->prune();
+
+        $this->assertSame(2, $deleted);
+        $this->assertFileDoesNotExist($this->file('2026-08'));
+        $this->assertFileDoesNotExist($this->file('2026-09'));
+        $this->assertFileExists($this->file('2026-10'));
+        $this->assertFileExists($this->file('2026-11'));
+        $this->assertFileExists($this->file('2026-12'));
+        $this->assertSame('keep', file_get_contents($this->folder().'/ended-memberships.txt'));
+        $this->assertFileExists($this->folder().'/withdrawals-2026-09.txt.bak');
+        $this->assertFileExists($this->folder().'/notes.txt');
+    }
+
+    public function test_prune_with_no_folder_does_nothing(): void
+    {
+        $this->assertSame(0, (new WithdrawalRecord)->prune());
+    }
+
+    public function test_an_unreadable_folder_or_file_gives_the_fixed_text_and_never_a_path(): void
+    {
+        foreach (['folder', 'file'] as $mode) {
+            UnreadableFolderStream::register($mode);
+            config(['ern.withdrawal_folder' => 'unreadable://secret-server-path/erasures']);
+
+            try {
+                (new WithdrawalRecord)->entries();
+                $this->fail('An unreadable record must throw.');
+            } catch (WithdrawalRecordException $e) {
+                $this->assertSame('The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.', $e->getMessage());
+                $this->assertStringNotContainsString('secret-server-path', $e->getMessage());
+            }
+            UnreadableFolderStream::unregister();
+        }
+    }
+}

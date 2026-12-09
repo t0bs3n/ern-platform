@@ -410,12 +410,12 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Can: If the hosting account is lost, ERN still has a recent copy of its database, which nobody without the private key can read (SEC-05).
 - Do:
   - The nightly backup also writes an encrypted copy, sealed with libsodium's sealed box (`sodium_crypto_box_seal`, part of PHP, no Composer package) to the public key in `ERN_BACKUP_PUBLIC_KEY`. Without that key no copy is written and the plain backup works as before. Add `ERN_BACKUP_PUBLIC_KEY=` (empty) to `.env.staging.example`; staging keeps it empty.
-  - Once a week the newest encrypted copy goes to the place named in R1-33, in the way chosen there. Never into GitHub artifacts or caches. The same 30-day rule applies there. Each copy also holds the current list of ended memberships of R1-32, so a restore on a new hosting can apply it.
+  - Once a week the newest encrypted copy goes to the place named in R1-33, in the way chosen there. Never into GitHub artifacts or caches. The same 30-day rule applies there. Each copy also holds the current list of ended memberships of R1-32 and the record of withdrawn permissions of R3-32 (decided by Tobi on 9 December 2026), so a restore on a new hosting can apply both.
   - If R1-33 chose "fetched by hand": a download of the newest encrypted copy on the System page, gate `administer`.
   - If the server sends it: the access it uses may only add files, not read or delete them, where the storage allows it. No new Composer package; if the chosen place needs one, stop and record the reason in `docs/DECISIONS.md` first.
   - The private key never touches the server. `docs/DEPLOY.md` explains in plain words how to make the key pair on one's own computer, where the public half goes, how the key holders keep the private half, and how to decrypt a copy and restore it with `ern:restore-backup`.
   - The System page shows the time of the last encrypted copy and of the last transfer. `App\Admin\Attention` warns admins when the last transfer is older than 8 days.
-- Test: An encrypted copy decrypts with the private key to a dump that `SqlDumper::verify` accepts. Without a public key no copy is written and the plain backup still works. A malformed key is refused with a plain message. The transfer with a fake target (no network in tests). The encrypted copy contains the ended-memberships list. If there is a download: an admin gets the file; a member, an editor and a person who manages members without admin are refused with 403, a guest is sent to sign-in. The attention line after 8 days. No private key in the repository, the log or the output.
+- Test: An encrypted copy decrypts with the private key to a dump that `SqlDumper::verify` accepts. Without a public key no copy is written and the plain backup still works. A malformed key is refused with a plain message. The transfer with a fake target (no network in tests). The encrypted copy contains the ended-memberships list and the withdrawal record. If there is a download: an admin gets the file; a member, an editor and a person who manages members without admin are refused with 403, a guest is sent to sign-in. The attention line after 8 days. No private key in the repository, the log or the output.
 
 ### [H] R1-35 Live on the hosting: its own key, and the folder question
 - Needs: none
@@ -1547,8 +1547,31 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Include one task that tries to create a unit titled "Equality Work in Esports" and expects the refusal.
   - List what is not part of this release. Plain words.
 
+### [x] R3-32 A restore applies withdrawn permissions again (2026-12-09)
+- Model: opus
+- Needs: R3-26
+- Can: After a backup is restored, a permission that a speaker withdrew after the backup date stays withdrawn, so no unit goes public again by mistake. Decided by Tobi on 9 December 2026.
+- Do: Keep a small record of permission withdrawals outside the database (like the erasure list of R1-32): unit or proposal id, which permission, the time; no name, no text. `ern:restore-backup` reads it after `migrate` and withdraws those permissions again (recording off takes the unit offline; sharing off clears the slides as in decision 9), then deletes nothing else. Entries older than the backups kept are dropped. Update the restore warning and `docs/DEPLOY.md`.
+- Test: A withdrawal after the backup date is applied again after a restore; one before it changes nothing; the record holds no personal data; a missing or empty record file works; the restore output holds no personal data.
+
+### [x] R3-33 The slides line says the same on the site and in the package (2026-12-09)
+- Model: sonnet
+- Needs: R3-09, R3-08
+- Can: For a unit where sharing is allowed but no slides file exists, the teacher guide on the site and the downloaded package both say "The slides of the speaker are not part of this unit." Decided by Tobi on 9 December 2026.
+- Do: Use one rule for both (the published `slides_ext` plus the permission), in `TeachingController::teacherGuide` and `Package::slidesLine`.
+- Test: With a file and sharing: both say the slides may be used; with sharing but no file: both say not part of this unit; without sharing: both say not part of this unit.
+
+### [ ] R3-34 Agreement of speakers added by hand, and the fuller permission draft
+- Model: sonnet
+- Needs: R3-20, R3-22
+- Can: A proposal the lecture team adds by hand records that the speaker agreed to have name, title and description published; and the draft permission text tells speakers what withdrawing does. Decided by Tobi on 9 December 2026.
+- Do:
+  - "Add a proposal by hand" (R3-20) gets a required checkbox "The speaker agreed that name, title and description are published." (new wording). Its time is stored with the proposal in a new nullable column `publish_agreed_at` (migration). Publishing the program (R3-21) does not publish a hand-added proposal without it; the preview and the date page say "The speaker's agreement to publish is missing." (new wording). Proposals sent by the speaker through the form count as agreed by sending.
+  - The draft permission texts (`App\Teaching\PermissionTexts`, version unchanged until R3-27) add, in plain words: withdrawing the recording takes the unit offline at once; a video on YouTube or Twitch stays there until it is taken down there; withdrawing both slide permissions deletes the slides; the speaker's name and the title appear in the public program. Update `docs/privacy-release-3.md` part 6 to match.
+- Test: The box is required and its time stored; a hand-added proposal without it is left out of a publication and the line shows; a form proposal publishes as before; the new sentences appear where the permission texts are shown (My lectures, the admin form); existing tests asserting the old draft text are updated, not weakened.
+
 ### [H] R3-30 Release check on staging
-- Needs: R3-29
+- Needs: R3-29, R3-32, R3-33, R3-34
 - Tobi: See `docs/HUMAN_TODO.md`, R3-30. Start the upload to staging. Give the tester the lecture team role in the rights editor. A person who did not build it works through `docs/checks/release-3.md`, with two e-mail addresses of their own. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R3-31 Teaching on live

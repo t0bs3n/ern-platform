@@ -52,11 +52,11 @@ final class UnitPermissions
      * Applies the wanted permissions to the locked row (it is saved here) or says why not.
      *
      * @param  array<string, bool>  $wanted  the three columns of PermissionTexts::LABELS
-     * @return array{errors: array<string, string>, recordingTakenAway: bool, files: list<string>, detail: string}
+     * @return array{errors: array<string, string>, recordingTakenAway: bool, files: list<string>, detail: string, taken: list<string>}
      */
     public static function change(TeachingUnit $locked, array $wanted, ?string $paperDate, bool $isAdmin): array
     {
-        $none = ['errors' => [], 'recordingTakenAway' => false, 'files' => [], 'detail' => ''];
+        $none = ['errors' => [], 'recordingTakenAway' => false, 'files' => [], 'detail' => '', 'taken' => []];
         $fail = fn (string $field, string $message): array => ['errors' => [$field => $message]] + $none;
 
         $current = [];
@@ -116,6 +116,8 @@ final class UnitPermissions
             'recordingTakenAway' => $current['permission_recording'] && ! $wanted['permission_recording'],
             'files' => $files,
             'detail' => self::detail($locked),
+            // The permissions that were on and are off now (for the record of withdrawals, R3-32).
+            'taken' => array_values(array_filter(array_keys(PermissionTexts::LABELS), fn (string $key) => $current[$key] && ! $wanted[$key])),
         ];
     }
 

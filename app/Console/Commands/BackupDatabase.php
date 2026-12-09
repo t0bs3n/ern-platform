@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Backup\SqlDumper;
 use App\Mail\BackupFailed;
 use App\Models\User;
+use App\Teaching\WithdrawalRecord;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -82,6 +83,14 @@ class BackupDatabase extends Command
 
             $step = 'prune';
             $deleted = $this->option('no-prune') ? 0 : $this->prune();
+            if (! $this->option('no-prune')) {
+                // The month files of withdrawn permissions (R3-32). A failure here never fails the backup.
+                try {
+                    app(WithdrawalRecord::class)->prune();
+                } catch (\Throwable $e) {
+                    Log::warning('The record of withdrawn permissions could not be cleaned up.', ['error' => $e::class]);
+                }
+            }
         } catch (\Throwable $e) {
             // A half-written file would hold personal data that the 30-day clean-up never finds.
             if ($path !== null && is_file($path.'.part')) {

@@ -11,6 +11,10 @@ use App\Members\ReapplyEndedMemberships;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
 use App\Models\User;
+use App\Teaching\ReapplyWithdrawals;
+use App\Teaching\WithdrawalRecord;
+use App\Teaching\WithdrawalRecordException;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -23,7 +27,7 @@ use Illuminate\Support\Facades\Storage;
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
  * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
- * the list of ended memberships again (R1-32). The output is public: it holds numbers, never a member's id or name.
+ * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) again. The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -63,12 +67,15 @@ class RestoreBackup extends Command
 
         // Before anything changes: a wrong key or a damaged list stops the restore here.
         $list = app(ErasureList::class);
+        $stage = 'ended';
         try {
             $list->assertUsable(forWriting: false);
             $list->entries();
-        } catch (ErasureListException $e) {
-            $this->error($e->getMessage());
-            if (! str_contains($e->getMessage(), 'Nothing was changed')) {
+            $stage = 'withdrawn';
+            app(WithdrawalRecord::class)->entries();
+        } catch (\Throwable $e) {
+            $this->error($this->listProblem($e, $stage));
+            if (! str_contains($this->listProblem($e, $stage), 'Nothing was changed')) {
                 $this->error('Nothing was changed.');
             }
 
@@ -96,12 +103,16 @@ class RestoreBackup extends Command
         $safety = collect($disk->files())->filter(fn ($f) => preg_match(self::NAME, $f))->sort()->last();
 
         // The site is down, so the list and the roles are final now.
+        $stage = 'ended';
         try {
             $entries = $list->entries();
+            $stage = 'withdrawn';
+            $withdrawals = app(WithdrawalRecord::class)->entries();
+            $stage = 'roles';
             $rolesBefore = PrivilegedRoles::snapshot();
         } catch (\Throwable $e) {
             Artisan::call('up');
-            $this->error($e instanceof ErasureListException ? $e->getMessage() : 'The list of ended memberships could not be read.');
+            $this->error($this->listProblem($e, $stage));
             $this->error('The database was not changed. The safety copy '.$safety.' was saved before.');
 
             return self::FAILURE;
@@ -116,6 +127,9 @@ class RestoreBackup extends Command
                 gzclose($in);
             }
             Artisan::call('migrate', ['--force' => true]);
+            // Before the clean-ups, so that a proposal deleted by rule leaves a unit that is already offline (R3-32).
+            $backupTime = CarbonImmutable::createFromFormat('Y-m-d-His', substr($file, 3, 17), 'UTC');
+            $withdrawn = app(ReapplyWithdrawals::class)($withdrawals, $backupTime);
             Artisan::call('ern:delete-declined-applications');
             Artisan::call('ern:clear-expired-email-changes');
             Artisan::call('ern:delete-closed-reports');
@@ -139,8 +153,12 @@ class RestoreBackup extends Command
 
         Artisan::call('up');
         // Fixed text, nothing from the database (R3-26, security review P4).
-        $this->warn('Teaching: changes made after the backup date are lost. Permissions that speakers withdrew, private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.');
+        $this->warn('Teaching: changes made after the backup date are lost. Private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.');
         $this->info('Ended memberships applied again: '.$reapplied.'.');
+        $this->info('Permissions withdrawn again: '.$withdrawn['units'].' units, '.$withdrawn['proposals'].' proposals.');
+        if ($backupTime->lessThan(CarbonImmutable::now('UTC')->subDays(WithdrawalRecord::KEEP_DAYS))) {
+            $this->warn('The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units.');
+        }
         if ($noAdminLeft) {
             $this->warn('No admin is left. Run "Create the first admin".');
         }
@@ -148,6 +166,20 @@ class RestoreBackup extends Command
         $this->info('Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
 
         return self::SUCCESS;
+    }
+
+    /** A fixed text for a list that could not be read. Never the message of an unknown error: it can hold a path. */
+    private function listProblem(\Throwable $e, string $stage): string
+    {
+        if ($e instanceof ErasureListException || $e instanceof WithdrawalRecordException) {
+            return $e->getMessage();
+        }
+
+        return match ($stage) {
+            'withdrawn' => 'The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.',
+            'roles' => 'The roles of the members could not be read.',
+            default => 'The list of ended memberships could not be read.',
+        };
     }
 
     /**

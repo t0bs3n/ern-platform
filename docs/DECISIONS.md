@@ -172,6 +172,15 @@ Release 3 questions, answered by Tobi on 7 December 2026:
 
 Security decisions, taken by Tobi on 7 December 2026 (review in `docs/briefs/SECURITY-REVIEW-2026-12-06.md`):
 
+- **Answers on release 3 questions (decided by Tobi on 9 December 2026).**
+  - A proposal at "Scheduled" or later without a lecture date is deleted after 12 months without any change (rule 6 of R3-26), unless someone worked on it in that time or a teaching unit was made from it, or a published lecture ahead names it.
+  - A restore of a backup applies permissions that speakers withdrew after the backup date again (task R3-32). As built: a small record of withdrawn permissions in month files beside the list of ended memberships, no key, ids and words only, kept about 45 days after its month ends; see `docs/DATA_MODEL.md`.
+  - The teacher guide on the site and the package say the same about the slides when no slides file exists (task R3-33).
+  - Claude prepares a plain list of what the teaching part stores for the board's privacy policy text (R3-27): docs/privacy-release-3.md.
+  - A proposal added by hand records the speaker's agreement to publish name, title and description with a required checkbox; without it the program does not publish that speaker (task R3-34).
+  - When a membership ends, the member's proposals keep their own name and e-mail until their normal deletion date, so the lecture team can still reach the speaker; the privacy policy says so plainly.
+  - The draft permission text tells speakers what withdrawing does (unit offline at once, video stays on YouTube or Twitch until taken down there, slides deleted when both slide permissions are withdrawn) and that name and title appear in the program (task R3-34); the board approves the complete text.
+  - The encrypted off-site backup copy (R1-34) also carries the record of withdrawn permissions.
 - **The hardening plan is approved in full.** Its items become ordinary tasks before the cutover (R1-23), built with the usual loop.
 - **Staging and live (SEC-03, SEC-04).** The hosting has one SSH user, shared by staging, live, `alsob.de` and its WordPress. This is accepted as a known risk, offset by a separate upload key for live, the directory password on staging, keeping WordPress updated, and encrypted off-site backups. Real member data goes only to live, never to staging, and the import commands refuse to run anywhere else. Before going live, moving `alsob.de` into its own folder or ERN into its own hosting package is looked at again.
 - **Two-factor sign-in (SEC-08)** with Fortify's authenticator codes is required for admin roles only, and offered as an option to every other member.
