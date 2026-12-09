@@ -1607,6 +1607,7 @@ Built after release 3 and before release 4 (decided by Tobi on 9 December 2026).
 - Member export with the e-mail address (R1-15 question 1), logged as before
 - Kind of membership on each member (ordinary or extraordinary, honorary as a mark), set by an admin and carried by the member import; only ordinary members vote and stand for the board
 - Assemblies: an admin creates an assembly (date, place or video link, agenda as text); invitations at least 14 days ahead; the agenda names statute changes or dissolution when they are to be decided
+- Making an extraordinary member ordinary (statutes § 5 (6)): on the board's proposal the assembly votes on it like any question (more than 50% of the votes cast); when it passes, an admin changes the member's kind from the result with one click, logged with the assembly and the vote
 - A profile switch "Send assembly invitations by post, not by e-mail" (statutes § 13 (4)) and a list of those members for the board
 - E-mail to all approved members from the admin area: preview, sending in small batches by the scheduler, a record of when and to how many, no opt-out for assembly invitations except the switch above, no addresses visible to anyone
 - Attendance: who is present at an assembly (needed for the minutes), kept apart from the ballots
