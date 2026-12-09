@@ -124,7 +124,7 @@ final class MailingSender
         // The switch "invitations by post" is read now, at this member's turn: no e-mail, a record, a count.
         if ($mailing->isInvitation() && $member->invite_by_post) {
             MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $member->id, 'reason' => MemberMailingFailure::BY_POST]);
-            $mailing->forceFill(['by_post_count' => $mailing->by_post_count + 1, 'cursor_user_id' => $member->id])->save();
+            $mailing->forceFill(['by_post_count' => $mailing->by_post_count + 1, 'cursor_user_id' => $member->id, 'status' => MemberMailing::SENDING])->save();
 
             return 'by_post';
         }

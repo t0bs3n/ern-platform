@@ -1737,7 +1737,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Log lines `assembly_created`, `assembly_canceled` in `member_admin_log` (detail `assembly:<id>`).
 - Test: Create, change, delete a draft; the format rules for place and link; a link that is not https is refused; the agenda limits; locked fields after the status `invited` (set directly in the test); cancel; raw HTML in the agenda is not rendered; access on every address as stated for the release.
 
-### [ ] R8-08 The invitation
+### [x] R8-08 The invitation (2026-12-09)
 - Model: opus
 - Needs: R8-06, R8-07
 - Can: The board invites every member at least 14 days ahead, with the agenda, the time and the place, by e-mail, except members who asked for post (§ 13 (4), (5)).

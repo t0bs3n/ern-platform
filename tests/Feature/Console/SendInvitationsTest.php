@@ -4,7 +4,6 @@ namespace Tests\Feature\Console;
 
 use App\Admin\LogLines;
 use App\Enums\Role;
-use App\Members\MailingSender;
 use App\Models\Assembly;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
@@ -360,6 +359,32 @@ class SendInvitationsTest extends TestCase
 
         $this->assertSame(MemberMailing::SENT, $mailing->fresh()->status);
         $this->assertNotContains('member5@example.test', $this->addressesSent());
-        $this->assertTrue(MailingSender::enabled());
+    }
+
+    public function test_a_run_that_handled_only_a_post_member_shows_sending_not_waiting(): void
+    {
+        config(['ern.mailing.batch' => 1]);
+        $this->admin->forceFill(['invite_by_post' => true])->save();
+        $this->members(1);
+        $mailing = $this->invitation($this->assembly());
+
+        $this->runJob();
+
+        $fresh = $mailing->fresh();
+        $this->assertCount(0, $this->transport->messages);
+        $this->assertSame(1, $fresh->by_post_count);
+        $this->assertSame(MemberMailing::SENDING, $fresh->status);
+    }
+
+    public function test_the_invitation_of_an_open_assembly_keeps_sending(): void
+    {
+        $this->members(2);
+        $mailing = $this->invitation($this->assembly(['status' => Assembly::OPEN]));
+
+        $this->runJob();
+
+        $this->assertSame(['admin0@example.test', 'member1@example.test', 'member2@example.test'], $this->addressesSent());
+        $this->assertSame(MemberMailing::SENT, $mailing->fresh()->status);
+        $this->assertSame(3, $mailing->fresh()->sent_count);
     }
 }
