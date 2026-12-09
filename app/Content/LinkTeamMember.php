@@ -59,7 +59,8 @@ final class LinkTeamMember
             // Same lock order as the link: the member first, then the entry.
             $member = User::query()->whereKey($first)->lockForUpdate()->first();
             $locked = TeamMember::query()->whereKey($entry->id)->lockForUpdate()->first();
-            if ($locked === null || $locked->user_id === null) {
+            // A concurrent unlink or re-link changed the entry: do not act on a member who is no longer linked.
+            if ($locked === null || $locked->user_id !== $first) {
                 return;
             }
 

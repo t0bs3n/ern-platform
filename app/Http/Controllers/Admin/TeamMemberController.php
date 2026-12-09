@@ -112,6 +112,7 @@ class TeamMemberController extends Controller
     {
         abort_unless(Gate::allows('edit-content'), 403);
 
+        $shown = $person->shownName();
         DB::transaction(function () use ($person, $request, $links) {
             $id = $person->id;
             // A linked entry is unlinked first, so the member's photo switch and the log stay right.
@@ -120,6 +121,6 @@ class TeamMemberController extends Controller
             ContentLog::write(ContentLog::KIND_PERSON, ContentLog::DELETED, $request->user()->id, $id);
         });
 
-        return redirect()->route('admin.tab', 'content')->with('status', 'Removed from About Us: '.$person->name);
+        return redirect()->route('admin.tab', 'content')->with('status', 'Removed from About Us: '.$shown);
     }
 }

@@ -43,6 +43,7 @@
 
         <div class="x-card x-stack" style="gap:.75rem" id="linked-account">
             <h2 class="x-card-h" style="margin:0">Linked member account</h2>
+            @error('user_id')<span class="x-err" role="alert">{{ $message }}</span>@enderror
             @if (! $editing)
                 <p class="x-small x-muted" style="margin:0">Save the person first, then link a member account.</p>
             @elseif ($linked)
@@ -54,7 +55,6 @@
                 </form>
             @else
                 <p class="x-small x-muted" style="margin:0">No account: type the name.</p>
-                @error('user_id')<span class="x-err" role="alert">{{ $message }}</span>@enderror
                 <form class="x-row" method="GET" action="{{ route('admin.content.people.edit', $person) }}" role="search" style="gap:.5rem;align-items:flex-end">
                     <label class="x-field" for="f-member-search" style="flex:1">
                         <span>Search for a member</span>
@@ -87,8 +87,8 @@
                 @csrf
                 @method('DELETE')
                 <h2 class="x-card-h">Remove from About Us</h2>
-                <p class="x-small x-muted">{{ $person->name }} is no longer shown. This cannot be undone, but the person can be added again.</p>
-                <button class="btn btn-outline" type="submit">Remove {{ $person->name }}</button>
+                <p class="x-small x-muted">{{ $person->shownName() }} is no longer shown. This cannot be undone, but the person can be added again.</p>
+                <button class="btn btn-outline" type="submit">Remove {{ $person->shownName() }}</button>
             </form>
         @endif
     </div>

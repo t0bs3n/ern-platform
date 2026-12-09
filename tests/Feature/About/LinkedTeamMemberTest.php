@@ -278,6 +278,11 @@ class LinkedTeamMemberTest extends TestCase
         $this->assertSame($this->member->id, $fresh->user_id);
         $this->assertSame('Rafael Monteiro', $fresh->name);
         $this->assertSame($logs, ContentLog::count());
+
+        $this->actingAs($this->editor)->followingRedirects()
+            ->put('/admin/content/people/'.$entry->id.'/account', ['user_id' => $other->id])
+            ->assertOk()
+            ->assertSee('Unlink the current member account first.');
     }
 
     public function test_deleting_a_linked_entry_unlinks_first_and_logs_both(): void

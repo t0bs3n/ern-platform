@@ -1873,7 +1873,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Download my data" adds `photo` as a `data:image/jpeg;base64,...` value and `photo_updated_at`.
 - Test: A JPEG with a GPS block is stored without it; a PNG is stored as JPEG 400 by 400; a renamed text file, a too large file and a too large image are refused; replace and remove delete the old file; another member's photo cannot be changed; the directory photo answers for a listed member and 404 for an unlisted one, a guest is sent to sign-in; the download holds the photo; ending the membership deletes the file and clears the columns.
 
-### [ ] R8-18 Board entries linked to accounts
+### [x] R8-18 Board entries linked to accounts (2026-12-09)
 - Model: opus
 - Needs: R8-17, question 5
 - Can: An About Us entry can be linked to a member's account, so name, institution and (if the member allows it) photo come from the profile; volunteers without an account can still be typed in (decided by Tobi on 9 December 2026).

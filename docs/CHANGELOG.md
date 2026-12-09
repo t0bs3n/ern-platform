@@ -134,3 +134,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-09 R8-12: Admins prepare votes (Yes/No/Abstain questions and elections with 1 to 9 places) before or during the assembly, open and close them only while it is in session, and see only "N of M have voted" while a vote is open.
 - 2026-12-09 R8-17: Members can add one optional profile photo; it is made small, location and camera data are removed, other members see it in the directory and on researcher pages, and it is deleted when the membership ends.
 - 2026-12-09 R8-13: Present ordinary members vote on their phone or computer: Yes, No or Abstain, or up to N candidates in an election; afterwards the page says only that the vote is counted.
+- 2026-12-09 R8-18: An About Us entry can be linked to a member account: name, institution and (if the member allows it) photo come from the profile, and the entry links to the researcher page for signed-in members.
