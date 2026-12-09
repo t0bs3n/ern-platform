@@ -55,13 +55,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // A concern report is never kept either (R1-17): the form shows its text again without the session.
         $exceptions->dontFlash([
             'concern_events', 'concern_event_other', 'concern_type', 'concern_type_other', 'concern_description',
-            'concern_more', 'concern_first', 'concern_last', 'concern_email',
+            'concern_more', 'concern_first', 'concern_last', 'concern_email', 'concern_trap_hp',
         ]);
 
         // The form of the concern page can be open for hours. If its session ran out, the text typed so far is shown again
-        // with a fresh token instead of the plain 419 page (R1-17).
+        // with a fresh token instead of the plain 419 page (R1-17). Only for a post from the site itself: a post from another
+        // site gets the plain 419 page, so that it cannot put its words into this form.
         $exceptions->render(function (HttpException $e, Request $request) {
-            if ($e->getStatusCode() === 419 && $request->routeIs('concern.send')) {
+            if ($e->getStatusCode() === 419 && $request->routeIs('concern.send') && ConcernController::isSameSite($request)) {
                 return ConcernController::expired($request);
             }
 

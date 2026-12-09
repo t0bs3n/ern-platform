@@ -70,7 +70,7 @@ class ConcernController extends Controller
         }
 
         // A robot filled the hidden field: the same answer as for a real report, and nothing happens.
-        if (filled($request->input('website'))) {
+        if (filled($request->input('concern_trap_hp'))) {
             return redirect()->route('concern')->with('report_sent', true);
         }
 
@@ -92,6 +92,34 @@ class ConcernController extends Controller
         $notice = AppServiceProvider::tooMany($headers).' Your text is still here.';
 
         return self::render(429, self::typed($request), new MessageBag(['notice' => [$notice]]));
+    }
+
+    /**
+     * Only a post from the site's own pages may be answered with its own text shown again: a post from another site
+     * would otherwise let that site put words into this form. The browser says where a post comes from.
+     */
+    public static function isSameSite(Request $request): bool
+    {
+        $fetchSite = $request->headers->get('Sec-Fetch-Site');
+        if ($fetchSite !== null && $fetchSite !== 'same-origin') {
+            return false;
+        }
+
+        $origin = $request->headers->get('Origin');
+        if ($origin !== null) {
+            $own = parse_url((string) config('app.url'));
+            $sent = parse_url($origin);
+            if (! is_array($own) || ! is_array($sent) || ! isset($own['scheme'], $own['host'], $sent['scheme'], $sent['host'])) {
+                return false;
+            }
+            $port = fn (array $u) => $u['port'] ?? ($u['scheme'] === 'https' ? 443 : 80);
+
+            return strtolower($own['scheme']) === strtolower($sent['scheme'])
+                && strtolower($own['host']) === strtolower($sent['host'])
+                && $port($own) === $port($sent);
+        }
+
+        return true;
     }
 
     /** The session ran out while the form was open (419, see bootstrap/app.php): the text is shown again with a fresh token. */

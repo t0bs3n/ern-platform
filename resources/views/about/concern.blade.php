@@ -92,8 +92,8 @@
 
                             {{-- For spam robots only: people never see or fill this field. --}}
                             <div class="x-hp" aria-hidden="true">
-                                <label for="f-website">Leave this field empty</label>
-                                <input id="f-website" name="website" type="text" value="" tabindex="-1" autocomplete="off">
+                                <label for="f-concern_trap_hp">Leave this empty</label>
+                                <input id="f-concern_trap_hp" name="concern_trap_hp" type="text" value="" tabindex="-1" autocomplete="off">
                             </div>
 
                             <div><button class="btn btn-primary" type="submit">Submit</button></div>

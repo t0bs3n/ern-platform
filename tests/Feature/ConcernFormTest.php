@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Mail\ConcernReport;
 use App\Models\User;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
@@ -96,7 +97,7 @@ class ConcernFormTest extends TestCase
             ->assertSee('This anonymous form is monitored by the ERN Ombudsperson.')->assertSee('Fields marked with')
             ->assertSee('Please select which ERN event or platform your concern relates to')
             ->assertSee('Name (not required)')->assertSee('Email (not required)')->assertSee('Submit')->assertSee('Good to know')
-            ->assertSee('name="concern_events[]"', false)->assertSee('type="radio"', false)->assertSee('name="website"', false);
+            ->assertSee('name="concern_events[]"', false)->assertSee('type="radio"', false)->assertSee('name="concern_trap_hp"', false)->assertDontSee('name="website"', false);
         foreach (config('ern.concern.events') as $label) {
             $page->assertSee($label);
         }
@@ -289,6 +290,17 @@ class ConcernFormTest extends TestCase
         $this->assertStringContainsString(self::MARKER.' description', (string) $email->getTextBody());
     }
 
+    public function test_return_path_is_the_configured_address(): void
+    {
+        $this->send($this->everything(['concern_email' => 'reporter@example.test']))->assertRedirect('/report-a-concern');
+
+        $sent = Mail::mailer('array')->getSymfonyTransport()->messages();
+        $this->assertCount(1, $sent);
+        $this->assertSame(self::ADDRESS, $sent[0]->getOriginalMessage()->getReturnPath()->getAddress());
+        // The envelope sender, which is what a bounce goes to.
+        $this->assertSame(self::ADDRESS, $sent[0]->getEnvelope()->getSender()->getAddress());
+    }
+
     public function test_other_texts_are_sent(): void
     {
         Mail::fake();
@@ -348,7 +360,7 @@ class ConcernFormTest extends TestCase
 
         $this->send($this->everything())->assertRedirect('/report-a-concern');
         $this->get('/report-a-concern');
-        $this->send($this->everything(['website' => 'http://spam.example.test']))->assertRedirect('/report-a-concern');
+        $this->send($this->everything(['concern_trap_hp' => 'http://spam.example.test']))->assertRedirect('/report-a-concern');
 
         $this->assertSame([], $log);
     }
@@ -468,8 +480,8 @@ class ConcernFormTest extends TestCase
     {
         Mail::fake();
 
-        $this->send($this->report(['website' => 'https://spam.example.test']))->assertRedirect('/report-a-concern');
-        $this->followingRedirects()->send($this->report(['website' => 'x']))->assertSee('Thank You');
+        $this->send($this->report(['concern_trap_hp' => 'https://spam.example.test']))->assertRedirect('/report-a-concern');
+        $this->followingRedirects()->send($this->report(['concern_trap_hp' => 'x']))->assertSee('Thank You');
 
         Mail::assertNothingSent();
         Mail::assertNothingQueued();
@@ -498,6 +510,23 @@ class ConcernFormTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_the_daily_limit_of_30(): void
+    {
+        Mail::fake();
+        $this->travelTo(now()->startOfDay()->addHours(1));
+
+        // Three hours with 10 posts each (the hourly limit is not reached); the 31st post of the day is refused.
+        for ($hour = 0; $hour < 3; $hour++) {
+            for ($i = 0; $i < 10; $i++) {
+                $this->send($this->report(['concern_description' => '']))->assertStatus(422);
+            }
+            $this->travel(61)->minutes();
+        }
+        $this->send($this->report(['concern_description' => self::MARKER.' kept']))->assertStatus(429)
+            ->assertSee('Too many tries. Please try again in')->assertSee(self::MARKER.' kept');
+        Mail::assertNothingSent();
+    }
+
     public function test_expired_form_keeps_the_text(): void
     {
         Mail::fake();
@@ -506,6 +535,70 @@ class ConcernFormTest extends TestCase
 
         $page->assertStatus(419)->assertSee('The page was open for a long time. Your text is still here: please send it again.')->assertSee(self::MARKER.' kept')
             ->assertSee('name="_token"', false);
+        Mail::assertNothingSent();
+
+        // The fresh token of that page, sent again with the same text, goes through.
+        $this->assertSame(1, preg_match('/name="_token" value="([^"]+)"/', $page->getContent(), $found));
+        $this->sendChecked($this->report(['concern_description' => self::MARKER.' kept']), $found[1])->assertRedirect('/report-a-concern');
+        Mail::assertSentCount(1);
+    }
+
+    public function test_expired_form_from_another_site_is_not_answered_with_its_text(): void
+    {
+        Mail::fake();
+
+        $this->withHeaders(['Sec-Fetch-Site' => 'cross-site'])
+            ->sendChecked($this->report(['concern_description' => self::MARKER.' injected']), 'an-old-token')
+            ->assertStatus(419)->assertDontSee(self::MARKER)->assertDontSee('Your text is still here')->assertDontSee('name="concern_description"', false);
+
+        $this->withHeaders(['Origin' => 'https://evil.example.test'])
+            ->sendChecked($this->report(['concern_description' => self::MARKER.' injected']), 'an-old-token')
+            ->assertStatus(419)->assertDontSee(self::MARKER)->assertDontSee('name="concern_description"', false);
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_refused_posts_leave_nothing_in_the_log(): void
+    {
+        Mail::fake();
+        $log = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$log) {
+            $log[] = $event->message.' '.json_encode($event->context);
+        });
+
+        $this->send($this->report(['concern_description' => '']))->assertStatus(422);
+        for ($i = 0; $i < 9; $i++) {
+            $this->send($this->report(['concern_description' => '']));
+        }
+        $this->send($this->report())->assertStatus(429);
+        // The token is checked before the limiter, so the expired form is answered (and not counted) at any time.
+        $this->sendChecked($this->report(['concern_description' => self::MARKER]), 'an-old-token')->assertStatus(419);
+
+        $this->assertSame([], $log);
+    }
+
+    public function test_refused_post_with_database_cache_and_sessions_leaves_no_marker(): void
+    {
+        Mail::fake();
+        config(['session.driver' => 'database', 'session.encrypt' => false, 'cache.default' => 'database']);
+        // The limiter was built with the array store at boot: build it again on the database store.
+        $old = $this->app->make(RateLimiter::class);
+        $limiters = (new \ReflectionProperty($old, 'limiters'))->getValue($old);
+        $new = new RateLimiter(Cache::driver('database'));
+        (new \ReflectionProperty($new, 'limiters'))->setValue($new, $limiters);
+        $this->app->instance(RateLimiter::class, $new);
+        $tables = Schema::getTableListing(null, false);
+
+        $this->send($this->everything(['concern_description' => '']))->assertStatus(422);
+        $this->get('/report-a-concern')->assertOk();
+
+        foreach ($tables as $table) {
+            foreach (DB::table($table)->get() as $row) {
+                $this->assertStringNotContainsStringIgnoringCase(self::MARKER, json_encode($row), "table $table holds the report");
+                $this->assertStringNotContainsStringIgnoringCase(self::MARKER, (string) base64_decode((string) ($row->payload ?? '')), "table $table holds the report");
+            }
+        }
+        $this->assertGreaterThan(0, DB::table('cache')->count(), 'the limiter counters were expected in the database cache');
         Mail::assertNothingSent();
     }
 
