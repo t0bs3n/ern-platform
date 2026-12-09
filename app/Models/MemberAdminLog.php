@@ -53,6 +53,11 @@ class MemberAdminLog extends Model
 
     public const ASSEMBLY_CANCELED = 'assembly_canceled';
 
+    // An e-mail to all members (R8-06): finished (actor: who started it, detail `mailing:<id> sent:<n>`) or stopped by an admin (detail `mailing:<id>`). No subject, no address.
+    public const MAILING_SENT = 'mailing_sent';
+
+    public const MAILING_CANCELED = 'mailing_canceled';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\LectureSeriesAdminController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\ManualProposalController;
 use App\Http\Controllers\Admin\MemberMailingController;
+use App\Http\Controllers\Admin\MemberMailingSendController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
@@ -286,6 +287,13 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::delete('members/mailings/{mailing}', [MemberMailingController::class, 'destroy'])->whereNumber('mailing')->name('admin.members.mailings.destroy');
         Route::post('members/mailings/{mailing}/test', [MemberMailingController::class, 'test'])->whereNumber('mailing')
             ->middleware('throttle:mailing-test')->name('admin.members.mailings.test');
+        // Sending to all members and stopping it (R8-06). The gate comes before the password check.
+        Route::get('members/mailings/{mailing}/send', [MemberMailingSendController::class, 'confirm'])->whereNumber('mailing')
+            ->middleware('password.confirm')->name('admin.members.mailings.send');
+        Route::post('members/mailings/{mailing}/send', [MemberMailingSendController::class, 'send'])->whereNumber('mailing')
+            ->middleware('password.confirm')->name('admin.members.mailings.send.store');
+        Route::post('members/mailings/{mailing}/cancel', [MemberMailingSendController::class, 'cancel'])->whereNumber('mailing')
+            ->middleware('password.confirm')->name('admin.members.mailings.cancel');
         Route::get('members/{member}', [MembersAdminController::class, 'show'])->whereNumber('member')->name('admin.members.show');
         // The kind of membership (R8-01). The gate comes before the password check.
         Route::put('members/{member}/kind', [MembersAdminController::class, 'updateKind'])->whereNumber('member')

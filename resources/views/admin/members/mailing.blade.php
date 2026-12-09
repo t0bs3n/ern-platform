@@ -22,6 +22,37 @@
 
         @if (! $draft)
             <div class="x-card"><p class="x-small" style="margin:0">{{ \App\Http\Controllers\Admin\MemberMailingController::LOCKED_MESSAGE }}</p></div>
+            @php
+                $time = fn ($at) => $at === null ? 'an unknown time' : $at->copy()->utc()->format('j F Y, H:i').' UTC';
+                $of = 'Sent to '.(int) $mailing->sent_count.' of '.(int) $mailing->recipients_count.' '.((int) $mailing->recipients_count === 1 ? 'member' : 'members');
+            @endphp
+            <section class="x-card x-stack" style="gap:.5rem" aria-labelledby="progress-h">
+                <h3 class="x-card-h" id="progress-h" style="margin:0">Progress</h3>
+                @if ($mailing->isActive() && ! $enabled)
+                    <p class="x-small" style="margin:0">{{ \App\Http\Controllers\Admin\MemberMailingSendController::OFF_MESSAGE }}</p>
+                @endif
+                @if ($mailing->status === \App\Models\MemberMailing::WAITING)
+                    <p class="x-small" style="margin:0">Waiting to start. Sending begins within a few minutes.</p>
+                @elseif ($mailing->status === \App\Models\MemberMailing::SENDING)
+                    <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}. {{ $of }} so far.</p>
+                @elseif ($mailing->status === \App\Models\MemberMailing::PAUSED)
+                    <p class="x-small" style="margin:0">Paused since {{ $time($mailing->paused_at ?? $mailing->updated_at) }}: the mail server refused an e-mail. Sending tries again every minute.</p>
+                    <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}. {{ $of }} so far.</p>
+                @elseif ($mailing->status === \App\Models\MemberMailing::SENT)
+                    <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}, finished {{ $time($mailing->finished_at) }}. {{ $of }}.</p>
+                @elseif ($mailing->status === \App\Models\MemberMailing::CANCELED)
+                    <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}, stopped {{ $time($mailing->finished_at) }}. {{ $of }}.</p>
+                @endif
+                @if (! $mailing->isActive() && $failedNames !== [])
+                    <p class="x-small" style="margin:0">Could not be sent to {{ count($failedNames) }}: {{ implode(', ', $failedNames) }}.</p>
+                @endif
+            </section>
+            @if ($mailing->isActive())
+                <form method="POST" action="{{ route('admin.members.mailings.cancel', $mailing) }}">
+                    @csrf
+                    <button class="btn btn-outline" type="submit">Stop sending</button>
+                </form>
+            @endif
         @else
             <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate action="{{ $mailing === null ? route('admin.members.mailings.store') : route('admin.members.mailings.update', $mailing) }}">
                 @csrf
@@ -65,6 +96,8 @@
                     <p class="x-small" style="margin:0">The test goes to your own address, with [Test] before the subject.</p>
                     <div class="x-row"><button class="btn btn-outline" type="submit">Send a test to me</button></div>
                 </form>
+
+                <div class="x-row"><a class="btn btn-primary" href="{{ route('admin.members.mailings.send', $mailing) }}">Send to all members</a></div>
 
                 <form method="POST" action="{{ route('admin.members.mailings.destroy', $mailing) }}">
                     @csrf

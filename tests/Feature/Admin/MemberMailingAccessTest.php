@@ -92,4 +92,65 @@ class MemberMailingAccessTest extends TestCase
         $this->assertSame($before, $this->snapshot());
         Mail::assertNothingSent();
     }
+
+    /** @return array<string, array{string, string, int}> R8-06: sending and stopping; method, address, status of an admin with a fresh password check */
+    public static function sendAddresses(): array
+    {
+        return [
+            'confirm' => ['get', '/admin/members/mailings/{m}/send', 200],
+            'send' => ['post', '/admin/members/mailings/{m}/send', 302],
+            'cancel' => ['post', '/admin/members/mailings/{m}/cancel', 302],
+        ];
+    }
+
+    private function sendAs(?User $user, string $method, string $address, bool $confirmed = true, ?MemberMailing $mailing = null): TestResponse
+    {
+        $address = str_replace('{m}', (string) ($mailing ?? $this->mailing)->id, $address);
+        $client = $confirmed ? $this->withSession(['auth.password_confirmed_at' => now()->unix()]) : $this;
+        $client = $user ? $client->actingAs($user) : $client;
+
+        return $client->{$method}($address);
+    }
+
+    #[DataProvider('sendAddresses')]
+    public function test_an_admin_passes_the_sending_addresses(string $method, string $address, int $status): void
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp' => ['transport' => 'array'], 'mail.from.address' => 'board@example.test']);
+
+        $this->sendAs(User::factory()->withRoles(Role::Admin)->create(), $method, $address)->assertStatus($status);
+    }
+
+    #[DataProvider('sendAddresses')]
+    public function test_a_member_an_editor_a_lecture_team_member_and_a_database_lead_get_403_before_any_password_page(string $method, string $address, int $status = 0): void
+    {
+        $before = $this->snapshot();
+        foreach ([[], [Role::Editor], [Role::LectureTeam], [Role::DatabaseLead], [Role::ConferenceTeam], [Role::Reviewer], [Role::FinalEditor]] as $roles) {
+            $user = User::factory()->withRoles(...$roles)->create();
+            // Without a fresh check the answer is still 403, not the password page; with one it is 403 as well.
+            $this->sendAs($user, $method, $address, false)->assertForbidden();
+            $this->sendAs($user, $method, $address, true)->assertForbidden();
+        }
+        $this->assertSame($before, $this->snapshot());
+        Mail::assertNothingSent();
+    }
+
+    #[DataProvider('sendAddresses')]
+    public function test_a_guest_is_sent_to_sign_in_from_the_sending_addresses(string $method, string $address, int $status = 0): void
+    {
+        $before = $this->snapshot();
+        $this->sendAs(null, $method, $address, false)->assertRedirect('/members/sign-in');
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    #[DataProvider('sendAddresses')]
+    public function test_an_invitation_mailing_answers_404_on_the_sending_addresses(string $method, string $address, int $status = 0): void
+    {
+        $invitation = (new MemberMailing)->fill(['subject' => 'Invitation', 'body' => ''])->forceFill(['kind' => 'invitation', 'status' => 'draft']);
+        $invitation->save();
+        $before = $this->snapshot();
+
+        $this->sendAs(User::factory()->withRoles(Role::Admin)->create(), $method, $address, true, $invitation)->assertNotFound();
+        $this->assertSame($before, $this->snapshot());
+        $this->sendAs(User::factory()->withRoles(Role::Admin)->create(), $method, str_replace('{m}', '999999', $address), true)->assertNotFound();
+    }
 }

@@ -38,6 +38,12 @@ class MemberMailing extends Model
         self::CANCELED => 'Canceled',
     ];
 
+    /** Statuses of a mailing that is going out (or waits to): the sender works on these, nothing may delete them. */
+    public const ACTIVE = [self::WAITING, self::SENDING, self::PAUSED];
+
+    /** The one pause reason of R8-06: a fixed word, never an error text. */
+    public const PAUSE_MAIL_SERVER = 'mail-server';
+
     public const MAX_SUBJECT = 150;
 
     public const MAX_BODY = 10000;
@@ -51,12 +57,18 @@ class MemberMailing extends Model
         return [
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+            'paused_at' => 'datetime',
         ];
     }
 
     public function isDraft(): bool
     {
         return $this->status === self::DRAFT;
+    }
+
+    public function isActive(): bool
+    {
+        return in_array($this->status, self::ACTIVE, true);
     }
 
     public function isGeneral(): bool

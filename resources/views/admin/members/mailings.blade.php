@@ -23,7 +23,7 @@
                             <tr>
                                 <td><a class="x-link" href="{{ route('admin.members.mailings.edit', $mailing) }}">{{ $mailing->subject }}</a></td>
                                 <td>{{ $mailing->statusLabel() }}</td>
-                                <td>{{ $mailing->started_at ? $mailing->started_at->utc()->format('j F Y, H:i') : 'Not started' }}</td>
+                                <td>{{ $mailing->started_at ? $mailing->started_at->utc()->format('j F Y, H:i').' UTC' : 'Not started' }}</td>
                                 <td>{{ $mailing->recipients_count !== null ? 'sent to '.$mailing->sent_count.' of '.$mailing->recipients_count : 'Not sent' }}</td>
                                 <td>{{ $by !== null && filled($by->full_name) ? $by->full_name : 'A member who has since left' }}</td>
                             </tr>

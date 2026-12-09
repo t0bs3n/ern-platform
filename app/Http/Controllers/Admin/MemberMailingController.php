@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\MemberMailingRequest;
 use App\Mail\MemberMailingMail;
 use App\Members\MailingRecipients;
+use App\Members\MailingSender;
 use App\Models\MemberMailing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,7 +54,10 @@ class MemberMailingController extends Controller
 
         return view('admin.members.mailing', [
             'mailing' => $mailing,
-            'recipientCount' => $recipients->count(),
+            // After the start the number is the one fixed then, not the live count.
+            'recipientCount' => $mailing->isDraft() ? $recipients->count() : (int) $mailing->recipients_count,
+            'enabled' => MailingSender::enabled(),
+            'failedNames' => $mailing->isDraft() ? [] : $this->failedNames($mailing),
             // A string, never the HtmlString of the mail: the page escapes it (a text/plain part is not HTML).
             'plainText' => (string) MemberMailingMail::plainBody($mailing->body),
             'html' => MemberMailingMail::htmlBody($mailing->body),
@@ -122,6 +126,18 @@ class MemberMailingController extends Controller
         }
 
         return $back->with('status', 'Test sent to your own address.');
+    }
+
+    /**
+     * Names of the members the e-mail could not be sent to, sorted. Names only, never an address.
+     *
+     * @return list<string>
+     */
+    private function failedNames(MemberMailing $mailing): array
+    {
+        return $mailing->failures()->with('member')->get()
+            ->map(fn ($failure) => (string) $failure->member?->full_name)->filter(fn ($name) => trim($name) !== '')
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
     }
 
     private function mustBeGeneral(MemberMailing $mailing): void
