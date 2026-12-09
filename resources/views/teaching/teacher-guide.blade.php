@@ -3,11 +3,6 @@
     use App\Teaching\ClassPlan;
 
     $slug = $unit->slug;
-    $slideText = match ($slides) {
-        'adapt' => 'You may adapt them for your class.',
-        'use' => 'Use them in class. Changes need the consent of the speaker.',
-        default => 'The slides of the speaker are not part of this unit.',
-    };
 @endphp
 @extends('layouts.site', ['nav' => 'teaching', 'title' => 'Teacher guide: '.$unit->title])
 

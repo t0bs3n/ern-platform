@@ -175,6 +175,12 @@ final class Package
         return '# '.self::one($unit->title)."\n\n".self::one($unit->speaker_line)."\n\nERN Teaching library, teaching unit, ".lcfirst(self::versionLine($unit))."\n\n";
     }
 
+    /** The one slides line for the site and the package: the published type and the permissions decide, nothing else. */
+    public static function slidesText(TeachingUnit $unit): string
+    {
+        return self::slidesLine($unit, self::sharesSlides($unit) ? (string) $unit->slides_ext : null);
+    }
+
     private static function slidesLine(TeachingUnit $unit, ?string $ext): string
     {
         if ($ext === null) {

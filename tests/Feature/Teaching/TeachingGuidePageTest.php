@@ -5,6 +5,7 @@ namespace Tests\Feature\Teaching;
 use App\Models\Publication;
 use App\Models\TeachingUnit;
 use App\Models\User;
+use App\Teaching\Package;
 use App\Teaching\WithheldTalks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ class TeachingGuidePageTest extends TestCase
     /** @param  array<string, mixed>  $attrs */
     private function unit(array $attrs = [], bool $ready = true): TeachingUnit
     {
-        $forced = array_intersect_key($attrs, array_flip(['published_at', 'status', 'permission_recording', 'draft', 'permission_slides_share', 'permission_slides_adapt']));
+        $forced = array_intersect_key($attrs, array_flip(['published_at', 'status', 'permission_recording', 'draft', 'permission_slides_share', 'permission_slides_adapt', 'slides_ext']));
         $factory = $ready ? TeachingUnit::factory()->ready() : TeachingUnit::factory()->recordingOnly();
         $unit = $factory->create(array_diff_key($attrs, $forced) + ['title' => 'A lecture on invented things', 'recording_minutes' => 15]);
         if ($forced !== []) {
@@ -129,12 +130,12 @@ class TeachingGuidePageTest extends TestCase
         $none = $this->unit();
         $this->assertStringContainsString('The slides of the speaker are not part of this unit.', $this->guide($none));
 
-        $share = $this->unit(['title' => 'Share unit', 'permission_slides_share' => true]);
+        $share = $this->unit(['title' => 'Share unit', 'permission_slides_share' => true, 'slides_ext' => 'pdf']);
         $html = $this->guide($share);
         $this->assertStringContainsString('Use them in class. Changes need the consent of the speaker.', $html);
         $this->assertStringNotContainsString('You may adapt them', $html);
 
-        $adapt = $this->unit(['title' => 'Adapt unit', 'permission_slides_share' => true, 'permission_slides_adapt' => true]);
+        $adapt = $this->unit(['title' => 'Adapt unit', 'permission_slides_share' => true, 'permission_slides_adapt' => true, 'slides_ext' => 'pdf']);
         $html = $this->guide($adapt);
         $this->assertStringContainsString('You may adapt them for your class.', $html);
         $this->assertStringContainsString('Show it or link to it. Do not upload it elsewhere.', $html);
@@ -143,6 +144,30 @@ class TeachingGuidePageTest extends TestCase
         // A raw row that ticks "adapt" without "share" is not treated as shared.
         $raw = $this->unit(['title' => 'Raw unit', 'permission_slides_share' => false, 'permission_slides_adapt' => true]);
         $this->assertStringContainsString('The slides of the speaker are not part of this unit.', $this->guide($raw));
+    }
+
+    public function test_the_site_and_the_package_say_the_same_about_the_slides(): void
+    {
+        $none = 'The slides of the speaker are not part of this unit.';
+        $may = 'You may adapt them for your class.';
+        $cases = [
+            'file and sharing' => [['permission_slides_share' => true, 'permission_slides_adapt' => true, 'slides_ext' => 'pdf'], $may],
+            'sharing but no file' => [['permission_slides_share' => true, 'permission_slides_adapt' => true, 'slides_ext' => null], $none],
+            'no sharing' => [['permission_slides_share' => false, 'permission_slides_adapt' => false, 'slides_ext' => 'pdf'], $none],
+        ];
+        foreach ($cases as $name => [$attrs, $line]) {
+            $unit = $this->unit(['title' => 'Unit '.$name] + $attrs);
+            $files = [];
+            foreach (Package::files($unit->fresh()) as $f) {
+                $files[$f['name']] = $f;
+            }
+            $this->assertStringContainsString($line, $this->guide($unit), $name.': site');
+            $this->assertStringContainsString('Slides: '.($line === $none ? $line : lcfirst($line)), (string) $files['README.md']['text'], $name.': package');
+            $this->assertSame($line === $none, array_key_exists('slides.md', $files), $name.': slides note');
+            if ($line === $none) {
+                $this->assertStringContainsString($line, (string) $files['teacher-guide.md']['text'], $name.': package guide');
+            }
+        }
     }
 
     public function test_a_unit_in_preparation_shows_the_notice_and_still_the_guide(): void

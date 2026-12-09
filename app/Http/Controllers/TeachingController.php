@@ -135,7 +135,7 @@ class TeachingController extends Controller
     /** The columns the teacher guide may read. Never the draft, the slides path or the dates and source of the permissions. */
     private const GUIDE_COLUMNS = [
         'id', 'slug', 'title', 'speaker_line', 'topic', 'level', 'activity', 'recording_minutes', 'status',
-        'permission_recording', 'permission_slides_share', 'permission_slides_adapt',
+        'permission_recording', 'permission_slides_share', 'permission_slides_adapt', 'slides_ext',
     ];
 
     /**
@@ -157,9 +157,7 @@ class TeachingController extends Controller
             'plan' => ClassPlan::for($length, $minutes),
             'minutes' => $minutes,
             'readings' => $readings,
-            'slides' => $unit->permission_slides_share === true
-                ? ($unit->permission_slides_adapt === true ? 'adapt' : 'use')
-                : 'none',
+            'slideText' => Package::slidesText($unit),
         ]);
     }
 }
