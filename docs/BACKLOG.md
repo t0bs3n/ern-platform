@@ -1723,7 +1723,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The mailer must be `smtp` on staging and live (as `ern:invite-members`); otherwise the command sends nothing and the page says "Sending is switched off: the mail settings are not complete." (new wording).
 - Test: A run sends at most one batch in id order and moves the cursor; a member approved during sending above the cursor gets it, one below does not; an ended member never; an unusable address is skipped and listed; a transport error pauses and the next run continues without sending anyone twice; two runs at once send nothing twice; the record counts; a canceled mailing sends no more; no e-mail address in any log line or the database; one recipient per e-mail; the delete job with a fake clock; access and the fresh password check on the send and cancel addresses.
 
-### [ ] R8-07 Assemblies in the admin area
+### [x] R8-07 Assemblies in the admin area (2026-12-09)
 - Model: opus
 - Needs: R8-01
 - Can: An admin prepares a General Assembly: title, date and time, in person, hybrid or online, place or video link, and the agenda.

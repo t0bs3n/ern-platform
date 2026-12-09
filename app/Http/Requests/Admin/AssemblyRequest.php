@@ -90,8 +90,13 @@ class AssemblyRequest extends FormRequest
                 $lines = Lines::split(is_string($value) ? $value : null);
                 if (count($lines) > Assembly::MAX_AGENDA_ITEMS) {
                     $fail('The agenda can have at most '.Assembly::MAX_AGENDA_ITEMS.' items.');
-                } elseif (! Lines::fits($lines, Assembly::MAX_AGENDA_ITEMS)) {
-                    $fail('Each agenda item can have at most '.Assembly::MAX_AGENDA_LENGTH.' characters.');
+                } else {
+                    foreach ($lines as $line) {
+                        if (mb_strlen($line) > Assembly::MAX_AGENDA_LENGTH) {
+                            $fail('Each agenda item can have at most '.Assembly::MAX_AGENDA_LENGTH.' characters.');
+                            break;
+                        }
+                    }
                 }
             }],
             'board_message' => $board,
@@ -138,10 +143,29 @@ class AssemblyRequest extends FormRequest
             $this->startsAt = SeriesLecture::utcFrom((string) $this->input('date'), (string) $this->input('time'), $zone);
             if ($this->startsAt === null) {
                 $validator->errors()->add('time', 'This time does not exist in '.CalendarEntry::zoneName($zone).': the clocks change that night.');
+            } elseif ($this->happensTwice((string) $this->input('date'), (string) $this->input('time'), $zone)) {
+                $validator->errors()->add('time', 'This time happens twice in '.CalendarEntry::zoneName($zone).': the clocks change that night.');
             } elseif ($this->startsAt->lessThanOrEqualTo(CarbonImmutable::now('UTC'))) {
                 $validator->errors()->add('date', 'Choose a date in the future.');
             }
         });
+    }
+
+    /** True when the clocks go back and this local time is shown twice (the hour that repeats). */
+    private function happensTwice(string $date, string $time, string $zone): bool
+    {
+        $local = CarbonImmutable::createFromFormat('Y-m-d H:i', $date.' '.$time, 'UTC')->getTimestamp();
+        $transitions = (new DateTimeZone($zone))->getTransitions($local - 2 * 86400, $local + 2 * 86400);
+        for ($i = 1; $i < count($transitions); $i++) {
+            $before = $transitions[$i - 1]['offset'];
+            $after = $transitions[$i]['offset'];
+            // The local clock repeats [ts + after, ts + before) when the offset gets smaller.
+            if ($after < $before && $local >= $transitions[$i]['ts'] + $after && $local < $transitions[$i]['ts'] + $before) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** The values of a draft (everything the form holds). @return array<string, mixed> */

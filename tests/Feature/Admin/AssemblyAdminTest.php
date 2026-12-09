@@ -208,6 +208,22 @@ class AssemblyAdminTest extends TestCase
         $this->assertSame(1, Assembly::count());
     }
 
+    public function test_a_time_that_happens_twice_is_refused(): void
+    {
+        $this->prepare(['date' => '2027-10-31', 'time' => '02:30'])->assertSessionHasErrors(['time' => 'This time happens twice in Berlin time: the clocks change that night.']);
+        $this->prepare(['date' => '2027-10-31', 'time' => '01:59'])->assertSessionHasNoErrors();
+        $this->prepare(['date' => '2027-10-31', 'time' => '03:00'])->assertSessionHasNoErrors();
+        $this->assertSame(2, Assembly::count());
+    }
+
+    public function test_a_time_in_new_york_after_the_clock_change_is_stored_in_utc(): void
+    {
+        // The US clocks changed on 14 March 2027, so New York is on EDT (UTC-4): 18:00 local is 22:00 UTC.
+        $this->prepare(['date' => '2027-03-20', 'time' => '18:00', 'timezone' => 'America/New_York'])->assertSessionHasNoErrors();
+        $this->assertSame('2027-03-20 22:00:00', Assembly::firstOrFail()->starts_at->format('Y-m-d H:i:s'));
+        $this->actingAs($this->admin)->get('/admin/assembly')->assertOk()->assertSee('20 March 2027, 18:00 (New York time)');
+    }
+
     public function test_the_agenda_needs_one_item_and_drops_empty_lines(): void
     {
         $this->prepare(['agenda' => ''])->assertSessionHasErrors(['agenda' => 'Enter at least one agenda item.']);

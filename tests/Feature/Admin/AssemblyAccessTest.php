@@ -74,6 +74,11 @@ class AssemblyAccessTest extends TestCase
         return json_encode([Assembly::orderBy('id')->get()->toArray(), MemberAdminLog::count()]);
     }
 
+    public function test_an_unknown_id_answers_404_before_the_gate(): void
+    {
+        $this->actingAs(User::factory()->withRoles(Role::ConferenceTeam)->create())->get('/admin/assembly/999999')->assertNotFound();
+    }
+
     #[DataProvider('addresses')]
     public function test_an_admin_passes(string $method, string $address, int $status): void
     {

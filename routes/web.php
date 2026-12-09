@@ -463,7 +463,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('{log}', [LogsController::class, 'index'])->name('show');
     });
 
-    // Assembly tab (R8-07): the admins prepare a General Assembly. The gate is route middleware, so a wrong role gets 403 before any 404.
+    // Assembly tab (R8-07): the admins prepare a General Assembly. The gate is route middleware, but an unknown id answers 404 before the gate (the binding runs first), as on the other tabs.
     Route::middleware('can:run-assembly')->prefix('assembly')->name('admin.assembly.')->group(function () {
         Route::get('/', [AssemblyAdminController::class, 'index'])->name('index');
         Route::get('new', [AssemblyAdminController::class, 'create'])->name('create');
