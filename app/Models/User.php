@@ -168,6 +168,16 @@ class User extends Authenticatable
         return $this->show_discord_in_directory && filled($this->discord_name) ? $this->discord_name : null;
     }
 
+    /**
+     * Whether other members may write to this member through ERN (R1-54). Today: open to collaboration.
+     * R1-47 (SEC-25, "Members may write to me") adds its switch here, and only here: the researcher page
+     * and the send action both ask this one method.
+     */
+    public function acceptsMessages(): bool
+    {
+        return (bool) $this->open_to_collaboration;
+    }
+
     /** @return list<string> the research interests as tags */
     public function interestTags(): array
     {

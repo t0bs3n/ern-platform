@@ -68,9 +68,11 @@ class AppServiceProvider extends ServiceProvider
             Gate::define($gate, fn (User $user) => $user->hasRole(...$roles));
         }
 
-        // Writing to another member through the directory (R1-13): never to oneself, only to listed members.
+        // Writing to another member through the directory (R1-13): never to oneself, only to listed members
+        // who accept messages (R1-54: open to collaboration; the refusal is the same 403 as for oneself).
         Gate::define('contact-member', fn (User $sender, User $recipient) => $sender->hasRole(Role::Member)
             && ! $sender->is($recipient)
+            && $recipient->acceptsMessages()
             && User::inDirectory()->whereKey($recipient->id)->exists());
 
         // Applications (R1-09): five sends an hour from one address on the internet,

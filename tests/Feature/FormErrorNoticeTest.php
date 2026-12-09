@@ -366,7 +366,7 @@ class FormErrorNoticeTest extends TestCase
     public function test_a_refused_member_message_links_to_the_message_and_says_not_sent(): void
     {
         $me = $this->member(['listed_in_directory' => true]);
-        $other = User::factory()->create(['listed_in_directory' => true]);
+        $other = User::factory()->create(['listed_in_directory' => true, 'open_to_collaboration' => true]);
         $page = $this->actingAs($me)->from(route('members.show', $other->slug))->followingRedirects()
             ->post(route('members.contact', $other->slug), ['contact_message' => '']);
 

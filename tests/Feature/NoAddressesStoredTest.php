@@ -241,7 +241,7 @@ class NoAddressesStoredTest extends TestCase
     public function test_nothing_readable_in_the_cache_after_a_member_message(string $ip): void
     {
         $me = User::factory()->create(['slug' => 'nora-sender', 'listed_in_directory' => true]);
-        User::factory()->create(['slug' => 'rafael-monteiro', 'email' => 'rafael@example.test', 'listed_in_directory' => true]);
+        User::factory()->create(['slug' => 'rafael-monteiro', 'email' => 'rafael@example.test', 'listed_in_directory' => true, 'open_to_collaboration' => true]);
 
         $this->fromAddress($ip)->actingAs($me)->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hello from an invented member.']);
 

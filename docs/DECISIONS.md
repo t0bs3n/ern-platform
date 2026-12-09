@@ -201,7 +201,7 @@ Security decisions, taken by Tobi on 7 December 2026 (review in `docs/briefs/SEC
   - Teaching is managed by the lecture team and admins only; an editor who should help gets the lecture team role as well (R0-06, question 1).
   - Board members get the admin role. An admin may stand in for the final editor and decide a submission (R0-06, questions 2 and 3).
   - The final editor role moves automatically when an admin gives it to someone new, as built (R1-15, question 3).
-  - "Send through ERN" is shown and accepted only for members who are open to collaboration (R1-13). Built in R1-52.
+  - "Send through ERN" is shown and accepted only for members who are open to collaboration (R1-13). Built in R1-54.
   - The save button keeps "Save" and "Saved", as in the mockup (R2-10).
   - `/feed/news.xml` and `/events.ics` may be kept by browsers and calendar apps for 15 minutes, like the database feed (SEC-29). Built in R1-51.
   - "Offline" stays the status word for a published unit that lost its recording permission, and bringing a unit back after "Take offline" means publishing again with a new version number (R3-02, R3-03).
