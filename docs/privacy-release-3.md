@@ -228,14 +228,16 @@ There is no self-service button to delete a proposal. The lecture team can delet
 
 **Draft, for the board to approve.** Current version number stored with every permission: **`q2-2026-12-07`**. After the board approves or changes the wording, Claude replaces the text and sets a new version number in a small follow-up commit. Nothing goes live before that.
 
+**Decided by Tobi on 9 December 2026:** before the text goes to the board, task R3-34 adds plain sentences saying that withdrawing the recording takes the unit offline at once, that a video on YouTube or Twitch stays there until it is taken down there, that withdrawing both slide permissions deletes the slides, and that the speaker's name and the title appear in the public program. This part will then show the complete draft.
+
 A speaker sees, in "My lectures" under "Permissions" (from "Scheduled"), this line first:
 
 > Packages that teachers have already downloaded cannot be called back.
 
 and then three tick boxes:
 
-1. **The recording and its transcript may be shown and linked.** Needed before anything about the lecture is public. Without it the unit is never public.
-2. **The slides may be shared in the teaching package.** Optional. Slides go into the package and the single files only with it.
+1. **The recording and its transcript may be shown and linked.** Needed before anything about the lecture is public. Without it the unit is never public. **Decided by Tobi on 9 December 2026:** the add-by-hand form gets a required checkbox for the speaker's agreement, and the program does not publish a hand-added speaker without it (task R3-34). The board still decides how the lecture team gets the agreement (for example by e-mail) and how long it keeps that e-mail.
+2. **The slides may be shared in the teaching package.** Optional. Slides go into the package and the single files only with it. **Decided by Tobi on 9 December 2026:** proposals keep name and e-mail until their normal deletion date, so the lecture team can still reach the speaker; the policy says so plainly.
 3. **Teachers may adapt the slides.** Optional, and only possible together with number 2. In the package the slides then carry the line "You may adapt them for your class." Without it: "Use them in class. Changes need the consent of the speaker."
 
 Buttons and messages around the text (also new wording): "Give these permissions", later "Save my permissions"; "You gave these permissions on <date>."; "Thank you. Your permissions are saved."
@@ -257,7 +259,7 @@ Points about the wording for the board to look at:
 4. **Past lectures keep the speaker's name.** The public program copy of lectures that took place (name, title, description) has no deletion period, and lecture pages are meant to be permanent. Decide whether that is acceptable, and what happens if a speaker asks to have the name removed later. **[not confirmed: whether the lecture team can change a past lecture's public copy in the admin area]**
 5. **Rule 6.** A scheduled proposal with no lecture date and no activity for 12 months is deleted. An active speaker could lose a proposal if the lecture team never enters a date. The unit keeps the permission record. Tobi confirmed this on 9 December 2026; the board should know it.
 6. **The speaker cannot act after deletion.** After the proposal is deleted, only the lecture team can change or withdraw a permission, on request. The board should name who in the lecture team answers, and how fast. (The policy needs the lecture team's address; the platform's setting is `ERN_LECTURE_TEAM_EMAIL`, with `board@esportsresearch.net` as default.)
-7. **Restore of a backup.** After a restore, permissions that speakers withdrew since the backup are back, and a recording may be public again until someone notices. Today the restore only prints a warning and the guide says to check by hand. Tobi decided on 9 December 2026 that the platform should apply withdrawals again after a restore (task R3-32, not built yet).
+7. **Restore of a backup.** After a restore, permissions that speakers withdrew since the backup are back, and a recording may be public again until someone notices. Today the restore only prints a warning and the guide says to check by hand.  **Built on 9 December 2026 (task R3-32):** a restore now applies withdrawals made after the backup again.
 8. **Withdrawal does not delete the unit's content.** Taking the recording permission away hides the unit; the title, transcript and texts stay on the server until an admin deletes the unit. The board should decide whether a withdrawal should lead to deleting the unit (for example after a period).
 9. **Copy of a speaker's data on request.** Members get "Download my data"; guests do not. The download leaves out internal notes (the board answers a request for those) and the slides file itself. The board should decide how guests ask for a copy, and whether to give the notes on request.
 10. **Hosting items still open from earlier lists:** the hosting's own backup period (R1-05), and whether the hosting keeps copies of sent e-mail (part 2). Also, a processing agreement with the hosting is not something the code can show. **[not confirmed]**
