@@ -121,3 +121,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-09 R1-17: The concern form ("Report a concern") sends each report by e-mail to the Ombudsperson only and stores nothing on the platform.
 - 2026-12-09 R1-34: Each night the backup also writes an encrypted copy that only the two key holders can open; once a week the server sends it to ERN's Koofr folder and deletes its copies there that are older than 30 days.
 - 2026-12-09 R8-01: Each member has a kind of membership (ordinary, extraordinary, not set) and an honorary mark, set by an admin and chosen when an application is approved; only ordinary members will vote.
+- 2026-12-09 R8-04: Members can ask for assembly invitations by post instead of e-mail (statutes § 13 (4)); admins see the list "Invite in writing", and changing the choice for a member asks for the password again.

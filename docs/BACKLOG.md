@@ -1679,7 +1679,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `docs/privacy-policy-draft.md` section 4: the sentence "It holds no e-mail addresses." becomes the new content (the marker for release 8 goes).
 - Test: The file holds the address, kind and mark of approved members and nothing of an ended one; formula guard on the new cells; the log line; a member and an editor are refused with 403, a guest is sent to sign-in; without a fresh password check the password is asked first.
 
-### [ ] R8-04 "Send assembly invitations by post"
+### [x] R8-04 "Send assembly invitations by post" (2026-12-09)
 - Model: opus
 - Needs: R8-01
 - Can: A member who does not want invitations by e-mail says so in the profile (statutes § 13 (4)); the board sees whom to invite in writing.

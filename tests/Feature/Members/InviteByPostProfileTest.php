@@ -133,6 +133,22 @@ class InviteByPostProfileTest extends TestCase
         $this->assertFalse($this->member->fresh()->invite_by_post);
     }
 
+    public function test_after_an_error_in_the_details_form_unticked_boxes_stay_empty(): void
+    {
+        $this->member->forceFill(['invite_by_post' => true, 'invite_by_post_at' => now()->subDay(), 'listed_in_directory' => true])->save();
+
+        // Both boxes are left out (unticked) and first_name is empty: the form is refused.
+        $this->from('/members/profile')->actingAs($this->member)->put('/members/profile', $this->details(['first_name' => '']))
+            ->assertRedirect('/members/profile')->assertSessionHasErrors('first_name');
+        $html = $this->actingAs($this->member)->get('/members/profile')->getContent();
+
+        // The page shows what was sent, not the saved values.
+        $this->assertDoesNotMatchRegularExpression('/name="listed_in_directory"[^>]*checked/', $html);
+        $this->assertDoesNotMatchRegularExpression('/name="invite_by_post"[^>]*checked/', $html);
+        $this->assertTrue($this->member->fresh()->invite_by_post);
+        $this->assertTrue($this->member->fresh()->listed_in_directory);
+    }
+
     public function test_an_error_in_another_form_keeps_the_box_ticked_and_saving_keeps_the_time(): void
     {
         $this->member->forceFill(['invite_by_post' => true, 'invite_by_post_at' => '2026-12-01 10:00:00', 'listed_in_directory' => true])->save();
