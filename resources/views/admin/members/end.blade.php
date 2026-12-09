@@ -7,7 +7,7 @@
             <div><dt>Member</dt><dd>{{ $member->full_name }}</dd></div>
             <div><dt>Member since</dt><dd>{{ $member->approved_at->format('j F Y') }}</dd></div>
             @if ($member->membership_end_requested_at)
-                <div><dt>End of membership</dt><dd>Asked to end the membership on {{ $member->membership_end_requested_at->format('j F Y') }}</dd></div>
+                <div><dt>End of membership</dt><dd>Left on {{ $member->membership_end_requested_at->format('j F Y') }}</dd></div>
             @endif
         </dl>
         @if ($member->hasRole(\App\Enums\Role::Admin, \App\Enums\Role::FinalEditor))

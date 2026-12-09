@@ -324,7 +324,7 @@ class ProfileTest extends TestCase
         Mail::assertNothingSent();
 
         $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1'])
-            ->assertSessionHas('status', 'Your request is sent. The board will contact you. Nothing is deleted until then.');
+            ->assertSessionHas('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');
 
         Mail::assertSentCount(2);
         foreach ($admins as $admin) {
@@ -354,7 +354,7 @@ class ProfileTest extends TestCase
         // R1-31: a repeat keeps the first date, even after the old once-a-day window, so the one-month clock cannot be moved.
         $this->travel(2)->days();
         $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1'])
-            ->assertSessionHas('status', 'Your request is sent. The board will contact you. Nothing is deleted until then.');
+            ->assertSessionHas('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');
 
         Mail::assertSentCount(2);
         $this->assertTrue($first->equalTo($this->member->fresh()->membership_end_requested_at));
@@ -377,7 +377,7 @@ class ProfileTest extends TestCase
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('down'));
 
         $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1'])
-            ->assertSessionHas('status', 'Your request could not be sent. Please try again later, or write to board@esportsresearch.net.');
+            ->assertSessionHas('status', 'Your request could not be sent, so you are still a member. Please try again later, or write to board@esportsresearch.net.');
 
         $this->assertNull($this->member->fresh()->membership_end_requested_at);
     }

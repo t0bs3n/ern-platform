@@ -94,7 +94,7 @@ class EndRequestHandledTest extends TestCase
     public function test_the_attention_line_counts_waiting_requests_and_links_the_oldest(): void
     {
         $this->actingAs($this->admin)->get('/admin')->assertOk()
-            ->assertSee('1 request to end a membership waits')
+            ->assertSee('1 member has left and waits to be ended')
             ->assertSee('Owner: Admin')
             ->assertSee('Open the member')
             ->assertSee('href="'.url('/admin/members/'.$this->member->id).'"', false);
@@ -102,22 +102,22 @@ class EndRequestHandledTest extends TestCase
         $older = User::factory()->create(['membership_end_requested_at' => now()->subDays(9)]);
 
         $this->actingAs($this->admin)->get('/admin')->assertOk()
-            ->assertSee('2 requests to end a membership wait')
+            ->assertSee('2 members have left and wait to be ended')
             ->assertSee('href="'.url('/admin/members/'.$older->id).'"', false)
             ->assertDontSee('href="'.url('/admin/members/'.$this->member->id).'"', false);
     }
 
     public function test_the_21_day_warning_appears_only_after_21_days(): void
     {
-        $warning = 'A request to end a membership has waited more than 21 days. Data protection law allows one month.';
+        $warning = 'A member left more than 21 days ago and is not ended yet. Data protection law allows one month.';
         $this->travelTo(now()->setTime(12, 0));
         $this->member->forceFill(['membership_end_requested_at' => now()->subDays(21)->addMinute()])->save();
 
-        $this->actingAs($this->admin)->get('/admin')->assertDontSee($warning)->assertSee('1 request to end a membership waits');
+        $this->actingAs($this->admin)->get('/admin')->assertDontSee($warning)->assertSee('1 member has left and waits to be ended');
 
         $this->travel(2)->minutes();
 
-        $this->actingAs($this->admin)->get('/admin')->assertSeeInOrder([$warning, '1 request to end a membership waits']);
+        $this->actingAs($this->admin)->get('/admin')->assertSeeInOrder([$warning, '1 member has left and waits to be ended']);
     }
 
     public function test_editors_and_reviewers_see_neither_line(): void

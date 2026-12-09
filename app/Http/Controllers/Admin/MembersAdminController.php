@@ -175,7 +175,7 @@ class MembersAdminController extends Controller
         return redirect()->route('admin.members.index')->with('status', 'The membership has ended. The account is anonymized and signed out everywhere.');
     }
 
-    /** Clears a request to end the membership without ending it (the board said no, or the member changed their mind). Logged. */
+    /** Clears a request to end the membership without ending it (the request was sent by mistake and the member withdrew it). Logged. */
     public function closeEndRequest(Request $request, User $member): RedirectResponse
     {
         abort_unless($member->isApproved(), 404);

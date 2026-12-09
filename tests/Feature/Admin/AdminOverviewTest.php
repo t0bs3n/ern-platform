@@ -36,7 +36,7 @@ class AdminOverviewTest extends TestCase
             ->assertSee('3 membership applications wait for the board')
             ->assertSee('Owner: Board')
             ->assertSee('Confirm or decline')
-            ->assertSee('1 request to end a membership waits')
+            ->assertSee('1 member has left and waits to be ended')
             ->assertSee('2 news posts are still a draft')
             ->assertSee('Applications to confirm')
             ->assertSee('<b>3</b><span>Applications to confirm</span>', false)

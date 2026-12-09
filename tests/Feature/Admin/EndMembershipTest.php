@@ -67,7 +67,7 @@ class EndMembershipTest extends TestCase
             ->assertSee('<title>End membership | Admin area', false)
             ->assertSee('Lukas Brandt')
             ->assertSee('Member since')
-            ->assertSee('Asked to end the membership on '.now()->subDays(3)->format('j F Y'))
+            ->assertSee('Left on '.now()->subDays(3)->format('j F Y'))
             ->assertSee('End this membership? The name and contact details are removed and the account can no longer sign in. This cannot be undone.')
             ->assertSee('Cancel')
             ->assertSee('name="_token"', false);
@@ -358,7 +358,7 @@ class EndMembershipTest extends TestCase
         foreach ([$this->admin, $editor, $other] as $person) {
             $this->fresh()->actingAs($this->admin)->get('/admin/members/'.$person->id)->assertOk()
                 ->assertSee('Give the role to someone else first.')
-                ->assertDontSee('Only after the board has agreed.')
+                ->assertDontSee('For a member who has left: by the request on the platform, or by letter or e-mail to the board.')
                 ->assertDontSee('/end"', false);
             $this->fresh()->actingAs($this->admin)->get($this->url($person))->assertOk()
                 ->assertSee('Give the role to someone else first.')
@@ -370,10 +370,10 @@ class EndMembershipTest extends TestCase
     {
         $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertOk()
             ->assertSee('End of membership')
-            ->assertSee('Only after the board has agreed.')
+            ->assertSee('For a member who has left: by the request on the platform, or by letter or e-mail to the board.')
             ->assertSee('href="'.url($this->url()).'"', false)
             ->assertSee('Mark as handled')
-            ->assertSee('For when the board said no, or the member changed their mind. The membership continues.');
+            ->assertSee('Only if the request was sent by mistake and the member withdrew it at once. The membership continues.');
     }
 
     public function test_ending_twice_answers_404_and_logs_once(): void

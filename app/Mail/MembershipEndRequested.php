@@ -10,7 +10,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-/** A member's request to end the membership, to each admin (R1-12). Name, address, member since: nothing more. */
+/** A member has left with "End my membership" (statutes § 6), told to each admin (R1-12, R1-53). Name, address, member since: nothing more. */
 class MembershipEndRequested extends Mailable
 {
     use Queueable, SerializesModels;
@@ -19,8 +19,8 @@ class MembershipEndRequested extends Mailable
 
     public function envelope(): Envelope
     {
-        // The text asks the admin to reply to the member, so a reply must go to the member.
-        return new Envelope(subject: 'A member asks to end their membership', replyTo: [new Address($this->member->email, $this->member->full_name)]);
+        // The text asks the admin to confirm by replying to the member, so a reply must go to the member.
+        return new Envelope(subject: 'A member has left ERN', replyTo: [new Address($this->member->email, $this->member->full_name)]);
     }
 
     public function content(): Content
