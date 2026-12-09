@@ -59,7 +59,7 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 ## Release 1
 
 - **R1-05 Privacy policy.** The text has to come from the board. It must also say that members keep the city from their application, seen only by the member and the admins, that nightly backups of the database are kept for 30 days (so deleted data stays in them for up to 30 more days), that membership applications are deleted 30 days after a decline, that the technical error logs are kept 14 days, the records of role changes, exports and content changes 2 years, and sign-ins of team accounts (time and a coded value of the network, no address) 90 days. Also from the security review: the session table and the cache keep no internet address and no browser details, only coded values for limits that expire within hours (SEC-13); that the hosting keeps no access logs (checked by Tobi on 8 December 2026), and that error log files, kept 14 days, can hold the values of a failed database request (SEC-29). From the security decisions of 7 December 2026, it must also say:
-  - a member who leaves asks the board; once the board agrees, the account is anonymized (name and contact details removed) within one month of the request, and this is applied again if an older backup is ever restored;
+  - a member who leaves tells the board (leaving is a right under § 6 of the statutes; the board confirms, it does not have to agree); the account is then anonymized (name and contact details removed) within one month of the request, and this is applied again if an older backup is ever restored;
   - once a week an encrypted copy of the database backup goes to ERN's cloud storage (the place named in R1-33), kept 30 days, readable only with a key that is kept offline;
   - when someone sets a password, the first five characters of a code made from it are sent to the Have I Been Pwned service to check for leaked passwords; nothing about the person leaves the server;
   - how long the hosting's own backups keep data (ask all-inkl for their period).
@@ -168,9 +168,13 @@ Already decided: the confirmation e-mail after "Become a Member" is a fixed text
 
 ## Release 8: General Assembly, for the board
 
-- Before release 8 goes live, the board confirms that the statutes allow members to vote and to elect the board online (German association law, section 32 of the BGB, allows a virtual or hybrid assembly; check what the statutes say about elections and secret ballots). If they do not, the statutes need a change first.
-- The board decides who counts as entitled to vote (for example full members with paid fees), so the admin knows whom to mark.
-- The privacy policy gets a section on the assembly e-mails and on voting: what is stored, that ballots cannot be linked to a person, and when the records are deleted.
+The statutes (summary in `docs/STATUTES.md`) allow digital assemblies and secret online voting (§ 13 (6), § 15 (2)), so nothing needs to change there. The board still decides:
+
+- **Kind of membership:** before the first online vote, the board gives an admin the list of who is an ordinary and who is an extraordinary member, so the platform knows who may vote (only ordinary members, § 15 (4)).
+- **"Written" on the platform:** the statutes ask for a written application (§ 5), a written exit declaration (§ 6) and written invitations (§ 13 (4), where unsigned e-mail is enough). Does a form sent on the platform count as written for joining and leaving? If not, the platform's texts must tell members to also write to the board.
+- **Data the statutes list but the platform does not collect:** date of birth, postal address and phone number (§ 4 (5)). If the board keeps them, it keeps them outside the platform; the privacy policy says so.
+- **How long** attendance lists, results and the record of who voted are kept.
+- The privacy policy gets a section on the assembly e-mails and on voting (drafted in `docs/privacy-policy-draft.md`).
 
 ## Decisions the board still owes
 

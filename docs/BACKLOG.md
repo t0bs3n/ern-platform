@@ -1590,16 +1590,19 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ## Release 8: General Assembly (outline)
 
-Built after release 3 and before release 4 (decided by Tobi on 9 December 2026). Run `/plan-release 8`. There is no mockup for this part: the planner proposes the screens in the mockup's style and lists the new wording for Tobi. Every task here touches personal data or e-mail to people, so all are `Model: opus`.
+Built after release 3 and before release 4 (decided by Tobi on 9 December 2026). Run `/plan-release 8`. The rules come from the statutes, summarized in `docs/STATUTES.md` (§ 4, § 9, § 13 to § 15). There is no mockup for this part: the planner proposes the screens in the mockup's style and lists the new wording for Tobi. Every task here touches personal data or e-mail to people, so all are `Model: opus`.
 
 - Member export with the e-mail address (R1-15 question 1), logged as before
-- Assemblies: an admin creates an assembly (date, place or video link, agenda as text) and marks which members are entitled to vote
-- E-mail to all approved members from the admin area: preview, sending in small batches by the scheduler, a record of when and to how many, no opt-out for assembly invitations, no addresses visible to anyone
-- Votes during the meeting: the assembly leader opens and closes each vote; entitled members vote on their phone or computer
+- Kind of membership on each member (ordinary or extraordinary, honorary as a mark), set by an admin and carried by the member import; only ordinary members vote and stand for the board
+- Assemblies: an admin creates an assembly (date, place or video link, agenda as text); invitations at least 14 days ahead; the agenda names statute changes or dissolution when they are to be decided
+- A profile switch "Send assembly invitations by post, not by e-mail" (statutes § 13 (4)) and a list of those members for the board
+- E-mail to all approved members from the admin area: preview, sending in small batches by the scheduler, a record of when and to how many, no opt-out for assembly invitations except the switch above, no addresses visible to anyone
+- Attendance: who is present at an assembly (needed for the minutes), kept apart from the ballots
+- Votes during the meeting: the assembly leader opens and closes each vote; present ordinary members vote on their phone or computer; the subject of a vote (expulsion, honorary membership) is left out of it
 - Secret ballots: the platform stores who has voted, separately from the ballots, so nobody, admins included, can link a ballot to a person; a voter cannot vote twice
-- Single questions: Yes, No or Abstain
-- Board elections: each voter gives up to 9 votes, at most one per candidate
-- Results: counts shown after closing, a result sheet to keep with the minutes, and what is deleted when
+- Single questions: Yes, No or Abstain; more than 50% of the votes cast, or three quarters where the statutes ask for it; abstentions count as not cast
+- Board elections: each voter gives up to 9 votes, at most one per candidate; most votes win; deputies numbered by result; single-person elections as well
+- Results: exact counts shown after closing, a result sheet for the minutes, minutes readable by every member, and what is deleted when
 - Check sheet and release check `[H]`, with a trial vote among the board before the first real assembly
 
 ## Release 4: Conference pages (outline)
