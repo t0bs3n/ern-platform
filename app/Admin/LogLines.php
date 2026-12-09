@@ -75,6 +75,9 @@ final class LogLines
             MemberAdminLog::ASSEMBLY_ENDED => 'Ended a General Assembly',
             MemberAdminLog::ATTENDANCE_ADDED => 'Added {member} to the attendance list of a General Assembly',
             MemberAdminLog::ATTENDANCE_REMOVED => 'Removed {member} from the attendance list of a General Assembly',
+            MemberAdminLog::VOTE_OPENED => 'Opened a vote at a General Assembly',
+            MemberAdminLog::VOTE_CLOSED => 'Closed a vote at a General Assembly',
+            MemberAdminLog::VOTE_CANCELED => 'Canceled a vote at a General Assembly',
             MemberAdminLog::MAILING_CANCELED => 'Stopped sending an e-mail to all members',
             default => (string) $row->action,
         };

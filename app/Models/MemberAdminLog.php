@@ -75,6 +75,13 @@ class MemberAdminLog extends Model
 
     public const ATTENDANCE_REMOVED = 'attendance_removed';
 
+    // A vote opened, closed or canceled at a General Assembly (R8-12): the actor, no member, detail `vote:<id>`. Ids only, never the wording or a name.
+    public const VOTE_OPENED = 'vote_opened';
+
+    public const VOTE_CLOSED = 'vote_closed';
+
+    public const VOTE_CANCELED = 'vote_canceled';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

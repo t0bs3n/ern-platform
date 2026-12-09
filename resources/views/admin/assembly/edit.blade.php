@@ -196,5 +196,9 @@
         @if ($assembly?->status === \App\Models\Assembly::ENDED)
             <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('admin.assembly.attendance', $assembly) }}">Attendance</a></p>
         @endif
+
+        @if ($assembly !== null && in_array($assembly->status, [\App\Models\Assembly::INVITED, \App\Models\Assembly::OPEN, \App\Models\Assembly::ENDED], true))
+            @include('admin.assembly._votes')
+        @endif
     </div>
 @endsection

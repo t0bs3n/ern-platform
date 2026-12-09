@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\AssemblyAdminController;
 use App\Http\Controllers\Admin\AssemblyAttendanceController;
 use App\Http\Controllers\Admin\AssemblyInvitationController;
+use App\Http\Controllers\Admin\AssemblyVoteController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
@@ -517,6 +518,25 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('{assembly}/attendance', [AssemblyAttendanceController::class, 'add'])->whereNumber('assembly')->name('attendance.add');
         Route::post('{assembly}/attendance/{attendance}/remove', [AssemblyAttendanceController::class, 'remove'])
             ->whereNumber(['assembly', 'attendance'])->name('attendance.remove');
+
+        // The votes of an assembly (R8-12): no fresh password check. The bindings are scoped: a vote of another assembly and a candidate of another vote answer 404.
+        Route::scopeBindings()->prefix('{assembly}/votes')->whereNumber('assembly')->name('votes.')->group(function () {
+            Route::get('new', [AssemblyVoteController::class, 'create'])->name('create');
+            Route::post('new', [AssemblyVoteController::class, 'store'])->name('store');
+            Route::get('{vote}', [AssemblyVoteController::class, 'edit'])->whereNumber('vote')->name('edit');
+            Route::put('{vote}', [AssemblyVoteController::class, 'update'])->whereNumber('vote')->name('update');
+            Route::put('{vote}/subject', [AssemblyVoteController::class, 'subject'])->whereNumber('vote')->name('subject');
+            Route::post('{vote}/candidates', [AssemblyVoteController::class, 'addCandidate'])->whereNumber('vote')->name('candidates.add');
+            Route::post('{vote}/candidates/{candidate}/remove', [AssemblyVoteController::class, 'removeCandidate'])
+                ->whereNumber(['vote', 'candidate'])->name('candidates.remove');
+            Route::post('{vote}/left-out', [AssemblyVoteController::class, 'leaveOut'])->whereNumber('vote')->name('left-out.add');
+            Route::post('{vote}/left-out/{member}/remove', [AssemblyVoteController::class, 'takeBack'])
+                ->whereNumber(['vote', 'member'])->name('left-out.remove');
+            Route::post('{vote}/open', [AssemblyVoteController::class, 'open'])->whereNumber('vote')->name('open');
+            Route::post('{vote}/close', [AssemblyVoteController::class, 'close'])->whereNumber('vote')->name('close');
+            Route::get('{vote}/cancel', [AssemblyVoteController::class, 'confirmCancel'])->whereNumber('vote')->name('cancel');
+            Route::post('{vote}/cancel', [AssemblyVoteController::class, 'cancel'])->whereNumber('vote')->name('cancel.store');
+        });
     });
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');

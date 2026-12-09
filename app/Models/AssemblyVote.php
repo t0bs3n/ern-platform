@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Assembly\VoteTopic;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -29,6 +30,14 @@ class AssemblyVote extends Model
 
     public const ELECTION = 'election';
 
+    public const STATUS_LABELS = [
+        self::DRAFT => 'Draft',
+        self::OPEN => 'Open',
+        self::CLOSED => 'Closed',
+        self::CONFIRMED => 'Confirmed',
+        self::CANCELED => 'Canceled',
+    ];
+
     protected $table = 'assembly_votes';
 
     protected $guarded = ['*'];
@@ -50,16 +59,36 @@ class AssemblyVote extends Model
         return $this->belongsTo(Assembly::class);
     }
 
-    /** @return HasMany<AssemblyCandidate, $this> */
+    /** @return HasMany<AssemblyCandidate, $this> Alphabetical: `position` is kept by `VoteSetup`. */
     public function candidates(): HasMany
     {
-        return $this->hasMany(AssemblyCandidate::class, 'vote_id');
+        return $this->hasMany(AssemblyCandidate::class, 'vote_id')->orderBy('position')->orderBy('id');
     }
 
     /** @return BelongsTo<User, $this> */
     public function subject(): BelongsTo
     {
         return $this->belongsTo(User::class, 'subject_user_id');
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::DRAFT;
+    }
+
+    public function statusLabel(): string
+    {
+        return self::STATUS_LABELS[$this->status] ?? (string) $this->status;
+    }
+
+    public function kindLabel(): string
+    {
+        return $this->kind === self::ELECTION ? 'Election' : 'Question';
+    }
+
+    public function topicLabel(): string
+    {
+        return VoteTopic::tryFrom((string) $this->topic)?->label() ?? (string) $this->topic;
     }
 
     public function isOpen(): bool

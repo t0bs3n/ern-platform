@@ -424,6 +424,8 @@ class BallotSecrecyTest extends TestCase
         $allowed = [
             'app/Models/AssemblyBallot.php', 'app/Models/AssemblyVoter.php',
             'app/Assembly/CastBallot.php', 'app/Assembly/Eligibility.php', 'app/Assembly/Tally.php',
+            // Counts voters for "N of M have voted" and deletes voters and ballots when a vote is canceled (R8-12). Never calls Tally.
+            'app/Assembly/VoteControl.php',
             // The list of references to users, the dump that leaves the rows out, and the restore that cancels open votes.
             'app/Members/AnonymizeMember.php', 'app/Backup/SqlDumper.php', 'app/Console/Commands/RestoreBackup.php',
         ];

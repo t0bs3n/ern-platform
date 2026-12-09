@@ -4,6 +4,7 @@ namespace App\Assembly;
 
 use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
+use App\Models\AssemblyVote;
 
 /**
  * The number the members' assembly page asks for every 15 seconds (R8-09). When it differs from the number the page
@@ -27,6 +28,9 @@ final class PageState
             'opened_at' => $assembly->opened_at?->getTimestamp(),
             'ended_at' => $assembly->ended_at?->getTimestamp(),
             'present' => AssemblyAttendance::query()->present()->where('assembly_id', $assembly->id)->count(),
+            // Each vote's id and status, never a count, a name or the voter and ballot tables: it moves on open, close and cancel, never on a cast.
+            'votes' => AssemblyVote::query()->where('assembly_id', $assembly->id)->orderBy('id')->get(['id', 'status'])
+                ->map(fn (AssemblyVote $vote) => $vote->id.':'.$vote->status)->implode(','),
             'left' => AssemblyAttendance::query()->where('assembly_id', $assembly->id)->whereNotNull('left_at')->count(),
         ];
 

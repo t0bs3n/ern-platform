@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Assembly\VoteControl;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AssemblyRequest;
 use App\Mail\AssemblyInvitation;
 use App\Members\MailingSender;
 use App\Models\Assembly;
+use App\Models\AssemblyVote;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
@@ -50,7 +52,7 @@ class AssemblyAdminController extends Controller
         return redirect()->route('admin.assembly.edit', $assembly)->with('status', 'Assembly saved.');
     }
 
-    public function edit(Assembly $assembly): View
+    public function edit(Assembly $assembly, VoteControl $control): View
     {
         $mailing = $assembly->invitationMailing;
         // The draft shows the saved values as they would go out. After the start the page shows what was fixed then:
@@ -59,8 +61,13 @@ class AssemblyAdminController extends Controller
             ? new AssemblyInvitation($assembly->invitationSubject(), (string) $assembly->board_message, $assembly)
             : new AssemblyInvitation($mailing->subject, $mailing->body, $assembly);
 
+        $votes = $assembly->votes()->get();
+
         return view('admin.assembly.edit', [
             'assembly' => $assembly,
+            'votes' => $votes,
+            // "N of M have voted" for the votes that were opened: two numbers, never a count per answer.
+            'progress' => $votes->filter(fn ($vote) => in_array($vote->status, AssemblyVote::UNFINISHED, true))->mapWithKeys(fn ($vote) => [$vote->id => $control->progress($vote)])->all(),
             'mailing' => $mailing,
             'enabled' => MailingSender::enabled(),
             // Plain values only: a Mailable is Renderable, and a view turns a Renderable in its data into a string.
