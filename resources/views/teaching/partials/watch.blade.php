@@ -22,7 +22,7 @@
 
 @if ($chapters !== [])
     <div class="x-card">
-        <h3>Chapters</h3>
+        <h{{ $chaptersLevel ?? 3 }} class="x-card-h">Chapters</h{{ $chaptersLevel ?? 3 }}>
         <p class="x-small x-muted">Jump to a part. The recording is not cut: it plays on from there.</p>
         <div class="x-chips">
             @foreach ($chapters as [$seconds, $chapterTitle])

@@ -139,12 +139,14 @@ class PublicPagesTest extends TestCase
         $unit = TeachingUnit::factory()->ready()->create(['title' => 'An invented unit for the outside check', 'recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'chapters' => [[0, 'Start'], [60, 'Next']]]);
         $series = LectureSeries::factory()->published()->create(['year' => 2031]);
         SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'teaching_unit_id' => $unit->id]);
+        $recordingUnit = TeachingUnit::factory()->recordingOnly()->create(['title' => 'An invented unit at recording for the outside check', 'recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'chapters' => [[0, 'Start'], [60, 'Next']]]);
+        SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 2, 'starts_at' => '2020-09-11 14:00:00', 'teaching_unit_id' => $recordingUnit->id]);
 
-        foreach (['/teaching/'.$unit->slug, '/teaching/'.$unit->slug.'/teacher-guide', '/teaching/series/2031/1', '/teaching/propose', '/teaching/my-lectures'] as $address) {
+        foreach (['/teaching/'.$unit->slug, '/teaching/'.$unit->slug.'/teacher-guide', '/teaching/series/2031/1', '/teaching/series/2031/2', '/teaching/propose', '/teaching/my-lectures'] as $address) {
             $html = (string) $this->get($address)->assertOk()->getContent();
 
             $this->assertDoesNotMatchRegularExpression('/<(iframe|frame|frameset|embed|object)\b/i', $html, $address.' should have no frame');
-            preg_match_all('/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]*)"/i', $html, $matches);
+            preg_match_all('/<(?:script|link|img|source)\b[^>]*\b(?:src|href)="([^"]*)"/i', $html, $matches);
             foreach ($matches[0] as $i => $tag) {
                 if (preg_match('/^<link\b(?![^>]*rel="(?:stylesheet|modulepreload|preload)")/i', $tag)) {
                     continue;
@@ -160,8 +162,11 @@ class PublicPagesTest extends TestCase
         $unit = TeachingUnit::factory()->ready()->create(['title' => 'An invented unit for the heading check', 'recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'chapters' => [[0, 'Start']]]);
         $series = LectureSeries::factory()->published()->create(['year' => 2031]);
         SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'teaching_unit_id' => $unit->id]);
+        // A past lecture whose public unit is at "recording": the lecture page shows the player and the chapters.
+        $recordingUnit = TeachingUnit::factory()->recordingOnly()->create(['title' => 'An invented unit at recording', 'recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'chapters' => [[0, 'Start'], [60, 'Next']]]);
+        SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 2, 'starts_at' => '2020-09-11 14:00:00', 'teaching_unit_id' => $recordingUnit->id]);
 
-        foreach (['/teaching', '/teaching/guide', '/teaching/'.$unit->slug, '/teaching/'.$unit->slug.'/teacher-guide', '/teaching/series/2031/1', '/teaching/propose', '/teaching/my-lectures'] as $address) {
+        foreach (['/teaching', '/teaching/guide', '/teaching/'.$unit->slug, '/teaching/'.$unit->slug.'/teacher-guide', '/teaching/series/2031/1', '/teaching/series/2031/2', '/teaching/propose', '/teaching/my-lectures'] as $address) {
             preg_match_all('/<h([1-6])[\s>]/i', (string) $this->get($address)->assertOk()->getContent(), $found);
             $last = 0;
             foreach ($found[1] as $level) {
