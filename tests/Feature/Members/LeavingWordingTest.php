@@ -84,20 +84,24 @@ class LeavingWordingTest extends TestCase
         $mail->assertHasSubject('A member has left ERN');
         $mail->assertHasReplyTo('maja@example.test');
 
-        $html = $mail->render();
-        $text = view('mail.membership-end-requested-text', ['member' => $this->member->fresh()])->render();
-        foreach ([$html, $text] as $body) {
-            $this->assertStringContainsString('A member has left ERN with', $body);
-            $this->assertStringContainsString('Maja Lindqvist', $body);
-            $this->assertStringContainsString('maja@example.test', $body);
-            $this->assertStringContainsString('Leaving needs no agreement and has no notice period (§ 6 of the statutes).', $body);
-            $this->assertStringContainsString('within one month', $body);
-            $this->assertStringContainsString('The platform has not deleted anything yet.', $body);
-            $this->assertStringNotContainsString('confirm before you end the membership', $body);
-            $this->assertStringNotContainsString('Secret interests', $body);
-            $this->assertStringNotContainsString('secret.discord', $body);
-            $this->assertStringNotContainsString('0000-0002-1825-0097', $body);
-            $this->assertStringNotContainsString('Nordic University', $body);
+        $must = [
+            'A member has left ERN with',
+            'Maja Lindqvist',
+            'maja@example.test',
+            'Leaving needs no agreement and has no notice period (§ 6 of the statutes).',
+            'within one month',
+            'The platform has not deleted anything yet.',
+        ];
+        $mustNot = ['confirm before you end the membership', 'Secret interests', 'secret.discord', '0000-0002-1825-0097', 'Nordic University'];
+
+        // The HTML version and the mailable's own text version.
+        foreach ($must as $sentence) {
+            $mail->assertSeeInHtml($sentence, false);
+            $mail->assertSeeInText($sentence);
+        }
+        foreach ($mustNot as $sentence) {
+            $mail->assertDontSeeInHtml($sentence, false);
+            $mail->assertDontSeeInText($sentence);
         }
     }
 
@@ -136,6 +140,7 @@ class LeavingWordingTest extends TestCase
             'Only after the board has agreed.',
             'the board said no',
             'Asked to end the membership on',
+            'The board decides outside the platform',
         ];
 
         foreach ([app_path(), resource_path('views')] as $dir) {

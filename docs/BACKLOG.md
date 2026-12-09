@@ -604,7 +604,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - That error log files can hold the values of a failed database request goes into the privacy policy (R2-22).
 - Test: A news title with a control character gives a valid feed. A Crossref redirect is refused (`Http::fake`). A reset works with the address typed into the form, and the reset e-mail's link holds no address. Both feeds send the 15-minute cache header.
 
-### [ ] R1-53 "End my membership" follows the statutes
+### [x] R1-53 "End my membership" follows the statutes (2026-12-09)
 - Model: opus
 - Needs: R1-31
 - Can: A member who presses "End my membership" has left ERN; the board confirms instead of deciding. Leaving is a right without notice period (statutes § 6), and the request counts as the written declaration (decided by Tobi on 9 December 2026).
