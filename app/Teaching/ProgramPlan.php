@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\DB;
  * a past lecture keeps its public copy, also after its proposal was deleted by rule (R3-26). "Publish the program"
  * copies the draft into the public copy of those lectures, in one transaction, and says who is newly listed so that
  * the caller can send the fixed e-mail after the commit. Nothing typed by a person is logged.
+ *
+ * A proposal added by hand without the speaker's recorded agreement to publish (R3-34) is never copied into the public
+ * copy. It stays in the draft, and the preview and the date page say that the agreement is missing.
  */
 final class ProgramPlan
 {
@@ -27,12 +30,15 @@ final class ProgramPlan
 
     public const NOT_PUBLISHED = 'Publish the series first.';
 
+    public const AGREEMENT_MISSING = "The speaker's agreement to publish is missing.";
+
     public const STALE = 'The draft changed in the meantime. Check the preview again, then publish.';
 
     /**
      * One row per lecture of the series, in the order of their numbers.
      *
-     * @return list<array{lecture: SeriesLecture, proposal: ?LectureProposal, ahead: bool, differs: bool, public: bool}>
+     * @return list<array{lecture: SeriesLecture, proposal: ?LectureProposal, publishable: ?LectureProposal, missing: bool, ahead: bool, differs: bool, public: bool}>
+     *                                                                                                                                                                 `proposal` is the draft speaker, `publishable` the same proposal unless the agreement is missing (`missing`).
      */
     public static function rows(LectureSeries $series, CarbonInterface $now): array
     {
@@ -42,8 +48,10 @@ final class ProgramPlan
         foreach ($lectures as $lecture) {
             $ahead = ! $lecture->hasStarted($now);
             $proposal = self::listed($lecture->proposal);
-            $differs = $ahead && self::values($proposal) !== self::publicValues($lecture);
-            $rows[] = ['lecture' => $lecture, 'proposal' => $proposal, 'ahead' => $ahead, 'differs' => $differs, 'public' => $lecture->public_proposal_id !== null];
+            $missing = $proposal?->publishAgreementMissing() === true;
+            $publishable = $missing ? null : $proposal;
+            $differs = $ahead && self::values($publishable) !== self::publicValues($lecture);
+            $rows[] = ['lecture' => $lecture, 'proposal' => $proposal, 'publishable' => $publishable, 'missing' => $missing, 'ahead' => $ahead, 'differs' => $differs, 'public' => $lecture->public_proposal_id !== null];
         }
 
         return $rows;
@@ -61,7 +69,7 @@ final class ProgramPlan
         $parts = [];
         foreach (self::rows($series, $now) as $row) {
             if ($row['ahead']) {
-                $parts[] = [$row['lecture']->id, self::values($row['proposal'])];
+                $parts[] = [$row['lecture']->id, self::values($row['publishable'])];
             }
         }
 
@@ -71,7 +79,7 @@ final class ProgramPlan
     /**
      * The public list as it will read after publishing: lectures ahead from the draft, past lectures as they are public.
      *
-     * @return list<array{date: string, title: ?string, speaker: ?string, topic: string}>
+     * @return list<array{date: string, title: ?string, speaker: ?string, topic: string, missing: bool}>
      */
     public static function preview(LectureSeries $series, CarbonInterface $now): array
     {
@@ -79,13 +87,13 @@ final class ProgramPlan
         foreach (self::rows($series, $now) as $row) {
             $lecture = $row['lecture'];
             if ($row['ahead']) {
-                $title = $row['proposal']?->title;
-                $speaker = $row['proposal']?->name;
+                $title = $row['publishable']?->title;
+                $speaker = $row['publishable']?->name;
             } else {
                 $title = filled($lecture->public_title) ? (string) $lecture->public_title : null;
                 $speaker = filled($lecture->public_speaker) ? (string) $lecture->public_speaker : null;
             }
-            $list[] = ['date' => $lecture->startsLocal()->format('j F Y'), 'title' => $title, 'speaker' => $speaker, 'topic' => (string) $lecture->topic];
+            $list[] = ['date' => $lecture->startsLocal()->format('j F Y'), 'title' => $title, 'speaker' => $speaker, 'topic' => (string) $lecture->topic, 'missing' => $row['ahead'] && $row['missing']];
         }
 
         return $list;
@@ -133,7 +141,7 @@ final class ProgramPlan
                 if (! $row['differs']) {
                     continue;
                 }
-                $proposal = $row['proposal'];
+                $proposal = $row['publishable'];
                 $wasListed = (int) $row['lecture']->public_proposal_id;
                 SeriesLecture::query()->whereKey($row['lecture']->id)->update([
                     'public_title' => $proposal?->title,

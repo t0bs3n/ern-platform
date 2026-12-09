@@ -50,6 +50,10 @@
             <x-field-error name="start_step" id="p-start_step" />
         </fieldset>
         <div>
+            <label class="x-check" for="p-publish_agreed"><input type="checkbox" id="p-publish_agreed" name="publish_agreed" value="1" @checked(old('publish_agreed') === '1') @if ($errors->has('publish_agreed')) aria-invalid="true" aria-describedby="p-publish_agreed-err" @endif><span>The speaker agreed that name, title and description are published. <span class="x-req" aria-hidden="true">*</span></span></label>
+            <x-field-error name="publish_agreed" id="p-publish_agreed" />
+        </div>
+        <div>
             <label class="x-check" for="p-send_link"><input type="checkbox" id="p-send_link" name="send_link" value="1" aria-describedby="p-send_link-help" @checked(old('send_link') === '1')><span>Send the speaker the link now</span></label>
             <small class="x-muted" id="p-send_link-help">Check the address first. Anyone with the link can see and change this proposal.</small>
         </div>

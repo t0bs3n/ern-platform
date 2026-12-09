@@ -27,7 +27,7 @@ final class ManualProposal
     /**
      * Saves the proposal and its first private link in one transaction.
      *
-     * @param  array<string, mixed>  $values  The validated form: the ten texts, name and e-mail address.
+     * @param  array<string, mixed>  $values  The validated form: the ten texts, name and e-mail address. The form request has made sure that the box of the speaker's agreement is ticked (R3-34); the time is stored.
      * @param  int  $step  0, 2 or 3 (the step numbers of Proposed, Selected and Scheduled).
      * @return array{0: LectureProposal, 1: string} The proposal and its token.
      */
@@ -40,6 +40,7 @@ final class ManualProposal
                 'user_id' => null,
                 'owner_id' => null,
                 'source' => LectureProposal::SOURCE_MANUAL,
+                'publish_agreed_at' => now(),
                 'name' => trim((string) $values['name']),
                 'email' => Str::lower(trim((string) $values['email'])),
                 'step' => $step,

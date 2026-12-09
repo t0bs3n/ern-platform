@@ -11,6 +11,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class ManualProposalRequest extends FormRequest
 {
+    public const AGREEMENT_MISSING = 'Confirm that the speaker agreed to the publication.';
+
     /** A fixed address, never the page the browser says it came from. */
     protected $redirectRoute = 'admin.teaching.proposals.create';
 
@@ -27,6 +29,7 @@ class ManualProposalRequest extends FormRequest
         return LectureProposalRequest::lectureRules() + LectureProposalRequest::speakerRules() + [
             'start_step' => ['required', 'in:0,2,3'],
             'lecture_series_id' => ['nullable', 'integer', 'exists:lecture_series,id'],
+            'publish_agreed' => ['required', 'in:1'],
             'send_link' => ['nullable', 'in:1'],
             'confirm_duplicate' => ['nullable', 'integer'],
         ];
@@ -39,6 +42,8 @@ class ManualProposalRequest extends FormRequest
     {
         return LectureProposalRequest::fieldMessages() + [
             'email.email' => 'Enter an e-mail address, for example you@university.edu.',
+            'publish_agreed.required' => self::AGREEMENT_MISSING,
+            'publish_agreed.in' => self::AGREEMENT_MISSING,
             'start_step.required' => 'Please choose one.',
             'start_step.in' => 'Please choose one.',
             'lecture_series_id.integer' => 'Choose a series from the list.',

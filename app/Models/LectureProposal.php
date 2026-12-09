@@ -67,6 +67,7 @@ class LectureProposal extends Model
             'perm_slides_adapt' => 'boolean',
             'outcome_at' => 'immutable_datetime',
             'step_changed_at' => 'immutable_datetime',
+            'publish_agreed_at' => 'immutable_datetime',
             'permissions_at' => 'immutable_datetime',
             'permission_withdrawn_at' => 'immutable_datetime',
             'slides_uploaded_at' => 'immutable_datetime',
@@ -77,6 +78,12 @@ class LectureProposal extends Model
             'materials_sent_at' => 'immutable_datetime',
             'materials_accepted_at' => 'immutable_datetime',
         ];
+    }
+
+    /** A proposal added by hand whose speaker's agreement to publish name, title and description is not recorded (R3-34). */
+    public function publishAgreementMissing(): bool
+    {
+        return $this->source === self::SOURCE_MANUAL && $this->publish_agreed_at === null;
     }
 
     /** @return BelongsTo<LectureSeries, $this> */

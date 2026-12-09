@@ -40,7 +40,7 @@ class ManualProposalTest extends TestCase
         return $override + [
             'title' => 'An invented lecture', 'description' => 'An invented description.', 'level' => 'Master',
             'format' => LectureProposal::FORMATS[0], 'name' => 'Zora Invented', 'email' => 'zora@example.test',
-            'start_step' => '2',
+            'start_step' => '2', 'publish_agreed' => '1',
         ];
     }
 
