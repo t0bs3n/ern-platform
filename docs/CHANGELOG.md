@@ -111,3 +111,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-08 R3-24: The lecture team creates the teaching unit from a proposal (permissions copied) and accepts the speaker's materials into the unit's draft; slides are copied only with the share permission.
 - 2026-12-09 R3-25: The admin overview shows the lecture team and admins what needs doing in teaching (proposals to answer, materials due, changes from speakers, an unpublished program, withdrawn recordings), without speaker names.
 - 2026-12-09 R3-26: Old proposals are deleted every night by the agreed periods, keeping anything still in use; a membership end unlinks a member's proposals, and the profile names what "Download my data" leaves out.
+- 2026-12-09 R3-28: The teaching pages were checked at phone width, with the keyboard and without scripts; a long title no longer makes the admin preview too wide, and the lecture page headings no longer skip a level.

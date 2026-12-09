@@ -1523,7 +1523,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R3-22, R3-26
 - Tobi: See `docs/HUMAN_TODO.md`, R3-27. The board approves the wording of the three speaker permissions (including that packages already downloaded cannot be called back; the approved text gets a version number, stored with every permission) and adds the teaching library to the privacy policy (including that, once a proposal is deleted, a speaker changes or withdraws a permission by writing to the lecture team, and that the slides file is deleted when both slide permissions are withdrawn). Claude gives Tobi a plain list taken from `docs/DATA_MODEL.md`, and afterwards replaces the draft permission text with the approved one in a small follow-up commit. Must be done before the live upload of this release.
 
-### [ ] R3-28 Accessibility and phone pass
+### [x] R3-28 Accessibility and phone pass (2026-12-09)
 - Model: sonnet
 - Needs: R3-09, R3-10, R3-25, R3-26
 - Can: Every page of release 3 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
