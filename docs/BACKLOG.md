@@ -1798,7 +1798,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - After a cast: the session holds no choice, no log line was written, the jobs table is empty, no cache key holds a choice; a forced database error logs no choice and no binding.
   - An election ballot with too many names, a name of another vote, or a name twice is refused and stores nothing.
 
-### [ ] R8-12 Votes in the admin area: questions and elections
+### [x] R8-12 Votes in the admin area: questions and elections (2026-12-09)
 - Model: opus
 - Needs: R8-11, question 1, question 4
 - Can: During the assembly an admin prepares each vote, opens it, watches how many have voted, closes it, or cancels it.
