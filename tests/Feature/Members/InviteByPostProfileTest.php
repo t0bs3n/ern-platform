@@ -133,6 +133,24 @@ class InviteByPostProfileTest extends TestCase
         $this->assertFalse($this->member->fresh()->invite_by_post);
     }
 
+    public function test_an_error_in_another_form_keeps_the_box_ticked_and_saving_keeps_the_time(): void
+    {
+        $this->member->forceFill(['invite_by_post' => true, 'invite_by_post_at' => '2026-12-01 10:00:00', 'listed_in_directory' => true])->save();
+
+        $html = $this->from('/members/profile')->actingAs($this->member)->followingRedirects()
+            ->post('/members/profile/email', ['new_email' => 'not-an-address', 'current_password' => 'wrong'])->assertOk()->getContent();
+        $this->assertStringContainsString('Enter an e-mail address', $html);
+        $this->assertMatchesRegularExpression('/name="invite_by_post"[^>]*checked/', $html);
+        $this->assertMatchesRegularExpression('/name="listed_in_directory"[^>]*checked/', $html);
+
+        // Pressing "Save changes" as the page shows it keeps the switch and its time.
+        $this->save(['invite_by_post' => '1', 'listed_in_directory' => '1'])->assertRedirect('/members/profile');
+        $member = $this->member->fresh();
+        $this->assertTrue($member->invite_by_post);
+        $this->assertSame('2026-12-01 10:00:00', $member->invite_by_post_at->format('Y-m-d H:i:s'));
+        $this->assertDatabaseCount('member_admin_log', 0);
+    }
+
     public function test_a_guest_posting_the_profile_is_sent_to_sign_in(): void
     {
         $this->put('/members/profile', $this->details(['invite_by_post' => '1']))->assertRedirect('/members/sign-in');
@@ -146,7 +164,7 @@ class InviteByPostProfileTest extends TestCase
 
         $response = $this->save(['invite_by_post' => '1']);
 
-        $this->assertContains($response->getStatusCode(), [302, 403, 404]);
+        $response->assertForbidden();
         $this->assertFalse($this->member->fresh()->invite_by_post);
         $this->assertDatabaseCount('member_admin_log', 0);
     }
@@ -169,7 +187,10 @@ class InviteByPostProfileTest extends TestCase
         $this->assertTrue($data['assembly_invitations_by_post']);
         $this->assertStringStartsWith('2026-12-01T10:00:00', $data['assembly_invitations_by_post_since']);
 
-        $this->actingAs($other)->get('/members/profile/data')->assertOk();
+        $theirs = $this->actingAs($other)->get('/members/profile/data')->assertOk()->json();
+        $this->assertTrue($theirs['assembly_invitations_by_post']);
+        $this->assertNotSame($data['assembly_invitations_by_post_since'], $theirs['assembly_invitations_by_post_since']);
+        $this->assertStringNotContainsString('2026-12-01T10:00:00', json_encode($theirs));
         $this->member->forceFill(['invite_by_post' => false, 'invite_by_post_at' => null])->save();
         $data = $this->actingAs($this->member)->get('/members/profile/data')->json();
         $this->assertFalse($data['assembly_invitations_by_post']);
