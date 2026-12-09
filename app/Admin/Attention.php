@@ -9,6 +9,8 @@ use App\Models\News;
 use App\Models\Notice;
 use App\Models\PublicationReport;
 use App\Models\User;
+use App\Teaching\ProposalQueue;
+use App\Teaching\TeachingAttention;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -40,6 +42,10 @@ final class Attention
                     array_unshift($items, ['text' => 'A request to end a membership has waited more than 21 days. Data protection law allows one month.', 'owner' => 'Admin', 'action' => 'Open the member', 'url' => $url]);
                 }
             }
+        }
+
+        if (Gate::allows('manage-teaching')) {
+            array_push($items, ...app(TeachingAttention::class)->lines(now()));
         }
 
         if (Gate::allows('manage-database')) {
@@ -84,6 +90,9 @@ final class Attention
         }
         if (Gate::allows('manage-database')) {
             $tiles[] = ['count' => CandidateQueue::openCount(), 'label' => 'Articles to check', 'url' => route('admin.database.queue')];
+        }
+        if (Gate::allows('manage-teaching')) {
+            $tiles[] = ['count' => ProposalQueue::toAnswerCount(), 'label' => 'Proposals to answer', 'url' => route('admin.teaching.proposals')];
         }
         if (Gate::allows('manage-members')) {
             $tiles[] = ['count' => User::whereNotNull('approved_at')->count(), 'label' => 'Members', 'url' => route('admin.members.index')];

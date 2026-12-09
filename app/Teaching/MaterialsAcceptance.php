@@ -46,6 +46,12 @@ final class MaterialsAcceptance
     /** The key of the draft that holds the speaker's texts. */
     public const DRAFT_KEY = 'from_speaker';
 
+    /** What the library and the overview read of a proposal to know whether changes wait: ids and times only, never a name. */
+    public const COLUMNS = [
+        'id', 'outcome', 'slides_path', 'slides_uploaded_at', 'mat_reading_at', 'mat_questions_at', 'mat_activity_at',
+        'materials_sent_at', 'materials_accepted_at',
+    ];
+
     private const DISK = 'local';
 
     /**
