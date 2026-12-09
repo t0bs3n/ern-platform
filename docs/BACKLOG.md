@@ -616,7 +616,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - Update the brief of R1-31, `docs/privacy-policy-draft.md` section 4 and the release 1 check sheet where they describe the old process.
 - Test: The new texts show on the profile, in the e-mail and on the admin pages; the old sentences are gone; the request still needs the confirmation box; a wrong role still cannot end a membership.
 
-### [ ] R1-54 "Send through ERN" only for members open to collaboration
+### [x] R1-54 "Send through ERN" only for members open to collaboration (2026-12-09)
 - Model: sonnet
 - Needs: R1-13
 - Can: A member can write through ERN only to members who are open to collaboration. Decided by Tobi on 9 December 2026.

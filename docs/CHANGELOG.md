@@ -116,3 +116,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-09 R3-33: The teacher guide on the site and the downloaded package now say the same about the slides when the speaker allowed sharing but no slides file exists.
 - 2026-12-09 R3-32: Withdrawn permissions are noted in a small record without names; after a backup is restored, withdrawals made after the backup are applied again, so no unit goes public by mistake.
 - 2026-12-09 R3-34: "Add a proposal by hand" now asks for the speaker's agreement to publish; a hand-added speaker without it stays off the public program, and the draft permission texts say what withdrawing does.
+- 2026-12-09 R1-54: "Send through ERN" is shown, and a message accepted, only for members who are open to collaboration.

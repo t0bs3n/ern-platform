@@ -178,9 +178,9 @@ If you are listed, other members see: your name, institution, country, career st
 
 ### "Send through ERN": messages between members
 
-A signed-in member can write to a listed member with the form on that member's page. ERN forwards the message by e-mail. The platform does not store the message. The e-mail shows the sender's name and e-mail address, so the recipient can answer directly. The recipient's address stays private until they answer. If sending fails, a technical note without the message is written to the error log.
+A signed-in member can write to a listed member who is open to collaboration, with the form on that member's page. ERN forwards the message by e-mail. The platform does not store the message. The e-mail shows the sender's name and e-mail address, so the recipient can answer directly. The recipient's address stays private until they answer. If sending fails, a technical note without the message is written to the error log.
 
-[applies once these features are live: a listed member can switch off "Members may write to me" and stay listed. The form is shown only for members who are open to collaboration and allow messages. Every message e-mail says how to report misuse.]
+[applies once these features are live: a listed member can switch off "Members may write to me" and stay listed; the form then disappears. Every message e-mail says how to report misuse.]
 
 ### Requests for another member's contact details
 
