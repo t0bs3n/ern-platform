@@ -130,3 +130,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-09 R8-09: Members see called and past General Assemblies in a new "Assemblies" tab, with date, place or video link, agenda and whether they may vote; the overview names the next assembly.
 - 2026-12-09 R8-02: The kinds of membership can be loaded on live from the board's list (trial run first, nothing personal in the output), and the member import accepts them too.
 - 2026-12-09 R8-10: Members check in to an assembly with "I am present" and leave with "I am leaving the assembly"; admins start and end the assembly on its day, see the count of ordinary and extraordinary members present, and can add or remove people (logged).
+- 2026-12-09 R8-11: The secret ballot box: a vote is stored without any link to the person, the list of who voted is kept apart and only stops double votes, backups leave both out, and a restore cancels votes that were open.

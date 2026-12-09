@@ -424,13 +424,11 @@ class BallotSecrecyTest extends TestCase
         $allowed = [
             'app/Models/AssemblyBallot.php', 'app/Models/AssemblyVoter.php',
             'app/Assembly/CastBallot.php', 'app/Assembly/Eligibility.php', 'app/Assembly/Tally.php',
-            // Names the tables only in the comment that forbids reading them.
-            'app/Assembly/PageState.php',
             // The list of references to users, the dump that leaves the rows out, and the restore that cancels open votes.
             'app/Members/AnonymizeMember.php', 'app/Backup/SqlDumper.php', 'app/Console/Commands/RestoreBackup.php',
         ];
         $found = [];
-        foreach (['app', 'resources', 'routes', 'bootstrap', 'config'] as $folder) {
+        foreach (['app', 'resources', 'routes', 'bootstrap', 'config', 'database/seeders', 'database/factories'] as $folder) {
             foreach ($this->phpFiles(base_path($folder)) as $file) {
                 if (preg_match('/assembly_ballots|assembly_voters|AssemblyBallot|AssemblyVoter\b/', (string) file_get_contents($file)) === 1) {
                     $found[] = str_replace(base_path().'/', '', $file);

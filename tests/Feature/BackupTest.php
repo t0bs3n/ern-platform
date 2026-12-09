@@ -572,9 +572,15 @@ class BackupTest extends TestCase
         $left = User::factory()->ordinary()->create();
         DB::table('assembly_vote_exclusions')->insert([['vote_id' => $open->id, 'user_id' => $left->id], ['vote_id' => $closed->id, 'user_id' => $left->id]]);
         $this->artisan('ern:backup-database')->assertSuccessful();
-        $backup = $this->backups()[0];
-        // A member votes after the backup: the restore must not leave a half record.
-        $this->assertNull(app(CastBallot::class)->question($member, $open, 'yes'));
+        // A hand-made backup that holds voter and ballot rows of the open vote (the real dump leaves them out), so the
+        // restore itself has to delete them. Without its delete lines this test fails.
+        $lines = explode("\n", rtrim($this->lines($this->backups()[0]), "\n"));
+        $this->assertSame(SqlDumper::END, array_pop($lines));
+        $lines[] = "INSERT INTO assembly_voters (vote_id, user_id) VALUES ({$open->id}, {$member->id});";
+        $lines[] = "INSERT INTO assembly_ballots (id, vote_id, answer, choices) VALUES ('".str_repeat('a', 32)."', {$open->id}, 'yes', NULL);";
+        $lines[] = SqlDumper::END;
+        $backup = 'db-2027-01-01-000000.sql.gz';
+        Storage::disk('backups')->put($backup, gzencode(implode("\n", $lines)."\n"));
         $this->travel(1)->minutes();
 
         $this->artisan('ern:restore-backup', ['file' => $backup, '--force' => true])

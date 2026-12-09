@@ -14,7 +14,7 @@ use App\Models\AssemblyAttendance;
  * Later tasks add their part here and nowhere else: R8-12 and R8-14
  * each vote's `id:status`, R8-15 `minutes_uploaded_at`.
  *
- * It must NEVER read `assembly_voters`, `assembly_ballots`, a count per answer or candidate, or a name: the address is
+ * It must NEVER read the voter and ballot tables, a count per answer or candidate, or a name: the address is
  * open to every member, so the number may not be a side channel for votes. Casting a ballot writes nothing but the voter
  * and ballot rows (DATA_MODEL "Secret ballots"), so it cannot move this number.
  */

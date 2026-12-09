@@ -66,7 +66,7 @@ class CastBallot
     }
 
     /** @param  \Closure(AssemblyVote): (string|array{answer: ?string, choices: ?string})  $choose  The words of a refusal, or the two ballot values. */
-    private function cast(User $member, AssemblyVote $vote, \Closure $choose): ?string
+    private function cast(User $member, AssemblyVote $vote, #[SensitiveParameter] \Closure $choose): ?string
     {
         try {
             return DB::transaction(function () use ($member, $vote, $choose): ?string {

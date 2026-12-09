@@ -1777,7 +1777,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The attendance list never shows or stores anything about votes.
 - Test: Start only on the day; check in, leave, come back; an admin adds and removes; nothing changes before start or after end; end refused with an open vote; the copied name stays after the membership ends and the link is gone; an extraordinary member can check in; access on every address (a member cannot add someone else: no member id in the member's form).
 
-### [ ] R8-11 Votes: the data and the secret ballot box
+### [x] R8-11 Votes: the data and the secret ballot box (2026-12-09)
 - Model: opus
 - Needs: R8-10
 - Can: The platform can take votes so that only those entitled vote, each only once, and nobody, admins included, can link a ballot to a person (§ 15 (2)).
