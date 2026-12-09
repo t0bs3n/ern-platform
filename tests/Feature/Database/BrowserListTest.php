@@ -631,6 +631,14 @@ class BrowserListTest extends TestCase
             $this->assertStringNotContainsString($forbidden, $block, $forbidden);
         }
 
+        // The ballot reset (R8-13) sits outside the exempt block and touches only the ballot forms.
+        $this->assertStringNotContainsString('data-ballot', $block);
+        $this->assertStringContainsString('form[data-ballot] input[type="checkbox"]', $script);
+        $this->assertStringContainsString('form[data-ballot] input[type="radio"]', $script);
+        $this->assertStringContainsString('.checked = false', $script);
+        $this->assertStringNotContainsString('.reset()', $script);
+        $this->assertSame(1, substr_count($script, "querySelectorAll('form[data-ballot] "));
+
         $this->assertStringContainsString('ern.saved.v1', $script);
         foreach (['document.cookie', 'sessionStorage', 'fetch(', 'XMLHttpRequest', 'sendBeacon', 'eval(', 'insertAdjacentHTML'] as $forbidden) {
             $this->assertStringNotContainsString($forbidden, $script, $forbidden);

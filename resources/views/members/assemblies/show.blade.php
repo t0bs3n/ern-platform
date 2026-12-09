@@ -85,7 +85,6 @@
                         $reason = $item['reason'];
                         $election = $vote->isElection();
                         $ticked = $typed[$vote->id] ?? [];
-                        $refused = $errors->hasBag('vote_'.$vote->id) ? $errors->getBag('vote_'.$vote->id)->first('ballot') : null;
                     @endphp
                     <div class="x-card x-stack" style="gap:.75rem" id="vote-{{ $vote->id }}">
                         <h3 class="x-card-h" style="margin:0">{{ $vote->title }}</h3>

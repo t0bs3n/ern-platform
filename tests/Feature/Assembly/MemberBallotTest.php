@@ -85,7 +85,20 @@ class MemberBallotTest extends TestCase
         $this->assertSame([1, 1], $this->counts());
         $this->assertSame('yes', AssemblyBallot::query()->first()->answer);
         $this->assertTrue(AssemblyVoter::query()->where('user_id', $member->id)->exists());
-        $this->page($member)->assertOk()->assertSee('Your vote is counted.');
+        $this->page($member)->assertOk()->assertSee('<p class="x-small" role="status" style="margin:0">Your vote is counted.</p>', false);
+    }
+
+    public function test_candidates_appear_in_their_position_order(): void
+    {
+        $other = $this->assembly(Assembly::OPEN);
+        $election = $this->vote($other, AssemblyVote::OPEN, ['kind' => AssemblyVote::ELECTION, 'places' => 1, 'position' => 1]);
+        foreach ([1 => 'Zed Last (example)', 2 => 'Mia Middle (example)', 3 => 'Abe First (example)'] as $position => $name) {
+            $this->candidate($election, null, $name, $position);
+        }
+        $member = $this->voter($other);
+
+        $this->actingAs($member)->get('/members/assemblies/'.$other->id)->assertOk()
+            ->assertSeeInOrder(['Zed Last (example)', 'Mia Middle (example)', 'Abe First (example)']);
     }
 
     public function test_present_ordinary_member_casts_an_election_ballot_with_two_names(): void
