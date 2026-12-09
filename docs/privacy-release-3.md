@@ -50,7 +50,7 @@ Everything in 1.1, entered by a member of the lecture team: the lecture texts, t
 Two points the board should see:
 
 - **Data about the person is stored before the person is told.** The e-mail "Your lecture on the ERN platform" is the first notice (only if the team ticks "Send the speaker the link now"; if not, the speaker is told when the team makes a private link later).
-- **The name, title and description can become public** when the lecture team publishes the program (1.5). For a speaker added by hand, the lecture team must tick a box saying that the speaker agreed. The platform stores the time of the tick and does not publish such a speaker without it. A speaker who sends the form agrees by sending it; the form says so (see part 7, point 1).
+- **The name, title and description can become public** when the lecture team publishes the program (1.5). For a speaker added by hand, the lecture team must tick a box saying that the speaker agreed. The platform stores the time of the tick and does not publish such a speaker without it. A speaker who sends the form agrees by sending it; the form does not yet say so in plain words **[open: a sentence on the form, for the board]** (see part 7, point 1).
 
 ### 1.4 Speaker after "Scheduled": permissions and materials
 
@@ -253,7 +253,7 @@ Buttons and messages around the text (also new wording): "Give these permissions
 Points about the wording for the board to look at:
 
 - The text does not say how long the recording stays online. In the plan it stays as an archive as long as the permission stands (part 3).
-- The sentence about the program names the speaker's name and the title. The program also shows the description of the lecture; that is covered by the proposal form's note and the listing e-mail. The board may want the permission text to name the description too.
+- The sentence about the program names the speaker's name and the title. The program also shows the description of the lecture; the proposal form does not yet say so in plain words **[open: a sentence on the form, for the board]**, and the listing e-mail does not name it. The board may want the permission text to name the description too.
 - The sentence about the video says that it stays on YouTube or Twitch until it is taken down there. It does not say who takes it down. Tobi does this by hand (part 4.4).
 - The text does not mention the transcript's speaker words being public, other than "its transcript may be shown".
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Teaching;
 
 use App\Enums\Role;
+use App\Mail\ProposalNews;
 use App\Models\LectureProposal;
 use App\Models\LectureSeries;
 use App\Models\TeachingLog;
@@ -170,7 +171,7 @@ class PublishAgreementTest extends TestCase
     public function test_only_the_speaker_without_agreement_is_left_out_when_others_are_published(): void
     {
         $series = $this->seriesWithLectures();
-        $this->manual($series, null, 1);
+        $hand = $this->manual($series, null, 1);
         $form = $this->scheduled($series, 2, ['name' => 'Form Sender', 'title' => 'A form lecture', 'description' => 'd', 'level' => 'Master']);
 
         $this->publishProgram($series)->assertSessionHas('status', ProgramPlan::DONE);
@@ -178,6 +179,32 @@ class PublishAgreementTest extends TestCase
         $this->assertNull($this->lectureOf($series, 1)->public_title);
         $this->assertSame($form->id, (int) $this->lectureOf($series, 2)->public_proposal_id);
         $this->assertSame(1, TeachingLog::where('action', 'program_published')->count());
+        Mail::assertSent(ProposalNews::class, 1);
+        Mail::assertSent(ProposalNews::class, fn ($mail) => $mail->hasTo($form->email));
+        Mail::assertNotSent(ProposalNews::class, fn ($mail) => $mail->hasTo($hand->email));
+    }
+
+    public function test_a_public_lecture_loses_its_speaker_when_the_proposal_has_no_agreement(): void
+    {
+        $series = $this->seriesWithLectures();
+        $proposal = $this->scheduled($series, 1, ['name' => 'Zora Publicname', 'title' => 'A public title', 'description' => 'd', 'level' => 'Master']);
+        $this->publishProgram($series)->assertSessionHas('status', ProgramPlan::DONE);
+        $this->assertSame('Zora Publicname', $this->lectureOf($series, 1)->public_speaker);
+
+        // The proposal becomes a hand-added one without agreement.
+        $proposal->forceFill(['source' => LectureProposal::SOURCE_MANUAL, 'publish_agreed_at' => null])->save();
+
+        $this->assertTrue(ProgramPlan::differs(LectureSeries::findOrFail($series->id), now()));
+        $html = $this->actingAs($this->team)->get('/admin/teaching/program?year=2031&preview=1')->assertOk()->getContent();
+        $this->assertStringContainsString('10 September 2031: Invented topic 1, speaker to be announced', $html);
+        $this->assertStringNotContainsString('Zora Publicname', explode('<div class="x-table">', explode('Preview: the public list after publishing', $html)[1])[0]);
+
+        $this->publishProgram($series)->assertSessionHas('status', ProgramPlan::DONE);
+
+        $lecture = $this->lectureOf($series, 1);
+        $this->assertNull($lecture->public_title);
+        $this->assertNull($lecture->public_speaker);
+        $this->assertNull($lecture->public_proposal_id);
     }
 
     public function test_the_preview_and_the_table_say_the_agreement_is_missing_and_show_no_name(): void

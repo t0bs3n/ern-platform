@@ -73,7 +73,7 @@
                                 <p class="x-small" style="margin:.125rem 0 0">What you see here is what visitors see on the Teaching page and in the events calendar.</p>
                                 <a class="x-small" href="{{ url('/teaching').'#sec-autumn' }}">See it on the Teaching page</a>
                                 @if ($plan['missing'])
-                                    <p class="x-small" style="margin:.5rem 0 0">{{ \App\Teaching\ProgramPlan::AGREEMENT_MISSING }} The proposal is left out of the public list.</p>
+                                    <p class="x-small" style="margin:.5rem 0 0">{{ \App\Teaching\ProgramPlan::AGREEMENT_MISSING }} Such proposals are left out of the public list.</p>
                                     <a class="x-small" href="{{ route('admin.teaching.program', ['year' => $series->year, 'preview' => 1]) }}"@if ($plan['previewing']) aria-current="true"@endif>Preview the public list</a>
                                 @endif
                             @endif

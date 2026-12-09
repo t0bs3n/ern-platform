@@ -1561,7 +1561,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Use one rule for both (the published `slides_ext` plus the permission), in `TeachingController::teacherGuide` and `Package::slidesLine`.
 - Test: With a file and sharing: both say the slides may be used; with sharing but no file: both say not part of this unit; without sharing: both say not part of this unit.
 
-### [ ] R3-34 Agreement of speakers added by hand, and the fuller permission draft
+### [x] R3-34 Agreement of speakers added by hand, and the fuller permission draft (2026-12-09)
 - Model: sonnet
 - Needs: R3-20, R3-22
 - Can: A proposal the lecture team adds by hand records that the speaker agreed to have name, title and description published; and the draft permission text tells speakers what withdrawing does. Decided by Tobi on 9 December 2026.
