@@ -66,6 +66,16 @@ class MemberAssemblyAccessTest extends TestCase
     }
 
     #[DataProvider('addresses')]
+    public function test_an_approved_account_without_the_member_role_is_refused_with_403(string $template): void
+    {
+        $editor = User::factory()->withRoles(Role::Editor)->create();
+        $editor->roles()->where('role', Role::Member)->delete();
+        $editor->unsetRelation('roles');
+
+        $this->actingAs($editor)->get($this->address($template))->assertForbidden();
+    }
+
+    #[DataProvider('addresses')]
     public function test_an_ended_account_is_refused_with_403(string $template): void
     {
         $this->actingAs(User::factory()->ordinary()->create(['membership_ended_at' => now()]))->get($this->address($template))->assertForbidden();

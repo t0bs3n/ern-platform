@@ -52,7 +52,7 @@
                 <h2 class="x-card-h">Your membership</h2>
                 <p style="margin:0">
                     @if ($me->membership_end_requested_at !== null)
-                        You left ERN on {{ $me->membership_end_requested_at->format('j F Y') }}. You do not vote at the assembly.
+                        You left ERN on {{ $me->membership_end_requested_at->copy()->setTimezone($assembly->timezone ?: 'Europe/Berlin')->format('j F Y') }}. You do not vote at the assembly.
                     @elseif ($me->membership_kind === \App\Members\MembershipKind::Ordinary)
                         Your membership: Ordinary member, you may vote.
                     @elseif ($me->membership_kind === \App\Members\MembershipKind::Extraordinary)

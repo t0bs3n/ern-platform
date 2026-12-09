@@ -619,11 +619,15 @@ class BrowserListTest extends TestCase
         $end = strpos($script, '// End of the General Assembly page block.');
         $this->assertNotFalse($start);
         $this->assertNotFalse($end);
+        $this->assertGreaterThan($start, $end);
         $block = substr($script, $start, $end - $start);
+        $this->assertLessThan(3000, strlen($block), 'the exception must stay small');
         $script = substr($script, 0, $start).substr($script, $end);
         $this->assertSame(1, substr_count($block, 'fetch('));
+        $this->assertSame(1, substr_count($block, 'XMLHttpRequest'), 'the name appears once, in the header');
+        $this->assertStringContainsString("headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }", $block);
         $this->assertStringContainsString('data-assembly-state', $block);
-        foreach (['localStorage', 'document.cookie', 'sendBeacon', 'method:', 'FormData', 'body:'] as $forbidden) {
+        foreach (['localStorage', 'sessionStorage', 'document.cookie', 'sendBeacon', 'method:', 'FormData', 'body:', 'eval(', 'insertAdjacentHTML', 'innerHTML', 'WebSocket', 'EventSource'] as $forbidden) {
             $this->assertStringNotContainsString($forbidden, $block, $forbidden);
         }
 

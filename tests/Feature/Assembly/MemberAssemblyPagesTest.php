@@ -128,6 +128,15 @@ class MemberAssemblyPagesTest extends TestCase
             ->assertDontSee('you may vote.');
     }
 
+    public function test_the_leaving_date_is_read_in_the_assembly_time_zone_not_in_utc(): void
+    {
+        // 23:30 UTC on 3 November is already 4 November in Berlin (winter time, UTC+1) and in Tokyo.
+        $member = User::factory()->ordinary()->create(['membership_end_requested_at' => '2026-11-03 23:30:00']);
+
+        $this->page($this->assembly(), $member)->assertSee('You left ERN on 4 November 2026.');
+        $this->page($this->assembly(Assembly::INVITED, '2027-03-12 18:00', 'America/New_York'), $member)->assertSee('You left ERN on 3 November 2026.');
+    }
+
     public function test_a_member_who_asked_to_end_the_membership_still_sees_the_page_and_the_list(): void
     {
         $member = User::factory()->extraordinary()->create(['membership_end_requested_at' => now()]);

@@ -20,7 +20,7 @@ class AssembliesSlugMigrationTest extends TestCase
 
     private function undo(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]);
+        Artisan::call('migrate:rollback', ['--path' => 'database/migrations/2026_12_25_100000_free_the_member_slug_assemblies.php', '--force' => true]);
     }
 
     public function test_a_member_slugged_assemblies_is_renamed_to_the_next_free_slug(): void

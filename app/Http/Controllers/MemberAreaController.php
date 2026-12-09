@@ -26,7 +26,7 @@ class MemberAreaController extends Controller
             'newestProposal' => $me->lectureProposals()->with('series')->orderByDesc('created_at')->orderByDesc('id')->first(),
             'notices' => Notice::published()->limit(6)->get(),
             // The earliest General Assembly that is invited or open (R8-09). A date in the past does not hide it.
-            'nextAssembly' => Assembly::query()->whereIn('status', [Assembly::INVITED, Assembly::OPEN])->orderBy('starts_at')->orderBy('id')->first(),
+            'nextAssembly' => Assembly::visibleToMembers()->where('status', '!=', Assembly::ENDED)->orderBy('starts_at')->orderBy('id')->first(),
             'nextLecture' => SeriesLecture::nextUpcoming(now()),
             'events' => $calendar->upcoming()->take(3)->values(),
             'news' => News::published()->orderByDesc('published_at')->orderByDesc('id')->limit(3)->get(),

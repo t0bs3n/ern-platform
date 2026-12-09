@@ -1751,7 +1751,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The list "Invite in writing" (R8-04) shows, for this assembly, the members with the post switch and those whose address could not be used.
 - Test: The preview; sending refused 14 and accepted 15 days ahead (fake clock, Berlin and another zone); the members with the post switch get nothing and are counted; the e-mail holds date, zone, place or link and the numbered agenda in both versions, and no other member's address; a second send is refused; the late-batch warning; access and the fresh password check.
 
-### [ ] R8-09 Assembly pages for members
+### [x] R8-09 Assembly pages for members (2026-12-09)
 - Model: opus
 - Needs: R8-08
 - Can: A member finds the next General Assembly in the member area, with date, place or video link and agenda, and later reads what was decided.

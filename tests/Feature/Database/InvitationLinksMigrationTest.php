@@ -21,13 +21,13 @@ class InvitationLinksMigrationTest extends TestCase
         $this->assertTrue(Schema::hasColumn('assemblies', 'invitation_mailing_id'));
         $this->assertTrue(Schema::hasColumn('member_mailing_failures', 'reason'));
 
-        // Two steps: R8-09's slug migration comes after this one and changes no table.
-        Artisan::call('migrate:rollback', ['--step' => 2, '--force' => true]);
+        // By path, so a later migration does not change what this test rolls back.
+        Artisan::call('migrate:rollback', ['--path' => 'database/migrations/2026_12_24_100000_link_assemblies_and_invitations.php', '--force' => true]);
 
         $this->assertFalse(Schema::hasColumn('member_mailings', 'assembly_id'));
         $this->assertFalse(Schema::hasColumn('assemblies', 'invitation_mailing_id'));
         $this->assertFalse(Schema::hasColumn('member_mailing_failures', 'reason'));
-        $this->assertTrue(Schema::hasColumn('member_mailings', 'paused_at'), 'only the last two migrations went');
+        $this->assertTrue(Schema::hasColumn('member_mailings', 'paused_at'), 'only this migration went');
 
         Artisan::call('migrate', ['--force' => true]);
 
