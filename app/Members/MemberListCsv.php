@@ -4,19 +4,28 @@ namespace App\Members;
 
 use App\Enums\Role;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The member list as a spreadsheet file (R1-15). Approved members only, a few columns,
- * no e-mail addresses. Cells that a spreadsheet would read as a formula are made harmless.
+ * The member list as a spreadsheet file (R1-15, R8-03). Approved members whose membership has not ended
+ * and who have not asked to end it. A few columns, with the e-mail address (the board invites members
+ * to the General Assembly with it). The file is streamed and never stored on the server.
+ * Cells that a spreadsheet would read as a formula are made harmless.
  */
 final class MemberListCsv
 {
-    public const COLUMNS = ['First name', 'Last name', 'Status', 'Institution', 'Country', 'Member since', 'Roles', 'End of membership requested'];
+    public const COLUMNS = ['First name', 'Last name', 'E-mail', 'Status', 'Institution', 'Country', 'Member since', 'Kind', 'Honorary', 'Invitation by post', 'Roles'];
 
     public function count(): int
     {
-        return User::whereNotNull('approved_at')->count();
+        return $this->members()->count();
+    }
+
+    /** Approved, not ended, and no end of membership requested (decided by Tobi, 9 December 2026). */
+    private function members(): Builder
+    {
+        return User::whereNotNull('approved_at')->whereNull('membership_ended_at')->whereNull('membership_end_requested_at');
     }
 
     public function download(): StreamedResponse
@@ -26,18 +35,21 @@ final class MemberListCsv
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, self::COLUMNS, ',', '"', '');
 
-            User::whereNotNull('approved_at')->with('roles')->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+            $this->members()->with('roles')->orderBy('last_name')->orderBy('first_name')->orderBy('id')
                 ->chunk(200, function ($members) use ($out) {
                     foreach ($members as $member) {
                         fputcsv($out, array_map([self::class, 'safe'], [
                             $member->first_name,
                             $member->last_name,
+                            $member->email,
                             $member->career_stage,
                             $member->institution,
                             $member->country,
                             $member->approved_at?->toDateString(),
+                            $member->membership_kind?->short() ?? 'Not set',
+                            $member->honorary ? 'Yes' : 'No',
+                            $member->invite_by_post ? 'Yes' : 'No',
                             $member->roles->sortBy(fn ($r) => array_search($r->role, Role::cases(), true))->map(fn ($r) => $r->role->label())->implode(', '),
-                            $member->membership_end_requested_at?->toDateString(),
                         ]), ',', '"', '');
                     }
                 });

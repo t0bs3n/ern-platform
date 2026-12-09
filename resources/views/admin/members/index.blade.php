@@ -17,6 +17,20 @@
                             </div>
                             <form method="POST" action="{{ route('admin.members.applications.approve', $application) }}">
                                 @csrf
+                                @php $kindError = $errors->first('kind_'.$application->id); @endphp
+                                <fieldset class="x-fieldset" id="f-kind-{{ $application->id }}" @if ($kindError) aria-describedby="f-kind-{{ $application->id }}-err" @endif>
+                                    <legend class="x-small">Kind of membership</legend>
+                                    @foreach (\App\Members\MembershipKind::cases() as $kind)
+                                        <label class="x-check" for="kind-{{ $application->id }}-{{ $kind->value }}">
+                                            <input type="radio" id="kind-{{ $application->id }}-{{ $kind->value }}" name="kind" value="{{ $kind->value }}">
+                                            <span>{{ $kind->label() }}</span>
+                                        </label>
+                                    @endforeach
+                                    @if ($kindError)
+                                        @php \App\Support\FormErrorTargets::mark('f-kind-'.$application->id) @endphp
+                                        <p class="x-err" id="f-kind-{{ $application->id }}-err">{{ $kindError }}</p>
+                                    @endif
+                                </fieldset>
                                 <button class="btn btn-primary x-btn-sm" type="submit">Approve<span class="x-vh"> {{ $application->first_name }} {{ $application->last_name }}</span></button>
                             </form>
                             <form method="POST" action="{{ route('admin.members.applications.decline', $application) }}">
@@ -63,27 +77,33 @@
     <div style="min-width:0">
         <div class="x-row x-between" style="margin-bottom:1rem">
             <h2 class="x-h2" style="margin:0">Member list</h2>
-            <form method="POST" action="{{ route('admin.members.export') }}">
-                @csrf
-                <button class="btn btn-outline x-btn-sm" type="submit">Export the list</button>
-            </form>
+            <div class="x-row">
+                <a class="x-link" href="{{ route('admin.members.by-post') }}">Invite in writing ({{ $byPostCount }})</a>
+                <a class="x-link" href="{{ route('admin.members.mailings.index') }}">E-mails to all members</a>
+                <form method="POST" action="{{ route('admin.members.export') }}">
+                    @csrf
+                    <p class="x-small x-muted" id="export-note" style="margin:0 0 .5rem;max-width:22rem">The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done.</p>
+                    <button class="btn btn-outline x-btn-sm" type="submit" aria-describedby="export-note">Export the list</button>
+                </form>
+            </div>
         </div>
-        <form method="GET" action="{{ route('admin.members.index') }}" class="x-search" role="search" style="margin-bottom:1rem">
+        <form method="GET" id="members-search" action="{{ route('admin.members.index') }}" class="x-search" role="search" style="margin-bottom:.75rem">
             <x-icon name="search" />
             <label class="x-vh" for="members-q">Search by name, country or institution</label>
             <input id="members-q" name="q" type="search" value="{{ $q }}" placeholder="Search by name, country or institution" maxlength="100" autocomplete="off">
             <button class="btn btn-primary x-btn-sm" type="submit">Search</button>
         </form>
+        <label class="x-check" for="members-kind" style="margin-bottom:1rem"><input type="checkbox" id="members-kind" name="kind" value="not-set" form="members-search" @checked($kindNotSet)><span>Kind not set</span></label>
         <p class="x-filterline">
-            <span>{{ $q !== '' ? $members->total().' of '.$memberTotal.' members' : $memberTotal.' members' }}</span>
-            @if ($q !== '')<a class="x-link" href="{{ route('admin.members.index') }}">Clear the search</a>@endif
+            <span>{{ $q !== '' || $kindNotSet ? $members->total().' of '.$memberTotal.' members' : $memberTotal.' members' }}</span>
+            @if ($q !== '' || $kindNotSet)<a class="x-link" href="{{ route('admin.members.index') }}">Clear the search</a>@endif
         </p>
         @if ($members->isEmpty())
             <div class="x-empty">No member found.</div>
         @else
             <div class="x-table">
                 <table class="x-plaintable">
-                    <thead><tr><th>Name</th><th>Status</th><th>Country</th><th>Role on the platform</th><th><span class="x-vh">Actions</span></th></tr></thead>
+                    <thead><tr><th>Name</th><th>Status</th><th>Country</th><th>Kind</th><th>Role on the platform</th><th><span class="x-vh">Actions</span></th></tr></thead>
                     <tbody>
                         @foreach ($members as $member)
                             <tr>
@@ -94,6 +114,7 @@
                                 </td>
                                 <td>{{ $member->career_stage }}</td>
                                 <td>{{ $member->country }}</td>
+                                <td>{{ $member->membership_kind?->short() ?? 'Not set' }}{{ $member->honorary ? ', honorary' : '' }}</td>
                                 <td>{{ $member->roles->sortBy(fn ($r) => array_search($r->role, \App\Enums\Role::cases(), true))->map(fn ($r) => $r->role->label())->implode(', ') }}</td>
                                 <td><a class="x-link" href="{{ route('admin.members.show', $member) }}">Edit rights<span class="x-vh"> of {{ $member->full_name }}</span></a></td>
                             </tr>

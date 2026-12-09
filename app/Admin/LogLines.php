@@ -60,6 +60,17 @@ final class LogLines
             MemberAdminLog::ADMIN_CREATED => 'Created the first admin: {member}',
             MemberAdminLog::MEMBERS_IMPORTED => 'Imported members from the old member list',
             MemberAdminLog::INVITATIONS_SENT => 'Sent invitations to imported members',
+            MemberAdminLog::KIND_SET => 'Set the kind of membership of {member}',
+            MemberAdminLog::HONORARY_SET => 'Marked {member} as an honorary member',
+            MemberAdminLog::HONORARY_REMOVED => 'Removed the honorary mark of {member}',
+            MemberAdminLog::BY_POST_ON => 'Switched on assembly invitations by post for {member}',
+            MemberAdminLog::BY_POST_OFF => 'Switched off assembly invitations by post for {member}',
+            MemberAdminLog::ASSEMBLY_CREATED => 'Prepared a General Assembly',
+            MemberAdminLog::ASSEMBLY_CANCELED => 'Canceled a General Assembly',
+            MemberAdminLog::MAILING_SENT => 'Sent an e-mail to all members',
+            MemberAdminLog::ASSEMBLY_INVITED => 'Started the invitation to a General Assembly',
+            MemberAdminLog::INVITATION_SENT => 'Finished sending the invitation to a General Assembly',
+            MemberAdminLog::MAILING_CANCELED => 'Stopped sending an e-mail to all members',
             default => (string) $row->action,
         };
     }

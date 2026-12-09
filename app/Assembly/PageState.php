@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Assembly;
+
+use App\Models\Assembly;
+
+/**
+ * The number the members' assembly page asks for every 15 seconds (R8-09). When it differs from the number the page
+ * was built with, the page tells the member to reload. Computed from a fixed list of parts, never stored.
+ *
+ * R8-09 parts: `status`, `opened_at`, `ended_at`.
+ * Later tasks add their part here and nowhere else: R8-10 the numbers of members present and left, R8-12 and R8-14
+ * each vote's `id:status`, R8-15 `minutes_uploaded_at`.
+ *
+ * It must NEVER read `assembly_voters`, `assembly_ballots`, a count per answer or candidate, or a name: the address is
+ * open to every member, so the number may not be a side channel for votes. Casting a ballot writes nothing but the voter
+ * and ballot rows (DATA_MODEL "Secret ballots"), so it cannot move this number.
+ */
+final class PageState
+{
+    public static function of(Assembly $assembly): int
+    {
+        $parts = [
+            'status' => $assembly->status,
+            'opened_at' => $assembly->opened_at?->getTimestamp(),
+            'ended_at' => $assembly->ended_at?->getTimestamp(),
+        ];
+
+        return crc32(implode('|', array_map(fn ($key, $value) => $key.'='.($value ?? ''), array_keys($parts), $parts)));
+    }
+}

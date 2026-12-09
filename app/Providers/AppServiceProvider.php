@@ -127,6 +127,14 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // "Send a test to me" on an e-mail to all members (R8-05): five an hour per admin. The key holds no readable id.
+        // The throttle runs before the permission check, so a wrong role is not counted: it always gets 403.
+        RateLimiter::for('mailing-test', fn (Request $request) => $request->user()?->can('manage-members')
+            ? Limit::perHour(5)
+                ->by(LimitKey::for('mailing-test', (string) $request->user()->id))
+                ->response(fn (Request $request, array $headers) => back()->with('status', 'You sent five tests in the last hour. Please try again later.'))
+            : Limit::none());
+
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [
             Limit::perHour(5)->by('contact-hour|'.$request->user()?->id),
@@ -206,6 +214,9 @@ class AppServiceProvider extends ServiceProvider
             ->by('password-change|'.$request->user()?->id)
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
                 ->withErrors(['current_password' => self::tooMany($headers)], 'updatePassword')));
+        // The page of an open General Assembly asks its state every 15 seconds (R8-09): 20 a minute per member.
+        RateLimiter::for('assembly-state', fn (Request $request) => Limit::perMinute(20)
+            ->by(LimitKey::for('assembly-state', (string) $request->user()?->id)));
         RateLimiter::for('other-sessions', fn (Request $request) => Limit::perMinutes(10, 5)
             ->by('other-sessions|'.$request->user()?->id)
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')

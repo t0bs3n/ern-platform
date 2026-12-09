@@ -120,3 +120,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-09 R1-53: "End my membership" now follows the statutes: sending it means the member has left, the board confirms, and the admins see "Left on ..."; the account is anonymized within one month.
 - 2026-12-09 R1-17: The concern form ("Report a concern") sends each report by e-mail to the Ombudsperson only and stores nothing on the platform.
 - 2026-12-09 R1-34: Each night the backup also writes an encrypted copy that only the two key holders can open; once a week the server sends it to ERN's Koofr folder and deletes its copies there that are older than 30 days.
+- 2026-12-09 R8-01: Each member has a kind of membership (ordinary, extraordinary, not set) and an honorary mark, set by an admin and chosen when an application is approved; only ordinary members will vote.
+- 2026-12-09 R8-04: Members can ask for assembly invitations by post instead of e-mail (statutes § 13 (4)); admins see the list "Invite in writing", and changing the choice for a member asks for the password again.
+- 2026-12-09 R8-03: The member export now holds the e-mail address, the kind of membership, the honorary mark and the invitation choice; members who have left are not in it.
+- 2026-12-09 R8-07: Admins prepare General Assemblies in a new "Assembly" tab: date and time with its time zone, in person or online, the agenda, and canceling an assembly once invited.
+- 2026-12-09 R8-05: Admins write an e-mail to all members with simple formatting, see a preview that is exactly the e-mail, and send a test to their own address.
+- 2026-12-09 R8-06: An e-mail to all members is sent in small batches every minute, one member per e-mail, pausing by itself when the mail server refuses and skipping an address only after it was refused three times as non-existent; admins see the progress and can stop it.
+- 2026-12-09 R8-08: Admins send the invitation to a General Assembly at least 14 days ahead, one e-mail per member, with date, time, place or video link and the agenda; members who chose post are listed for the board, as are addresses that failed and members who joined later.
+- 2026-12-09 R8-09: Members see called and past General Assemblies in a new "Assemblies" tab, with date, place or video link, agenda and whether they may vote; the overview names the next assembly.

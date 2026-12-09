@@ -13,6 +13,55 @@
             </dl>
         </div>
 
+        @can('manage-members')
+        <form class="x-card" method="POST" action="{{ route('admin.members.kind', $member) }}" novalidate>
+            @csrf
+            @method('PUT')
+            <h2 class="x-card-h">Kind of membership</h2>
+            @php
+                $kindError = $errors->first('kind') ?: $errors->first('honorary');
+                $kindFailed = $errors->has('kind') || $errors->has('honorary');
+                $currentKind = old('kind', $kindFailed ? null : $member->membership_kind?->value);
+                $currentHonorary = $kindFailed ? (bool) old('honorary') : (bool) $member->honorary;
+            @endphp
+            <fieldset class="x-fieldset" id="f-kind" @if ($kindError) aria-describedby="f-kind-err" @endif>
+                <legend>Kind of membership</legend>
+                @foreach (\App\Members\MembershipKind::cases() as $kind)
+                    <label class="x-check" for="kind-{{ $kind->value }}">
+                        <input type="radio" id="kind-{{ $kind->value }}" name="kind" value="{{ $kind->value }}" @checked($currentKind === $kind->value)>
+                        <span>{{ $kind->label() }}</span>
+                    </label>
+                @endforeach
+                <label class="x-check" for="kind-not-set">
+                    <input type="radio" id="kind-not-set" name="kind" value="" @checked($currentKind === null || $currentKind === '')>
+                    <span>Not set</span>
+                </label>
+                <label class="x-check" for="kind-honorary">
+                    <input type="checkbox" id="kind-honorary" name="honorary" value="1" @checked($currentHonorary)>
+                    <span>Honorary member</span>
+                </label>
+                @if ($kindError)
+                    @php \App\Support\FormErrorTargets::mark('f-kind') @endphp
+                    <p class="x-err" id="f-kind-err">{{ $kindError }}</p>
+                @endif
+            </fieldset>
+            <p class="x-small x-muted">Only ordinary members vote at the General Assembly and can be elected to the board (statutes § 15, § 9). Honorary members keep their kind.</p>
+            <button class="btn btn-primary" type="submit">Save the kind of membership</button>
+        </form>
+        @endcan
+
+        @can('manage-members')
+        <form class="x-card" method="POST" action="{{ route('admin.members.by-post.update', $member) }}" novalidate>
+            @csrf
+            @method('PUT')
+            <h2 class="x-card-h">General Assembly</h2>
+            <p class="x-small" id="by-post-state">{{ $member->invite_by_post ? 'On since '.($member->invite_by_post_at?->format('j F Y') ?? 'an unknown date').'.' : 'Off.' }}</p>
+            <label class="x-check" for="by-post"><input type="checkbox" id="by-post" name="invite_by_post" value="1" aria-describedby="by-post-help" @checked($member->invite_by_post)><span>Send assembly invitations by post, not by e-mail</span></label>
+            <p class="x-small x-muted" id="by-post-help">Only for a member who excluded e-mail by letter or e-mail to the board.</p>
+            <button class="btn btn-primary" type="submit">Save the invitation choice</button>
+        </form>
+        @endcan
+
         <div class="x-card">
             <h2 class="x-card-h">End of membership</h2>
             @if ($errors->first('end'))

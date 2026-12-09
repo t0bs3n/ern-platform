@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  */
 final class Markdown
 {
-    public static function toHtml(?string $markdown): HtmlString
+    public static function toHtml(?string $markdown, bool $keepLocalImages = true): HtmlString
     {
         $html = Str::markdown((string) $markdown, [
             'html_input' => 'escape',
@@ -20,8 +20,8 @@ final class Markdown
         ]);
 
         // No images from other websites (no trackers, docs/DECISIONS.md): they become their description.
-        $html = preg_replace_callback('/<img\s[^>]*>/i', function (array $match): string {
-            if (preg_match('/\ssrc="\/(?!\/)/i', $match[0])) {
+        $html = preg_replace_callback('/<img\s[^>]*>/i', function (array $match) use ($keepLocalImages): string {
+            if ($keepLocalImages && preg_match('/\ssrc="\/(?!\/)/i', $match[0])) {
                 return $match[0];
             }
 
@@ -29,6 +29,15 @@ final class Markdown
         }, $html);
 
         return new HtmlString($html);
+    }
+
+    /**
+     * For e-mail: like toHtml(), and every image becomes its description, also one from this site (a path starting with /
+     * does not work in an e-mail, and nothing may be loaded when it is opened).
+     */
+    public static function forEmail(?string $markdown): HtmlString
+    {
+        return self::toHtml($markdown, false);
     }
 
     /**

@@ -57,3 +57,10 @@ Schedule::command('ern:classify-candidates')->hourly()->withoutOverlapping(30)->
 
 // Delete decided candidates 180 days after the decision (R2-16).
 Schedule::command('ern:prune-candidates')->daily();
+
+// Delete e-mails to all members 2 years after they finished, and their lists of members who could not be reached 90 days after (R8-06).
+Schedule::command('ern:delete-old-mailings')->daily();
+
+// Send the e-mails to all members in small batches (R8-06). A run takes 50 seconds at most; the lock frees itself after 10 minutes.
+// Without the smtp mailer and a from address the command does nothing.
+Schedule::command('ern:send-member-mailings')->everyMinute()->withoutOverlapping(10);

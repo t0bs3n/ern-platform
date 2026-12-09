@@ -3,6 +3,8 @@
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
+use App\Http\Controllers\Admin\AssemblyAdminController;
+use App\Http\Controllers\Admin\AssemblyInvitationController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
@@ -13,6 +15,8 @@ use App\Http\Controllers\Admin\LectureProposalAdminController;
 use App\Http\Controllers\Admin\LectureSeriesAdminController;
 use App\Http\Controllers\Admin\LogsController;
 use App\Http\Controllers\Admin\ManualProposalController;
+use App\Http\Controllers\Admin\MemberMailingController;
+use App\Http\Controllers\Admin\MemberMailingSendController;
 use App\Http\Controllers\Admin\MembersAdminController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
@@ -40,6 +44,7 @@ use App\Http\Controllers\LectureProposalController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MemberAreaController;
+use App\Http\Controllers\MemberAssemblyController;
 use App\Http\Controllers\MyLecturesController;
 use App\Http\Controllers\MyLecturesLinkController;
 use App\Http\Controllers\MyLecturesResendController;
@@ -222,6 +227,15 @@ Route::prefix('members')->group(function () {
         Route::get('data', [ProfileController::class, 'download'])->middleware('throttle:10,1,data-download')->name('.data');
     });
 
+    // The General Assemblies (R8-09). Before the researcher route: `assemblies` is a reserved slug. The controller looks the
+    // assembly up itself (draft, canceled and unknown all answer 404, after the gate).
+    Route::middleware(['auth', 'can:use-member-area'])->prefix('assemblies')->name('members.assemblies')->group(function () {
+        Route::get('/', [MemberAssemblyController::class, 'index']);
+        Route::get('{assembly}', [MemberAssemblyController::class, 'show'])->whereNumber('assembly')->name('.show');
+        Route::get('{assembly}/state', [MemberAssemblyController::class, 'state'])->whereNumber('assembly')
+            ->middleware('throttle:assembly-state')->name('.state');
+    });
+
     // The member directory and researcher pages (R1-13). Last in this group, so the fixed addresses above win.
     $memberSlug = '(?!(?:'.implode('|', User::RESERVED_SLUGS).')(?![a-z0-9-]))[a-z0-9-]+';
     Route::middleware(['auth', 'can:use-member-area'])->group(function () use ($memberSlug) {
@@ -272,7 +286,32 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('members/applications/{application}/decline', [MembersAdminController::class, 'decline'])->name('admin.members.applications.decline');
         // Member list and rights editor (R1-15). Only admins change roles.
         Route::post('members/export', [MembersAdminController::class, 'export'])->middleware('password.confirm')->name('admin.members.export');
+        // "Invite in writing" (R8-04): the members who excluded e-mail for assembly invitations.
+        Route::get('members/by-post', [MembersAdminController::class, 'byPost'])->name('admin.members.by-post');
+        // E-mails to all members (R8-05): write, preview and test. Admins only, no fresh password check
+        // (the release asks it only for sending, R8-06). Before `members/{member}`; `{mailing}` is a number.
+        Route::get('members/mailings', [MemberMailingController::class, 'index'])->name('admin.members.mailings.index');
+        Route::get('members/mailings/new', [MemberMailingController::class, 'create'])->name('admin.members.mailings.create');
+        Route::post('members/mailings', [MemberMailingController::class, 'store'])->name('admin.members.mailings.store');
+        Route::get('members/mailings/{mailing}', [MemberMailingController::class, 'edit'])->whereNumber('mailing')->name('admin.members.mailings.edit');
+        Route::put('members/mailings/{mailing}', [MemberMailingController::class, 'update'])->whereNumber('mailing')->name('admin.members.mailings.update');
+        Route::delete('members/mailings/{mailing}', [MemberMailingController::class, 'destroy'])->whereNumber('mailing')->name('admin.members.mailings.destroy');
+        Route::post('members/mailings/{mailing}/test', [MemberMailingController::class, 'test'])->whereNumber('mailing')
+            ->middleware('throttle:mailing-test')->name('admin.members.mailings.test');
+        // Sending to all members and stopping it (R8-06). The gate comes before the password check.
+        Route::get('members/mailings/{mailing}/send', [MemberMailingSendController::class, 'confirm'])->whereNumber('mailing')
+            ->middleware('password.confirm')->name('admin.members.mailings.send');
+        Route::post('members/mailings/{mailing}/send', [MemberMailingSendController::class, 'send'])->whereNumber('mailing')
+            ->middleware('password.confirm')->name('admin.members.mailings.send.store');
+        Route::post('members/mailings/{mailing}/cancel', [MemberMailingSendController::class, 'cancel'])->whereNumber('mailing')
+            ->middleware('password.confirm')->name('admin.members.mailings.cancel');
         Route::get('members/{member}', [MembersAdminController::class, 'show'])->whereNumber('member')->name('admin.members.show');
+        // The kind of membership (R8-01). The gate comes before the password check.
+        Route::put('members/{member}/kind', [MembersAdminController::class, 'updateKind'])->whereNumber('member')
+            ->middleware('password.confirm')->name('admin.members.kind');
+        // Assembly invitations by post (R8-04). The gate comes before the password check.
+        Route::put('members/{member}/by-post', [MembersAdminController::class, 'updateByPost'])->whereNumber('member')
+            ->middleware('password.confirm')->name('admin.members.by-post.update');
         Route::put('members/{member}/roles', [MembersAdminController::class, 'updateRoles'])->whereNumber('member')
             ->middleware(['can:administer', 'password.confirm'])->name('admin.members.roles');
         // Remove a member's two-factor sign-in (R1-29): for a member who lost the phone and the recovery codes.
@@ -441,6 +480,23 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::middleware('can:administer')->prefix('system/logs')->name('admin.system.logs.')->group(function () {
         Route::redirect('/', '/admin/system/logs/members')->name('index');
         Route::get('{log}', [LogsController::class, 'index'])->name('show');
+    });
+
+    // Assembly tab (R8-07): the admins prepare a General Assembly. The gate is route middleware, but an unknown id answers 404 before the gate (the binding runs first), as on the other tabs.
+    Route::middleware('can:run-assembly')->prefix('assembly')->name('admin.assembly.')->group(function () {
+        Route::get('/', [AssemblyAdminController::class, 'index'])->name('index');
+        Route::get('new', [AssemblyAdminController::class, 'create'])->name('create');
+        Route::post('/', [AssemblyAdminController::class, 'store'])->name('store');
+        Route::get('{assembly}', [AssemblyAdminController::class, 'edit'])->whereNumber('assembly')->name('edit');
+        Route::put('{assembly}', [AssemblyAdminController::class, 'update'])->whereNumber('assembly')->name('update');
+        Route::delete('{assembly}', [AssemblyAdminController::class, 'destroy'])->whereNumber('assembly')->name('destroy');
+        Route::get('{assembly}/cancel', [AssemblyAdminController::class, 'confirmCancel'])->whereNumber('assembly')->name('cancel');
+        Route::post('{assembly}/cancel', [AssemblyAdminController::class, 'cancel'])->whereNumber('assembly')->name('cancel.store');
+        // The invitation (R8-08): the gate first, then the fresh password check, so a wrong role gets 403 and never sees the password page.
+        Route::get('{assembly}/invite', [AssemblyInvitationController::class, 'confirm'])->whereNumber('assembly')
+            ->middleware('password.confirm')->name('invite');
+        Route::post('{assembly}/invite', [AssemblyInvitationController::class, 'send'])->whereNumber('assembly')
+            ->middleware('password.confirm')->name('invite.store');
     });
 
     Route::get('{tab}', [AdminAreaController::class, 'show'])->whereAlpha('tab')->name('admin.tab');

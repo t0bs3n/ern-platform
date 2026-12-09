@@ -24,6 +24,7 @@ class AdminAreaTest extends TestCase
         return [
             'overview' => ['/admin', Role::Editor, Role::Member],
             'members' => ['/admin/members', Role::Admin, Role::ConferenceTeam],
+            'assembly' => ['/admin/assembly', Role::Admin, Role::ConferenceTeam],
             'conference (team)' => ['/admin/conference', Role::ConferenceTeam, Role::Editor],
             'conference (reviewer)' => ['/admin/conference', Role::Reviewer, Role::DatabaseLead],
             'conference (final editor)' => ['/admin/conference', Role::FinalEditor, Role::LectureTeam],
@@ -59,7 +60,7 @@ class AdminAreaTest extends TestCase
         $response = $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin');
 
         $response->assertOk();
-        foreach (['members', 'conference', 'database', 'teaching', 'content', 'system'] as $tab) {
+        foreach (['members', 'assembly', 'conference', 'database', 'teaching', 'content', 'system'] as $tab) {
             // The Database tab opens on its queue (R2-17), the Teaching tab on its proposals (R3-17).
             $response->assertSee('class="x-tab" href="'.url('/admin/'.$tab.(['database' => '/queue', 'teaching' => '/proposals'][$tab] ?? '')).'"', false);
         }

@@ -27,6 +27,7 @@ class AdminAreaController extends Controller
     public const TABS = [
         'overview' => ['Overview', ['open-admin-area']],
         'members' => ['Members', ['manage-members']],
+        'assembly' => ['Assembly', ['run-assembly']],
         'conference' => ['Conference', ['manage-conference', 'review-submissions', 'decide-submissions']],
         'database' => ['Database', ['manage-database']],
         'teaching' => ['Teaching', ['manage-teaching']],

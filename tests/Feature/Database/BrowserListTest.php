@@ -613,6 +613,24 @@ class BrowserListTest extends TestCase
     {
         $script = file_get_contents(public_path('js/ern.js'));
 
+        // The one place that talks to the server is the General Assembly page block (R8-09): it reads a number from the
+        // member's own session and sends nothing. Everything else must stay free of network calls.
+        $start = strpos($script, '// General Assembly page (R8-09)');
+        $end = strpos($script, '// End of the General Assembly page block.');
+        $this->assertNotFalse($start);
+        $this->assertNotFalse($end);
+        $this->assertGreaterThan($start, $end);
+        $block = substr($script, $start, $end - $start);
+        $this->assertLessThan(3000, strlen($block), 'the exception must stay small');
+        $script = substr($script, 0, $start).substr($script, $end);
+        $this->assertSame(1, substr_count($block, 'fetch('));
+        $this->assertSame(1, substr_count($block, 'XMLHttpRequest'), 'the name appears once, in the header');
+        $this->assertStringContainsString("headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }", $block);
+        $this->assertStringContainsString('data-assembly-state', $block);
+        foreach (['localStorage', 'sessionStorage', 'document.cookie', 'sendBeacon', 'method:', 'FormData', 'body:', 'eval(', 'insertAdjacentHTML', 'innerHTML', 'WebSocket', 'EventSource'] as $forbidden) {
+            $this->assertStringNotContainsString($forbidden, $block, $forbidden);
+        }
+
         $this->assertStringContainsString('ern.saved.v1', $script);
         foreach (['document.cookie', 'sessionStorage', 'fetch(', 'XMLHttpRequest', 'sendBeacon', 'eval(', 'insertAdjacentHTML'] as $forbidden) {
             $this->assertStringNotContainsString($forbidden, $script, $forbidden);

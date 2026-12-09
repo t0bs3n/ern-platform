@@ -7,6 +7,7 @@ use App\Mail\ConfirmNewEmail;
 use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
 use App\Members\EmailChangeLink;
+use App\Members\MembershipKind;
 use App\Models\MembershipDecision;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
@@ -406,6 +407,42 @@ class ProfileTest extends TestCase
         $this->actingAs($viewer)->get('/members/directory?q=Uppsala')->assertDontSee('Lindqvist');
         $this->actingAs($viewer)->get('/members/'.$this->member->slug)->assertOk()->assertDontSee('Uppsala');
         $this->assertNotContains('city', User::DIRECTORY_COLUMNS);
+    }
+
+    public function test_the_member_sees_their_own_kind(): void
+    {
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()->assertSee('Your membership: Not set yet. The board adds it.');
+
+        $this->member->forceFill(['membership_kind' => MembershipKind::Ordinary])->save();
+        $this->actingAs($this->member)->get('/members/profile')->assertSee('Your membership: Ordinary member', false)->assertDontSee('honorary member');
+
+        $this->member->forceFill(['membership_kind' => MembershipKind::Extraordinary, 'honorary' => true])->save();
+        $this->actingAs($this->member)->get('/members/profile')->assertSee('Your membership: Extraordinary member, honorary member', false);
+    }
+
+    public function test_the_download_holds_the_own_kind_and_honorary_mark_not_another_members(): void
+    {
+        User::factory()->extraordinary()->honorary()->create();
+        $this->member->forceFill(['membership_kind' => MembershipKind::Ordinary])->save();
+
+        $data = $this->actingAs($this->member)->get('/members/profile/data')->assertOk()->json();
+        $this->assertSame('Ordinary member', $data['kind_of_membership']);
+        $this->assertFalse($data['honorary_member']);
+
+        $this->member->forceFill(['membership_kind' => null, 'honorary' => true])->save();
+        $data = $this->actingAs($this->member)->get('/members/profile/data')->json();
+        $this->assertSame('Not set', $data['kind_of_membership']);
+        $this->assertTrue($data['honorary_member']);
+    }
+
+    public function test_the_profile_form_cannot_set_the_kind_or_the_mark(): void
+    {
+        $this->actingAs($this->member)->put('/members/profile', $this->details() + ['membership_kind' => 'ordinary', 'honorary' => '1'])
+            ->assertRedirect('/members/profile');
+
+        $member = $this->member->fresh();
+        $this->assertNull($member->membership_kind);
+        $this->assertFalse($member->honorary);
     }
 
     public function test_the_download_holds_the_own_data_only_as_a_json_file(): void

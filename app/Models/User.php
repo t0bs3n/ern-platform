@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Role;
 use App\Mail\PasswordResetLink;
+use App\Members\MembershipKind;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -21,7 +22,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 use Throwable;
 
 // approved_at, imported_at and invited_at are deliberately not fillable: only the approval (R1-10) and the
-// import and invitations (R1-19) set them.
+// import and invitations (R1-19) set them. The same holds for membership_kind and honorary: only the admin form,
+// the approval, R8-02 and R8-16. invite_by_post and invite_by_post_at (R8-04) are set only by App\Members\InviteByPost.
 #[Fillable([
     'first_name', 'last_name', 'slug', 'email', 'password', 'institution', 'country', 'city',
     'career_stage', 'interests', 'orcid', 'discord_name', 'listed_in_directory',
@@ -44,7 +46,7 @@ class User extends Authenticatable
     ];
 
     /** Addresses under /members that a member's page (R1-13) can never use as its slug. */
-    public const RESERVED_SLUGS = ['sign-in', 'sign-out', 'forgot-password', 'reset-password', 'directory', 'profile', 'activate', 'confirm-password', 'two-factor', 'two-factor-challenge'];
+    public const RESERVED_SLUGS = ['sign-in', 'sign-out', 'forgot-password', 'reset-password', 'directory', 'profile', 'activate', 'confirm-password', 'two-factor', 'two-factor-challenge', 'assemblies'];
 
     /** A slug made from the name that is not reserved and not taken: "Tomás Herrera" becomes "tomas-herrera". */
     public static function uniqueSlug(string $firstName, string $lastName): string
@@ -72,6 +74,10 @@ class User extends Authenticatable
             'listed_in_directory' => 'boolean',
             'open_to_collaboration' => 'boolean',
             'show_discord_in_directory' => 'boolean',
+            'membership_kind' => MembershipKind::class,
+            'honorary' => 'boolean',
+            'invite_by_post' => 'boolean',
+            'invite_by_post_at' => 'datetime',
             'pending_email_requested_at' => 'datetime',
             'membership_end_requested_at' => 'datetime',
             'membership_ended_at' => 'datetime',

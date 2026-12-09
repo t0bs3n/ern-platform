@@ -36,6 +36,33 @@ class MemberAdminLog extends Model
 
     public const INVITATIONS_SENT = 'invitations_sent';
 
+    // The kind of membership (R8-01): set by an admin or by the approval; the honorary mark set or removed. Ids and words only.
+    public const KIND_SET = 'kind_set';
+
+    public const HONORARY_SET = 'honorary_set';
+
+    public const HONORARY_REMOVED = 'honorary_removed';
+
+    // Assembly invitations by post (R8-04): the switch turned on or off by the member (no actor) or by an admin. Ids only.
+    public const BY_POST_ON = 'by_post_on';
+
+    public const BY_POST_OFF = 'by_post_off';
+
+    // A General Assembly prepared or canceled (R8-07): the actor, no member, detail `assembly:<id>`.
+    public const ASSEMBLY_CREATED = 'assembly_created';
+
+    public const ASSEMBLY_CANCELED = 'assembly_canceled';
+
+    // An e-mail to all members (R8-06): finished (actor: who started it, detail `mailing:<id> sent:<n>`) or stopped by an admin (detail `mailing:<id>`). No subject, no address.
+    public const MAILING_SENT = 'mailing_sent';
+
+    public const MAILING_CANCELED = 'mailing_canceled';
+
+    // The invitation of a General Assembly (R8-08): started (actor, detail `assembly:<id> mailing:<id>`) and finished sending (actor: who started it, detail `mailing:<id> sent:<n> post:<k>`). Ids and numbers only.
+    public const ASSEMBLY_INVITED = 'assembly_invited';
+
+    public const INVITATION_SENT = 'invitation_sent';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

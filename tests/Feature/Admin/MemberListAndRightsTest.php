@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Members\ChangeRoles;
 use App\Members\DecisionException;
 use App\Members\MemberListCsv;
+use App\Members\MembershipKind;
 use App\Models\MemberAdminLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,7 +73,7 @@ class MemberListAndRightsTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/members')->assertOk()
             ->assertSee('Member list')
             ->assertSee('Export the list')
-            ->assertSee('<th>Name</th><th>Status</th><th>Country</th><th>Role on the platform</th>', false)
+            ->assertSee('<th>Name</th><th>Status</th><th>Country</th><th>Kind</th><th>Role on the platform</th>', false)
             ->assertSee('Lukas Brandt')
             ->assertSee('Professor')
             ->assertSee('Edit rights')
@@ -256,28 +257,127 @@ class MemberListAndRightsTest extends TestCase
         }
     }
 
-    public function test_the_export_is_a_logged_csv_with_the_agreed_columns_and_no_e_mail(): void
+    /** @return list<list<string|null>> the rows of the file, header first */
+    private function exportRows(): array
     {
-        $this->member->forceFill(['membership_end_requested_at' => '2026-11-20 10:00:00'])->save();
-        User::factory()->unapproved()->create(['first_name' => 'Pending']);
-        User::factory()->create(['first_name' => '=HYPERLINK("http://evil.example")', 'institution' => '@SUM(1)', 'country' => '-2+3']);
+        $csv = $this->actingAs($this->admin)->post('/admin/members/export')->assertOk()->streamedContent();
+        $rows = array_map(fn ($line) => str_getcsv($line, ',', '"', ''), array_filter(explode("\n", trim(substr($csv, 3)))));
 
-        $response = $this->actingAs($this->admin)->post('/admin/members/export')->assertOk();
-        $csv = $response->streamedContent();
+        return array_values($rows);
+    }
 
-        $this->assertStringContainsString('attachment; filename=ern-members-', $response->headers->get('Content-Disposition'));
-        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
-        $this->assertStringStartsWith("\xEF\xBB\xBF".implode(',', array_map(fn ($c) => str_contains($c, ' ') ? '"'.$c.'"' : $c, MemberListCsv::COLUMNS)), $csv);
-        $this->assertStringContainsString('Lukas,Brandt,Professor', $csv);
-        $this->assertStringContainsString('2026-11-20', $csv);
-        $this->assertStringNotContainsString('@example.test', $csv);
-        $this->assertStringNotContainsString('Pending', $csv);
-        $this->assertStringContainsString("'=HYPERLINK", $csv);
-        $this->assertStringContainsString("'@SUM(1)", $csv);
-        $this->assertStringContainsString("'-2+3", $csv);
+    private function rowOf(array $rows, string $firstName): array
+    {
+        foreach ($rows as $row) {
+            if ($row[0] === $firstName) {
+                return $row;
+            }
+        }
+        $this->fail('No row for '.$firstName);
+    }
+
+    public function test_the_export_holds_the_e_mail_kind_and_honorary_mark_of_approved_members(): void
+    {
+        $this->member->forceFill(['membership_kind' => MembershipKind::Ordinary, 'honorary' => true, 'invite_by_post' => true])->save();
+        User::factory()->extraordinary()->create(['first_name' => 'Extra', 'email' => 'extra@example.test']);
+        User::factory()->create(['first_name' => 'Unset', 'email' => 'unset@example.test', 'membership_kind' => null]);
+
+        $rows = $this->exportRows();
+
+        $this->assertSame(MemberListCsv::COLUMNS, $rows[0]);
+        $this->assertSame(['Lukas', 'Brandt', 'lukas@example.test', 'Professor', 'Rhein University (example)', 'Germany'], array_slice($this->rowOf($rows, 'Lukas'), 0, 6));
+        $lukas = array_combine(MemberListCsv::COLUMNS, $this->rowOf($rows, 'Lukas'));
+        $this->assertSame(['Ordinary', 'Yes', 'Yes'], [$lukas['Kind'], $lukas['Honorary'], $lukas['Invitation by post']]);
+        $extra = array_combine(MemberListCsv::COLUMNS, $this->rowOf($rows, 'Extra'));
+        $this->assertSame(['extra@example.test', 'Extraordinary', 'No', 'No'], [$extra['E-mail'], $extra['Kind'], $extra['Honorary'], $extra['Invitation by post']]);
+        $unset = array_combine(MemberListCsv::COLUMNS, $this->rowOf($rows, 'Unset'));
+        $this->assertSame(['unset@example.test', 'Not set'], [$unset['E-mail'], $unset['Kind']]);
+    }
+
+    public function test_the_export_never_holds_a_pending_e_mail_address(): void
+    {
+        $this->member->forceFill(['pending_email' => 'new-address@example.test'])->save();
+
+        $csv = $this->actingAs($this->admin)->post('/admin/members/export')->assertOk()->streamedContent();
+
+        $this->assertStringContainsString('lukas@example.test', $csv);
+        $this->assertStringNotContainsString('new-address@example.test', $csv);
+    }
+
+    public function test_the_export_leaves_out_unapproved_ended_and_leaving_members(): void
+    {
+        User::factory()->unapproved()->create(['first_name' => 'Pending', 'email' => 'pending@example.test']);
+        User::factory()->create(['first_name' => 'Restored', 'email' => 'restored@example.test', 'membership_ended_at' => now()]);
+        User::factory()->create(['first_name' => 'Leaving', 'email' => 'leaving@example.test', 'membership_end_requested_at' => '2026-11-20 10:00:00']);
+        User::factory()->create(['first_name' => '', 'last_name' => '', 'email' => 'ended-99@members.invalid', 'approved_at' => null, 'membership_ended_at' => now()]);
+
+        $csv = $this->actingAs($this->admin)->post('/admin/members/export')->assertOk()->streamedContent();
+
+        foreach (['Pending', 'Restored', 'Leaving', 'pending@', 'restored@', 'leaving@', 'members.invalid'] as $text) {
+            $this->assertStringNotContainsString($text, $csv);
+        }
+        $this->assertCount(3, $this->exportRows());
+        $this->assertSame('rows:2', MemberAdminLog::latest('id')->first()->detail);
+    }
+
+    public function test_the_formula_guard_covers_the_new_cells(): void
+    {
+        $this->member->forceFill(['email' => '-x@example.test'])->save();
+        User::factory()->create(['first_name' => '=HYPERLINK("http://evil.example")', 'institution' => '@SUM(1)', 'country' => '-2+3', 'email' => '+y@example.test']);
+
+        $csv = $this->actingAs($this->admin)->post('/admin/members/export')->assertOk()->streamedContent();
+
+        foreach (["'=HYPERLINK", "'@SUM(1)", "'-2+3", "'-x@example.test", "'+y@example.test"] as $text) {
+            $this->assertStringContainsString($text, $csv);
+        }
+    }
+
+    public function test_the_export_is_logged_with_the_row_count_and_no_name_or_address(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/members/export')->assertOk();
 
         $log = MemberAdminLog::sole();
-        $this->assertSame([MemberAdminLog::LIST_EXPORTED, $this->admin->id, 'rows:3'], [$log->action, $log->actor_id, $log->detail]);
+        $this->assertSame([MemberAdminLog::LIST_EXPORTED, $this->admin->id, 'rows:2'], [$log->action, $log->actor_id, $log->detail]);
+        $this->assertStringNotContainsString('@', json_encode($log->getAttributes()));
+        $this->assertStringNotContainsString('Lukas', json_encode($log->getAttributes()));
+    }
+
+    public function test_the_export_is_never_cached_and_is_an_attachment(): void
+    {
+        $response = $this->actingAs($this->admin)->post('/admin/members/export')->assertOk();
+
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('attachment; filename=ern-members-', $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
+    }
+
+    public function test_the_members_page_shows_the_warning_above_the_export_button(): void
+    {
+        $html = $this->actingAs($this->admin)->get('/admin/members')->assertOk()->getContent();
+
+        $note = 'The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done.';
+        $this->assertStringContainsString('id="export-note"', $html);
+        $this->assertStringContainsString($note, $html);
+        $this->assertStringContainsString('aria-describedby="export-note"', $html);
+        $this->assertLessThan(strpos($html, 'Export the list'), strpos($html, $note));
+    }
+
+    public function test_the_member_list_page_still_shows_no_e_mail(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/members')->assertOk()->assertDontSee('lukas@example.test');
+    }
+
+    public function test_a_lecture_team_member_and_a_database_lead_are_refused_the_export_with_403(): void
+    {
+        foreach ([Role::LectureTeam, Role::DatabaseLead] as $role) {
+            $user = User::factory()->withRoles($role)->create();
+            $this->actingAs($user)->post('/admin/members/export')->assertForbidden();
+            $this->withSession(['auth.password_confirmed_at' => now()->subHour()->unix()]);
+            $this->actingAs($user)->post('/admin/members/export')->assertForbidden();
+        }
+
+        $this->assertDatabaseCount('member_admin_log', 0);
     }
 
     public function test_the_export_needs_a_post(): void

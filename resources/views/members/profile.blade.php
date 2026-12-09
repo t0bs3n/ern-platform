@@ -19,6 +19,7 @@
             @csrf
             @method('PUT')
             <h2 class="x-card-h">My details</h2>
+            <p class="x-small" id="my-membership">Your membership: {{ $member->membership_kind ? $member->membership_kind->label().($member->honorary ? ', honorary member' : '') : 'Not set yet. The board adds it.' }}</p>
             <div class="x-two">
                 <x-field name="first_name" label="First name" :value="old('first_name', $member->first_name)" autocomplete="given-name" />
                 <x-field name="last_name" label="Last name" :value="old('last_name', $member->last_name)" autocomplete="family-name" />
@@ -31,6 +32,8 @@
             <x-field name="orcid" label="ORCID iD" :value="old('orcid', $member->orcid)" help="In the form 0000-0000-0000-0000." />
             <x-field name="discord_name" label="Discord name" :value="old('discord_name', $member->discord_name)" />
 
+            {{-- Only this form flashes first_name. A box left empty is not flashed at all, so after an error here it stays empty; after an error in another form the saved value shows. --}}
+            @php($detailsSent = array_key_exists('first_name', session()->getOldInput()))
             <h2 class="x-card-h" style="margin-top:1.5rem">Visibility</h2>
             <p class="x-small x-muted">Signed-in members see your name, career stage, institution, country, research interests and ORCID iD. Never your e-mail address.</p>
             @foreach ([
@@ -38,8 +41,12 @@
                 'open_to_collaboration' => 'I am open to collaboration requests',
                 'show_discord_in_directory' => 'Show my Discord name in the member directory',
             ] as $field => $label)
-                <label class="x-check" for="f-{{ $field }}"><input type="checkbox" id="f-{{ $field }}" name="{{ $field }}" value="1" @checked(old($field, $member->{$field}))><span>{{ $label }}</span></label>
+                <label class="x-check" for="f-{{ $field }}"><input type="checkbox" id="f-{{ $field }}" name="{{ $field }}" value="1" @checked($detailsSent ? old($field) : $member->{$field})><span>{{ $label }}</span></label>
             @endforeach
+
+            <h2 class="x-card-h" style="margin-top:1.5rem">General Assembly</h2>
+            <label class="x-check" for="f-invite_by_post"><input type="checkbox" id="f-invite_by_post" name="invite_by_post" value="1" aria-describedby="f-invite_by_post-help" @checked($detailsSent ? old('invite_by_post') : $member->invite_by_post)><span>Send assembly invitations by post, not by e-mail</span></label>
+            <p class="x-small x-muted" id="f-invite_by_post-help">Under the statutes (§ 13 (4)) an e-mail is enough unless you exclude it. If you switch this on, the board invites you by letter to the address it has for you. The platform does not store postal addresses: if the board may not have yours, write to board@esportsresearch.net.</p>
             <button class="btn btn-primary" type="submit" style="margin-top:.75rem">Save changes</button>
         </form>
 

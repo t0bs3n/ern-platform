@@ -8,6 +8,7 @@ use App\Members\ErasureList;
 use App\Members\ErasureListException;
 use App\Members\PrivilegedRoles;
 use App\Members\ReapplyEndedMemberships;
+use App\Models\MemberMailing;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
 use App\Models\User;
@@ -27,7 +28,7 @@ use Illuminate\Support\Facades\Storage;
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
  * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
- * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) again. The output is public: it holds numbers, never a member's id or name.
+ * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) again, and stops every e-mail to all members that was going out (R8-06). The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -140,6 +141,10 @@ class RestoreBackup extends Command
             Artisan::call('ern:delete-old-proposals');
 
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
+            // The cursor of a mailing that was going out is as old as the backup: going on would send to many members a
+            // second time. So every open e-mail to all members is stopped (R8-06, decided by Tobi on 9 December 2026).
+            $stoppedMailings = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)
+                ->update(MemberMailing::stopValues());
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
             $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);
@@ -155,6 +160,7 @@ class RestoreBackup extends Command
         // Fixed text, nothing from the database (R3-26, security review P4).
         $this->warn('Teaching: changes made after the backup date are lost. Private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.');
         $this->info('Ended memberships applied again: '.$reapplied.'.');
+        $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');
         $this->info('Permissions withdrawn again: '.$withdrawn['units'].' units, '.$withdrawn['proposals'].' proposals.');
         if ($backupTime->lessThan(CarbonImmutable::now('UTC')->subDays(WithdrawalRecord::KEEP_DAYS))) {
             $this->warn('The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units.');

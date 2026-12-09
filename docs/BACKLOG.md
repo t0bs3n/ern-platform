@@ -1637,7 +1637,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 5. **A former board member who leaves ERN.** When a membership ends, the account is anonymized. Recommended: an About Us entry linked to that account is unlinked, its term ends on that day, and the name with the years stays under "Former board members" (association history, published with the person's agreement); the institution and the photo go. The privacy policy says so. If the answer is no, the entry is deleted instead. (Needed by R8-18, R8-19.)
    Answered 2026-12-09: as recommended.
 
-### [ ] R8-01 Kind of membership on each member
+### [x] R8-01 Kind of membership on each member (2026-12-09)
 - Model: opus
 - Needs: R3-34, question 2
 - Can: An admin sees and sets whether a member is an ordinary or an extraordinary member, and whether honorary, so the platform knows who may vote and stand for the board.
@@ -1667,7 +1667,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `docs/DEPLOY.md`: a section "Setting the kinds of membership (live only)" in the form of "Importing the members".
 - Test: An invented file sets kinds and marks; a dry run changes nothing; one bad row stops all; unknown and ended addresses are reported by row only; the output holds no name or address; the file is deleted after success and kept after a refusal; the command refuses outside production, also as a dry run; the workflow offers only `live` and passes the workflow file tests. The import of R1-19 with and without the new columns.
 
-### [ ] R8-03 Member export with the e-mail address
+### [x] R8-03 Member export with the e-mail address (2026-12-09)
 - Model: opus
 - Needs: R8-01
 - Can: The board gets a member list with e-mail addresses, kinds and the invitation choice, to invite members and check the register (decided by Tobi on 9 December 2026, R1-15 question 1).
@@ -1679,7 +1679,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `docs/privacy-policy-draft.md` section 4: the sentence "It holds no e-mail addresses." becomes the new content (the marker for release 8 goes).
 - Test: The file holds the address, kind and mark of approved members and nothing of an ended one; formula guard on the new cells; the log line; a member and an editor are refused with 403, a guest is sent to sign-in; without a fresh password check the password is asked first.
 
-### [ ] R8-04 "Send assembly invitations by post"
+### [x] R8-04 "Send assembly invitations by post" (2026-12-09)
 - Model: opus
 - Needs: R8-01
 - Can: A member who does not want invitations by e-mail says so in the profile (statutes § 13 (4)); the board sees whom to invite in writing.
@@ -1692,7 +1692,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Download my data" adds `assembly_invitations_by_post` and its time.
 - Test: The member switches it on and off, the time is stored and cleared; another member's switch cannot be changed (no member id in the form); the admin switch with log lines; the list shows exactly the members with the switch and no ended member; access on both admin addresses as stated for the release; a guest posting the profile is sent to sign-in.
 
-### [ ] R8-05 E-mail to all members: write, preview and test
+### [x] R8-05 E-mail to all members: write, preview and test (2026-12-09)
 - Model: opus
 - Needs: R8-04
 - Can: An admin writes one message to all members, sees exactly how it will look, and sends a test to their own address.
@@ -1700,14 +1700,14 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - Migrations `member_mailings` and `member_mailing_failures` as in `docs/DATA_MODEL.md`; models; `created_by`, `sent_by` and `member_mailing_failures.user_id` in `REFERENCES`.
   - `GET /admin/members/mailings`: the list "E-mails to all members" (subject, status, started, "sent to N of M", by whom), newest first, with "Write an e-mail to all members".
-  - `GET /admin/members/mailings/new` and `/{mailing}`: fields "Subject" (at most 150) and "Message" (at most 10,000, Markdown, help line "Plain text. Lines starting with - become a list. Links are written as https://... ."); "Save the draft"; "Preview" shows the HTML and the plain text side by side; "Send a test to me" sends it once to the admin's own address (5 an hour per admin) with "[Test]" before the subject.
+  - `GET /admin/members/mailings/new` and `/{mailing}`: fields "Subject" (at most 150) and "Message" (at most 10,000, Markdown, help line "Plain text. Lines starting with - become a list. Links are written as https://..."); "Save the draft"; "Preview" shows the HTML and the plain text side by side; "Send a test to me" sends it once to the admin's own address (5 an hour per admin) with "[Test]" before the subject.
   - Every message ends with the fixed footer: "You receive this e-mail because you are a member of the Esports Research Network. Questions: board@esportsresearch.net." No unsubscribe link (DECISIONS: members cannot opt out of association messages; R8-04 covers invitations).
-  - The page states who will receive it: "This goes to N approved members, one e-mail each. Nobody sees another member's address." Ended, unapproved and imported members without a password are counted as members (they are members); ended ones are never counted.
+  - The page states who will receive it: "This goes to N approved members, one e-mail each. Nobody sees another member's address." Approved members count, including imported members without a password; ended accounts, unapproved accounts and members who sent "End my membership" never count (decided by Tobi on 9 December 2026).
   - A draft can be changed and deleted; once sending started it is read-only.
   - `App\Mail\MemberMailingMail` (HTML and plain text).
 - Test: Draft, change, preview, delete; the test goes only to the admin's own address and is limited; raw HTML in the message is not rendered; the footer is in both versions; the count leaves out ended and unapproved accounts; access on every address as stated for the release.
 
-### [ ] R8-06 E-mail to all members: sending in batches
+### [x] R8-06 E-mail to all members: sending in batches (2026-12-09)
 - Model: opus
 - Needs: R8-05
 - Can: The message reaches every member through the hosting's mailbox without hitting its limit, and the board sees when it went out and to how many.
@@ -1723,7 +1723,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The mailer must be `smtp` on staging and live (as `ern:invite-members`); otherwise the command sends nothing and the page says "Sending is switched off: the mail settings are not complete." (new wording).
 - Test: A run sends at most one batch in id order and moves the cursor; a member approved during sending above the cursor gets it, one below does not; an ended member never; an unusable address is skipped and listed; a transport error pauses and the next run continues without sending anyone twice; two runs at once send nothing twice; the record counts; a canceled mailing sends no more; no e-mail address in any log line or the database; one recipient per e-mail; the delete job with a fake clock; access and the fresh password check on the send and cancel addresses.
 
-### [ ] R8-07 Assemblies in the admin area
+### [x] R8-07 Assemblies in the admin area (2026-12-09)
 - Model: opus
 - Needs: R8-01
 - Can: An admin prepares a General Assembly: title, date and time, in person, hybrid or online, place or video link, and the agenda.
@@ -1737,7 +1737,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Log lines `assembly_created`, `assembly_canceled` in `member_admin_log` (detail `assembly:<id>`).
 - Test: Create, change, delete a draft; the format rules for place and link; a link that is not https is refused; the agenda limits; locked fields after the status `invited` (set directly in the test); cancel; raw HTML in the agenda is not rendered; access on every address as stated for the release.
 
-### [ ] R8-08 The invitation
+### [x] R8-08 The invitation (2026-12-09)
 - Model: opus
 - Needs: R8-06, R8-07
 - Can: The board invites every member at least 14 days ahead, with the agenda, the time and the place, by e-mail, except members who asked for post (§ 13 (4), (5)).
@@ -1751,7 +1751,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The list "Invite in writing" (R8-04) shows, for this assembly, the members with the post switch and those whose address could not be used.
 - Test: The preview; sending refused 14 and accepted 15 days ahead (fake clock, Berlin and another zone); the members with the post switch get nothing and are counted; the e-mail holds date, zone, place or link and the numbered agenda in both versions, and no other member's address; a second send is refused; the late-batch warning; access and the fresh password check.
 
-### [ ] R8-09 Assembly pages for members
+### [x] R8-09 Assembly pages for members (2026-12-09)
 - Model: opus
 - Needs: R8-08
 - Can: A member finds the next General Assembly in the member area, with date, place or video link and agenda, and later reads what was decided.
@@ -1784,6 +1784,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: none: new screen, wording listed in the task (no screen: data and one function)
 - Do:
   - Migrations `assembly_votes`, `assembly_candidates`, `assembly_vote_exclusions`, `assembly_voters`, `assembly_ballots` exactly as in `docs/DATA_MODEL.md`, with their `REFERENCES` entries.
+  - A member who sent "End my membership" (`membership_end_requested_at` set) never votes: `Eligibility` refuses them like an extraordinary member, using `MembershipKind::mayVote()`, which R8-09 changed (decided by Tobi, 9 December 2026). Test it.
   - `App\Assembly\Eligibility::check(User, AssemblyVote)`: the reasons "This vote is not open.", "Only ordinary members vote (statutes § 15).", "You are not on the attendance list. Press "I am present" first.", "You are the subject of this vote and do not vote on it (statutes § 7, § 4).", "You are left out of this vote.", "You have voted already in this vote." (new wording).
   - `App\Assembly\CastBallot` as in "Secret ballots", points 1 to 5: one transaction, vote row locked, eligibility checked inside the lock, voters row then ballot row with a random 32-character hex id, nothing else written. A question takes `yes`, `no` or `abstain`; an election takes 0 to `places` distinct candidate ids of that vote, stored sorted. A database error is caught and thrown again as `App\Assembly\BallotNotStored` without message or bindings.
   - The `AssemblyBallot` model: no timestamps, not incrementing, string key, no `HasUuids`, nothing fillable from a request.
@@ -1882,6 +1883,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Profile: when an entry is linked, the switch "Show my photo on About Us" (help line: "About Us is public. Your name and institution are shown there because you are on the board or a volunteer.") (new wording).
   - About Us: a linked entry shows the profile's name and institution, the photo only with the switch (served at `GET /about/people/{person}/photo`, public, `Cache-Control: public, max-age=300`, 404 without link, switch or photo), and, for signed-in members only and only when the member is listed, a link to the researcher page.
   - `AnonymizeMember`: a linked entry is unlinked, keeps the `name` copy, loses the affiliation (question 5; if the answer is no, the entry is deleted instead).
+  - The member page (R8-01) shows the board warning when a linked entry exists and the kind leaves `ordinary`: "This member is on the board. The office ends with the ordinary membership (statutes § 9 (2)). Update About Us." R8-19 narrows it to open terms. Match on the link `team_members.user_id`, never on the name.
 - Test: Link and unlink with `content_log` lines; the page shows profile data while linked; the photo shows only with the switch; the photo address answers 404 without a link, without the switch or without a photo; the researcher link only for a signed-in member and a listed account; ending the membership unlinks and keeps the name; an editor links, a member and a Database Lead are refused with 403, a guest is sent to sign-in.
 
 ### [ ] R8-19 Board terms and former board members

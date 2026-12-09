@@ -3,6 +3,7 @@
 namespace App\Members;
 
 use App\Enums\Role;
+use App\Models\MemberAdminLog;
 use App\Models\MembershipApplication;
 use App\Models\MembershipDecision;
 use App\Models\User;
@@ -12,13 +13,13 @@ use Illuminate\Support\Facades\DB;
 /**
  * Approves an application (R1-10): creates the approved member with the member role,
  * logs the decision and deletes the application, whose details now live on the member.
- * The city is kept too, but only the member and the admins see it, never the directory.
+ * The admin chooses the kind of membership (R8-01), and the choice is logged. The city is kept too, but only the member and the admins see it, never the directory.
  */
 final class ApproveApplication
 {
-    public function __invoke(MembershipApplication $application, User $decider): User
+    public function __invoke(MembershipApplication $application, User $decider, MembershipKind $kind): User
     {
-        return DB::transaction(function () use ($application, $decider) {
+        return DB::transaction(function () use ($application, $decider, $kind) {
             $application = MembershipApplication::whereKey($application->id)->lockForUpdate()->first();
 
             if ($application === null || $application->status !== MembershipApplication::OPEN) {
@@ -42,7 +43,7 @@ final class ApproveApplication
             ]);
             $member->slug = User::uniqueSlug($application->first_name, $application->last_name);
             try {
-                $member->forceFill(['password' => null, 'approved_at' => now()])->save();
+                $member->forceFill(['password' => null, 'approved_at' => now(), 'membership_kind' => $kind])->save();
             } catch (UniqueConstraintViolationException $e) {
                 // Two approvals at the same moment: of one address, or of two people with one name.
                 // Only the database's own message names the index; the full message lists every column.
@@ -62,6 +63,8 @@ final class ApproveApplication
                 'applied_at' => $application->created_at->toDateString(),
                 'agreed_at' => $application->agreed_at,
             ])->save();
+
+            MemberAdminLog::write(MemberAdminLog::KIND_SET, $decider->id, $member->id, null, $kind->value);
 
             $application->delete();
 

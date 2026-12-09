@@ -9,6 +9,8 @@ use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
 use App\Members\EmailChangeLink;
 use App\Members\EndSessions;
+use App\Members\InviteByPost;
+use App\Members\MembershipKind;
 use App\Models\LectureProposal;
 use App\Models\MembershipDecision;
 use App\Models\User;
@@ -39,7 +41,7 @@ class ProfileController extends Controller
         return view('members.profile', ['member' => $request->user()]);
     }
 
-    public function update(ProfileRequest $request): RedirectResponse
+    public function update(ProfileRequest $request, InviteByPost $byPost): RedirectResponse
     {
         $member = $request->user();
         $oldName = [$member->first_name, $member->last_name];
@@ -58,6 +60,9 @@ class ProfileController extends Controller
         }
 
         $member->save();
+
+        // R8-04: read from the request on purpose, never through fill(). Only the signed-in member's own switch.
+        $byPost(null, $member, $request->boolean('invite_by_post'));
 
         return redirect()->route('members.profile')->with('status', 'Your details are saved.');
     }
@@ -233,6 +238,10 @@ class ProfileController extends Controller
             'saved_searches' => $member->savedSearches()->orderBy('created_at')->orderBy('id')->get()
                 ->map(fn ($s) => ['label' => $s->toQuery()->label(), 'params' => $s->toQuery()->toParams(), 'saved_at' => $time($s->created_at)])->values()->all(),
             'lecture_proposals' => $this->proposalsForDownload($member, $time),
+            'kind_of_membership' => MembershipKind::labelOf($member->membership_kind),
+            'honorary_member' => (bool) $member->honorary,
+            'assembly_invitations_by_post' => (bool) $member->invite_by_post,
+            'assembly_invitations_by_post_since' => $time($member->invite_by_post_at),
             'roles' => $member->roles->map(fn ($role) => $role->role->label())->values()->all(),
             'member_since' => $time($member->approved_at),
             'imported_from_old_member_list_at' => $time($member->imported_at),

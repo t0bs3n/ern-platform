@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Members;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Who receives an e-mail to all members (R8-05): the one place that decides it. Approved members whose
+ * membership has not ended and who have not asked to end it, the same rule as the member export (R8-03),
+ * decided by Tobi on 9 December 2026. Imported members without a password count, and so do members who
+ * switched on "invitations by post" (the switch only matters for invitations, R8-08).
+ * The page that states the number and the sending command (R8-06) both use this query, and nothing else.
+ * R8-06 adds the cursor order. R8-08: an invitation goes by e-mail to `byEmail()` and the members of `byPost()` are invited
+ * by letter. The two lists are the two halves of `query()`, and nothing else decides it.
+ */
+final class MailingRecipients
+{
+    /** @return Builder<User> */
+    public function query(): Builder
+    {
+        return User::query()
+            ->whereNotNull('approved_at')
+            ->whereNull('membership_ended_at')
+            ->whereNull('membership_end_requested_at');
+    }
+
+    /** @return Builder<User> Members who get the invitation by e-mail: no post switch. */
+    public function byEmail(): Builder
+    {
+        return $this->query()->where('invite_by_post', false);
+    }
+
+    /** @return Builder<User> Members who get the invitation by letter: the post switch is on. */
+    public function byPost(): Builder
+    {
+        return $this->query()->where('invite_by_post', true);
+    }
+
+    public function count(): int
+    {
+        return $this->query()->count();
+    }
+}

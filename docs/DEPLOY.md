@@ -172,6 +172,8 @@ cd /www/htdocs/w0123456/ern-next/current && php83 artisan schedule:run > /dev/nu
 
 The secret ends up in the hosting's access log, like every address. That is acceptable. To replace it, make a new one, put it into `.env` and the cron job, and upload once more.
 
+**E-mails to all members (R8-06)** go out through this same scheduled job: every minute it sends a small batch (40 e-mails, one second apart) of the e-mail that was started on the Members tab. Without the every-minute job nothing is sent and the page says "Waiting to start". Sending also needs `MAIL_MAILER=smtp` and a from address in the server's `.env`; otherwise the page says "Sending is switched off: the mail settings are not complete." The hosting's mailbox allows about 1,000 e-mails per 10 minutes, then a 10-minute pause; a run sends at most 40, so at most 400 per 10 minutes. Do not run `ern:invite-members` while an e-mail to all members is going out. The smtp mailer waits at most 15 seconds for the mail server (`timeout` in `config/mail.php`), so a hung send cannot hold the row lock of the mailing longer than the database waits for a lock. The size of a batch and the pause can be changed with `ERN_MAILING_BATCH` (at most 60) and `ERN_MAILING_PAUSE_MS` (at least 200).
+
 The live site needs its own secret and its own cron job later, at the cutover (R1-23).
 
 This way needs the hosting to allow PHP to start programs from a web page. If the System page still says "The scheduler has not run" a few minutes later, tell Claude.
@@ -298,6 +300,7 @@ What a restore does:
 - It updates the database to the current version.
 - It runs the automatic clean-ups again, such as deleting declined applications older than 30 days.
 - It applies every ended membership on the platform's list again, before the site comes back (see below). It prints how many.
+- It marks every e-mail to all members that was going out (waiting, sending or paused) as stopped, because the place it had reached is as old as the backup and going on would send to many members a second time. It prints how many. If one is missing, write to the members again with a short follow-up.
 - It applies the permissions that speakers or the lecture team withdrew after the backup again (see "Teaching after a restore"). It prints how many units and proposals.
 - It compares the admin, final editor and member-management roles before and after, and prints how many members differ. If that number is not 0, an admin opens **System** and checks each change in the card "Last restore". The output of the workflow is public, so it shows numbers only, never a name or a member number.
 

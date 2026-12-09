@@ -105,13 +105,13 @@ class MembersApplicationsTest extends TestCase
     {
         $this->admin->forceFill(['approved_at' => null])->save();
 
-        $this->actingAs($this->admin)->post($this->approveUrl())->assertForbidden();
+        $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary'])->assertForbidden();
         $this->assertDatabaseCount('membership_decisions', 0);
     }
 
     public function test_approval_creates_an_approved_member_with_the_member_role(): void
     {
-        $this->actingAs($this->admin)->from('/admin/members')->post($this->approveUrl())
+        $this->actingAs($this->admin)->from('/admin/members')->post($this->approveUrl(), ['kind' => 'ordinary'])
             ->assertRedirect('/admin/members')
             ->assertSessionHas('status', 'Approved, welcome e-mail sent');
 
@@ -131,7 +131,7 @@ class MembersApplicationsTest extends TestCase
 
     public function test_approval_deletes_the_application_and_logs_without_personal_data(): void
     {
-        $this->actingAs($this->admin)->post($this->approveUrl());
+        $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary']);
 
         $this->assertDatabaseCount('membership_applications', 0);
         $this->assertDatabaseMissing('membership_applications', ['city' => 'Santiago']);
@@ -151,7 +151,7 @@ class MembersApplicationsTest extends TestCase
 
     public function test_the_welcome_e_mail_goes_to_the_applicant_only(): void
     {
-        $this->actingAs($this->admin)->post($this->approveUrl());
+        $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary']);
 
         Mail::assertSent(WelcomeMember::class, fn (WelcomeMember $mail) => $mail->hasTo('tomas@example.test') && count($mail->to) === 1 && $mail->cc === [] && $mail->bcc === []);
         Mail::assertSentCount(1);
@@ -162,7 +162,7 @@ class MembersApplicationsTest extends TestCase
     {
         User::factory()->create(['email' => 'tomas@example.test']);
 
-        $this->actingAs($this->admin)->post($this->approveUrl())
+        $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary'])
             ->assertSessionHas('status', 'This e-mail address already belongs to a member. The application stays open.');
 
         $this->assertSame(MembershipApplication::OPEN, $this->application->fresh()->status);
@@ -172,12 +172,12 @@ class MembersApplicationsTest extends TestCase
 
     public function test_deciding_twice_sends_one_e_mail_and_creates_one_member(): void
     {
-        $this->actingAs($this->admin)->post($this->approveUrl());
-        $this->actingAs($this->admin)->post($this->approveUrl())->assertNotFound();
+        $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary']);
+        $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary'])->assertNotFound();
 
         $declined = MembershipApplication::factory()->create();
         $this->actingAs($this->admin)->post($this->declineUrl($declined));
-        $this->actingAs($this->admin)->post($this->approveUrl($declined))->assertSessionHas('status', 'This application was already decided.');
+        $this->actingAs($this->admin)->post($this->approveUrl($declined), ['kind' => 'ordinary'])->assertSessionHas('status', 'This application was already decided.');
         $this->actingAs($this->admin)->post($this->declineUrl($declined))->assertSessionHas('status', 'This application was already decided.');
 
         $this->assertSame(1, User::where('email', 'tomas@example.test')->count());
@@ -189,7 +189,7 @@ class MembersApplicationsTest extends TestCase
     {
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP is down'));
 
-        $this->actingAs($this->admin)->post($this->approveUrl())
+        $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary'])
             ->assertSessionHas('status', 'Approved. The welcome e-mail could not be sent. Write to the new member yourself and tell them to use "Forgot your password?" on the sign-in page.');
 
         $this->assertTrue(User::where('email', 'tomas@example.test')->sole()->isApproved());
@@ -217,7 +217,7 @@ class MembersApplicationsTest extends TestCase
         $this->actingAs($this->admin)->post($this->declineUrl());
         $other = MembershipApplication::factory()->create(['email' => 'other@example.test']);
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('550 <other@example.test> rejected'));
-        $this->actingAs($this->admin)->post($this->approveUrl($other));
+        $this->actingAs($this->admin)->post($this->approveUrl($other), ['kind' => 'ordinary']);
 
         Log::shouldHaveReceived('warning')->twice();
         Log::shouldHaveReceived('warning')->withArgs(fn ($message, $context) => ! preg_match('/tomas@|other@/', json_encode($context)));
@@ -261,7 +261,7 @@ class MembersApplicationsTest extends TestCase
         $this->actingAs($this->admin)->post($this->declineUrl());
         $this->assertSame($agreed, $this->application->fresh()->agreed_at->format('Y-m-d H:i:s'));
 
-        $this->actingAs($this->admin)->post($this->approveUrl($other));
+        $this->actingAs($this->admin)->post($this->approveUrl($other), ['kind' => 'ordinary']);
         $this->assertSame($agreed, MembershipDecision::where('decision', MembershipDecision::APPROVED)->sole()->agreed_at->format('Y-m-d H:i:s'));
     }
 
@@ -274,7 +274,7 @@ class MembersApplicationsTest extends TestCase
 
     public function test_approved_members_are_listed_as_decided(): void
     {
-        $this->actingAs($this->admin)->post($this->approveUrl());
+        $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary']);
 
         $this->actingAs($this->admin)->get('/admin/members')
             ->assertSee('Approved, welcome e-mail sent')
