@@ -37,6 +37,9 @@ trait BackupCopyHelpers
     /** @var list<int|string> answers to the next uploads: a status, or 'connection'. Empty: 201. */
     protected array $putAnswers = [];
 
+    /** Called at the start of every upload, before it is answered (a test can move the clock here). */
+    protected ?\Closure $onPut = null;
+
     protected int $propfindStatus = 207;
 
     protected bool $hideUploadFromListing = false;
@@ -90,6 +93,9 @@ trait BackupCopyHelpers
         $name = basename($path);
         switch ($request->method()) {
             case 'PUT':
+                if ($this->onPut !== null) {
+                    ($this->onPut)();
+                }
                 $answer = array_shift($this->putAnswers) ?? 201;
                 if ($answer === 'connection') {
                     return (Http::failedConnection())($request);

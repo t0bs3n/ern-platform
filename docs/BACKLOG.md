@@ -404,7 +404,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Needs: none
 - Tobi: See `docs/HUMAN_TODO.md`, R1-33. Name the place in ERN's cloud storage for the weekly encrypted copy of the database, and say whether the server can send it there or someone fetches it by hand. Decide with the board who keeps the private key offline (recommended: Tobi and one board member). Never GitHub. Confirm with `/done R1-33`; Claude records the answers in `docs/DECISIONS.md`.
 
-### [ ] R1-34 Encrypted weekly backup copy
+### [x] R1-34 Encrypted weekly backup copy (2026-12-09)
 - Model: opus
 - Needs: R0-12, R1-33
 - Can: If the hosting account is lost, ERN still has a recent copy of its database, which nobody without the private key can read (SEC-05).

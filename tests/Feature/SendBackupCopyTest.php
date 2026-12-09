@@ -255,6 +255,29 @@ class SendBackupCopyTest extends TestCase
         Sleep::assertSequence([Sleep::for(30)->seconds()]);
     }
 
+    public function test_no_retry_when_the_first_attempt_used_so_much_time_that_the_run_could_not_end(): void
+    {
+        $name = $this->localCopy('2026-12-09-030000');
+        // A copy of 100 MB (a sparse file): its upload may take 250 seconds.
+        $path = Storage::disk('backups')->path($name);
+        $handle = fopen($path, 'wb');
+        ftruncate($handle, 100 * 1048576);
+        fclose($handle);
+        clearstatcache();
+        $this->assertSame(250, OffsiteStorage::uploadSeconds($path));
+        // The first attempt runs into its timeout after 300 seconds: 300 + 30 + 250 is more than 540.
+        $this->onPut = fn () => $this->travel(300)->seconds();
+        $this->putAnswers = ['connection', 201];
+
+        $this->send()->assertFailed()->expectsOutputToContain('The storage could not be reached.');
+
+        $this->assertCount(1, $this->davRequests('PUT'));
+        Sleep::assertNeverSlept();
+        $this->assertSame('network', $this->value(SystemValue::BACKUP_COPY_SEND_PROBLEM));
+        $this->assertNull($this->value(SystemValue::BACKUP_COPY_SENT_AT));
+        Storage::disk('backups')->assertExists($name);
+    }
+
     public function test_the_upload_timeout_grows_with_the_size_and_is_capped(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'ern-size-');

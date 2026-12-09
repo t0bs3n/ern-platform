@@ -119,3 +119,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-09 R1-54: "Send through ERN" is shown, and a message accepted, only for members who are open to collaboration.
 - 2026-12-09 R1-53: "End my membership" now follows the statutes: sending it means the member has left, the board confirms, and the admins see "Left on ..."; the account is anonymized within one month.
 - 2026-12-09 R1-17: The concern form ("Report a concern") sends each report by e-mail to the Ombudsperson only and stores nothing on the platform.
+- 2026-12-09 R1-34: Each night the backup also writes an encrypted copy that only the two key holders can open; once a week the server sends it to ERN's Koofr folder and deletes its copies there that are older than 30 days.

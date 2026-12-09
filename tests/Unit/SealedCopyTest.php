@@ -144,9 +144,12 @@ class SealedCopyTest extends TestCase
     public function test_a_read_error_is_not_taken_for_the_end_of_the_file(): void
     {
         [$public] = $this->keys();
-        file_put_contents($this->folder.'/plain', 'invented dump');
         // A directory opens for reading on Linux, but every read fails: that must not become an empty copy.
         mkdir($this->folder.'/dir');
+        if (filesize($this->folder.'/dir') === 0) {
+            rmdir($this->folder.'/dir');
+            $this->markTestSkipped('This file system reports a size of 0 for a directory, so it cannot show a failing read.');
+        }
         try {
             SealedCopy::seal($this->folder.'/dir', $this->folder.'/sealed', $public);
             $this->fail('A read error was accepted as an empty file.');

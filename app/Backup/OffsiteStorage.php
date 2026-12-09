@@ -6,6 +6,7 @@ use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
@@ -18,6 +19,9 @@ class OffsiteStorage
 {
     /** The pause before the one retry of an upload. */
     public const RETRY_SECONDS = 30;
+
+    /** The most one put() may take from its start, retry included: the scheduler's run of 600 seconds has to cover it. */
+    public const DEADLINE_SECONDS = 540;
 
     private const LISTING_MAX_BYTES = 1048576;
 
@@ -47,13 +51,16 @@ class OffsiteStorage
     }
 
     /**
-     * Puts the file into the folder under $name. One retry after 30 seconds on a connection error, a 5xx or a 429.
+     * Puts the file into the folder under $name. One retry after 30 seconds on a connection error, a 5xx or a 429,
+     * but only when the retry can still end within 540 seconds of the start (elapsed + 30 + the upload's own limit);
+     * otherwise the first failure is thrown, so that it is recorded.
      *
      * @throws OffsiteStorageException
      */
     public function put(string $name, string $path): void
     {
         $url = $this->fileUrl($name);
+        $started = Carbon::now()->getTimestamp();
         for ($attempt = 1; ; $attempt++) {
             $retry = false;
             try {
@@ -71,7 +78,8 @@ class OffsiteStorage
                 $retry = true;
                 $failure = new OffsiteStorageException('network', null, $e::class);
             }
-            if (! $retry || $attempt >= 2) {
+            $elapsed = Carbon::now()->getTimestamp() - $started;
+            if (! $retry || $attempt >= 2 || $elapsed + self::RETRY_SECONDS + self::uploadSeconds($path) > self::DEADLINE_SECONDS) {
                 throw $failure;
             }
             Sleep::for(self::RETRY_SECONDS)->seconds();
@@ -160,7 +168,7 @@ class OffsiteStorage
         return Http::withBasicAuth($this->user, $this->password)->withoutRedirecting()->connectTimeout(15)->timeout($timeout);
     }
 
-    /** 150 seconds plus one per megabyte, at most 480: the scheduler's run of 600 seconds has to cover it. */
+    /** 150 seconds plus one per megabyte, at most 480. put() adds a retry only inside its 540-second deadline. */
     public static function uploadSeconds(string $path): int
     {
         $megabytes = (int) ceil((int) @filesize($path) / 1048576);
