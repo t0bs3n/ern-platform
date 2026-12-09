@@ -9,7 +9,10 @@ use App\Teaching\Package;
 use App\Teaching\WithheldTalks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
+use ZipArchive;
 
 /** R3-08: the teacher guide of a unit. All people and texts are invented. */
 class TeachingGuidePageTest extends TestCase
@@ -148,25 +151,45 @@ class TeachingGuidePageTest extends TestCase
 
     public function test_the_site_and_the_package_say_the_same_about_the_slides(): void
     {
+        Storage::fake('local');
         $none = 'The slides of the speaker are not part of this unit.';
         $may = 'You may adapt them for your class.';
+        $use = 'Use them in class. Changes need the consent of the speaker.';
         $cases = [
-            'file and sharing' => [['permission_slides_share' => true, 'permission_slides_adapt' => true, 'slides_ext' => 'pdf'], $may],
-            'sharing but no file' => [['permission_slides_share' => true, 'permission_slides_adapt' => true, 'slides_ext' => null], $none],
-            'no sharing' => [['permission_slides_share' => false, 'permission_slides_adapt' => false, 'slides_ext' => 'pdf'], $none],
+            'file and sharing' => [['permission_slides_share' => true, 'permission_slides_adapt' => true, 'slides_ext' => 'pdf'], true, $may],
+            'sharing but no file' => [['permission_slides_share' => true, 'permission_slides_adapt' => true, 'slides_ext' => null], false, $none],
+            'no sharing' => [['permission_slides_share' => false, 'permission_slides_adapt' => false, 'slides_ext' => 'pdf'], true, $none],
+            'share without adapt' => [['permission_slides_share' => true, 'permission_slides_adapt' => false, 'slides_ext' => 'pdf'], true, $use],
         ];
-        foreach ($cases as $name => [$attrs, $line]) {
+        foreach ($cases as $name => [$attrs, $withFile, $line]) {
             $unit = $this->unit(['title' => 'Unit '.$name] + $attrs);
+            if ($withFile) {
+                // A real published file, so that the download sees what a visitor would get.
+                $path = 'teaching/units/'.$unit->id.'/slides-'.Str::random(40).'.pdf';
+                Storage::disk('local')->put($path, "%PDF-1.4\ninvented slides\n");
+                $unit->forceFill(['slides_path' => $path])->save();
+            }
+            $fact = 'Slides: '.($line === $none ? $line : lcfirst($line));
             $files = [];
             foreach (Package::files($unit->fresh()) as $f) {
                 $files[$f['name']] = $f;
             }
             $this->assertStringContainsString($line, $this->guide($unit), $name.': site');
-            $this->assertStringContainsString('Slides: '.($line === $none ? $line : lcfirst($line)), (string) $files['README.md']['text'], $name.': package');
+            $this->assertStringContainsString($fact, (string) $files['README.md']['text'], $name.': package');
+            $this->assertStringContainsString($fact, (string) $files['teacher-guide.md']['text'], $name.': package guide');
             $this->assertSame($line === $none, array_key_exists('slides.md', $files), $name.': slides note');
-            if ($line === $none) {
-                $this->assertStringContainsString($line, (string) $files['teacher-guide.md']['text'], $name.': package guide');
-            }
+
+            // The real downloads say the same as the page. README.md has no single download: it is read from the zip.
+            $download = $this->get('/teaching/'.$unit->slug.'/files/teacher-guide.md')->assertOk()->getContent();
+            $this->assertStringContainsString($fact, $download, $name.': download teacher-guide.md');
+            $this->get('/teaching/'.$unit->slug.'/files/README.md')->assertNotFound();
+
+            $zip = new ZipArchive;
+            $this->assertTrue($zip->open($this->get('/teaching/'.$unit->slug.'/package.zip')->assertOk()->baseResponse->getFile()->getPathname(), ZipArchive::RDONLY) === true, $name.': zip');
+            $folder = Package::folder($unit->slug);
+            $this->assertStringContainsString($fact, (string) $zip->getFromName($folder.'/README.md'), $name.': zip README.md');
+            $this->assertStringContainsString($fact, (string) $zip->getFromName($folder.'/teacher-guide.md'), $name.': zip teacher-guide.md');
+            $zip->close();
         }
     }
 
