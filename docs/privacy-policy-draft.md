@@ -26,7 +26,7 @@ How to read it:
 12. [how long the record of membership decisions is kept]
 13. [how and where the association keeps date of birth, address and phone, if it keeps them]
 14. (resolved: release 8 adds a profile switch for this, see section 5)
-15. [how long assembly records are kept] (to be decided by the board)
+15. (decided by Tobi on 9 December 2026: see section 5)
 16. [how the lecture team records a hand-added speaker's agreement, and how long that proof is kept]
 17. [where paper permissions are kept, and for how long]
 18. [whether past lectures keep the speaker's name for good]
@@ -225,7 +225,7 @@ A member can be expelled by the General Assembly on the board's request; the mem
 
 **Results and minutes.** After a vote closes, the counts are shown. The result goes into the minutes. Under § 15 of the statutes the minutes name the members present, the decisions and elections, who was elected and the exact results, and every member may read them.
 
-**How long.** [how long assembly records are kept] (to be decided by the board): the list of members entitled to vote, the record of who voted, the ballots, the results, the record of e-mails sent, and the minutes.
+**How long.** Results, result sheets and attendance lists are kept as long as the association exists, as the record of its decisions. The record of who has voted in a vote is deleted once its result is confirmed. Ballots are never linked to a person. [how long the record of assembly e-mails sent is kept]
 
 ## 6. The research database
 
@@ -355,7 +355,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 | List of ended memberships (coded, no names) | Kept for good, so an ending is never undone by a restore |
 | Paper permissions | [where paper permissions are kept, and for how long] |
 | Concern reports | Not stored by the platform; [how long the Ombudsperson keeps concern reports] |
-| General Assembly records | [how long assembly records are kept] |
+| General Assembly records | Results and attendance: as long as the association exists; who has voted: until the result is confirmed |
 | Nightly backups | 30 days |
 | Weekly encrypted copy | 30 days |
 | Hosting provider's backups | [all-inkl backup period] |

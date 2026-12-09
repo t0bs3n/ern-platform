@@ -242,10 +242,10 @@ Releases 0 to 3 are detailed. Releases 4 to 7 are outlines. Before a release sta
 - Can: A person with an admin role sees at a glance what waits for them: open applications, drafts, and later the other queues.
 - Test: The counts match the data and show only what the person's roles cover.
 
-### [H] R1-17 Report a Concern
+### [ ] R1-17 Report a Concern
 - Model: opus
 - Needs: R1-05
-- Tobi: See `docs/HUMAN_TODO.md`, R1-17. Build after he confirms with `/done R1-17` that the Ombudsperson agrees. The build adds `ERN_CONCERN_ADDRESS=` to `.env.staging.example`; Tobi then fills it in on the server and uploads again before R1-22.
+- Tobi: See `docs/HUMAN_TODO.md`, R1-17. The Ombudsperson agreed (confirmed by Tobi on 9 December 2026), so it can be built. The build adds `ERN_CONCERN_ADDRESS=` to `.env.staging.example`; Tobi then fills it in on the server and uploads again before R1-22.
 - Mockup: `js/50-about.js` (`concern`), `data.json` (`concern`)
 - Can: Anyone reports a concern. It reaches the Ombudsperson by e-mail and nobody else.
 - Do: The form sends one e-mail to the configured address and stores nothing: no database row, no log line with content, no copy to admins. Anonymous reports are possible. If sending fails, the person is told clearly and nothing is kept. Wording from the mockup.
@@ -400,7 +400,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
   - `docs/DEPLOY.md`, "Backups": ended memberships are applied again by themselves; after a restore, ask members who changed their password after the backup date to change it again. Release 3 adds its own clean-up to the restore (R3-26). A copy restored from the off-site place goes to live only, never staging (security decision SEC-04).
 - Test: End a membership, restore an older backup: the member is anonymized again. The list survives the database wipe of a restore and holds no plain id. A role difference shows as a number in the output and as members on the System page; the output holds no member id. A restore with an empty or missing list works. A changed application key does not change the hashes. A restore with a list and a wrong erasure key stops and changes nothing.
 
-### [H] R1-33 Place for the encrypted backup copy
+### [x] R1-33 Place for the encrypted backup copy (2026-12-09, confirmed by Tobi)
 - Needs: none
 - Tobi: See `docs/HUMAN_TODO.md`, R1-33. Name the place in ERN's cloud storage for the weekly encrypted copy of the database, and say whether the server can send it there or someone fetches it by hand. Decide with the board who keeps the private key offline (recommended: Tobi and one board member). Never GitHub. Confirm with `/done R1-33`; Claude records the answers in `docs/DECISIONS.md`.
 
@@ -410,7 +410,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Can: If the hosting account is lost, ERN still has a recent copy of its database, which nobody without the private key can read (SEC-05).
 - Do:
   - The nightly backup also writes an encrypted copy, sealed with libsodium's sealed box (`sodium_crypto_box_seal`, part of PHP, no Composer package) to the public key in `ERN_BACKUP_PUBLIC_KEY`. Without that key no copy is written and the plain backup works as before. Add `ERN_BACKUP_PUBLIC_KEY=` (empty) to `.env.staging.example`; staging keeps it empty.
-  - Once a week the newest encrypted copy goes to the place named in R1-33, in the way chosen there. Never into GitHub artifacts or caches. The same 30-day rule applies there. Each copy also holds the current list of ended memberships of R1-32 and the record of withdrawn permissions of R3-32 (decided by Tobi on 9 December 2026), so a restore on a new hosting can apply both.
+  - Once a week the newest encrypted copy goes to the place named in R1-33: a folder in sciebo (the NRW university cloud) on Tobi's account, sent by the server. Preferred way: a sciebo "file drop" share link (upload only, the server can neither read nor delete), uploaded over WebDAV with the framework's HTTP client; the link lives only in the server's `.env` as `ERN_BACKUP_DROP_URL` (empty in `.env.staging.example`). If a file drop cannot work, stop and ask Tobi before using an app password. Never into GitHub artifacts or caches. The same 30-day rule applies there: with an upload-only link the server cannot delete, so `docs/HUMAN_TODO.md` gets a monthly step for Tobi to delete copies older than 30 days in sciebo. Each copy also holds the current list of ended memberships of R1-32 and the record of withdrawn permissions of R3-32 (decided by Tobi on 9 December 2026), so a restore on a new hosting can apply both.
   - If R1-33 chose "fetched by hand": a download of the newest encrypted copy on the System page, gate `administer`.
   - If the server sends it: the access it uses may only add files, not read or delete them, where the storage allows it. No new Composer package; if the chosen place needs one, stop and record the reason in `docs/DECISIONS.md` first.
   - The private key never touches the server. `docs/DEPLOY.md` explains in plain words how to make the key pair on one's own computer, where the public half goes, how the key holders keep the private half, and how to decrypt a copy and restore it with `ern:restore-backup`.
