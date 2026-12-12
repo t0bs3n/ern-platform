@@ -26,6 +26,8 @@ class ContentLog extends Model
 
     public const DELETED = 'deleted';
 
+    public const PUBLISHED = 'published';
+
     public const LINKED = 'linked';
 
     public const UNLINKED = 'unlinked';

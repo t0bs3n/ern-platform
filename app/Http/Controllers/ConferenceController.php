@@ -21,6 +21,9 @@ class ConferenceController extends Controller
 
     public function show(Conference $conference, ?string $tab = null): View
     {
+        // A draft is answered exactly like an unknown address (R4-01).
+        abort_if($conference->isDraft(), 404);
+
         if ($conference->status === Conference::UPCOMING) {
             // Only the call exists for now; program, registration and sponsors come in release 4.
             abort_unless(in_array($tab, [null, 'call'], true), 404);

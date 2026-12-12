@@ -124,6 +124,7 @@ final class LogLines
             ContentLog::CREATED => 'Created',
             ContentLog::EDITED => 'Edited',
             ContentLog::DELETED => 'Deleted',
+            ContentLog::PUBLISHED => 'Published',
             default => null,
         };
         $kind = match ($row->kind) {

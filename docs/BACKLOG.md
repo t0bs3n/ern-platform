@@ -2058,7 +2058,7 @@ More answers from Tobi on 12 December 2026:
 - **Citation:** APA 7.
 - **Sponsors of past years:** they stay on that conference's pages as a record, never on the start page or a new conference.
 
-### [ ] R4-01 Add a conference as a draft, and the new conference details
+### [x] R4-01 Add a conference as a draft, and the new conference details (2026-12-12)
 - Model: sonnet
 - Needs: R1-06, R1-08
 - Can: The conference team adds the next conference as a draft that nobody else sees, fills in its time zone and the short line under the title, and publishes it when ready.

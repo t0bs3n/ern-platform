@@ -10,7 +10,7 @@
                 @if ($leadPart)
                     <p>{{ $leadPart }}</p>
                 @endif
-                @include('conferences._info', ['withMode' => false])
+                @include('conferences._info', ['withMode' => false, 'withNote' => true])
             </div>
         </div>
     </section>

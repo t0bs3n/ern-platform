@@ -859,10 +859,10 @@ Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the
 
 | Field | Type | Notes |
 |---|---|---|
-| status | (existing) string(16) | Gets the word `draft` (R4-01): not public anywhere, every public address answers 404. `upcoming` and `past` as before. |
-| timezone | string(64), default `Europe/Berlin` | A PHP time zone name. ERNC27: `America/New_York`. |
-| time_label | string(40), default `Berlin time` | Shown with times: "13:25 (Raleigh time)". |
-| hero_note | string(120), nullable | The short line under the title ("163 participants from 29 countries"). |
+| status | (existing) string(16) | Gets the word `draft` (R4-01, built): not public anywhere, every public address answers 404. `upcoming` and `past` as before. |
+| timezone | string(64), default `Europe/Berlin` | A PHP time zone name. ERNC27: `America/New_York`, ERNC26: `Asia/Tokyo`. Built in R4-01. |
+| time_label | string(40), default `Berlin time` | Shown with times: "13:25 (Raleigh time)". ERNC27: "Raleigh time", ERNC26: "Tsukuba time". Built in R4-01. |
+| hero_note | string(120), nullable | The short line under the title ("163 participants from 29 countries"). Built in R4-01; shown in the title area of the conference page. |
 | program_note | text, nullable | Markdown, raw HTML off. Shown on the Program tab of an upcoming conference before the program is published. |
 | program_published_at | timestamp, nullable | Null: the program is not public (question 5). Set once by "Publish the program", emptied by "Take the program offline". |
 | registration_host | string(120), nullable | "NC State University". Without it there is no Registration tab. |

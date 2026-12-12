@@ -6,7 +6,7 @@
             <div style="max-width:64rem">
                 <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('conferences.index') }}">Conferences</a></li><li aria-current="page">{{ $conference->name }}</li></ol></nav>
                 <h1>{{ $conference->name }}: {{ $conference->theme }}</h1>
-                @include('conferences._info')
+                @include('conferences._info', ['withNote' => true])
             </div>
         </div>
     </section>

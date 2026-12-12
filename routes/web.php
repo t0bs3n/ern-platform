@@ -355,6 +355,10 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // Conference tab (R1-06): the list for the tab's roles, editing for the conference team.
     Route::get('conference', [ConferenceAdminController::class, 'index'])->name('admin.conference.index');
     Route::middleware('can:manage-conference')->group(function () {
+        // New conference (R4-01). "new" is a reserved short name, so it never meets a conference address.
+        Route::get('conference/new', [ConferenceAdminController::class, 'create'])->name('admin.conference.create');
+        Route::post('conference', [ConferenceAdminController::class, 'store'])->name('admin.conference.store');
+        Route::post('conference/{conference}/publish', [ConferenceAdminController::class, 'publish'])->name('admin.conference.publish');
         Route::get('conference/{conference}', [ConferenceAdminController::class, 'edit'])->name('admin.conference.edit');
         Route::put('conference/{conference}', [ConferenceAdminController::class, 'update'])->name('admin.conference.update');
     });

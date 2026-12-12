@@ -13,12 +13,18 @@ use Illuminate\Support\HtmlString;
 /**
  * An ERN conference (R1-06). Key dates are a list of {label, date}.
  */
-#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates'])]
+#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note'])]
 class Conference extends Model
 {
     public const UPCOMING = 'upcoming';
 
     public const PAST = 'past';
+
+    /** Not public anywhere: every public address answers 404 (R4-01). */
+    public const DRAFT = 'draft';
+
+    /** Words that cannot be a conference's address: they are the names of fixed addresses. */
+    public const RESERVED_SLUGS = ['submit', 'new'];
 
     /**
      * @return array<string, string>
@@ -31,6 +37,11 @@ class Conference extends Model
             'facts' => 'array',
             'key_dates' => 'array',
         ];
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::DRAFT;
     }
 
     public function getRouteKeyName(): string

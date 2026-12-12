@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Conference;
+use DateTimeZone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,13 @@ class ConferenceRequest extends FormRequest
     public function authorize(): bool
     {
         return Gate::allows('manage-conference');
+    }
+
+    private function isDraft(): bool
+    {
+        $conference = $this->route('conference');
+
+        return $conference instanceof Conference && $conference->isDraft();
     }
 
     /**
@@ -26,7 +34,11 @@ class ConferenceRequest extends FormRequest
             'host' => ['nullable', 'string', 'max:250'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
-            'status' => ['required', Rule::in([Conference::UPCOMING, Conference::PAST])],
+            // A draft keeps its status: only "Publish the conference" changes it (R4-01).
+            'status' => [$this->isDraft() ? 'nullable' : 'required', Rule::in([Conference::UPCOMING, Conference::PAST])],
+            'timezone' => ['sometimes', 'required', 'string', Rule::in(DateTimeZone::listIdentifiers())],
+            'time_label' => ['sometimes', 'required', 'string', 'max:40'],
+            'hero_note' => ['nullable', 'string', 'max:120'],
             'key_dates' => ['nullable', 'array', 'max:12'],
             'key_dates.*.label' => ['nullable', 'string', 'max:80', 'required_with:key_dates.*.date'],
             'key_dates.*.date' => ['nullable', 'date', 'required_with:key_dates.*.label'],
@@ -45,6 +57,9 @@ class ConferenceRequest extends FormRequest
             'start_date.required' => 'Enter the first day.',
             'end_date.required' => 'Enter the last day.',
             'end_date.after_or_equal' => 'The last day cannot be before the first day.',
+            'timezone.required' => 'Please choose the time zone.',
+            'timezone.in' => 'Please choose the time zone from the list.',
+            'time_label.required' => 'Enter the name shown with times, for example Raleigh time.',
             'key_dates.*.label.required_with' => 'Name this date.',
             'key_dates.*.date.required_with' => 'Enter the date.',
             'key_dates.*.date.date' => 'Enter a valid date.',
