@@ -64,5 +64,6 @@
                 @endforeach
             </ul>
         @endif
+        @include('conferences._sponsor-band', ['foot' => true])
     </div>
 @endsection

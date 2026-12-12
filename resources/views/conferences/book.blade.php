@@ -71,5 +71,6 @@
             <p class="x-small x-muted" id="pdf-note" hidden>The search finds the pages on which all your words appear.</p>
             <p class="x-small" id="pdf-failed" role="status" hidden>The viewer could not open this file. <a href="{{ $book['url'] }}" target="_blank" rel="noopener">Open the PDF in a new tab<span class="x-vh"> (opens in a new tab)</span></a>.</p>
         @endif
+        @include('conferences._sponsor-band', ['foot' => true])
     </div>
 @endsection

@@ -37,6 +37,7 @@
                 </div>
             </div>
         </section>
+        @include('conferences._sponsor-band', ['conference' => $featured])
     @else
         <section class="hero-section x-short x-hero-conf">
             <div class="container-ern"><div style="max-width:64rem"><h1>Conferences</h1></div></div>

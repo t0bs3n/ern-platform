@@ -33,5 +33,6 @@
                 @endif
             </aside>
         </div>
+        @include('conferences._sponsor-band', ['foot' => true])
     </div>
 @endsection

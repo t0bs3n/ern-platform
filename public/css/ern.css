@@ -2462,6 +2462,14 @@ ol.x-numbered { list-style: none; margin: 0; padding: 0; }
 .x-sponsorstrip .x-sp-m { width: 6.5rem; height: 2.5rem; }
 .x-sp-host { border-style: solid; background: hsl(var(--card)); color: hsl(var(--foreground)); font-family: 'Outfit', system-ui, sans-serif; font-weight: 600; }
 .x-sponsorstrip .x-sp-host { height: 2.5rem; font-size: .9375rem; }
+.x-splogo { display: inline-flex; align-items: center; justify-content: center; padding: .25rem; border-radius: .25rem; }
+.x-splogo img { display: block; width: auto; height: auto; max-width: 100%; max-height: 2.5rem; }
+.x-splogo-m img { max-height: 3.5rem; }
+.x-splogo-s img { max-height: 2.75rem; }
+.x-sponsorstrip .x-splogo img { max-height: 2.5rem; }
+.x-sp.x-sp-name { width: auto; max-width: 100%; height: auto; min-height: 2.5rem; }
+.x-sp.x-sp-name.x-sp-l { min-height: 3.5rem; }
+.x-sponsorstrip a.x-splogo, .x-sponsorstrip a.x-sp { min-height: 2.75rem; }
 .x-formhead { font-size: 1.0625rem; margin: .75rem 0 0; padding-top: 1.25rem; border-top: 1px solid hsl(var(--border)); }
 .x-fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .x-fieldset legend { font-size: .9375rem; font-weight: 500; margin-bottom: .5rem; padding: 0; }

@@ -95,6 +95,28 @@ class Conference extends Model
             ->values();
     }
 
+    /** @var Collection<int, ConferenceSponsor>|null */
+    private ?Collection $shownSponsorsMemo = null;
+
+    /**
+     * The shown sponsors in order, read once per request (the tabs, the band and the Sponsors tab all ask). Each one knows
+     * its conference, so a logo address needs no further query (R4-20).
+     *
+     * @return Collection<int, ConferenceSponsor>
+     */
+    public function shownSponsors(): Collection
+    {
+        return $this->shownSponsorsMemo ??= $this->sponsorsInOrder()->each(fn (ConferenceSponsor $s) => $s->setRelation('conference', $this));
+    }
+
+    /** True from the first to the last day, counted in the conference's own time zone (R4-20: the band on ERN Live). */
+    public function isOnNow(): bool
+    {
+        $today = now($this->timezone)->toDateString();
+
+        return $today >= $this->start_date->toDateString() && $today <= $this->end_date->toDateString();
+    }
+
     /**
      * The rooms of this conference, in the order of the program (R4-11): position, then name.
      *

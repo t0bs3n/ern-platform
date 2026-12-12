@@ -67,7 +67,12 @@ class ConferenceController extends Controller
         abort_if($conference->isDraft(), 404);
 
         if ($conference->status === Conference::UPCOMING) {
-            // The call, the Program tab (R4-13) and, when a host is named, the registration tab. Sponsors come in release 4.
+            // The call, the Program tab (R4-13), the registration tab when a host is named, and the Sponsors tab when a sponsor is shown (R4-20).
+            if ($tab === 'sponsors') {
+                abort_if($conference->shownSponsors()->isEmpty(), 404);
+
+                return view('conferences.sponsors', ['conference' => $conference, 'programTab' => true]);
+            }
             if ($tab === 'program') {
                 return $this->program($request, $conference, ['programTab' => true]);
             }
@@ -86,7 +91,9 @@ class ConferenceController extends Controller
         $abstracts = self::publicAbstracts([$conference->id]);
         // The Book of Abstracts as a file or, until it is uploaded, as the link to the current website (R4-19).
         $book = $conference->bookLink();
-        abort_unless(in_array($tab, [null, 'summary', 'abstracts', 'book', 'program'], true), 404);
+        abort_unless(in_array($tab, [null, 'summary', 'abstracts', 'book', 'program', 'sponsors'], true), 404);
+        // Past conferences keep their sponsors as a record (R4-20); without a shown sponsor there is no tab.
+        abort_if($tab === 'sponsors' && $conference->shownSponsors()->isEmpty(), 404);
         abort_if($tab === 'abstracts' && $abstracts->isEmpty(), 404);
         abort_if($tab === 'book' && $book === null, 404);
         // The Program tab of a past conference exists only for a published program with something in it (R4-13).
@@ -97,6 +104,10 @@ class ConferenceController extends Controller
 
         if ($tab === 'program') {
             return $this->program($request, $conference, $common, $sessions);
+        }
+
+        if ($tab === 'sponsors') {
+            return view('conferences.sponsors', $common);
         }
 
         if ($tab === 'book') {

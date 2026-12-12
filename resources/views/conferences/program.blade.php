@@ -77,5 +77,6 @@
                 <div class="x-empty">No sessions on this day.</div>
             @endforelse
         @endif
+        @include('conferences._sponsor-band', ['foot' => true])
     </div>
 @endsection

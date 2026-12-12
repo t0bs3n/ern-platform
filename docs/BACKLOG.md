@@ -2001,6 +2001,14 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R8-28, R8-24, R8-25, R8-31, R8-33
 - Tobi: See `docs/HUMAN_TODO.md`, R8-29. Start the upload to staging. A person who did not build it works through `docs/checks/release-8.md`. Then the board holds a trial vote on staging with their own staging accounts (invented names are fine; their own e-mail addresses), before the first real assembly. Findings go back to Claude as new tasks at the end of this release.
 
+### [ ] R8-34 A restore keeps the Berlin day of an ending
+- Model: opus
+- Needs: R8-33
+- Can: After a backup restore, a board entry of a member who left near midnight keeps the same last day in office as before the restore.
+- Mockup: none
+- Do: The erasure list (R1-32) keeps only the UTC day of an ending, and the re-apply after a restore uses the start of that UTC day. Near midnight in Berlin this can set `term_until` one day off. Keep the ending's day in the conference time zone (`ern.event_timezone`) in the list, or pass the stored day straight through as the last day, without changing what else the list holds (no new personal data). Found by the R4-20 review on 12 December 2026.
+- Test: an ending at 23:30 UTC (the next day in Berlin), backup before it, restore: `term_until` is the Berlin day; the list holds no more than before.
+
 ### [H] R8-30 General Assembly on live
 - Needs: R8-29, R8-23, R8-26, R1-23
 - Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (prepare the first assembly as a draft, then check on the overview that the line "members have no kind of membership set" is gone, or use the filter "Kind not set" on the member list), and that the first invitation goes out at least 14 days before the assembly.
@@ -2293,7 +2301,7 @@ More answers from Tobi on 12 December 2026:
   - The mockup's card "Book of Abstracts" on the Conference tab reads "Upload the PDF and publish the abstracts as pages." (new wording: the platform does not create the book) and links to Book.
 - Test: upload, replace, remove; a renamed non-PDF and an oversize file are refused; the file lies in private storage with a random name; headers of `book.pdf`; the 404 cases; the fallback to `book_pdf_url`; access as stated for the release.
 
-### [ ] R4-20 Sponsors tab and the sponsor band
+### [x] R4-20 Sponsors tab and the sponsor band (2026-12-12)
 - Model: sonnet
 - Needs: R4-18
 - Can: A visitor sees the sponsors of a conference by level on the Sponsors tab, and the band of host, partner and sponsors on the conference pages, the overview and ERN Live during the conference.
