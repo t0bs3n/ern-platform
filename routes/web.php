@@ -6,6 +6,7 @@ use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\AssemblyAdminController;
 use App\Http\Controllers\Admin\AssemblyAttendanceController;
+use App\Http\Controllers\Admin\AssemblyBoardController;
 use App\Http\Controllers\Admin\AssemblyInvitationController;
 use App\Http\Controllers\Admin\AssemblyRecordController;
 use App\Http\Controllers\Admin\AssemblyVoteController;
@@ -532,6 +533,9 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('{assembly}/result-sheet', [AssemblyRecordController::class, 'sheet'])->whereNumber('assembly')->name('result-sheet');
         Route::put('{assembly}/record-names', [AssemblyRecordController::class, 'names'])->whereNumber('assembly')->name('record-names');
         Route::post('{assembly}/minutes', [AssemblyRecordController::class, 'minutes'])->whereNumber('assembly')->name('minutes');
+        // "Update the board list" (R8-20): the gate `run-assembly` (the group), then `administer`, then the fresh password check, so a wrong role gets 403 and never sees the password page.
+        Route::get('{assembly}/board', [AssemblyBoardController::class, 'show'])->whereNumber('assembly')->middleware(['can:administer', 'password.confirm'])->name('board');
+        Route::post('{assembly}/board', [AssemblyBoardController::class, 'apply'])->whereNumber('assembly')->middleware(['can:administer', 'password.confirm'])->name('board.apply');
         Route::post('{assembly}/attendance', [AssemblyAttendanceController::class, 'add'])->whereNumber('assembly')->name('attendance.add');
         Route::post('{assembly}/attendance/{attendance}/remove', [AssemblyAttendanceController::class, 'remove'])
             ->whereNumber(['assembly', 'attendance'])->name('attendance.remove');

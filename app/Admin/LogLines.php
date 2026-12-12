@@ -86,6 +86,7 @@ final class LogLines
             MemberAdminLog::VOTE_CONFIRMED => 'Confirmed a vote result at a General Assembly',
             MemberAdminLog::ACCEPTANCE_SET => 'Recorded that an elected candidate accepted',
             MemberAdminLog::ACCEPTANCE_REMOVED => 'Removed the acceptance of an elected candidate',
+            MemberAdminLog::BOARD_UPDATED => 'Updated the board list from a General Assembly',
             MemberAdminLog::MAILING_CANCELED => 'Stopped sending an e-mail to all members',
             default => (string) $row->action,
         };

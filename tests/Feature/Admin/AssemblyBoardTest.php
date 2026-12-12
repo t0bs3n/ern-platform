@@ -1,0 +1,698 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Assembly\BoardUpdate;
+use App\Enums\Role;
+use App\Models\Assembly;
+use App\Models\AssemblyCandidate;
+use App\Models\AssemblyVote;
+use App\Models\ContentLog;
+use App\Models\MemberAdminLog;
+use App\Models\TeamMember;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/** R8-20: "Update the board list" after an election. Invented people only; the assembly was on 12 March 2027, "today" is 13 March 2027. */
+class AssemblyBoardTest extends TestCase
+{
+    use RefreshDatabase;
+    use VoteTestHelpers;
+
+    private Assembly $assembly;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2027-03-13 10:00:00', 'UTC'));
+        $this->setUpAdmin();
+        $this->assembly = $this->assembly(Assembly::ENDED);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function fresh(): self
+    {
+        return $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs($this->admin);
+    }
+
+    private function address(?Assembly $assembly = null): string
+    {
+        return '/admin/assembly/'.($assembly ?? $this->assembly)->id.'/board';
+    }
+
+    /** @param  array<int, string>  $use */
+    private function preview(array $use, ?Assembly $assembly = null): TestResponse
+    {
+        return $this->fresh()->get($this->address($assembly).'?'.http_build_query(['use' => $use]));
+    }
+
+    /** @param  array<int, string>  $use */
+    private function applyUse(array $use, ?Assembly $assembly = null): TestResponse
+    {
+        $page = $this->preview($use, $assembly)->assertOk();
+        $this->assertSame(1, preg_match('/name="fingerprint" value="([0-9a-f]{64})"/', $page->getContent(), $m), 'The preview holds a button.');
+
+        return $this->fresh()->post($this->address($assembly), ['use' => $use, 'fingerprint' => $m[1]]);
+    }
+
+    /**
+     * A confirmed election. Rows: [user|null, rank|null, outcome, accepted, name|null].
+     *
+     * @param  list<array{0: ?User, 1: ?int, 2: string, 3?: bool, 4?: ?string}>  $rows
+     */
+    private function confirmed(string $title, int $places, array $rows, int $position = 1, ?Assembly $assembly = null): AssemblyVote
+    {
+        $vote = $this->vote($assembly ?? $this->assembly, AssemblyVote::CONFIRMED, [
+            'kind' => AssemblyVote::ELECTION, 'topic' => 'election', 'title' => $title, 'places' => $places, 'position' => $position,
+            'present_count' => 10, 'ballots_count' => 10, 'empty_count' => 0, 'confirmed_at' => now(),
+        ]);
+        foreach ($rows as $i => $row) {
+            $candidate = $this->candidate($vote, $row[0], $row[4] ?? ($row[0]?->full_name ?? 'Anonymized Person'), $i + 1);
+            $candidate->forceFill([
+                'votes' => 10 - ($row[1] ?? 9), 'rank' => $row[1], 'outcome' => $row[2],
+                'accepted_at' => ($row[3] ?? true) ? now() : null,
+            ])->save();
+        }
+
+        return $vote;
+    }
+
+    private function elected(User $user, int $rank, bool $accepted = true): array
+    {
+        return [$user, $rank, AssemblyCandidate::ELECTED, $accepted];
+    }
+
+    /** @return array<string, User> */
+    private function people(): array
+    {
+        $people = [];
+        foreach (['anna' => ['Anna', 'Alder'], 'ben' => ['Ben', 'Birke'], 'cora' => ['Cora', 'Cedar'], 'dan' => ['Dan', 'Dorn'], 'eva' => ['Eva', 'Elm']] as $key => [$first, $last]) {
+            $people[$key] = $this->named($first, $last);
+        }
+
+        return $people;
+    }
+
+    /** A whole-board election of Anna, Ben and Cora (ranks 1 to 3). */
+    private function wholeBoard(array $p): AssemblyVote
+    {
+        return $this->confirmed('Board election (invented)', 3, [$this->elected($p['cora'], 3), $this->elected($p['anna'], 1), $this->elected($p['ben'], 2)]);
+    }
+
+    private function entry(string $name, ?User $user = null, ?string $from = '2024-03-01', ?string $until = null, string $role = 'Board Member', int $position = 9, string $group = 'board'): TeamMember
+    {
+        $entry = (new TeamMember)->forceFill([
+            'group' => $group, 'name' => $name, 'role_title' => $role, 'position' => $position, 'affiliation' => $user === null ? 'Example Institute (example)' : null,
+            'user_id' => $user?->id, 'term_from' => $from, 'term_until' => $until,
+        ]);
+        $entry->save();
+
+        return $entry;
+    }
+
+    private function state(): string
+    {
+        return json_encode([
+            TeamMember::orderBy('id')->get()->toArray(), AssemblyVote::orderBy('id')->get(['id', 'applied_at', 'applied_by'])->toArray(),
+            ContentLog::count(), MemberAdminLog::count(), DB::table('user_roles')->count(),
+        ]);
+    }
+
+    /** The GET preview and the POST both refuse with the sentence and write nothing. */
+    private function assertRefused(array $use, string $sentence): void
+    {
+        $before = $this->state();
+        $this->preview($use)->assertOk()->assertSee(e($sentence), false)->assertDontSee('Update the board list</button>', false);
+        $this->fresh()->post($this->address(), ['use' => $use, 'fingerprint' => str_repeat('a', 64)])
+            ->assertRedirect()->assertSessionHasErrors(['board' => $sentence]);
+        $this->assertSame($before, $this->state());
+    }
+
+    public function test_page_lists_confirmed_elections_only(): void
+    {
+        $p = $this->people();
+        $this->confirmed('Board election (invented)', 3, [$this->elected($p['anna'], 1)]);
+        $this->vote($this->assembly, AssemblyVote::CONFIRMED, ['title' => 'A confirmed question (invented)', 'position' => 2]);
+        $this->vote($this->assembly, AssemblyVote::CLOSED, ['kind' => AssemblyVote::ELECTION, 'topic' => 'election', 'title' => 'A closed election (invented)', 'places' => 2, 'position' => 3]);
+        $other = $this->assembly(Assembly::ENDED, '2026-03-12 18:00');
+        $this->confirmed('Election of another assembly (invented)', 2, [], 1, $other);
+
+        $this->fresh()->get($this->address())->assertOk()
+            ->assertSee('Update the board list')->assertSee('Choose the elections that form the board. The order comes from the result.')
+            ->assertSee('Board election (invented) (Places to fill: 3)')->assertSee('Not for the board')->assertSee('The whole board')
+            ->assertSee('1st Chair')->assertSee('2nd Chair')->assertSee('Deputies')->assertSee('Show the preview')
+            ->assertDontSee('A confirmed question (invented)')->assertDontSee('A closed election (invented)')->assertDontSee('Election of another assembly');
+    }
+
+    public function test_not_ended_assembly_shows_sentence_and_no_form(): void
+    {
+        $open = $this->assembly(Assembly::OPEN, '2027-04-12 18:00');
+        $this->confirmed('Board election (invented)', 3, [], 1, $open);
+
+        $this->fresh()->get($this->address($open))->assertOk()
+            ->assertSee('The board list can be updated after the assembly has ended.')->assertDontSee('Show the preview')->assertDontSee('Board election (invented)');
+        $this->fresh()->post($this->address($open), ['use' => [1 => 'whole'], 'fingerprint' => str_repeat('a', 64)])
+            ->assertSessionHasErrors(['board' => BoardUpdate::NOT_ENDED]);
+    }
+
+    public function test_no_confirmed_election_sentence(): void
+    {
+        $this->fresh()->get($this->address())->assertOk()->assertSee('This assembly has no confirmed election.')->assertDontSee('Show the preview');
+    }
+
+    public function test_preview_shows_order_roles_and_former(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $this->entry('Anna Alder', $p['anna']);
+        $this->entry('Old Member (invented)', null);
+
+        $this->preview([$vote->id => 'whole'])->assertOk()
+            ->assertSeeInOrder(['These become the board, in this order:', '1.', 'Anna Alder (1st Chair)', 'Re-elected', 'Ben Birke (2nd Chair)', 'New', 'Cora Cedar (Deputy 1)', 'New'], false)
+            ->assertSee('These move to Former board members:')->assertSee('Old Member (invented) (term ends 11 March 2027)')
+            ->assertSee('New board members start on 12 March 2027.')->assertSee('Volunteers do not change. Admin rights do not change.')
+            ->assertSee('Update the board list</button>', false);
+    }
+
+    public function test_preview_changes_nothing(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $this->entry('Anna Alder', $p['anna']);
+        $before = $this->state();
+
+        $this->preview([$vote->id => 'whole'])->assertOk();
+        $this->assertSame($before, $this->state());
+    }
+
+    public function test_block_election_applies_order_and_roles(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+
+        $this->applyUse([$vote->id => 'whole'])->assertRedirect('/admin/assembly/'.$this->assembly->id)->assertSessionHasNoErrors();
+
+        $rows = TeamMember::where('group', 'board')->orderBy('position')->get();
+        $this->assertSame(['Anna Alder', 'Ben Birke', 'Cora Cedar'], $rows->pluck('name')->all());
+        $this->assertSame(['1st Chair', '2nd Chair', 'Deputy 1'], $rows->pluck('role_title')->all());
+        $this->assertSame([1, 2, 3], $rows->pluck('position')->all());
+    }
+
+    public function test_three_separate_elections_apply_order_and_roles(): void
+    {
+        $p = $this->people();
+        $deputies = $this->confirmed('Deputies (invented)', 3, [$this->elected($p['eva'], 2), $this->elected($p['dan'], 1), $this->elected($p['cora'], 3)], 3);
+        $second = $this->confirmed('2nd Chair (invented)', 1, [$this->elected($p['ben'], 1)], 2);
+        $first = $this->confirmed('1st Chair (invented)', 1, [$this->elected($p['anna'], 1), [$p['ben'], 2, AssemblyCandidate::NOT_ELECTED, false]], 1);
+
+        $this->applyUse([$deputies->id => 'deputies', $second->id => 'chair2', $first->id => 'chair1'])->assertSessionHasNoErrors();
+
+        $rows = TeamMember::where('group', 'board')->orderBy('position')->get();
+        $this->assertSame(['Anna Alder', 'Ben Birke', 'Dan Dorn', 'Eva Elm', 'Cora Cedar'], $rows->pluck('name')->all());
+        $this->assertSame(['1st Chair', '2nd Chair', 'Deputy 1', 'Deputy 2', 'Deputy 3'], $rows->pluck('role_title')->all());
+        $this->assertSame([1, 2, 3, 4, 5], $rows->pluck('position')->all());
+    }
+
+    public function test_separate_elections_without_deputies_apply(): void
+    {
+        $p = $this->people();
+        $second = $this->confirmed('2nd Chair (invented)', 1, [$this->elected($p['ben'], 1)], 2);
+        $first = $this->confirmed('1st Chair (invented)', 1, [$this->elected($p['anna'], 1)], 1);
+
+        $this->applyUse([$first->id => 'chair1', $second->id => 'chair2'])->assertSessionHasNoErrors();
+
+        $this->assertSame(['1st Chair', '2nd Chair'], TeamMember::where('group', 'board')->orderBy('position')->pluck('role_title')->all());
+    }
+
+    public function test_reelected_keeps_entry_new_role_position_and_term_from(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $entry = $this->entry('Anna Alder', $p['anna'], '2024-03-01', null, 'Board Member', 5);
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $fresh = $entry->fresh();
+        $this->assertSame('1st Chair', $fresh->role_title);
+        $this->assertSame(1, $fresh->position);
+        $this->assertSame('2024-03-01', $fresh->term_from->toDateString());
+        $this->assertNull($fresh->term_until);
+        $this->assertSame($p['anna']->id, $fresh->user_id);
+        $this->assertSame(1, TeamMember::where('user_id', $p['anna']->id)->count());
+    }
+
+    public function test_reelected_name_refreshed_from_account(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $entry = $this->entry('Anna Old-Name', $p['anna']);
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $this->assertSame('Anna Alder', $entry->fresh()->name);
+    }
+
+    public function test_reelected_entry_with_a_future_end_date_gets_an_open_term(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $entry = $this->entry('Anna Alder', $p['anna'], '2024-03-01', '2027-06-30');
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $this->assertNull($entry->fresh()->term_until);
+    }
+
+    public function test_new_member_gets_linked_entry_starting_on_assembly_date(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $entry = TeamMember::where('user_id', $p['ben']->id)->firstOrFail();
+        $this->assertSame('board', $entry->group);
+        $this->assertSame('Ben Birke', $entry->name);
+        $this->assertNull($entry->affiliation);
+        $this->assertSame('2027-03-12', $entry->term_from->toDateString());
+        $this->assertNull($entry->term_until);
+    }
+
+    public function test_not_reelected_end_day_before_assembly_and_show_as_former(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $linked = $this->entry('Dan Dorn', $p['dan'], '2023-03-01', null, 'Board Member', 4);
+        $running = $this->entry('Eva Elm', $p['eva'], '2023-03-01', '2027-06-30', 'Board Member', 5);
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $this->assertSame('2027-03-11', $linked->fresh()->term_until->toDateString());
+        $this->assertSame($p['dan']->id, $linked->fresh()->user_id);
+        $this->assertSame('2027-03-11', $running->fresh()->term_until->toDateString());
+        $about = $this->get('/about')->assertOk();
+        $this->assertSame(1, substr_count($about->getContent(), '<h1'));
+        $about->assertSee('Anna Alder')->assertSee('Dan Dorn')->assertSee('Board member 2023 to 2027');
+    }
+
+    public function test_typed_unlinked_entry_becomes_former(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $typed = $this->entry('Typed Person (invented)', null, null, null);
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $this->assertSame('2027-03-11', $typed->fresh()->term_until->toDateString());
+        $this->assertNull($typed->fresh()->user_id);
+    }
+
+    public function test_same_name_typed_entry_is_not_matched_and_hint_shows(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $typed = $this->entry('Anna Alder', null, '2024-03-01', null, 'Board Member', 5);
+
+        $this->preview([$vote->id => 'whole'])->assertOk()
+            ->assertSee('Same name as a new board member. If it is the same person, link the entry under Content first.');
+        $this->applyUse([$vote->id => 'whole']);
+
+        $this->assertNull($typed->fresh()->user_id);
+        $this->assertSame('2027-03-11', $typed->fresh()->term_until->toDateString());
+        $this->assertSame(2, TeamMember::where('name', 'Anna Alder')->count());
+        $this->assertSame(1, TeamMember::where('user_id', $p['anna']->id)->count());
+    }
+
+    public function test_already_former_entries_untouched(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $old = $this->entry('Long Gone (invented)', null, '2018-01-01', '2022-12-31');
+        $oldLinked = $this->entry('Anna Alder', $p['anna'], '2018-01-01', '2022-12-31');
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $this->assertSame('2022-12-31', $old->fresh()->term_until->toDateString());
+        $this->assertSame('2022-12-31', $oldLinked->fresh()->term_until->toDateString());
+        $this->assertSame(2, TeamMember::where('user_id', $p['anna']->id)->count());
+    }
+
+    public function test_volunteers_untouched(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $volunteer = $this->entry('Anna Alder', $p['anna'], null, null, 'Volunteer', 3, 'governance');
+        $other = $this->entry('Helper (invented)', null, null, null, 'Volunteer', 4, 'governance');
+        $before = [$volunteer->fresh()->toArray(), $other->fresh()->toArray()];
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $this->assertSame($before, [$volunteer->fresh()->toArray(), $other->fresh()->toArray()]);
+        $this->assertSame(1, TeamMember::where('group', 'board')->where('user_id', $p['anna']->id)->count());
+    }
+
+    public function test_roles_in_user_roles_unchanged(): void
+    {
+        $p = $this->people();
+        $editor = User::factory()->ordinary()->withRoles(Role::Editor)->create(['first_name' => 'Frida', 'last_name' => 'Fern']);
+        $vote = $this->confirmed('Board election (invented)', 3, [$this->elected($p['anna'], 1), $this->elected($p['ben'], 2), $this->elected($editor, 3)]);
+        $before = json_encode(DB::table('user_roles')->orderBy('id')->get());
+
+        $this->applyUse([$vote->id => 'whole'])->assertSessionHasNoErrors();
+
+        $this->assertSame($before, json_encode(DB::table('user_roles')->orderBy('id')->get()));
+        $this->assertSame(0, DB::table('user_roles')->where('user_id', $p['anna']->id)->where('role', 'admin')->count());
+    }
+
+    public function test_votes_marked_applied(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $other = $this->confirmed('Another election (invented)', 1, [$this->elected($p['dan'], 1)], 2);
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $this->assertNotNull($vote->fresh()->applied_at);
+        $this->assertSame($this->admin->id, $vote->fresh()->applied_by);
+        $this->assertNull($other->fresh()->applied_at);
+    }
+
+    public function test_log_lines_ids_only(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $reelected = $this->entry('Anna Alder', $p['anna']);
+        $ended = $this->entry('Dan Dorn', $p['dan']);
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $new = TeamMember::where('user_id', $p['ben']->id)->firstOrFail();
+        $lines = ContentLog::orderBy('id')->get(['kind', 'action', 'item_id'])->map(fn ($l) => $l->kind.':'.$l->action.':'.$l->item_id)->all();
+        $this->assertContains('person:created:'.$new->id, $lines);
+        $this->assertContains('person:linked:'.$new->id, $lines);
+        $this->assertContains('person:edited:'.$reelected->id, $lines);
+        $this->assertContains('person:edited:'.$ended->id, $lines);
+        $log = MemberAdminLog::where('action', 'board_updated')->get();
+        $this->assertCount(1, $log);
+        $this->assertSame('assembly:'.$this->assembly->id, $log[0]->detail);
+        $this->assertNull($log[0]->member_id);
+        $this->assertSame($this->admin->id, $log[0]->actor_id);
+        $dump = json_encode([ContentLog::all()->toArray(), MemberAdminLog::all()->toArray()]);
+        foreach (['Alder', 'Birke', 'Cedar', 'Dorn', '1st Chair'] as $word) {
+            $this->assertStringNotContainsString($word, $dump);
+        }
+        $this->fresh()->get('/admin/system/logs/members')->assertOk()->assertSee('Updated the board list from a General Assembly');
+    }
+
+    public function test_refused_tie_at_last_place(): void
+    {
+        $p = $this->people();
+        $vote = $this->confirmed('Board election (invented)', 2, [
+            $this->elected($p['anna'], 1), [$p['ben'], 2, AssemblyCandidate::TIE, false], [$p['cora'], 2, AssemblyCandidate::TIE, false],
+        ]);
+
+        $this->assertRefused([$vote->id => 'whole'], 'Board election (invented) has a tie for the last place. Hold a new election between the tied candidates first.');
+    }
+
+    public function test_refused_shared_rank_inside(): void
+    {
+        $p = $this->people();
+        $vote = $this->confirmed('Board election (invented)', 3, [$this->elected($p['anna'], 1), $this->elected($p['ben'], 2), $this->elected($p['cora'], 2)]);
+
+        $this->assertRefused([$vote->id => 'whole'], 'Equal votes decide no order between Ben Birke and Cora Cedar. The assembly votes again first.');
+    }
+
+    public function test_refused_missing_acceptance(): void
+    {
+        $p = $this->people();
+        $vote = $this->confirmed('Board election (invented)', 3, [$this->elected($p['anna'], 1), $this->elected($p['ben'], 2, false)]);
+
+        $this->assertRefused([$vote->id => 'whole'], 'Ben Birke has not accepted the election yet. Tick "Accepted the election" on the vote first.');
+    }
+
+    public function test_refused_anonymized_account(): void
+    {
+        $p = $this->people();
+        $vote = $this->confirmed('Board election (invented)', 3, [$this->elected($p['anna'], 1), [null, 2, AssemblyCandidate::ELECTED, true, 'Gone Person (invented)']]);
+
+        $this->assertRefused([$vote->id => 'whole'], 'The account of Gone Person (invented) no longer exists. Update the board by hand under Content.');
+    }
+
+    public function test_refused_member_no_longer_ordinary(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $p['ben']->forceFill(['membership_kind' => 'extraordinary'])->save();
+
+        $this->assertRefused([$vote->id => 'whole'], 'Ben Birke is no longer an ordinary member and cannot be on the board (statutes § 9 (2)).');
+    }
+
+    public function test_refused_end_requested(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $p['cora']->forceFill(['membership_end_requested_at' => now()])->save();
+
+        $this->assertRefused([$vote->id => 'whole'], 'Cora Cedar is no longer an ordinary member and cannot be on the board (statutes § 9 (2)).');
+    }
+
+    public function test_refused_ended_membership(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $p['anna']->forceFill(['membership_ended_at' => now()])->save();
+
+        $this->assertRefused([$vote->id => 'whole'], 'Anna Alder is no longer an ordinary member and cannot be on the board (statutes § 9 (2)).');
+    }
+
+    public function test_refused_wrong_shape(): void
+    {
+        $p = $this->people();
+        $whole = $this->wholeBoard($p);
+        $one = $this->confirmed('One (invented)', 1, [$this->elected($p['dan'], 1)], 2);
+        $two = $this->confirmed('Two (invented)', 1, [$this->elected($p['eva'], 1)], 3);
+        $deputies = $this->confirmed('Deputies (invented)', 2, [$this->elected($p['dan'], 1)], 4);
+        $moreDeputies = $this->confirmed('More deputies (invented)', 2, [$this->elected($p['eva'], 1)], 5);
+
+        foreach ([
+            'all not for the board' => [$whole->id => 'none', $one->id => 'none'],
+            'whole and deputies' => [$whole->id => 'whole', $deputies->id => 'deputies'],
+            'whole twice' => [$whole->id => 'whole', $one->id => 'whole'],
+            'only the first chair' => [$one->id => 'chair1'],
+            'only the second chair' => [$one->id => 'chair2'],
+            'only deputies' => [$deputies->id => 'deputies'],
+            'chairs and whole' => [$one->id => 'chair1', $two->id => 'chair2', $whole->id => 'whole'],
+            'two deputies elections' => [$one->id => 'chair1', $two->id => 'chair2', $deputies->id => 'deputies', $moreDeputies->id => 'deputies'],
+            'first chair twice' => [$one->id => 'chair1', $two->id => 'chair1'],
+        ] as $label => $use) {
+            $before = $this->state();
+            $this->preview($use)->assertOk()->assertSee(e(BoardUpdate::SHAPE), false);
+            $this->fresh()->post($this->address(), ['use' => $use, 'fingerprint' => str_repeat('a', 64)])->assertSessionHasErrors('board');
+            $this->assertSame($before, $this->state(), $label);
+        }
+    }
+
+    public function test_refused_chair_election_with_more_places(): void
+    {
+        $p = $this->people();
+        $first = $this->confirmed('First (invented)', 2, [$this->elected($p['anna'], 1)]);
+        $second = $this->confirmed('Second (invented)', 1, [$this->elected($p['ben'], 1)], 2);
+
+        $this->assertRefused([$first->id => 'chair1', $second->id => 'chair2'], 'An election for 1st Chair or 2nd Chair fills one place.');
+    }
+
+    public function test_refused_more_than_seven_deputies(): void
+    {
+        $p = $this->people();
+        $first = $this->confirmed('First (invented)', 1, [$this->elected($p['anna'], 1)]);
+        $second = $this->confirmed('Second (invented)', 1, [$this->elected($p['ben'], 1)], 2);
+        $deputies = $this->confirmed('Deputies (invented)', 8, [$this->elected($p['cora'], 1)], 3);
+
+        $this->assertRefused([$first->id => 'chair1', $second->id => 'chair2', $deputies->id => 'deputies'], 'At most seven deputies (statutes § 9 (1)).');
+    }
+
+    public function test_refused_board_of_one(): void
+    {
+        $p = $this->people();
+        $vote = $this->confirmed('Board election (invented)', 3, [$this->elected($p['anna'], 1), [$p['ben'], null, AssemblyCandidate::NOT_ELECTED, false]]);
+
+        $this->assertRefused([$vote->id => 'whole'], 'The board needs a 1st and a 2nd Chair.');
+    }
+
+    public function test_refused_nobody_elected(): void
+    {
+        $p = $this->people();
+        $vote = $this->confirmed('Board election (invented)', 3, [[$p['ben'], null, AssemblyCandidate::NOT_ELECTED, false]]);
+
+        $this->assertRefused([$vote->id => 'whole'], 'Nobody was elected in Board election (invented).');
+    }
+
+    public function test_refused_person_elected_twice(): void
+    {
+        $p = $this->people();
+        $first = $this->confirmed('First (invented)', 1, [$this->elected($p['anna'], 1)]);
+        $second = $this->confirmed('Second (invented)', 1, [$this->elected($p['ben'], 1)], 2);
+        $deputies = $this->confirmed('Deputies (invented)', 2, [$this->elected($p['anna'], 1), $this->elected($p['cora'], 2)], 3);
+
+        $this->assertRefused([$first->id => 'chair1', $second->id => 'chair2', $deputies->id => 'deputies'], 'Anna Alder is elected in more than one of these elections.');
+    }
+
+    public function test_refused_duplicate_entries_for_one_account(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $this->entry('Anna Alder', $p['anna']);
+        $this->entry('Anna Alder', $p['anna']);
+
+        $this->assertRefused([$vote->id => 'whole'], 'Anna Alder has more than one board entry. Remove the extra one under Content first.');
+    }
+
+    public function test_refused_entry_whose_term_starts_on_the_assembly_day(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $this->entry('Late Starter (invented)', null, '2027-03-12');
+
+        $this->assertRefused([$vote->id => 'whole'], 'Late Starter (invented) has a term that starts on or after the assembly date. Check the entry under Content first.');
+    }
+
+    public function test_refused_already_applied(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $this->applyUse([$vote->id => 'whole'])->assertSessionHasNoErrors();
+
+        $this->assertRefused([$vote->id => 'whole'], 'The board list was updated from this election on 13 March 2027 already.');
+    }
+
+    public function test_refused_when_later_assembly_applied(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $later = $this->assembly(Assembly::ENDED, '2028-03-12 18:00');
+        $laterVote = $this->confirmed('Later election (invented)', 2, [$this->elected($p['dan'], 1), $this->elected($p['eva'], 2)], 1, $later);
+        $laterVote->forceFill(['applied_at' => now(), 'applied_by' => $this->admin->id])->save();
+
+        $this->assertRefused([$vote->id => 'whole'], "A later assembly's result is on the board list already.");
+    }
+
+    public function test_an_earlier_assembly_applied_does_not_block(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $earlier = $this->assembly(Assembly::ENDED, '2026-03-12 18:00');
+        $this->confirmed('Earlier election (invented)', 2, [$this->elected($p['dan'], 1), $this->elected($p['eva'], 2)], 1, $earlier)
+            ->forceFill(['applied_at' => now(), 'applied_by' => $this->admin->id])->save();
+
+        $this->applyUse([$vote->id => 'whole'])->assertSessionHasNoErrors();
+    }
+
+    public function test_refused_when_board_changed_since_preview(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $entry = $this->entry('Dan Dorn', $p['dan']);
+        $page = $this->preview([$vote->id => 'whole'])->assertOk();
+        preg_match('/name="fingerprint" value="([0-9a-f]{64})"/', $page->getContent(), $m);
+        $entry->forceFill(['role_title' => 'Treasurer'])->save();
+        $before = $this->state();
+
+        $this->fresh()->post($this->address(), ['use' => [$vote->id => 'whole'], 'fingerprint' => $m[1]])
+            ->assertRedirect()->assertSessionHasErrors(['board' => BoardUpdate::CHANGED]);
+        $this->assertSame($before, $this->state());
+    }
+
+    public function test_refused_vote_of_other_assembly(): void
+    {
+        $p = $this->people();
+        $other = $this->assembly(Assembly::ENDED, '2026-03-12 18:00');
+        $foreign = $this->confirmed('Foreign (invented)', 2, [$this->elected($p['anna'], 1), $this->elected($p['ben'], 2)], 1, $other);
+
+        $this->assertRefused([$foreign->id => 'whole'], 'Choose confirmed elections of this assembly.');
+        $this->assertRefused([999999 => 'whole'], 'Choose confirmed elections of this assembly.');
+    }
+
+    public function test_refused_unknown_choice_value(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $before = $this->state();
+
+        $this->fresh()->get($this->address().'?use[1]=bogus')->assertOk()->assertSee('Choose one of the offered answers.');
+        $this->fresh()->get($this->address().'?use[abc]=whole')->assertOk()->assertSee('Choose one of the offered answers.');
+        $this->fresh()->post($this->address(), ['use' => [$vote->id => 'bogus'], 'fingerprint' => str_repeat('a', 64)])->assertSessionHasErrors('board');
+        $this->fresh()->post($this->address(), ['use' => [$vote->id => 'whole'], 'fingerprint' => 'not-a-fingerprint'])->assertSessionHasErrors('board');
+        $this->fresh()->post($this->address(), ['use' => [$vote->id => 'whole']])->assertSessionHasErrors('board');
+        $this->assertSame($before, $this->state());
+    }
+
+    public function test_refused_unconfirmed_or_question_vote(): void
+    {
+        $p = $this->people();
+        $closed = $this->vote($this->assembly, AssemblyVote::CLOSED, ['kind' => AssemblyVote::ELECTION, 'topic' => 'election', 'places' => 2, 'position' => 2]);
+        $this->candidate($closed, $p['anna'])->forceFill(['rank' => 1, 'outcome' => AssemblyCandidate::ELECTED, 'accepted_at' => now()])->save();
+        $question = $this->vote($this->assembly, AssemblyVote::CONFIRMED, ['position' => 3, 'passed' => true]);
+
+        $this->assertRefused([$closed->id => 'whole'], 'Choose confirmed elections of this assembly.');
+        $this->assertRefused([$question->id => 'whole'], 'Choose confirmed elections of this assembly.');
+    }
+
+    public function test_about_us_shows_new_board_and_former_after_apply(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $this->entry('Dan Dorn', $p['dan'], '2023-03-01');
+
+        $this->applyUse([$vote->id => 'whole']);
+
+        $about = $this->get('/about')->assertOk();
+        $this->assertSame(1, substr_count($about->getContent(), '<h1'));
+        $about->assertSeeInOrder(['Anna Alder', '1st Chair', 'Ben Birke', '2nd Chair', 'Cora Cedar', 'Deputy 1'], false)
+            ->assertSee('Dan Dorn, Board member 2023 to 2027');
+    }
+
+    public function test_names_escaped(): void
+    {
+        $p = $this->people();
+        $evil = User::factory()->ordinary()->create(['first_name' => '<b>Zed</b>', 'last_name' => 'Zorn']);
+        $vote = $this->confirmed('<i>Board</i> election (invented)', 3, [$this->elected($p['anna'], 1), $this->elected($evil, 2, true)]);
+        $this->entry('<u>Typed</u> person (invented)', null);
+
+        $this->preview([$vote->id => 'whole'])->assertOk()
+            ->assertSee('&lt;b&gt;Zed&lt;/b&gt; Zorn (2nd Chair)', false)->assertSee('&lt;u&gt;Typed&lt;/u&gt; person', false)
+            ->assertSee('&lt;i&gt;Board&lt;/i&gt; election (invented)', false)
+            ->assertDontSee('<b>Zed', false)->assertDontSee('<u>Typed', false)->assertDontSee('<i>Board', false);
+    }
+
+    public function test_success_and_applied_lines_on_assembly_page(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+
+        $this->fresh()->get('/admin/assembly/'.$this->assembly->id)->assertOk()->assertSee('Update the board list')
+            ->assertDontSee('The board list was updated from this assembly');
+        $this->applyUse([$vote->id => 'whole'])->assertRedirect('/admin/assembly/'.$this->assembly->id);
+
+        $this->fresh()->get('/admin/assembly/'.$this->assembly->id)->assertOk()
+            ->assertSee('About Us shows the new board. Admin rights did not change: give or remove them under Members.')
+            ->assertSee('The board list was updated from this assembly on 13 March 2027.')
+            ->assertDontSee('href="'.url($this->address()).'"', false);
+    }
+
+    public function test_the_link_is_not_there_before_the_assembly_has_ended_or_without_an_election(): void
+    {
+        $this->fresh()->get('/admin/assembly/'.$this->assembly->id)->assertOk()->assertDontSee('Update the board list');
+        $open = $this->assembly(Assembly::OPEN, '2027-04-12 18:00');
+        $this->confirmed('Board election (invented)', 2, [], 1, $open);
+        $this->fresh()->get('/admin/assembly/'.$open->id)->assertOk()->assertDontSee('Update the board list');
+    }
+}
