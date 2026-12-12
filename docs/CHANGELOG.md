@@ -161,3 +161,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R4-35: A member claims their own abstract; after the conference team confirms, signed-in members see a link to the member's researcher page, which lists the abstract. No e-mail.
 - 2026-12-12 R4-12: The conference team places talks and items into sessions with rooms and times, sees warnings for overlaps, and publishes the program or takes it offline.
 - 2026-12-12 R4-32: The Book tab shows the Book of Abstracts page by page with search and zoom, using the platform's own copy of pdf.js 5.4.624; nothing loads from another server, and "Open the PDF in a new tab" stays.
+- 2026-12-12 R4-13: The Program tab shows the published program by day and session in the conference's time zone, with "Watch online" for public streams; abstracts show their session line and the list filters by day.

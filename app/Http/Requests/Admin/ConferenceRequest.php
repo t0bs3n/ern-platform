@@ -39,6 +39,7 @@ class ConferenceRequest extends FormRequest
             'timezone' => ['sometimes', 'required', 'string', Rule::in(DateTimeZone::listIdentifiers())],
             'time_label' => ['sometimes', 'required', 'string', 'max:40'],
             'hero_note' => ['nullable', 'string', 'max:120'],
+            'program_note' => ['nullable', 'string', 'max:5000'],
             'registration_host' => ['nullable', 'string', 'max:120', 'required_with:registration_url,registration_button,registration_opens_on'],
             'registration_button' => ['nullable', 'string', 'max:60'],
             'registration_url' => ['nullable', 'string', 'max:500', function (string $attribute, mixed $value, \Closure $fail) {

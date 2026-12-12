@@ -20,16 +20,17 @@ final class AbstractSearch
 {
     public const KEYWORD_MAX = 60;
 
-    /** The only value of `day` that exists before the program (R4-13): the pre-recorded talks. */
+    /** A value of `day` besides the days of the program (R4-13): the pre-recorded talks. */
     public const DAY_ONLINE = 'online';
 
     /**
      * The filters of a request's query string, cleaned.
      *
      * @param  array<string, mixed>  $query
+     * @param  list<string>  $days  the days of the published program (YYYY-MM-DD); any other `day` value is ignored
      * @return array{q: string, words: list<string>, keyword: string, day: string, video: bool}
      */
-    public static function filters(array $query): array
+    public static function filters(array $query, array $days = []): array
     {
         $text = fn (string $key, int $max): string => is_string($query[$key] ?? null) ? mb_substr(trim($query[$key]), 0, $max) : '';
         $q = $text('q', TranscriptSearch::QUERY_MAX);
@@ -39,7 +40,7 @@ final class AbstractSearch
             'q' => $q,
             'words' => TranscriptSearch::words($q),
             'keyword' => $text('keyword', self::KEYWORD_MAX),
-            'day' => $day === self::DAY_ONLINE ? $day : '',
+            'day' => $day === self::DAY_ONLINE || in_array($day, $days, true) ? $day : '',
             'video' => ($query['video'] ?? null) === '1',
         ];
     }
@@ -53,9 +54,10 @@ final class AbstractSearch
     /**
      * @param  Collection<int, ConferenceAbstract>  $all  in the order of the book
      * @param  array{q: string, words: list<string>, keyword: string, day: string, video: bool}  $filters
+     * @param  array<int, array{day: string, starts: int}>  $placements  by abstract id, from ProgramPage::placements()
      * @return Collection<int, ConferenceAbstract>
      */
-    public static function apply(Collection $all, array $filters): Collection
+    public static function apply(Collection $all, array $filters, array $placements = []): Collection
     {
         $keyword = Citation::fold($filters['keyword']);
         $rows = [];
@@ -64,6 +66,9 @@ final class AbstractSearch
                 continue;
             }
             if ($filters['day'] === self::DAY_ONLINE && $abstract->format !== 'online') {
+                continue;
+            }
+            if ($filters['day'] !== '' && $filters['day'] !== self::DAY_ONLINE && ($placements[$abstract->id]['day'] ?? null) !== $filters['day']) {
                 continue;
             }
             if ($keyword !== '' && ! in_array($keyword, array_map(fn ($k) => Citation::fold(trim((string) $k)), $abstract->keywords ?? []), true)) {
@@ -77,6 +82,9 @@ final class AbstractSearch
         }
         if ($filters['words'] !== []) {
             usort($rows, fn (array $a, array $b) => [$b[1], $a[2]] <=> [$a[1], $b[2]]);
+        } elseif ($filters['day'] !== '' && $filters['day'] !== self::DAY_ONLINE) {
+            // A day of the program: in the order of the day.
+            usort($rows, fn (array $a, array $b) => [$placements[$a[0]->id]['starts'] ?? 0, $a[2]] <=> [$placements[$b[0]->id]['starts'] ?? 0, $b[2]]);
         }
 
         return collect(array_column($rows, 0));

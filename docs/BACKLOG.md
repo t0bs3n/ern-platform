@@ -2207,7 +2207,7 @@ More answers from Tobi on 12 December 2026:
   - The mockup's card "Program" on the Conference tab ("Place the accepted abstracts into sessions and halls. The result is the program page.") links "Build the program" to the newest conference's program page.
 - Test: place an abstract; it cannot be placed twice; an item without an abstract; the warnings; publish and take offline; deleting an abstract removes its slot and the agenda rows; access as stated for the release, on every address.
 
-### [ ] R4-13 Program tab by day and session
+### [x] R4-13 Program tab by day and session (2026-12-12)
 - Model: sonnet
 - Needs: R4-12
 - Can: A visitor reads the program by day, session and room, with every talk linked to its abstract; before publication the upcoming conference shows the frame text instead.

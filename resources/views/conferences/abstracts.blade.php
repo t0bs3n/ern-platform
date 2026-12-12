@@ -21,9 +21,14 @@
                 <input type="hidden" name="keyword" value="{{ $filters['keyword'] }}">
             @endif
             <div class="x-chips" role="group" aria-label="Filter the entries">
-                @if ($onlineCount > 0)
+                @if ($onlineCount > 0 || $dayCounts !== [])
                     <label class="x-chip" for="book-day-all"><input type="radio" id="book-day-all" name="day" value="" @checked($filters['day'] === '')> All days</label>
+                    @foreach ($dayCounts as $date => $count)
+                        <label class="x-chip" for="book-day-{{ $date }}"><input type="radio" id="book-day-{{ $date }}" name="day" value="{{ $date }}" @checked($filters['day'] === $date)> {{ \Illuminate\Support\Carbon::parse($date)->format('D j M') }} ({{ $count }})</label>
+                    @endforeach
+                    @if ($onlineCount > 0)
                     <label class="x-chip" for="book-day-online"><input type="radio" id="book-day-online" name="day" value="online" @checked($filters['day'] === 'online')> Pre-recorded ({{ $onlineCount }})</label>
+                    @endif
                     <span class="x-chip-sep" aria-hidden="true"></span>
                 @endif
                 <label class="x-chip" for="book-video"><input type="checkbox" id="book-video" name="video" value="1" @checked($filters['video'])> With video ({{ $videoCount }})</label>
@@ -44,7 +49,7 @@
                     <li class="x-item">
                         <div class="x-item-row">
                             <a class="x-item-main" href="{{ url('conferences/'.$conference->slug.'/abstracts/'.$abstract->id) }}">
-                                <span class="x-item-meta">{{ $abstract->formatLabel() }}</span>
+                                <span class="x-item-meta">{{ $lines[$abstract->id] ?? $abstract->formatLabel() }}</span>
                                 <span class="x-item-title">{{ Highlight::mark((string) $abstract->title, $words) }}</span>
                                 <span class="x-item-by">{{ Highlight::mark((string) $abstract->byline, $words) }}</span>
                                 @if ($abstract->format === 'panel' || $abstract->showsRecording() || $abstract->showsRecordingSoon())

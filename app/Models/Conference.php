@@ -18,7 +18,7 @@ use Illuminate\Support\HtmlString;
 /**
  * An ERN conference (R1-06). Key dates are a list of {label, date}.
  */
-#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note', 'registration_host', 'registration_button', 'registration_url', 'registration_opens_on'])]
+#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note', 'program_note', 'registration_host', 'registration_button', 'registration_url', 'registration_opens_on'])]
 class Conference extends Model
 {
     /** @use HasFactory<ConferenceFactory> */
@@ -260,5 +260,11 @@ class Conference extends Model
     public function summaryHtml(): HtmlString
     {
         return Markdown::toHtml($this->summary);
+    }
+
+    /** The note on the Program tab before the program is published (R4-13): Markdown, raw HTML off. */
+    public function programNoteHtml(): HtmlString
+    {
+        return Markdown::toHtml($this->program_note);
     }
 }

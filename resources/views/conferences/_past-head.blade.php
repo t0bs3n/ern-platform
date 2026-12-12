@@ -1,4 +1,4 @@
-{{-- Title area and tabs of a past conference (R1-06, R4-05, R4-19). $active: abstracts, summary or book. $book is the book link or null.
+{{-- Title area and tabs of a past conference (R1-06, R4-05, R4-13, R4-19). $active: abstracts, program, summary or book. $book is the book link or null; $programTab is true when the published program has something to show.
      The tabs show only when there are two or more. --}}
     <section class="hero-section x-short x-hero-conf">
         <div class="container-ern">
@@ -9,11 +9,14 @@
             </div>
         </div>
     </section>
-    @if ($abstractCount > 0 || ($book ?? null) !== null)
+    @if ($abstractCount > 0 || ($book ?? null) !== null || ($programTab ?? false))
         <div class="container-ern x-tabwrap">
             <nav class="x-tabs x-many" aria-label="{{ $conference->name }}">
                 @if ($abstractCount > 0)
                     <a class="x-tab" href="{{ route('conferences.show', [$conference, 'abstracts']) }}" @if ($active === 'abstracts') aria-current="page" @endif>Abstracts and talks ({{ $abstractCount }})</a>
+                @endif
+                @if ($programTab ?? false)
+                    <a class="x-tab" href="{{ route('conferences.show', [$conference, 'program']) }}" @if ($active === 'program') aria-current="page" @endif>Program</a>
                 @endif
                 <a class="x-tab" href="{{ route('conferences.show', [$conference, 'summary']) }}" @if ($active === 'summary') aria-current="page" @endif>Summary</a>
                 @if (($book ?? null) !== null)

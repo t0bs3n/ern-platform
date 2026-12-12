@@ -7,8 +7,10 @@
 @section('content')
     @php
         $listUrl = $hasList ? route('conferences.show', [$conference, 'abstracts']) : route('conferences.show', $conference);
-        $line = array_values(array_filter([$sessionLine, $abstract->formatLabel() !== $sessionLine ? $abstract->formatLabel() : null]));
+        $line = array_values(array_filter([$sessionLine, (string) $sessionLine !== $abstract->formatLabel() ? $abstract->formatLabel() : null]));
         $line[] = 'Conference abstract, as printed in the '.$conference->name.' Book of Abstracts';
+        // Each part is escaped here; the session line is already HTML with its <time> elements (R4-13).
+        $lineHtml = new \Illuminate\Support\HtmlString(collect($line)->map(fn ($part) => e($part))->implode(' · '));
         $address = fn ($a) => route('conferences.abstract', [$conference->slug, $a->id]);
     @endphp
     @use('App\Conference\AbstractReading')
@@ -16,7 +18,7 @@
         <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('conferences.index') }}">Conferences</a></li><li><a href="{{ route('conferences.show', $conference) }}">{{ $conference->name }}</a></li><li aria-current="page">Abstract</li></ol></nav>
         <div class="x-cols">
             <article>
-                <p class="x-small x-muted" style="margin-bottom:.5rem">{{ implode(' · ', $line) }}</p>
+                <p class="x-small x-muted" style="margin-bottom:.5rem">{{ $lineHtml }}</p>
                 <h1>{{ $abstract->title }}</h1>
                 <p class="x-muted x-lead">{{ $abstract->byline }}</p>
                 @if (! empty($abstract->authors))

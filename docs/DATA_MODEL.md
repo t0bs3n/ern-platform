@@ -870,7 +870,7 @@ Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the
 | timezone | string(64), default `Europe/Berlin` | A PHP time zone name. ERNC27: `America/New_York`, ERNC26: `Asia/Tokyo`. Built in R4-01. |
 | time_label | string(40), default `Berlin time` | Shown with times: "13:25 (Raleigh time)". ERNC27: "Raleigh time", ERNC26: "Tsukuba time". Built in R4-01. |
 | hero_note | string(120), nullable | The short line under the title ("163 participants from 29 countries"). Built in R4-01; shown in the title area of the conference page. |
-| program_note | text, nullable | Markdown, raw HTML off. Shown on the Program tab of an upcoming conference before the program is published. |
+| program_note | text, nullable | Markdown, raw HTML off, at most 5000 characters, written in the conference's edit form. Shown on the Program tab of an upcoming conference before the program is published. Built in R4-13 (migration `2027_01_12_100000_add_program_note_to_conferences`). |
 | program_published_at | timestamp, nullable | Null: the program is not public (question 5). Set once by "Publish the program", emptied by "Take the program offline". |
 | registration_host | string(120), nullable | "NC State University". Without it there is no Registration tab. The five registration columns are built in R4-02. |
 | registration_button | string(60), nullable | "Register at NC State". |
