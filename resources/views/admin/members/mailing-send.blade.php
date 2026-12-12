@@ -1,4 +1,4 @@
-@extends('admin.layout', ['tab' => 'members', 'pageTitle' => 'Send to all members | Admin area'])
+@extends('admin.layout', ['tab' => 'members', 'formerr' => 'sent', 'pageTitle' => 'Send to all members | Admin area'])
 
 @section('panel')
     <div class="x-card x-stack" style="gap:1rem;max-width:56rem">

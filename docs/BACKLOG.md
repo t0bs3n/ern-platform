@@ -1967,14 +1967,14 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R8-02, R1-23
 - Tobi: See `docs/HUMAN_TODO.md`, R8-26. The board gives an admin the list of who is an ordinary and who is an extraordinary member, and who is honorary. Tobi places it on the live server and runs "Set kinds of membership" (trial run first). Never on staging, never in the chat or GitHub.
 
-### [ ] R8-33 A volunteer who leaves ERN goes from About Us
+### [x] R8-33 A volunteer who leaves ERN goes from About Us (2026-12-12)
 - Model: opus
 - Needs: R8-19, R8-22
 - Can: When a membership ends, a volunteer entry linked to that account is removed from About Us; board entries keep name and years under "Former ERN Board Members" as decided (decided by Tobi on 12 December 2026).
 - Do: In `AnonymizeMember::unlinkAboutUs()` (same transaction and lock), delete linked entries of the group "governance" and write the usual content log line (ids only); board entries stay as they are. Also on a restore's re-applied ending (R1-32). Add `'member_mailings.refused_user_id' => 'unlink'` to `AnonymizeMember::REFERENCES` (found by the R8-22 review), with a test. Update `docs/privacy-policy-draft.md` and `docs/privacy-release-8.md` where they describe it (they already say it is decided).
 - Test: Ending the membership of a member linked to a volunteer entry removes the entry and logs it; a board entry of the same member stays with name and years; an unlinked volunteer entry with the same name is untouched; the restore path does the same.
 
-### [ ] R8-27 Accessibility and phone pass
+### [x] R8-27 Accessibility and phone pass (2026-12-12)
 - Model: sonnet
 - Needs: R8-21
 - Can: Every page of release 8 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off; voting on a phone is easy.
@@ -1984,7 +1984,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - With scripts off: check in, vote, read results, every admin form. Extend the R1-20 test to the new addresses that answer 200 for a member. Write what could only be checked by reading the code into the hand-over note.
 - Test: Every new page answers with exactly one h1 and a title; no `{!!` in the new views and mails; the ballot is a fieldset with a legend; a refused ballot shows the top notice.
 
-### [ ] R8-28 Release notes and check sheet
+### [x] R8-28 Release notes and check sheet (2026-12-12)
 - Model: sonnet
 - Needs: R8-27
 - Can: A person who did not build the release can check it, and the board can hold a trial vote.

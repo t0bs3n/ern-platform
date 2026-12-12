@@ -60,7 +60,40 @@ class AnonymizeMemberTest extends TestCase
 
         $this->assertNotEmpty($found);
         $this->assertSame([], array_values(array_diff($found, array_keys(AnonymizeMember::REFERENCES))), 'A new reference to users must be added to AnonymizeMember::REFERENCES, with what happens to it.');
-        $this->assertSame([], array_values(array_diff(array_keys(AnonymizeMember::REFERENCES), $found)));
+        $this->assertSame([], array_values(array_diff(array_keys(AnonymizeMember::REFERENCES), $found, AnonymizeMember::WITHOUT_FOREIGN_KEY)));
+
+        foreach (AnonymizeMember::WITHOUT_FOREIGN_KEY as $name) {
+            [$table, $column] = explode('.', $name);
+            $this->assertArrayHasKey($name, AnonymizeMember::REFERENCES);
+            $this->assertTrue(Schema::hasColumn($table, $column), $name.' does not exist.');
+            $this->assertNotContains($name, $found, $name.' has a foreign key now: take it out of WITHOUT_FOREIGN_KEY.');
+        }
+    }
+
+    public function test_ending_empties_refused_user_id_and_its_count_and_keeps_the_mailing(): void
+    {
+        $member = User::factory()->ordinary()->create();
+        $other = User::factory()->ordinary()->create();
+        $make = fn (int $refused, int $cursor) => tap((new MemberMailing)->fill(['subject' => 'S', 'body' => 'B'])->forceFill([
+            'kind' => 'general', 'status' => MemberMailing::PAUSED, 'pause_reason' => 'mail-server', 'paused_at' => now(),
+            'refused_user_id' => $refused, 'refused_runs' => 2, 'cursor_user_id' => $cursor,
+        ]))->save();
+        $mine = $make($member->id, 77);
+        $theirs = $make($other->id, 78);
+        DB::table('member_mailings')->update(['updated_at' => '2026-01-01 10:00:00']);
+
+        app(AnonymizeMember::class)($member, now());
+
+        $row = $mine->fresh();
+        $this->assertNull($row->refused_user_id);
+        $this->assertSame(0, (int) $row->refused_runs);
+        $this->assertSame(MemberMailing::PAUSED, $row->status);
+        $this->assertSame('mail-server', $row->pause_reason);
+        $this->assertSame(77, (int) $row->cursor_user_id);
+        $this->assertSame('2026-01-01 10:00:00', $row->updated_at->format('Y-m-d H:i:s'));
+        $this->assertSame($other->id, $theirs->fresh()->refused_user_id);
+        $this->assertSame(2, (int) $theirs->fresh()->refused_runs);
+        $this->assertSame('unlink', AnonymizeMember::REFERENCES['member_mailings.refused_user_id']);
     }
 
     public function test_ending_a_membership_clears_the_kind_and_the_honorary_mark(): void

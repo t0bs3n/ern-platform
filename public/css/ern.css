@@ -2631,3 +2631,15 @@ a.x-tr-seg { text-decoration: none; }
   .x-card { box-shadow: none; break-inside: avoid; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* Accessibility and phone pass (R8-27). */
+/* A table heading keeps its word whole (the card rule above breaks words anywhere); the table scrolls inside its box when it must. */
+.x-plaintable th { overflow-wrap: normal; word-break: normal; white-space: nowrap; }
+/* A long name of a person (a board entry, a candidate, a member) wraps; it never widens the page. */
+.x-member, .x-member > div, .x-member strong, .x-member span, .x-member em, #sec-history li, .x-card-h, .x-h2 { overflow-wrap: anywhere; min-width: 0; }
+/* On a phone the rows and buttons of the ballot are targets of at least 44 pixels, so voting is easy. */
+@media (max-width: 639px) {
+  form[data-ballot] .x-check { align-items: center; min-height: 2.75rem; }
+  form[data-ballot] .x-check input { margin-top: 0; }
+  form[data-ballot] .btn { min-height: 2.75rem; }
+}

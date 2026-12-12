@@ -7,6 +7,7 @@ use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
 use App\Models\ContentLog;
 use App\Models\LectureProposal;
+use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
 use App\Models\TeamMember;
 use App\Models\User;
@@ -19,7 +20,7 @@ use Illuminate\Support\Str;
 /**
  * Anonymizes one member (R1-31; R1-32 runs it again after a restore). The row stays, so that ids in logs
  * stay valid. Idempotent, and it does not care whether the row is still approved: a restored row has
- * its roles, sessions and saved items back. It writes no log line: the caller does.
+ * its roles, sessions and saved items back. It writes no member log line (the caller does); About Us changes write their content log lines here.
  *
  * Two lists keep this honest. Every column of `users` is named in CLEARED_COLUMNS or REPLACED_COLUMNS,
  * and every foreign key to `users` is named in REFERENCES. A test fails when a new column or key is in neither.
@@ -87,9 +88,16 @@ final class AnonymizeMember
         'assembly_candidates.user_id' => 'unlink',
         'assembly_vote_exclusions.user_id' => 'keep',
         'assembly_voters.user_id' => 'keep',
-        // R8-18: an About Us entry is unlinked. It keeps the member's current name as text, loses the institution, and shows no photo.
+        // R8-18: a board entry is unlinked. It keeps the member's current name as text, loses the institution, and shows no photo.
+        // R8-33 (decided by Tobi on 12 December 2026): a volunteer entry (group governance) is deleted, with one content log line
+        // `deleted` and no actor. The column itself is never kept pointing at the account.
         'team_members.user_id' => 'unlink',
+        // R8-33 (found by the R8-22 review): the member a paused mailing counted refusals for. No foreign key. Emptied with its count.
+        'member_mailings.refused_user_id' => 'unlink',
     ];
+
+    /** Columns in REFERENCES that hold a member id without a foreign key. The test checks that they exist and have no key. */
+    public const WITHOUT_FOREIGN_KEY = ['member_mailings.refused_user_id'];
 
     public function __construct(private readonly EndSessions $sessions) {}
 
@@ -113,6 +121,8 @@ final class AnonymizeMember
             $member->savedPublications()->detach();
             $member->savedSearches()->delete();
             MemberMailingFailure::query()->where('user_id', $member->id)->delete();
+            // The count belongs to this member: both go, the mailing and its cursor stay. toBase: updated_at is not touched.
+            MemberMailing::query()->toBase()->where('refused_user_id', $member->id)->update(['refused_user_id' => null, 'refused_runs' => 0]);
             AssemblyAttendance::query()->where('user_id', $member->id)->update(['user_id' => null]);
             AssemblyVote::query()->toBase()->where('subject_user_id', $member->id)->update(['subject_user_id' => null]);
             AssemblyCandidate::query()->where('user_id', $member->id)->update(['user_id' => null]);
@@ -143,8 +153,10 @@ final class AnonymizeMember
     }
 
     /**
-     * Every About Us entry linked to the member gets the member's current full name as text, loses the institution and the link
-     * (R8-18, decided by Tobi on 9 December 2026), and one `unlinked` line in the content log with no actor. An open term ends on
+     * A volunteer entry (group governance) linked to the member is deleted, with one `deleted` line in the content log: no actor, the
+     * entry id only (R8-33, decided by Tobi on 12 December 2026). Every other linked entry (a board entry) gets the member's current
+     * full name as text, loses the institution and the link (R8-18, decided by Tobi on 9 December 2026), and one `unlinked` line in
+     * the content log with no actor. An open term ends on
      * the day the membership ends (statutes § 9 (2), R8-19): the date in the event time zone; an earlier end stays. Nothing to do on
      * a second run (after a restore): the entries are not linked any more, and the name is already empty.
      */
@@ -153,6 +165,15 @@ final class AnonymizeMember
         $day = $endedAt->copy()->setTimezone(config('ern.event_timezone'))->toDateString();
         $entries = TeamMember::query()->where('user_id', $member->id)->lockForUpdate()->get();
         foreach ($entries as $entry) {
+            // R8-33 (decided by Tobi on 12 December 2026): a volunteer entry goes from About Us. Board entries are unlinked below
+            // and keep name and years under "Former ERN Board Members".
+            if ($entry->group === 'governance') {
+                $id = $entry->id;
+                $entry->delete();
+                ContentLog::write(ContentLog::KIND_PERSON, ContentLog::DELETED, null, $id);
+
+                continue;
+            }
             $update = ['user_id' => null, 'affiliation' => null];
             if ($entry->group === 'board' && ($entry->term_until === null || $entry->term_until->toDateString() > $day)) {
                 $update['term_until'] = $day;

@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Members\EndMembership;
 use App\Members\ErasureList;
+use App\Models\ContentLog;
 use App\Models\LectureProposal;
 use App\Models\MemberAdminLog;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
+use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
@@ -98,6 +100,27 @@ class RestoreErasureTest extends TestCase
         // The backup still had the link; the list of ended memberships removes it again.
         $this->assertNotNull(LectureProposal::find($proposal->id));
         $this->assertNull(LectureProposal::find($proposal->id)->user_id);
+    }
+
+    public function test_a_restore_removes_a_linked_volunteer_entry_again_and_keeps_the_board_entry(): void
+    {
+        $volunteer = TeamMember::create(['group' => 'governance', 'name' => 'Lukas Brandt', 'role_title' => 'Volunteer (example)']);
+        $board = TeamMember::create(['group' => 'board', 'name' => 'Lukas Brandt', 'role_title' => 'Treasurer', 'term_from' => '2024-01-01']);
+        foreach ([$volunteer, $board] as $entry) {
+            $entry->forceFill(['user_id' => $this->member->id])->save();
+        }
+        $file = $this->backup();
+        $this->end($this->member);
+        $day = $board->fresh()->term_until->toDateString();
+
+        $this->restore($file);
+
+        $this->assertNull(TeamMember::find($volunteer->id));
+        $row = $board->fresh();
+        $this->assertNull($row->user_id);
+        $this->assertSame('Lukas Brandt', $row->name);
+        $this->assertSame($day, $row->term_until->toDateString());
+        $this->assertSame(1, ContentLog::where('action', 'deleted')->where('item_id', $volunteer->id)->whereNull('actor_id')->count());
     }
 
     public function test_the_list_survives_the_database_wipe_of_a_restore(): void

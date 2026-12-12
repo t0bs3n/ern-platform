@@ -144,3 +144,6 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R8-21: The admin overview reminds admins of what the assembly needs: kinds not set, the invitation deadline, members to invite in writing, paused e-mails, results to confirm, minutes to upload and the board list to update.
 - 2026-12-12 R8-32: A member shown on About Us reads on the profile that name and institution are shown there publicly.
 - 2026-12-12 R8-22: A plain list of what the General Assembly part stores (docs/privacy-release-8.md) and the matching updates to the privacy policy draft, for the board.
+- 2026-12-12 R8-33: A volunteer linked to an account is removed from About Us when the membership ends; board entries keep name and years. A member left out of a mailing is unlinked from it.
+- 2026-12-12 R8-27: Release 8 pages checked at phone and desktop width: result tables and long names fit on phones, larger ballot choices, a refused ballot shows its message next to it, and mailing pages say "Not sent." where sending failed.
+- 2026-12-12 R8-28: Check sheet for release 8 (docs/checks/release-8.md), in two sittings, with a trial vote among the board.

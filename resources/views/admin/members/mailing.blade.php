@@ -2,7 +2,7 @@
     $draft = $mailing === null || $mailing->isDraft();
     $count = $recipientCount.' approved '.($recipientCount === 1 ? 'member' : 'members');
 @endphp
-@extends('admin.layout', ['tab' => 'members', 'pageTitle' => ($mailing === null ? 'Write an e-mail to all members' : 'E-mail to all members').' | Admin area'])
+@extends('admin.layout', ['tab' => 'members', 'formerr' => $errors->hasAny(['subject', 'body']) ? 'saved' : 'sent', 'pageTitle' => ($mailing === null ? 'Write an e-mail to all members' : 'E-mail to all members').' | Admin area'])
 
 @section('panel')
     <div class="x-stack" style="gap:1rem;max-width:56rem">
