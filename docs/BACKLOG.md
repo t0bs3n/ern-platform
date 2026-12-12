@@ -1967,6 +1967,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R8-02, R1-23
 - Tobi: See `docs/HUMAN_TODO.md`, R8-26. The board gives an admin the list of who is an ordinary and who is an extraordinary member, and who is honorary. Tobi places it on the live server and runs "Set kinds of membership" (trial run first). Never on staging, never in the chat or GitHub.
 
+### [ ] R8-33 A volunteer who leaves ERN goes from About Us
+- Model: opus
+- Needs: R8-19, R8-22
+- Can: When a membership ends, a volunteer entry linked to that account is removed from About Us; board entries keep name and years under "Former ERN Board Members" as decided (decided by Tobi on 12 December 2026).
+- Do: In `AnonymizeMember::unlinkAboutUs()` (same transaction and lock), delete linked entries of the group "governance" and write the usual content log line (ids only); board entries stay as they are. Also on a restore's re-applied ending (R1-32). Update `docs/privacy-policy-draft.md` and `docs/privacy-release-8.md` where they describe it (they already say it is decided).
+- Test: Ending the membership of a member linked to a volunteer entry removes the entry and logs it; a board entry of the same member stays with name and years; an unlinked volunteer entry with the same name is untouched; the restore path does the same.
+
 ### [ ] R8-27 Accessibility and phone pass
 - Model: sonnet
 - Needs: R8-21
@@ -1991,7 +1998,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: none. The check sheet is a document; the people who check it in R8-29 are the test.
 
 ### [H] R8-29 Release check on staging, with a trial vote among the board
-- Needs: R8-28, R8-24, R8-25, R8-31
+- Needs: R8-28, R8-24, R8-25, R8-31, R8-33
 - Tobi: See `docs/HUMAN_TODO.md`, R8-29. Start the upload to staging. A person who did not build it works through `docs/checks/release-8.md`. Then the board holds a trial vote on staging with their own staging accounts (invented names are fine; their own e-mail addresses), before the first real assembly. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R8-30 General Assembly on live
