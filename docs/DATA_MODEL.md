@@ -827,3 +827,210 @@ One more limit of the database itself: InnoDB gives every row it writes a hidden
 **As built by R8-20.** No migration. `App\Assembly\BoardUpdate::apply()` is the one writer of "Update the board list". It locks, in this order, the assembly row, the chosen `assembly_votes` rows (by id), their `assembly_candidates`, the elected `users` rows (by id) and every `team_members` row of group `board`; it builds the plan again inside the locks, compares the fingerprint of the preview and writes in one transaction (three attempts). `applied_at` and `applied_by` now also mean "the board list was updated from this election" for elections (they are set on every election used); they are the marker for "no update yet" in R8-21. Board entries: a new member gets `group` `board`, `name` the account's full name (up to 120 characters), `affiliation` empty, `user_id` the account, `role_title` "1st Chair", "2nd Chair" or "Deputy 1" to "Deputy 7", `position` 1 to n in the order of the result, `term_from` the assembly's date in its time zone, `term_until` empty. A re-elected member (a current board entry linked to the same account) keeps the entry and its `term_from` and gets the new `role_title`, `position`, the account's name and an open term. Every other current board entry (linked or typed) gets `term_until` the day before the assembly and stays as it is otherwise. "Current" is judged against the assembly's date. People are never matched by name. `group` `governance` and `user_roles` are never read or written. `team_members` writers: the editors' person form, `LinkTeamMember`, `AnonymizeMember` and `BoardUpdate`. Lock order: the candidates are locked before the `users` rows, while `AnonymizeMember` locks the user first. If the two ever meet on the same person, the database may stop one of them as a deadlock; `BoardUpdate` retries (three attempts) and then refuses cleanly with a sentence, and nothing is written. This is rare and accepted. Refusals also cover a second, different set from one assembly (any election of the same assembly already marked applied) and a later assembly that is applied already. Logs: `content_log` kind `person` (`created`, `linked`, `edited`; ids only) and `member_admin_log` `board_updated` (actor, no member, detail `assembly:<id>`; no name, role or count).
 
 **As built by R8-31.** No migration. An election with one candidate and one place becomes a question when `VoteControl::open()` opens it (same save as `status` `open`): `kind` `question`, `topic` `election`, `majority` `simple`, `places` 1, `title` the office, one `assembly_candidates` row. `AssemblyVote::isElection()` still means "a ballot with names" (counting relies on it); `isUnopposed()` is kind question and topic election; `electsPeople()` is either; `scopeElectsPeople` is the same as a query. Casting, `Tally` and `Outcome::question()` are unchanged: ballots hold `answer` only, never a candidate. At closing `VoteResult` writes the one candidate with `Outcome::unopposed()` (elected with rank 1 and the Yes count as `votes` when the question passed, otherwise not elected); `Confirm` checks that `votes` equals `yes_count`. The acceptance tick, the record and "Update the board list" use `electsPeople()`, so an unopposed result can be a 1st Chair, 2nd Chair or deputies election, but never the whole board (it elects one person).
+
+## Release 4: Conference pages`. A list of existing lines that must change follows at the end of this file.
+
+---
+
+## Release 4: Conference pages
+
+Planned on 12 December 2026 by `/plan-release 4`. Six new tables, new columns on `conferences` and one on `teaching_units`. All migrations run on SQLite, MySQL and MariaDB. Times in UTC, shown in the conference's own time zone (`conferences.timezone`) with its name (`conferences.time_label`).
+
+### Overview
+
+```
+conferences ─┬─< conference_abstracts ──(teaching_units.conference_abstract_id)── teaching_units (release 3)
+             ├─< conference_rooms ───────┐
+             ├─< conference_sessions ──< conference_slots >── conference_abstract_id (nullable, unique)
+             │                              └─< conference_agenda_items >── users
+             └─< conference_sponsors
+```
+
+Personal data in this release:
+- `conference_agenda_items`: which talks a member plans to attend (seen only by the member).
+- `conference_abstracts`: names and institutions of real authors, as published in a Book of Abstracts, and the recording and transcript of their talk (the presenters' words) with the record of their agreement. Public by publication; never an e-mail address, never a review, never an abstract that was not accepted.
+- `conference_slots.speaker_line`: the name of a keynote speaker or moderator, public by agreement with the conference team.
+- `conference_sponsors`: company data; a sponsor's contact person is never stored.
+- Actor ids in `content_log`.
+
+Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the slot ids a visitor sends for a calendar file, any presenter's e-mail address. No e-mail is sent by this release.
+
+### conferences: new columns
+
+| Field | Type | Notes |
+|---|---|---|
+| status | (existing) string(16) | Gets the word `draft` (R4-01): not public anywhere, every public address answers 404. `upcoming` and `past` as before. |
+| timezone | string(64), default `Europe/Berlin` | A PHP time zone name. ERNC27: `America/New_York`. |
+| time_label | string(40), default `Berlin time` | Shown with times: "13:25 (Raleigh time)". |
+| hero_note | string(120), nullable | The short line under the title ("163 participants from 29 countries"). |
+| program_note | text, nullable | Markdown, raw HTML off. Shown on the Program tab of an upcoming conference before the program is published. |
+| program_published_at | timestamp, nullable | Null: the program is not public (question 5). Set once by "Publish the program", emptied by "Take the program offline". |
+| registration_host | string(120), nullable | "NC State University". Without it there is no Registration tab. |
+| registration_button | string(60), nullable | "Register at NC State". |
+| registration_url | string(500), nullable | `https` only, no user part. The host's page; nothing about registration is stored here. |
+| registration_opens_on | date, nullable | The button is a link from this day, in the conference's zone. |
+| registration_facts | json, nullable | Up to eight `{label, text}` rows (Opens, Fees, Presenters, Online presenters). |
+| book_pdf_path | string(255), nullable | Private disk, `conferences/{id}/book-<random>.pdf`. |
+| book_pdf_pages | smallint unsigned, nullable | Typed by the conference team (1 to 2,000). |
+| book_pdf_bytes | unsigned int, nullable | Shown as the size. |
+
+`book_pdf_url` (existing) stays as a fallback link until a file is uploaded.
+
+### conference_abstracts
+
+One entry of a Book of Abstracts. Kept for as long as the conference's archive exists; hidden at once on request, deleted by an admin (gate `administer`, fresh password check).
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | The address `/conferences/{slug}/abstracts/{id}`. |
+| conference_id | foreignId → conferences, cascadeOnDelete | Conferences are never deleted by the application. |
+| ref | string(40), nullable | The reference number from the current site's export. Unique with `conference_id`, so a second import skips it. Null for abstracts added by hand. |
+| position | unsigned int, default 0 | Order in the book; previous and next follow it. |
+| title | string(400) | |
+| byline | string(1000) | "Authors as printed", with institutions. |
+| authors | json | List of names, at most 30 of at most 120 characters. Feeds "More by" and related talks. |
+| sections | json | `[{heading, text}]`, at most 10; heading at most 120, text at most 6,000 characters. Plain text. |
+| keywords | json | At most 10 of at most 60 characters. |
+| references | json | At most 80 lines of at most 1,000 characters. A DOI in a line is matched against `publications.doi` when shown; nothing is stored about the match. |
+| format | string(10) | `talk`, `online`, `panel`, `poster`, `workshop`. |
+| book_page | smallint unsigned, nullable | "page N" in the citation. |
+| status | string(10), default `draft` | `draft`, `published`, `hidden`. Only `published` of a conference that is not a draft is public. |
+| recording_provider | string(8), nullable | `youtube` or `twitch` (`App\Teaching\Recording`). |
+| recording_id | string(32), nullable | The video id only, never a free web address. |
+| recording_minutes | smallint unsigned, nullable | 1 to 180. |
+| recording_soon | boolean, default false | "The recording of this talk is in preparation". |
+| transcript | mediumText, nullable | Normalized `m:ss text` lines (`App\Teaching\Transcript`), at most 150,000 characters. |
+| transcript_checked | boolean, default false | |
+| recording_agreed | boolean, default false | "The presenters agreed that this recording is shown" (question 2). Without it no recording and no transcript is shown. |
+| recording_agreed_source | string(12), nullable | `registration` or `writing`. Kept when the box is unticked. |
+| recording_agreed_on | date, nullable | The date of the agreement; not in the future. Kept when unticked. |
+| created_at, updated_at | timestamps | |
+
+Indexes: `(conference_id, status, position)`, unique `(conference_id, ref)`.
+
+Rules: a `saving` listener refuses a recording id, a transcript or the agreement on a withheld title (`App\Teaching\WithheldTalks`); `showsRecording()` checks the title again when the page is built, so a row written past the model still shows nothing. The abstract of a withheld talk itself stays, as printed. Abstracts are never written past the model in `app/` (a test enforces it).
+
+### conference_rooms
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| conference_id | foreignId → conferences, cascadeOnDelete | |
+| name | string(80) | "Main Hall". Unique with `conference_id`. |
+| position | smallint unsigned, default 0 | Order of the rooms side by side. |
+| timestamps | | |
+
+A room with slots cannot be removed.
+
+### conference_sessions
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| conference_id | foreignId → conferences, cascadeOnDelete | |
+| title | string(120) | "Parallel session 1", "Keynote 3", "Lunch". |
+| kind | string(10) | `parallel`, `plenary`, `keynote`, `panel`, `poster`, `workshop`, `break`. |
+| starts_at, ends_at | timestamp | UTC. The end is after the start, on the same day in the conference's zone. |
+| note | string(300), nullable | Shown under the session's title. |
+| timestamps | | |
+
+Index `(conference_id, starts_at)`.
+
+### conference_slots
+
+One talk or item at a time and place.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | The agenda's reference. |
+| conference_session_id | foreignId → conference_sessions, cascadeOnDelete | |
+| conference_room_id | foreignId → conference_rooms, nullable, restrictOnDelete | Null for an item in every room (a plenary). |
+| conference_abstract_id | foreignId → conference_abstracts, nullable, unique, cascadeOnDelete | One slot per abstract. Deleting the abstract deletes its slot. |
+| title | string(400), nullable | For an item without an abstract (a keynote, a break). |
+| speaker_line | string(300), nullable | For such an item. Public; never goes into a calendar file. |
+| starts_at, ends_at | timestamp | UTC. |
+| timestamps | | |
+
+A slot is public when the program is published and, when it has an abstract, the abstract is public. Index `(conference_session_id, starts_at)`.
+
+### conference_agenda_items (personal data)
+
+| Field | Type | Notes |
+|---|---|---|
+| user_id | foreignId → users, cascadeOnDelete | |
+| conference_slot_id | foreignId → conference_slots, cascadeOnDelete | |
+| created_at | timestamp | |
+
+Primary key `(user_id, conference_slot_id)`, index on `conference_slot_id`. At most 200 per member and conference. Seen only by the member: always read through `$request->user()`, never by an id in an address. In "Download my data" (`conference_agenda`: conference, talk title, start in UTC). Deleted when the member removes a talk, when the slot or its abstract is deleted, when the membership ends (`AnonymizeMember::REFERENCES`: `delete`), and by the daily `ern:delete-old-agendas` 90 days after the conference's last day (question 4), which also runs after a restore. Never in a log line, an e-mail or the admin area. The calendar file made from it is built on request and not stored.
+
+Guests: the agenda of a visitor without an account lives in the browser's local storage only, key `ern.agenda.v1`, value `{"<conference slug>": [slot ids]}` (numbers only, at most 200 per conference), written only when the visitor presses a plus. It is sent to ERN only by "Move the N talks saved in this browser into your account" (`POST /conferences/{slug}/agenda/move`, not logged) or, for a calendar file, by "Add my agenda to my calendar" (`POST /conferences/{slug}/agenda.ics`, nothing stored or logged).
+
+### conference_sponsors
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| conference_id | foreignId → conferences, cascadeOnDelete | |
+| name | string(120) | Also the `alt` text of the logo. |
+| level | string(10) | `host`, `partner`, `main`, `sponsor`, `supporter` (labels: Host, Partner, Main sponsor, Sponsors, Supporters). |
+| link | string(500), nullable | `https` only, no user part. |
+| logo_path | string(255), nullable | Private disk, `sponsors/{conference id}/<random>.png`, re-drawn by GD (`CleanImage::fit`). The original file name is never stored. |
+| logo_width, logo_height | smallint unsigned, nullable | For the page, so it does not jump. |
+| agreed_on | date, nullable | The day the sponsor agreed to be shown. Required before `shown` can be true. |
+| shown | boolean, default false | Only shown sponsors appear anywhere public. |
+| position | smallint unsigned, default 0 | Order inside a level. |
+| timestamps | | |
+
+Removing a sponsor deletes its logo file after the commit. No contact person, address or contract is stored.
+
+### teaching_units: new column
+
+| Field | Type | Notes |
+|---|---|---|
+| conference_abstract_id | foreignId → conference_abstracts, nullable, unique, nullOnDelete | Set in the unit editor outside the draft (R4-21), logged as `abstract_linked`. The unit page links to a public abstract; the abstract page links to a public unit, and never when either title is withheld. |
+
+### Files
+
+| File | Where | Served | In the nightly backup |
+|---|---|---|---|
+| Book of Abstracts PDF | `conferences/{id}/book-<random>.pdf`, private disk | `GET /conferences/{slug}/book.pdf`, inline, `nosniff`, public cache 1 hour | No. The originals are kept in the ERN folder and uploaded again after a restore (they are public documents). |
+| Sponsor logo | `sponsors/{conference id}/<random>.png`, private disk | `GET /conferences/{slug}/sponsors/{id}/logo`, `image/png`, `nosniff`, public cache 1 day | No. Uploaded again after a restore. A row whose file is missing shows the sponsor's name instead. |
+
+### Log lines (no new table)
+
+`content_log` gets new kinds `abstract`, `program` and `sponsor` and new action words `published`, `hidden`, `imported` and `agreement` (all within 20 characters; ids only, never a title or a name). The import writes one line `conference` / `imported` with no actor and the conference id. `teaching_log` gets the action word `abstract_linked`.
+
+### Retention (release 4)
+
+| What | Deleted |
+|---|---|
+| A member's agenda rows | By the member; with the slot or abstract; when the membership ends; 90 days after the conference's last day (daily job, and after a restore) |
+| A visitor's agenda | Never on the server; the visitor clears it in the browser |
+| Abstracts, with recording link, transcript and agreement record | Kept with the conference's archive. Hidden at once on request ("Hide"); deleted by an admin on request |
+| The agreement record (source and date) | As long as the abstract exists, also after the box is unticked (proof) |
+| Program (rooms, sessions, slots) | Kept with the conference's archive; removed by the conference team |
+| Sponsors and their logos | Kept with the conference's archive; removed by the conference team (the file goes with the row) |
+| The abstracts import file | Deleted by the import right after the commit; never in the repository or a log |
+| `content_log`, `teaching_log` lines | 2 years, as before |
+
+### Code that connects it
+
+- `App\Models\ConferenceAbstract::public()`, `showsRecording()`, `showsTranscript()`. Every public read starts from `public()`; public routes look up abstracts scoped to the conference (`$conference->abstracts()->public()->findOrFail($id)`), so a draft, hidden, foreign or unknown abstract gives the same 404.
+- `App\Teaching\WithheldTalks`, `Recording`, `Transcript`, `TranscriptSearch` from release 3, reused unchanged.
+- `App\Support\CleanImage::fit()` (new, beside `square()`): keeps proportions and transparency, writes PNG.
+- `App\Calendar\IcsWriter` for the agenda file; `App\Calendar\EventCalendar` leaves draft conferences out (it already reads only `upcoming()`).
+- `App\Members\AnonymizeMember::REFERENCES`: `conference_agenda_items.user_id => delete`. "Download my data": `conference_agenda`.
+- The import: `ern:import-abstracts` (`RunsOnLiveOnly`), file `storage/app/private/imports/abstracts.csv`, layout in `docs/DEPLOY.md`.
+
+---
+
+### Changes to earlier sections (made by the release 4 task that builds each part)
+
+1. **"Release 1: ending a membership (R1-31)", table "Other places", first row:** `user_roles`, `saved_publications` → add `conference_agenda_items` ("the member's rows are deleted").
+2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row lists `page`, `news`, `person`, `notice`, `event`, `conference` → add `abstract`, `program`, `sponsor`. The `action` row lists `created`, `edited`, `deleted` → add `published`, `hidden`, `imported`, `agreement` (the code already has `linked` and `unlinked` from R8-18; the line can name them too). The sentence "who saved or deleted what in the Content and Conference tabs" stays true.
+3. **"Release 3: Teaching library", `teaching_units`, the line under the table:** "Release 4 may add an `abstract_id` when abstracts exist." → "Release 4 adds `conference_abstract_id` (see "Release 4: Conference pages")." Also add the column to the table.
+4. **"Release 3", `teaching_log`, row `action`:** add `abstract_linked` to the list.
+5. **"Release 3", "Code that connects it", the `WithheldTalks` bullet:** "Release 4 uses it to hide only recordings, transcripts and teaching units on abstract pages, never the abstract itself." → keep, and add: "Built in R4-03, R4-10 and R4-21: `ConferenceAbstract` refuses a recording, transcript or agreement on a withheld title when saving, and `showsRecording()` checks again when a page is built."
+6. **"Release 2: Database", `saved_publications`, paragraph "Guests":** no change to its content; add one sentence at its end: "The conference agenda of a visitor uses its own key `ern.agenda.v1` (release 4)."
+7. **"Release 1: keeping periods (R1-39)":** no change to the table (it lists log tables); add one sentence after it: "Agenda rows (release 4) are deleted by their own daily job `ern:delete-old-agendas`, which also runs after a restore."
+8. **The migration comment of `conferences` ("The full conference pages come in release 4.")** is in a migration and stays as it is (migrations that ran are never edited); the R4-01 migration's comment points to this section instead.
