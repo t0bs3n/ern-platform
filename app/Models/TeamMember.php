@@ -138,6 +138,23 @@ class TeamMember extends Model
         return $this->isLinked() && $this->account->listed_in_directory && filled($this->account->slug) ? $this->account->slug : null;
     }
 
+    /** The member is linked to any About Us entry. The profile shows the photo switch on this (R8-18) and reads it only then. */
+    public static function linkedTo(User $member): bool
+    {
+        return static::query()->where('user_id', $member->id)->exists();
+    }
+
+    /**
+     * Whether About Us shows the member publicly right now (R8-32): linked to a volunteer entry, or to a board entry whose
+     * term is open. Matched on the account link only, never on the name.
+     */
+    public static function shownPubliclyOf(User $member): bool
+    {
+        return static::query()->where('user_id', $member->id)
+            ->where(fn ($q) => $q->where('group', '!=', 'board')->orWhere(fn ($b) => $b->currentBoard(static::today())))
+            ->exists();
+    }
+
     /**
      * Whether the member holds a board entry whose term is open: matched on the account link only, never on the name.
      */

@@ -74,7 +74,7 @@ class ProfileController extends Controller
         }
 
         // R8-18: the switch is read only while the member is linked to an About Us entry, and only for the signed-in member.
-        if (TeamMember::query()->where('user_id', $member->id)->exists()) {
+        if (TeamMember::linkedTo($member)) {
             $member->show_photo_on_about = $request->boolean('show_photo_on_about');
         }
 

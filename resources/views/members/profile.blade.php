@@ -62,9 +62,12 @@
             ] as $field => $label)
                 <label class="x-check" for="f-{{ $field }}"><input type="checkbox" id="f-{{ $field }}" name="{{ $field }}" value="1" @checked($detailsSent ? old($field) : $member->{$field})><span>{{ $label }}</span></label>
             @endforeach
-            @if (\App\Models\TeamMember::query()->where('user_id', $member->id)->exists())
+            @if (\App\Models\TeamMember::linkedTo($member))
                 <label class="x-check" for="f-show_photo_on_about"><input type="checkbox" id="f-show_photo_on_about" name="show_photo_on_about" value="1" aria-describedby="f-show_photo_on_about-help" @checked($detailsSent ? old('show_photo_on_about') : $member->show_photo_on_about)><span>Show my photo on About Us</span></label>
                 <p class="x-small x-muted" id="f-show_photo_on_about-help">About Us is public. Your name and institution are shown there because you are on the board or a volunteer.</p>
+                @if (\App\Models\TeamMember::shownPubliclyOf($member))
+                    <p class="x-small x-muted" id="f-show_photo_on_about-shown">You are on About Us: your name and institution are shown there publicly.</p>
+                @endif
             @endif
 
             <h2 class="x-card-h" style="margin-top:1.5rem">General Assembly</h2>
