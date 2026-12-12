@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\KeyedRows;
 use App\Support\Markdown;
 use Database\Factories\ConferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -43,7 +44,7 @@ class Conference extends Model
             'facts' => 'array',
             'key_dates' => 'array',
             'registration_opens_on' => 'date',
-            'registration_facts' => 'array',
+            'registration_facts' => KeyedRows::class.':label,text',
         ];
     }
 

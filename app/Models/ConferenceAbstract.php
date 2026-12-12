@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\KeyedRows;
 use App\Teaching\Recording;
 use App\Teaching\WithheldTalkException;
 use App\Teaching\WithheldTalks;
@@ -74,7 +75,7 @@ class ConferenceAbstract extends Model
     {
         return [
             'authors' => 'array',
-            'sections' => 'array',
+            'sections' => KeyedRows::class.':heading,text',
             'keywords' => 'array',
             'references' => 'array',
             'recording_soon' => 'boolean',
