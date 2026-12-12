@@ -25,6 +25,9 @@ class InviteByPostTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The invitation tests use fixed dates around 10 December 2026; the clock is fixed before them so that
+        // members created here count as approved before the invitation went out, whatever today is.
+        $this->travelTo('2026-12-09 12:00:00');
         $this->admin = User::factory()->withRoles(Role::Admin)->create(['first_name' => 'Ann', 'last_name' => 'Admin']);
         $this->member = User::factory()->create(['first_name' => 'Lukas', 'last_name' => 'Brandt', 'email' => 'lukas.brandt@example.test', 'institution' => 'Nordfjord University (example)']);
     }
