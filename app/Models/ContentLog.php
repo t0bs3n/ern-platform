@@ -22,6 +22,8 @@ class ContentLog extends Model
 
     public const KIND_SPONSOR = 'sponsor';
 
+    public const KIND_ABSTRACT = 'abstract';
+
     public const CREATED = 'created';
 
     public const EDITED = 'edited';

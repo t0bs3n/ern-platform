@@ -2095,7 +2095,7 @@ More answers from Tobi on 12 December 2026:
   - A factory and `ConferenceSeeder` (called by `DatabaseSeeder` only, never by `ContentSeeder`): 24 invented abstracts for ERNC26 and 12 for ERNC27, all titles and names invented, institutions ending in "(example)", the six headings of the mockup, keywords, two or three references each (some with a DOI of a seeded publication), formats like the mockup's mix (mostly talks, some pre-recorded, one panel). Two invented abstracts carry the titles of the two withheld talks, so the guard can be seen working; they have no recording. Seeders already refuse to run on staging and live.
 - Test: migrations run on SQLite (and MySQL and MariaDB on GitHub); no seeded title, author name or byline matches one in `docs/mockup/data.json`; both withheld titles (and the variants of R3-01) cannot be saved with a recording, a transcript or the agreement, on create and on update; `public()` leaves out drafts, hidden abstracts and abstracts of a draft conference; `showsRecording()` is false for a withheld row written with a raw query; list limits.
 
-### [ ] R4-04 Conference tab: the abstracts of a conference
+### [x] R4-04 Conference tab: the abstracts of a conference (2026-12-12)
 - Model: opus
 - Needs: R4-03, R1-28
 - Can: The conference team sees all abstracts of a conference, adds or corrects one by hand, publishes or hides it. An admin can delete one when an author asks.
@@ -2121,7 +2121,7 @@ More answers from Tobi on 12 December 2026:
   - Items: the session line (R4-13 fills it; until then the format label), title and authors with the search words marked (`App\Support\Highlight`), tags "Panel", "Video" (only `showsRecording()`), "Video in preparation" (`recording_soon`, never for a withheld title).
   - The filter line "N of M entries" (with ` with the keyword "<k>"`) and "Clear all filters"; empty: "Nothing found. Try another word." (the mockup's examples are real ERNC26 words; new wording).
   - The overview `/conferences`: each past conference card links "Summary", "Abstracts" (the abstracts tab when there are pages, else the PDF), and "Videos" (`videos_url`, opens in a new tab). The mockup's "Videos" for ERNC26 opens the list with "With video" on (`?video=1`).
-- Test: 200 with only public abstracts; each filter and filters combined; unknown filter values are ignored; the search finds a word from a section text; a withheld row written with a raw query shows no "Video" tag and is not counted; a draft conference answers 404; exactly one h1; no external script or frame.
+- Test: 200 with only public abstracts; each filter and filters combined; unknown filter values are ignored; the search finds a word from a section text; a withheld row written with a raw query shows no "Video" tag and is not counted; a draft conference answers 404; exactly one h1; no external script or frame. A hidden abstract answers 404 / is absent (R4-04 could only test the scope).
 
 ### [ ] R4-06 The abstract page
 - Model: sonnet
@@ -2135,7 +2135,7 @@ More answers from Tobi on 12 December 2026:
   - Aside "Cite this abstract" in APA 7 (decided by Tobi on 12 December 2026), authors as "Surname, I." joined as APA does, with the existing APA helper of R2-01 where it fits: "<authors> (<year>). <title> [Abstract]. In <name> Book of Abstracts (p. <page>). Esports Research Network." (without the page part when there is none), visible as text, with "Copy citation" from `ern.js`. "In the book": "<name> Book of Abstracts, page N", the session line or "Pre-recorded talk", "Back to all abstracts". "Related talks": up to three, by shared keywords (words longer than 3 letters, not "esports") and shared authors as in the mockup.
   - "Previous abstract" and "Next abstract" by position. The mockup's "Save" button is an idea and is left out.
   - Leave the place for the recording and the transcript (R4-10) and the teaching unit link (R4-21).
-- Test: 200 for a public abstract; 404 for a draft, a hidden one, one of another conference and a draft conference; the citation with and without a page; the DOI match links only to a published entry and never matches on text; previous and next; related talks never include the abstract itself; exactly one h1; text with `<script>` in a section shows as text.
+- Test: 200 for a public abstract; 404 for a draft, a hidden one, one of another conference and a draft conference; the citation with and without a page; the DOI match links only to a published entry and never matches on text; previous and next; related talks never include the abstract itself; exactly one h1; text with `<script>` in a section shows as text. A hidden abstract answers 404 / is absent (R4-04 could only test the scope).
 
 ### [H] R4-07 The layout of the abstracts file
 - Needs: question 1

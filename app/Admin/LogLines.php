@@ -137,6 +137,7 @@ final class LogLines
             ContentLog::EDITED => 'Edited',
             ContentLog::DELETED => 'Deleted',
             ContentLog::PUBLISHED => 'Published',
+            ContentLog::HIDDEN => 'Hid',
             default => null,
         };
         $kind = match ($row->kind) {
@@ -146,6 +147,7 @@ final class LogLines
             ContentLog::KIND_NOTICE => 'notice',
             ContentLog::KIND_EVENT => 'event',
             ContentLog::KIND_CONFERENCE => 'conference',
+            ContentLog::KIND_ABSTRACT => 'abstract',
             default => null,
         };
 

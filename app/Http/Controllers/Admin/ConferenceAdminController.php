@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceCreateRequest;
 use App\Http\Requests\Admin\ConferenceRequest;
 use App\Models\Conference;
+use App\Models\ConferenceAbstract;
 use App\Models\ContentLog;
 use DateTimeZone;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -23,7 +24,9 @@ class ConferenceAdminController extends Controller
         abort_unless(Gate::any(AdminAreaController::TABS['conference'][1]), 403);
 
         return view('admin.conference.index', [
-            'conferences' => Gate::allows('manage-conference') ? Conference::orderByDesc('start_date')->get() : collect(),
+            'conferences' => Gate::allows('manage-conference')
+                ? Conference::withCount(['abstracts', 'abstracts as drafts_count' => fn ($q) => $q->where('status', ConferenceAbstract::DRAFT)])->orderByDesc('start_date')->get()
+                : collect(),
         ]);
     }
 

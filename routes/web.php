@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\AssemblyBoardController;
 use App\Http\Controllers\Admin\AssemblyInvitationController;
 use App\Http\Controllers\Admin\AssemblyRecordController;
 use App\Http\Controllers\Admin\AssemblyVoteController;
+use App\Http\Controllers\Admin\ConferenceAbstractController;
+use App\Http\Controllers\Admin\ConferenceAbstractDeleteController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ConferenceSponsorController;
 use App\Http\Controllers\Admin\ContentController;
@@ -377,6 +379,24 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             Route::delete('{sponsor}/logo', [ConferenceSponsorController::class, 'removeLogo'])->whereNumber('sponsor')->name('logo.destroy');
             Route::get('{sponsor}/delete', [ConferenceSponsorController::class, 'confirmDelete'])->whereNumber('sponsor')->name('delete');
             Route::delete('{sponsor}', [ConferenceSponsorController::class, 'destroy'])->whereNumber('sponsor')->name('destroy');
+        });
+
+        // The abstracts of a conference (R4-04). An abstract of another conference answers 404 (scoped bindings).
+        // Fixed words come before {abstract}. Deleting is for admins, with the fresh password check (gate first).
+        Route::prefix('conference/{conference}/abstracts')->name('admin.conference.abstracts.')->scopeBindings()->group(function () {
+            Route::get('/', [ConferenceAbstractController::class, 'index'])->name('index');
+            Route::get('new', [ConferenceAbstractController::class, 'create'])->name('create');
+            Route::post('new', [ConferenceAbstractController::class, 'store'])->name('store');
+            Route::get('publish-drafts', [ConferenceAbstractController::class, 'confirmPublishDrafts'])->name('publish-drafts');
+            Route::post('publish-drafts', [ConferenceAbstractController::class, 'publishDrafts'])->name('publish-drafts.store');
+            Route::get('{abstract}', [ConferenceAbstractController::class, 'edit'])->whereNumber('abstract')->name('edit');
+            Route::put('{abstract}', [ConferenceAbstractController::class, 'update'])->whereNumber('abstract')->name('update');
+            Route::post('{abstract}/publish', [ConferenceAbstractController::class, 'publish'])->whereNumber('abstract')->name('publish');
+            Route::post('{abstract}/hide', [ConferenceAbstractController::class, 'hide'])->whereNumber('abstract')->name('hide');
+            Route::get('{abstract}/delete', [ConferenceAbstractDeleteController::class, 'confirm'])->whereNumber('abstract')
+                ->middleware(['can:administer', 'password.confirm'])->name('delete');
+            Route::delete('{abstract}', [ConferenceAbstractDeleteController::class, 'destroy'])->whereNumber('abstract')
+                ->middleware(['can:administer', 'password.confirm'])->name('destroy');
         });
     });
 

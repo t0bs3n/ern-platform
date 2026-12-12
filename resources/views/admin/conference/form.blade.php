@@ -1,6 +1,7 @@
 @extends('admin.layout', ['tab' => 'conference', 'pageTitle' => 'Edit '.$conference->name.' | Admin area'])
 
 @section('panel')
+    @include('admin.conference._nav', ['part' => 'details'])
     <form class="x-card x-stack" style="gap:1rem;max-width:48rem" method="POST" novalidate action="{{ route('admin.conference.update', $conference) }}">
         @csrf
         @method('PUT')
