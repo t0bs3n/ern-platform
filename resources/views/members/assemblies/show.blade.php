@@ -134,7 +134,19 @@
             </div>
         @endif
 
-        @if ($results->isNotEmpty())
+        @if ($record !== null)
+            <div class="x-stack" id="record">
+                <h2 class="x-h2">Record of the assembly</h2>
+                @include('assembly._record')
+                <div class="x-card x-stack" style="gap:.5rem" id="minutes">
+                    @if ($hasMinutes)
+                        <p style="margin:0"><a class="btn btn-primary" href="{{ route('members.assemblies.minutes', $assembly->id) }}">Download the signed minutes</a></p>
+                    @else
+                        <p style="margin:0">The signed minutes follow.</p>
+                    @endif
+                </div>
+            </div>
+        @elseif ($results->isNotEmpty())
             <div class="x-stack" id="results">
                 <h2 class="x-h2">Results</h2>
                 @foreach ($results as $result)

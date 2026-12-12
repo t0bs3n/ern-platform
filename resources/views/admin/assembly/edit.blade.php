@@ -197,6 +197,44 @@
             <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('admin.assembly.attendance', $assembly) }}">Attendance</a></p>
         @endif
 
+        @if (in_array($assembly?->status, [\App\Models\Assembly::OPEN, \App\Models\Assembly::ENDED], true))
+            <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('admin.assembly.result-sheet', $assembly) }}">Result sheet</a></p>
+        @endif
+
+        @if (in_array($assembly?->status, [\App\Models\Assembly::INVITED, \App\Models\Assembly::OPEN, \App\Models\Assembly::ENDED], true))
+            <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate action="{{ route('admin.assembly.record-names', $assembly) }}" id="record-names" aria-labelledby="names-h">
+                @csrf
+                @method('PUT')
+                <h3 class="x-card-h" id="names-h" style="margin:0">For the minutes</h3>
+                <x-field name="chair_name" label="Chair of the assembly" :value="old('chair_name', $assembly->chair_name)" mark="optional" maxlength="150" />
+                <x-field name="minute_taker_name" label="Minute taker" :value="old('minute_taker_name', $assembly->minute_taker_name)" mark="optional" maxlength="150" />
+                <div class="x-row"><button class="btn btn-outline" type="submit">Save the names</button></div>
+            </form>
+        @endif
+
+        @if ($assembly?->status === \App\Models\Assembly::ENDED)
+            @php($hasMinutes = filled($assembly->minutes_path))
+            <section class="x-card x-stack" style="gap:1rem" id="minutes" aria-labelledby="minutes-h">
+                <h3 class="x-card-h" id="minutes-h" style="margin:0">Signed minutes</h3>
+                @if ($errors->has('minutes'))
+                    <p class="x-small" role="alert" style="margin:0">{{ $errors->first('minutes') }}</p>
+                @endif
+                @if (! $hasMinutes)
+                    <p class="x-small" style="margin:0">Not uploaded yet.</p>
+                @elseif (! \App\Assembly\SignedMinutes::exists($assembly->minutes_path, $assembly->id))
+                    <p class="x-small" role="alert" style="margin:0">{{ \App\Assembly\SignedMinutes::MISSING }}</p>
+                @else
+                    <p class="x-small" style="margin:0">Uploaded on {{ $assembly->minutes_uploaded_at?->format('j F Y') }}. <a class="x-link" href="{{ route('members.assemblies.minutes', $assembly->id) }}">Download the signed minutes</a></p>
+                @endif
+                <form class="x-stack" style="gap:1rem" method="POST" enctype="multipart/form-data" action="{{ route('admin.assembly.minutes', $assembly) }}">
+                    @csrf
+                    <label class="x-field" for="f-minutes"><span>Signed minutes (PDF)</span><input class="x-input" id="f-minutes" name="minutes" type="file" accept=".pdf,application/pdf" required></label>
+                    <small class="x-muted">PDF only, up to 10 MB. Signed by the chair and the minute taker (statutes § 15 (6)). Members can download it from the assembly page.</small>
+                    <div class="x-row"><button class="btn btn-primary" type="submit">{{ $hasMinutes ? 'Replace the signed minutes' : 'Upload the signed minutes' }}</button></div>
+                </form>
+            </section>
+        @endif
+
         @if ($assembly !== null && in_array($assembly->status, [\App\Models\Assembly::INVITED, \App\Models\Assembly::OPEN, \App\Models\Assembly::ENDED], true))
             @include('admin.assembly._votes')
         @endif

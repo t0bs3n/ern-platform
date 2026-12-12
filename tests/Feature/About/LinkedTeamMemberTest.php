@@ -62,10 +62,11 @@ class LinkedTeamMemberTest extends TestCase
         $this->assertTrue(Schema::hasColumn('team_members', 'user_id'));
         $this->assertNull($this->entry()->user_id);
 
-        // Step 2: the newest migration (R8-19) is skipped by the path, the one of R8-18 is rolled back.
-        $this->artisan('migrate:rollback', ['--step' => 2, '--path' => 'database/migrations/2026_12_29_100000_add_user_id_to_team_members.php'])->assertSuccessful();
+        // The migration file itself, so a newer migration (R8-19 adds columns to the same table) does not change what this test undoes.
+        $migration = require base_path('database/migrations/2026_12_29_100000_add_user_id_to_team_members.php');
+        $migration->down();
         $this->assertFalse(Schema::hasColumn('team_members', 'user_id'));
-        $this->artisan('migrate')->assertSuccessful();
+        $migration->up();
         $this->assertTrue(Schema::hasColumn('team_members', 'user_id'));
     }
 

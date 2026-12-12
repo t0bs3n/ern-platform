@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\AssemblyAdminController;
 use App\Http\Controllers\Admin\AssemblyAttendanceController;
 use App\Http\Controllers\Admin\AssemblyInvitationController;
+use App\Http\Controllers\Admin\AssemblyRecordController;
 use App\Http\Controllers\Admin\AssemblyVoteController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ContentController;
@@ -243,6 +244,8 @@ Route::prefix('members')->group(function () {
     Route::middleware(['auth', 'can:use-member-area'])->prefix('assemblies')->name('members.assemblies')->group(function () {
         Route::get('/', [MemberAssemblyController::class, 'index']);
         Route::get('{assembly}', [MemberAssemblyController::class, 'show'])->whereNumber('assembly')->name('.show');
+        // The signed minutes of an ended assembly (R8-15): an attachment, members and admins alike.
+        Route::get('{assembly}/minutes.pdf', [MemberAssemblyController::class, 'minutes'])->whereNumber('assembly')->name('.minutes');
         Route::get('{assembly}/state', [MemberAssemblyController::class, 'state'])->whereNumber('assembly')
             ->middleware('throttle:assembly-state')->name('.state');
         // Attendance (R8-10): the member checks in or leaves. The forms carry no member id.
@@ -525,6 +528,10 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('{assembly}/open', [AssemblyAttendanceController::class, 'open'])->whereNumber('assembly')->name('open');
         Route::post('{assembly}/end', [AssemblyAttendanceController::class, 'end'])->whereNumber('assembly')->name('end');
         Route::get('{assembly}/attendance', [AssemblyAttendanceController::class, 'show'])->whereNumber('assembly')->name('attendance');
+        // The record (R8-15): the result sheet, the names of the chair and the minute taker, the signed minutes. No fresh password check.
+        Route::get('{assembly}/result-sheet', [AssemblyRecordController::class, 'sheet'])->whereNumber('assembly')->name('result-sheet');
+        Route::put('{assembly}/record-names', [AssemblyRecordController::class, 'names'])->whereNumber('assembly')->name('record-names');
+        Route::post('{assembly}/minutes', [AssemblyRecordController::class, 'minutes'])->whereNumber('assembly')->name('minutes');
         Route::post('{assembly}/attendance', [AssemblyAttendanceController::class, 'add'])->whereNumber('assembly')->name('attendance.add');
         Route::post('{assembly}/attendance/{attendance}/remove', [AssemblyAttendanceController::class, 'remove'])
             ->whereNumber(['assembly', 'attendance'])->name('attendance.remove');

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The one place that starts and ends an assembly and writes its attendance list (R8-10). Every method runs in a transaction
  * with the assembly row locked and its status read inside the lock, and answers `null` when it worked or the words of the
- * refusal. Nothing here reads or writes anything about votes. A row is never deleted: leaving or removing sets `left_at`.
+ * refusal. Nothing here reads or writes anything about votes. A row is never deleted: leaving or removing sets `left_at`, and a removal by an admin also sets `removed_by` (R8-15).
  */
 class Attendance
 {
@@ -86,6 +86,8 @@ class Attendance
                 'kind' => $current->membership_kind?->value,
                 'left_at' => null,
                 'added_by' => $admin?->id,
+                // Checking in again, by the member or by an admin, ends an earlier "Remove" (R8-15).
+                'removed_by' => null,
             ];
             if ($row === null) {
                 $row = (new AssemblyAttendance)->forceFill($values + ['assembly_id' => $locked->id, 'user_id' => $current->id, 'checked_in_at' => $now]);
@@ -114,7 +116,8 @@ class Attendance
             if ($row === null) {
                 return null;
             }
-            $row->forceFill(['left_at' => CarbonImmutable::now('UTC')])->save();
+            // An admin's "Remove" is marked: the result sheet does not count such a row (R8-15). The member's own leaving is not.
+            $row->forceFill(['left_at' => CarbonImmutable::now('UTC'), 'removed_by' => $admin?->id])->save();
             if ($admin !== null) {
                 MemberAdminLog::write(MemberAdminLog::ATTENDANCE_REMOVED, $admin->id, $row->user_id, null, 'assembly:'.$locked->id);
             }

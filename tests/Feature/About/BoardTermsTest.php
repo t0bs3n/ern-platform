@@ -64,10 +64,12 @@ class BoardTermsTest extends TestCase
         $this->assertTrue(Schema::hasColumns('team_members', ['term_from', 'term_until']));
         $this->assertNull($this->entry('Ana Example', null, null)->fresh()->term_until);
 
-        $this->artisan('migrate:rollback', ['--step' => 1, '--path' => 'database/migrations/2026_12_30_100000_add_terms_to_team_members.php'])->assertSuccessful();
+        // The migration file itself, so a newer migration does not change what this test undoes.
+        $migration = require base_path('database/migrations/2026_12_30_100000_add_terms_to_team_members.php');
+        $migration->down();
         $this->assertFalse(Schema::hasColumn('team_members', 'term_from'));
         $this->assertFalse(Schema::hasColumn('team_members', 'term_until'));
-        $this->artisan('migrate')->assertSuccessful();
+        $migration->up();
         $this->assertTrue(Schema::hasColumns('team_members', ['term_from', 'term_until']));
     }
 
@@ -146,6 +148,9 @@ class BoardTermsTest extends TestCase
         ]);
         $this->entry('Typed Copy', '2024-01-01', '2026-01-31', 'board', ['affiliation' => 'Typed Institute (example)'])
             ->forceFill(['user_id' => $member->id])->save();
+        // A stored photo with the switch on: the former line must still show no picture.
+        app(ProfilePhoto::class)->save($member, TestImages::upload(TestImages::jpegBytes(TestImages::draw(300, 300))));
+        $member->forceFill(['show_photo_on_about' => true])->save();
         $viewer = User::factory()->create();
 
         $html = $this->actingAs($viewer)->get('/about')->assertOk()->getContent();

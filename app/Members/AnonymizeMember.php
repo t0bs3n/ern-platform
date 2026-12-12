@@ -73,6 +73,8 @@ final class AnonymizeMember
         // (decided by Tobi on 9 December 2026). The admin who added a member stays as an id.
         'assembly_attendance.user_id' => 'unlink',
         'assembly_attendance.added_by' => 'keep',
+        // R8-15: the admin who removed a member from the list stays as an id.
+        'assembly_attendance.removed_by' => 'keep',
         // R8-11: the person a vote is about and a candidate are unlinked from the account; the wording and the candidate's name
         // stay (statutes § 15 (6)). The admins who opened, closed, confirmed or applied a vote stay as ids. The exclusion and the
         // voter row stay on purpose and go with the confirmation: deleting a voter row during an open vote would make voters and
