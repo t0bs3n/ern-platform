@@ -58,7 +58,9 @@ class ConferenceProgramSlotTest extends TestCase
 
     private function abstract(string $title = 'An invented talk', string $status = ConferenceAbstract::PUBLISHED, ?Conference $conference = null, array $authors = ['Ada Example', 'Bo Sample']): ConferenceAbstract
     {
-        $abstract = ConferenceAbstract::factory()->create(['conference_id' => ($conference ?? $this->conference)->id, 'title' => $title, 'status' => $status, 'authors' => $authors]);
+        $abstract = ConferenceAbstract::factory()->create(['conference_id' => ($conference ?? $this->conference)->id, 'title' => $title, 'status' => $status, 'authors' => $authors,
+            // A fixed byline: the factory's random city could contain a search word of the tests below.
+            'byline' => implode(', ', $authors).', Invented University (example)']);
 
         return $abstract;
     }
