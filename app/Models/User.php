@@ -225,6 +225,12 @@ class User extends Authenticatable
         return $this->belongsToMany(Publication::class, 'saved_publications')->withPivot('created_at');
     }
 
+    /** The member's claims to be an author of an abstract (R4-35). Always read through the signed-in member. */
+    public function abstractClaims(): HasMany
+    {
+        return $this->hasMany(ConferenceAbstractClaim::class);
+    }
+
     /** The member's saved searches (R2-12). */
     public function savedSearches(): HasMany
     {

@@ -2408,7 +2408,7 @@ More answers from Tobi on 12 December 2026:
   - Logos through the same address as R4-18; alt text is the sponsor's name.
 - Test: the band shows only the level Main sponsor; nothing for a draft conference, a past conference or no sponsors; links and alt texts; no address outside the site loads.
 
-### [ ] R4-35 A member links their own abstract to their researcher page
+### [x] R4-35 A member links their own abstract to their researcher page (2026-12-12)
 - Model: opus
 - Needs: R4-06
 - Can: A member who is an author of an abstract claims it from the abstract page; after the conference team confirms it, the abstract page links that author to the member's researcher page, and the researcher page lists it.

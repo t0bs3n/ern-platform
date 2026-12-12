@@ -97,6 +97,9 @@ final class AnonymizeMember
         // R4-09 (decided by Tobi on 12 December 2026): who changed the presenters' agreement of an abstract. The history row stays
         // (it is the record of the agreement); the link to the account is emptied.
         'conference_abstract_agreements.changed_by' => 'unlink',
+        // R4-35: the member's author claims (the note is personal data) and with them every link on an abstract page and the
+        // "Abstracts and talks" of the researcher page. Deleted; also after a restore.
+        'conference_abstract_claims.user_id' => 'delete',
     ];
 
     /** Columns in REFERENCES that hold a member id without a foreign key. The test checks that they exist and have no key. */
@@ -129,6 +132,7 @@ final class AnonymizeMember
             AssemblyAttendance::query()->where('user_id', $member->id)->update(['user_id' => null]);
             AssemblyVote::query()->toBase()->where('subject_user_id', $member->id)->update(['subject_user_id' => null]);
             AssemblyCandidate::query()->where('user_id', $member->id)->update(['user_id' => null]);
+            DB::table('conference_abstract_claims')->where('user_id', $member->id)->delete();
             DB::table('conference_abstract_agreements')->where('changed_by', $member->id)->update(['changed_by' => null]);
             // No step or outcome changes, so the deletion clock of the proposal does not restart.
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);

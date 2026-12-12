@@ -35,6 +35,9 @@ Schedule::command('ern:send-backup-copy')->dailyAt('03:30')->withoutOverlapping(
 // Delete log lines after their keeping period and technical log files after 14 days (R1-39, docs/DATA_MODEL.md).
 Schedule::command('ern:delete-old-logs')->daily();
 
+// Delete refused author claims 90 days after the decision (R4-35).
+Schedule::command('ern:delete-old-claims')->daily();
+
 // Delete problem reports 30 days after they were marked done (R2-14).
 Schedule::command('ern:delete-closed-reports')->daily();
 

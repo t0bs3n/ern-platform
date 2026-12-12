@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Conference\AbstractReading;
 use App\Conference\AbstractSearch;
+use App\Conference\AuthorClaims;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\Page;
@@ -136,7 +137,14 @@ class ConferenceController extends Controller
         $words = TranscriptSearch::words($query);
         $matches = TranscriptSearch::filter($passages, $words);
 
+        // Author claims (R4-35): the card and the links show to signed-in members only. A guest sees plain names.
+        $member = $request->user();
+        $isMember = $member !== null && $member->can('use-member-area');
+
         return view('conferences.abstract', [
+            'authorLinks' => $isMember ? AuthorClaims::links($abstract) : [],
+            'claimOffered' => $isMember ? AuthorClaims::offered($abstract) : [],
+            'ownClaim' => $isMember ? $member->abstractClaims()->where('conference_abstract_id', $abstract->id)->first() : null,
             'conference' => $conference,
             'abstract' => $abstract,
             'previous' => $position > 0 ? $book[$position - 1] : null,

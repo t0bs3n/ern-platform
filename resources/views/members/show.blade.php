@@ -24,6 +24,9 @@
                         </div>
                     </div>
                 @endif
+                @if ($claims->isNotEmpty())
+                    @include('members._abstracts')
+                @endif
                 @if ($person->open_to_collaboration)
                     <div><h2 style="font-size:1.0625rem;margin-bottom:.5rem">Open to</h2><p style="margin:0">Collaboration</p></div>
                 @endif

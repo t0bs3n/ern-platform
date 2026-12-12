@@ -118,6 +118,10 @@
             @endif
         </div>
 
+        @if ($claims->isNotEmpty())
+            @include('members._claims')
+        @endif
+
         <div class="x-card">
             <h2 class="x-card-h">Download my data</h2>
             <p class="x-small">A file with everything the platform stores about you, except the lecture team's internal notes. Ask the board for those.</p>

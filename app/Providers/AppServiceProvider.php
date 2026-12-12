@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Auth\Permissions;
 use App\Database\SavedLibrary;
 use App\Enums\Role;
+use App\Http\Controllers\AbstractClaimController;
 use App\Http\Controllers\ConcernController;
 use App\Models\User;
 use App\Search\FulltextPublicationSearch;
@@ -83,6 +84,11 @@ class AppServiceProvider extends ServiceProvider
             ->by(LimitKey::for('profile-photo', (string) $request->user()?->id))
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
                 ->withErrors(['photo' => 'You changed your photo ten times in the last hour. Please try again later.'])));
+
+        // A member claims an abstract as its author (R4-35): 10 an hour per member, counted on every post.
+        RateLimiter::for('abstract-claim', fn (Request $request) => Limit::perHour(10)
+            ->by(LimitKey::for('abstract-claim', (string) $request->user()?->id))
+            ->response(fn (Request $request, array $headers) => AbstractClaimController::tooMany($request)));
 
         RateLimiter::for('join', fn (Request $request) => [
             Limit::perHour(5)->by(LimitKey::for('join-ip', LimitKey::address($request))),

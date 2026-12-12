@@ -26,6 +26,9 @@ class ContentLog extends Model
 
     public const KIND_PROGRAM = 'program';
 
+    // An author claim on an abstract (R4-35): the decision of the conference team. Ids only.
+    public const KIND_ABSTRACT_CLAIM = 'abstract_claim';
+
     public const CREATED = 'created';
 
     public const EDITED = 'edited';
@@ -44,6 +47,10 @@ class ContentLog extends Model
     public const ROOM_EDITED = 'room_edited';
 
     public const ROOM_REMOVED = 'room_removed';
+
+    public const CONFIRMED = 'confirmed';
+
+    public const REFUSED = 'refused';
 
     public const LINKED = 'linked';
 

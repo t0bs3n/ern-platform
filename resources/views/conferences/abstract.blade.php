@@ -1,4 +1,4 @@
-@extends('layouts.site', ['nav' => 'conferences', 'title' => $abstract->title, 'description' => 'Abstract from the '.$conference->name.' Book of Abstracts: '.$abstract->byline])
+@extends('layouts.site', ['formerr' => 'sent', 'nav' => 'conferences', 'title' => $abstract->title, 'description' => 'Abstract from the '.$conference->name.' Book of Abstracts: '.$abstract->byline])
 
 @push('head')
     <link rel="canonical" href="{{ route('conferences.abstract', [$conference->slug, $abstract->id]) }}">
@@ -21,6 +21,10 @@
                 <p class="x-muted x-lead">{{ $abstract->byline }}</p>
                 @if (! empty($abstract->authors))
                     <p class="x-small" style="margin:-.25rem 0 1.25rem"><span class="x-muted">More by </span>@foreach ($abstract->authors as $name)<a class="x-link" href="{{ url('database') }}?author={{ rawurlencode(AbstractReading::surname((string) $name)) }}">{{ $name }}</a>@if (! $loop->last), @endif @endforeach</p>
+                @endif
+                {{-- The link to the researcher pages of confirmed authors (R4-35): worked out in the controller, only for signed-in members. --}}
+                @if ($authorLinks !== [])
+                    <p class="x-small" style="margin:-.75rem 0 1.25rem"><span class="x-muted">Researcher page: </span>@foreach ($authorLinks as $position => $address)<a class="x-link" href="{{ $address }}">{{ $abstract->authors[$position] }}</a>@if (! $loop->last), @endif @endforeach</p>
                 @endif
                 {{-- The video area (R4-10). The state comes from the model only: a shown recording, "in preparation", or nothing (no card before the conference). --}}
                 @if ($recording)
@@ -94,6 +98,9 @@
                     @if (filled($sessionLine))<p class="x-small x-muted">{{ $sessionLine }}</p>@endif
                     <a href="{{ $listUrl }}" class="x-small">{{ $hasList ? 'Back to all abstracts' : 'Back to '.$conference->name }}</a>
                 </div>
+                @if ($claimOffered !== [] || $ownClaim !== null)
+                    @include('conferences._claim', ['claim' => $ownClaim, 'offered' => $claimOffered])
+                @endif
                 @if ($related->isNotEmpty())
                     <div class="x-card">
                         <h2 class="x-card-h">Related talks</h2>

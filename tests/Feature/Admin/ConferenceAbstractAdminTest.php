@@ -533,7 +533,7 @@ class ConferenceAbstractAdminTest extends TestCase
         $this->admin()->get(self::BASE.'/'.$abstract->id.'/delete')->assertOk()
             ->assertSee('Delete this abstract?')
             ->assertSee('An invented &lt;b&gt;title&lt;/b&gt;', false)
-            ->assertSee('Its page, its place in the program and its recording link are removed. Members who had it in their agenda lose it. This cannot be undone.');
+            ->assertSee('Its page, its place in the program and its recording link are removed. Members who had it in their agenda lose it. Author claims and their links go with it. This cannot be undone.');
     }
 
     public function test_deleting_removes_the_abstract_and_logs_deleted(): void

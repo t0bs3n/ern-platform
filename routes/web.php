@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\AboutPhotoController;
+use App\Http\Controllers\AbstractClaimController;
 use App\Http\Controllers\ActivationController;
 use App\Http\Controllers\Admin\AdminAreaController;
 use App\Http\Controllers\Admin\AssemblyAdminController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Admin\ConferenceAbstractDeleteController;
 use App\Http\Controllers\Admin\ConferenceAbstractRecordingController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ConferenceBookController;
+use App\Http\Controllers\Admin\ConferenceClaimController;
 use App\Http\Controllers\Admin\ConferenceProgramController;
 use App\Http\Controllers\Admin\ConferenceProgramSessionController;
 use App\Http\Controllers\Admin\ConferenceSponsorController;
@@ -255,6 +257,9 @@ Route::prefix('members')->group(function () {
         Route::get('photo', [ProfilePhotoController::class, 'own'])->name('.photo');
         Route::post('photo', [ProfilePhotoController::class, 'store'])->middleware('throttle:profile-photo')->name('.photo.store');
         Route::delete('photo', [ProfilePhotoController::class, 'destroy'])->name('.photo.destroy');
+        // A member claims an abstract as its author and takes the claim back (R4-35): the member's own claims only, never a member id.
+        Route::post('abstract-claims', [AbstractClaimController::class, 'store'])->middleware('throttle:abstract-claim')->name('.abstract-claims.store');
+        Route::delete('abstract-claims/{claim}', [AbstractClaimController::class, 'destroy'])->whereNumber('claim')->name('.abstract-claims.destroy');
     });
 
     // The General Assemblies (R8-09). Before the researcher route: `assemblies` is a reserved slug. The controller looks the
@@ -383,6 +388,14 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('conference/{conference}/book', [ConferenceBookController::class, 'edit'])->name('admin.conference.book.edit');
         Route::post('conference/{conference}/book', [ConferenceBookController::class, 'store'])->name('admin.conference.book.store');
         Route::delete('conference/{conference}/book', [ConferenceBookController::class, 'destroy'])->name('admin.conference.book.destroy');
+
+        // The author claims of a conference (R4-35): members say which author of an abstract they are; the team confirms or refuses by hand.
+        // A claim of another conference answers 404. Fixed words come before the number.
+        Route::prefix('conference/{conference}/claims')->name('admin.conference.claims.')->group(function () {
+            Route::get('/', [ConferenceClaimController::class, 'index'])->name('index');
+            Route::post('{claim}/confirm', [ConferenceClaimController::class, 'confirm'])->whereNumber('claim')->name('confirm');
+            Route::post('{claim}/refuse', [ConferenceClaimController::class, 'refuse'])->whereNumber('claim')->name('refuse');
+        });
 
         // The sponsors of a conference (R4-18). A sponsor of another conference answers 404 (scoped bindings).
         Route::prefix('conference/{conference}/sponsors')->name('admin.conference.sponsors.')->scopeBindings()->group(function () {

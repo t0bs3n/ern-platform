@@ -335,6 +335,8 @@ What a restore does:
 
 Sponsors removed since the backup are back: the conference team checks the sponsor lists. Logo files are not in the backup: a sponsor whose file is missing shows its name, and the team uploads the logo again.
 
+After a restore, the conference team opens **Conference**, then **Author claims**, and checks the claims. A claim a member withdrew or removed after the backup date is back, and a link that was removed shows again. A member who ended the membership is handled by the platform itself (the claims are deleted again). Refused claims older than 90 days are deleted again by the restore.
+
 Books of Abstracts are not in the backup either: a book whose file is missing is uploaded again from the ERN folder.
 
 A restore also brings back the two-factor settings of that night: an admin who set up a new phone or new codes since then uses the old ones or asks another admin to remove it.

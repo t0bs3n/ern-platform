@@ -194,6 +194,12 @@ class ConferenceAbstract extends Model
         return $this->hasMany(ConferenceAbstractAgreement::class);
     }
 
+    /** The author claims of this abstract (R4-35); deleted with it. @return HasMany<ConferenceAbstractClaim, $this> */
+    public function claims(): HasMany
+    {
+        return $this->hasMany(ConferenceAbstractClaim::class);
+    }
+
     public function formatLabel(): string
     {
         return self::FORMATS[$this->format] ?? (string) $this->format;

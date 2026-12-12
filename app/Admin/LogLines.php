@@ -132,6 +132,14 @@ final class LogLines
             };
         }
 
+        if ($row->kind === ContentLog::KIND_ABSTRACT_CLAIM) {
+            return match ($row->action) {
+                ContentLog::CONFIRMED => 'Confirmed author claim '.$row->item_id,
+                ContentLog::REFUSED => 'Refused author claim '.$row->item_id,
+                default => (string) $row->action.' author claim '.$row->item_id,
+            };
+        }
+
         if ($row->kind === ContentLog::KIND_PROGRAM) {
             return match ($row->action) {
                 ContentLog::CREATED => 'Added program session '.$row->item_id,
