@@ -133,6 +133,9 @@ return [
     // The lecture team's address (R3-14): named in the confirmation e-mail of a proposal and in the form's messages.
     'lecture_team_email' => env('ERN_LECTURE_TEAM_EMAIL', 'board@esportsresearch.net'),
 
+    // The conference team's address (R4-02): named on the Registration tab for questions about registration.
+    'conference_email' => 'ernc@esportsresearch.net',
+
     // The concern form (R1-17). The address is the Ombudsperson's own mailbox and nobody else reads it
     // (Tobi, 9 December 2026). Reports go there and nowhere else; empty: the form refuses to send.
     // The fallback address is named in the message when sending fails; the Code of Conduct names it too.

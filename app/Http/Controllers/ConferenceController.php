@@ -25,7 +25,12 @@ class ConferenceController extends Controller
         abort_if($conference->isDraft(), 404);
 
         if ($conference->status === Conference::UPCOMING) {
-            // Only the call exists for now; program, registration and sponsors come in release 4.
+            // The call and, when a host is named, the registration tab. Program and sponsors come in release 4.
+            if ($tab === 'registration') {
+                abort_unless($conference->hasRegistration(), 404);
+
+                return view('conferences.registration', ['conference' => $conference, 'facts' => $conference->registrationFacts()]);
+            }
             abort_unless(in_array($tab, [null, 'call'], true), 404);
             $call = Page::where('slug', $conference->slug.'-call-for-abstracts')->first();
 

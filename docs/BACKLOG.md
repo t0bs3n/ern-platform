@@ -2071,7 +2071,7 @@ More answers from Tobi on 12 December 2026:
   - Content log lines `conference` with `created` and a new action word `published`.
 - Test: create a draft (refused without short name, place or dates; a taken or reserved short name is refused); a draft answers 404 on every public address and is absent from `/`, `/conferences`, `/events` and `/events.ics`; publishing shows it; the time zone must be a valid zone name; a log line per change; access as stated for the release, on every address.
 
-### [ ] R4-02 Registration tab: the handoff to the host
+### [x] R4-02 Registration tab: the handoff to the host (2026-12-12)
 - Model: sonnet
 - Needs: R4-01
 - Can: A visitor reads how to register for the conference and is sent to the host's registration page once it is open. Nothing is paid or stored on the platform.

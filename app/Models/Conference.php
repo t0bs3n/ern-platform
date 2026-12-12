@@ -13,7 +13,7 @@ use Illuminate\Support\HtmlString;
 /**
  * An ERN conference (R1-06). Key dates are a list of {label, date}.
  */
-#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note'])]
+#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note', 'registration_host', 'registration_button', 'registration_url', 'registration_opens_on'])]
 class Conference extends Model
 {
     public const UPCOMING = 'upcoming';
@@ -36,6 +36,8 @@ class Conference extends Model
             'end_date' => 'date',
             'facts' => 'array',
             'key_dates' => 'array',
+            'registration_opens_on' => 'date',
+            'registration_facts' => 'array',
         ];
     }
 
@@ -102,6 +104,48 @@ class Conference extends Model
             ->map(fn (array $row) => ['label' => (string) $row['label'], 'date' => Carbon::parse($row['date'])])
             ->sortBy('date')
             ->values();
+    }
+
+    /** The Registration tab exists only when the host is named (R4-02). */
+    public function hasRegistration(): bool
+    {
+        return filled($this->registration_host);
+    }
+
+    /** The button text: the stored one, or "Register at <host>". */
+    public function registrationButtonText(): string
+    {
+        return filled($this->registration_button) ? (string) $this->registration_button : 'Register at '.$this->registration_host;
+    }
+
+    /**
+     * True from the opening day on, counted in the conference's own time zone (not the server's). Without an
+     * opening day the registration page is linked at once, as long as it has an address.
+     */
+    public function registrationIsOpen(): bool
+    {
+        if (blank($this->registration_url)) {
+            return false;
+        }
+        if ($this->registration_opens_on === null) {
+            return true;
+        }
+
+        return now($this->timezone)->toDateString() >= $this->registration_opens_on->toDateString();
+    }
+
+    /**
+     * The fact rows of the Registration tab (label and text), without empty rows.
+     *
+     * @return list<array{label: string, text: string}>
+     */
+    public function registrationFacts(): array
+    {
+        return collect($this->registration_facts ?? [])
+            ->filter(fn ($row) => is_array($row) && filled($row['label'] ?? null) && filled($row['text'] ?? null))
+            ->map(fn (array $row) => ['label' => (string) $row['label'], 'text' => (string) $row['text']])
+            ->values()
+            ->all();
     }
 
     public function introHtml(): HtmlString

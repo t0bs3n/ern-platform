@@ -44,6 +44,27 @@
             <x-field-error name="key_dates" id="f-kd" />
         </fieldset>
 
+        <fieldset class="x-fieldset" id="f-registration">
+            <legend>Registration <small>The Registration tab hands visitors over to the host's page. Nothing is paid or stored here. Leave the host empty for no tab.</small></legend>
+            <x-field name="registration_host" label="Host" :value="old('registration_host', $conference->registration_host)" help="For example NC State University. Without it there is no Registration tab." />
+            <div class="x-two">
+                <x-field name="registration_button" label="Button text" :value="old('registration_button', $conference->registration_button)" help="For example Register at NC State" />
+                <x-field name="registration_opens_on" label="Registration opens on" type="date" :value="old('registration_opens_on', $conference->registration_opens_on?->format('Y-m-d'))" help="The button becomes a link on this day, in the conference's time zone. Add it under Key dates too, so it shows in the events calendar." />
+            </div>
+            <x-field name="registration_url" label="Address of the host's registration page" type="url" :value="old('registration_url', $conference->registration_url)" help="Starts with https://. At most 500 characters." />
+            @php $facts = old('registration_facts', $conference->registrationFacts()); @endphp
+            <div class="x-stack" style="gap:.75rem" id="f-facts">
+                <p class="x-small x-muted" style="margin:0">Facts shown on the tab, for example Opens, Fees, Presenters, Online presenters. Leave a row empty to drop it.</p>
+                @for ($i = 0; $i < 8; $i++)
+                    <div class="x-two">
+                        <x-field :name="'registration_facts.'.$i.'.label'" :id="'f-rf-'.$i.'-label'" label="Fact {{ $i + 1 }}: name" :value="$facts[$i]['label'] ?? ''" />
+                        <x-field :name="'registration_facts.'.$i.'.text'" :id="'f-rf-'.$i.'-text'" label="Fact {{ $i + 1 }}: text" :value="$facts[$i]['text'] ?? ''" />
+                    </div>
+                @endfor
+                <x-field-error name="registration_facts" id="f-facts" />
+            </div>
+        </fieldset>
+
         <div class="x-row"><button class="btn btn-primary" type="submit">Save</button></div>
     </form>
 

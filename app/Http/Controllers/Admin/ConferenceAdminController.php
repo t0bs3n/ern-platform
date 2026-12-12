@@ -89,8 +89,11 @@ class ConferenceAdminController extends Controller
 
     public function update(ConferenceRequest $request, Conference $conference): RedirectResponse
     {
-        $conference->fill($request->safe()->except($conference->isDraft() ? ['key_dates', 'status'] : ['key_dates']));
+        $conference->fill($request->safe()->except($conference->isDraft() ? ['key_dates', 'registration_facts', 'status'] : ['key_dates', 'registration_facts']));
         $conference->key_dates = $request->keyDates();
+        if ($request->has('registration_facts')) {
+            $conference->registration_facts = $request->registrationFacts() ?: null;
+        }
         DB::transaction(function () use ($conference, $request) {
             $conference->save();
             ContentLog::write(ContentLog::KIND_CONFERENCE, ContentLog::EDITED, $request->user()->id, $conference->id);

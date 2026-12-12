@@ -865,11 +865,11 @@ Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the
 | hero_note | string(120), nullable | The short line under the title ("163 participants from 29 countries"). Built in R4-01; shown in the title area of the conference page. |
 | program_note | text, nullable | Markdown, raw HTML off. Shown on the Program tab of an upcoming conference before the program is published. |
 | program_published_at | timestamp, nullable | Null: the program is not public (question 5). Set once by "Publish the program", emptied by "Take the program offline". |
-| registration_host | string(120), nullable | "NC State University". Without it there is no Registration tab. |
+| registration_host | string(120), nullable | "NC State University". Without it there is no Registration tab. The five registration columns are built in R4-02. |
 | registration_button | string(60), nullable | "Register at NC State". |
 | registration_url | string(500), nullable | `https` only, no user part. The host's page; nothing about registration is stored here. |
 | registration_opens_on | date, nullable | The button is a link from this day, in the conference's zone. |
-| registration_facts | json, nullable | Up to eight `{label, text}` rows (Opens, Fees, Presenters, Online presenters). |
+| registration_facts | json, nullable | Up to eight `{label, text}` rows (Opens, Fees, Presenters, Online presenters); label at most 60, text at most 300 characters. |
 | book_pdf_path | string(255), nullable | Private disk, `conferences/{id}/book-<random>.pdf`. |
 | book_pdf_pages | smallint unsigned, nullable | Typed by the conference team (1 to 2,000). |
 | book_pdf_bytes | unsigned int, nullable | Shown as the size. |

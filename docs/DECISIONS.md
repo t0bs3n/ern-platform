@@ -79,6 +79,7 @@ The mockup uses `#` addresses. The platform uses these:
 | `#news` | `/news`, one item `/news/{slug}` |
 | `#conferences` | `/conferences` |
 | `#ernc27`, `#ernc26`, older | `/conferences/{slug}` with the tabs as `/conferences/{slug}/{tab}`. The short names `submit` and `new` are reserved and cannot be a conference's slug (R4-01). A conference with the status `draft` answers 404 on every public address and is left out of `/`, `/conferences`, `/events` and `/events.ics` |
+| Registration tab | `/conferences/{slug}/registration` (R4-02): only for an upcoming conference whose Registration fieldset names a host; otherwise 404, like for a past or draft conference. It links to the host's page and stores nothing. The questions address is `ern.conference_email` in `config/ern.php` |
 | abstract view | `/conferences/{slug}/abstracts/{id}` |
 | `#submission` | `/submissions/{token}`; until release 5, `/conferences/{slug}/submit` leads to the form on the current website |
 | `#database` | `/database`, publication `/database/{slug}`, lists `/database/lists`, one list `/database/lists/{slug}` |
