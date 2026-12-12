@@ -25,6 +25,9 @@ final class WithheldTalks
 
     public const MESSAGE = 'This talk must never get a teaching unit: its presenters asked not to be uploaded.';
 
+    /** For an abstract (R4-03): the abstract stays, but no recording, transcript, "in preparation" or agreement. */
+    public const RECORDING_MESSAGE = 'This talk must never show a recording or a transcript: its presenters asked not to be uploaded.';
+
     public static function isWithheld(?string $title): bool
     {
         if ($title === null) {

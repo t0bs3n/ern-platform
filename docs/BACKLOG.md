@@ -2082,7 +2082,7 @@ More answers from Tobi on 12 December 2026:
   - Registration for ERNC27 stays linked from the current site until the launch (decided by Tobi on 12 December 2026); the tab is ready from the first day of the new site.
 - Test: the tab is 404 without a host and for a past or draft conference; before the opening day the button is disabled and has no link; on the opening day (time travel, in the conference's zone) it links to the stored address; an `http:` address, a `javascript:` address and an address with a user part are refused; the page holds no form that posts anywhere; access as stated for the release on the edit form.
 
-### [ ] R4-03 Abstracts: the table, invented example data, and the two withheld talks
+### [x] R4-03 Abstracts: the table, invented example data, and the two withheld talks (2026-12-12)
 - Model: opus
 - Needs: R4-01, R3-01
 - Can: The platform stores the abstracts of a conference, as printed in a Book of Abstracts, with the recording fields that R4-09 fills, and refuses a recording or transcript for the two withheld ERNC26 talks.
@@ -2103,7 +2103,7 @@ More answers from Tobi on 12 December 2026:
 - Do:
   - Under `/admin/conference/{conference}`: a small sub-navigation (Details, Abstracts, Program, Sponsors, Book), each added by its task. In the tab's list of conferences each row gets "N abstracts, M drafts" and a link to Abstracts; reviewers and final editors still see the tab without these rows, as today. `GET .../abstracts`: a table with Position, Title and authors, Format, Page, Recording ("Shown", "Agreed, no link yet", "None"), Status ("Draft", "Published", "Hidden"), "Edit"; a search by title; counts at the top.
   - `GET|POST .../abstracts/new`, `GET|PUT .../abstracts/{abstract}`: Title, "Authors as printed" (the byline with institutions), "Author names" (one per line), Format, "Page in the book", Position, the sections (heading and text, up to ten pairs), Keywords (separated by commas), References (one per line). Errors tied to their fields.
-  - `POST .../abstracts/{abstract}/publish` and `.../hide` ("The abstract disappears from the conference pages at once. Nothing is deleted."). "Publish all drafts" (`POST .../abstracts/publish-drafts`) with a confirmation page that names the count.
+  - `POST .../abstracts/{abstract}/publish` and `.../hide` ("The abstract disappears from the conference pages at once. Nothing is deleted."). "Publish all drafts" (`POST .../abstracts/publish-drafts`) with a confirmation page that names the count. It saves each abstract through the model (no mass update; a test refuses it).
   - `GET .../abstracts/{abstract}/delete` (confirmation page) and `DELETE .../abstracts/{abstract}`: gate `administer`, then the fresh password check. Text: "Delete this abstract? Its page, its place in the program and its recording link are removed. Members who had it in their agenda lose it. This cannot be undone." Its program slot and the agenda rows of that slot go with it (built in R4-12).
   - Content log kind `abstract` with `created`, `edited`, `published`, `hidden`, `deleted` (ids only).
   - Bindings scoped: an abstract of another conference answers 404.
@@ -2162,7 +2162,7 @@ More answers from Tobi on 12 December 2026:
 - Do:
   - A fieldset "Recording" on the abstract editor (outside any draft: a change shows at once): "Link to the recording" through `App\Teaching\Recording::parse()` (same message and hosts as R3-04), "Length in minutes", "Transcript (optional)" through `App\Teaching\Transcript::parse()` with "A person has checked the transcript", and "The recording is in preparation" (`recording_soon`).
   - "The presenters agreed that this recording is shown" with "Where" ("At registration", "In writing") and a required date not in the future. Unticking takes recording and transcript off the page at once: "The recording is no longer shown." Link and transcript stay stored so that the team can tick again.
-  - For a withheld title the whole fieldset is replaced by `WithheldTalks::MESSAGE` and a POST is refused with it.
+  - For a withheld title the whole fieldset is replaced by `WithheldTalks::RECORDING_MESSAGE` and a POST is refused with it.
   - Content log `abstract` `edited`; the agreement change writes the new action word `agreement` (ids only).
 - Test: each accepted and refused address of R3-04 (reuse its cases); the transcript forms; the agreement needs a date and a source; unticking hides the recording on the abstract page and the "Video" tag at once; a withheld title is refused with the message, also when posted by hand; access as stated for the release.
 

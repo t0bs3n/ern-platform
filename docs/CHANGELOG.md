@@ -149,3 +149,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R8-28: Check sheet for release 8 (docs/checks/release-8.md), in two sittings, with a trial vote among the board.
 - 2026-12-12 R4-01: The conference team adds a conference as a draft nobody else sees, sets its time zone and a short line under the title, and publishes it.
 - 2026-12-12 R4-02: The Registration tab of an upcoming conference explains how to register and links to the host's registration page from its opening day; nothing is paid or stored on the platform.
+- 2026-12-12 R4-03: The table for conference abstracts with invented example abstracts; the two withheld ERNC26 talks can never get a recording, transcript, "in preparation" mark or agreement.

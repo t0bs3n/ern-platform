@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use App\Support\Markdown;
+use Database\Factories\ConferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
@@ -16,6 +19,9 @@ use Illuminate\Support\HtmlString;
 #[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note', 'registration_host', 'registration_button', 'registration_url', 'registration_opens_on'])]
 class Conference extends Model
 {
+    /** @use HasFactory<ConferenceFactory> */
+    use HasFactory;
+
     public const UPCOMING = 'upcoming';
 
     public const PAST = 'past';
@@ -39,6 +45,16 @@ class Conference extends Model
             'registration_opens_on' => 'date',
             'registration_facts' => 'array',
         ];
+    }
+
+    /**
+     * The abstracts of this conference, in no order (R4-03). Public pages start from ConferenceAbstract::public().
+     *
+     * @return HasMany<ConferenceAbstract, $this>
+     */
+    public function abstracts(): HasMany
+    {
+        return $this->hasMany(ConferenceAbstract::class);
     }
 
     public function isDraft(): bool
