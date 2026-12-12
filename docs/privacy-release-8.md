@@ -43,7 +43,7 @@ The board's list of kinds (R8-02) is a file with e-mail addresses, kinds and the
 | Attendance row: the name and kind copied at check-in, the first check-in time, the leaving time, `added_by` (the admin who added the member, empty if the member checked in), `removed_by` (the admin who removed the member) | The minutes must name the members present and count them (§ 15 (6)) | Admins: the attendance page with kind and times, and the result sheet with times and the removed rows. Members after the assembly ended: names and numbers, no times, no removed rows | Never |
 | Log lines `attendance_added`, `attendance_removed` (member id, assembly id, 2 years) | Proof of admin changes | Admins | Never |
 | Who has voted in a vote (vote number and account, nothing else) | So nobody votes twice | Nobody. Admins see only "N of M have voted" | Never |
-| Members left out of a vote (vote number and account) | The subject of a vote is left out. An admin may leave out others | Admins | Never |
+| Members left out of a vote (vote number and account) | Admins may leave out members (the subject of a vote is refused through the vote itself) | Admins | Never |
 
 The "who has voted" rows and the left-out rows are deleted when the result is confirmed or the vote is canceled (part 3).
 
@@ -103,7 +103,7 @@ Only About Us is public: names, roles and institutions of linked entries, photos
 - **Test to me.** The same e-mail, once, to the admin's own address, with "[Test]" before the subject. 5 an hour per admin.
 - **Invitation** (`AssemblyInvitation`). It goes to current members who have not switched on the post switch. Content: date and time with the zone, the place and/or the video link (on purpose, § 13 (5): the e-mail can be forwarded, so the board should use a waiting room or a passcode), the numbered agenda, one line naming the statute topics, the board's words, the sentence "Only ordinary members vote (statutes § 15). All members may attend and speak.", a sign-in link to the assembly page and the footer. Never in it: a vote, a result, a candidate, the member's kind of membership, another address, a password link.
 - **No other e-mail** in release 8: none for kinds, check-in, votes, results, minutes, photos, About Us or the board list. The step "make ordinary" from a vote sends nothing.
-- **What the platform keeps about sending:** no address list. It keeps the subject and text, the status, counts, times, the cursor (the number of the last member handled), the admin numbers, and a list of members whose address could not be used. For an invitation the list also holds members who were left out because of the post switch at their turn (reason `by_post`). The pages show the names, never an address. Technical log on a failure: the mailing id, the member id, the error class and the numeric server code, never an address or an error text (technical log: 14 days).
+- **What the platform keeps about sending:** no address list. It keeps the subject and text, the status, counts, times, the cursor (the number of the last member handled), the admin numbers, and a list of members whose address could not be used (with `refused_user_id`, the id of the member whose address the mail server keeps refusing while a mailing is paused). For an invitation the list also holds members who were left out because of the post switch at their turn (reason `by_post`). The pages show the names, never an address. Technical log on a failure: the mailing id, the member id, the error class and the numeric server code, never an address or an error text (technical log: 14 days).
 - E-mails pass through ERN's mailbox at the hosting provider. **[not confirmed: whether the hosting keeps copies of sent mail and for how long; placeholder 7]**
 
 ---
@@ -118,7 +118,11 @@ What is recorded:
 
 What is never recorded anywhere: what a member voted, linked to that member. There is no log line for casting a ballot. Nothing is written to the session, the cache, the jobs table, an address or an e-mail. A refused ballot is shown again from the page data, not from the session. While a vote is open, nobody sees counts per answer or candidate: admins see "N of M have voted", members see no count at all.
 
-Never in a backup: the "who has voted" rows, the ballots and the left-out rows (only the table structures are in the dump). The weekly encrypted copy leaves them out too.
+Never in a backup: the "who has voted" rows and the ballots (only the table structures are in the dump). The weekly encrypted copy leaves them out too.
+
+The left-out rows (`assembly_vote_exclusions`) are not left out of the backups. They are in the nightly backup and in the weekly encrypted copy for up to 30 days. Only `assembly_voters` and `assembly_ballots` are skipped (`SKIP_ROWS` in `app/Backup/SqlDumper.php`). A restore deletes them for votes that were open or closed, as described below.
+
+The log lines for votes, the assembly and mailings hold ids and counts only, never names, answers or addresses.
 
 After a restore of a backup:
 
@@ -142,7 +146,8 @@ After a restore of a backup:
 
 | What | Kept until |
 |---|---|
-| Who has voted, ballots, members left out of a vote | The result is confirmed, or the vote is canceled. Never in a backup |
+| Who has voted, ballots | The result is confirmed, or the vote is canceled. Never in a backup |
+| Members left out of a vote | The result is confirmed, or the vote is canceled. They are in the nightly backup and the weekly encrypted copy for up to 30 days |
 | Assemblies, votes with their counts, candidates with names and counts, attendance with names, the signed minutes (PDF) | As long as the association exists (decided 9 December 2026), also after a member leaves |
 | E-mails to all members (subject, text, counts) | 2 years after sending, or after creation for drafts and canceled ones **[proposed: the board confirms in R8-23]** |
 | Invitation mailings | As long as their assembly **[proposed: the board confirms]** |
@@ -163,7 +168,7 @@ After a restore of a backup:
 Members can:
 
 - switch invitations by post on or off;
-- add, replace or remove the photo (10 changes an hour);
+- add, replace or remove the photo (10 uploads an hour; removing has no limit);
 - switch the photo on About Us on or off (only while linked);
 - read their own kind of membership (not change it: they write to the board);
 - check in and leave while the assembly is in session;
@@ -189,6 +194,7 @@ Candidates have no self-service. An admin adds or removes them before the vote o
 - The member's rows in the list of unreachable addresses are deleted.
 - Attendance, candidate and subject links are emptied. The copied names and the results stay.
 - Linked About Us entries are unlinked. They keep the member's current name, lose the institution, and show no photo. An open board term ends that day. The former board entry (name and years) stays.
+- **[applies once R8-33 is live]** Decided by Tobi on 12 December 2026: a linked volunteer entry is removed from About Us when the membership ends (task R8-33, being built next). Board entries are handled as above.
 - The "who has voted" rows of an open vote stay until its confirmation, so the counts match. Left-out rows stay until the same moment.
 - Admin numbers in mailings, votes, attendance and logs stay as numbers.
 
