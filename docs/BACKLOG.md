@@ -2005,19 +2005,426 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R8-29, R8-23, R8-26, R1-23
 - Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (prepare the first assembly as a draft, then check on the overview that the line "members have no kind of membership set" is gone, or use the filter "Kind not set" on the member list), and that the first invitation goes out at least 14 days before the assembly.
 
-## Release 4: Conference pages (outline)
+## Release 4: Conference pages
 
-Run `/plan-release 4`. Mockup: `js/20-conf.js`, `js/25-pdf.js`, `js/27-talk.js` (transcripts).
+Planned on 12 December 2026 by `/plan-release 4`. Mockup: `js/20-conf.js` (conferences overview and sponsor band, ERNC27 tabs Program, Registration and Sponsors, ERNC26 tabs "Abstracts and talks", Program, Summary and "Book as PDF", the abstract view), `js/25-pdf.js` (Book of Abstracts viewer, built in R4-32 with our own copy of pdf.js, see question 3), `js/27-talk.js` (`transcript`, `trHtml`, `trBlock`: the transcript on an abstract page), `js/65-admin.js` (Conference tab: `confBox`, "Add a conference", the cards Program, Book of Abstracts and Sponsors), `js/60-members.js` (tile "Talks in my agenda"), `js/90-router.js` (`conftab`, `pasttab`, `bookday`, `bookvideo`, `bookkw`, `progday`, `progmine`, `agenda`, `play`, `trgo`, `copycite`), `data.json` (`confs`, `ernc27`, `abstracts`: structure only, see below). Data model: `docs/DATA_MODEL.md`, section "Release 4". The release adds six tables and changes two existing ones (`conferences`, `teaching_units`).
 
-- Sessions, slots and rooms. Program by day
-- Import of the accepted ERNC27 abstracts from the old site's export, tested with an invented file
-- Abstract pages. Books of Abstracts as pages and as files
-- Personal agenda for members and, in the browser only, for guests, with clash notice
-- Sponsors: levels, logos, links, the Sponsors tab
-- Registration tab: handoff to the host's registration, no payment on the platform
-- Recordings and transcripts on abstract pages, except the two talks named in `docs/DECISIONS.md`
-- Conference tab: conferences list, add a conference, program editor
-- Check sheet and release check `[H]`
+Release 4 needs release 1, release 3 (the recording, transcript and withheld-talk classes) and release 8 (the image cleaning of R8-17). It does not wait for the open tasks of release 1 after the launch. The ERNC27 call, submission and review stay on the current site (production plan, assumption 5); the Submit tab keeps leading there until release 5.
+
+Applies to every task of this release:
+
+- **Access.** Every address under `/admin/conference/{conference}/...` and every new address under `/admin/conference` uses `can:manage-conference` (conference team, admin). Deleting an abstract uses `administer` and then the fresh password check of R1-28 (the gate comes first, so a wrong role gets 403 and never sees the password page). Every admin task tests, for each of its addresses: a conference team member and an admin pass; a member, an editor, a lecture team member, a Database Lead, a reviewer and a final editor are refused with 403; a guest is sent to sign-in. The personal agenda uses `use-member-area` and is always looked up through `$request->user()`, never by a member id in the address or the form.
+- **Public pages** never show a draft conference, a draft or hidden abstract, or an unpublished program: they answer 404 exactly as for an unknown address. Abstracts are looked up scoped to their conference (an abstract of another conference answers 404). Every `{id}` uses `whereNumber`.
+- **The two ERNC26 talks** named in `docs/DECISIONS.md` section 3 ("Being an Esports Fan Across Borders" and "Equality Work in Esports") keep their abstract pages, exactly as in the published Book of Abstracts, but never show a recording, a transcript or a teaching unit link. `App\Teaching\WithheldTalks` decides, as in release 3. Every public page that can show a recording keeps a test with a withheld row written by a raw query.
+- **Authors of abstracts are real people.** Seeders and tests use invented abstracts only: invented titles and names, institutions with "(example)". No title, name or text comes from `data.json` (its `abstracts` are the real ERNC26 book); only its structure (sections, keywords, references, format, session line) is copied. The real abstracts reach the live site only, through the import of R4-08, never staging (security decision of 7 December 2026, SEC-04).
+- **Recordings** are YouTube or Twitch ids, parsed by `App\Teaching\Recording`; nothing loads from YouTube or Twitch before the visitor presses "Play here"; without scripts, the recording opens there in a new tab (as in release 3).
+- **Uploads** (sponsor logos, the Book of Abstracts PDF) go to the private disk under a random name whose extension comes from the detected type; the original file name is never stored or shown. They are served by a controller.
+- **No e-mail** is sent by this release. The platform stores no e-mail address of an author or a presenter.
+- **Text from people** is printed only with `{{ }}`; Markdown (program note, summary) goes through the framework's converter with raw HTML off. No `{!!` in the new views.
+- **Limits** use `App\Support\LimitKey` (R1-37).
+- **Ending a membership.** The new foreign key to `users` (`conference_agenda_items.user_id`) goes into `AnonymizeMember::REFERENCES` as `delete`.
+- **New addresses** are added to `docs/DECISIONS.md` section 2 by the task that makes them.
+- **Times** are stored in UTC and shown in the conference's time zone with its name ("13:25 (Raleigh time)"; in a program grid the name is said once at the top: "All times are Raleigh time.").
+- **Pages work without JavaScript.** Filters are GET forms with a "Show" button; the agenda buttons are small POST forms; scripts in `public/js/ern.js` only add comfort (no reload, the player, copy buttons, the guest agenda).
+- **US spelling, no em dashes.** "Program", not "Programme"; "organization". Every task lists its new wording in the hand-over note; Tobi approves it in the release check (R4-30).
+- **Not part of this release:** submission, review and decisions (release 5, the Submit tab keeps its link); "Create the book" (the platform does not make the PDF); saving talks to the saved library and the "Saved" filter (marked "Idea" in the mockup); "Report an error" in a transcript (as in release 3); payment of any kind (registration happens at the host); the member page list "Publications, abstracts and talks" (matching by name could attach the wrong person); sessions in the events list and the `.ics` feed; the program on the Live page (it stays as built in R1-07); deleting a whole conference. Say so in the hand-over notes. Do not show empty shells.
+
+### Open questions for Tobi
+
+When Tobi answers a question, write under it `Answered <date>: <answer>` and record the decision in `docs/DECISIONS.md`. A task that needs a question counts as waiting for Tobi until that line exists. Never build on the recommended answer alone.
+
+1. **Where do the abstracts come from, and what does the import take?** The ERNC26 book (65 entries) and the accepted ERNC27 abstracts are on the current site. Its export also holds e-mail addresses, reviews and abstracts that were not accepted. Recommended: Tobi prepares one spreadsheet per conference from the export, with only the accepted abstracts and only the columns printed in a Book of Abstracts (the layout is written in `docs/DEPLOY.md` by R4-08): no e-mail address, no review, no rejected abstract. The import refuses a file with any column it does not know, so a forgotten e-mail column stops it before anything is read. Like the member import it runs on the live site only, started by Tobi on GitHub, with a trial run first, and the file is deleted afterwards. Imported abstracts start as drafts; the conference team checks them and publishes. Staging only ever sees invented abstracts. (Needed by R4-07, R4-08, R4-31.)
+   Answered 2026-12-12: as recommended.
+2. **Who agrees that a talk's recording is shown on its abstract page?** The teaching library needs the speaker's own permission. Recommended: an abstract shows a recording and its transcript only when the conference team has ticked "The presenters agreed that this recording is shown", with where they agreed ("At registration", "In writing") and the date. Unticking takes the recording and transcript off the page at once. For ERNC26, Tobi confirms that the presenters of the talks already on the ERN YouTube channel agreed (the board's records, outside the platform); for ERNC27, the host's registration terms or a short form at the conference say it. The two withheld ERNC26 talks can never get one, ticked or not. (Needed by R4-09, R4-10.)
+   Answered 2026-12-12: as recommended.
+3. **The Book of Abstracts as a PDF: a viewer inside the page?** The mockup draws the PDF inside the page with pdf.js, a large outside library loaded from another server. That conflicts with "no external scripts" and "small scripts without a framework" (`docs/DECISIONS.md` section 1, `CLAUDE.md` rule 8). Recommended: no viewer inside the page. The conference team uploads the published PDF (at most 40 MB). The tab "Book as PDF" shows the number of pages and a button "Open the PDF", which opens it in the browser's own PDF viewer (with its own search). The full-text search across a book is the tab "Abstracts and talks" for conferences that have their abstracts as pages. The platform does not make the PDF; it is made outside, as now. (Needed by R4-19.)
+   Answered 2026-12-12: a viewer inside the page, from the platform's own copy of Mozilla's pdf.js (no outside server), with "Open the PDF" in the browser's own viewer next to it. Recorded in `docs/DECISIONS.md` section 1. Built in R4-32 after R4-19.
+4. **The personal agenda: where it is kept, and for how long.** Recommended: a member's agenda is kept in the member's account, seen only by the member, listed in "Download my data", and deleted when the membership ends and 90 days after the conference's last day. A visitor without an account keeps an agenda in this browser only (the same way as saving in R2-11: nothing goes to ERN, no cookie, the note "It is kept in this browser. Sign in to keep it in your account."), and after signing in one button moves it into the account. "Add my agenda to my calendar" gives a calendar file to download: for a member made from the account, for a visitor from the talks the browser sends with the button; nothing of a visitor is stored. There is no calendar address to subscribe to, because it would need a secret link. (Needed by R4-14, R4-15, R4-16.)
+   Answered 2026-12-12: as recommended.
+5. **When do visitors see changes to the program?** The teaching program has a draft and a "Publish" button. Recommended, simpler: the program of a conference stays hidden until the conference team presses "Publish the program" once; after that, every change shows at once, and the editor says so: "The program is public. Changes show at once." The platform sends no e-mail about times or rooms (it has no presenter addresses); the conference team tells presenters as it does now. (Needed by R4-12, R4-13.)
+   Answered 2026-12-12: as recommended.
+
+More answers from Tobi on 12 December 2026:
+- **Registration:** ERNC27 registration stays on the current site until the launch.
+- **Past conferences:** all past conferences get pages. ERNC26 and ERNC27 come from the import; the older books exist only as PDFs, so they are shown in the viewer (R4-19, R4-32), and the conference team adds their abstracts by hand with the editor of R4-04 when it has time.
+- **Own time:** the program also shows each visitor's own time (R4-33).
+- **Sponsors:** on the Sponsors tab, in the band on every tab of that conference, and the top level on the start page (R4-34).
+- **Authors who are members:** linked only when the member claims the abstract and the conference team confirms (R4-35). No matching by name.
+- **No agreement, no video hint:** a talk without the presenters' agreement shows nothing about a video, not even "in preparation".
+- **Early abstracts:** abstracts can be public before the program, as soon as the conference team publishes them.
+- **Conference team:** the ERN conference committee; Tobi gives the role to each member on live.
+- **An author asks to take an abstract down:** the conference team hides the page ("Hide", R4-04); the published PDF stays as the record.
+- **Online links:** a session may link a public stream only; meeting links never go on the site (R4-11).
+- **Citation:** APA 7.
+- **Sponsors of past years:** they stay on that conference's pages as a record, never on the start page or a new conference.
+
+### [ ] R4-01 Add a conference as a draft, and the new conference details
+- Model: sonnet
+- Needs: R1-06, R1-08
+- Can: The conference team adds the next conference as a draft that nobody else sees, fills in its time zone and the short line under the title, and publishes it when ready.
+- Mockup: `js/65-admin.js` (`confBox`, form "New conference", list with "Draft, not public"), `js/20-conf.js` (`ernc26`: the line "163 participants from 29 countries")
+- Do:
+  - One migration on `conferences` (see `docs/DATA_MODEL.md`, "Release 4"): `timezone`, `time_label`, `hero_note`, and the status word `draft`. Existing rows get `Europe/Berlin` and "Berlin time" (the conference team corrects them; ERNC27 in the seeder: `America/New_York`, "Raleigh time"; ERNC26: `Asia/Tokyo`, "Tsukuba time"). The other new columns come with their tasks.
+  - `GET /admin/conference/new` and `POST /admin/conference`: the mockup's form (Short name, Theme, Place, Dates as first and last day, Format, Time zone from a list of the PHP zone names, "Time zone name shown" with the help text "For example Raleigh time"). The slug is the short name in small letters, unique, letters and digits only; `submit` and `new` are reserved. "Create as a draft" with the mockup's line "The conference starts as a draft. Call for Abstracts, submission form, program and sponsors are added step by step and published when ready."
+  - The list in the tab shows the tag "Draft, not public" for drafts. `POST /admin/conference/{conference}/publish` ("Publish the conference", on the edit page of a draft only) sets `upcoming`. The existing edit form gets the time zone, its name and "Short line under the title" (`hero_note`, at most 120 characters).
+  - Public side: `ConferenceController::show` answers 404 for a draft (today a draft would fall into the past branch). Drafts stay out of the overview, the start page, the events list and the `.ics` feed.
+  - Content log lines `conference` with `created` and a new action word `published`.
+- Test: create a draft (refused without short name, place or dates; a taken or reserved short name is refused); a draft answers 404 on every public address and is absent from `/`, `/conferences`, `/events` and `/events.ics`; publishing shows it; the time zone must be a valid zone name; a log line per change; access as stated for the release, on every address.
+
+### [ ] R4-02 Registration tab: the handoff to the host
+- Model: sonnet
+- Needs: R4-01
+- Can: A visitor reads how to register for the conference and is sent to the host's registration page once it is open. Nothing is paid or stored on the platform.
+- Mockup: `js/20-conf.js` (`registration27`, tab "Registration")
+- Do:
+  - Migration on `conferences`: `registration_host`, `registration_button`, `registration_url`, `registration_opens_on`, `registration_facts` (see the data model). The edit form gets a fieldset "Registration" with these fields; the address must be `https`, with no user part, at most 500 characters; facts are up to eight rows of label and text, like the key dates.
+  - Tab `/conferences/{slug}/registration` for an upcoming conference, shown only when `registration_host` is filled. Heading "Registration is handled by <host>", the facts, and the button: before `registration_opens_on` (in the conference's time zone) a disabled button with the line "The button opens the registration page of <host> from <date>."; from that day a link to the address that opens in a new tab with `rel="noopener noreferrer"`. Cards "What happens where" (On this site: "Call for Abstracts, submission, review, program and your agenda"; At <host>: "Registration, payment and your receipt"), "Questions about registration" (the address `ernc@esportsresearch.net` from `config/ern.php`, "We pass questions on payment to the team at <host>.") and "Remind me" with "Open the calendar" to `/events`.
+  - Registration for ERNC27 stays linked from the current site until the launch (decided by Tobi on 12 December 2026); the tab is ready from the first day of the new site.
+- Test: the tab is 404 without a host and for a past or draft conference; before the opening day the button is disabled and has no link; on the opening day (time travel, in the conference's zone) it links to the stored address; an `http:` address, a `javascript:` address and an address with a user part are refused; the page holds no form that posts anywhere; access as stated for the release on the edit form.
+
+### [ ] R4-03 Abstracts: the table, invented example data, and the two withheld talks
+- Model: opus
+- Needs: R4-01, R3-01
+- Can: The platform stores the abstracts of a conference, as printed in a Book of Abstracts, with the recording fields that R4-09 fills, and refuses a recording or transcript for the two withheld ERNC26 talks.
+- Mockup: `data.json` (`abstracts`: `title`, `by`, `au`, `page`, `sec`, `kw`, `refs`, `fmt`, `video`: structure only), `js/20-conf.js` (`abstractView`, `absItem`)
+- Do:
+  - Migration and model `ConferenceAbstract` as in the data model (`conference_abstracts`). `FORMATS` (`talk`, `online`, `panel`, `poster`, `workshop`) with labels ("Presentation", "Pre-recorded talk", "Panel", "Poster", "Workshop"). `STATUSES` (`draft`, `published`, `hidden`).
+  - Scope `public()`: status `published` and the conference not a draft. Method `showsRecording()`: a recording id, `recording_agreed` true, and `WithheldTalks::isWithheld($title)` false. Method `showsTranscript()`: `showsRecording()` and a transcript.
+  - A `saving` listener throws `App\Teaching\WithheldTalkException` when the title is withheld and any of `recording_id`, `transcript` or `recording_agreed` is set. A test enforces that `conference_abstracts` is never written past the model in `app/` (as for teaching units).
+  - Helpers for the stored lists: sections (at most 10, heading at most 120 characters, text at most 6,000), authors (at most 30 names of at most 120), keywords (at most 10 of at most 60), references (at most 80 of at most 1,000).
+  - A factory and `ConferenceSeeder` (called by `DatabaseSeeder` only, never by `ContentSeeder`): 24 invented abstracts for ERNC26 and 12 for ERNC27, all titles and names invented, institutions ending in "(example)", the six headings of the mockup, keywords, two or three references each (some with a DOI of a seeded publication), formats like the mockup's mix (mostly talks, some pre-recorded, one panel). Two invented abstracts carry the titles of the two withheld talks, so the guard can be seen working; they have no recording. Seeders already refuse to run on staging and live.
+- Test: migrations run on SQLite (and MySQL and MariaDB on GitHub); no seeded title, author name or byline matches one in `docs/mockup/data.json`; both withheld titles (and the variants of R3-01) cannot be saved with a recording, a transcript or the agreement, on create and on update; `public()` leaves out drafts, hidden abstracts and abstracts of a draft conference; `showsRecording()` is false for a withheld row written with a raw query; list limits.
+
+### [ ] R4-04 Conference tab: the abstracts of a conference
+- Model: opus
+- Needs: R4-03, R1-28
+- Can: The conference team sees all abstracts of a conference, adds or corrects one by hand, publishes or hides it. An admin can delete one when an author asks.
+- Mockup: `js/65-admin.js` (Conference tab, card "Book of Abstracts"; new screens in its style: `x-table`, `x-plaintable`, `x-tag`), `js/20-conf.js` (`abstractView` for what the fields become)
+- Do:
+  - Under `/admin/conference/{conference}`: a small sub-navigation (Details, Abstracts, Program, Sponsors, Book), each added by its task. In the tab's list of conferences each row gets "N abstracts, M drafts" and a link to Abstracts; reviewers and final editors still see the tab without these rows, as today. `GET .../abstracts`: a table with Position, Title and authors, Format, Page, Recording ("Shown", "Agreed, no link yet", "None"), Status ("Draft", "Published", "Hidden"), "Edit"; a search by title; counts at the top.
+  - `GET|POST .../abstracts/new`, `GET|PUT .../abstracts/{abstract}`: Title, "Authors as printed" (the byline with institutions), "Author names" (one per line), Format, "Page in the book", Position, the sections (heading and text, up to ten pairs), Keywords (separated by commas), References (one per line). Errors tied to their fields.
+  - `POST .../abstracts/{abstract}/publish` and `.../hide` ("The abstract disappears from the conference pages at once. Nothing is deleted."). "Publish all drafts" (`POST .../abstracts/publish-drafts`) with a confirmation page that names the count.
+  - `GET .../abstracts/{abstract}/delete` (confirmation page) and `DELETE .../abstracts/{abstract}`: gate `administer`, then the fresh password check. Text: "Delete this abstract? Its page, its place in the program and its recording link are removed. Members who had it in their agenda lose it. This cannot be undone." Its program slot and the agenda rows of that slot go with it (built in R4-12).
+  - Content log kind `abstract` with `created`, `edited`, `published`, `hidden`, `deleted` (ids only).
+  - Bindings scoped: an abstract of another conference answers 404.
+- Test: add, edit, publish, hide, publish all drafts; a hidden abstract leaves every public page at once; field limits; scoped binding; the delete needs admin and the password check (a conference team member gets 403 before any password page); a log line per change, with no title in it; access as stated for the release, on every address.
+
+### [ ] R4-05 "Abstracts and talks": the list with search and filters
+- Model: sonnet
+- Needs: R4-03
+- Can: A visitor reads every entry of a conference's Book of Abstracts as a list, searches titles, authors, keywords and the full text, and filters by day, pre-recorded talks, talks with video and keyword.
+- Mockup: `js/20-conf.js` (`ernc26`, `ernc26Body`, `bookFilter`, `bookResults`, `bookControls`, `absItem`, `confLinks`, `conferences`), `js/90-router.js` (`conftab`, `bookday`, `bookvideo`, `bookkw`, `bookclear`, `confvideos`)
+- Do:
+  - Tabs for a past conference with published abstracts: "Abstracts and talks" (with the count), Program (R4-13), Summary, "Book as PDF" (R4-19). Each tab shows only when it has content; `/conferences/{slug}` shows the first one. A past conference without abstracts keeps today's page. The hero shows dates, place and `hero_note`.
+  - `/conferences/{slug}/abstracts`: the line "All N entries of the printed book. Open an entry to read the abstract, watch the talk and follow its references.", a GET form with the search field ("Search the Book of Abstracts", placeholder "Search titles, authors, keywords and the full text"), the chips as checkboxes and radio buttons (days from the program in the conference's time zone, "Pre-recorded", "With video (N)") and a "Show" button that `ern.js` hides because it submits on change.
+  - Search in PHP over the conference's public abstracts (a few hundred at most): fold like `App\Teaching\TranscriptSearch`, every word must appear, ordered by the mockup's score (title 3, keywords 2, rest 1) when searching, otherwise by position. `?keyword=` filters exactly. "With video" counts only `showsRecording()`.
+  - Items: the session line (R4-13 fills it; until then the format label), title and authors with the search words marked (`App\Support\Highlight`), tags "Panel", "Video" (only `showsRecording()`), "Video in preparation" (`recording_soon`, never for a withheld title).
+  - The filter line "N of M entries" (with ` with the keyword "<k>"`) and "Clear all filters"; empty: "Nothing found. Try another word." (the mockup's examples are real ERNC26 words; new wording).
+  - The overview `/conferences`: each past conference card links "Summary", "Abstracts" (the abstracts tab when there are pages, else the PDF), and "Videos" (`videos_url`, opens in a new tab). The mockup's "Videos" for ERNC26 opens the list with "With video" on (`?video=1`).
+- Test: 200 with only public abstracts; each filter and filters combined; unknown filter values are ignored; the search finds a word from a section text; a withheld row written with a raw query shows no "Video" tag and is not counted; a draft conference answers 404; exactly one h1; no external script or frame.
+
+### [ ] R4-06 The abstract page
+- Model: sonnet
+- Needs: R4-05
+- Can: A visitor reads one abstract as printed, cites it, follows its keywords and references, finds more by the same authors, related talks, and the previous and next abstract.
+- Mockup: `js/20-conf.js` (`abstractView`, `related`), `js/90-router.js` (`copycite`, `dbauthor`, `openpub`, `bookkw`)
+- Do:
+  - `GET /conferences/{slug}/abstracts/{id}` (`whereNumber`), scoped to the conference, 404 for anything not public.
+  - The line "<session line> · <format> · Conference abstract, as printed in the <name> Book of Abstracts", h1 title, byline, "More by" with each author name linking to the database search by that name (`/database?author=`).
+  - The sections (headings as stored, text as paragraphs), Keywords with the line "A keyword shows all <name> abstracts that carry it." (links to `?keyword=`), References as a list. A reference that holds a DOI of a published database entry gets the tag "In the database" linking to it (matched on the DOI only, never on words; new behavior, the mockup matched by text).
+  - Aside "Cite this abstract" in APA 7 (decided by Tobi on 12 December 2026), authors as "Surname, I." joined as APA does, with the existing APA helper of R2-01 where it fits: "<authors> (<year>). <title> [Abstract]. In <name> Book of Abstracts (p. <page>). Esports Research Network." (without the page part when there is none), visible as text, with "Copy citation" from `ern.js`. "In the book": "<name> Book of Abstracts, page N", the session line or "Pre-recorded talk", "Back to all abstracts". "Related talks": up to three, by shared keywords (words longer than 3 letters, not "esports") and shared authors as in the mockup.
+  - "Previous abstract" and "Next abstract" by position. The mockup's "Save" button is an idea and is left out.
+  - Leave the place for the recording and the transcript (R4-10) and the teaching unit link (R4-21).
+- Test: 200 for a public abstract; 404 for a draft, a hidden one, one of another conference and a draft conference; the citation with and without a page; the DOI match links only to a published entry and never matches on text; previous and next; related talks never include the abstract itself; exactly one h1; text with `<script>` in a section shows as text.
+
+### [H] R4-07 The layout of the abstracts file
+- Needs: question 1
+- Tobi: See `docs/HUMAN_TODO.md`, R4-07. Look at the export of the current site (on your own computer, never in Claude Code) and tell Claude only the names of its columns, no row of data, so that the layout of R4-08 fits what you can produce with the fewest steps. Confirm with `/done R4-07`.
+
+### [ ] R4-08 Import of accepted abstracts from a file
+- Model: opus
+- Needs: R4-03, R4-07, R1-25, question 1
+- Can: The accepted abstracts of a conference arrive on the live site without anyone typing them in, as drafts for the conference team to check.
+- Mockup: none: a command and a GitHub workflow, no screen
+- Do:
+  - `ern:import-abstracts {conference} {--dry-run}` with `RunsOnLiveOnly` (refuses outside production, also as a dry run). It reads `storage/app/private/imports/abstracts.csv` (UTF-8, with or without the byte order mark), with the column layout written into `docs/DEPLOY.md` ("Importing the abstracts"): `ref`, `title`, `format`, `authors_printed`, `author_names` (separated by semicolons), `section_1_heading` and `section_1_text` up to `section_10_*`, `keywords`, `references` (one per line inside the cell), `page`, `position`, and the optional program columns of R4-17.
+  - The header must hold only known column names; any other column (for example an e-mail address) refuses the whole file before a row is read: "The file has a column the import does not know (column N). Remove it and try again." Column numbers only, never the header text.
+  - All rows or none, in one transaction. Each row is checked with the limits of R4-03; refused rows are reported by row number and a fixed reason word only. A `ref` that already exists for this conference is skipped and counted ("already imported"), so a second file adds only new abstracts and never overwrites the conference team's corrections. A withheld title is imported as an abstract (it stays, as printed) and the count line says "N withheld talks: no recording can be added".
+  - New abstracts are drafts. One content log line `conference` with the new action word `imported` (no actor, the conference id). The output holds counts and row numbers only, never a title, a name or a cell; database errors show the class name only. After a successful import the file is deleted; the dry run never deletes it.
+  - `.github/workflows/import-abstracts.yml`: started by hand, environment `live` only, steps "trial run" and "import", the conference short name typed as a word (checked against `^[a-z0-9]{2,20}$` in the workflow and again by the command, which refuses a conference it does not know), the confirmation word `live`; built like `import-members.yml` (pinned actions, no token in the checkout, the upload key from the live environment). Update `docs/DEPLOY.md`.
+- Test: with an invented file only: import, dry run (writes nothing, keeps the file), an unknown column refuses everything and names only the column number, broken rows by number, a second run skips existing refs, the file is deleted after import, the output holds no title or name from the file, the command refuses outside production (also as a dry run), the workflow offers only `live` and pins every action.
+
+### [ ] R4-09 Recording, transcript and the presenters' agreement in the abstract editor
+- Model: opus
+- Needs: R4-04, R3-04, question 2
+- Can: The conference team links the recording of a talk, pastes its transcript, marks a recording as in preparation, and records that the presenters agreed it is shown.
+- Mockup: `js/65-admin.js` (`unitEditor`, fieldset "Recording", for the fields), `js/20-conf.js` (`videoBlock`: the states "Video", "Video in preparation", none)
+- Do:
+  - A fieldset "Recording" on the abstract editor (outside any draft: a change shows at once): "Link to the recording" through `App\Teaching\Recording::parse()` (same message and hosts as R3-04), "Length in minutes", "Transcript (optional)" through `App\Teaching\Transcript::parse()` with "A person has checked the transcript", and "The recording is in preparation" (`recording_soon`).
+  - "The presenters agreed that this recording is shown" with "Where" ("At registration", "In writing") and a required date not in the future. Unticking takes recording and transcript off the page at once: "The recording is no longer shown." Link and transcript stay stored so that the team can tick again.
+  - For a withheld title the whole fieldset is replaced by `WithheldTalks::MESSAGE` and a POST is refused with it.
+  - Content log `abstract` `edited`; the agreement change writes the new action word `agreement` (ids only).
+- Test: each accepted and refused address of R3-04 (reuse its cases); the transcript forms; the agreement needs a date and a source; unticking hides the recording on the abstract page and the "Video" tag at once; a withheld title is refused with the message, also when posted by hand; access as stated for the release.
+
+### [ ] R4-10 Recording and transcript on the abstract page
+- Model: opus
+- Needs: R4-06, R4-09, R3-07
+- Can: A visitor watches the talk on its abstract page, after pressing "Play here", and searches what was said in the transcript; for the two withheld talks the page shows only the abstract.
+- Mockup: `js/20-conf.js` (`videoBlock`), `js/27-talk.js` (`trHtml`, `trBlock`), `js/90-router.js` (`play`, `trgo`)
+- Do:
+  - Reuse the player partial and the transcript partial of the unit page (R3-07): nothing loads before "Play here"; without scripts the recording opens on YouTube or Twitch in a new tab; transcript passages are links to that moment; search through `TranscriptSearch` with `?tq=` and the count line "N of M passages" / "M passages. Choose one to jump to that moment."; empty "Not said in this talk."; the status line "Transcript status: made automatically, not yet checked by a person." or "checked by a person". "Report an error" is left out.
+  - States: `showsRecording()` shows the player; `recording_soon` (and not withheld, and only with the presenters' agreement recorded: without it the page says nothing about a video, decided by Tobi on 12 December 2026) shows "The recording of this talk is in preparation" with "It appears here as soon as it is on the ERN YouTube channel."; otherwise "No recording is available for this talk" with "The abstract, its references and related talks are on this page."
+  - A withheld title always gets the last state, whatever is stored.
+  - The page's security policy allows the two player frames only as R3-07 does.
+- Test: each state; nothing from YouTube or Twitch in the first response; a withheld row written with a raw query (recording, agreement and transcript set) shows no player, no transcript, no "in preparation" and no link to the video; the transcript search and its links; the Twitch parent is the host of `config('app.url')`.
+
+### [ ] R4-11 Program editor: rooms and sessions
+- Model: sonnet
+- Needs: R4-01
+- Can: The conference team sets up the rooms of a conference and its sessions by day, with times in the conference's time zone.
+- Mockup: `js/65-admin.js` (card "Program": "Place the accepted abstracts into sessions and halls. The result is the program page."), `js/20-conf.js` (`progBody`: sessions, halls, times)
+- Do:
+  - Migrations and models `ConferenceRoom` and `ConferenceSession` as in the data model.
+  - `GET /admin/conference/{conference}/program`: rooms (name, order; "Add a room", rename, remove a room with no talks), sessions grouped by day (title, kind, start and end in the conference's zone, note), "Add a session", edit and remove (a session with talks asks first: "Remove this session and its N talks from the program? The abstracts stay."). All forms POST/PUT/DELETE under `.../program/rooms` and `.../program/sessions`.
+  - Times are typed as date and `HH:MM` in the conference's zone and stored in UTC; the end must be after the start and on the same day; a session outside the conference's dates gets a warning, not a refusal (pre-conference workshops).
+  - Kinds: `parallel` ("Parallel session"), `plenary` ("Plenary"), `keynote`, `panel`, `poster`, `workshop`, `break`.
+  - Content log kind `program`.
+  - Each session may carry one public stream link ("Watch online", decided by Tobi on 12 December 2026): only `https` addresses of YouTube, Twitch or the ERN Live page, checked like R3-04; meeting links (Zoom, Teams and others, any address with a passcode) are refused with "Only public stream links. Meeting links go to registered people from the host." The Program tab shows "Watch online" for a session with a link, opening in a new tab.
+- Test: add, rename and remove rooms and sessions; a room with talks cannot be removed; times round-trip in the conference's zone across a daylight saving change (a conference in early November in New York); end before start refused; access as stated for the release, on every address.
+
+### [ ] R4-12 Program editor: talks in the sessions, and publishing the program
+- Model: sonnet
+- Needs: R4-11, R4-04, question 5
+- Can: The conference team places abstracts and other items (keynotes, breaks) into sessions and rooms, sees clashes, and publishes the program once.
+- Mockup: `js/65-admin.js` (card "Program"), `js/20-conf.js` (`progBody`)
+- Do:
+  - Migration and model `ConferenceSlot` as in the data model.
+  - On a session: "Add a talk" with a search over the conference's abstracts that have no slot yet (title or author, drafts included, marked "Draft"), room, start and end; or "Add an item" with a title and a speaker line (for a keynote or a break). Edit and remove.
+  - Warnings, not refusals: two slots in one room overlap; a slot outside its session's times; an abstract in the program that is not published ("Visitors do not see this talk until its abstract is published.").
+  - `POST .../program/publish` ("Publish the program") sets `program_published_at` once. Before it the page says "The program is not public yet."; after it, "The program is public. Changes show at once." (question 5). "Take the program offline" (`POST .../program/offline`) sets `program_published_at` empty again; members' agenda rows stay.
+  - Deleting an abstract (R4-04) deletes its slot; the agenda rows of that slot go with it (cascade).
+  - Content log kind `program` with `published` and `hidden` for the program.
+  - The mockup's card "Program" on the Conference tab ("Place the accepted abstracts into sessions and halls. The result is the program page.") links "Build the program" to the newest conference's program page.
+- Test: place an abstract; it cannot be placed twice; an item without an abstract; the warnings; publish and take offline; deleting an abstract removes its slot and the agenda rows; access as stated for the release, on every address.
+
+### [ ] R4-13 Program tab by day and session
+- Model: sonnet
+- Needs: R4-12
+- Can: A visitor reads the program by day, session and room, with every talk linked to its abstract; before publication the upcoming conference shows the frame text instead.
+- Mockup: `js/20-conf.js` (`progBody`, `programme27`), `js/90-router.js` (`progday`)
+- Do:
+  - `/conferences/{slug}/program` for upcoming and past conferences. Day chips as links (`?day=YYYY-MM-DD`, the first day with sessions by default), then each session as a card "<title>" with "<from> to <to>", the rooms side by side (`x-halls`, stacked on a phone), slots with time, linked title (only public abstracts are linked; a slot whose abstract is not public is left out), authors, "· Panel". Items without an abstract show title and speaker line. The line "All times are <time label>." once at the top.
+  - Empty day: "No sessions on this day."
+  - Before `program_published_at`, an upcoming conference shows a migration-added `program_note` (Markdown, written by the conference team in the edit form) under the fixed line "The program is published here after the review." and the card "How the program will look" ("By day and session, with every talk linked to its abstract, and a personal agenda.") with "See the <name> program" to the newest past conference with a published program. A past conference without a published program has no Program tab.
+  - The session line used in R4-05 and R4-06 now comes from the slot: "Session <title> · <Weekday, d Month yyyy> · <time> · <room>"; online talks without a slot read "Pre-recorded talk".
+  - Add "Program" to the tab row of upcoming and past conferences (the full row of the upcoming conference comes in R4-22).
+- Test: days and order; a draft or hidden abstract in a slot is not shown; the time line in the conference's zone; the note before publication; 404 for a draft conference; exactly one h1.
+
+### [ ] R4-14 Personal agenda for members, with the clash notice
+- Model: opus
+- Needs: R4-13, question 4
+- Can: A member adds talks to an agenda, sees only the agenda with "My agenda", is told when two talks overlap, and sees the count on the member overview.
+- Mockup: `js/20-conf.js` (`progBody`: the plus buttons, "My agenda (N)", the clash notice), `js/60-members.js` (tile "Talks in my agenda"), `js/90-router.js` (`agenda`, `progmine`)
+- Do:
+  - Migration and model `ConferenceAgendaItem` as in the data model. `POST /conferences/{slug}/agenda/{slot}` and `DELETE /conferences/{slug}/agenda/{slot}` (`whereNumber`, slot scoped to the conference, only slots shown publicly), `auth` and `can:use-member-area`, 60 a minute per member through `LimitKey`. Answers redirect to the program at the same day and an anchor of the slot; with `Accept: application/json` (from `ern.js`) a small JSON with the new state and count, and no reload. At most 200 slots per member and conference.
+  - The button per slot: a small form with `aria-pressed` and "Add to my agenda: <title>" / "Remove from my agenda: <title>" as its label; messages "Added to your agenda." and "Removed from your agenda." in a status region.
+  - "My agenda (N)" as a link `?mine=1`; empty: "Nothing from this day is in your agenda yet. Use the plus next to a talk."; the line "Your agenda holds the talks you plan to attend. It is separate from your saved library."
+  - Clash notice for each overlapping pair of the day (start before the other's end, both ways): "Two talks in your agenda overlap" with "<title> (<time>, <room>) and <title> (<time>, <room>)."
+  - Member overview: the tile "Talks in my agenda" with the count for the featured conference (or the newest one with a published program), linking to its program with `?mine=1`.
+  - "Download my data": `conference_agenda` (conference short name, title, start in UTC). `AnonymizeMember::REFERENCES`: `conference_agenda_items.user_id => delete`.
+  - Daily `ern:delete-old-agendas`: rows of conferences whose last day is more than 90 days ago. Also run after a restore, as `ern:delete-old-logs` is.
+- Test: add, remove, the limit of 200, a slot of another conference or of an unpublished program answers 404; the agenda of one member is never visible to another (two members, same page); a guest posting is sent to sign-in; the clash notice for overlapping and not for touching talks; the overview tile; "Download my data"; ending a membership deletes the rows; the daily job deletes after 90 days and not before; the rate limit; access as stated for the release.
+
+### [ ] R4-15 Agenda for guests in the browser, and moving it into the account
+- Model: opus
+- Needs: R4-14, R2-11, question 4
+- Can: A visitor without an account keeps an agenda in this browser, and after signing in moves it into the account with one button.
+- Mockup: `js/20-conf.js` (`progBody`, `whereSaved`), `js/00-core.js` (`whereSaved`: "It is kept in this browser. Sign in to keep it in your account.")
+- Do:
+  - In `public/js/ern.js`, only when scripts run: the plus buttons for guests write slot ids per conference into local storage under `ern.agenda.v1` (`{"<conference slug>":[slot ids]}`, at most 200 per conference, numbers only, read back with checks so changed storage cannot inject anything). Written only when the visitor presses a plus; the key is removed when empty. "My agenda" and the clash notice work from it in the page. Without scripts guests see the plus as a link to sign-in.
+  - The line for guests: "It is kept in this browser. Sign in to keep it in your account."
+  - Signed in, with talks in the browser: "Move the N talks saved in this browser into your account" (`POST /conferences/{slug}/agenda/move`, ids in the body, CSRF, 10 an hour per member, not logged); the browser forgets only the ids the server took.
+  - Record the browser key in `docs/DECISIONS.md` next to `ern.saved.v1`.
+- Test: the move takes valid ids of public slots of this conference only, skips others, keeps the limit of 200, ignores doubles; a guest cannot call it; feature test of the page markup for guests (no form that posts their agenda); a script test is not possible without a browser: say so in the hand-over note and add the check to the release sheet.
+
+### [ ] R4-16 "Add my agenda to my calendar"
+- Model: opus
+- Needs: R4-14, R4-15, R1-08
+- Can: A member or a visitor downloads a calendar file with the talks of the agenda, which the calendar app shows in the reader's own time zone.
+- Mockup: `js/20-conf.js` (button "Add my agenda to my calendar")
+- Do:
+  - Member: `GET /conferences/{slug}/agenda.ics`, `auth` and `can:use-member-area`, `no-store`, `Content-Disposition: attachment; filename="<slug>-agenda.ics"`. Guest: `POST /conferences/{slug}/agenda.ics` with slot ids in the body (CSRF, 10 a minute per network, nothing stored or logged).
+  - Built with `App\Calendar\IcsWriter`: one event per talk with the title, the room, the link to the abstract, start and end with the conference's zone. No author or speaker name goes into the file (as decided for lectures). Not a feed: no address to subscribe to.
+- Test: the file is valid and carries the zone; only public slots of this conference; another member's agenda never appears; no name in the file; headers; guest limits; access as stated for the release.
+
+### [ ] R4-17 Program places from the import file
+- Model: opus
+- Needs: R4-08, R4-12
+- Can: When the abstracts file also holds day, time and room, the import places the talks into the program, so the conference team does not type a hundred slots.
+- Mockup: none: part of the import, no screen
+- Do: Optional columns `session`, `date`, `start`, `end`, `room` in the import of R4-08 (all five or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
+- Test: with an invented file: placing, rooms and sessions reused by name, half-filled program columns refused by row number, times across a daylight saving change, the program stays unpublished, a second run does not place a talk twice.
+
+### [ ] R4-18 Sponsors in the Conference tab: levels, logos and links
+- Model: opus
+- Needs: R4-01, R8-17
+- Can: The conference team adds a sponsor with its level, link and logo, and publishes it only once the sponsor has agreed.
+- Mockup: `js/65-admin.js` (card "Sponsors": "Add a logo, choose the level and set the link of the sponsor."), `js/20-conf.js` (`TIERS`, `sponsorsTab`)
+- Do:
+  - Migration and model `ConferenceSponsor` as in the data model. Levels in this order: Host, Partner, "Main sponsor", Sponsors, Supporters (the mockup calls them a suggestion; Tobi confirms in R4-25).
+  - `/admin/conference/{conference}/sponsors`: the list by level with order, "Add a sponsor", edit, remove. Fields: Name, Level, "Link to the sponsor's website" (`https` only, no user part), Logo, "The sponsor agreed to be shown on <date>" (required before "Show on the site" can be ticked), "Show on the site".
+  - Logo upload: PNG or JPEG only (no SVG: it can carry scripts), at most 2 MB, read by its content, re-drawn with GD through a new `CleanImage::fit($file, 800, 400)` that keeps the proportions and transparency and writes PNG; stored as `sponsors/{conference id}/<random>.png`. Width and height are stored for the page. "Remove the logo". Replacing deletes the old file after the commit.
+  - Removing a sponsor deletes its logo file after the commit. Content log kind `sponsor`.
+  - The mockup's card "Sponsors" on the Conference tab links "Manage sponsors" to the newest conference's sponsors.
+  - Public logo: `GET /conferences/{slug}/sponsors/{id}/logo` (`whereNumber`): `image/png`, `public, max-age=86400`, `nosniff`; 404 alike for an unknown id, another conference's sponsor, one not shown, no logo, a draft conference and a missing file.
+- Test: add, edit, order, remove; showing needs the agreement date; an SVG, an HTML file renamed `.png` and a file over 2 MB are refused; the stored file is a PNG under private storage with a random name, and the original name appears nowhere; replacing and removing delete the old file; the logo address answers 404 in every case above; access as stated for the release, on every address.
+
+### [ ] R4-19 The Book of Abstracts as a file
+- Model: opus
+- Needs: R4-05, question 3
+- Can: The conference team uploads the published Book of Abstracts, and a visitor opens it in the browser's own PDF viewer (the viewer inside the page follows in R4-32).
+- Mockup: `js/20-conf.js` (`bookTab`, tab "Book as PDF", `confSummary` tab "Book of Abstracts"), `js/25-pdf.js` (wording only: "Open the PDF in a new tab", "<N> pages.")
+- Do:
+  - Migration on `conferences`: `book_pdf_path`, `book_pdf_pages`, `book_pdf_bytes`. `/admin/conference/{conference}/book`: upload (PDF only, by content, at most 40 MB; "The file is too large. At most 40 MB."), the number of pages typed by the team (1 to 2,000; no PDF library reads it), "Remove the file". Replacing deletes the old file after the commit. Content log `conference` `edited`.
+  - `GET /conferences/{slug}/book.pdf`: `application/pdf`, `inline` with the file name `<slug>-book-of-abstracts.pdf`, `nosniff`, `public, max-age=3600`; 404 for a draft conference, no file and a missing file. No sandbox policy on this answer: it stops the browsers' own PDF viewers (write the reason in a comment).
+  - Tab "Book as PDF" (past conferences with abstracts as pages) and "Book of Abstracts" (past conferences without them): "<N> pages." and "Open the PDF in a new tab". When there is no file but `book_pdf_url` is set, the button links there (until the PDF is uploaded). The summary aside's "Read the Book of Abstracts" uses the same address.
+  - The viewer inside the page comes in R4-32; this task builds the file, the address and the button "Open the PDF in a new tab" that R4-32 keeps.
+  - The mockup's card "Book of Abstracts" on the Conference tab reads "Upload the PDF and publish the abstracts as pages." (new wording: the platform does not create the book) and links to Book.
+- Test: upload, replace, remove; a renamed non-PDF and an oversize file are refused; the file lies in private storage with a random name; headers of `book.pdf`; the 404 cases; the fallback to `book_pdf_url`; access as stated for the release.
+
+### [ ] R4-20 Sponsors tab and the sponsor band
+- Model: sonnet
+- Needs: R4-18
+- Can: A visitor sees the sponsors of a conference by level on the Sponsors tab, and the band of host, partner and sponsors on the conference pages, the overview and ERN Live during the conference.
+- Mockup: `js/20-conf.js` (`sponsorsTab`, `sponsorStrip`, `x-sponsorband`, `x-sponsorfoot`), `js/40-live.js` (where the band goes)
+- Do:
+  - `/conferences/{slug}/sponsors` for an upcoming conference (and for a past one with shown sponsors): one heading per level that has shown sponsors, logos (with the sponsor's name as `alt` and the stored width and height) or the name when there is no logo, each a link to the sponsor's site in a new tab with `rel="noopener noreferrer sponsored"`. Aside cards "Where the logos appear" ("On this page, by level", "In the band on the conference pages", "In the program", "On ERN Live during the conference", "Each logo links to the website of the sponsor.") and "Become a sponsor" ("Support the conference and reach esports researchers from around the world." and "Write to ernc@esportsresearch.net").
+  - The band: "<name> is hosted by <host> with <partners> <logos of Main sponsor and Sponsors> All sponsors", under the intro on `/conferences`, at the foot of every tab of that conference except Sponsors, and on `/live` between the first and the last day of the featured conference (in its zone). No band when nothing is shown.
+  - Logos load from the platform only.
+- Test: only shown sponsors appear, by level; the band's places and days; no band without sponsors; `alt` text; links have the `rel` values; no outside image address; exactly one h1.
+
+### [ ] R4-21 A teaching unit links to its abstract
+- Model: sonnet
+- Needs: R4-06, R3-07
+- Can: A teaching unit made from an ERNC talk links to the abstract with all references, and the abstract page links to the teaching unit, except for the two withheld talks.
+- Mockup: `js/27-talk.js` (`lecBody`: "Optional", "The abstract with all references")
+- Do:
+  - Migration: `teaching_units.conference_abstract_id` (nullable, unique, foreign key, null on delete). In the unit editor (outside the draft, a change takes effect at once) a field "From the abstract" with a search over public abstracts and "Remove the link"; `teaching_log` action `abstract_linked` (ids only).
+  - Unit page and teacher guide: "Optional" with "The abstract with all references" when the abstract is public (the line was left out in release 3).
+  - Abstract page: a card "Teaching unit" with the unit's title and "Open the teaching unit" when the unit is public and neither title is withheld.
+- Test: the link both ways; a hidden abstract removes the line on the unit page; a withheld title (raw query on either side) never shows the card; deleting the abstract keeps the unit; access as in release 3 on the editor address.
+
+### [ ] R4-22 Upcoming conference tabs and the overview, as in the mockup
+- Model: sonnet
+- Needs: R4-13, R4-20, R4-02
+- Can: A visitor of the upcoming conference finds Call, Submit, Program, Registration and Sponsors as tabs and on the overview, as in the mockup.
+- Mockup: `js/20-conf.js` (`conferences`: the hero tags "Call for Abstracts", "Submit an Abstract", "Program", "Sponsors"; `ernc27`: tabs and `x-sponsorfoot`)
+- Do: The overview's hero tags and the upcoming conference's tab row with all five tabs (a tab without content is left out); the "At a glance" card on the Call tab keeps its key dates; the band of R4-20 at the foot. Check every link of `js/20-conf.js` against the address plan and list deviations in the hand-over note.
+- Test: the tab row of an upcoming conference with and without a program, registration and sponsors; every tab link answers 200; exactly one h1 per page.
+
+### [ ] R4-23 Privacy list for the conference pages
+- Model: sonnet
+- Needs: R4-16, R4-20
+- Can: The board has what it needs to write the privacy section for the conference pages.
+- Mockup: none: documents only
+- Do: Write `docs/privacy-release-4.md` in the form of `docs/privacy-release-3.md`, taken from `docs/DATA_MODEL.md`: authors' names and institutions as published in a Book of Abstracts and how an author asks for a correction or removal; recordings and transcripts with the presenters' agreement (question 2) and that YouTube or Twitch set their cookies only after "Play here"; the member's agenda, who sees it, "Download my data" and when it is deleted (question 4); the visitor's agenda kept in the browser only; the calendar file holds no names; sponsors (company data, and the agreement date); the import (live only, accepted abstracts only, no e-mail addresses). Update `docs/privacy-policy-draft.md` with the new sentences, each marked "[applies once release 4 is live]".
+- Test: none. Documents; the board checks them in R4-24.
+
+### [H] R4-24 Privacy policy for the conference pages
+- Needs: R4-23
+- Tobi: See `docs/HUMAN_TODO.md`, R4-24. The board adds the conference pages to the privacy policy from Claude's list (`docs/privacy-release-4.md`). Must be done before release 4 goes live.
+
+### [H] R4-25 Sponsors: logos, levels and their agreement
+- Needs: R4-18
+- Tobi: See `docs/HUMAN_TODO.md`, R4-25. Confirm the sponsor levels (Host, Partner, Main sponsor, Sponsors, Supporters). Collect from each ERNC27 sponsor a logo as PNG or JPEG and their agreement (an e-mail is enough) to be shown on the site with a link. The conference team enters them on live and ticks "Show on the site" only with the date of that agreement.
+
+### [H] R4-26 The registration details of the host
+- Needs: R4-02
+- Tobi: See `docs/HUMAN_TODO.md`, R4-26. Ask NC State University for the address of their registration page, the opening day, the fees line and the presenters' deadline. The conference team types them into the Registration fieldset on live (and, if release 1 is live before release 4, this tab should go live with the first upload that carries R4-02).
+
+### [H] R4-27 Books of Abstracts as files, and the upload limit
+- Needs: R4-19
+- Tobi: See `docs/HUMAN_TODO.md`, R4-27. Collect the published PDFs of the past Books of Abstracts (they are public), check that each is under 40 MB, and set the PHP upload limits of staging and live so that they fit. Keep the originals in the ERN folder: the files are not part of the nightly backup.
+
+### [ ] R4-28 Accessibility and phone pass
+- Model: sonnet
+- Needs: R4-10, R4-16, R4-17, R4-19, R4-21, R4-22, R4-32, R4-33, R4-34, R4-35
+- Can: Every page of release 4 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
+- Mockup: all of the release
+- Do:
+  - Go through every template of this release as in R1-20 and R3-28: one h1; labels on every field, chip and checkbox; errors tied to their fields and the top notice of R1-52; visible focus on chips, tabs, the agenda buttons, "Play here" and transcript passages; `aria-current` on tabs and day chips; `aria-pressed` on the agenda buttons; `aria-live` on the filter line, the transcript count and the agenda messages; the program's rooms stacked at 360 pixels with no horizontal scrolling; the admin tables in `x-table`; long titles and bylines wrap.
+  - With scripts off, check: abstracts search and filters, the abstract page with its recording link, the program with day chips and "My agenda", adding and removing as a member, the calendar file, every Conference tab form. Extend the R1-20 test to the new public addresses. Write what could only be checked by reading the code into the hand-over note (the guest agenda needs scripts by design).
+- Test: every new public address answers 200 with exactly one h1 and a title; the abstract page and the program contain no external script, frame or image in their first response; no `{!!` in the new views.
+
+### [ ] R4-29 Release notes and check sheet
+- Model: sonnet
+- Needs: R4-28, R4-23
+- Can: A person who did not build the release can check it.
+- Mockup: all of the release
+- Do: Write `docs/checks/release-4.md` in the form of `docs/checks/release-3.md`, with about twenty tasks, each with the expected result and the mockup page to compare with:
+  - a visitor: the overview with the band, ERNC26 (seeded, invented) "Abstracts and talks" with search, a day, "With video" and a keyword, an abstract with citation, references, related talks and its recording and transcript, the program by day, a guest agenda with a clash and the calendar file, the Book as PDF, the ERNC27 tabs with Registration before and after its opening day (the conference team moves the opening day to try both), Sponsors;
+  - a member: the agenda, "My agenda", moving the browser's agenda in, the overview tile, "Download my data";
+  - the conference team: add a conference as a draft and publish it, add and correct an abstract, hide and publish, link a recording with the agreement and take it away, rooms, sessions and talks, publish the program, a sponsor with a logo (try an SVG: refused), upload the book;
+  - one task that tries to add a recording to the invented abstract titled "Equality Work in Esports" and expects the refusal;
+  - an admin: delete an abstract after the password check;
+  - the import is not on the sheet: it runs only on the live site, where Tobi checks it with the trial run in R4-31.
+  - List what is not part of this release. Plain words.
+- Test: none. The check sheet is a document; the person who checks it in R4-30 is the test.
+
+### [ ] R4-32 The Book of Abstracts viewer inside the page
+- Model: opus
+- Needs: R4-19, question 3
+- Can: A visitor reads the Book of Abstracts page by page inside the conference page, searches it, and jumps to a page, without anything loading from another server.
+- Mockup: `js/25-pdf.js` (the viewer: page buttons, "Page <n> of <N>", zoom, search in the book, "Open the PDF in a new tab"), `js/20-conf.js` (`bookTab`)
+- Do:
+  - Copy the prebuilt files of Mozilla's pdf.js (the `pdfjs-dist` release, legacy build for older browsers: `pdf.min.mjs` and `pdf.worker.min.mjs`, and its license file) into `public/vendor/pdfjs/<version>/`, downloaded once from the npm registry as a release archive and checked against the published checksum. No npm, no build step: the files are committed as they are. Write the version, the source address and the checksum into `public/vendor/pdfjs/README.md`, and the update into the four fixed update dates in `docs/DEPLOY.md` (with a test that fails when the README's version and the folder name differ).
+  - Our own small script `public/js/pdf-viewer.js` (no framework) loads pdf.js from `/vendor/pdfjs/<version>/` only on the "Book as PDF" tab, draws one page at a time into a canvas with the text layer for selection and search, and offers the mockup's controls as real buttons with labels: previous and next page, "Page <n> of <N>" with a number field, zoom out and in, search with "Next match", and "Open the PDF in a new tab" (the link from R4-19, kept).
+  - The page works without scripts: then only the R4-19 button shows. When pdf.js fails to load or the file cannot be drawn, the viewer is removed and the button stays, with the line "The viewer could not open this file. Open the PDF in a new tab."
+  - Security headers: the CSP stays `script-src 'self'`; add `worker-src 'self'` (and `blob:` only if pdf.js needs it, with a comment why) for this page only, and nothing from another server. The PDF is fetched from the same address as R4-19.
+  - Keyboard: arrows on the page buttons, focus visible, the canvas has `role="img"` with "Page <n> of the Book of Abstracts", and the text layer is readable by screen readers; respects reduced motion (no animated page turns).
+  - Record the version in `docs/DECISIONS.md` section 1 next to the exception, and add the files to the list of what the quarterly updates check.
+- Test: the tab holds the viewer markup and the script tag only for a conference with an uploaded PDF; the script and worker addresses are under `/vendor/pdfjs/` with the version from the README; no address outside the site appears on the page; the CSP header on the tab has `worker-src 'self'` and no outside host; the folder holds the license file; the fallback button is in the HTML. In a browser (Playwright, part of the R4-28 pass): pages turn, search finds a word of an invented test PDF, and the fallback shows when the worker is blocked.
+
+### [ ] R4-33 The program in the visitor's own time
+- Model: sonnet
+- Needs: R4-13, R4-14
+- Can: A visitor who follows online sees each time on the program and in the agenda also in their own time zone.
+- Mockup: none: new, decided by Tobi on 12 December 2026; wording listed here
+- Do:
+  - Every time on the Program tab, in the agenda and on the abstract page's session line carries its UTC moment in a `<time datetime="...">` element. A few lines in `public/js/ern.js` add a small second time after it, "(19:25 your time)", worked out by the browser's own time zone. When the visitor's zone is the conference's zone, nothing is added. Day changes say so: "(01:10 next day your time)".
+  - The line "All times are Raleigh time." gets ", with your own time in brackets." only when the script ran.
+  - Without scripts only the conference time shows. Nothing is stored and nothing is sent: the visitor's zone never leaves the browser.
+- Test: every program, agenda and session time has a `datetime` in UTC that matches the stored slot; the conference-time text is unchanged; no form field or request carries a time zone. In a browser (Playwright with a set time zone, part of R4-28): the second time and the "next day" case.
+
+### [ ] R4-34 Main sponsors on the start page
+- Model: sonnet
+- Needs: R4-20
+- Can: A visitor sees the highest level of sponsors of the upcoming conference on the start page.
+- Mockup: `js/20-conf.js` (the sponsor band, used as the model); wording new: "Thank you to our sponsors"
+- Do:
+  - On `/`, below the conference block, a small band "Thank you to our sponsors" with the logos of the highest sponsor level of the next published upcoming conference only, each linking where the Sponsors tab links (new tab, `rel="noopener noreferrer"`), and "All sponsors" to the conference's Sponsors tab. Shown only when that level has at least one sponsor with a logo; never for a draft conference; no empty shell.
+  - Logos through the same address as R4-18; alt text is the sponsor's name.
+- Test: the band shows only the top level; nothing for a draft conference, a past conference or no sponsors; links and alt texts; no address outside the site loads.
+
+### [ ] R4-35 A member links their own abstract to their researcher page
+- Model: opus
+- Needs: R4-06
+- Can: A member who is an author of an abstract claims it from the abstract page; after the conference team confirms it, the abstract page links that author to the member's researcher page, and the researcher page lists it.
+- Mockup: none: new, decided by Tobi on 12 December 2026; wording listed here
+- Do:
+  - On the abstract page, for a signed-in member only: "This is my abstract" with a choice of which listed author they are (the authors of that abstract only) and a short note to the team. The claim is stored (member, abstract, author position, note, time); no matching by name ever happens.
+  - Conference tab: "Author claims" lists open claims with the member's name and the abstract; "Confirm" or "Refuse" (with a reason shown to the member). Only `manage-conference`. A member sees their own claims and can withdraw them. One confirmed claim per author position.
+  - After confirming, the author's name on the abstract page links to the researcher page (only if the member's profile is visible to the public, otherwise plain text), and the researcher page gets "Abstracts and talks" with the confirmed ones.
+  - Ending the membership deletes the claims and the links (`AnonymizeMember::REFERENCES`, `delete`); "Download my data" lists the member's claims. New table in `docs/DATA_MODEL.md` with its keeping period.
+- Test: a guest sees no claim button; a member can claim only an author of that abstract and only once; another member cannot see or withdraw it; confirm and refuse as conference team; 403 for every other role; the link shows only with a public profile; ending the membership removes claims and links; log lines hold ids only.
+
+### [H] R4-30 Release check on staging
+- Needs: R4-29
+- Tobi: See `docs/HUMAN_TODO.md`, R4-30. Start the upload to staging. Give the tester the conference team role. A person who did not build it works through `docs/checks/release-4.md` on a computer and a phone, and Tobi reads the new wording listed in the hand-over notes and approves it or names changes. Findings go back to Claude as new tasks at the end of this release.
+
+### [H] R4-31 The abstracts on live, and going live
+- Needs: R4-30, R4-24, R4-25, R4-26, R4-27, R1-23, question 1, question 2
+- Tobi: See `docs/HUMAN_TODO.md`, R4-31. Upload to live with its button on GitHub (with the releases before it that are checked). Give the conference team the role. Prepare the ERNC26 and the ERNC27 abstracts files from the export of the current site, as `docs/DEPLOY.md` says, place each on the live server and run "Import abstracts" (trial run, then import), one conference at a time. Never on staging, never in Claude Code or GitHub. The conference team then checks the drafts, publishes them, records the presenters' agreements and recordings, builds and publishes the program, uploads the books and enters the sponsors.
 
 ## Release 5: Submissions and review (outline)
 

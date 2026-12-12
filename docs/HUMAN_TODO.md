@@ -172,6 +172,62 @@ All answered on 9 December 2026; the answers are in `docs/DECISIONS.md`, section
 
 Already decided: the confirmation e-mail after "Become a Member" is a fixed text and repeats nothing that was typed in (4 December 2026).
 
+## Release 4: Conference pages
+
+Before building, answer the five open questions at the top of release 4 in `docs/BACKLOG.md`; each has a recommended answer. Tasks that need an answer wait until it is written there.
+
+Three things in this release are about real people, so they follow the same rule as the member list: the abstracts of ERNC26 and ERNC27 go to the live site only, never to staging, never into Claude Code, a chat, an e-mail or GitHub. Staging is checked with invented abstracts.
+
+- **R4-07 The layout of the abstracts file (about 15 minutes).**
+  1. On your own computer, open the export of submissions from the current site (the ERNC26 or ERNC27 export).
+  2. Copy only the first row, the column names, into a message to Claude. Not a single row below it: those hold names, e-mail addresses and texts.
+  3. Claude then writes the layout of the import (which columns it reads and what they are called) so that you need as few steps as possible to make the file. The layout lands in `docs/DEPLOY.md`, section "Importing the abstracts".
+  4. Type `/done R4-07`.
+- **R4-24 Privacy policy for the conference pages (about 30 minutes for you, plus the board).**
+  1. When R4-23 is built, Claude gives you `docs/privacy-release-4.md`: a plain list of what the conference pages store, who sees it and when it is deleted.
+  2. The board adds to the privacy policy: that the abstracts show the names and institutions of their authors as published in the Book of Abstracts, and how an author asks for a correction or removal (write to ernc@esportsresearch.net); that a recording and its transcript are shown only with the presenters' agreement, and YouTube or Twitch set their cookies only after "Play here"; that a member's personal agenda is kept in the account, seen only by the member, and deleted 90 days after the conference (or when the membership ends); that a visitor's agenda stays in their own browser and is never sent to ERN unless they press a button; that the calendar file holds no names.
+  3. The new sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 4 is live]".
+  4. Type `/done R4-24`. Must be done before release 4 goes live.
+- **R4-25 Sponsors: logos, levels and their agreement (spread over the weeks before the conference).**
+  1. Confirm the five sponsor levels, or tell Claude other names: Host, Partner, Main sponsor, Sponsors, Supporters.
+  2. For each sponsor, get a logo as PNG or JPEG (not SVG, not a PDF), at least 400 pixels wide, ideally with a transparent background.
+  3. Get each sponsor's agreement to be shown on the site with a link to their website. An e-mail that says so is enough. Keep it in the ERN folder; the platform stores only its date.
+  4. On live, the conference team adds each sponsor and ticks "Show on the site" with that date. Without the date the platform does not let them tick it.
+  5. Type `/done R4-25`.
+- **R4-26 The registration details of the host (about 15 minutes, an e-mail to NC State University).**
+  1. Ask NC State University for: the address of their registration page, the day it opens (3 April 2027 in the call), the line about fees, and the deadline for presenters (1 September 2027 in the call).
+  2. On live, the conference team opens Admin area, Conference, ERNC27, and fills in the fieldset "Registration". Until the opening day the button stays grey; from that day it leads to NC State.
+  3. Timing: ERNC27 registration opens before release 4 is due. If the new site goes live (R1-23) before release 4, tell Claude: the Registration tab is built first (R4-02) so it can go out with an earlier upload, and visitors of the new site are not left without the registration link.
+  4. Type `/done R4-26`.
+- **R4-27 Books of Abstracts as files, and the upload limit (about 20 minutes).**
+  1. Download the published PDFs of the past Books of Abstracts from the current site (they are public). Do this for every past conference, not only ERNC26: the older ones will be shown in the viewer, since they exist only as PDFs. Keep them in the ERN folder: the platform's nightly backup holds the database, not these files, so after a restore they are uploaded again.
+  2. Check the size of each file. Each must be under 40 MB. If one is larger, tell Claude.
+  3. In the all-inkl customer area, set the PHP settings of staging and live so that a 40 MB file fits: upload limit (`upload_max_filesize`) at least 41 MB and post limit (`post_max_size`) at least 42 MB. Tell Claude the values you set (they are not secrets).
+  4. Type `/done R4-27`.
+- **Conference team (when going live, R4-31).** Give the role "Conference team" to each member of the ERN conference committee on live, and only to them.
+- **R4-30 Release check (about two hours for the tester).**
+  1. Start the upload to staging with its button on GitHub.
+  2. In the admin area on staging, give the tester the role "Conference team". If the tester has no account on staging yet, they apply through "Become a Member" first and you confirm the application. The tester also needs a second account as a plain member (their own second e-mail address, an invented name).
+  3. Give the tester a short YouTube video that may be shown (a link) and its length in minutes, for the recording of an invented abstract.
+  4. Give the tester a PNG logo of ERN (not a sponsor's) and one public Book of Abstracts PDF from R4-27, for the sponsor and the book tasks.
+  5. The tester works through `docs/checks/release-4.md` next to the mockup, on a computer and then on a phone, and sends you the filled-in sheet. Pass it to Claude.
+  6. Read the new wording that the hand-over notes list (in `docs/briefs/R4-*.md`) and tell Claude what to change, or that it is approved.
+  7. Type `/done R4-30`.
+- **R4-31 The abstracts on live, and going live (about one hour for you, then the conference team).** After the cutover (R1-23), the release check, the privacy policy and your answers to questions 1 and 2.
+  1. Upload to live with its button on GitHub (it ships the checked releases before it too).
+  2. In the admin area on live, give the conference team members the role "Conference team".
+  3. Make the abstracts file of one conference from the export, on your own computer, as `docs/DEPLOY.md` ("Importing the abstracts") says: only accepted abstracts, only the listed columns, no e-mail addresses, no reviews. Save it as "CSV UTF-8" named exactly `abstracts.csv`.
+  4. Put it with the live hosting's file manager into `ern-next/shared/storage/app/private/imports/`.
+  5. GitHub, Actions, "Import abstracts", Run workflow, branch main, step "trial run", type the conference's short name (for example `ernc26`) and the word `live`, approve. Read the numbers: they name rows, never people. If it says a column is unknown, delete that column in your spreadsheet and place the file again. Repeat until green.
+  6. Step "import". The file is deleted from the server. Delete your own copy too. Then do the same for the other conference.
+  7. Tell the conference team: the abstracts arrived as drafts. They check them, publish them, link the recordings of talks whose presenters agreed (question 2) with the date of the agreement, build and publish the program, upload the Books of Abstracts and enter the sponsors.
+  8. Never paste an abstracts file or a row of it into Claude Code, a chat, an e-mail or GitHub. Type `/done R4-31`.
+
+### Release 4 after the launch
+
+- **When an author asks for a correction or removal:** the conference team corrects the abstract, or presses "Hide" (it disappears at once); if the author wants it deleted, an admin deletes it. If the talk's video is on YouTube or Twitch, take it down there on the same day.
+- **When presenters take back their agreement to show a recording:** the conference team unticks the agreement (the recording leaves the page at once) and you take the video down on YouTube or Twitch.
+
 ## Release 8: General Assembly and board
 
 The statutes (summary in `docs/STATUTES.md`) allow digital assemblies and secret online voting (§ 13 (6), § 15 (2)). How long attendance lists, results and the record of who voted are kept was decided on 9 December 2026 (`docs/DECISIONS.md`). Before building, answer the five open questions at the top of release 8 in `docs/BACKLOG.md`; each has a recommended answer.
