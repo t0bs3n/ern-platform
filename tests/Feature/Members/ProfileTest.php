@@ -547,7 +547,9 @@ class ProfileTest extends TestCase
     {
         $this->actingAs($this->member)->get('/members/profile')->assertOk()->assertDontSee(self::ON_ABOUT_LINE);
 
-        $this->linkedEntry(null, 'governance');
+        // Volunteer terms are ignored: an ended term does not hide the line.
+        $this->linkedEntry(null, 'governance')
+            ->forceFill(['term_until' => now(config('ern.event_timezone'))->subDay()->toDateString()])->save();
         $this->actingAs($this->member)->get('/members/profile')->assertOk()
             ->assertSee('Show my photo on About Us')->assertSee(self::ON_ABOUT_LINE);
     }
@@ -563,6 +565,10 @@ class ProfileTest extends TestCase
         $entry->forceFill(['term_until' => now(config('ern.event_timezone'))->subDay()->toDateString()])->save();
         $this->actingAs($this->member)->get('/members/profile')->assertOk()
             ->assertSee('Show my photo on About Us')->assertDontSee(self::ON_ABOUT_LINE);
+
+        // An ended board entry plus an open volunteer entry: the volunteer entry shows the member.
+        $this->linkedEntry(null, 'governance');
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()->assertSee(self::ON_ABOUT_LINE);
     }
 
     public function test_profile_line_is_for_the_signed_in_members_own_link_only(): void
@@ -572,7 +578,7 @@ class ProfileTest extends TestCase
         $this->actingAs($this->member)->get('/members/profile')->assertOk()->assertDontSee(self::ON_ABOUT_LINE);
     }
 
-    public function test_profile_line_escapes_the_members_own_text(): void
+    public function test_profile_line_is_fixed_text_and_the_institution_stays_escaped(): void
     {
         $this->member->forceFill(['institution' => '<script>alert(1)</script> (example)'])->save();
         $this->linkedEntry();

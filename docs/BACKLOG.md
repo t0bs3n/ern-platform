@@ -1920,7 +1920,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Secrecy as for every vote (R8-11); no new table if the existing candidate rows can carry it.
 - Test: Setting up, voting Yes/No/Abstain, the elected outcome when it passes and none when it fails, the acceptance tick, and that "Update the board list" accepts it as a 1st Chair or 2nd Chair election; wrong roles refused.
 
-### [ ] R8-32 The profile says when About Us shows a member publicly
+### [x] R8-32 The profile says when About Us shows a member publicly (2026-12-12)
 - Model: sonnet
 - Needs: R8-18
 - Can: A member linked to an About Us entry reads on the profile that their name and institution are shown there publicly (decided by Tobi on 12 December 2026).
