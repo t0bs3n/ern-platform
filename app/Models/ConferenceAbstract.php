@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One abstract of a conference, as printed in a Book of Abstracts (R4-03, docs/DATA_MODEL.md "Release 4").
@@ -184,6 +185,12 @@ class ConferenceAbstract extends Model
             && $this->recording_agreed === true
             && ! $this->isWithheld()
             && ! $this->showsRecording();
+    }
+
+    /** The history of the presenters' agreement (R4-09), newest first when read with `orderByDesc('id')`. @return HasMany<ConferenceAbstractAgreement, $this> */
+    public function agreements(): HasMany
+    {
+        return $this->hasMany(ConferenceAbstractAgreement::class);
     }
 
     public function formatLabel(): string

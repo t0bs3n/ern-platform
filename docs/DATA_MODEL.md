@@ -840,6 +840,7 @@ Planned on 12 December 2026 by `/plan-release 4`. Six new tables, new columns on
 
 ```
 conferences ─┬─< conference_abstracts ──(teaching_units.conference_abstract_id)── teaching_units (release 3)
+             │                      └─< conference_abstract_agreements >── users (who changed it)
              ├─< conference_rooms ───────┐
              ├─< conference_sessions ──< conference_slots >── conference_abstract_id (nullable, unique)
              │                              └─< conference_agenda_items >── users
@@ -849,6 +850,7 @@ conferences ─┬─< conference_abstracts ──(teaching_units.conference_abs
 Personal data in this release:
 - `conference_agenda_items`: which talks a member plans to attend (seen only by the member).
 - `conference_abstracts`: names and institutions of real authors, as published in a Book of Abstracts, and the recording and transcript of their talk (the presenters' words) with the record of their agreement. Public by publication; never an e-mail address, never a review, never an abstract that was not accepted.
+- `conference_abstract_agreements` (R4-09): when the presenters' agreement was ticked or unticked, with source and date, and the id of the team member who changed it (emptied when that membership ends). No name, no e-mail address.
 - `conference_slots.speaker_line`: the name of a keynote speaker or moderator, public by agreement with the conference team.
 - `conference_sponsors`: company data; a sponsor's contact person is never stored.
 - Actor ids in `content_log`.
@@ -909,6 +911,24 @@ Built in R4-03. One entry of a Book of Abstracts. Kept for as long as the confer
 Indexes: `(conference_id, status, position)`, unique `(conference_id, ref)`.
 
 Rules (built in R4-03): a `saving` listener refuses seven fields on a withheld title (`App\Teaching\WithheldTalks`): `recording_provider`, `recording_id`, `transcript`, `recording_agreed`, `recording_soon`, `recording_agreed_source` and `recording_agreed_on`, with `WithheldTalks::RECORDING_MESSAGE`. It checks the values after the change, so renaming a recorded abstract to a withheld title is refused and clearing the fields of a bad row is allowed. `showsRecording()` needs a well-formed stored id (`Recording::fromStored()`), the agreement and a title that is not withheld, and is worked out on every call, so a row written past the model still shows nothing. `showsTranscript()` needs `showsRecording()` and a transcript. `showsRecordingSoon()` ("in preparation") needs `recording_soon`, the agreement, a title that is not withheld and no shown recording. The abstract of a withheld talk itself stays public, as printed. `public()` is an allow list: status `published` and a conference that is `upcoming` or `past`. Abstracts are never written past the model in `app/`: no quiet saves, no query-builder writes, no mass update through a query or the `abstracts()` relation (a test enforces it), so "Publish all drafts" (R4-04) saves each row through the model.
+
+### conference_abstract_agreements
+
+Built in R4-09, decided by Tobi on 12 December 2026: the history of the presenters' agreement. One row for each change of the agreement of an abstract (ticked with source and date, or unticked), written in the same transaction as the change by the recording action of the Conference tab only (never by a content save, publish or hide). The current agreement stays in `conference_abstracts`; this table is the record of how it came about. Read by the conference team and admins on the abstract editor ("Earlier agreements", one line per row, newest first, no names), never shown to visitors and never exported. Kept as long as the abstract: deleted with it. A withheld abstract never gets a row.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| conference_abstract_id | foreignId → conference_abstracts, cascadeOnDelete | |
+| agreed | boolean | True: ticked. False: unticked ("Withdrawn"). |
+| source | string(12), nullable | `registration` or `writing`; null when unticked. |
+| agreed_on | date, nullable | The date of the agreement; null when unticked. |
+| changed_by | foreignId → users, nullable, nullOnDelete | The team member who saved the change. `AnonymizeMember::REFERENCES`: `unlink` (the row stays, the id is emptied). |
+| created_at | timestamp, nullable | When the change was saved ("recorded"). No `updated_at`: rows are never changed. |
+
+Index: `(conference_abstract_id, id)`. Migration `2027_01_05_100000_create_conference_abstract_agreements_table`.
+
+As built by R4-09: the editor of an abstract (not of a new one) has the card "Recording" with its own form and button "Save the recording" at `PUT /admin/conference/{conference}/abstracts/{abstract}/recording`. It is the only writer of `recording_provider`, `recording_id`, `recording_minutes`, `recording_soon`, `transcript`, `transcript_checked`, `recording_agreed`, `recording_agreed_source` and `recording_agreed_on` (the content form still ignores them). The link is stored as provider and id only, the transcript as the normalized text. A saved link clears `recording_soon`. Unticking the agreement writes `recording_agreed` only: source and date stay (shown as "Recorded earlier"), and ticking again replaces them. A hidden fingerprint of the stored row refuses a save from a page that is out of date. For a withheld title the card shows `WithheldTalks::RECORDING_MESSAGE` and no form, and a post is refused before any validation, without keeping the input. Content log (ids only): `abstract` / `edited` when the recording fields changed and `abstract` / `agreement` when the agreement changed, plus a row of this table for the agreement.
 
 ### conference_rooms
 
@@ -1010,6 +1030,7 @@ As built by R4-18: migration `2027_01_04_100000_create_conference_sponsors_table
 | A visitor's agenda | Never on the server; the visitor clears it in the browser |
 | Abstracts, with recording link, transcript and agreement record | Kept with the conference's archive. Hidden at once on request ("Hide"); deleted by an admin on request |
 | The agreement record (source and date) | As long as the abstract exists, also after the box is unticked (proof) |
+| The history of the agreement (`conference_abstract_agreements`, R4-09) | As long as the abstract exists; deleted with it. The id of who changed it is emptied when that membership ends |
 | Program (rooms, sessions, slots) | Kept with the conference's archive; removed by the conference team |
 | Sponsors and their logos | Kept with the conference's archive; removed by the conference team (the file goes with the row) |
 | The abstracts import file | Deleted by the import right after the commit; never in the repository or a log |
@@ -1029,7 +1050,7 @@ As built by R4-18: migration `2027_01_04_100000_create_conference_sponsors_table
 ### Changes to earlier sections (made by the release 4 task that builds each part)
 
 1. **"Release 1: ending a membership (R1-31)", table "Other places", first row:** `user_roles`, `saved_publications` → add `conference_agenda_items` ("the member's rows are deleted").
-2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row lists `page`, `news`, `person`, `notice`, `event`, `conference` → add `abstract`, `program`, `sponsor`. The `action` row lists `created`, `edited`, `deleted` → add `published`, `hidden`, `imported`, `agreement` (the code already has `linked` and `unlinked` from R8-18; the line can name them too). The sentence "who saved or deleted what in the Content and Conference tabs" stays true. *Done by R4-18 for `sponsor`, `published`, `hidden` and `agreement`, and by R4-04 for `abstract`; `program` and `imported` follow with their tasks.*
+2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row lists `page`, `news`, `person`, `notice`, `event`, `conference` → add `abstract`, `program`, `sponsor`. The `action` row lists `created`, `edited`, `deleted` → add `published`, `hidden`, `imported`, `agreement` (the code already has `linked` and `unlinked` from R8-18; the line can name them too). The sentence "who saved or deleted what in the Content and Conference tabs" stays true. *Done by R4-18 for `sponsor`, `published`, `hidden` and `agreement`, and by R4-04 for `abstract`; R4-09 uses `agreement` also for `abstract` (the presenters' agreement of an abstract); `program` and `imported` follow with their tasks.*
 3. **"Release 3: Teaching library", `teaching_units`, the line under the table:** "Release 4 may add an `abstract_id` when abstracts exist." → "Release 4 adds `conference_abstract_id` (see "Release 4: Conference pages")." Also add the column to the table.
 4. **"Release 3", `teaching_log`, row `action`:** add `abstract_linked` to the list.
 5. **"Release 3", "Code that connects it", the `WithheldTalks` bullet:** "Release 4 uses it to hide only recordings, transcripts and teaching units on abstract pages, never the abstract itself." → keep, and add: "Built in R4-03, R4-10 and R4-21: `ConferenceAbstract` refuses a recording, transcript or agreement on a withheld title when saving, and `showsRecording()` checks again when a page is built."

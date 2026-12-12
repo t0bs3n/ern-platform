@@ -132,6 +132,10 @@ final class LogLines
             };
         }
 
+        if ($row->kind === ContentLog::KIND_ABSTRACT && $row->action === ContentLog::AGREEMENT) {
+            return "Changed the presenters' agreement for abstract ".$row->item_id;
+        }
+
         $verb = match ($row->action) {
             ContentLog::CREATED => 'Created',
             ContentLog::EDITED => 'Edited',

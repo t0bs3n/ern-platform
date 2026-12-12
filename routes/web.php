@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\AssemblyRecordController;
 use App\Http\Controllers\Admin\AssemblyVoteController;
 use App\Http\Controllers\Admin\ConferenceAbstractController;
 use App\Http\Controllers\Admin\ConferenceAbstractDeleteController;
+use App\Http\Controllers\Admin\ConferenceAbstractRecordingController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
 use App\Http\Controllers\Admin\ConferenceSponsorController;
 use App\Http\Controllers\Admin\ContentController;
@@ -391,6 +392,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             Route::post('publish-drafts', [ConferenceAbstractController::class, 'publishDrafts'])->name('publish-drafts.store');
             Route::get('{abstract}', [ConferenceAbstractController::class, 'edit'])->whereNumber('abstract')->name('edit');
             Route::put('{abstract}', [ConferenceAbstractController::class, 'update'])->whereNumber('abstract')->name('update');
+            // The recording, the transcript and the presenters' agreement (R4-09): a form of its own.
+            Route::put('{abstract}/recording', [ConferenceAbstractRecordingController::class, 'update'])->whereNumber('abstract')->name('recording');
             Route::post('{abstract}/publish', [ConferenceAbstractController::class, 'publish'])->whereNumber('abstract')->name('publish');
             Route::post('{abstract}/hide', [ConferenceAbstractController::class, 'hide'])->whereNumber('abstract')->name('hide');
             Route::get('{abstract}/delete', [ConferenceAbstractDeleteController::class, 'confirm'])->whereNumber('abstract')

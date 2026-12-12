@@ -54,6 +54,7 @@
     </form>
 
     @unless ($isNew)
+        @include('admin.conference.abstracts._recording')
         <div class="x-card x-stack" style="gap:1rem;max-width:48rem">
             <h2 class="x-card-h" style="margin:0">Visibility</h2>
             @if ($abstract->status !== ConferenceAbstract::PUBLISHED)

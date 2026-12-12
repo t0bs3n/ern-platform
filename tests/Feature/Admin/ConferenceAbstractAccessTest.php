@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Conference\AbstractRecording;
 use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
@@ -12,7 +13,7 @@ use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** R4-04: who may use the eleven abstract addresses of the Conference tab. Invented abstracts only. */
+/** R4-04: who may use the twelve abstract addresses of the Conference tab. Invented abstracts only. */
 class ConferenceAbstractAccessTest extends TestCase
 {
     use RefreshDatabase;
@@ -40,6 +41,7 @@ class ConferenceAbstractAccessTest extends TestCase
             'publish all drafts' => ['post', '/admin/conference/ernc26/abstracts/publish-drafts', 302],
             'edit' => ['get', '/admin/conference/ernc26/abstracts/{a}', 200],
             'save' => ['put', '/admin/conference/ernc26/abstracts/{a}', 302],
+            'save the recording' => ['put', '/admin/conference/ernc26/abstracts/{a}/recording', 302],
             'publish' => ['post', '/admin/conference/ernc26/abstracts/{a}/publish', 302],
             'hide' => ['post', '/admin/conference/ernc26/abstracts/{a}/hide', 302],
             'delete page' => ['get', '/admin/conference/ernc26/abstracts/{a}/delete', 200],
@@ -64,6 +66,9 @@ class ConferenceAbstractAccessTest extends TestCase
     {
         if ($method === 'post' && str_contains($address, 'publish-drafts')) {
             return ['count' => ConferenceAbstract::where('status', 'draft')->count()];
+        }
+        if ($method === 'put' && str_ends_with($address, '/recording')) {
+            return ['recording_form' => '1', 'recording_stamp' => AbstractRecording::fingerprint($this->abstract->fresh()), 'recording_minutes' => '20'];
         }
         if (in_array($method, ['post', 'put'], true) && ! str_ends_with($address, '/publish') && ! str_ends_with($address, '/hide')) {
             return [
@@ -197,6 +202,13 @@ class ConferenceAbstractAccessTest extends TestCase
             $client()->{$method}($unknownAbstract, $this->body($method, $unknownAbstract))->assertNotFound();
         }
         $this->assertSame($before, $this->snapshot());
+    }
+
+    public function test_get_on_the_recording_address_is_not_allowed(): void
+    {
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+
+        $this->actingAs($admin)->get('/admin/conference/ernc26/abstracts/'.$this->abstract->id.'/recording')->assertStatus(405);
     }
 
     public function test_a_non_numeric_abstract_id_answers_404(): void

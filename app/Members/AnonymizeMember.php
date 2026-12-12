@@ -94,6 +94,9 @@ final class AnonymizeMember
         'team_members.user_id' => 'unlink',
         // R8-33 (found by the R8-22 review): the member a paused mailing counted refusals for. No foreign key. Emptied with its count.
         'member_mailings.refused_user_id' => 'unlink',
+        // R4-09 (decided by Tobi on 12 December 2026): who changed the presenters' agreement of an abstract. The history row stays
+        // (it is the record of the agreement); the link to the account is emptied.
+        'conference_abstract_agreements.changed_by' => 'unlink',
     ];
 
     /** Columns in REFERENCES that hold a member id without a foreign key. The test checks that they exist and have no key. */
@@ -126,6 +129,7 @@ final class AnonymizeMember
             AssemblyAttendance::query()->where('user_id', $member->id)->update(['user_id' => null]);
             AssemblyVote::query()->toBase()->where('subject_user_id', $member->id)->update(['subject_user_id' => null]);
             AssemblyCandidate::query()->where('user_id', $member->id)->update(['user_id' => null]);
+            DB::table('conference_abstract_agreements')->where('changed_by', $member->id)->update(['changed_by' => null]);
             // No step or outcome changes, so the deletion clock of the proposal does not restart.
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);
 

@@ -2154,7 +2154,7 @@ More answers from Tobi on 12 December 2026:
   - `.github/workflows/import-abstracts.yml`: started by hand, environment `live` only, steps "trial run" and "import", the conference short name typed as a word (checked against `^[a-z0-9]{2,20}$` in the workflow and again by the command, which refuses a conference it does not know), the confirmation word `live`; built like `import-members.yml` (pinned actions, no token in the checkout, the upload key from the live environment). Update `docs/DEPLOY.md`.
 - Test: with an invented file only: import, dry run (writes nothing, keeps the file), an unknown column refuses everything and names only the column number, broken rows by number, a second run skips existing refs, the file is deleted after import, the output holds no title or name from the file, the command refuses outside production (also as a dry run), the workflow offers only `live` and pins every action.
 
-### [ ] R4-09 Recording, transcript and the presenters' agreement in the abstract editor
+### [x] R4-09 Recording, transcript and the presenters' agreement in the abstract editor (2026-12-12)
 - Model: opus
 - Needs: R4-04, R3-04, question 2
 - Can: The conference team links the recording of a talk, pastes its transcript, marks a recording as in preparation, and records that the presenters agreed it is shown.
