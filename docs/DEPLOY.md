@@ -335,6 +335,8 @@ What a restore does:
 
 Sponsors removed since the backup are back: the conference team checks the sponsor lists. Logo files are not in the backup: a sponsor whose file is missing shows its name, and the team uploads the logo again.
 
+Books of Abstracts are not in the backup either: a book whose file is missing is uploaded again from the ERN folder.
+
 A restore also brings back the two-factor settings of that night: an admin who set up a new phone or new codes since then uses the old ones or asks another admin to remove it.
 
 Everything entered after the backup was made is gone from the site. It is still in the safety copy.

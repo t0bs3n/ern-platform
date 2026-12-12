@@ -872,9 +872,9 @@ Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the
 | registration_url | string(500), nullable | `https` only, no user part. The host's page; nothing about registration is stored here. |
 | registration_opens_on | date, nullable | The button is a link from this day, in the conference's zone. |
 | registration_facts | json, nullable | Up to eight `{label, text}` rows (Opens, Fees, Presenters, Online presenters); label at most 60, text at most 300 characters. |
-| book_pdf_path | string(255), nullable | Private disk, `conferences/{id}/book-<random>.pdf`. |
-| book_pdf_pages | smallint unsigned, nullable | Typed by the conference team (1 to 2,000). |
-| book_pdf_bytes | unsigned int, nullable | Shown as the size. |
+| book_pdf_path | string(255), nullable | Private disk, `conferences/{id}/book-<random>.pdf`. Built in R4-19. |
+| book_pdf_pages | smallint unsigned, nullable | Typed by the conference team (1 to 2,000). Built in R4-19. |
+| book_pdf_bytes | unsigned int, nullable | Shown as the size. Built in R4-19. |
 
 `book_pdf_url` (existing) stays as a fallback link until a file is uploaded.
 
@@ -1018,7 +1018,7 @@ As built by R4-18: migration `2027_01_04_100000_create_conference_sponsors_table
 
 | File | Where | Served | In the nightly backup |
 |---|---|---|---|
-| Book of Abstracts PDF | `conferences/{id}/book-<random>.pdf`, private disk | `GET /conferences/{slug}/book.pdf`, inline, `nosniff`, public cache 1 hour | No. The originals are kept in the ERN folder and uploaded again after a restore (they are public documents). |
+| Book of Abstracts PDF (built in R4-19) | `conferences/{id}/book-<random>.pdf`, private disk | `GET /conferences/{slug}/book.pdf`, inline, `nosniff`, public cache 1 hour | No. The originals are kept in the ERN folder and uploaded again after a restore (they are public documents). |
 | Sponsor logo | `sponsors/{conference id}/<random>.png`, private disk | `GET /conferences/{slug}/sponsors/{id}/logo`, `image/png`, `nosniff`, public cache 1 day | No. Uploaded again after a restore. A row whose file is missing shows the sponsor's name instead. |
 
 ### Log lines (no new table)

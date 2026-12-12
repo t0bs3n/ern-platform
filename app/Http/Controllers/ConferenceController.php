@@ -22,6 +22,8 @@ class ConferenceController extends Controller
     public function index(): View
     {
         $past = Conference::past()->get();
+        // The link of the badge "Abstracts (PDF)" (R4-19): the Book tab, for a conference with a file or an old link.
+        $books = $past->mapWithKeys(fn (Conference $c) => [$c->id => $c->bookLink() !== null]);
         // Which past conferences have abstracts as pages, and whether any talk has a video to show (R4-05).
         $pages = [];
         foreach (self::publicAbstracts($past->pluck('id')->all())->groupBy('conference_id') as $id => $rows) {
@@ -32,6 +34,7 @@ class ConferenceController extends Controller
             'featured' => Conference::featured(),
             'past' => $past,
             'pages' => $pages,
+            'books' => $books,
         ]);
     }
 
@@ -72,9 +75,16 @@ class ConferenceController extends Controller
 
         // A past conference: the abstracts as pages (R4-05) when it has published ones, and the summary.
         $abstracts = self::publicAbstracts([$conference->id]);
-        abort_unless(in_array($tab, [null, 'summary', 'abstracts'], true), 404);
+        // The Book of Abstracts as a file or, until it is uploaded, as the link to the current website (R4-19).
+        $book = $conference->bookLink();
+        abort_unless(in_array($tab, [null, 'summary', 'abstracts', 'book'], true), 404);
         abort_if($tab === 'abstracts' && $abstracts->isEmpty(), 404);
-        $common = ['conference' => $conference, 'abstractCount' => $abstracts->count()];
+        abort_if($tab === 'book' && $book === null, 404);
+        $common = ['conference' => $conference, 'abstractCount' => $abstracts->count(), 'book' => $book];
+
+        if ($tab === 'book') {
+            return view('conferences.book', $common);
+        }
 
         if ($tab === 'abstracts' || ($tab === null && $abstracts->isNotEmpty())) {
             $filters = AbstractSearch::filters($request->query());

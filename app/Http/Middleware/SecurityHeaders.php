@@ -20,6 +20,14 @@ class SecurityHeaders
     public const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
         ."frame-src https://player.twitch.tv https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
+    /**
+     * The policy of a Book of Abstracts PDF (R4-19). The site policy cannot be used for it: its `object-src 'none'` makes Chrome
+     * refuse its own PDF viewer for a PDF opened on its own, and a `sandbox` policy would stop the viewers of the browsers too.
+     * So this one has no `sandbox`, no `object-src` and no `default-src`: only the ban on being framed by another site.
+     * It is kept only on an answer whose type is `application/pdf`; on any other answer it is replaced by the site policy.
+     */
+    public const BOOK_PDF_CSP = "frame-ancestors 'none'";
+
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
@@ -32,7 +40,11 @@ class SecurityHeaders
         // Inline style attributes are allowed (the templates use them); inline scripts are not.
         // The slides download (R3-05) keeps its own, stricter policy. Only that one fixed value is kept;
         // any other policy a response carries is replaced by the site's.
-        if ($response->headers->get('Content-Security-Policy') !== UnitSlides::DOWNLOAD_CSP) {
+        // The same for the Book of Abstracts PDF (R4-19), but only on an answer that really is a PDF.
+        $kept = $response->headers->get('Content-Security-Policy');
+        // A "304 not modified" of the book's own route keeps the policy too: it has no body and no type, and a browser takes its headers over.
+        $isBookPdf = $kept === self::BOOK_PDF_CSP && ($response->headers->get('Content-Type') === 'application/pdf' || ($response->getStatusCode() === 304 && $request->routeIs('conferences.book-pdf')));
+        if ($kept !== UnitSlides::DOWNLOAD_CSP && ! $isBookPdf) {
             $response->headers->set('Content-Security-Policy', self::CSP);
         }
 
