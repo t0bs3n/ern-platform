@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One abstract of a conference, as printed in a Book of Abstracts (R4-03, docs/DATA_MODEL.md "Release 4").
@@ -186,6 +187,12 @@ class ConferenceAbstract extends Model
             && $this->recording_agreed === true
             && ! $this->isWithheld()
             && ! $this->showsRecording();
+    }
+
+    /** The place of this abstract in the program (R4-12); at most one, deleted with the abstract. @return HasOne<ConferenceSlot, $this> */
+    public function slot(): HasOne
+    {
+        return $this->hasOne(ConferenceSlot::class, 'conference_abstract_id');
     }
 
     /** The history of the presenters' agreement (R4-09), newest first when read with `orderByDesc('id')`. @return HasMany<ConferenceAbstractAgreement, $this> */

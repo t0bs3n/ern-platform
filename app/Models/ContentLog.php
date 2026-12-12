@@ -48,6 +48,13 @@ class ContentLog extends Model
 
     public const ROOM_REMOVED = 'room_removed';
 
+    // Talks and items of the program (R4-12): the item is the slot id.
+    public const SLOT_ADDED = 'slot_added';
+
+    public const SLOT_EDITED = 'slot_edited';
+
+    public const SLOT_REMOVED = 'slot_removed';
+
     public const CONFIRMED = 'confirmed';
 
     public const REFUSED = 'refused';

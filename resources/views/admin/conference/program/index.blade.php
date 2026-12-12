@@ -12,6 +12,26 @@
     </div>
 
     <div class="x-card x-stack" style="gap:1rem">
+        <h2 class="x-card-h" style="margin:0">Publishing</h2>
+        @if ($conference->programIsPublished())
+            <p style="margin:0">The program is public. Changes show at once.</p>
+            <form method="POST" action="{{ route('admin.conference.program.offline', $conference) }}">
+                @csrf
+                <button class="btn btn-outline x-btn-sm" type="submit">Take the program offline</button>
+            </form>
+        @else
+            <p style="margin:0">The program is not public yet.</p>
+            <form method="POST" action="{{ route('admin.conference.program.publish', $conference) }}">
+                @csrf
+                <button class="btn btn-primary x-btn-sm" type="submit">Publish the program</button>
+            </form>
+        @endif
+        @if ($conference->isDraft())
+            <p class="x-small x-muted" style="margin:0">The conference itself is still a draft, so nothing is public yet.</p>
+        @endif
+    </div>
+
+    <div class="x-card x-stack" style="gap:1rem">
         <h2 class="x-card-h" style="margin:0">Rooms</h2>
         @if ($roomErrors !== [])
             <div role="alert" class="x-stack" style="gap:.25rem">
@@ -47,6 +67,14 @@
         </form>
     </div>
 
+    @if ($warnings !== [])
+        <div class="x-card x-stack" style="gap:.5rem">
+            <h2 class="x-card-h" style="margin:0">Notes on the program</h2>
+            <p class="x-small x-muted" style="margin:0">These do not stop you. Open the talks of a session to see which ones.</p>
+            <p style="margin:0">{{ count($warnings) }} {{ count($warnings) === 1 ? 'talk or item has' : 'talks or items have' }} a note.</p>
+        </div>
+    @endif
+
     <div class="x-card x-stack" style="gap:1rem">
         <h2 class="x-card-h" style="margin:0">Sessions</h2>
         @forelse ($days as $day => $sessions)
@@ -64,11 +92,14 @@
                                 @if ($session->isOutsideDays($conference))
                                     <span class="x-tag x-grey">Outside the conference days</span>
                                 @endif
+                                @php($talks = (int) ($talkCounts[$session->id] ?? 0))
+                                <span class="x-tag x-grey">{{ $talks }} {{ $talks === 1 ? 'talk' : 'talks' }}</span>
                                 @if ($session->note)
                                     <small class="x-muted">{{ $session->note }}</small>
                                 @endif
                             </span>
                             <span class="x-row">
+                                <a class="x-link" href="{{ route('admin.conference.program.talks.index', [$conference, $session]) }}">Talks<span class="x-vh"> in {{ $session->title }}</span></a>
                                 <a class="x-link" href="{{ route('admin.conference.program.sessions.edit', [$conference, $session]) }}">Edit<span class="x-vh"> {{ $session->title }}</span></a>
                                 <a class="x-link" href="{{ route('admin.conference.program.sessions.delete', [$conference, $session]) }}">Remove<span class="x-vh"> {{ $session->title }}</span></a>
                             </span>

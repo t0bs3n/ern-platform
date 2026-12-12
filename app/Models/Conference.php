@@ -45,6 +45,7 @@ class Conference extends Model
             'facts' => 'array',
             'key_dates' => 'array',
             'registration_opens_on' => 'date',
+            'program_published_at' => 'datetime',
             'book_pdf_pages' => 'integer',
             'book_pdf_bytes' => 'integer',
             'registration_facts' => KeyedRows::class.':label,text',
@@ -112,6 +113,12 @@ class Conference extends Model
     public function sessions(): HasMany
     {
         return $this->hasMany(ConferenceSession::class)->orderBy('starts_at')->orderBy('id');
+    }
+
+    /** True once "Publish the program" was pressed and not taken back (R4-12; question 5). */
+    public function programIsPublished(): bool
+    {
+        return $this->program_published_at !== null;
     }
 
     /** True when a Book of Abstracts file is stored for this conference and lies on the disk (R4-19). */

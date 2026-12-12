@@ -2192,7 +2192,7 @@ More answers from Tobi on 12 December 2026:
   - Each session may carry one public stream link ("Watch online", decided by Tobi on 12 December 2026): only `https` addresses of YouTube, Twitch or the ERN Live page, checked like R3-04; meeting links (Zoom, Teams and others, any address with a passcode) are refused with "Only public stream links. Meeting links go to registered people from the host." The Program tab shows "Watch online" for a session with a link, opening in a new tab.
 - Test: add, rename and remove rooms and sessions; a room with talks cannot be removed; times round-trip in the conference's zone across a daylight saving change (a conference in early November in New York); end before start refused; access as stated for the release, on every address.
 
-### [ ] R4-12 Program editor: talks in the sessions, and publishing the program
+### [x] R4-12 Program editor: talks in the sessions, and publishing the program (2026-12-12)
 - Model: sonnet
 - Needs: R4-11, R4-04, question 5
 - Can: The conference team places abstracts and other items (keynotes, breaks) into sessions and rooms, sees clashes, and publishes the program once.
@@ -2234,7 +2234,7 @@ More answers from Tobi on 12 December 2026:
   - Member overview: the tile "Talks in my agenda" with the count for the featured conference (or the newest one with a published program), linking to its program with `?mine=1`.
   - "Download my data": `conference_agenda` (conference short name, title, start in UTC). `AnonymizeMember::REFERENCES`: `conference_agenda_items.user_id => delete`.
   - Daily `ern:delete-old-agendas`: rows of conferences whose last day is more than 90 days ago. Also run after a restore, as `ern:delete-old-logs` is.
-- Test: add, remove, the limit of 200, a slot of another conference or of an unpublished program answers 404; the agenda of one member is never visible to another (two members, same page); a guest posting is sent to sign-in; the clash notice for overlapping and not for touching talks; the overview tile; "Download my data"; ending a membership deletes the rows; the daily job deletes after 90 days and not before; the rate limit; access as stated for the release.
+- Test: add, remove, the limit of 200, a slot of another conference or of an unpublished program answers 404; the agenda of one member is never visible to another (two members, same page); a guest posting is sent to sign-in; the clash notice for overlapping and not for touching talks; the overview tile; "Download my data"; ending a membership deletes the rows; the daily job deletes after 90 days and not before; the rate limit; access as stated for the release. Agenda rows go when their slot, its session or its abstract is deleted (foreign key cascade, R4-12).
 
 ### [ ] R4-15 Agenda for guests in the browser, and moving it into the account
 - Model: opus

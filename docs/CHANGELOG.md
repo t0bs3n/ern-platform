@@ -159,3 +159,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R4-10: The abstract page shows the recording (loaded only after "Play here") and the searchable transcript when the presenters agreed; otherwise nothing about a video is revealed.
 - 2026-12-12 R4-19: The conference team uploads the Book of Abstracts as a PDF; past conferences get the tab "Book as PDF" or "Book of Abstracts" with "Open the PDF in a new tab".
 - 2026-12-12 R4-35: A member claims their own abstract; after the conference team confirms, signed-in members see a link to the member's researcher page, which lists the abstract. No e-mail.
+- 2026-12-12 R4-12: The conference team places talks and items into sessions with rooms and times, sees warnings for overlaps, and publishes the program or takes it offline.

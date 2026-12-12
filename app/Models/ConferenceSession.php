@@ -5,8 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * A session of a conference program (R4-11, docs/DATA_MODEL.md "Release 4"). Times are stored in UTC; the program editor
@@ -64,14 +64,19 @@ class ConferenceSession extends Model
         return $day < $conference->start_date->toDateString() || $day > $conference->end_date->toDateString();
     }
 
-    /** The talks in this session. The table of slots comes with R4-12, so until it exists the answer is 0. */
+    /**
+     * The talks and items of this session by start (R4-12).
+     *
+     * @return HasMany<ConferenceSlot, $this>
+     */
+    public function slots(): HasMany
+    {
+        return $this->hasMany(ConferenceSlot::class, 'conference_session_id')->orderBy('starts_at')->orderBy('id');
+    }
+
+    /** The talks and items in this session. */
     public function talkCount(): int
     {
-        // R4-12: remove this check, the table exists then.
-        if (! Schema::hasTable('conference_slots')) {
-            return 0;
-        }
-
-        return (int) $this->getConnection()->table('conference_slots')->where('conference_session_id', $this->id)->count();
+        return $this->slots()->count();
     }
 }

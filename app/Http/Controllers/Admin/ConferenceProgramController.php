@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\ProgramWarnings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceRoomRequest;
 use App\Models\Conference;
 use App\Models\ConferenceRoom;
+use App\Models\ConferenceSlot;
 use App\Models\ContentLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +17,7 @@ use Illuminate\View\View;
 /**
  * The program editor of a conference (R4-11): the rooms and the sessions by day. Sessions are in
  * ConferenceProgramSessionController. The routes carry `can:manage-conference` and scoped bindings, so a room of
- * another conference answers 404. Talks in sessions come with R4-12.
+ * another conference answers 404. Talks and items are in ConferenceProgramSlotController (R4-12); publishing is here.
  */
 class ConferenceProgramController extends Controller
 {
@@ -27,6 +29,8 @@ class ConferenceProgramController extends Controller
         return view('admin.conference.program.index', [
             'conference' => $conference,
             'rooms' => $conference->rooms()->get(),
+            'warnings' => ProgramWarnings::forConference($conference),
+            'talkCounts' => ConferenceSlot::query()->whereIn('conference_session_id', $sessions->modelKeys())->selectRaw('conference_session_id as session_key, count(*) as total')->groupBy('conference_session_id')->pluck('total', 'session_key'),
             'days' => $sessions->groupBy(fn ($session) => $session->startsIn($zone)->toDateString())->sortKeys(),
         ]);
     }
@@ -81,5 +85,44 @@ class ConferenceProgramController extends Controller
         }
 
         return redirect()->route('admin.conference.program.index', $conference)->with('status', 'Removed the room: '.$room->name.'.');
+    }
+
+    /**
+     * "Publish the program" (R4-12, question 5): sets the time once. A program that is public already keeps its first time
+     * and writes no second log line.
+     */
+    public function publish(Request $request, Conference $conference): RedirectResponse
+    {
+        $done = DB::transaction(function () use ($request, $conference) {
+            $row = Conference::query()->whereKey($conference->id)->lockForUpdate()->firstOrFail();
+            if ($row->program_published_at !== null) {
+                return false;
+            }
+            $row->forceFill(['program_published_at' => now()])->save();
+            ContentLog::write(ContentLog::KIND_PROGRAM, ContentLog::PUBLISHED, $request->user()->id, $row->id);
+
+            return true;
+        });
+
+        return redirect()->route('admin.conference.program.index', $conference)
+            ->with('status', $done ? 'The program is public. Changes show at once.' : 'The program is public already.');
+    }
+
+    /** "Take the program offline": empties the time. The agenda rows of members stay. */
+    public function offline(Request $request, Conference $conference): RedirectResponse
+    {
+        $done = DB::transaction(function () use ($request, $conference) {
+            $row = Conference::query()->whereKey($conference->id)->lockForUpdate()->firstOrFail();
+            if ($row->program_published_at === null) {
+                return false;
+            }
+            $row->forceFill(['program_published_at' => null])->save();
+            ContentLog::write(ContentLog::KIND_PROGRAM, ContentLog::HIDDEN, $request->user()->id, $row->id);
+
+            return true;
+        });
+
+        return redirect()->route('admin.conference.program.index', $conference)
+            ->with('status', $done ? 'The program is not public now.' : 'The program is not public yet.');
     }
 }

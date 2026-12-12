@@ -148,6 +148,11 @@ final class LogLines
                 ContentLog::ROOM_ADDED => 'Added program room '.$row->item_id,
                 ContentLog::ROOM_EDITED => 'Edited program room '.$row->item_id,
                 ContentLog::ROOM_REMOVED => 'Removed program room '.$row->item_id,
+                ContentLog::SLOT_ADDED => 'Added program talk or item '.$row->item_id,
+                ContentLog::SLOT_EDITED => 'Edited program talk or item '.$row->item_id,
+                ContentLog::SLOT_REMOVED => 'Removed program talk or item '.$row->item_id,
+                ContentLog::PUBLISHED => 'Published the program of conference '.$row->item_id,
+                ContentLog::HIDDEN => 'Took the program of conference '.$row->item_id.' offline',
                 default => (string) $row->action.' program '.$row->item_id,
             };
         }

@@ -10,8 +10,6 @@ use App\Models\ConferenceSession;
 use App\Models\ContentLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\Support\MakesProgram;
 use Tests\TestCase;
 
@@ -111,19 +109,9 @@ class ConferenceProgramTest extends TestCase
 
     public function test_a_room_with_talks_cannot_be_removed(): void
     {
-        // The table of talks comes with R4-12. A table stands in for it here. DDL on MySQL or MariaDB would end
-        // the test transaction, so this runs on SQLite only (there the table is rolled back with the transaction).
-        if (DB::connection()->getDriverName() !== 'sqlite') {
-            $this->markTestSkipped('Stands in for the table of R4-12 on SQLite only.');
-        }
-        Schema::create('conference_slots', function ($table) {
-            $table->id();
-            $table->unsignedBigInteger('conference_session_id');
-            $table->unsignedBigInteger('conference_room_id')->nullable();
-        });
         $room = $this->makeRoom($this->conference, 'Hall A');
         $session = $this->addSession();
-        DB::table('conference_slots')->insert(['conference_session_id' => $session->id, 'conference_room_id' => $room->id]);
+        $this->makeSlot($session, $room);
 
         $this->actingAs($this->team)->from($this->base)->delete("{$this->base}/rooms/{$room->id}")
             ->assertRedirect($this->base)

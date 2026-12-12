@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\ConferenceBookController;
 use App\Http\Controllers\Admin\ConferenceClaimController;
 use App\Http\Controllers\Admin\ConferenceProgramController;
 use App\Http\Controllers\Admin\ConferenceProgramSessionController;
+use App\Http\Controllers\Admin\ConferenceProgramSlotController;
 use App\Http\Controllers\Admin\ConferenceSponsorController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
@@ -421,6 +422,15 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             Route::put('sessions/{session}', [ConferenceProgramSessionController::class, 'update'])->whereNumber('session')->name('sessions.update');
             Route::get('sessions/{session}/delete', [ConferenceProgramSessionController::class, 'confirmDelete'])->whereNumber('session')->name('sessions.delete');
             Route::delete('sessions/{session}', [ConferenceProgramSessionController::class, 'destroy'])->whereNumber('session')->name('sessions.destroy');
+            // Talks and items of a session, and publishing (R4-12). A slot of another session answers 404.
+            Route::get('sessions/{session}/talks', [ConferenceProgramSlotController::class, 'index'])->whereNumber('session')->name('talks.index');
+            Route::post('sessions/{session}/talks', [ConferenceProgramSlotController::class, 'storeTalk'])->whereNumber('session')->name('talks.store');
+            Route::post('sessions/{session}/items', [ConferenceProgramSlotController::class, 'storeItem'])->whereNumber('session')->name('items.store');
+            Route::get('sessions/{session}/talks/{slot}', [ConferenceProgramSlotController::class, 'edit'])->whereNumber(['session', 'slot'])->name('talks.edit');
+            Route::put('sessions/{session}/talks/{slot}', [ConferenceProgramSlotController::class, 'update'])->whereNumber(['session', 'slot'])->name('talks.update');
+            Route::delete('sessions/{session}/talks/{slot}', [ConferenceProgramSlotController::class, 'destroy'])->whereNumber(['session', 'slot'])->name('talks.destroy');
+            Route::post('publish', [ConferenceProgramController::class, 'publish'])->name('publish');
+            Route::post('offline', [ConferenceProgramController::class, 'offline'])->name('offline');
         });
 
         // The abstracts of a conference (R4-04). An abstract of another conference answers 404 (scoped bindings).
