@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Conference\AbstractReading;
 use App\Conference\AbstractSearch;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
@@ -86,6 +87,43 @@ class ConferenceController extends Controller
         }
 
         return view('conferences.past', $common);
+    }
+
+    /**
+     * One abstract (R4-06). Looked up inside its conference; a draft conference, a draft or hidden abstract
+     * and an abstract of another conference answer 404 exactly like an unknown address.
+     */
+    public function abstract(string $slug, string $id): View
+    {
+        $conference = Conference::where('slug', $slug)->first();
+        abort_if($conference === null || $conference->isDraft(), 404);
+
+        // The whole book in order, without the transcript: previous, next and related come from it.
+        $book = self::publicAbstracts([$conference->id]);
+        $abstract = $book->firstWhere('id', (int) $id);
+        abort_if($abstract === null, 404);
+        // The one row, without the transcript (R4-10 loads it when it needs it). Its conference is known to be public, so the relation is not read again.
+        $abstract = ConferenceAbstract::public()->where('conference_id', $conference->id)->whereKey($abstract->id)
+            ->select(['id', 'conference_id', 'ref', 'position', 'title', 'byline', 'authors', 'sections', 'keywords', 'references', 'format', 'book_page', 'status',
+                'recording_provider', 'recording_id', 'recording_minutes', 'recording_soon', 'recording_agreed', 'recording_agreed_source', 'recording_agreed_on',
+                'transcript_checked', 'created_at', 'updated_at'])
+            ->firstOrFail();
+        $abstract->setRelation('conference', $conference);
+
+        $position = $book->search(fn (ConferenceAbstract $a) => $a->id === $abstract->id);
+
+        return view('conferences.abstract', [
+            'conference' => $conference,
+            'abstract' => $abstract,
+            'previous' => $position > 0 ? $book[$position - 1] : null,
+            'next' => $book[$position + 1] ?? null,
+            'related' => AbstractReading::related($abstract, $book),
+            'references' => AbstractReading::references($abstract->references ?? []),
+            'citation' => AbstractReading::citation($conference, $abstract),
+            // The list tab exists for past conferences only.
+            'hasList' => $conference->status === Conference::PAST,
+            'sessionLine' => $abstract->format === 'online' ? 'Pre-recorded talk' : null,
+        ]);
     }
 
     /** "Submit an abstract": the submission form on the current website, until release 5. */

@@ -2123,7 +2123,7 @@ More answers from Tobi on 12 December 2026:
   - The overview `/conferences`: each past conference card links "Summary", "Abstracts" (the abstracts tab when there are pages, else the PDF), and "Videos" (`videos_url`, opens in a new tab). The mockup's "Videos" for ERNC26 opens the list with "With video" on (`?video=1`).
 - Test: 200 with only public abstracts; each filter and filters combined; unknown filter values are ignored; the search finds a word from a section text; a withheld row written with a raw query shows no "Video" tag and is not counted; a draft conference answers 404; exactly one h1; no external script or frame. A hidden abstract answers 404 / is absent (R4-04 could only test the scope).
 
-### [ ] R4-06 The abstract page
+### [x] R4-06 The abstract page (2026-12-12)
 - Model: sonnet
 - Needs: R4-05
 - Can: A visitor reads one abstract as printed, cites it, follows its keywords and references, finds more by the same authors, related talks, and the previous and next abstract.

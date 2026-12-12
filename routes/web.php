@@ -104,6 +104,7 @@ Route::get('conferences/{conference}/submit', [ConferenceController::class, 'sub
 // The logo of a shown sponsor (R4-18): public, no session and no cookie, so that `public` caching is safe.
 Route::get('conferences/{slug}/sponsors/{id}/logo', [SponsorLogoController::class, 'show'])->whereNumber('id')->name('conferences.sponsor-logo')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+Route::get('conferences/{slug}/abstracts/{id}', [ConferenceController::class, 'abstract'])->where('slug', '[a-z0-9-]+')->whereNumber('id')->name('conferences.abstract');
 Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'show'])->where('tab', '[a-z]+')->name('conferences.show');
 
 // Events and deadlines (R1-08).

@@ -154,3 +154,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R4-04: The conference team lists, adds, corrects, publishes and hides the abstracts of a conference; "Publish all drafts" with a count check; an admin deletes one after the password check.
 - 2026-12-12 R4-05: Past conferences with abstracts get the tab "Abstracts and talks" with search, keyword, pre-recorded and video filters; withheld talks never show a video tag.
 - 2026-12-12 R4-09: The conference team adds a recording, transcript and the presenters' agreement to an abstract; every change of the agreement is kept as a history; the two withheld talks refuse all of it.
+- 2026-12-12 R4-06: Each abstract has its own page with sections, keywords, references with DOI links, "Cite this abstract" in APA 7, more by the same authors, related talks and the previous and next abstract.
