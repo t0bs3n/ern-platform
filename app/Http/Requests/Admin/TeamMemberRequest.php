@@ -29,6 +29,12 @@ class TeamMemberRequest extends FormRequest
             'affiliation' => ['nullable', 'string', 'max:200'],
             'role_title' => ['required', 'string', 'max:120'],
             'position' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'term_from' => ['nullable', 'date_format:Y-m-d', 'after:1999-12-31', 'before:2101-01-01'],
+            'term_until' => array_merge(
+                ['nullable', 'date_format:Y-m-d', 'after:1999-12-31', 'before:2101-01-01'],
+                // Only when a start date is given and valid; a bad start date has its own message.
+                is_string($this->input('term_from')) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->input('term_from')) === 1 ? ['after_or_equal:term_from'] : [],
+            ),
         ];
     }
 
@@ -49,6 +55,10 @@ class TeamMemberRequest extends FormRequest
             '*.max' => 'This is too long.',
             '*.min' => 'This is too short.',
             '*.date' => 'Enter a valid date.',
+            '*.date_format' => 'Enter a valid date.',
+            '*.after' => 'Enter a valid date.',
+            '*.before' => 'Enter a valid date.',
+            'term_until.after_or_equal' => 'The term cannot end before it starts.',
             '*.integer' => 'Enter a whole number.',
             '*.in' => 'Please choose one.',
         ];

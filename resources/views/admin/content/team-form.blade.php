@@ -37,6 +37,8 @@
             @endif
             <x-field name="role_title" label="Role" :value="old('role_title', $person->role_title)" help="For example: Chair, Board Member, Ombudsperson" mark="required" />
             <x-field name="position" label="Order" type="number" :value="old('position', $person->position)" help="Smaller numbers come first. Leave empty to add at the end." min="0" />
+            <x-field name="term_from" label="Term from" type="date" :value="old('term_from', $person->term_from?->toDateString())" />
+            <x-field name="term_until" label="Term until" type="date" :value="old('term_until', $person->term_until?->toDateString())" help="Leave empty while the term runs." />
 
             <div class="x-row"><button class="btn btn-primary" type="submit">Save</button></div>
         </form>

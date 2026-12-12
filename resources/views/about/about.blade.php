@@ -84,9 +84,18 @@
             <div style="max-width:48rem">
                 <h2>Our History</h2>
                 <div style="{{ $grey }}">{{ $history?->bodyHtml() }}</div>
-                @if ($former)
+                @if ($former || $formerBoard->isNotEmpty())
                     <h3 style="font-size:1.25rem;margin:2.5rem 0 .75rem">Former ERN Board Members</h3>
-                    <div style="{{ $grey }}">{{ $former->bodyHtml() }}</div>
+                    @if ($formerBoard->isNotEmpty())
+                        <ul style="{{ $grey }};padding-left:1.25rem;margin:0 0 1rem">
+                            @foreach ($formerBoard as $person)
+                                <li>{{ $person->shownName() }}, Board member {{ $person->termYears() }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    @if ($former)
+                        <div style="{{ $grey }}">{{ $former->bodyHtml() }}</div>
+                    @endif
                 @endif
             </div>
         </div>
