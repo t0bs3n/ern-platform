@@ -130,4 +130,30 @@ class OutcomeTest extends TestCase
     {
         $this->assertSame([1, 2, 3], array_keys($this->election([3, 2, 0], 2)));
     }
+
+    public function test_unopposed_passed_elects_rank_one(): void
+    {
+        $this->assertSame(['votes' => 5, 'rank' => 1, 'outcome' => 'elected'], Outcome::unopposed(true, 5));
+    }
+
+    public function test_unopposed_equal_yes_and_no_elects_nobody(): void
+    {
+        $passed = Outcome::question(['yes' => 4, 'no' => 4, 'abstain' => 0], 'simple')['passed'];
+
+        $this->assertSame(['votes' => 4, 'rank' => null, 'outcome' => 'not_elected'], Outcome::unopposed($passed, 4));
+    }
+
+    public function test_unopposed_only_abstentions_elects_nobody(): void
+    {
+        $passed = Outcome::question(['yes' => 0, 'no' => 0, 'abstain' => 6], 'simple')['passed'];
+
+        $this->assertSame(['votes' => 0, 'rank' => null, 'outcome' => 'not_elected'], Outcome::unopposed($passed, 0));
+    }
+
+    public function test_unopposed_no_ballots_elects_nobody(): void
+    {
+        $passed = Outcome::question(['yes' => 0, 'no' => 0, 'abstain' => 0], 'simple')['passed'];
+
+        $this->assertSame('not_elected', Outcome::unopposed($passed, 0)['outcome']);
+    }
 }

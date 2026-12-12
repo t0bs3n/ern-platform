@@ -69,7 +69,7 @@
     <h3 class="x-h2" style="margin:0">Votes</h3>
     @forelse ($record['votes'] as $vote)
         @include('assembly._result', ['vote' => $vote, 'candidates' => $vote->candidates])
-        @if ($vote->isElection())
+        @if ($vote->electsPeople())
             @php
                 $elected = $vote->candidates->filter(fn ($c) => $c->isElected())->sortBy([['rank', 'asc'], ['position', 'asc'], ['id', 'asc']])->values();
             @endphp

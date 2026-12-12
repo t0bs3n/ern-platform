@@ -84,6 +84,7 @@
                         $vote = $item['vote'];
                         $reason = $item['reason'];
                         $election = $vote->isElection();
+                        $unopposed = $vote->isUnopposed();
                         $ticked = $typed[$vote->id] ?? [];
                     @endphp
                     <div class="x-card x-stack" style="gap:.75rem" id="vote-{{ $vote->id }}">
@@ -112,7 +113,7 @@
                                     </div>
                                 @else
                                     <fieldset class="x-stack" style="gap:.5rem;border:0;padding:0;margin:0">
-                                        <legend class="x-small">Your answer</legend>
+                                        <legend class="x-small">{{ $unopposed && $item['candidates']->isNotEmpty() ? 'Do you elect '.$item['candidates']->first()->name.' as '.$vote->title.'?' : 'Your answer' }}</legend>
                                         @foreach (['yes' => 'Yes', 'no' => 'No', 'abstain' => 'Abstain'] as $value => $text)
                                             <label class="x-check" for="a-{{ $vote->id }}-{{ $value }}"><input type="radio" id="a-{{ $vote->id }}-{{ $value }}" name="ballot_answer" value="{{ $value }}" required><span>{{ $text }}</span></label>
                                         @endforeach

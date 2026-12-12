@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Open, close and cancel lock the assembly row first, then the vote row (the order of casting and attendance), and read both
  * statuses inside the locks. So no vote opens while the assembly ends, and no ballot can arrive after a vote is closed or canceled
- * (`CastBallot` locks the vote row too). Each answers `null` or the words of the refusal. The log lines hold the vote id only.
+ * (`CastBallot` locks the vote row too). An election with one candidate for one place becomes a question when it opens (R8-31). Each answers `null` or the words of the refusal. The log lines hold the vote id only.
  */
 class VoteControl
 {
@@ -51,7 +51,12 @@ class VoteControl
             if ($problem !== null) {
                 return $problem;
             }
-            $row->forceFill(['status' => AssemblyVote::OPEN, 'opened_at' => CarbonImmutable::now('UTC'), 'opened_by' => $admin->id])->save();
+            $values = ['status' => AssemblyVote::OPEN, 'opened_at' => CarbonImmutable::now('UTC'), 'opened_by' => $admin->id];
+            // One candidate for one place: the vote is held as a question (R8-31). Same save as opening, so no ballot sees the old kind.
+            if ($row->isElection() && (int) $row->places === 1 && AssemblyCandidate::query()->where('vote_id', $row->id)->count() === 1) {
+                $values['kind'] = AssemblyVote::QUESTION;
+            }
+            $row->forceFill($values)->save();
             MemberAdminLog::write(MemberAdminLog::VOTE_OPENED, $admin->id, null, null, 'vote:'.$row->id);
 
             return null;
@@ -141,9 +146,6 @@ class VoteControl
         $candidates = AssemblyCandidate::query()->where('vote_id', $vote->id)->orderBy('position')->orderBy('id')->get();
         if ($candidates->isEmpty()) {
             return self::NO_CANDIDATES;
-        }
-        if ($candidates->count() === 1 && (int) $vote->places === 1) {
-            return 'Hold this as a question instead: "Do you elect '.$candidates->first()->name.' as '.$vote->title.'?"';
         }
         foreach ($candidates as $candidate) {
             $member = $candidate->user_id === null ? null : User::query()->find($candidate->user_id);

@@ -115,7 +115,19 @@ class Confirm
             return true;
         }
 
-        return (int) $tally['yes'] === (int) $vote->yes_count && (int) $tally['no'] === (int) $vote->no_count
-            && (int) $tally['abstain'] === (int) $vote->abstain_count;
+        if ((int) $tally['yes'] !== (int) $vote->yes_count || (int) $tally['no'] !== (int) $vote->no_count
+            || (int) $tally['abstain'] !== (int) $vote->abstain_count) {
+            return false;
+        }
+        if ($vote->isUnopposed()) {
+            // The candidate's line was written from the Yes count at closing (R8-31).
+            foreach (AssemblyCandidate::query()->where('vote_id', $vote->id)->get() as $candidate) {
+                if ((int) $candidate->votes !== (int) $vote->yes_count) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

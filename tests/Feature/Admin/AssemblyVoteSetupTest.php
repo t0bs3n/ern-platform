@@ -434,4 +434,28 @@ class AssemblyVoteSetupTest extends TestCase
         $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/left-out'), ['member' => ['1']])->assertSessionHasErrors('vote');
         $this->actingAs($this->admin)->get($this->path($assembly, $vote).'?q[]=a&for[]=subject')->assertOk();
     }
+
+    public function test_question_form_refuses_topic_election(): void
+    {
+        $assembly = $this->assembly(Assembly::INVITED);
+
+        $this->actingAs($this->admin)->post($this->base($assembly).'/new', ['kind' => 'question', 'title' => 'Sneaky', 'topic' => 'election'])->assertSessionHasErrors('topic');
+        $vote = $this->addQuestion($assembly);
+        $this->actingAs($this->admin)->put($this->path($assembly, $vote), ['kind' => 'question', 'title' => 'Sneaky', 'topic' => 'election'])->assertSessionHasErrors('topic');
+
+        $this->assertSame('general', $vote->fresh()->topic);
+        $this->assertSame(0, AssemblyVote::query()->where('topic', 'election')->count());
+    }
+
+    public function test_single_candidate_must_be_current_ordinary_when_added(): void
+    {
+        $assembly = $this->assembly(Assembly::INVITED);
+        $vote = $this->addElection($assembly, ['places' => 1]);
+
+        $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/candidates'), ['member' => $this->named('Emil', 'Extra', 'extraordinary')->id])->assertSessionHasErrors('vote');
+        $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/candidates'), ['member' => User::factory()->ordinary()->create(['membership_ended_at' => now()])->id])->assertSessionHasErrors('vote');
+        $this->assertSame(0, AssemblyCandidate::count());
+        $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/candidates'), ['member' => $this->named('Olga', 'Ordinary')->id])->assertSessionHasNoErrors();
+        $this->assertSame(1, AssemblyCandidate::count());
+    }
 }

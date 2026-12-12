@@ -513,4 +513,17 @@ class AssemblyRecordTest extends TestCase
             $this->assertStringNotContainsString('Chair Public Check', (string) $response->getContent(), $address);
         }
     }
+
+    public function test_sheet_lists_unopposed_elected_with_acceptance_line(): void
+    {
+        $assembly = $this->assembly(Assembly::ENDED);
+        $vote = $this->vote($assembly, AssemblyVote::CONFIRMED, [
+            'topic' => 'election', 'places' => 1, 'title' => 'Auditor (example)', 'yes_count' => 3, 'no_count' => 0, 'abstain_count' => 0,
+            'present_count' => 3, 'ballots_count' => 3, 'passed' => true,
+        ]);
+        $this->candidate($vote, null, 'Una Solo (example)')->forceFill(['votes' => 3, 'rank' => 1, 'outcome' => AssemblyCandidate::ELECTED])->save();
+
+        $this->sheet($assembly)->assertOk()
+            ->assertSee('Una Solo (example) is elected.', false)->assertSee('Una Solo (example): Acceptance not recorded.', false);
+    }
 }

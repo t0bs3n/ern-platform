@@ -39,6 +39,8 @@
             <div class="x-card x-stack" style="gap:.5rem">
                 @if ($election)
                     <p class="x-small" style="margin:0">Office: {{ $vote->title }}. Places to fill: {{ (int) $vote->places }}.</p>
+                @elseif ($vote->isUnopposed())
+                    <p class="x-small" style="margin:0">Office: {{ $vote->title }}. Candidate: {{ $candidates->first()?->name }}. Held as a question with Yes, No and Abstain.</p>
                 @else
                     <p class="x-small" style="margin:0">Topic: {{ $vote->topicLabel() }}.</p>
                 @endif
@@ -74,7 +76,7 @@
                     </div>
                 @endif
             @endif
-            @if ($election && $candidates->contains(fn ($c) => $c->isElected()))
+            @if ($vote->electsPeople() && $candidates->contains(fn ($c) => $c->isElected()))
                 <div class="x-card x-stack" style="gap:.75rem">
                     <h3 class="x-card-h" style="margin:0">Accepted the election</h3>
                     @foreach ($candidates->filter(fn ($c) => $c->isElected()) as $person)
@@ -185,7 +187,7 @@
                     </ul>
                 @endif
                 @if ($draft && $candidates->count() === 1 && $nextPlace === 1)
-                    <p class="x-small" style="margin:0">Hold this as a question instead: "Do you elect {{ $candidates->first()->name }} as {{ $vote->title }}?"</p>
+                    <p class="x-small" style="margin:0">One candidate for one place: members will be asked "Do you elect {{ $candidates->first()->name }} as {{ $vote->title }}?" and answer Yes, No or Abstain. {{ $candidates->first()->name }} is elected when more than half of the votes cast are Yes.</p>
                 @endif
                 @if ($draft)
                     <h4 class="x-small" style="margin:0"><strong>Add a candidate</strong></h4>

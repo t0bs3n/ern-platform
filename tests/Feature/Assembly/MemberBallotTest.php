@@ -4,6 +4,7 @@ namespace Tests\Feature\Assembly;
 
 use App\Assembly\BallotNotStored;
 use App\Assembly\CastBallot;
+use App\Assembly\Eligibility;
 use App\Assembly\PageState;
 use App\Assembly\Tally;
 use App\Models\Assembly;
@@ -507,5 +508,97 @@ class MemberBallotTest extends TestCase
         $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => $this->ids(0, 1)])
             ->assertStatus(422)->assertSee('You have 1 vote. Choose at most 1 candidate.');
         $this->page($member)->assertSee('You have 1 vote. You may also give none.');
+    }
+
+    private function solo(?User $member = null): AssemblyVote
+    {
+        return $this->unopposed($this->assembly, AssemblyVote::OPEN, $member, 'Una Solo (example)', ['position' => 3]);
+    }
+
+    public function test_unopposed_form_names_candidate_for_entitled_member(): void
+    {
+        $solo = $this->solo();
+
+        $html = $this->page($this->voter($this->assembly))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Do you elect Una Solo (example) as Auditor (example)?', $html);
+        $this->assertStringContainsString('<h3 class="x-card-h" style="margin:0">Auditor (example)</h3>', $html);
+        $this->assertSame(1, preg_match_all('/name="ballot_answer"/', substr($html, strpos($html, 'id="vote-'.$solo->id.'"')), $m) ? 1 : 0);
+        $this->assertStringContainsString('id="a-'.$solo->id.'-yes"', $html);
+        $this->assertStringContainsString('id="a-'.$solo->id.'-abstain"', $html);
+    }
+
+    public function test_unopposed_name_hidden_from_members_who_may_not_vote_and_public_pages(): void
+    {
+        $this->solo();
+        $absent = User::factory()->ordinary()->create();
+        $extraordinary = User::factory()->extraordinary()->create();
+        $this->attend($this->assembly, $extraordinary);
+        $voted = $this->voter($this->assembly);
+        $this->actingAs($voted)->post($this->url($this->question), ['ballot_answer' => 'yes']);
+        $other = $this->voter($this->assembly);
+        $this->actingAs($other)->post($this->url(AssemblyVote::query()->where('topic', 'election')->where('kind', 'question')->firstOrFail()), ['ballot_answer' => 'yes']);
+
+        foreach ([$absent, $extraordinary, $other] as $member) {
+            $this->page($member)->assertOk()->assertDontSee('Una Solo')->assertSee('Auditor (example)');
+        }
+        foreach (['/', '/about', '/news', '/events', '/database', '/members/assemblies/'.$this->assembly->id, '/feed'] as $address) {
+            $this->assertStringNotContainsString('Una Solo', (string) $this->get($address)->getContent(), $address);
+        }
+    }
+
+    public function test_unopposed_yes_no_abstain_are_counted(): void
+    {
+        $solo = $this->solo();
+        foreach (['yes', 'no', 'abstain'] as $answer) {
+            $this->actingAs($this->voter($this->assembly))->post($this->url($solo), ['ballot_answer' => $answer])
+                ->assertSessionHas('status', 'Your vote is counted.');
+        }
+
+        $tally = app(Tally::class)->forVote($solo);
+
+        $this->assertSame([1, 1, 1], [$tally['yes'], $tally['no'], $tally['abstain']]);
+        $this->assertSame(3, AssemblyVoter::query()->where('vote_id', $solo->id)->count());
+    }
+
+    public function test_candidate_ids_posted_to_unopposed_vote_store_nothing(): void
+    {
+        $solo = $this->solo();
+        $candidate = $solo->candidates()->first();
+        $member = $this->voter($this->assembly);
+
+        $this->actingAs($member)->post($this->url($solo), ['ballot_candidates' => [(string) $candidate->id]])->assertStatus(422);
+        $this->assertSame(0, AssemblyVoter::query()->where('vote_id', $solo->id)->count() + AssemblyBallot::query()->where('vote_id', $solo->id)->count());
+        $this->actingAs($member)->post($this->url($solo), ['ballot_answer' => 'yes'])->assertRedirect();
+
+        $this->assertNull(AssemblyBallot::query()->where('vote_id', $solo->id)->value('choices'));
+        $this->assertSame('yes', AssemblyBallot::query()->where('vote_id', $solo->id)->value('answer'));
+        $this->assertSame(1, AssemblyBallot::query()->where('vote_id', $solo->id)->count());
+    }
+
+    public function test_candidate_may_vote_in_own_unopposed_election(): void
+    {
+        $candidate = $this->voter($this->assembly);
+        $solo = $this->solo($candidate);
+
+        $this->actingAs($candidate)->post($this->url($solo), ['ballot_answer' => 'yes'])->assertSessionHas('status', 'Your vote is counted.');
+
+        $this->assertTrue(AssemblyVoter::query()->where('vote_id', $solo->id)->where('user_id', $candidate->id)->exists());
+    }
+
+    public function test_election_cast_on_converted_vote_is_refused(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $vote = $this->vote($assembly, AssemblyVote::OPEN, ['kind' => AssemblyVote::ELECTION, 'topic' => 'election', 'places' => 1, 'title' => 'Auditor (example)']);
+        $candidate = $this->candidate($vote, null, 'Una Solo (example)');
+        $stale = AssemblyVote::query()->find($vote->id);
+        AssemblyVote::query()->whereKey($vote->id)->update(['kind' => AssemblyVote::QUESTION]);
+        $member = $this->voter($assembly);
+
+        $result = app(CastBallot::class)->election($member, $stale, [(string) $candidate->id]);
+
+        $this->assertSame(Eligibility::NOT_OPEN, $result);
+        $this->assertSame(0, AssemblyVoter::query()->where('vote_id', $vote->id)->count());
+        $this->assertSame(0, AssemblyBallot::query()->where('vote_id', $vote->id)->count());
     }
 }

@@ -36,7 +36,7 @@
                         </select>
                     </label>
                 @endforeach
-                <small class="x-muted">An office with only one candidate is held as a question and is not listed here. A by-election or a new election after a tie is not handled here either. Enter these by hand under Content.</small>
+                <small class="x-muted">A by-election or a new election after a tie is not handled here. Enter these by hand under Content.</small>
                 <div class="x-row"><button class="btn btn-outline" type="submit">Show the preview</button></div>
             </form>
         @endif

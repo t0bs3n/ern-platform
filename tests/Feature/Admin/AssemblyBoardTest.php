@@ -760,4 +760,129 @@ class AssemblyBoardTest extends TestCase
         $this->confirmed('Board election (invented)', 2, [], 1, $open);
         $this->fresh()->get('/admin/assembly/'.$open->id)->assertOk()->assertDontSee('Update the board list');
     }
+
+    /** A confirmed unopposed election (R8-31): a question with topic election and one candidate row. */
+    private function solo(string $title, ?User $user, bool $passed = true, bool $accepted = true, int $position = 1, ?Assembly $assembly = null): AssemblyVote
+    {
+        $vote = $this->vote($assembly ?? $this->assembly, AssemblyVote::CONFIRMED, [
+            'topic' => 'election', 'title' => $title, 'places' => 1, 'position' => $position, 'present_count' => 10, 'ballots_count' => 10,
+            'yes_count' => $passed ? 8 : 2, 'no_count' => $passed ? 2 : 8, 'abstain_count' => 0, 'passed' => $passed, 'confirmed_at' => now(),
+        ]);
+        $candidate = $this->candidate($vote, $user, $user?->full_name ?? 'Anonymized Person', 1);
+        $candidate->forceFill([
+            'votes' => $passed ? 8 : 2, 'rank' => $passed ? 1 : null, 'outcome' => $passed ? AssemblyCandidate::ELECTED : AssemblyCandidate::NOT_ELECTED,
+            'accepted_at' => $accepted && $passed ? now() : null,
+        ])->save();
+
+        return $vote;
+    }
+
+    public function test_unopposed_votes_listed_and_plain_questions_not(): void
+    {
+        $p = $this->people();
+        $this->solo('Chair (invented)', $p['anna']);
+        $this->vote($this->assembly, AssemblyVote::CONFIRMED, ['title' => 'A plain question (invented)', 'position' => 2, 'topic' => 'general']);
+        $this->vote($this->assembly, AssemblyVote::CONFIRMED, ['title' => 'Making ordinary (invented)', 'position' => 3, 'topic' => 'make_ordinary']);
+
+        $this->fresh()->get($this->address())->assertOk()->assertSee('Chair (invented) (Places to fill: 1)')
+            ->assertDontSee('A plain question (invented)')->assertDontSee('Making ordinary (invented)');
+    }
+
+    public function test_two_unopposed_chairs_and_contested_deputies_form_board(): void
+    {
+        $p = $this->people();
+        $first = $this->solo('1st Chair (invented)', $p['anna'], position: 1);
+        $second = $this->solo('2nd Chair (invented)', $p['ben'], position: 2);
+        $deputies = $this->confirmed('Deputies (invented)', 2, [$this->elected($p['dan'], 1), $this->elected($p['cora'], 2)], 3);
+
+        $this->applyUse([$first->id => 'chair1', $second->id => 'chair2', $deputies->id => 'deputies'])->assertSessionHasNoErrors();
+
+        $rows = TeamMember::where('group', 'board')->orderBy('position')->get();
+        $this->assertSame(['Anna Alder', 'Ben Birke', 'Dan Dorn', 'Cora Cedar'], $rows->pluck('name')->all());
+        $this->assertSame(['1st Chair', '2nd Chair', 'Deputy 1', 'Deputy 2'], $rows->pluck('role_title')->all());
+    }
+
+    public function test_unopposed_chair_mixed_with_contested_chair(): void
+    {
+        $p = $this->people();
+        $first = $this->solo('1st Chair (invented)', $p['anna'], position: 1);
+        $second = $this->confirmed('2nd Chair (invented)', 1, [$this->elected($p['ben'], 1), [$p['cora'], 2, AssemblyCandidate::NOT_ELECTED, false]], 2);
+
+        $this->applyUse([$first->id => 'chair1', $second->id => 'chair2'])->assertSessionHasNoErrors();
+
+        $this->assertSame(['Anna Alder', 'Ben Birke'], TeamMember::where('group', 'board')->orderBy('position')->pluck('name')->all());
+        $this->assertNotNull($first->fresh()->applied_at);
+    }
+
+    public function test_unopposed_as_whole_board_refused(): void
+    {
+        $p = $this->people();
+        $vote = $this->solo('Board (invented)', $p['anna']);
+
+        $this->assertRefused([$vote->id => 'whole'], BoardUpdate::NEEDS_TWO);
+    }
+
+    public function test_unopposed_not_passed_refused(): void
+    {
+        $p = $this->people();
+        $first = $this->solo('1st Chair (invented)', $p['anna'], false);
+        $second = $this->solo('2nd Chair (invented)', $p['ben'], position: 2);
+
+        $this->assertRefused([$first->id => 'chair1', $second->id => 'chair2'], 'Nobody was elected in 1st Chair (invented).');
+    }
+
+    public function test_unopposed_without_acceptance_refused(): void
+    {
+        $p = $this->people();
+        $first = $this->solo('1st Chair (invented)', $p['anna'], true, false);
+        $second = $this->solo('2nd Chair (invented)', $p['ben'], position: 2);
+
+        $this->assertRefused([$first->id => 'chair1', $second->id => 'chair2'], 'Anna Alder has not accepted the election yet. Tick "Accepted the election" on the vote first.');
+    }
+
+    public function test_unopposed_marked_applied_and_link_shown(): void
+    {
+        $p = $this->people();
+        $first = $this->solo('1st Chair (invented)', $p['anna']);
+        $second = $this->solo('2nd Chair (invented)', $p['ben'], position: 2);
+        $page = '/admin/assembly/'.$this->assembly->id;
+        $this->fresh()->get($page)->assertSee('Update the board list');
+
+        $this->applyUse([$first->id => 'chair1', $second->id => 'chair2'])->assertSessionHasNoErrors();
+
+        $this->assertNotNull($first->fresh()->applied_at);
+        $this->assertNotNull($second->fresh()->applied_at);
+        $this->fresh()->get($page)->assertSee('The board list was updated from this assembly on 13 March 2027.');
+    }
+
+    public function test_later_assembly_with_only_unopposed_applied_blocks(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $later = $this->assembly(Assembly::ENDED, '2028-03-12 18:00');
+        $laterVote = $this->solo('1st Chair (invented)', $p['dan'], assembly: $later);
+        $laterVote->forceFill(['applied_at' => now(), 'applied_by' => $this->admin->id])->save();
+
+        $this->assertRefused([$vote->id => 'whole'], BoardUpdate::LATER_APPLIED);
+    }
+
+    public function test_same_assembly_with_an_unopposed_vote_applied_blocks_a_second_set(): void
+    {
+        $p = $this->people();
+        $first = $this->solo('1st Chair (invented)', $p['anna']);
+        $first->forceFill(['applied_at' => now(), 'applied_by' => $this->admin->id])->save();
+        $whole = $this->confirmed('Board election (invented)', 2, [$this->elected($p['cora'], 1), $this->elected($p['dan'], 2)], 2);
+
+        $this->assertRefused([$whole->id => 'whole'], 'The board list was updated from another election of this assembly already.');
+    }
+
+    public function test_board_help_line_updated(): void
+    {
+        $p = $this->people();
+        $this->solo('Chair (invented)', $p['anna']);
+
+        $this->fresh()->get($this->address())->assertOk()
+            ->assertSee('A by-election or a new election after a tie is not handled here. Enter these by hand under Content.')
+            ->assertDontSee('held as a question');
+    }
 }

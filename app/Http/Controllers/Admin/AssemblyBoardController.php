@@ -24,7 +24,7 @@ class AssemblyBoardController extends Controller
     public function show(Request $request, Assembly $assembly, BoardUpdate $update): View
     {
         $elections = $assembly->status === Assembly::ENDED
-            ? $assembly->votes()->where('kind', AssemblyVote::ELECTION)->where('status', AssemblyVote::CONFIRMED)->get()
+            ? $assembly->votes()->electsPeople()->where('status', AssemblyVote::CONFIRMED)->get()
             : collect();
         $use = $this->use($request);
         $refusal = null;

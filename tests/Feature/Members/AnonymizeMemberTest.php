@@ -403,4 +403,23 @@ class AnonymizeMemberTest extends TestCase
         $this->assertSame(Eligibility::NOT_ORDINARY, app(CastBallot::class)->election($member->fresh(), $election, []));
         $this->assertSame(0, DB::table('assembly_voters')->count());
     }
+
+    public function test_unopposed_candidate_unlinked_keeps_name_and_result(): void
+    {
+        [$assembly, $member] = $this->voteSetUp();
+        $solo = (new AssemblyVote)->forceFill([
+            'assembly_id' => $assembly->id, 'position' => 3, 'kind' => 'question', 'topic' => 'election', 'title' => 'Auditor (example)', 'places' => 1, 'majority' => 'simple',
+            'status' => AssemblyVote::CONFIRMED, 'yes_count' => 3, 'no_count' => 1, 'abstain_count' => 0, 'ballots_count' => 4, 'passed' => true,
+        ]);
+        $solo->save();
+        $candidate = (new AssemblyCandidate)->forceFill(['vote_id' => $solo->id, 'user_id' => $member->id, 'name' => 'Vera Invented', 'position' => 1, 'votes' => 3, 'rank' => 1, 'outcome' => AssemblyCandidate::ELECTED]);
+        $candidate->save();
+
+        app(AnonymizeMember::class)($member, now());
+
+        $candidate = $candidate->fresh();
+        $this->assertNull($candidate->user_id);
+        $this->assertSame(['Vera Invented', 3, 1, AssemblyCandidate::ELECTED], [$candidate->name, (int) $candidate->votes, (int) $candidate->rank, $candidate->outcome]);
+        $this->assertTrue((bool) $solo->fresh()->passed);
+    }
 }

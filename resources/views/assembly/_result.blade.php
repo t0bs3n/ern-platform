@@ -1,6 +1,8 @@
 {{-- The result of one closed or confirmed vote (R8-14), shared by the admin pages and the member page. Needs $vote (hasResult()), $candidates (its candidates). Everything is printed with {{ }}. --}}
 @php
     $election = $vote->isElection();
+    $unopposed = $vote->isUnopposed();
+    $person = $unopposed ? $candidates->first() : null;
     $confirmed = $vote->status === \App\Models\AssemblyVote::CONFIRMED;
     $rows = $election ? $candidates->sortBy([['votes', 'desc'], ['position', 'asc'], ['id', 'asc']])->values() : collect();
     $hasTie = $rows->contains(fn ($c) => $c->outcome === \App\Models\AssemblyCandidate::TIE);
@@ -32,7 +34,10 @@
             <p style="margin:0">Equal votes decide no order between {{ $group->pluck('name')->implode(', ') }}.</p>
         @endforeach
     @else
-        <p style="margin:0">Yes: {{ (int) $vote->yes_count }}, No: {{ (int) $vote->no_count }}, Abstain: {{ (int) $vote->abstain_count }}. Votes cast: {{ (int) $vote->yes_count + (int) $vote->no_count }}. Ordinary members present and entitled: {{ (int) $vote->present_count }}. <strong>{{ $vote->passed ? 'Passed.' : 'Not passed.' }}</strong></p>
+        @if ($person !== null)
+            <p style="margin:0">Do you elect {{ $person->name }} as {{ $vote->title }}?</p>
+        @endif
+        <p style="margin:0">Yes: {{ (int) $vote->yes_count }}, No: {{ (int) $vote->no_count }}, Abstain: {{ (int) $vote->abstain_count }}. Votes cast: {{ (int) $vote->yes_count + (int) $vote->no_count }}. Ordinary members present and entitled: {{ (int) $vote->present_count }}. <strong>@if ($person !== null){{ $person->name }} is {{ $vote->passed ? 'elected.' : 'not elected.' }}@else{{ $vote->passed ? 'Passed.' : 'Not passed.' }}@endif</strong></p>
         @if ($vote->majority === \App\Assembly\VoteTopic::THREE_QUARTERS)
             <p class="x-small" style="margin:0">Needs three quarters of the votes cast.</p>
         @endif

@@ -23,6 +23,7 @@ use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** R8-14: counting at closing, confirming, and the acceptance of an elected candidate. Invented members only. */
@@ -577,5 +578,122 @@ class AssemblyVoteResultTest extends TestCase
         $this->confirm($vote);
 
         $this->assertSame([0, 0, 0], [DB::table('assembly_voters')->count(), DB::table('assembly_ballots')->count(), DB::table('assembly_vote_exclusions')->count()]);
+    }
+
+    /** @param  list<string>  $answers */
+    private function unopposedVote(array $answers, string $name = 'Ada Alpha (example)'): AssemblyVote
+    {
+        $vote = $this->unopposed($this->assembly, AssemblyVote::OPEN, $this->named('Ada', 'Alpha'), $name);
+        foreach ($answers as $answer) {
+            $this->assertNull(app(CastBallot::class)->question($this->voter($this->assembly), $vote, $answer));
+        }
+
+        return $vote;
+    }
+
+    public function test_closing_passed_unopposed_elects_candidate(): void
+    {
+        $vote = $this->unopposedVote(['yes', 'yes', 'no', 'abstain']);
+
+        $this->close($vote)->assertSessionHasNoErrors();
+
+        $vote = $vote->fresh();
+        $this->assertTrue($vote->passed);
+        $row = $vote->candidates()->first();
+        $this->assertSame([2, 1, 'elected'], [(int) $row->votes, (int) $row->rank, $row->outcome]);
+    }
+
+    /** @return array<string, array{0: list<string>}> */
+    public static function failing(): array
+    {
+        return ['tie' => [['yes', 'no']], 'abstain only' => [['abstain', 'abstain']], 'none' => [[]], 'more no' => [['yes', 'no', 'no']]];
+    }
+
+    #[DataProvider('failing')]
+    public function test_closing_failed_unopposed_elects_nobody(array $answers): void
+    {
+        $vote = $this->unopposedVote($answers);
+
+        $this->close($vote)->assertSessionHasNoErrors();
+
+        $this->assertFalse($vote->fresh()->passed);
+        $row = $vote->candidates()->first();
+        $this->assertSame([null, 'not_elected'], [$row->rank, $row->outcome]);
+    }
+
+    public function test_open_unopposed_page_shows_only_n_of_m(): void
+    {
+        $vote = $this->unopposedVote(['yes', 'no']);
+
+        $page = $this->actingAs($this->admin)->get($this->path($this->assembly, $vote))->assertOk();
+
+        $page->assertSee('2 of 2 have voted')->assertSee('Held as a question with Yes, No and Abstain.');
+        $page->assertDontSee('Yes: 1')->assertDontSee('is elected.')->assertDontSee('Accepted the election');
+        $this->assertNull($vote->fresh()->yes_count);
+    }
+
+    public function test_confirm_unopposed_deletes_voters_ballots(): void
+    {
+        $vote = $this->unopposedVote(['yes', 'yes', 'no']);
+        $this->close($vote);
+
+        $this->confirm($vote)->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame([0, 0], [AssemblyVoter::query()->where('vote_id', $vote->id)->count(), AssemblyBallot::query()->where('vote_id', $vote->id)->count()]);
+        $vote = $vote->fresh();
+        $this->assertSame(['confirmed', 2, 1, 'elected'], [$vote->status, $vote->yes_count, $vote->no_count, $vote->candidates()->first()->outcome]);
+    }
+
+    public function test_confirm_refuses_when_unopposed_candidate_votes_differ(): void
+    {
+        $vote = $this->unopposedVote(['yes', 'yes', 'no']);
+        $this->close($vote);
+        $vote->candidates()->first()->forceFill(['votes' => 3])->save();
+
+        $this->confirm($vote)->assertSessionHasErrors('vote');
+
+        $this->assertSame(Confirm::MISMATCH, session('errors')->first('vote'));
+        $this->assertSame('closed', $vote->fresh()->status);
+        $this->assertSame(3, AssemblyVoter::query()->where('vote_id', $vote->id)->count());
+    }
+
+    public function test_acceptance_tick_for_elected_unopposed_candidate(): void
+    {
+        $vote = $this->unopposedVote(['yes', 'yes']);
+        $this->close($vote);
+        $candidate = $vote->candidates()->first();
+
+        $this->actingAs($this->admin)->get($this->path($this->assembly, $vote))->assertSee('Accepted the election');
+        $this->actingAs($this->admin)->post($this->path($this->assembly, $vote, '/candidates/'.$candidate->id.'/accepted'), ['accepted' => '1'])->assertSessionHasNoErrors();
+
+        $this->assertNotNull($candidate->fresh()->accepted_at);
+        $this->assertSame(1, MemberAdminLog::query()->where('action', MemberAdminLog::ACCEPTANCE_SET)->count());
+    }
+
+    public function test_acceptance_refused_for_not_elected_unopposed_candidate(): void
+    {
+        $vote = $this->unopposedVote(['yes', 'no']);
+        $this->close($vote);
+        $candidate = $vote->candidates()->first();
+
+        $this->actingAs($this->admin)->get($this->path($this->assembly, $vote))->assertDontSee('Accepted the election');
+        $this->actingAs($this->admin)->post($this->path($this->assembly, $vote, '/candidates/'.$candidate->id.'/accepted'), ['accepted' => '1'])->assertSessionHasErrors('vote');
+
+        $this->assertNull($candidate->fresh()->accepted_at);
+    }
+
+    public function test_result_card_unopposed_wording_and_escaping(): void
+    {
+        $vote = $this->unopposedVote(['yes', 'yes', 'no'], 'Ada <b>Alpha</b> (example)');
+        $vote->forceFill(['title' => 'Auditor <i>(example)</i>'])->save();
+        $this->close($vote);
+
+        $page = $this->actingAs($this->admin)->get($this->path($this->assembly, $vote))->assertOk();
+
+        $page->assertSee('Do you elect Ada &lt;b&gt;Alpha&lt;/b&gt; (example) as Auditor &lt;i&gt;(example)&lt;/i&gt;?', false);
+        $page->assertSee('Yes: 2, No: 1, Abstain: 0. Votes cast: 3.', false)->assertSee('Ada &lt;b&gt;Alpha&lt;/b&gt; (example) is elected.', false);
+        $page->assertDontSee('<b>Alpha</b>', false)->assertDontSee('Passed.')->assertDontSee('<th>Rank</th>', false);
+        $vote->forceFill(['passed' => false])->save();
+        $this->actingAs($this->admin)->get($this->path($this->assembly, $vote))->assertSee('is not elected.', false);
     }
 }

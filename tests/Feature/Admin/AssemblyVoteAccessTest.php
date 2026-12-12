@@ -324,4 +324,49 @@ class AssemblyVoteAccessTest extends TestCase
 
         $this->fresh(null)->get($this->applyAddress($vote))->assertStatus(405);
     }
+
+    /** A draft election with one candidate for one place, in the same open assembly. */
+    private function singleCandidate(): AssemblyVote
+    {
+        $vote = $this->vote($this->assembly, AssemblyVote::DRAFT, ['kind' => AssemblyVote::ELECTION, 'topic' => 'election', 'places' => 1, 'position' => 7, 'title' => 'Auditor (example)']);
+        $this->candidate($vote, $this->named('Una', 'Solo'), 'Una Solo', 1);
+
+        return $vote;
+    }
+
+    public function test_wrong_roles_cannot_open_single_candidate_election(): void
+    {
+        $vote = $this->singleCandidate();
+        $before = $this->snapshot();
+
+        foreach ([[], [Role::Editor], [Role::LectureTeam], [Role::DatabaseLead], [Role::ConferenceTeam], [Role::Reviewer], [Role::FinalEditor]] as $roles) {
+            $this->actingAs(User::factory()->withRoles(...$roles)->create())->post($this->path($this->assembly, $vote, '/open'))->assertForbidden();
+        }
+
+        $this->assertSame($before, $this->snapshot());
+        $this->assertSame(['election', 'draft'], [$vote->fresh()->kind, $vote->fresh()->status]);
+    }
+
+    public function test_guest_open_single_candidate_goes_to_sign_in(): void
+    {
+        $vote = $this->singleCandidate();
+
+        $this->post($this->path($this->assembly, $vote, '/open'))->assertRedirect('/members/sign-in');
+
+        $this->assertSame(['election', 'draft'], [$vote->fresh()->kind, $vote->fresh()->status]);
+    }
+
+    public function test_wrong_roles_cannot_accept_on_unopposed(): void
+    {
+        $vote = $this->vote($this->assembly, AssemblyVote::CLOSED, ['topic' => 'election', 'places' => 1, 'position' => 8, 'title' => 'Auditor (example)', 'present_count' => 1, 'ballots_count' => 1, 'yes_count' => 1, 'no_count' => 0, 'abstain_count' => 0, 'passed' => true]);
+        $person = $this->candidate($vote, null, 'Una Solo (example)');
+        $person->forceFill(['votes' => 1, 'rank' => 1, 'outcome' => AssemblyCandidate::ELECTED])->save();
+        $address = $this->path($this->assembly, $vote, '/candidates/'.$person->id.'/accepted');
+
+        foreach ([[], [Role::Editor], [Role::LectureTeam], [Role::DatabaseLead], [Role::ConferenceTeam], [Role::Reviewer], [Role::FinalEditor]] as $roles) {
+            $this->actingAs(User::factory()->withRoles(...$roles)->create())->post($address, ['accepted' => '1'])->assertForbidden();
+        }
+
+        $this->assertNull($person->fresh()->accepted_at);
+    }
 }

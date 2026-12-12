@@ -1933,7 +1933,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "An e-mail to all members has paused for more than 30 minutes" (action "Open the e-mail");
   - "A vote result of <title> waits for confirmation" (action "Open the assembly");
   - "The signed minutes of <title> are not uploaded yet" (30 days after the end);
-  - "The board list waits for the election result of <title>" (an ended assembly with a confirmed board election and no update).
+  - "The board list waits for the election result of <title>" (an ended assembly with a confirmed board election and no update). A confirmed election is a vote for which `AssemblyVote::electsPeople()` is true, which includes an unopposed election (R8-31).
 - Test: Each line appears with matching data and goes when done; a lecture team member, an editor, a Database Lead and a plain member see none of them.
 
 ### [ ] R8-22 Privacy list and policy draft for the General Assembly

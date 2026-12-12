@@ -136,7 +136,7 @@ class VoteSetup
         });
     }
 
-    /** Adds an approved, current, ordinary member to an election. The name is copied (cut to 250) and the list is numbered again. */
+    /** Adds an approved, current, ordinary member to an election (one candidate for one place becomes a question when the vote opens, R8-31). The name is copied (cut to 250) and the list is numbered again. */
     public function addCandidate(Assembly $assembly, AssemblyVote $vote, int $memberId): ?string
     {
         return $this->inDraft($assembly, $vote, function (Assembly $locked, AssemblyVote $draft) use ($memberId): ?string {

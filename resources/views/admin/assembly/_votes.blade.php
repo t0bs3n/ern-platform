@@ -26,8 +26,8 @@
             <a class="btn btn-outline x-btn-sm" href="{{ route('admin.assembly.votes.create', [$assembly, 'kind' => 'election']) }}">Add an election</a>
         </div>
     @endif
-    @if ($assembly->status === \App\Models\Assembly::ENDED && $votes->contains(fn ($row) => $row->isElection() && $row->status === \App\Models\AssemblyVote::CONFIRMED))
-        @php($boardDone = $votes->filter(fn ($row) => $row->isElection() && $row->applied_at !== null)->map->applied_at->min())
+    @if ($assembly->status === \App\Models\Assembly::ENDED && $votes->contains(fn ($row) => $row->electsPeople() && $row->status === \App\Models\AssemblyVote::CONFIRMED))
+        @php($boardDone = $votes->filter(fn ($row) => $row->electsPeople() && $row->applied_at !== null)->map->applied_at->min())
         @can('administer')
             @if ($boardDone !== null)
                 <p class="x-small" style="margin:0">The board list was updated from this assembly on {{ $boardDone->setTimezone($assembly->timezone ?: \App\Models\Assembly::DEFAULT_TIMEZONE)->format('j F Y') }}.</p>

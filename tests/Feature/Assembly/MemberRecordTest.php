@@ -195,4 +195,21 @@ class MemberRecordTest extends TestCase
     {
         $this->page()->assertOk()->assertSee('Members present: 0 (0 ordinary, 0 extraordinary)')->assertSee('No vote was confirmed.');
     }
+
+    public function test_record_lists_unopposed_elected_with_acceptance_line(): void
+    {
+        $elected = $this->vote($this->assembly, AssemblyVote::CONFIRMED, [
+            'topic' => 'election', 'places' => 1, 'title' => 'Auditor (example)', 'yes_count' => 3, 'no_count' => 1, 'abstain_count' => 0,
+            'present_count' => 4, 'ballots_count' => 4, 'passed' => true,
+        ]);
+        $this->candidate($elected, null, 'Una Solo (example)')->forceFill(['votes' => 3, 'rank' => 1, 'outcome' => AssemblyCandidate::ELECTED, 'accepted_at' => now()])->save();
+        $failed = $this->vote($this->assembly, AssemblyVote::CONFIRMED, [
+            'topic' => 'election', 'places' => 1, 'title' => 'Treasurer (example)', 'position' => 2, 'yes_count' => 1, 'no_count' => 1, 'abstain_count' => 0,
+            'present_count' => 2, 'ballots_count' => 2, 'passed' => false,
+        ]);
+        $this->candidate($failed, null, 'Vera Solo (example)')->forceFill(['votes' => 1, 'rank' => null, 'outcome' => AssemblyCandidate::NOT_ELECTED])->save();
+
+        $this->page()->assertOk()->assertSee('Una Solo (example) is elected.', false)->assertSee('Una Solo (example): Accepted the election.', false)
+            ->assertSee('Vera Solo (example) is not elected.', false)->assertDontSee('Vera Solo (example): ');
+    }
 }

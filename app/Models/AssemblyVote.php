@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Assembly\VoteTopic;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -88,7 +89,7 @@ class AssemblyVote extends Model
 
     public function kindLabel(): string
     {
-        return $this->kind === self::ELECTION ? 'Election' : 'Question';
+        return $this->electsPeople() ? 'Election' : 'Question';
     }
 
     public function topicLabel(): string
@@ -112,8 +113,34 @@ class AssemblyVote extends Model
         return in_array($this->status, [self::CLOSED, self::CONFIRMED], true);
     }
 
+    /** A ballot with names on it. An unopposed election is NOT one: it is a question (see `isUnopposed()`). Counting relies on this. */
     public function isElection(): bool
     {
         return $this->kind === self::ELECTION;
+    }
+
+    /**
+     * An election with one candidate for one place (R8-31): a question (Yes, No, Abstain) with topic `election` and one candidate row.
+     * Only `VoteControl::open()` makes this combination; the question form can never set topic `election`.
+     */
+    public function isUnopposed(): bool
+    {
+        return $this->kind === self::QUESTION && $this->topic === VoteTopic::Election->value;
+    }
+
+    /** Does this vote elect people: a ballot with names, or an unopposed election. */
+    public function electsPeople(): bool
+    {
+        return $this->isElection() || $this->isUnopposed();
+    }
+
+    /**
+     * @param  Builder<AssemblyVote>  $query
+     * @return Builder<AssemblyVote>
+     */
+    public function scopeElectsPeople($query)
+    {
+        return $query->where(fn ($q) => $q->where('kind', self::ELECTION)
+            ->orWhere(fn ($u) => $u->where('kind', self::QUESTION)->where('topic', VoteTopic::Election->value)));
     }
 }

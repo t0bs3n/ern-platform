@@ -492,4 +492,21 @@ class BallotSecrecyTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/^select\s.*\bid\b.*\sfrom\b/', $sql);
         }
     }
+
+    public function test_unopposed_cast_writes_one_voter_and_one_answer_ballot(): void
+    {
+        $solo = $this->unopposed($this->assembly, AssemblyVote::OPEN, null, 'Una Solo (example)', ['position' => 3]);
+        $member = $this->voter($this->assembly);
+        $before = $this->snapshot();
+
+        $this->assertNull($this->caster()->question($member, $solo, 'yes'));
+        $after = $this->snapshot();
+
+        $changed = array_keys(array_filter($after, fn ($rows, $table) => $rows !== $before[$table], ARRAY_FILTER_USE_BOTH));
+        sort($changed);
+        $this->assertSame(['assembly_ballots', 'assembly_voters'], $changed);
+        $ballot = AssemblyBallot::query()->where('vote_id', $solo->id)->get();
+        $this->assertCount(1, $ballot);
+        $this->assertSame(['yes', null], [$ballot[0]->answer, $ballot[0]->choices]);
+    }
 }

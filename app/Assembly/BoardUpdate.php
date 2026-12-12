@@ -195,7 +195,7 @@ final class BoardUpdate
 
         // Locks: the chosen votes by id, then their candidates.
         $votes = $lockIf(AssemblyVote::query()->where('assembly_id', $assembly->id)->whereIn('id', array_keys($choice))->orderBy('id'))->get()->keyBy('id');
-        if ($votes->count() !== count($choice) || $votes->contains(fn (AssemblyVote $v) => ! $v->isElection() || $v->status !== AssemblyVote::CONFIRMED)) {
+        if ($votes->count() !== count($choice) || $votes->contains(fn (AssemblyVote $v) => ! $v->electsPeople() || $v->status !== AssemblyVote::CONFIRMED)) {
             return self::NOT_CONFIRMED;
         }
 
@@ -229,7 +229,7 @@ final class BoardUpdate
             }
         }
         // A second, different set from one assembly: the assembly row is locked above, so two applications of it never run side by side.
-        $sameApplied = AssemblyVote::query()->where('assembly_id', $assembly->id)->where('kind', AssemblyVote::ELECTION)->whereNotNull('applied_at');
+        $sameApplied = AssemblyVote::query()->where('assembly_id', $assembly->id)->electsPeople()->whereNotNull('applied_at');
         if ($lock) {
             $sameApplied->sharedLock();
         }
@@ -238,7 +238,7 @@ final class BoardUpdate
         }
         // The lock of the assembly row does not stop a concurrent apply of a LATER assembly (another row). The fingerprint covers it: that
         // apply rewrites board entries, and the entries are part of the snapshot, so this apply then answers CHANGED.
-        $later = AssemblyVote::query()->where('kind', AssemblyVote::ELECTION)->whereNotNull('applied_at')
+        $later = AssemblyVote::query()->electsPeople()->whereNotNull('applied_at')
             ->whereHas('assembly', fn ($q) => $q->where('starts_at', '>', $assembly->starts_at)->where('status', '!=', Assembly::CANCELED));
         if ($lock) {
             $later->sharedLock();

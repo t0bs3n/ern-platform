@@ -34,6 +34,18 @@ final class Outcome
     }
 
     /**
+     * The one candidate of an unopposed election (R8-31): elected when the question passed, with the Yes votes as the votes and rank 1.
+     *
+     * @return array{votes: int, rank: int|null, outcome: string}
+     */
+    public static function unopposed(bool $passed, int $yes): array
+    {
+        return $passed
+            ? ['votes' => $yes, 'rank' => 1, 'outcome' => AssemblyCandidate::ELECTED]
+            : ['votes' => $yes, 'rank' => null, 'outcome' => AssemblyCandidate::NOT_ELECTED];
+    }
+
+    /**
      * @param  array<string, mixed>  $tally  the answer of `Tally::forVote()` for an election
      * @return array<int, array{votes: int, rank: int|null, outcome: string}> per candidate id
      */

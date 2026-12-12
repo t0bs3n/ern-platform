@@ -172,4 +172,24 @@ class AssemblyBoardAccessTest extends TestCase
         $this->send(User::factory()->unapproved()->withRoles(Role::Admin)->create(), $method, true)->assertForbidden();
         $this->assertSame($before, $this->snapshot());
     }
+
+    #[DataProvider('methods')]
+    public function test_wrong_roles_cannot_update_board_from_unopposed(string $method): void
+    {
+        $solo = $this->vote($this->assembly, AssemblyVote::CONFIRMED, ['topic' => 'election', 'places' => 1, 'position' => 5, 'present_count' => 4, 'ballots_count' => 4, 'yes_count' => 4, 'no_count' => 0, 'abstain_count' => 0, 'passed' => true]);
+        $member = $this->named('Una', 'Solo');
+        $this->candidate($solo, $member, $member->full_name)->forceFill(['votes' => 4, 'rank' => 1, 'outcome' => AssemblyCandidate::ELECTED, 'accepted_at' => now()])->save();
+        $before = $this->snapshot();
+
+        foreach ([[], [Role::Editor], [Role::LectureTeam], [Role::DatabaseLead], [Role::ConferenceTeam], [Role::Reviewer], [Role::FinalEditor]] as $roles) {
+            $client = $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs(User::factory()->withRoles(...$roles)->create());
+            $response = $method === 'get'
+                ? $client->get($this->address().'?'.http_build_query(['use' => [$solo->id => 'chair1']]))
+                : $client->post($this->address(), ['use' => [$solo->id => 'chair1'], 'fingerprint' => str_repeat('a', 64)]);
+            $response->assertForbidden();
+        }
+
+        $this->assertSame($before, $this->snapshot());
+        $this->assertNull($solo->fresh()->applied_at);
+    }
 }
