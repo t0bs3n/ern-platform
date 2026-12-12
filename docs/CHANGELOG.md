@@ -152,3 +152,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R4-03: The table for conference abstracts with invented example abstracts; the two withheld ERNC26 talks can never get a recording, transcript, "in preparation" mark or agreement.
 - 2026-12-12 R4-18: The conference team adds sponsors with level, logo (PNG or JPEG, cleaned and stored privately) and link, and shows them only after the sponsor agreed.
 - 2026-12-12 R4-04: The conference team lists, adds, corrects, publishes and hides the abstracts of a conference; "Publish all drafts" with a count check; an admin deletes one after the password check.
+- 2026-12-12 R4-05: Past conferences with abstracts get the tab "Abstracts and talks" with search, keyword, pre-recorded and video filters; withheld talks never show a video tag.

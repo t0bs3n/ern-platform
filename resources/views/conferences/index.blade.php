@@ -58,10 +58,15 @@
                         <p class="ern-conf-meta">{{ $conference->place }} · {{ $conference->datesText() }}</p>
                         <div style="display:flex;flex-wrap:wrap;gap:.5rem">
                             <a href="{{ route('conferences.show', $conference) }}" class="badge-circle">Summary<span class="x-vh"> of {{ $conference->name }}</span></a>
-                            @if ($conference->book_pdf_url)
+                            @php $entry = $pages[$conference->id] ?? null; @endphp
+                            @if ($entry)
+                                <a href="{{ route('conferences.show', [$conference, 'abstracts']) }}" class="badge-circle">Abstracts<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            @elseif ($conference->book_pdf_url)
                                 <a href="{{ $conference->book_pdf_url }}" target="_blank" rel="noopener noreferrer" class="badge-circle">Abstracts (PDF)<span class="x-vh"> of {{ $conference->name }} (opens in a new tab)</span></a>
                             @endif
-                            @if ($conference->videos_url)
+                            @if ($entry && $entry['videos'] > 0)
+                                <a href="{{ route('conferences.show', [$conference, 'abstracts']) }}?video=1" class="badge-circle">Videos<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            @elseif ($conference->videos_url)
                                 <a href="{{ $conference->videos_url }}" target="_blank" rel="noopener noreferrer" class="badge-circle">Videos<span class="x-vh"> of {{ $conference->name }} (opens in a new tab)</span></a>
                             @endif
                         </div>

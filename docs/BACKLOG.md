@@ -2109,7 +2109,7 @@ More answers from Tobi on 12 December 2026:
   - Bindings scoped: an abstract of another conference answers 404.
 - Test: add, edit, publish, hide, publish all drafts; a hidden abstract leaves every public page at once; field limits; scoped binding; the delete needs admin and the password check (a conference team member gets 403 before any password page); a log line per change, with no title in it; access as stated for the release, on every address.
 
-### [ ] R4-05 "Abstracts and talks": the list with search and filters
+### [x] R4-05 "Abstracts and talks": the list with search and filters (2026-12-12)
 - Model: sonnet
 - Needs: R4-03
 - Can: A visitor reads every entry of a conference's Book of Abstracts as a list, searches titles, authors, keywords and the full text, and filters by day, pre-recorded talks, talks with video and keyword.

@@ -1,15 +1,7 @@
 @extends('layouts.site', ['nav' => 'conferences', 'title' => $conference->name, 'description' => $conference->name.': '.$conference->theme])
 
 @section('content')
-    <section class="hero-section x-short x-hero-conf">
-        <div class="container-ern">
-            <div style="max-width:64rem">
-                <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('conferences.index') }}">Conferences</a></li><li aria-current="page">{{ $conference->name }}</li></ol></nav>
-                <h1>{{ $conference->name }}: {{ $conference->theme }}</h1>
-                @include('conferences._info', ['withNote' => true])
-            </div>
-        </div>
-    </section>
+    @include('conferences._past-head', ['active' => 'summary'])
     <div class="container-ern content-wrap x-stack">
         <div class="x-cols x-side-first">
             <article class="entry-content x-prose">
@@ -26,6 +18,9 @@
             <aside class="x-card">
                 <h2 class="x-card-h">Abstracts and recordings</h2>
                 <div class="x-stack" style="gap:.625rem;align-items:flex-start">
+                    @if ($abstractCount > 0)
+                        <a href="{{ route('conferences.show', [$conference, 'abstracts']) }}" class="btn btn-primary x-btn-sm"><x-icon name="search" />Search the abstracts</a>
+                    @endif
                     @if ($conference->book_pdf_url)
                         <a href="{{ $conference->book_pdf_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary x-btn-sm"><x-icon name="book" />Read the Book of Abstracts<span class="x-vh"> (PDF, opens in a new tab)</span></a>
                     @endif
