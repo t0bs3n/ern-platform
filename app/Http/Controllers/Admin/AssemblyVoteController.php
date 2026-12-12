@@ -133,8 +133,8 @@ class AssemblyVoteController extends Controller
     /** "Make <name> an ordinary member" (R8-16): the member is the subject of the vote, never read from the form. */
     public function apply(Request $request, Assembly $assembly, AssemblyVote $vote, ApplyMakeOrdinary $apply): RedirectResponse
     {
+        $name = $vote->subject()->first()?->full_name ?? '';
         $error = $apply->apply($assembly, $vote, $request->user());
-        $name = $error === null ? ($vote->subject()->first()?->full_name ?? '') : '';
 
         return $this->answer($assembly, $vote, $error, $name.' is now an ordinary member.');
     }

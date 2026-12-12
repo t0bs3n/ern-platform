@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\LogLines;
+use App\Assembly\VoteSetup;
 use App\Members\AnonymizeMember;
 use App\Members\MembershipKind;
 use App\Models\Assembly;
@@ -147,8 +148,12 @@ class ApplyMakeOrdinaryTest extends TestCase
 
         $other = User::factory()->extraordinary()->unapproved()->create(['first_name' => 'Ole', 'last_name' => 'Brandt']);
         $vote = $this->applicable(['position' => 2], $other);
+        $logs = MemberAdminLog::count();
         $this->apply($vote)->assertSessionHasErrors(['vote' => 'Ole Brandt is no longer a member. Nothing changed.']);
         $this->assertSame(MembershipKind::Extraordinary, $other->fresh()->membership_kind);
+        $this->assertNull($vote->fresh()->applied_at);
+        $this->assertNull($vote->fresh()->applied_by);
+        $this->assertSame($logs, MemberAdminLog::count());
     }
 
     public function test_refused_when_member_sent_end_my_membership(): void
@@ -226,14 +231,32 @@ class ApplyMakeOrdinaryTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertSee('Ordinary member since');
 
         $this->travel(1)->minutes();
-        MemberAdminLog::write(MemberAdminLog::KIND_SET, $this->admin->id, $this->member->id, null, 'extraordinary');
-        $this->member->fresh()->forceFill(['membership_kind' => MembershipKind::Extraordinary])->save();
+        $this->setKind('extraordinary');
+        $this->assertSame(MembershipKind::Extraordinary, $this->member->fresh()->membership_kind);
         $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertDontSee('Ordinary member since');
 
         $this->travel(1)->minutes();
-        MemberAdminLog::write(MemberAdminLog::KIND_SET, $this->admin->id, $this->member->id, null, 'ordinary');
-        $this->member->fresh()->forceFill(['membership_kind' => MembershipKind::Ordinary])->save();
+        $this->setKind('ordinary');
+        $this->assertSame(MembershipKind::Ordinary, $this->member->fresh()->membership_kind);
         $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertDontSee('Ordinary member since');
+    }
+
+    public function test_member_page_keeps_line_after_honorary_only_change(): void
+    {
+        $this->apply()->assertSessionHasNoErrors();
+
+        $this->travel(1)->minutes();
+        $this->setKind('ordinary', true);
+        $this->assertTrue((bool) $this->member->fresh()->honorary);
+        $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertOk()->assertSee('Ordinary member since');
+    }
+
+    /** An admin changes the kind by hand through the real route (with a fresh password check). */
+    private function setKind(string $kind, bool $honorary = false): void
+    {
+        $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs($this->admin)
+            ->put('/admin/members/'.$this->member->id.'/kind', ['kind' => $kind] + ($honorary ? ['honorary' => '1'] : []))
+            ->assertRedirect('/admin/members/'.$this->member->id)->assertSessionHasNoErrors();
     }
 
     public function test_member_page_has_no_line_without_an_applied_vote(): void
@@ -264,7 +287,7 @@ class ApplyMakeOrdinaryTest extends TestCase
     {
         $this->assembly->forceFill(['status' => Assembly::CANCELED])->save();
 
-        $this->apply()->assertSessionHasErrors('vote');
+        $this->refused(VoteSetup::GONE);
         $this->assertSame(MembershipKind::Extraordinary, $this->member->fresh()->membership_kind);
     }
 }

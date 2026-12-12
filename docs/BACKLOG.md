@@ -1849,7 +1849,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Nothing of this on a public page.
 - Test: The sheet holds the names present, the counts and the elected; a PDF uploads and a renamed image is refused; the download for a member, 404 before upload, a guest sent to sign-in, an ended account refused; the record shows only confirmed results; access on the admin addresses as stated for the release.
 
-### [ ] R8-16 Making an extraordinary member ordinary from the result
+### [x] R8-16 Making an extraordinary member ordinary from the result (2026-12-12)
 - Model: opus
 - Needs: R8-14
 - Can: After the assembly votes an extraordinary member into an ordinary one (§ 5 (6)), an admin applies it with one click, logged with the assembly and the vote (decided 9 December 2026).
@@ -1909,6 +1909,16 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Applying, in one transaction: a re-elected member keeps their entry with the new role and position; a newly elected member gets a new entry linked to the account, `term_from` the assembly's date; current board entries not elected get `term_until` the day before. Volunteers are not touched. `content_log` lines per entry.
   - Afterwards the line "About Us shows the new board. Admin rights did not change: give or remove them under Members." (new wording). Nobody gets or loses a role here.
 - Test: A block election and three separate elections give the right order and roles; ties and missing acceptances refuse; re-elected keep their entry; not re-elected become former; roles in `user_roles` are unchanged; access and the fresh password check.
+
+### [ ] R8-31 Unopposed elections name their candidate
+- Model: opus
+- Needs: R8-14, R8-20
+- Can: An election with one candidate for one place (often the 1st or 2nd chair) is still held as a Yes, No or Abstain question, but the question names its candidate, so a passed question counts as that person's election, the acceptance can be recorded, and "Update the board list" can use it (decided by Tobi on 12 December 2026).
+- Do:
+  - When an admin sets up an election with one candidate for one place, offer to hold it as a question with that candidate attached (instead of the current refusal "Hold this as a question instead"). The ballot is Yes, No, Abstain; the majority is the simple majority of the question; the candidate is elected when it passes.
+  - The result card, the record (R8-15), "Accepted the election" (R8-14) and "Update the board list" (R8-20) treat such a vote as a one-place election of that candidate. The candidate must be a current ordinary member, checked when added and again at open.
+  - Secrecy as for every vote (R8-11); no new table if the existing candidate rows can carry it.
+- Test: Setting up, voting Yes/No/Abstain, the elected outcome when it passes and none when it fails, the acceptance tick, and that "Update the board list" accepts it as a 1st Chair or 2nd Chair election; wrong roles refused.
 
 ### [ ] R8-21 Overview lines for the assembly
 - Model: opus
@@ -1974,7 +1984,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: none. The check sheet is a document; the people who check it in R8-29 are the test.
 
 ### [H] R8-29 Release check on staging, with a trial vote among the board
-- Needs: R8-28, R8-24, R8-25
+- Needs: R8-28, R8-24, R8-25, R8-31
 - Tobi: See `docs/HUMAN_TODO.md`, R8-29. Start the upload to staging. A person who did not build it works through `docs/checks/release-8.md`. Then the board holds a trial vote on staging with their own staging accounts (invented names are fine; their own e-mail addresses), before the first real assembly. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R8-30 General Assembly on live
