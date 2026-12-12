@@ -114,4 +114,18 @@ class MembershipKindRulesTest extends TestCase
 
         $this->adminView($member)->assertDontSee('This member is on the board');
     }
+
+    public function test_board_warning_only_for_open_terms(): void
+    {
+        $open = User::factory()->extraordinary()->create();
+        $today = User::factory()->extraordinary()->create();
+        $ended = User::factory()->extraordinary()->create();
+        $this->boardEntry($open)->forceFill(['term_from' => '2020-01-01', 'term_until' => null])->save();
+        $this->boardEntry($today)->forceFill(['term_until' => TeamMember::today()])->save();
+        $this->boardEntry($ended)->forceFill(['term_until' => now(config('ern.event_timezone'))->subDay()->toDateString()])->save();
+
+        $this->adminView($open)->assertSee(self::BOARD_WARNING);
+        $this->adminView($today)->assertSee(self::BOARD_WARNING);
+        $this->adminView($ended)->assertDontSee('This member is on the board');
+    }
 }

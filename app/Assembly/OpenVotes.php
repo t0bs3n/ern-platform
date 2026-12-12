@@ -28,7 +28,7 @@ class OpenVotes
             ->orderBy('position')->orderBy('id')->get();
         foreach ($votes as $vote) {
             $reason = $eligibility->check($member, $vote);
-            $candidates = $reason === null && $vote->isElection() ? $vote->candidates()->get() : new Collection;
+            $candidates = $reason === null && $vote->electsPeople() ? $vote->candidates()->get() : new Collection;
             $items[] = ['vote' => $vote, 'reason' => $reason, 'candidates' => $candidates];
         }
 

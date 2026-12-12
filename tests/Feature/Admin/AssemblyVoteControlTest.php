@@ -18,6 +18,7 @@ use App\Models\MemberAdminLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** R8-12: opening, closing and canceling votes, and what an admin sees while one is open. Invented members only. */
@@ -43,19 +44,88 @@ class AssemblyVoteControlTest extends TestCase
         return $vote;
     }
 
-    public function test_the_single_candidate_election_shows_the_question_hint_and_cannot_be_opened(): void
+    public function test_single_candidate_draft_shows_the_question_notice(): void
     {
         $assembly = $this->assembly(Assembly::OPEN);
         $vote = $this->addElection($assembly, ['title' => 'Auditor (invented)', 'places' => 1]);
         $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/candidates'), ['member' => $this->named('Anna', 'Auditor')->id]);
-        $this->actingAs($this->admin)->get($this->path($assembly, $vote))->assertSee('Hold this as a question instead: "Do you elect Anna Auditor as Auditor (invented)?"', false);
-        $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/open'))
-            ->assertSessionHasErrors(['vote' => 'Hold this as a question instead: "Do you elect Anna Auditor as Auditor (invented)?"']);
-        $this->assertSame('draft', $vote->fresh()->status);
-        // One candidate for two places is a real election.
-        $this->actingAs($this->admin)->put($this->path($assembly, $vote), ['title' => 'Auditor (invented)', 'places' => 2]);
+
+        $this->actingAs($this->admin)->get($this->path($assembly, $vote))
+            ->assertSee('One candidate for one place: members will be asked "Do you elect Anna Auditor as Auditor (invented)?" and answer Yes, No or Abstain. Anna Auditor is elected when more than half of the votes cast are Yes.', false)
+            ->assertDontSee('Hold this as a question instead');
+    }
+
+    public function test_opening_single_candidate_election_holds_it_as_question_with_candidate(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $vote = $this->addElection($assembly, ['title' => 'Auditor (invented)', 'places' => 1]);
+        $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/candidates'), ['member' => $this->named('Anna', 'Auditor')->id]);
+
         $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/open'))->assertSessionHasNoErrors();
-        $this->assertSame('open', $vote->fresh()->status);
+
+        $vote = $vote->fresh();
+        $this->assertSame(['question', 'election', 'simple', 1, 'Auditor (invented)', 'open'], [$vote->kind, $vote->topic, $vote->majority, (int) $vote->places, $vote->title, $vote->status]);
+        $this->assertTrue($vote->isUnopposed());
+        $this->assertSame(['Anna Auditor'], $vote->candidates()->pluck('name')->all());
+        $log = MemberAdminLog::query()->where('action', MemberAdminLog::VOTE_OPENED)->get();
+        $this->assertCount(1, $log);
+        $this->assertSame('vote:'.$vote->id, $log[0]->detail);
+        $this->assertStringNotContainsString('Anna', json_encode($log->toArray()));
+        $this->actingAs($this->admin)->get($this->path($assembly, $vote))
+            ->assertSee('Office: Auditor (invented). Candidate: Anna Auditor. Held as a question with Yes, No and Abstain.', false);
+    }
+
+    public function test_one_candidate_for_two_places_stays_an_election(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $vote = $this->election($assembly, 2, 1);
+
+        $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/open'))->assertSessionHasNoErrors();
+
+        $vote = $vote->fresh();
+        $this->assertSame(['election', 'open'], [$vote->kind, $vote->status]);
+        $this->assertFalse($vote->isUnopposed());
+        $this->actingAs($this->admin)->get($this->path($assembly, $vote))->assertDontSee('One candidate for one place');
+    }
+
+    public function test_two_candidates_for_one_place_stay_an_election(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $vote = $this->election($assembly, 1, 2);
+
+        $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/open'))->assertSessionHasNoErrors();
+
+        $this->assertSame(['election', 'open'], [$vote->fresh()->kind, $vote->fresh()->status]);
+        $this->actingAs($this->admin)->get($this->path($assembly, $vote))->assertDontSee('One candidate for one place');
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function changedCandidates(): array
+    {
+        return [
+            'extraordinary' => ['extraordinary'], 'end requested' => ['end_requested'], 'ended' => ['ended'], 'unlinked' => ['unlinked'],
+        ];
+    }
+
+    #[DataProvider('changedCandidates')]
+    public function test_single_candidate_no_longer_ordinary_is_refused_at_open(string $change): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $vote = $this->election($assembly, 1, 1);
+        $member = User::query()->whereKey(AssemblyCandidate::query()->where('vote_id', $vote->id)->value('user_id'))->firstOrFail();
+        $candidate = AssemblyCandidate::query()->where('vote_id', $vote->id)->firstOrFail();
+        match ($change) {
+            'extraordinary' => $member->forceFill(['membership_kind' => 'extraordinary'])->save(),
+            'end_requested' => $member->forceFill(['membership_end_requested_at' => now()])->save(),
+            'ended' => $member->forceFill(['membership_ended_at' => now()])->save(),
+            'unlinked' => $candidate->forceFill(['user_id' => null])->save(),
+        };
+
+        $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/open'))->assertSessionHasErrors('vote');
+
+        $this->assertStringContainsString('can no longer be elected', session('errors')->first('vote'));
+        $vote = $vote->fresh();
+        $this->assertSame(['election', 'draft'], [$vote->kind, $vote->status]);
     }
 
     public function test_an_election_without_candidates_cannot_be_opened(): void

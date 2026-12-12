@@ -60,7 +60,7 @@
                 <ul class="x-admlist">
                     @forelse (\App\Models\TeamMember::inGroup($group)->withAccount()->get() as $person)
                         <li>
-                            <span>{{ $person->shownName() }} <small class="x-muted">{{ $person->role_title }}</small>@if ($person->isLinked()) <small class="x-muted">Linked</small>@endif</span>
+                            <span>{{ $person->shownName() }} <small class="x-muted">{{ $person->role_title }}</small>@if ($group === 'board' && $person->hasEnded()) <small class="x-muted">Former</small>@endif @if ($person->isLinked()) <small class="x-muted">Linked</small>@endif</span>
                             <a class="x-link" href="{{ route('admin.content.people.edit', $person) }}">Edit<span class="x-vh"> {{ $person->shownName() }}</span></a>
                         </li>
                     @empty

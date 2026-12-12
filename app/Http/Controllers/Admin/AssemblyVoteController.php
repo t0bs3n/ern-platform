@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Assembly\ApplyMakeOrdinary;
 use App\Assembly\Confirm;
 use App\Assembly\VoteControl;
 use App\Assembly\VoteSetup;
@@ -59,6 +60,9 @@ class AssemblyVoteController extends Controller
         return view('admin.assembly.vote', array_merge($this->data($assembly, $vote, (string) $vote->kind), $this->search($request, $assembly, $vote), [
             'progress' => $vote->isOpen() || $vote->status === AssemblyVote::CLOSED ? $control->progress($vote) : null,
             'entitledNow' => $vote->isDraft() && $assembly->isOpen() ? $control->entitled($vote) : null,
+            'apply' => $vote->topic === VoteTopic::MakeOrdinary->value && ! $vote->isElection() && $vote->hasResult()
+                ? ['refusal' => ApplyMakeOrdinary::refusal($vote, $vote->subject, $assembly), 'subject' => $vote->subject]
+                : null,
         ]));
     }
 
@@ -126,6 +130,15 @@ class AssemblyVoteController extends Controller
         return $this->answer($assembly, $vote, $confirm->confirm($assembly, $vote, $request->user()), 'The result is confirmed.');
     }
 
+    /** "Make <name> an ordinary member" (R8-16): the member is the subject of the vote, never read from the form. */
+    public function apply(Request $request, Assembly $assembly, AssemblyVote $vote, ApplyMakeOrdinary $apply): RedirectResponse
+    {
+        $name = $vote->subject()->first()?->full_name ?? '';
+        $error = $apply->apply($assembly, $vote, $request->user());
+
+        return $this->answer($assembly, $vote, $error, $name.' is now an ordinary member.');
+    }
+
     /** "Accepted the election": a ticked box sets the mark, an empty one removes it. */
     public function accepted(Request $request, Assembly $assembly, AssemblyVote $vote, AssemblyCandidate $candidate, Confirm $confirm): RedirectResponse
     {
@@ -183,6 +196,7 @@ class AssemblyVoteController extends Controller
                 ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->get(),
             'progress' => null,
             'entitledNow' => null,
+            'apply' => null,
             'q' => '',
             'for' => '',
             'hits' => collect(),

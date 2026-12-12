@@ -2,6 +2,7 @@
 
 namespace App\Members;
 
+use App\Models\MemberMailing;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -35,6 +36,17 @@ final class MailingRecipients
     public function byPost(): Builder
     {
         return $this->query()->where('invite_by_post', true);
+    }
+
+    /**
+     * @return Builder<User> Members approved after the invitation finished: they never got it. Nobody while it is not finished.
+     *                       The page "Invite in writing" and the line on the overview (R8-21) both use this one rule.
+     */
+    public function joinedAfter(MemberMailing $mailing): Builder
+    {
+        $query = $this->query();
+
+        return $mailing->finished_at === null ? $query->whereRaw('1 = 0') : $query->where('approved_at', '>', $mailing->finished_at);
     }
 
     public function count(): int

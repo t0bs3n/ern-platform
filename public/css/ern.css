@@ -2623,3 +2623,11 @@ a.x-tr-seg { text-decoration: none; }
 
 /* Accessibility and phone pass (R3-28): a long unit title or word in the admin preview must not widen the page. */
 .x-mail { overflow-wrap: anywhere; }
+
+/* Result sheet (R8-15): printed from the browser. The frame of the site and of the admin area stays off the paper. */
+@media print {
+  .site-header, .site-footer, .x-skip, .x-tabs, .x-noprint, .x-toast, .mobile-menu { display: none !important; }
+  body { background: #fff; color: #000; }
+  .x-card { box-shadow: none; break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}

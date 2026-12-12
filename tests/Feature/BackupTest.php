@@ -10,6 +10,7 @@ use App\Enums\Role;
 use App\Mail\BackupFailed;
 use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
+use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
 use App\Models\Conference;
 use App\Models\LectureProposal;
@@ -657,5 +658,25 @@ class BackupTest extends TestCase
         $admin = User::factory()->withRoles(Role::Admin)->create();
         $this->assertNull(app(Attendance::class)->end($assembly->fresh(), $admin));
         $this->assertSame(Assembly::ENDED, $assembly->fresh()->status);
+    }
+
+    public function test_restore_confirms_closed_unopposed_keeping_outcome(): void
+    {
+        [$assembly] = $this->votesInOneAssembly();
+        $solo = (new AssemblyVote)->forceFill([
+            'assembly_id' => $assembly->id, 'position' => 3, 'kind' => 'question', 'topic' => 'election', 'title' => 'Auditor (example)', 'places' => 1, 'majority' => 'simple',
+            'status' => AssemblyVote::CLOSED, 'ballots_count' => 3, 'yes_count' => 2, 'no_count' => 1, 'abstain_count' => 0, 'passed' => true, 'present_count' => 3,
+        ]);
+        $solo->save();
+        (new AssemblyCandidate)->forceFill(['vote_id' => $solo->id, 'user_id' => null, 'name' => 'Una Solo (example)', 'position' => 1, 'votes' => 2, 'rank' => 1, 'outcome' => AssemblyCandidate::ELECTED])->save();
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $this->travel(1)->minutes();
+
+        $this->artisan('ern:restore-backup', ['file' => $this->backups()[0], '--force' => true])->assertSuccessful();
+
+        $vote = $solo->fresh();
+        $this->assertSame([AssemblyVote::CONFIRMED, 2, 1, true], [$vote->status, $vote->yes_count, $vote->no_count, $vote->passed]);
+        $candidate = AssemblyCandidate::query()->where('vote_id', $solo->id)->firstOrFail();
+        $this->assertSame([2, 1, AssemblyCandidate::ELECTED, 'Una Solo (example)'], [(int) $candidate->votes, (int) $candidate->rank, $candidate->outcome, $candidate->name]);
     }
 }

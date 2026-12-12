@@ -39,6 +39,15 @@ trait MakesAssemblies
         return $vote;
     }
 
+    /** An unopposed election (R8-31): a question with topic election, one place and one candidate row. The title is the office. */
+    protected function unopposed(Assembly $assembly, string $status = AssemblyVote::OPEN, ?User $member = null, string $name = 'Ada Alpha (example)', array $attributes = []): AssemblyVote
+    {
+        $vote = $this->vote($assembly, $status, $attributes + ['topic' => 'election', 'title' => 'Auditor (example)', 'places' => 1]);
+        $this->candidate($vote, $member, $name, 1);
+
+        return $vote;
+    }
+
     /** A candidate of an election, linked to an account when one is given. */
     protected function candidate(AssemblyVote $vote, ?User $member = null, string $name = 'Invented Candidate', int $position = 1): AssemblyCandidate
     {

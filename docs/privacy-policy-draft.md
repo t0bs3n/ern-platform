@@ -2,7 +2,7 @@
 
 ## Note to the board (not part of the policy)
 
-This is a draft, written on 9 December 2026 from the platform's technical documents (`docs/STATUTES.md`, `docs/DECISIONS.md`, `docs/DATA_MODEL.md`, `docs/HUMAN_TODO.md`, `docs/BACKLOG.md`, `docs/privacy-release-3.md`) and checked against the platform's code where possible. It is not legal advice. Please check every section, and if possible have someone with data protection knowledge read it before it is published. The German statutes are binding; the summary used here is a working summary.
+This is a draft, written on 9 December 2026 from the platform's technical documents (`docs/STATUTES.md`, `docs/DECISIONS.md`, `docs/DATA_MODEL.md`, `docs/HUMAN_TODO.md`, `docs/BACKLOG.md`, `docs/privacy-release-3.md`, `docs/privacy-release-8.md`) and checked against the platform's code where possible. It is not legal advice. Please check every section, and if possible have someone with data protection knowledge read it before it is published. The German statutes are binding; the summary used here is a working summary.
 
 How to read it:
 
@@ -41,23 +41,29 @@ How to read it:
 27. [whether and how the association keeps a record of an expulsion]
 28. [when the Ombudsperson may share a report, and with whom]
 29. [Koofr trash period, if any] (Tobi checks whether Koofr keeps deleted files, and for how long; the monthly step in `docs/HUMAN_TODO.md` empties the trash)
+30. [whether the hosting's database keeps a transaction log or a query log, and for how long] (R8-25)
+31. [where the board keeps the signed original of the minutes of each General Assembly]
 
 ### Points where the statutes and the platform differ, or where the board must decide
 
 1. **Applying (§ 5).** The statutes speak of a written application and a written confirmation. The platform takes applications online and confirms by e-mail. **Decided by Tobi on 9 December 2026:** the online application counts as written.
 2. **Leaving (§ 6).** Leaving is a right, by written declaration, without the board's agreement. Done by R1-53 on 9 December 2026: the profile, the e-mail to the admins and the admin pages now say that the member has left; the board confirms, and the account is anonymized within one month. This draft says what the statutes say. **Decided by Tobi on 9 December 2026:** the request sent with "End my membership" counts as the written declaration.
 3. **Data the association keeps (§ 4 (5)).** The statutes list date of birth, address and phone number. The platform collects none of these. It collects other data the statutes do not list (institution, country, city, career stage, research interests, ORCID iD, Discord name). Decide whether the association keeps the listed data anywhere else (for example the old member list), and whether the statutes or the policy should list what is really kept.
-4. **Kind of membership (§ 4, § 15).** The platform does not store whether a member is ordinary or extraordinary, nor honors or association penalties. Only ordinary members vote, so release 8 adds the kind of membership (now planned); the board gives an admin the list of ordinary and extraordinary members.
-5. **E-mail invitations (§ 13 (4)).** An e-mail invitation is valid unless the member has expressly excluded e-mail. Release 8 now plans a profile switch "Send assembly invitations by post, not by e-mail" and a list of those members for the board. The platform holds no postal address, so the board invites them from its own records.
+4. **Kind of membership (§ 4, § 15). Built in release 8.** The platform stores whether a member is ordinary or extraordinary, and the honorary mark. Members who were already there start as "Not set" until the board's list is loaded (R8-26). New members get a kind when they are approved or with the import. It does not store association penalties. Section 5 describes it.
+5. **E-mail invitations (§ 13 (4)). Built in release 8.** Members can switch on "Send assembly invitations by post, not by e-mail"; admins see the list "Invite in writing". The platform holds no postal address, so the board writes the letters from its own records (placeholder 13).
 6. **Contact details for other members (§ 4 (5) sentence 3).** The statutes allow giving a member's name, address, phone and e-mail to another member who asks. The platform never shows e-mail addresses and lists only members who choose to be listed. Decide how such requests are handled (for example: by the board, after telling the member).
 7. **Publication in association media (§ 4 (5) sentence 2).** The statutes allow publishing name, date of birth and association data. Decide whether ERN does this, and whether the date of birth should be part of it.
-8. **Minutes (§ 15).** Minutes name the members present and every member may read them. Decide where they are kept, how members read them, and for how long.
-9. **Online voting.** The statutes summary says a digital assembly with secret online voting is allowed (§ 13 (6), § 15). `docs/HUMAN_TODO.md` asks the board to confirm this against the German text before release 8 goes live.
+8. **Minutes (§ 15). Built in release 8.** The platform keeps the attendance list, the results and the signed minutes as PDF; members read them on the assembly page; all kept as long as the association exists (decided by Tobi on 9 December 2026). The PDF is not in the backups: the board keeps the signed original (placeholder 31).
+9. **Online voting and its limits.** The board checks the voting rules and the limit of secrecy against the German statutes (R8-24). The paragraph "Limits of secrecy" in section 5 depends on that answer and on all-inkl's answer about database logs (R8-25, placeholder 30).
 10. **Teaching library.** Open points from `docs/privacy-release-3.md`, part 7: proof of a hand-added speaker's agreement, paper permissions, past lectures keeping the speaker's name, how guests ask for a copy of their data.
 11. **Hosting and processors.** Ask all-inkl for its own backup period and whether it keeps copies of sent e-mail. Check that a processing agreement (Auftragsverarbeitungsvertrag) with all-inkl exists. The same for the cloud storage of the encrypted copy.
-12. **Not built yet:** the switch "Members may write to me" (R1-47), the role history in "Download my data" (R1-49), and the General Assembly (release 8). The policy marks these parts.
+12. **Not built yet:** the switch "Members may write to me" (R1-47) and the role history in "Download my data" (R1-49). The policy marks these parts. Release 8 (General Assembly, profile photos, About Us links, the export with e-mail addresses) is built but not live; its parts carry "[applies once release 8 is live]".
 13. **Concern form wording. Settled (9 December 2026, built in R1-17).** The form keeps the text the board and the Ombudsperson approved on the current site, including "represented by its Chairperson" as controller and the sentence that in serious cases information may be shared with the "executive committee" or authorities. That sentence describes what the Ombudsperson may do later; the website sends a report only to the Ombudsperson's mailbox, which only the Ombudsperson reads. Section 8 follows what was built. Still open: points 10 and 28 (how long the Ombudsperson keeps reports, and when and with whom they may be shared).
 14. **Social media.** The old policy has a section "Social Media Presence". The platform only links to ERN's pages on X, LinkedIn, Twitch, Discord and YouTube. The board writes that section, or leaves it out.
+15. **E-mails to all members: keeping period (R8-23).** E-mails to all members are kept 2 years after sending and invitations as long as their assembly; both are proposals, and the board confirms them. The text an admin types may name people.
+16. **Former board members (R8-23).** A former board member keeps name and years on "About Us" with no end date. The board confirms this and decides what happens if one asks to be removed.
+17. **About Us and the profile (decided 12 December 2026, R8-32).** A linked member is told on "My details" that name and institution are shown publicly on "About Us". The profile of a former board member says nothing about the years that stay; the board decides whether it should.
+18. **The member export (R8-23).** It holds e-mail addresses and lives on admins' computers: the board decides who may have it and when it is deleted.
 
 ---
 
@@ -85,7 +91,7 @@ For all other questions you can write to board@esportsresearch.net.
 This policy covers:
 
 - the public website esportsresearch.net, including the research database, the teaching library, the events list and the feeds;
-- the member area and the member platform (applying, your profile, the member directory, messages between members);
+- the member area and the member platform (applying, your profile, the member directory, messages between members, the General Assembly pages);
 - the admin area, as far as it holds data about you;
 - the association's member register, as far as the platform is part of it.
 
@@ -165,7 +171,7 @@ The form has a hidden field to catch spam robots. Your internet address is not s
 
 Only admins (board members hold this role) see applications. If the board confirms your application, the application becomes your member account and the application itself is deleted. If the board declines it, you get an e-mail and the application is deleted 30 days later. In both cases the platform keeps a short record of the decision: the date of the application, the time of your agreement, the time of the decision and which admin decided. It names nobody by itself. [how long the record of membership decisions is kept]
 
-**Your member account** holds the details from your application, plus what you add or change under "My details": your ORCID iD, your directory settings, your password (only as a code that cannot be turned back into the password), and, if you switch it on, two-factor sign-in. It also holds the dates when you became a member, confirmed your e-mail address and, if you came from the earlier member list, when you were imported and invited. Your city is seen only by you and the admins, never in the directory.
+**Your member account** holds the details from your application, plus what you add or change under "My details": your ORCID iD, your directory settings, your password (only as a code that cannot be turned back into the password), and, if you switch it on, two-factor sign-in. It also holds the dates when you became a member, confirmed your e-mail address and, if you came from the earlier member list, when you were imported and invited. Your city is seen only by you and the admins, never in the directory. [applies once release 8 is live] It also holds your kind of membership (ordinary or extraordinary) and whether you are an honorary member (section 5), your choice of invitations by post with the date you made it, and, if you add one, your photo.
 
 If you were on the association's member list before the platform started, your name, e-mail address and the details the list held (institution, country, city, career stage, research interests, ORCID iD, Discord name, member since) were imported once into the platform. You then received an invitation e-mail.
 
@@ -175,7 +181,13 @@ If you were on the association's member list before the platform started, your n
 
 The directory can be seen only by signed-in members. You appear in it only if you switch on "Show me in the member directory" under "My details". It is off when your account is created.
 
-If you are listed, other members see: your name, institution, country, career stage, research interests, ORCID iD and whether you are open to collaboration. Your Discord name is shown only if you also switch on "Show my Discord name in the member directory". Your e-mail address and your city are never shown. The directory never shows anyone who is not listed, not even by direct address.
+If you are listed, other members see: your name, institution, country, career stage, research interests, ORCID iD and whether you are open to collaboration. [applies once release 8 is live] They also see your photo, if you added one. Your Discord name is shown only if you also switch on "Show my Discord name in the member directory". Your e-mail address and your city are never shown. The directory never shows anyone who is not listed, not even by direct address.
+
+### Your profile photo
+
+[applies once release 8 is live]
+
+You can add one photo under "My details". It is optional. The platform makes it small (400 by 400 pixels) and writes it as a new picture, which removes the place where it was taken, the camera details and any other hidden data. It is stored in a private folder on the server under a random name. You see it on your own pages. Signed-in members see it next to your name in the member directory and on your researcher page, only if you are listed. It appears on "About Us" only as described below. You can replace or remove it at any time; the old file is deleted at once. It is deleted when your membership ends, and it is part of "Download my data". Photos are not in our nightly backups; the hosting provider's own file backups may keep a deleted photo for [all-inkl backup period] (section 9).
 
 ### "Send through ERN": messages between members
 
@@ -191,7 +203,9 @@ Under § 4 (5) sentence 3 of the statutes, the association may give a member's n
 
 Under § 4 (5) sentence 2 of the statutes, the association may publish a member's name, date of birth and association data (joining, leaving, honors, penalties) in its media when there is an occasion. [whether and where ERN publishes member data in its media]
 
-The names and roles of the board and the team are shown on the "About Us" page with their agreement.
+### About Us: the board and volunteers
+
+The "About Us" page shows the names and roles of the board and the volunteers, with their agreement. [applies once release 8 is live] An entry can be linked to a member account. Then the page shows the name and the institution from that member's profile, as they are now, and the photo only if the member switches on "Show my photo on About Us" under "My details" (off by default). A photo can stay in browsers and caches for up to 5 minutes after it is switched off or removed. Signed-in members also get a link to the member's researcher page, if the member is listed. Each board entry has a term. When it ends, the entry moves to "Former ERN Board Members" with the name and the years only, without institution, photo or link. After a board election an admin can update the board list from the result; this does not change anyone's admin rights. If a former board member leaves ERN, the entry is unlinked, the institution and the photo are removed, and the name with the years stays under "Former ERN Board Members" as part of the association's history. [applies once R8-33 is live] If you are a volunteer on the page and linked to your account, the entry is removed from "About Us" when your membership ends.
 
 ### Leaving
 
@@ -199,11 +213,13 @@ Leaving is your right (§ 6 of the statutes). You declare it to the board in wri
 
 When you send the request on the platform, the admins receive an e-mail with your name, e-mail address and member-since date. [how long the board keeps requests to end a membership in its mailboxes]
 
-Within one month of your declaration, an admin ends your membership on the platform. Your account is then anonymized: your name, e-mail address, institution, country, city, career stage, interests, ORCID iD, Discord name, directory settings, two-factor data and password are removed. Your saved publications and searches and your sessions are deleted. What stays:
+Within one month of your declaration, an admin ends your membership on the platform. Your account is then anonymized: your name, e-mail address, institution, country, city, career stage, interests, ORCID iD, Discord name, directory settings, two-factor data and password, your kind of membership, your choice of invitations by post and your photo are removed. Your saved publications and searches and your sessions are deleted. What stays:
 
 - a numbered, empty account row, so that the records in section 10 stay consistent;
 - the date your membership ended;
 - lines in the records of admin actions (numbers and action words only, no names), until their period of 2 years ends;
+- your name on the attendance lists of assemblies you attended, and, if you were a candidate or a vote was about you, your name in that result: the minutes need them (§ 15 (6) of the statutes) [applies once release 8 is live];
+- if you were on the board, your name and years under "Former ERN Board Members" on "About Us" [applies once release 8 is live]. A linked volunteer entry does not stay: it is removed from "About Us" [applies once R8-33 is live];
 - your lecture proposals, if you sent any. They are unlinked from your account, keep their own copy of your name and e-mail address, and follow the deletion periods of section 7. You can still reach them with the private link.
 
 The platform also keeps a list of ended memberships outside the database. It holds only a coded value per ending and the date, no names and no member numbers. If an older backup is ever restored, the platform uses this list to anonymize the account again before the site comes back.
@@ -214,19 +230,27 @@ A member can be expelled by the General Assembly on the board's request; the mem
 
 ## 5. General Assembly
 
-[applies once the assembly features are live]
+[applies once release 8 is live]
 
-**Invitations.** The board invites members to the General Assembly at least 14 days ahead. Under § 13 (4) of the statutes an e-mail is enough, unless you have expressly excluded e-mail. [applies once release 8 is live:] You can switch this in your profile with "Send assembly invitations by post, not by e-mail". If you have, the board invites you in another written form.
+**Your kind of membership.** The platform records whether you are an ordinary or an extraordinary member, and whether you are an honorary member (§ 4 of the statutes). Only ordinary members vote and can be elected to the board (§ 15 (4), § 9 (2)); extraordinary members may attend and speak. Admins set the kind when they confirm your application, with the import of the earlier member list, from the board's list, or by hand. When the General Assembly votes an extraordinary member into an ordinary one (§ 5 (6)), an admin applies that result. You see your own kind under "My details". It is never shown in the directory or on a public page. Each change is recorded with numbers and action words only, for 2 years.
 
-**E-mails to all members.** Admins can send one message to all approved members from the admin area, for example the invitation. The e-mails go out in small batches. The platform records when a message was sent and to how many members, not the addresses. No member sees another member's address.
+**Invitations.** The board invites all members at least 14 days ahead (§ 13 (4)). An e-mail is enough unless you have expressly excluded it. You can do this under "My details" with "Send assembly invitations by post, not by e-mail". The platform stores the switch and when you turned it on. It holds no postal address: the board invites you by letter from its own records. Admins see the list "Invite in writing" with the names of these members, of members whose invitation could not be delivered by e-mail, and of members who joined after the invitation went out.
 
-**Who may vote.** Only ordinary members vote (§ 15 of the statutes). For each assembly an admin marks which members are entitled to vote. Only they get a ballot.
+**E-mails to all members.** Admins can send one message to all current members, for example news of the association or the invitation. Each e-mail goes to one address only, and nobody sees another member's address. The e-mails go out in small batches through ERN's mailbox at the hosting provider. The platform keeps the subject and the text, when it was sent, by which admin and to how many members, but no list of addresses. If your address cannot be used, your name is kept on a short list so that the board can reach you another way. The invitation holds the date, the place or the video link of the meeting, the agenda and a link to sign in. It holds nothing about you, and never a vote, a result or a candidate. There is no unsubscribe link: messages of the association reach every member, and for invitations you can choose post instead.
 
-**Secret online voting.** Votes during the meeting (in person, hybrid or by video) are secret, also in elections. The platform records that a member has voted, so nobody can vote twice. It never records what a member voted. The record of who voted is kept apart from the ballots, so nobody, admins included, can link a ballot to a person.
+**Attendance.** While an assembly is in session, you press "I am present" on its page, and "I am leaving the assembly" when you leave. An admin can add or remove members. The platform keeps your name and kind as they were at that moment, the times you came and left, and whether an admin added or removed you. The minutes must name the members present (§ 15 (6)): after the assembly, every member can read the names and the numbers on the assembly page. Only admins see the times.
 
-**Results and minutes.** After a vote closes, the counts are shown. The result goes into the minutes. Under § 15 of the statutes the minutes name the members present, the decisions and elections, who was elected and the exact results, and every member may read them.
+**Who may vote.** Only ordinary members on the attendance list vote. The member a vote is about (for example an expulsion or an honorary membership) is left out of that vote (§ 7 (6), § 4 (4)). An admin can leave out further members when the board decides so. A member who has sent "End my membership" does not vote.
 
-**How long.** Results, result sheets and attendance lists are kept as long as the association exists, as the record of its decisions. The record of who has voted in a vote is deleted once its result is confirmed. Ballots are never linked to a person. [how long the record of assembly e-mails sent is kept]
+**Secret online voting.** Votes are secret, also in elections (§ 15 (2)). For each vote the platform keeps two separate records: who has voted, so that nobody votes twice, and the ballots, which say what was voted. They share nothing except the number of the vote. A ballot holds no name, no account, no time and no internet address, and ballots are stored in random order. Nobody using the platform, admins included, can link a ballot to a person. While a vote is open, admins see only how many have voted, never how. The platform writes no log line, e-mail or other record of what anyone voted. When the result is confirmed, the record of who voted and the ballots are deleted; only the counts stay. Neither record is ever in a backup. The separate list of members left out of a vote is not secret and is in the backups for up to 30 days.
+
+**Limits of secrecy.** [the board confirms this paragraph after the statutes check] Someone with direct access to the database server at the hosting provider (an admin of the platform has no such access) could, while a vote is open, watch the records appear and match the moment a member voted with the moment a ballot appeared. The database may also keep technical traces that pair the two records until they are deleted. [whether the hosting's database keeps a transaction log or a query log, and for how long] When very few people vote, or everybody votes the same way, the counts themselves show how people voted. This is true of any secret vote.
+
+**Candidates and results.** Only ordinary members can be candidates. Their names are shown only to signed-in members: on the ballot of members who may vote while the election is open, and in the result afterwards. They are never on a public page and never in an e-mail. A result shows the exact counts; for an election, each candidate's votes, whether they were elected, and whether an elected person accepted. A vote about a member names that member in its wording. Only the elected board appears on "About Us", after an admin updates the board list (section 4).
+
+**Results and minutes.** After a vote closes, every member can read its result on the assembly page. The minutes are written and signed outside the platform. An admin uploads the signed minutes as a PDF, and every member can download it from the assembly page (§ 15 (7)). The platform's result sheet for the minute taker holds the chair, the minute taker, the names of the members present and the results. No page shows who voted or when anyone voted.
+
+**How long.** Assemblies, attendance lists with names, votes with their counts, candidates with their names and counts, and the signed minutes are kept as long as the association exists, as the record of its decisions, also after a member leaves. The record of who has voted, the ballots and the list of members left out of a vote are deleted when the result is confirmed or the vote is canceled. Copies of the list of members left out stay in the backups for up to 30 days. E-mails to all members are kept for 2 years after sending [proposed: the board confirms]; an invitation is kept as long as its assembly. The short list of members an e-mail could not reach is deleted 90 days after sending (for an invitation, 90 days after the assembly), and at once when a membership ends. The signed minutes are not in our nightly backups. [where the board keeps the signed original of the minutes of each General Assembly]
 
 ## 6. The research database
 
@@ -324,10 +348,10 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Permissions** are checked on the server for every page and every action. Team members see only what their role needs.
 - **Encryption in transit.** The site is reached over HTTPS.
 - **Records of team accounts.** For accounts with a role beyond member, each sign-in is recorded with the time and a coded value of the network (no address), for 90 days. Role changes, exports and content changes are recorded for 2 years, with numbers and action words only.
-- **Backups.** The database is backed up every night. Backups are kept for 30 days, so deleted data stays in them for up to 30 more days. Backups lie in a private folder on the server that cannot be opened from the web.
+- **Backups.** The database is backed up every night. Backups are kept for 30 days, so deleted data stays in them for up to 30 more days. Backups lie in a private folder on the server that cannot be opened from the web. [applies once release 8 is live] The record of who has voted and the ballots are never in a backup. The list of members left out of a vote is in the backups like other data.
 - **Encrypted copy outside the hosting** [applies once this is live; built in R1-34]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address], in the EU [confirm with Koofr]). It also holds the coded list of ended memberships and the record of withdrawn permissions. It is kept 30 days [Koofr trash period, if any: files the platform deleted may stay in Koofr's trash until it is emptied] and can be read only with a key that is kept offline by [roles of the people who keep the backup key].
-- **Restores** apply again every ended membership and every withdrawn speaker permission made after the backup, before the site comes back.
-- **The hosting provider** keeps its own backups for [all-inkl backup period]. Profile photos are not in our backups (only the file name in the database is), but the hosting's own file backups may keep a deleted photo for that period.
+- **Restores** apply again every ended membership and every withdrawn speaker permission made after the backup, before the site comes back. [applies once release 8 is live] A restore also cancels votes that were open in the backup and confirms votes that were closed, with the counts stored at closing.
+- **The hosting provider** keeps its own backups for [all-inkl backup period]. Profile photos and the signed minutes of assemblies are files and not in our backups (only their file names in the database are), but the hosting's own file backups may keep a deleted photo for that period.
 
 ## 10. How long we keep data
 
@@ -356,7 +380,14 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 | List of ended memberships (coded, no names) | Kept for good, so an ending is never undone by a restore |
 | Paper permissions | [where paper permissions are kept, and for how long] |
 | Concern reports | Not stored by the platform; [how long the Ombudsperson keeps concern reports] |
-| General Assembly records | Results and attendance: as long as the association exists; who has voted: until the result is confirmed |
+| Kind of membership, honorary mark, choice of invitations by post | While you are a member |
+| Profile photo | Until you remove or replace it, or your membership ends |
+| Assemblies, attendance lists with names, votes with counts, candidates with names and counts, signed minutes | As long as the association exists |
+| Who has voted, ballots | Until the result is confirmed or the vote is canceled; never in a backup |
+| Members left out of a vote | Until the result is confirmed or the vote is canceled; they are in the backups for up to 30 days |
+| E-mails to all members (subject, text, counts) | 2 years after sending [proposed: the board confirms]; an invitation as long as its assembly |
+| List of members an e-mail could not reach | 90 days after sending (an invitation: 90 days after the assembly), or when the membership ends |
+| Former board members on About Us (name and years) | No end date: part of the association's history [the board confirms] |
 | Nightly backups | 30 days |
 | Weekly encrypted copy | 30 days |
 | Hosting provider's backups | [all-inkl backup period] |
@@ -366,10 +397,11 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 
 [Draft: the board's lawyer or data protection advisor should confirm each basis.]
 
-- **Membership and its administration** (applying, your account, invitations, voting, leaving): Art. 6 (1) (b) GDPR, as needed for your membership under the statutes.
+- **Membership and its administration** (applying, your account, your kind of membership, invitations, attendance, voting, leaving): Art. 6 (1) (b) GDPR, as needed for your membership under the statutes.
+- **The record of the General Assembly** (attendance lists, results, candidates, signed minutes), kept after a member leaves: Art. 6 (1) (b) and (f) GDPR, because the statutes require the minutes to name the members present and the exact results (§ 15 (6)), and the association has a legitimate interest in proving its decisions. [the board's advisor confirms]
 - **Legal duties** (for example keeping records the association must keep by law, answering your data protection requests): Art. 6 (1) (c) GDPR.
-- **Legitimate interests** of ERN (Art. 6 (1) (f) GDPR): running a secure website (session cookie, limits, error log, backups, records of admin actions), the research database and its outside sources, the member directory's messages between members, problem reports, the lecture program and proposals, the concern form, and keeping proof of permissions given. Our interest is to run the network's activities safely and reliably. You can object (section 13).
-- **Consent** (Art. 6 (1) (a) GDPR): listing yourself in the member directory and showing your Discord name; the speaker permissions for recordings, transcripts and slides; publishing a speaker's name in the program; loading a YouTube or Twitch player; saving in your browser without an account. You can withdraw consent at any time, with effect for the future.
+- **Legitimate interests** of ERN (Art. 6 (1) (f) GDPR): running a secure website (session cookie, limits, error log, backups, records of admin actions), the research database and its outside sources, the member directory's messages between members, problem reports, the lecture program and proposals, the concern form, and keeping proof of permissions given, and showing the names and years of former board members on About Us. Our interest is to run the network's activities safely and reliably. You can object (section 13).
+- **Consent** (Art. 6 (1) (a) GDPR): listing yourself in the member directory and showing your Discord name; your profile photo and showing it on About Us; the speaker permissions for recordings, transcripts and slides; publishing a speaker's name in the program; loading a YouTube or Twitch player; saving in your browser without an account. You can withdraw consent at any time, with effect for the future.
 - **Necessary storage on your device** (§ 25 (2) no. 2 TDDDG): the session cookie and the browser list are strictly necessary for features you use.
 
 ## 12. Who receives data
@@ -381,7 +413,9 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 
 **Within ERN.** Admins (board members), and team members as far as their role needs it: the database team for problem reports, the lecture team for proposals, the Ombudsperson for concern reports.
 
-**Other members.** What you choose to show in the directory, and your name and address when you write to a member.
+**Other members.** What you choose to show in the directory (with your photo, if you added one), your name and address when you write to a member, and, after a General Assembly, the attendance list, the results (including candidates' names) and the signed minutes.
+
+**Everyone.** The "About Us" page is public: the names and roles of the board and the volunteers, the institution of a linked member, and a photo only with the member's switch (section 4).
 
 **Outside services contacted by the server** (Crossref, OpenAlex, PubMed, Have I Been Pwned, and Anthropic if the article check is switched on) receive no personal data about visitors or members (section 3).
 
@@ -402,13 +436,14 @@ You have the right to:
 - **withdraw consent** at any time, with effect for the future (Art. 7 (3)), for example by switching off your directory listing or withdrawing a speaker permission;
 - **complain** to a supervisory authority (Art. 77). The authority for ERN is the Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen (LDI NRW). You can also complain to the authority where you live or work.
 
-**"Download my data."** Members can download a file with the data the platform stores about them, under "My details". It contains your account details, your directory settings, saved publications and searches, your lecture proposals with permissions, materials and feedback, your roles, and the dates of your membership, application and agreement.
+**"Download my data."** Members can download a file with the data the platform stores about them, under "My details". It contains your account details, your directory settings, saved publications and searches, your lecture proposals with permissions, materials and feedback, your roles, your kind of membership and honorary mark, your choice of invitations by post and its date, your photo and the switch for your photo on About Us, the assemblies you attended with the times you came and left and whether an admin added you to an attendance list, and the dates of your membership, application and agreement.
 
 It does not contain:
 
 - the lecture team's internal notes, the "ERN owner" of a proposal, who wrote each piece of feedback, and your slides file itself (only the upload time). Ask the board for these;
 - short-lived technical data: the session record, the coded limit counters, the technical error log, and backups;
 - the records of admin actions, and for team accounts the sign-in record [applies once this is live: the download adds your own role history];
+- anything about how you voted (the platform does not know it), your name in the results of assemblies, your entry on About Us, and the list of members an e-mail could not reach. The results are on the assembly pages; ask the board for the rest;
 - your password and two-factor codes (only the date two-factor was switched on).
 
 Speakers without an account, and anyone else, can ask for access by writing to [e-mail address for data protection questions], or to the lecture team for lecture proposals.

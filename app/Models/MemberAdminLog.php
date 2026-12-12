@@ -89,6 +89,12 @@ class MemberAdminLog extends Model
 
     public const ACCEPTANCE_REMOVED = 'acceptance_removed';
 
+    // The signed minutes of a General Assembly were uploaded or replaced (R8-15): the actor, detail `assembly:<id>`. Never the file name.
+    public const MINUTES_UPLOADED = 'minutes_uploaded';
+
+    // The board list was updated from a General Assembly (R8-20): the actor, no member, detail `assembly:<id>`. Never a name, a role or a count.
+    public const BOARD_UPDATED = 'board_updated';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

@@ -73,6 +73,8 @@ final class AnonymizeMember
         // (decided by Tobi on 9 December 2026). The admin who added a member stays as an id.
         'assembly_attendance.user_id' => 'unlink',
         'assembly_attendance.added_by' => 'keep',
+        // R8-15: the admin who removed a member from the list stays as an id.
+        'assembly_attendance.removed_by' => 'keep',
         // R8-11: the person a vote is about and a candidate are unlinked from the account; the wording and the candidate's name
         // stay (statutes § 15 (6)). The admins who opened, closed, confirmed or applied a vote stay as ids. The exclusion and the
         // voter row stay on purpose and go with the confirmation: deleting a voter row during an open vote would make voters and
@@ -118,7 +120,7 @@ final class AnonymizeMember
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);
 
             // R8-18: before the name columns are cleared, so that the entry keeps the name as it is now. The institution is not kept.
-            $this->unlinkAboutUs($member);
+            $this->unlinkAboutUs($member, $endedAt);
 
             $cleared = array_fill_keys(self::CLEARED_COLUMNS, null);
             foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'honorary', 'invite_by_post', 'show_photo_on_about'] as $flag) {
@@ -142,14 +144,19 @@ final class AnonymizeMember
 
     /**
      * Every About Us entry linked to the member gets the member's current full name as text, loses the institution and the link
-     * (R8-18, decided by Tobi on 9 December 2026), and one `unlinked` line in the content log with no actor. Nothing to do on a
-     * second run (after a restore): the entries are not linked any more, and the name is already empty.
+     * (R8-18, decided by Tobi on 9 December 2026), and one `unlinked` line in the content log with no actor. An open term ends on
+     * the day the membership ends (statutes § 9 (2), R8-19): the date in the event time zone; an earlier end stays. Nothing to do on
+     * a second run (after a restore): the entries are not linked any more, and the name is already empty.
      */
-    private function unlinkAboutUs(User $member): void
+    private function unlinkAboutUs(User $member, CarbonInterface $endedAt): void
     {
+        $day = $endedAt->copy()->setTimezone(config('ern.event_timezone'))->toDateString();
         $entries = TeamMember::query()->where('user_id', $member->id)->lockForUpdate()->get();
         foreach ($entries as $entry) {
             $update = ['user_id' => null, 'affiliation' => null];
+            if ($entry->group === 'board' && ($entry->term_until === null || $entry->term_until->toDateString() > $day)) {
+                $update['term_until'] = $day;
+            }
             if (trim($member->full_name) !== '') {
                 $update['name'] = Str::limit($member->full_name, 120, '');
             }

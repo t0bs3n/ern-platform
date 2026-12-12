@@ -167,4 +167,18 @@ class MemberResultsTest extends TestCase
 
         $this->page($this->voter($this->assembly))->assertOk()->assertSee('Budget question 1 (invented)')->assertSee('Recorded who has voted');
     }
+
+    public function test_unopposed_result_only_after_closing(): void
+    {
+        $member = $this->voter($this->assembly);
+        $vote = $this->unopposed($this->assembly, AssemblyVote::OPEN, null, 'Una Solo (example)');
+        app(CastBallot::class)->question($this->voter($this->assembly), $vote, 'yes');
+        app(CastBallot::class)->question($this->voter($this->assembly), $vote, 'yes');
+        $this->page($member)->assertOk()->assertDontSee('Results')->assertDontSee('is elected.');
+
+        app(VoteControl::class)->close($this->assembly, $vote, $this->admin);
+
+        $this->page($member)->assertSee('Results')->assertSee('Do you elect Una Solo (example) as Auditor (example)?', false)
+            ->assertSee('Yes: 2, No: 0, Abstain: 0.', false)->assertSee('Una Solo (example) is elected.', false)->assertDontSee('Passed.');
+    }
 }

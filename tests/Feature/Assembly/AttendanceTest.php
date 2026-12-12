@@ -196,7 +196,7 @@ class AttendanceTest extends TestCase
 
     public function test_the_attendance_table_has_no_vote_column(): void
     {
-        $this->assertSame(['id', 'assembly_id', 'user_id', 'name', 'kind', 'checked_in_at', 'left_at', 'added_by'], Schema::getColumnListing('assembly_attendance'));
+        $this->assertSame(['id', 'assembly_id', 'user_id', 'name', 'kind', 'checked_in_at', 'left_at', 'added_by', 'removed_by'], Schema::getColumnListing('assembly_attendance'));
         $nullable = collect(Schema::getColumns('assembly_attendance'))->pluck('nullable', 'name');
         $this->assertTrue((bool) $nullable['checked_in_at']);
         $this->assertTrue((bool) $nullable['left_at']);

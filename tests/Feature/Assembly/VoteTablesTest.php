@@ -6,7 +6,6 @@ use App\Models\AssemblyBallot;
 use App\Models\AssemblyVoter;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -98,15 +97,14 @@ class VoteTablesTest extends TestCase
         foreach ($tables as $table) {
             $this->assertTrue(Schema::hasTable($table));
         }
-        // The last migration of the run is rolled back one at a time until the votes migration is undone, then everything runs again.
-        $steps = 0;
-        while (Schema::hasTable('assembly_votes') && $steps++ < 5) {
-            Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]);
-        }
+        // The migration file itself, so a newer migration does not change what this test undoes. The tables that point at users and
+        // assemblies go in the order of the file's own down().
+        $migration = require base_path('database/migrations/2026_12_27_100000_create_assembly_votes_tables.php');
+        $migration->down();
         foreach ($tables as $table) {
             $this->assertFalse(Schema::hasTable($table));
         }
-        Artisan::call('migrate', ['--force' => true]);
+        $migration->up();
         foreach ($tables as $table) {
             $this->assertTrue(Schema::hasTable($table));
         }

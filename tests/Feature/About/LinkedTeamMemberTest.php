@@ -10,6 +10,7 @@ use App\Models\ContentLog;
 use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\TestImages;
@@ -61,9 +62,11 @@ class LinkedTeamMemberTest extends TestCase
         $this->assertTrue(Schema::hasColumn('team_members', 'user_id'));
         $this->assertNull($this->entry()->user_id);
 
-        $this->artisan('migrate:rollback', ['--step' => 1, '--path' => 'database/migrations/2026_12_29_100000_add_user_id_to_team_members.php'])->assertSuccessful();
+        // The migration file itself, so a newer migration (R8-19 adds columns to the same table) does not change what this test undoes.
+        $migration = require base_path('database/migrations/2026_12_29_100000_add_user_id_to_team_members.php');
+        $migration->down();
         $this->assertFalse(Schema::hasColumn('team_members', 'user_id'));
-        $this->artisan('migrate')->assertSuccessful();
+        $migration->up();
         $this->assertTrue(Schema::hasColumn('team_members', 'user_id'));
     }
 
@@ -382,5 +385,80 @@ class LinkedTeamMemberTest extends TestCase
 
         $html = $this->get('/about')->assertOk()->getContent();
         $this->assertSame(1, substr_count($html, '<h1'));
+    }
+
+    private function endingTerm(?string $from, ?string $until, string $group = 'board'): TeamMember
+    {
+        $entry = $this->linked();
+        $entry->forceFill(['group' => $group, 'term_from' => $from, 'term_until' => $until])->save();
+
+        return $entry->fresh();
+    }
+
+    public function test_ending_a_membership_ends_an_open_board_term_that_day(): void
+    {
+        $open = $this->endingTerm('2024-01-01', null);
+        $volunteer = $this->endingTerm(null, null, 'governance');
+
+        // 23:30 UTC on 10 December is 00:30 on 11 December in Berlin.
+        app(AnonymizeMember::class)($this->member->fresh(), Carbon::parse('2026-12-10 23:30:00', 'UTC'));
+
+        $this->assertSame('2026-12-11', $open->fresh()->term_until->toDateString());
+        $this->assertSame('2024-01-01', $open->fresh()->term_from->toDateString());
+        $this->assertNull($volunteer->fresh()->term_until);
+    }
+
+    public function test_ending_keeps_an_earlier_term_end(): void
+    {
+        $entry = $this->endingTerm('2024-01-01', '2026-03-31');
+
+        app(AnonymizeMember::class)($this->member->fresh(), Carbon::parse('2026-12-10 12:00:00', 'UTC'));
+
+        $this->assertSame('2026-03-31', $entry->fresh()->term_until->toDateString());
+    }
+
+    public function test_ending_shortens_a_future_term_end(): void
+    {
+        $entry = $this->endingTerm('2024-01-01', '2027-06-30');
+
+        app(AnonymizeMember::class)($this->member->fresh(), Carbon::parse('2026-12-10 12:00:00', 'UTC'));
+
+        $this->assertSame('2026-12-10', $entry->fresh()->term_until->toDateString());
+    }
+
+    public function test_reapply_after_restore_uses_the_original_day(): void
+    {
+        $entry = $this->endingTerm('2024-01-01', null);
+        $day = Carbon::parse('2026-12-10 12:00:00', 'UTC');
+        app(AnonymizeMember::class)($this->member->fresh(), $day);
+        $this->assertSame('2026-12-10', $entry->fresh()->term_until->toDateString());
+
+        // A restore brings the link and an open term back; the reapply passes the original day, so the day is the same.
+        $entry->forceFill(['user_id' => $this->member->id, 'term_until' => null])->save();
+        Carbon::setTestNow('2027-02-01 09:00:00');
+        app(AnonymizeMember::class)($this->member->fresh(), $day);
+        $this->assertSame('2026-12-10', $entry->fresh()->term_until->toDateString());
+        Carbon::setTestNow();
+    }
+
+    public function test_ended_member_shows_as_former_from_the_next_day(): void
+    {
+        $this->endingTerm('2024-01-01', null);
+        $day = Carbon::parse('2026-12-10 12:00:00', 'UTC');
+        Carbon::setTestNow($day);
+        app(AnonymizeMember::class)($this->member->fresh(), $day);
+
+        $board = fn () => preg_match('#<section id="sec-board".*?</section>#s', $this->get('/about')->getContent(), $m) ? $m[0] : '';
+        $history = fn () => preg_match('#<section id="sec-history".*?</section>#s', $this->get('/about')->getContent(), $m) ? $m[0] : '';
+
+        // On the day itself: still under "Board Members", without institution or photo.
+        $this->assertStringContainsString('Rafael Monteiro', $board());
+        $this->assertStringNotContainsString('Porto Games Lab', $board());
+        $this->assertStringNotContainsString('Rafael Monteiro', $history());
+
+        Carbon::setTestNow('2026-12-11 12:00:00');
+        $this->assertStringNotContainsString('Rafael Monteiro', $board());
+        $this->assertStringContainsString('Rafael Monteiro, Board member 2024 to 2026', $history());
+        Carbon::setTestNow();
     }
 }

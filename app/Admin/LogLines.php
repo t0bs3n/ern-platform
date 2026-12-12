@@ -41,6 +41,10 @@ final class LogLines
             return '('.$m[1].' '.((int) $m[1] === 1 ? 'row' : 'rows').')';
         }
 
+        if ($row instanceof MemberAdminLog && preg_match('/^ordinary vote:(\d+)$/', $detail, $m)) {
+            return '(by a vote of a General Assembly, vote '.$m[1].')';
+        }
+
         return $detail;
     }
 
@@ -75,12 +79,14 @@ final class LogLines
             MemberAdminLog::ASSEMBLY_ENDED => 'Ended a General Assembly',
             MemberAdminLog::ATTENDANCE_ADDED => 'Added {member} to the attendance list of a General Assembly',
             MemberAdminLog::ATTENDANCE_REMOVED => 'Removed {member} from the attendance list of a General Assembly',
+            MemberAdminLog::MINUTES_UPLOADED => 'Uploaded the signed minutes of a General Assembly',
             MemberAdminLog::VOTE_OPENED => 'Opened a vote at a General Assembly',
             MemberAdminLog::VOTE_CLOSED => 'Closed a vote at a General Assembly',
             MemberAdminLog::VOTE_CANCELED => 'Canceled a vote at a General Assembly',
             MemberAdminLog::VOTE_CONFIRMED => 'Confirmed a vote result at a General Assembly',
             MemberAdminLog::ACCEPTANCE_SET => 'Recorded that an elected candidate accepted',
             MemberAdminLog::ACCEPTANCE_REMOVED => 'Removed the acceptance of an elected candidate',
+            MemberAdminLog::BOARD_UPDATED => 'Updated the board list from a General Assembly',
             MemberAdminLog::MAILING_CANCELED => 'Stopped sending an e-mail to all members',
             default => (string) $row->action,
         };

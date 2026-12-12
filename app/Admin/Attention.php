@@ -2,6 +2,7 @@
 
 namespace App\Admin;
 
+use App\Assembly\AssemblyAttention;
 use App\Backup\BackupCopy;
 use App\Database\CandidateQueue;
 use App\Database\SearchStatus;
@@ -43,6 +44,11 @@ final class Attention
                     array_unshift($items, ['text' => 'A member left more than 21 days ago and is not ended yet. Data protection law allows one month.', 'owner' => 'Admin', 'action' => 'Open the member', 'url' => $url]);
                 }
             }
+            array_push($items, ...app(AssemblyAttention::class)->memberLines(now()));
+        }
+
+        if (Gate::allows('run-assembly')) {
+            array_push($items, ...app(AssemblyAttention::class)->assemblyLines(now()));
         }
 
         if (Gate::allows('manage-teaching')) {

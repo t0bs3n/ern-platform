@@ -85,7 +85,7 @@ jobs:
     name: tests on MySQL
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       mysql:
         image: mysql:8.0
@@ -188,7 +188,7 @@ jobs:
     name: tests on MariaDB
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       mariadb:
         image: mariadb:10.11

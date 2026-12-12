@@ -42,10 +42,17 @@ class VoteResult
                 $candidate->forceFill($line)->save();
             }
         } else {
+            $passed = Outcome::question($tally, (string) $vote->majority)['passed'];
             $values += [
                 'yes_count' => (int) $tally['yes'], 'no_count' => (int) $tally['no'], 'abstain_count' => (int) $tally['abstain'],
-                'passed' => Outcome::question($tally, (string) $vote->majority)['passed'],
+                'passed' => $passed,
             ];
+            if ($vote->isUnopposed()) {
+                $line = Outcome::unopposed($passed, (int) $tally['yes']);
+                foreach (AssemblyCandidate::query()->where('vote_id', $vote->id)->get() as $candidate) {
+                    $candidate->forceFill($line)->save();
+                }
+            }
         }
         $vote->forceFill($values);
 

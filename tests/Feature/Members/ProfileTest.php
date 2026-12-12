@@ -541,6 +541,54 @@ class ProfileTest extends TestCase
         $this->assertFalse((bool) $this->member->fresh()->show_photo_on_about);
     }
 
+    private const ON_ABOUT_LINE = 'You are on About Us: your name and institution are shown there publicly.';
+
+    public function test_profile_says_when_about_us_shows_the_member_publicly(): void
+    {
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()->assertDontSee(self::ON_ABOUT_LINE);
+
+        // Volunteer terms are ignored: an ended term does not hide the line.
+        $this->linkedEntry(null, 'governance')
+            ->forceFill(['term_until' => now(config('ern.event_timezone'))->subDay()->toDateString()])->save();
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()
+            ->assertSee('Show my photo on About Us')->assertSee(self::ON_ABOUT_LINE);
+    }
+
+    public function test_profile_line_shows_for_a_board_entry_with_an_open_term_only(): void
+    {
+        $entry = $this->linkedEntry();
+        $this->actingAs($this->member)->get('/members/profile')->assertSee(self::ON_ABOUT_LINE);
+
+        $entry->forceFill(['term_until' => TeamMember::today()])->save();
+        $this->actingAs($this->member)->get('/members/profile')->assertSee(self::ON_ABOUT_LINE);
+
+        $entry->forceFill(['term_until' => now(config('ern.event_timezone'))->subDay()->toDateString()])->save();
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()
+            ->assertSee('Show my photo on About Us')->assertDontSee(self::ON_ABOUT_LINE);
+
+        // An ended board entry plus an open volunteer entry: the volunteer entry shows the member.
+        $this->linkedEntry(null, 'governance');
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()->assertSee(self::ON_ABOUT_LINE);
+    }
+
+    public function test_profile_line_is_for_the_signed_in_members_own_link_only(): void
+    {
+        $this->linkedEntry(User::factory()->create());
+
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()->assertDontSee(self::ON_ABOUT_LINE);
+    }
+
+    public function test_profile_line_is_fixed_text_and_the_institution_stays_escaped(): void
+    {
+        $this->member->forceFill(['institution' => '<script>alert(1)</script> (example)'])->save();
+        $this->linkedEntry();
+
+        $this->actingAs($this->member)->get('/members/profile')->assertOk()
+            ->assertSee(self::ON_ABOUT_LINE)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
+    }
+
     public function test_member_cannot_change_another_members_switch(): void
     {
         $other = User::factory()->create();

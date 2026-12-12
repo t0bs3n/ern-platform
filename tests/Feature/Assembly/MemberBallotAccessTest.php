@@ -76,4 +76,44 @@ class MemberBallotAccessTest extends TestCase
         $this->actingAs($member)->post('/members/assemblies/'.$this->assembly->id.'/votes/abc/ballot', ['ballot_answer' => 'yes'])->assertNotFound();
         $this->assertNothingStored();
     }
+
+    private function soloVote(): AssemblyVote
+    {
+        $this->vote = $this->unopposed($this->assembly, AssemblyVote::OPEN, null, 'Una Solo (example)', ['position' => 2]);
+
+        return $this->vote;
+    }
+
+    public function test_guest_ended_and_unapproved_cannot_cast_on_unopposed(): void
+    {
+        $this->soloVote();
+        $ended = User::factory()->ordinary()->create(['membership_ended_at' => now()]);
+        $unapproved = User::factory()->unapproved()->ordinary()->create();
+        $this->attend($this->assembly, $ended);
+        $this->attend($this->assembly, $unapproved);
+
+        $this->actingAs($ended)->post($this->address(), ['ballot_answer' => 'yes'])->assertForbidden();
+        $this->actingAs($unapproved)->post($this->address(), ['ballot_answer' => 'yes'])->assertForbidden();
+        auth()->logout();
+        $this->flushSession();
+        $this->post($this->address(), ['ballot_answer' => 'yes'])->assertRedirect('/members/sign-in');
+
+        $this->assertNothingStored();
+    }
+
+    public function test_extraordinary_and_absent_member_refused_on_unopposed(): void
+    {
+        $this->soloVote();
+        $extraordinary = User::factory()->extraordinary()->create();
+        $this->attend($this->assembly, $extraordinary);
+        $absent = User::factory()->ordinary()->create();
+        $leaving = $this->attend($this->assembly, $member = User::factory()->ordinary()->create(['membership_end_requested_at' => now()]));
+
+        foreach ([$extraordinary, $absent, $member] as $user) {
+            $this->actingAs($user)->post($this->address(), ['ballot_answer' => 'yes'])->assertStatus(422);
+        }
+
+        $this->assertNothingStored();
+        $this->assertNotNull($leaving->id);
+    }
 }

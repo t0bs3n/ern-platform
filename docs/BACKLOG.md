@@ -1837,7 +1837,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - For an elected candidate, the admin ticks "Accepted the election" (`POST .../candidates/{candidate}/accepted`).
 - Test: Each majority rule at the edge (50% exactly is not passed, 75% exactly passes for three quarters, abstentions ignored, zero votes cast); elections with clear ranks, a tie at the last place, a tie inside, a candidate with no vote not elected; the mismatch refusal; confirm deletes voters, ballots and exclusions and keeps the counts; results show to a member only after closing; "Accepted the election"; access and the fresh password check on the confirm address.
 
-### [ ] R8-15 Result sheet and minutes
+### [x] R8-15 Result sheet and minutes (2026-12-12)
 - Model: opus
 - Needs: R8-14, question 1
 - Can: The minute taker gets a result sheet with everything the minutes need, and every member reads the attendance, the results and the signed minutes (§ 15 (6), (7)).
@@ -1849,7 +1849,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Nothing of this on a public page.
 - Test: The sheet holds the names present, the counts and the elected; a PDF uploads and a renamed image is refused; the download for a member, 404 before upload, a guest sent to sign-in, an ended account refused; the record shows only confirmed results; access on the admin addresses as stated for the release.
 
-### [ ] R8-16 Making an extraordinary member ordinary from the result
+### [x] R8-16 Making an extraordinary member ordinary from the result (2026-12-12)
 - Model: opus
 - Needs: R8-14
 - Can: After the assembly votes an extraordinary member into an ordinary one (§ 5 (6)), an admin applies it with one click, logged with the assembly and the vote (decided 9 December 2026).
@@ -1887,7 +1887,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The member page (R8-01) shows the board warning when a linked entry exists and the kind leaves `ordinary`: "This member is on the board. The office ends with the ordinary membership (statutes § 9 (2)). Update About Us." R8-19 narrows it to open terms. Match on the link `team_members.user_id`, never on the name.
 - Test: Link and unlink with `content_log` lines; the page shows profile data while linked; the photo shows only with the switch; the photo address answers 404 without a link, without the switch or without a photo; the researcher link only for a signed-in member and a listed account; ending the membership unlinks and keeps the name; an editor links, a member and a Database Lead are refused with 403, a guest is sent to sign-in.
 
-### [ ] R8-19 Board terms and former board members
+### [x] R8-19 Board terms and former board members (2026-12-12)
 - Model: opus
 - Needs: R8-18, question 5
 - Can: Each board entry has a term; ended terms move to "Former board members" on About Us with their years (decided by Tobi on 9 December 2026).
@@ -1898,7 +1898,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `AnonymizeMember`: an open term of a linked entry ends on the day the membership ends (§ 9 (2)).
 - Test: Current and former split by date (fake clock); years shown as one or two; the old text block still shows; ending a membership ends an open term; an editor changes terms, a member is refused with 403, a guest is sent to sign-in; About Us answers 200 with one h1.
 
-### [ ] R8-20 "Update the board list" after an election
+### [x] R8-20 "Update the board list" after an election (2026-12-12)
 - Model: opus
 - Needs: R8-14, R8-19, question 1, question 4
 - Can: After a board election an admin makes the elected the current board on About Us, numbered by result, and the others former, in one step. Admin rights stay a separate manual step (decided 9 December 2026).
@@ -1910,7 +1910,24 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Afterwards the line "About Us shows the new board. Admin rights did not change: give or remove them under Members." (new wording). Nobody gets or loses a role here.
 - Test: A block election and three separate elections give the right order and roles; ties and missing acceptances refuse; re-elected keep their entry; not re-elected become former; roles in `user_roles` are unchanged; access and the fresh password check.
 
-### [ ] R8-21 Overview lines for the assembly
+### [x] R8-31 Unopposed elections name their candidate (2026-12-12)
+- Model: opus
+- Needs: R8-14, R8-20
+- Can: An election with one candidate for one place (often the 1st or 2nd chair) is still held as a Yes, No or Abstain question, but the question names its candidate, so a passed question counts as that person's election, the acceptance can be recorded, and "Update the board list" can use it (decided by Tobi on 12 December 2026).
+- Do:
+  - When an admin sets up an election with one candidate for one place, offer to hold it as a question with that candidate attached (instead of the current refusal "Hold this as a question instead"). The ballot is Yes, No, Abstain; the majority is the simple majority of the question; the candidate is elected when it passes.
+  - The result card, the record (R8-15), "Accepted the election" (R8-14) and "Update the board list" (R8-20) treat such a vote as a one-place election of that candidate. The candidate must be a current ordinary member, checked when added and again at open.
+  - Secrecy as for every vote (R8-11); no new table if the existing candidate rows can carry it.
+- Test: Setting up, voting Yes/No/Abstain, the elected outcome when it passes and none when it fails, the acceptance tick, and that "Update the board list" accepts it as a 1st Chair or 2nd Chair election; wrong roles refused.
+
+### [x] R8-32 The profile says when About Us shows a member publicly (2026-12-12)
+- Model: sonnet
+- Needs: R8-18
+- Can: A member linked to an About Us entry reads on the profile that their name and institution are shown there publicly (decided by Tobi on 12 December 2026).
+- Do: Only while the member's account is linked to an About Us entry, the profile's Visibility card shows: "You are on About Us: your name and institution are shown there publicly." (new wording, for Tobi to approve in R8-29), next to the existing "Show my photo on About Us" switch. No change to what About Us shows.
+- Test: The line shows for a linked member and not for an unlinked one; a member who is linked only by an ended board term does not see it; escaping.
+
+### [x] R8-21 Overview lines for the assembly (2026-12-12)
 - Model: opus
 - Needs: R8-20
 - Can: Admins see on the admin overview what the assembly and the e-mails to members need next.
@@ -1923,10 +1940,10 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "An e-mail to all members has paused for more than 30 minutes" (action "Open the e-mail");
   - "A vote result of <title> waits for confirmation" (action "Open the assembly");
   - "The signed minutes of <title> are not uploaded yet" (30 days after the end);
-  - "The board list waits for the election result of <title>" (an ended assembly with a confirmed board election and no update).
+  - "The board list waits for the election result of <title>" (an ended assembly with a confirmed board election and no update). A confirmed election is a vote for which `AssemblyVote::electsPeople()` is true, which includes an unopposed election (R8-31).
 - Test: Each line appears with matching data and goes when done; a lecture team member, an editor, a Database Lead and a plain member see none of them.
 
-### [ ] R8-22 Privacy list and policy draft for the General Assembly
+### [x] R8-22 Privacy list and policy draft for the General Assembly (2026-12-12)
 - Model: sonnet
 - Needs: R8-21
 - Can: The board has everything it needs to write the privacy section of release 8.
@@ -1949,6 +1966,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 ### [H] R8-26 The list of ordinary and extraordinary members
 - Needs: R8-02, R1-23
 - Tobi: See `docs/HUMAN_TODO.md`, R8-26. The board gives an admin the list of who is an ordinary and who is an extraordinary member, and who is honorary. Tobi places it on the live server and runs "Set kinds of membership" (trial run first). Never on staging, never in the chat or GitHub.
+
+### [ ] R8-33 A volunteer who leaves ERN goes from About Us
+- Model: opus
+- Needs: R8-19, R8-22
+- Can: When a membership ends, a volunteer entry linked to that account is removed from About Us; board entries keep name and years under "Former ERN Board Members" as decided (decided by Tobi on 12 December 2026).
+- Do: In `AnonymizeMember::unlinkAboutUs()` (same transaction and lock), delete linked entries of the group "governance" and write the usual content log line (ids only); board entries stay as they are. Also on a restore's re-applied ending (R1-32). Add `'member_mailings.refused_user_id' => 'unlink'` to `AnonymizeMember::REFERENCES` (found by the R8-22 review), with a test. Update `docs/privacy-policy-draft.md` and `docs/privacy-release-8.md` where they describe it (they already say it is decided).
+- Test: Ending the membership of a member linked to a volunteer entry removes the entry and logs it; a board entry of the same member stays with name and years; an unlinked volunteer entry with the same name is untouched; the restore path does the same.
 
 ### [ ] R8-27 Accessibility and phone pass
 - Model: sonnet
@@ -1974,12 +1998,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: none. The check sheet is a document; the people who check it in R8-29 are the test.
 
 ### [H] R8-29 Release check on staging, with a trial vote among the board
-- Needs: R8-28, R8-24, R8-25
+- Needs: R8-28, R8-24, R8-25, R8-31, R8-33
 - Tobi: See `docs/HUMAN_TODO.md`, R8-29. Start the upload to staging. A person who did not build it works through `docs/checks/release-8.md`. Then the board holds a trial vote on staging with their own staging accounts (invented names are fine; their own e-mail addresses), before the first real assembly. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R8-30 General Assembly on live
 - Needs: R8-29, R8-23, R8-26, R1-23
-- Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (the overview line of R8-21 is gone), and that the first invitation goes out at least 14 days before the assembly.
+- Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (prepare the first assembly as a draft, then check on the overview that the line "members have no kind of membership set" is gone, or use the filter "Kind not set" on the member list), and that the first invitation goes out at least 14 days before the assembly.
 
 ## Release 4: Conference pages (outline)
 

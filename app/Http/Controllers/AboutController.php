@@ -11,11 +11,14 @@ class AboutController extends Controller
 {
     public function about(): View
     {
+        $today = TeamMember::today();
+
         return view('about.about', [
             'mission' => $this->block('about-mission'),
             'history' => $this->block('about-history'),
             'former' => $this->block('about-former-board'),
-            'board' => TeamMember::inGroup('board')->withAccount()->get(),
+            'board' => TeamMember::currentBoard($today)->withAccount()->get(),
+            'formerBoard' => TeamMember::formerBoard($today)->withAccount()->get(),
             'governance' => TeamMember::inGroup('governance')->withAccount()->get(),
             'figures' => config('ern.member_figures'),
         ]);

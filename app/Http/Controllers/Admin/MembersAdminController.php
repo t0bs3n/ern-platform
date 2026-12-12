@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Assembly\ApplyMakeOrdinary;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateMembershipKindRequest;
@@ -100,8 +101,7 @@ class MembersAdminController extends Controller
                     'byPost' => $listed(MemberMailingFailure::BY_POST),
                     'unusable' => $listed(MemberMailingFailure::UNUSABLE),
                     // Members approved after the last e-mail went out never got the invitation.
-                    'joined' => $mailing->finished_at === null ? collect()
-                        : $named((new MailingRecipients)->query()->where('approved_at', '>', $mailing->finished_at)),
+                    'joined' => $mailing->finished_at === null ? collect() : $named((new MailingRecipients)->joinedAfter($mailing)),
                 ];
             });
 
@@ -172,7 +172,7 @@ class MembersAdminController extends Controller
         // the ordinary membership (statutes § 9 (2)). Nothing changes by itself.
         $onBoard = $member->membership_kind !== MembershipKind::Ordinary && TeamMember::boardEntryOf($member);
 
-        return view('admin.members.show', ['member' => $member->load('roles'), 'onBoard' => $onBoard]);
+        return view('admin.members.show', ['member' => $member->load('roles'), 'onBoard' => $onBoard, 'ordinarySince' => ApplyMakeOrdinary::since($member)]);
     }
 
     /** An admin sets the kind of membership and the honorary mark (R8-01). Gate and fresh password check are on the route. */

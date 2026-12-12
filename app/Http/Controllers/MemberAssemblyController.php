@@ -2,16 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Assembly\AssemblyRecord;
 use App\Assembly\Attendance;
 use App\Assembly\OpenVotes;
 use App\Assembly\PageState;
+use App\Assembly\SignedMinutes;
 use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
 use App\Models\AssemblyVote;
+use App\Teaching\UnitSlides;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The General Assemblies in the member area (R8-09). The gate `use-member-area` runs first (route middleware), then the
@@ -57,8 +62,29 @@ class MemberAssemblyController extends Controller
             // The results of closed and confirmed votes, in the chair's order (R8-14). Never an open vote: no count exists for it.
             'results' => AssemblyVote::query()->where('assembly_id', $assembly->id)->whereIn('status', [AssemblyVote::CLOSED, AssemblyVote::CONFIRMED])
                 ->orderBy('position')->orderBy('id')->with('candidates')->get(),
+            // An ended assembly shows its record instead (R8-15): the confirmed results, the attendance and the signed minutes.
+            'record' => $assembly->status === Assembly::ENDED ? AssemblyRecord::of($assembly) : null,
+            'hasMinutes' => $assembly->status === Assembly::ENDED && SignedMinutes::exists($assembly->minutes_path, $assembly->id),
             'typed' => $typed,
         ];
+    }
+
+    /**
+     * The signed minutes (R8-15): one download for every member and admin. Only an ended assembly with a file of its own answers; everything else
+     * (not ended, no file, a path that is not this assembly's, a missing file) answers 404 the same way. Always an attachment, never shown in the page.
+     */
+    public function minutes(string $assembly): StreamedResponse
+    {
+        $assembly = Assembly::visibleToMembers()->findOrFail($assembly);
+        $path = $assembly->minutes_path;
+        abort_unless($assembly->status === Assembly::ENDED && SignedMinutes::exists($path, $assembly->id), 404);
+
+        return Storage::disk('local')->download($path, 'general-assembly-'.$assembly->localStart()->format('Y-m-d').'-minutes.pdf', [
+            'Content-Type' => 'application/pdf',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-store, private',
+            'Content-Security-Policy' => UnitSlides::DOWNLOAD_CSP,
+        ]);
     }
 
     public function state(string $assembly): JsonResponse
