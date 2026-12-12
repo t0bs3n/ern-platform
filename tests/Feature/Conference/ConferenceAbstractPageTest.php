@@ -230,14 +230,20 @@ class ConferenceAbstractPageTest extends TestCase
         $this->assertStringNotContainsString('in preparation', $html);
     }
 
-    public function test_an_abstract_with_a_recording_shows_nothing_about_it_yet(): void
+    public function test_a_shown_recording_appears_and_an_unagreed_one_does_not(): void
     {
-        $a = $this->abstract('Recorded talk');
-        DB::table('conference_abstracts')->where('id', $a->id)->update(['recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'recording_agreed' => true, 'recording_soon' => true, 'transcript' => "0:01 Transcript words here.\n"]);
+        $shown = $this->abstract('Recorded talk');
+        DB::table('conference_abstracts')->where('id', $shown->id)->update(['recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'recording_agreed' => true, 'transcript' => "0:01 Transcript words here.\n"]);
+        $unagreed = $this->abstract('Unagreed talk', ['position' => 9]);
+        DB::table('conference_abstracts')->where('id', $unagreed->id)->update(['recording_provider' => 'youtube', 'recording_id' => 'zzzzzzzzzzz', 'recording_agreed' => false, 'transcript' => "0:01 Hidden words here.\n"]);
 
-        $html = $this->get($this->url($a))->assertOk()->getContent();
-        $this->assertStringNotContainsString('abcdefghijk', $html);
-        $this->assertStringNotContainsString('Transcript words here', $html);
+        $html = $this->get($this->url($shown))->assertOk()->getContent();
+        $this->assertStringContainsString('data-embed="https://www.youtube-nocookie.com/embed/abcdefghijk?start=0"', $html);
+        $this->assertStringContainsString('Transcript words here.', $html);
+
+        $html = $this->get($this->url($unagreed))->assertOk()->assertSee('No recording is available for this talk')->getContent();
+        $this->assertStringNotContainsString('zzzzzzzzzzz', $html);
+        $this->assertStringNotContainsString('Hidden words here', $html);
     }
 
     public function test_the_hidden_abstract_is_absent_from_the_list_too(): void

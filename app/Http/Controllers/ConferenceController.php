@@ -7,7 +7,10 @@ use App\Conference\AbstractSearch;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\Page;
+use App\Support\Input;
 use App\Support\Markdown;
+use App\Teaching\Transcript;
+use App\Teaching\TranscriptSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -93,7 +96,7 @@ class ConferenceController extends Controller
      * One abstract (R4-06). Looked up inside its conference; a draft conference, a draft or hidden abstract
      * and an abstract of another conference answer 404 exactly like an unknown address.
      */
-    public function abstract(string $slug, string $id): View
+    public function abstract(Request $request, string $slug, string $id): View
     {
         $conference = Conference::where('slug', $slug)->first();
         abort_if($conference === null || $conference->isDraft(), 404);
@@ -112,6 +115,17 @@ class ConferenceController extends Controller
 
         $position = $book->search(fn (ConferenceAbstract $a) => $a->id === $abstract->id);
 
+        // The transcript is read only when the recording is shown (R4-10): a withheld, unagreed or "in preparation" row never loads it.
+        $query = '';
+        $passages = [];
+        if ($abstract->showsRecording()) {
+            $stored = ConferenceAbstract::public()->where('conference_id', $conference->id)->whereKey($abstract->id)->value('transcript');
+            $query = mb_substr(trim(Input::text($request->query('tq'))), 0, TranscriptSearch::QUERY_MAX);
+            $passages = Transcript::passages(is_string($stored) ? $stored : null);
+        }
+        $words = TranscriptSearch::words($query);
+        $matches = TranscriptSearch::filter($passages, $words);
+
         return view('conferences.abstract', [
             'conference' => $conference,
             'abstract' => $abstract,
@@ -123,6 +137,12 @@ class ConferenceController extends Controller
             // The list tab exists for past conferences only.
             'hasList' => $conference->status === Conference::PAST,
             'sessionLine' => $abstract->format === 'online' ? 'Pre-recorded talk' : null,
+            'recording' => $abstract->recording(),
+            'passages' => $passages,
+            'matches' => $matches,
+            'matchCount' => count(array_filter($matches)),
+            'words' => $words,
+            'query' => $query,
         ]);
     }
 

@@ -2166,7 +2166,7 @@ More answers from Tobi on 12 December 2026:
   - Content log `abstract` `edited`; the agreement change writes the new action word `agreement` (ids only).
 - Test: each accepted and refused address of R3-04 (reuse its cases); the transcript forms; the agreement needs a date and a source; unticking hides the recording on the abstract page and the "Video" tag at once; a withheld title is refused with the message, also when posted by hand; access as stated for the release.
 
-### [ ] R4-10 Recording and transcript on the abstract page
+### [x] R4-10 Recording and transcript on the abstract page (2026-12-12)
 - Model: opus
 - Needs: R4-06, R4-09, R3-07
 - Can: A visitor watches the talk on its abstract page, after pressing "Play here", and searches what was said in the transcript; for the two withheld talks the page shows only the abstract.
