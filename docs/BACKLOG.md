@@ -2053,6 +2053,10 @@ More answers from Tobi on 12 December 2026:
 - **No agreement, no video hint:** a talk without the presenters' agreement shows nothing about a video, not even "in preparation".
 - **Early abstracts:** abstracts can be public before the program, as soon as the conference team publishes them.
 - **Conference team:** the ERN conference committee; Tobi gives the role to each member on live.
+- **An author asks to take an abstract down:** the conference team hides the page ("Hide", R4-04); the published PDF stays as the record.
+- **Online links:** a session may link a public stream only; meeting links never go on the site (R4-11).
+- **Citation:** APA 7.
+- **Sponsors of past years:** they stay on that conference's pages as a record, never on the start page or a new conference.
 
 ### [ ] R4-01 Add a conference as a draft, and the new conference details
 - Model: sonnet
@@ -2128,7 +2132,7 @@ More answers from Tobi on 12 December 2026:
   - `GET /conferences/{slug}/abstracts/{id}` (`whereNumber`), scoped to the conference, 404 for anything not public.
   - The line "<session line> · <format> · Conference abstract, as printed in the <name> Book of Abstracts", h1 title, byline, "More by" with each author name linking to the database search by that name (`/database?author=`).
   - The sections (headings as stored, text as paragraphs), Keywords with the line "A keyword shows all <name> abstracts that carry it." (links to `?keyword=`), References as a list. A reference that holds a DOI of a published database entry gets the tag "In the database" linking to it (matched on the DOI only, never on words; new behavior, the mockup matched by text).
-  - Aside "Cite this abstract": "<authors> (<year>). <title>. In <name> Book of Abstracts (p. <page>). Esports Research Network." (without the page part when there is none), visible as text, with "Copy citation" from `ern.js`. "In the book": "<name> Book of Abstracts, page N", the session line or "Pre-recorded talk", "Back to all abstracts". "Related talks": up to three, by shared keywords (words longer than 3 letters, not "esports") and shared authors as in the mockup.
+  - Aside "Cite this abstract" in APA 7 (decided by Tobi on 12 December 2026), authors as "Surname, I." joined as APA does, with the existing APA helper of R2-01 where it fits: "<authors> (<year>). <title> [Abstract]. In <name> Book of Abstracts (p. <page>). Esports Research Network." (without the page part when there is none), visible as text, with "Copy citation" from `ern.js`. "In the book": "<name> Book of Abstracts, page N", the session line or "Pre-recorded talk", "Back to all abstracts". "Related talks": up to three, by shared keywords (words longer than 3 letters, not "esports") and shared authors as in the mockup.
   - "Previous abstract" and "Next abstract" by position. The mockup's "Save" button is an idea and is left out.
   - Leave the place for the recording and the transcript (R4-10) and the teaching unit link (R4-21).
 - Test: 200 for a public abstract; 404 for a draft, a hidden one, one of another conference and a draft conference; the citation with and without a page; the DOI match links only to a published entry and never matches on text; previous and next; related talks never include the abstract itself; exactly one h1; text with `<script>` in a section shows as text.
@@ -2185,6 +2189,7 @@ More answers from Tobi on 12 December 2026:
   - Times are typed as date and `HH:MM` in the conference's zone and stored in UTC; the end must be after the start and on the same day; a session outside the conference's dates gets a warning, not a refusal (pre-conference workshops).
   - Kinds: `parallel` ("Parallel session"), `plenary` ("Plenary"), `keynote`, `panel`, `poster`, `workshop`, `break`.
   - Content log kind `program`.
+  - Each session may carry one public stream link ("Watch online", decided by Tobi on 12 December 2026): only `https` addresses of YouTube, Twitch or the ERN Live page, checked like R3-04; meeting links (Zoom, Teams and others, any address with a passcode) are refused with "Only public stream links. Meeting links go to registered people from the host." The Program tab shows "Watch online" for a session with a link, opening in a new tab.
 - Test: add, rename and remove rooms and sessions; a room with talks cannot be removed; times round-trip in the conference's zone across a daylight saving change (a conference in early November in New York); end before start refused; access as stated for the release, on every address.
 
 ### [ ] R4-12 Program editor: talks in the sessions, and publishing the program
