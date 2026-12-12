@@ -323,7 +323,7 @@ class LinkedTeamMemberTest extends TestCase
         $this->get('/about/people/'.$entry->id.'/photo')->assertNotFound();
     }
 
-    public function test_ending_membership_unlinks_keeps_current_name_empties_affiliation_hides_photo(): void
+    public function test_ending_membership_unlinks_the_board_entry_and_deletes_the_volunteer_entry(): void
     {
         $entry = $this->linked();
         $volunteer = $this->entry(['group' => 'governance', 'name' => 'Old Copy']);
@@ -333,15 +333,120 @@ class LinkedTeamMemberTest extends TestCase
 
         app(AnonymizeMember::class)($this->member->fresh(), now());
 
-        foreach ([$entry, $volunteer] as $row) {
-            $fresh = $row->fresh();
-            $this->assertNull($fresh->user_id);
-            $this->assertSame('Rafaela Monteiro', $fresh->name);
-            $this->assertNull($fresh->affiliation);
-        }
-        $this->assertSame(2, ContentLog::where('action', 'unlinked')->whereNull('actor_id')->count());
+        $fresh = $entry->fresh();
+        $this->assertNull($fresh->user_id);
+        $this->assertSame('Rafaela Monteiro', $fresh->name);
+        $this->assertNull($fresh->affiliation);
+        $this->assertNull($volunteer->fresh());
+        $this->assertSame(1, ContentLog::where('action', 'unlinked')->whereNull('actor_id')->count());
+        $this->assertSame(1, ContentLog::where('action', 'deleted')->whereNull('actor_id')->count());
         $this->get('/about')->assertSee('Rafaela Monteiro')->assertDontSee('Porto Games Lab (example)')->assertDontSee('/about/people/');
         $this->get('/about/people/'.$entry->id.'/photo')->assertNotFound();
+    }
+
+    public function test_ending_deletes_a_linked_volunteer_entry_and_logs_deleted_with_ids_only(): void
+    {
+        $volunteer = $this->endingTerm(null, null, 'governance');
+        $id = $volunteer->id;
+
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+
+        $this->assertNull(TeamMember::find($id));
+        $lines = ContentLog::all();
+        $this->assertCount(1, $lines);
+        $this->assertSame('person', $lines[0]->kind);
+        $this->assertSame('deleted', $lines[0]->action);
+        $this->assertNull($lines[0]->actor_id);
+        $this->assertSame($id, (int) $lines[0]->item_id);
+        $this->assertStringNotContainsString('Rafael', json_encode($lines[0]->getAttributes()));
+        $this->assertStringNotContainsString('Treasurer', json_encode($lines[0]->getAttributes()));
+    }
+
+    public function test_the_volunteer_disappears_from_about_us_at_once_and_its_photo_answers_404(): void
+    {
+        $volunteer = $this->endingTerm(null, null, 'governance');
+        $volunteer->forceFill(['role_title' => 'Volunteer Lead (example)'])->save();
+        $this->savePhoto($this->member);
+        $this->get('/about')->assertSee('Rafael Monteiro')->assertSee('Volunteer Lead (example)');
+        $this->get('/about/people/'.$volunteer->id.'/photo')->assertOk();
+
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+
+        $this->get('/about')->assertDontSee('Rafael Monteiro')->assertDontSee('Volunteer Lead (example)');
+        $this->get('/about/people/'.$volunteer->id.'/photo')->assertNotFound();
+    }
+
+    public function test_a_board_entry_of_the_same_member_stays_with_name_and_years(): void
+    {
+        $board = $this->endingTerm('2024-01-01', null);
+        $volunteer = $this->entry(['group' => 'governance']);
+        $volunteer->forceFill(['user_id' => $this->member->id])->save();
+        $day = Carbon::parse('2026-12-10 12:00:00', 'UTC');
+        Carbon::setTestNow($day);
+
+        app(AnonymizeMember::class)($this->member->fresh(), $day);
+
+        $row = $board->fresh();
+        $this->assertSame('Rafael Monteiro', $row->name);
+        $this->assertNull($row->affiliation);
+        $this->assertNull($row->user_id);
+        $this->assertSame('2026-12-10', $row->term_until->toDateString());
+        $this->assertNull($volunteer->fresh());
+        Carbon::setTestNow('2026-12-11 12:00:00');
+        preg_match('#<section id="sec-history".*?</section>#s', $this->get('/about')->getContent(), $m);
+        $this->assertStringContainsString('Rafael Monteiro', $m[0] ?? '');
+        $this->assertStringContainsString('2024 to 2026', $m[0] ?? '');
+        Carbon::setTestNow();
+    }
+
+    public function test_an_unlinked_volunteer_entry_with_the_same_name_is_untouched(): void
+    {
+        $typed = $this->entry(['group' => 'governance', 'name' => 'Rafael Monteiro', 'affiliation' => 'Typed Institute (example)']);
+
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+
+        $row = $typed->fresh();
+        $this->assertNotNull($row);
+        $this->assertSame('Rafael Monteiro', $row->name);
+        $this->assertSame('Typed Institute (example)', $row->affiliation);
+        $this->assertSame(0, ContentLog::count());
+    }
+
+    public function test_a_volunteer_entry_linked_to_another_member_is_untouched(): void
+    {
+        $other = User::factory()->ordinary()->create();
+        $theirs = $this->entry(['group' => 'governance']);
+        $theirs->forceFill(['user_id' => $other->id])->save();
+
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+
+        $this->assertSame($other->id, $theirs->fresh()->user_id);
+        $this->assertSame(0, ContentLog::count());
+    }
+
+    public function test_ending_twice_deletes_once_and_logs_once(): void
+    {
+        $this->endingTerm(null, null, 'governance');
+
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+        app(AnonymizeMember::class)($this->member->fresh(), now());
+
+        $this->assertSame(1, ContentLog::where('action', 'deleted')->count());
+    }
+
+    public function test_a_failed_ending_keeps_the_volunteer_entry(): void
+    {
+        $volunteer = $this->endingTerm(null, null, 'governance');
+        User::updating(fn () => throw new \RuntimeException('The database refused.'));
+
+        try {
+            app(AnonymizeMember::class)($this->member->fresh(), now());
+            $this->fail('The ending should have failed.');
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertSame($this->member->id, $volunteer->fresh()->user_id);
+        $this->assertSame(0, ContentLog::where('action', 'deleted')->count());
     }
 
     public function test_ending_membership_twice_after_restore_is_harmless(): void
@@ -405,7 +510,7 @@ class LinkedTeamMemberTest extends TestCase
 
         $this->assertSame('2026-12-11', $open->fresh()->term_until->toDateString());
         $this->assertSame('2024-01-01', $open->fresh()->term_from->toDateString());
-        $this->assertNull($volunteer->fresh()->term_until);
+        $this->assertNull($volunteer->fresh());
     }
 
     public function test_ending_keeps_an_earlier_term_end(): void

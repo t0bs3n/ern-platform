@@ -6,9 +6,11 @@ use App\Enums\Role;
 use App\Members\EndMembership;
 use App\Members\ErasureList;
 use App\Members\ErasureListException;
+use App\Models\ContentLog;
 use App\Models\MemberAdminLog;
 use App\Models\MembershipDecision;
 use App\Models\Publication;
+use App\Models\TeamMember;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -432,6 +434,18 @@ class EndMembershipTest extends TestCase
         $this->fresh()->actingAs($editor)->get($this->url())->assertForbidden();
         $this->fresh()->actingAs($editor)->post($this->url())->assertForbidden();
         $this->assertTrue($this->member->fresh()->isApproved());
+    }
+
+    public function test_an_editor_cannot_remove_a_volunteer_entry_through_the_end_address(): void
+    {
+        $editor = User::factory()->withRoles(Role::Editor)->create();
+        $entry = TeamMember::create(['group' => 'governance', 'name' => 'Lukas Brandt', 'role_title' => 'Volunteer (example)']);
+        $entry->forceFill(['user_id' => $this->member->id])->save();
+
+        $this->fresh()->actingAs($editor)->post($this->url())->assertForbidden();
+
+        $this->assertSame($this->member->id, $entry->fresh()->user_id);
+        $this->assertSame(0, ContentLog::count());
     }
 
     public function test_every_role_without_admin_is_refused_with_403_on_both_addresses(): void

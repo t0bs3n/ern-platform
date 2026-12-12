@@ -1967,7 +1967,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R8-02, R1-23
 - Tobi: See `docs/HUMAN_TODO.md`, R8-26. The board gives an admin the list of who is an ordinary and who is an extraordinary member, and who is honorary. Tobi places it on the live server and runs "Set kinds of membership" (trial run first). Never on staging, never in the chat or GitHub.
 
-### [ ] R8-33 A volunteer who leaves ERN goes from About Us
+### [x] R8-33 A volunteer who leaves ERN goes from About Us (2026-12-12)
 - Model: opus
 - Needs: R8-19, R8-22
 - Can: When a membership ends, a volunteer entry linked to that account is removed from About Us; board entries keep name and years under "Former ERN Board Members" as decided (decided by Tobi on 12 December 2026).
