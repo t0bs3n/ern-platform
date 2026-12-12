@@ -1910,7 +1910,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Afterwards the line "About Us shows the new board. Admin rights did not change: give or remove them under Members." (new wording). Nobody gets or loses a role here.
 - Test: A block election and three separate elections give the right order and roles; ties and missing acceptances refuse; re-elected keep their entry; not re-elected become former; roles in `user_roles` are unchanged; access and the fresh password check.
 
-### [ ] R8-31 Unopposed elections name their candidate
+### [x] R8-31 Unopposed elections name their candidate (2026-12-12)
 - Model: opus
 - Needs: R8-14, R8-20
 - Can: An election with one candidate for one place (often the 1st or 2nd chair) is still held as a Yes, No or Abstain question, but the question names its candidate, so a passed question counts as that person's election, the acceptance can be recorded, and "Update the board list" can use it (decided by Tobi on 12 December 2026).

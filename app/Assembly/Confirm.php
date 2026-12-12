@@ -125,6 +125,9 @@ class Confirm
                 if ((int) $candidate->votes !== (int) $vote->yes_count) {
                     return false;
                 }
+                if ($candidate->outcome !== ($vote->passed ? AssemblyCandidate::ELECTED : AssemblyCandidate::NOT_ELECTED)) {
+                    return false;
+                }
             }
         }
 

@@ -92,9 +92,11 @@ class MemberBallotAccessTest extends TestCase
         $this->attend($this->assembly, $ended);
         $this->attend($this->assembly, $unapproved);
 
-        $this->post($this->address(), ['ballot_answer' => 'yes'])->assertRedirect('/members/sign-in');
         $this->actingAs($ended)->post($this->address(), ['ballot_answer' => 'yes'])->assertForbidden();
         $this->actingAs($unapproved)->post($this->address(), ['ballot_answer' => 'yes'])->assertForbidden();
+        auth()->logout();
+        $this->flushSession();
+        $this->post($this->address(), ['ballot_answer' => 'yes'])->assertRedirect('/members/sign-in');
 
         $this->assertNothingStored();
     }

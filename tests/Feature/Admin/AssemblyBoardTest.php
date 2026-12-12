@@ -802,6 +802,21 @@ class AssemblyBoardTest extends TestCase
         $this->assertSame(['1st Chair', '2nd Chair', 'Deputy 1', 'Deputy 2'], $rows->pluck('role_title')->all());
     }
 
+    public function test_unopposed_deputies_with_one_place_are_applied(): void
+    {
+        $p = $this->people();
+        $first = $this->solo('1st Chair (invented)', $p['anna'], position: 1);
+        $second = $this->solo('2nd Chair (invented)', $p['ben'], position: 2);
+        $deputies = $this->solo('Deputies (invented)', $p['dan'], position: 3);
+
+        $this->applyUse([$first->id => 'chair1', $second->id => 'chair2', $deputies->id => 'deputies'])->assertSessionHasNoErrors();
+
+        $rows = TeamMember::where('group', 'board')->orderBy('position')->get();
+        $this->assertSame(['Anna Alder', 'Ben Birke', 'Dan Dorn'], $rows->pluck('name')->all());
+        $this->assertSame(['1st Chair', '2nd Chair', 'Deputy 1'], $rows->pluck('role_title')->all());
+        $this->assertNotNull($deputies->fresh()->applied_at);
+    }
+
     public function test_unopposed_chair_mixed_with_contested_chair(): void
     {
         $p = $this->people();

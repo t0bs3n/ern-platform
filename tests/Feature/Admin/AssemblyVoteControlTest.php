@@ -85,6 +85,7 @@ class AssemblyVoteControlTest extends TestCase
         $vote = $vote->fresh();
         $this->assertSame(['election', 'open'], [$vote->kind, $vote->status]);
         $this->assertFalse($vote->isUnopposed());
+        $this->actingAs($this->admin)->get($this->path($assembly, $vote))->assertDontSee('One candidate for one place');
     }
 
     public function test_two_candidates_for_one_place_stay_an_election(): void
@@ -95,6 +96,7 @@ class AssemblyVoteControlTest extends TestCase
         $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/open'))->assertSessionHasNoErrors();
 
         $this->assertSame(['election', 'open'], [$vote->fresh()->kind, $vote->fresh()->status]);
+        $this->actingAs($this->admin)->get($this->path($assembly, $vote))->assertDontSee('One candidate for one place');
     }
 
     /** @return array<string, array{0: string}> */

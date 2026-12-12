@@ -367,6 +367,10 @@ class AssemblyVoteAccessTest extends TestCase
             $this->actingAs(User::factory()->withRoles(...$roles)->create())->post($address, ['accepted' => '1'])->assertForbidden();
         }
 
+        auth()->logout();
+        $this->flushSession();
+        $this->post($address, ['accepted' => '1'])->assertRedirect('/members/sign-in');
+
         $this->assertNull($person->fresh()->accepted_at);
     }
 }

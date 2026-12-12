@@ -523,7 +523,15 @@ class MemberBallotTest extends TestCase
 
         $this->assertStringContainsString('Do you elect Una Solo (example) as Auditor (example)?', $html);
         $this->assertStringContainsString('<h3 class="x-card-h" style="margin:0">Auditor (example)</h3>', $html);
-        $this->assertSame(1, preg_match_all('/name="ballot_answer"/', substr($html, strpos($html, 'id="vote-'.$solo->id.'"')), $m) ? 1 : 0);
+        $start = strpos($html, 'id="vote-'.$solo->id.'"');
+        $this->assertNotFalse($start);
+        $next = strpos($html, 'id="vote-', $start + 1);
+        $card = $next === false ? substr($html, $start) : substr($html, $start, $next - $start);
+        $this->assertSame(3, preg_match_all('/<input[^>]*name="ballot_answer"[^>]*>/', $card, $inputs));
+        foreach ($inputs[0] as $input) {
+            $this->assertStringContainsString('type="radio"', $input);
+        }
+        $this->assertStringNotContainsString('ballot_candidates', $card);
         $this->assertStringContainsString('id="a-'.$solo->id.'-yes"', $html);
         $this->assertStringContainsString('id="a-'.$solo->id.'-abstain"', $html);
     }
@@ -542,7 +550,10 @@ class MemberBallotTest extends TestCase
         foreach ([$absent, $extraordinary, $other] as $member) {
             $this->page($member)->assertOk()->assertDontSee('Una Solo')->assertSee('Auditor (example)');
         }
-        foreach (['/', '/about', '/news', '/events', '/database', '/members/assemblies/'.$this->assembly->id, '/feed'] as $address) {
+        auth()->logout();
+        $this->flushSession();
+        $this->get('/members/assemblies/'.$this->assembly->id)->assertRedirect('/members/sign-in');
+        foreach (['/', '/about', '/news', '/events', '/database', '/feed'] as $address) {
             $this->assertStringNotContainsString('Una Solo', (string) $this->get($address)->getContent(), $address);
         }
     }

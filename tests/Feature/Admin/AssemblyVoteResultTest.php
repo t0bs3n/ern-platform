@@ -657,6 +657,30 @@ class AssemblyVoteResultTest extends TestCase
         $this->assertSame(3, AssemblyVoter::query()->where('vote_id', $vote->id)->count());
     }
 
+    public function test_confirm_refuses_when_unopposed_candidate_outcome_disagrees_with_passed(): void
+    {
+        $vote = $this->unopposedVote(['yes', 'yes', 'no']);
+        $this->close($vote);
+        $vote->candidates()->first()->forceFill(['outcome' => 'not_elected'])->save();
+
+        $this->confirm($vote)->assertSessionHasErrors('vote');
+
+        $this->assertSame(Confirm::MISMATCH, session('errors')->first('vote'));
+        $this->assertSame('closed', $vote->fresh()->status);
+    }
+
+    public function test_confirm_refuses_when_failed_unopposed_candidate_is_marked_elected(): void
+    {
+        $vote = $this->unopposedVote(['yes', 'no', 'no']);
+        $this->close($vote);
+        $vote->candidates()->first()->forceFill(['outcome' => 'elected'])->save();
+
+        $this->confirm($vote)->assertSessionHasErrors('vote');
+
+        $this->assertSame(Confirm::MISMATCH, session('errors')->first('vote'));
+        $this->assertSame('closed', $vote->fresh()->status);
+    }
+
     public function test_acceptance_tick_for_elected_unopposed_candidate(): void
     {
         $vote = $this->unopposedVote(['yes', 'yes']);
