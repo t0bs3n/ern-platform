@@ -1943,7 +1943,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "The board list waits for the election result of <title>" (an ended assembly with a confirmed board election and no update). A confirmed election is a vote for which `AssemblyVote::electsPeople()` is true, which includes an unopposed election (R8-31).
 - Test: Each line appears with matching data and goes when done; a lecture team member, an editor, a Database Lead and a plain member see none of them.
 
-### [ ] R8-22 Privacy list and policy draft for the General Assembly
+### [x] R8-22 Privacy list and policy draft for the General Assembly (2026-12-12)
 - Model: sonnet
 - Needs: R8-21
 - Can: The board has everything it needs to write the privacy section of release 8.
@@ -1971,7 +1971,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Model: opus
 - Needs: R8-19, R8-22
 - Can: When a membership ends, a volunteer entry linked to that account is removed from About Us; board entries keep name and years under "Former ERN Board Members" as decided (decided by Tobi on 12 December 2026).
-- Do: In `AnonymizeMember::unlinkAboutUs()` (same transaction and lock), delete linked entries of the group "governance" and write the usual content log line (ids only); board entries stay as they are. Also on a restore's re-applied ending (R1-32). Update `docs/privacy-policy-draft.md` and `docs/privacy-release-8.md` where they describe it (they already say it is decided).
+- Do: In `AnonymizeMember::unlinkAboutUs()` (same transaction and lock), delete linked entries of the group "governance" and write the usual content log line (ids only); board entries stay as they are. Also on a restore's re-applied ending (R1-32). Add `'member_mailings.refused_user_id' => 'unlink'` to `AnonymizeMember::REFERENCES` (found by the R8-22 review), with a test. Update `docs/privacy-policy-draft.md` and `docs/privacy-release-8.md` where they describe it (they already say it is decided).
 - Test: Ending the membership of a member linked to a volunteer entry removes the entry and logs it; a board entry of the same member stays with name and years; an unlinked volunteer entry with the same name is untouched; the restore path does the same.
 
 ### [ ] R8-27 Accessibility and phone pass

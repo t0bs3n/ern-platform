@@ -143,3 +143,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R8-31: An election with one candidate for one place is held as "Do you elect <name> as <office>?" with Yes, No or Abstain; the candidate is elected with more Yes than No and can then be used for the board list.
 - 2026-12-12 R8-21: The admin overview reminds admins of what the assembly needs: kinds not set, the invitation deadline, members to invite in writing, paused e-mails, results to confirm, minutes to upload and the board list to update.
 - 2026-12-12 R8-32: A member shown on About Us reads on the profile that name and institution are shown there publicly.
+- 2026-12-12 R8-22: A plain list of what the General Assembly part stores (docs/privacy-release-8.md) and the matching updates to the privacy policy draft, for the board.
