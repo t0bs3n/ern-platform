@@ -64,6 +64,8 @@ final class BoardUpdate
 
     public const CHANGED = 'The board list or the result changed since the preview. Check the preview again.';
 
+    public const SAME_APPLIED = 'The board list was updated from another election of this assembly already.';
+
     public const LATER_APPLIED = "A later assembly's result is on the board list already.";
 
     /** What the success page says. Admin rights are a separate step (decided by Tobi, 9 December 2026). */
@@ -226,8 +228,22 @@ final class BoardUpdate
                 return 'The board list was updated from this election on '.$vote->applied_at->setTimezone($assembly->timezone ?: Assembly::DEFAULT_TIMEZONE)->format('j F Y').' already.';
             }
         }
+        // A second, different set from one assembly: the assembly row is locked above, so two applications of it never run side by side.
+        $sameApplied = AssemblyVote::query()->where('assembly_id', $assembly->id)->where('kind', AssemblyVote::ELECTION)->whereNotNull('applied_at');
+        if ($lock) {
+            $sameApplied->sharedLock();
+        }
+        if ($sameApplied->exists()) {
+            return self::SAME_APPLIED;
+        }
+        // The lock of the assembly row does not stop a concurrent apply of a LATER assembly (another row). The fingerprint covers it: that
+        // apply rewrites board entries, and the entries are part of the snapshot, so this apply then answers CHANGED.
         $later = AssemblyVote::query()->where('kind', AssemblyVote::ELECTION)->whereNotNull('applied_at')
-            ->whereHas('assembly', fn ($q) => $q->where('starts_at', '>', $assembly->starts_at)->where('status', '!=', Assembly::CANCELED))->exists();
+            ->whereHas('assembly', fn ($q) => $q->where('starts_at', '>', $assembly->starts_at)->where('status', '!=', Assembly::CANCELED));
+        if ($lock) {
+            $later->sharedLock();
+        }
+        $later = $later->exists();
         if ($later) {
             return self::LATER_APPLIED;
         }

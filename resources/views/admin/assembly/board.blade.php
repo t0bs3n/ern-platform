@@ -15,7 +15,7 @@
             <a class="x-link" href="{{ route('admin.assembly.edit', $assembly) }}">Back to the assembly</a>
         </div>
 
-        @if ($refusal !== null)
+        @if ($refusal !== null && ! ($notEnded && $refusal === \App\Assembly\BoardUpdate::NOT_ENDED))
             <div class="x-card" role="alert"><p class="x-small" style="margin:0">{{ $refusal }}</p></div>
         @endif
 

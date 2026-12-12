@@ -1898,7 +1898,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `AnonymizeMember`: an open term of a linked entry ends on the day the membership ends (§ 9 (2)).
 - Test: Current and former split by date (fake clock); years shown as one or two; the old text block still shows; ending a membership ends an open term; an editor changes terms, a member is refused with 403, a guest is sent to sign-in; About Us answers 200 with one h1.
 
-### [ ] R8-20 "Update the board list" after an election
+### [x] R8-20 "Update the board list" after an election (2026-12-12)
 - Model: opus
 - Needs: R8-14, R8-19, question 1, question 4
 - Can: After a board election an admin makes the elected the current board on About Us, numbered by result, and the others former, in one step. Admin rights stay a separate manual step (decided 9 December 2026).

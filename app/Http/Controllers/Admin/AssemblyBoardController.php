@@ -32,7 +32,7 @@ class AssemblyBoardController extends Controller
         if (is_string($use)) {
             $refusal = $use;
             $use = null;
-        } elseif ($use !== null) {
+        } elseif ($use !== null && $assembly->status === Assembly::ENDED) {
             $result = $update->plan($assembly, $use);
             is_string($result) ? $refusal = $result : $plan = $result;
         }

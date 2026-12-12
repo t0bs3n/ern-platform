@@ -164,6 +164,21 @@ class AssemblyBoardTest extends TestCase
             ->assertSessionHasErrors(['board' => BoardUpdate::NOT_ENDED]);
     }
 
+    public function test_not_ended_assembly_with_a_choice_shows_the_sentence_once(): void
+    {
+        $open = $this->assembly(Assembly::OPEN, '2027-04-12 18:00');
+        $vote = $this->confirmed('Board election (invented)', 3, [], 1, $open);
+
+        $page = $this->preview([$vote->id => 'whole'], $open)->assertOk();
+        $this->assertSame(1, substr_count($page->getContent(), BoardUpdate::NOT_ENDED));
+        $page->assertDontSee('Update the board list</button>', false);
+
+        $this->fresh()->followingRedirects()->post($this->address($open), ['use' => [$vote->id => 'whole'], 'fingerprint' => str_repeat('a', 64)])
+            ->assertOk()->assertSee(BoardUpdate::NOT_ENDED);
+        $after = $this->fresh()->get($this->address($open).'?'.http_build_query(['use' => [$vote->id => 'whole']]));
+        $this->assertSame(1, substr_count($after->getContent(), BoardUpdate::NOT_ENDED));
+    }
+
     public function test_no_confirmed_election_sentence(): void
     {
         $this->fresh()->get($this->address())->assertOk()->assertSee('This assembly has no confirmed election.')->assertDontSee('Show the preview');
@@ -585,6 +600,29 @@ class AssemblyBoardTest extends TestCase
         $this->assertRefused([$vote->id => 'whole'], "A later assembly's result is on the board list already.");
     }
 
+    public function test_refused_second_set_from_the_same_assembly(): void
+    {
+        $p = $this->people();
+        $first = $this->confirmed('First election (invented)', 2, [$this->elected($p['anna'], 1), $this->elected($p['ben'], 2)]);
+        $second = $this->confirmed('Second election (invented)', 2, [$this->elected($p['cora'], 1), $this->elected($p['dan'], 2)], 2);
+        $this->applyUse([$first->id => 'whole'])->assertSessionHasNoErrors();
+        $this->assertNotNull($first->fresh()->applied_at);
+        $this->assertNull($second->fresh()->applied_at);
+
+        $this->assertRefused([$second->id => 'whole'], BoardUpdate::SAME_APPLIED);
+    }
+
+    public function test_the_first_apply_only_reelects_the_same_people(): void
+    {
+        $p = $this->people();
+        $first = $this->confirmed('First election (invented)', 2, [$this->elected($p['anna'], 1), $this->elected($p['ben'], 2)]);
+        $this->entry('Anna Alder', $p['anna']);
+        $this->entry('Ben Birke', $p['ben']);
+
+        $this->applyUse([$first->id => 'whole'])->assertSessionHasNoErrors();
+        $this->assertSame(2, TeamMember::where('group', 'board')->count());
+    }
+
     public function test_an_earlier_assembly_applied_does_not_block(): void
     {
         $p = $this->people();
@@ -609,6 +647,33 @@ class AssemblyBoardTest extends TestCase
         $this->fresh()->post($this->address(), ['use' => [$vote->id => 'whole'], 'fingerprint' => $m[1]])
             ->assertRedirect()->assertSessionHasErrors(['board' => BoardUpdate::CHANGED]);
         $this->assertSame($before, $this->state());
+    }
+
+    public function test_refused_when_a_winner_stopped_being_ordinary_after_the_preview(): void
+    {
+        $p = $this->people();
+        $vote = $this->wholeBoard($p);
+        $page = $this->preview([$vote->id => 'whole'])->assertOk();
+        $this->assertSame(1, preg_match('/name="fingerprint" value="([0-9a-f]{64})"/', $page->getContent(), $m));
+        $p['ben']->forceFill(['membership_kind' => 'extraordinary'])->save();
+        $before = $this->state();
+
+        $this->fresh()->post($this->address(), ['use' => [$vote->id => 'whole'], 'fingerprint' => $m[1]])
+            ->assertRedirect()->assertSessionHasErrors(['board' => 'Ben Birke is no longer an ordinary member and cannot be on the board (statutes § 9 (2)).']);
+        $this->assertSame($before, $this->state());
+    }
+
+    public function test_term_dates_follow_the_assembly_zone_just_after_midnight(): void
+    {
+        $p = $this->people();
+        $night = $this->assembly(Assembly::ENDED, '2027-03-12 00:30', 'Europe/Berlin');
+        $vote = $this->confirmed('Night election (invented)', 3, [$this->elected($p['cora'], 3), $this->elected($p['anna'], 1), $this->elected($p['ben'], 2)], 1, $night);
+        $old = $this->entry('Old Member (invented)', null, '2020-01-01');
+
+        $this->applyUse([$vote->id => 'whole'], $night)->assertSessionHasNoErrors();
+
+        $this->assertSame('2027-03-12', TeamMember::where('user_id', $p['anna']->id)->firstOrFail()->term_from->toDateString());
+        $this->assertSame('2027-03-11', $old->fresh()->term_until->toDateString());
     }
 
     public function test_refused_vote_of_other_assembly(): void
