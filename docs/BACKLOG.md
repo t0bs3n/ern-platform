@@ -1974,7 +1974,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: In `AnonymizeMember::unlinkAboutUs()` (same transaction and lock), delete linked entries of the group "governance" and write the usual content log line (ids only); board entries stay as they are. Also on a restore's re-applied ending (R1-32). Add `'member_mailings.refused_user_id' => 'unlink'` to `AnonymizeMember::REFERENCES` (found by the R8-22 review), with a test. Update `docs/privacy-policy-draft.md` and `docs/privacy-release-8.md` where they describe it (they already say it is decided).
 - Test: Ending the membership of a member linked to a volunteer entry removes the entry and logs it; a board entry of the same member stays with name and years; an unlinked volunteer entry with the same name is untouched; the restore path does the same.
 
-### [ ] R8-27 Accessibility and phone pass
+### [x] R8-27 Accessibility and phone pass (2026-12-12)
 - Model: sonnet
 - Needs: R8-21
 - Can: Every page of release 8 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off; voting on a phone is easy.

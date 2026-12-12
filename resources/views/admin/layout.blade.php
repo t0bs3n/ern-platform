@@ -1,5 +1,5 @@
 {{-- The admin area frame: header and tab bar. Pages set $tab (the current tab key) and a 'panel' section. --}}
-@extends('layouts.site', ['nav' => 'members', 'title' => $pageTitle ?? 'Admin area'])
+@extends('layouts.site', ['nav' => 'members', 'title' => $pageTitle ?? 'Admin area', 'formerr' => $formerr ?? 'saved'])
 
 @section('content')
     <div class="container-ern content-wrap x-stack">

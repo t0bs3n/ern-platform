@@ -94,8 +94,10 @@
                             {{-- No member id, no old(): the choice is never kept by the server for the next page. --}}
                             <form method="POST" action="{{ route('members.assemblies.ballot', [$assembly->id, $vote->id]) }}" autocomplete="off" data-ballot class="x-stack" style="gap:.75rem">
                                 @csrf
+                                @php $refused = $errors->getBag('vote_'.$vote->id)->has('ballot'); @endphp
+                                <x-field-error name="ballot" :id="'ballot-'.$vote->id" :bag="'vote_'.$vote->id" />
                                 @if ($election)
-                                    <fieldset class="x-stack" style="gap:.5rem;border:0;padding:0;margin:0">
+                                    <fieldset class="x-stack" id="ballot-{{ $vote->id }}" style="gap:.5rem;border:0;padding:0;margin:0" @if ($refused) aria-invalid="true" aria-describedby="ballot-{{ $vote->id }}-err" @endif>
                                         <legend class="x-small">
                                             @if ((int) $vote->places === 1)
                                                 You have 1 vote. You may also give none.
@@ -112,7 +114,7 @@
                                         <button class="btn btn-outline" type="submit" name="ballot_abstain" value="1">Abstain</button>
                                     </div>
                                 @else
-                                    <fieldset class="x-stack" style="gap:.5rem;border:0;padding:0;margin:0">
+                                    <fieldset class="x-stack" id="ballot-{{ $vote->id }}" style="gap:.5rem;border:0;padding:0;margin:0" @if ($refused) aria-invalid="true" aria-describedby="ballot-{{ $vote->id }}-err" @endif>
                                         <legend class="x-small">{{ $unopposed && $item['candidates']->isNotEmpty() ? 'Do you elect '.$item['candidates']->first()->name.' as '.$vote->title.'?' : 'Your answer' }}</legend>
                                         @foreach (['yes' => 'Yes', 'no' => 'No', 'abstain' => 'Abstain'] as $value => $text)
                                             <label class="x-check" for="a-{{ $vote->id }}-{{ $value }}"><input type="radio" id="a-{{ $vote->id }}-{{ $value }}" name="ballot_answer" value="{{ $value }}" required><span>{{ $text }}</span></label>
