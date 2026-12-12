@@ -57,6 +57,39 @@ class Conference extends Model
         return $this->hasMany(ConferenceAbstract::class);
     }
 
+    /**
+     * The sponsors of this conference, in no order (R4-18). Public pages use only the shown ones, through sponsorsInOrder().
+     *
+     * @return HasMany<ConferenceSponsor, $this>
+     */
+    public function sponsors(): HasMany
+    {
+        return $this->hasMany(ConferenceSponsor::class);
+    }
+
+    /**
+     * The sponsors by level (the order of ConferenceSponsor::LEVELS), then position, then name. Sorted in PHP so that it works
+     * the same on SQLite, MySQL and MariaDB. Only the shown ones unless $onlyShown is false (the admin list).
+     *
+     * @return Collection<int, ConferenceSponsor>
+     */
+    public function sponsorsInOrder(bool $onlyShown = true): Collection
+    {
+        $query = $this->sponsors();
+        if ($onlyShown) {
+            $query->shown();
+        }
+
+        return $query->get()
+            ->sortBy([
+                fn (ConferenceSponsor $a, ConferenceSponsor $b) => $a->levelRank() <=> $b->levelRank(),
+                fn (ConferenceSponsor $a, ConferenceSponsor $b) => $a->position <=> $b->position,
+                fn (ConferenceSponsor $a, ConferenceSponsor $b) => strcasecmp($a->name, $b->name),
+                fn (ConferenceSponsor $a, ConferenceSponsor $b) => $a->id <=> $b->id,
+            ])
+            ->values();
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::DRAFT;

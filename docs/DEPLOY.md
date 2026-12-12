@@ -333,6 +333,8 @@ What a restore does:
 - It applies the permissions that speakers or the lecture team withdrew after the backup again (see "Teaching after a restore"). It prints how many units and proposals.
 - It compares the admin, final editor and member-management roles before and after, and prints how many members differ. If that number is not 0, an admin opens **System** and checks each change in the card "Last restore". The output of the workflow is public, so it shows numbers only, never a name or a member number.
 
+Sponsors removed since the backup are back: the conference team checks the sponsor lists. Logo files are not in the backup: a sponsor whose file is missing shows its name, and the team uploads the logo again.
+
 A restore also brings back the two-factor settings of that night: an admin who set up a new phone or new codes since then uses the old ones or asks another admin to remove it.
 
 Everything entered after the backup was made is gone from the site. It is still in the safety copy.

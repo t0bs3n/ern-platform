@@ -20,6 +20,8 @@ class ContentLog extends Model
 
     public const KIND_CONFERENCE = 'conference';
 
+    public const KIND_SPONSOR = 'sponsor';
+
     public const CREATED = 'created';
 
     public const EDITED = 'edited';
@@ -27,6 +29,10 @@ class ContentLog extends Model
     public const DELETED = 'deleted';
 
     public const PUBLISHED = 'published';
+
+    public const HIDDEN = 'hidden';
+
+    public const AGREEMENT = 'agreement';
 
     public const LINKED = 'linked';
 

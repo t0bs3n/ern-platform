@@ -72,9 +72,9 @@ Two new tables and one new action word. Ids, words, times and one coded value; n
 |---|---|---|
 | id | bigint | |
 | actor_id | foreign key to `users`, nullable, set to null if the user row is ever deleted | the editor |
-| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference` |
+| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference`, `sponsor` (R4-18; `abstract` and `program` follow with their tasks in release 4) |
 | item_id | unsigned bigint | no foreign key: the item may be deleted, the line stays |
-| action | string(20) | `created`, `edited`, `deleted` |
+| action | string(20) | `created`, `edited`, `deleted`, `published`, `hidden`, `agreement` (the last three added by R4-18; `linked`, `unlinked` and `imported` belong to other tasks) |
 | created_at | timestamp | rows are never changed; index for the listing and the deleting job (R1-39) |
 
 Every successful save and every delete writes one line, in the same database transaction as the change. A preview, a refused request and a form with errors write nothing. Saving without changing anything still writes a line: the editor pressed Save. The privacy policy, the imprint and the code of conduct are pages. A new controller in these tabs has to write its line too (`ContentLog::write`).
@@ -983,6 +983,8 @@ Guests: the agenda of a visitor without an account lives in the browser's local 
 
 Removing a sponsor deletes its logo file after the commit. No contact person, address or contract is stored.
 
+As built by R4-18: migration `2027_01_04_100000_create_conference_sponsors_table`, index `(conference_id, shown, level)`. The level order lives in code (`ConferenceSponsor::LEVELS`, the array order is the rank), not in the database; `Conference::sponsorsInOrder()` sorts by rank, then `position`, then name, in PHP. The logo is at most 800 by 400 pixels (never enlarged), PNG only, at most 2 MB uploaded (PNG or JPEG in, judged by content; SVG is refused). `ConferenceSponsor::logoUrl()` adds `?v=` and the first 8 characters of the sha1 of the path, so a replaced logo is not served from a browser's cache. Only a path of the shape `sponsors/<conference id>/<40 letters or digits>.png` for the sponsor's own conference is ever read or deleted. Log lines (kind `sponsor`, ids only): `created`, `edited` (also logo replaced or removed), `deleted`, plus `agreement` when `agreed_on` changes and `published` or `hidden` when `shown` changes, all in the same transaction. A restore brings back a sponsor removed since the backup (name and link; and `shown` as it was): the conference team checks the sponsor lists (docs/DEPLOY.md).
+
 ### teaching_units: new column
 
 | Field | Type | Notes |
@@ -1027,7 +1029,7 @@ Removing a sponsor deletes its logo file after the commit. No contact person, ad
 ### Changes to earlier sections (made by the release 4 task that builds each part)
 
 1. **"Release 1: ending a membership (R1-31)", table "Other places", first row:** `user_roles`, `saved_publications` → add `conference_agenda_items` ("the member's rows are deleted").
-2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row lists `page`, `news`, `person`, `notice`, `event`, `conference` → add `abstract`, `program`, `sponsor`. The `action` row lists `created`, `edited`, `deleted` → add `published`, `hidden`, `imported`, `agreement` (the code already has `linked` and `unlinked` from R8-18; the line can name them too). The sentence "who saved or deleted what in the Content and Conference tabs" stays true.
+2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row lists `page`, `news`, `person`, `notice`, `event`, `conference` → add `abstract`, `program`, `sponsor`. The `action` row lists `created`, `edited`, `deleted` → add `published`, `hidden`, `imported`, `agreement` (the code already has `linked` and `unlinked` from R8-18; the line can name them too). The sentence "who saved or deleted what in the Content and Conference tabs" stays true. *Done by R4-18 for `sponsor`, `published`, `hidden` and `agreement`; `abstract`, `program` and `imported` follow with their tasks.*
 3. **"Release 3: Teaching library", `teaching_units`, the line under the table:** "Release 4 may add an `abstract_id` when abstracts exist." → "Release 4 adds `conference_abstract_id` (see "Release 4: Conference pages")." Also add the column to the table.
 4. **"Release 3", `teaching_log`, row `action`:** add `abstract_linked` to the list.
 5. **"Release 3", "Code that connects it", the `WithheldTalks` bullet:** "Release 4 uses it to hide only recordings, transcripts and teaching units on abstract pages, never the abstract itself." → keep, and add: "Built in R4-03, R4-10 and R4-21: `ConferenceAbstract` refuses a recording, transcript or agreement on a withheld title when saving, and `showsRecording()` checks again when a page is built."

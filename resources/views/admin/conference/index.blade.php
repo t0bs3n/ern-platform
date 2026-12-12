@@ -16,10 +16,21 @@
                                 <span class="x-tag x-grey">Draft, not public</span>
                             @endif
                         </span>
-                        <a class="x-link" href="{{ route('admin.conference.edit', $conference) }}">Edit<span class="x-vh"> {{ $conference->name }}</span></a>
+                        <span class="x-row">
+                            <a class="x-link" href="{{ route('admin.conference.sponsors.index', $conference) }}">Sponsors<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            <a class="x-link" href="{{ route('admin.conference.edit', $conference) }}">Edit<span class="x-vh"> {{ $conference->name }}</span></a>
+                        </span>
                     </li>
                 @endforeach
             </ul>
+        </div>
+        <div class="x-card">
+            <h2 class="x-card-h">Sponsors</h2>
+            <p class="x-muted">Add a logo, choose the level and set the link of the sponsor.</p>
+            @if ($conferences->isNotEmpty())
+                {{-- The newest conference by its first day, a draft included. --}}
+                <a class="btn btn-outline x-btn-sm" href="{{ route('admin.conference.sponsors.index', $conferences->first()) }}">Manage sponsors</a>
+            @endif
         </div>
     @else
         <div>

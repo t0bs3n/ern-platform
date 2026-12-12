@@ -30,6 +30,7 @@ class DatabaseSeeder extends Seeder
             TeachingSeeder::class,
             LectureSeriesSeeder::class,
             ConferenceSeeder::class,
+            ConferenceSponsorSeeder::class,
         ]);
     }
 }

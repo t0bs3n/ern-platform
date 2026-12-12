@@ -2048,7 +2048,7 @@ More answers from Tobi on 12 December 2026:
 - **Registration:** ERNC27 registration stays on the current site until the launch.
 - **Past conferences:** all past conferences get pages. ERNC26 and ERNC27 come from the import; the older books exist only as PDFs, so they are shown in the viewer (R4-19, R4-32), and the conference team adds their abstracts by hand with the editor of R4-04 when it has time.
 - **Own time:** the program also shows each visitor's own time (R4-33).
-- **Sponsors:** on the Sponsors tab, in the band on every tab of that conference, and the top level on the start page (R4-34).
+- **Sponsors:** on the Sponsors tab, in the band on every tab of that conference, and the level Main sponsor on the start page (R4-34).
 - **Authors who are members:** linked only when the member claims the abstract and the conference team confirms (R4-35). No matching by name.
 - **No agreement, no video hint:** a talk without the presenters' agreement shows nothing about a video, not even "in preparation".
 - **Early abstracts:** abstracts can be public before the program, as soon as the conference team publishes them.
@@ -2265,7 +2265,7 @@ More answers from Tobi on 12 December 2026:
 - Do: Optional columns `session`, `date`, `start`, `end`, `room` in the import of R4-08 (all five or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
 - Test: with an invented file: placing, rooms and sessions reused by name, half-filled program columns refused by row number, times across a daylight saving change, the program stays unpublished, a second run does not place a talk twice.
 
-### [ ] R4-18 Sponsors in the Conference tab: levels, logos and links
+### [x] R4-18 Sponsors in the Conference tab: levels, logos and links (2026-12-12)
 - Model: opus
 - Needs: R4-01, R8-17
 - Can: The conference team adds a sponsor with its level, link and logo, and publishes it only once the sponsor has agreed.
@@ -2399,12 +2399,12 @@ More answers from Tobi on 12 December 2026:
 ### [ ] R4-34 Main sponsors on the start page
 - Model: sonnet
 - Needs: R4-20
-- Can: A visitor sees the highest level of sponsors of the upcoming conference on the start page.
+- Can: A visitor sees the main sponsors of the upcoming conference on the start page.
 - Mockup: `js/20-conf.js` (the sponsor band, used as the model); wording new: "Thank you to our sponsors"
 - Do:
-  - On `/`, below the conference block, a small band "Thank you to our sponsors" with the logos of the highest sponsor level of the next published upcoming conference only, each linking where the Sponsors tab links (new tab, `rel="noopener noreferrer"`), and "All sponsors" to the conference's Sponsors tab. Shown only when that level has at least one sponsor with a logo; never for a draft conference; no empty shell.
+  - On `/`, below the conference block, a small band "Thank you to our sponsors" with the logos of the level Main sponsor of the next published upcoming conference only, each linking where the Sponsors tab links (new tab, `rel="noopener noreferrer"`), and "All sponsors" to the conference's Sponsors tab. Shown only when that level has at least one sponsor with a logo; never for a draft conference; no empty shell.
   - Logos through the same address as R4-18; alt text is the sponsor's name.
-- Test: the band shows only the top level; nothing for a draft conference, a past conference or no sponsors; links and alt texts; no address outside the site loads.
+- Test: the band shows only the level Main sponsor; nothing for a draft conference, a past conference or no sponsors; links and alt texts; no address outside the site loads.
 
 ### [ ] R4-35 A member links their own abstract to their researcher page
 - Model: opus

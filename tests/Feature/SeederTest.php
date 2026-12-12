@@ -9,6 +9,7 @@ use App\Models\Page;
 use App\Models\User;
 use Database\Seeders\ApplicationSeeder;
 use Database\Seeders\ConferenceSeeder;
+use Database\Seeders\ConferenceSponsorSeeder;
 use Database\Seeders\ContentSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EventSeeder;
@@ -143,7 +144,7 @@ class SeederTest extends TestCase
     /** @return array<string, array{class-string}> */
     public static function inventedDataSeeders(): array
     {
-        return ['applications' => [ApplicationSeeder::class], 'events' => [EventSeeder::class], 'notices' => [NoticeSeeder::class], 'teaching' => [TeachingSeeder::class], 'conference abstracts' => [ConferenceSeeder::class]];
+        return ['applications' => [ApplicationSeeder::class], 'events' => [EventSeeder::class], 'notices' => [NoticeSeeder::class], 'teaching' => [TeachingSeeder::class], 'conference abstracts' => [ConferenceSeeder::class], 'conference sponsors' => [ConferenceSponsorSeeder::class]];
     }
 
     #[DataProvider('inventedDataSeeders')]
@@ -159,7 +160,7 @@ class SeederTest extends TestCase
             }
         }
 
-        foreach (['membership_applications', 'events', 'notices', 'teaching_units', 'conference_abstracts'] as $table) {
+        foreach (['membership_applications', 'events', 'notices', 'teaching_units', 'conference_abstracts', 'conference_sponsors'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
     }
