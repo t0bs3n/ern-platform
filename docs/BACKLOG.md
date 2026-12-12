@@ -1837,7 +1837,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - For an elected candidate, the admin ticks "Accepted the election" (`POST .../candidates/{candidate}/accepted`).
 - Test: Each majority rule at the edge (50% exactly is not passed, 75% exactly passes for three quarters, abstentions ignored, zero votes cast); elections with clear ranks, a tie at the last place, a tie inside, a candidate with no vote not elected; the mismatch refusal; confirm deletes voters, ballots and exclusions and keeps the counts; results show to a member only after closing; "Accepted the election"; access and the fresh password check on the confirm address.
 
-### [ ] R8-15 Result sheet and minutes
+### [x] R8-15 Result sheet and minutes (2026-12-12)
 - Model: opus
 - Needs: R8-14, question 1
 - Can: The minute taker gets a result sheet with everything the minutes need, and every member reads the attendance, the results and the signed minutes (§ 15 (6), (7)).

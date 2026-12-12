@@ -224,7 +224,7 @@
                 @elseif (! \App\Assembly\SignedMinutes::exists($assembly->minutes_path, $assembly->id))
                     <p class="x-small" role="alert" style="margin:0">{{ \App\Assembly\SignedMinutes::MISSING }}</p>
                 @else
-                    <p class="x-small" style="margin:0">Uploaded on {{ $assembly->minutes_uploaded_at?->format('j F Y') }}. <a class="x-link" href="{{ route('members.assemblies.minutes', $assembly->id) }}">Download the signed minutes</a></p>
+                    <p class="x-small" style="margin:0">Uploaded on {{ $assembly->minutes_uploaded_at?->setTimezone($local->getTimezone())->format('j F Y') }}. <a class="x-link" href="{{ route('members.assemblies.minutes', $assembly->id) }}">Download the signed minutes</a></p>
                 @endif
                 <form class="x-stack" style="gap:1rem" method="POST" enctype="multipart/form-data" action="{{ route('admin.assembly.minutes', $assembly) }}">
                     @csrf

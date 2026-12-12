@@ -40,7 +40,7 @@
     @else
         <ul class="x-stack" style="gap:.25rem;margin:0;padding-left:1.25rem">
             @foreach ($record['counted'] as $row)
-                <li>{{ $row->name }}@if ($sheet) <span class="x-small">({{ $at($row->checked_in_at) ?? 'time not recorded' }} to {{ $row->left_at === null ? 'the end' : $at($row->left_at) }}@if ($row->added_by !== null), added by an admin @endif)</span>@endif</li>
+                <li>{{ $row->name }}@if ($sheet) <span class="x-small">({{ $at($row->checked_in_at) ?? 'time not recorded' }} to {{ $row->left_at === null ? 'the end' : $at($row->left_at) }}{{ $row->added_by !== null ? ', added by an admin' : '' }})</span>@endif</li>
             @endforeach
         </ul>
     @endif

@@ -498,7 +498,8 @@ class AssemblyRecordTest extends TestCase
 
     public function test_a_missing_file_is_said_on_the_assembly_page(): void
     {
-        $assembly = $this->ended(['minutes_path' => 'assemblies/1/minutes-'.str_repeat('b', 40).'.pdf', 'minutes_uploaded_at' => now()]);
+        $assembly = $this->ended();
+        $assembly->forceFill(['minutes_path' => 'assemblies/'.$assembly->id.'/minutes-'.str_repeat('b', 40).'.pdf', 'minutes_uploaded_at' => now()])->save();
 
         $this->actingAs($this->admin)->get('/admin/assembly/'.$assembly->id)->assertSee('The file is missing. Upload the signed minutes again.');
     }
@@ -506,8 +507,10 @@ class AssemblyRecordTest extends TestCase
     public function test_no_record_address_is_public(): void
     {
         $assembly = $this->ended(['chair_name' => 'Chair Public Check']);
-        foreach (['/', '/about', '/news', '/events', '/feed', '/news/feed'] as $address) {
-            $this->assertStringNotContainsString('Chair Public Check', (string) $this->get($address)->getContent(), $address);
+        foreach (['/', '/about', '/news', '/events', '/feed/news.xml', '/feed/database.xml', '/events.ics'] as $address) {
+            $response = $this->get($address);
+            $response->assertOk();
+            $this->assertStringNotContainsString('Chair Public Check', (string) $response->getContent(), $address);
         }
     }
 }

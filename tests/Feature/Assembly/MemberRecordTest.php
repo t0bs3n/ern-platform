@@ -180,11 +180,14 @@ class MemberRecordTest extends TestCase
         $this->row('Public Check Example (example)');
         $this->withMinutes();
 
-        foreach (['/', '/about', '/news', '/events', '/database', '/members', '/feed', '/news/feed'] as $address) {
-            $content = (string) $this->get($address)->getContent();
+        foreach (['/', '/about', '/news', '/events', '/database', '/feed/news.xml', '/feed/database.xml', '/events.ics'] as $address) {
+            $response = $this->get($address);
+            $response->assertOk();
+            $content = (string) $response->getContent();
             $this->assertStringNotContainsString('Public Check Example', $content, $address);
             $this->assertStringNotContainsString('minutes.pdf', $content, $address);
         }
+        $this->assertStringNotContainsString('Public Check Example', (string) $this->get('/members')->getContent());
         $this->get('/members/assemblies/'.$this->assembly->id)->assertRedirect('/members/sign-in');
     }
 
