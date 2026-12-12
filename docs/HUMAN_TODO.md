@@ -213,7 +213,7 @@ The platform collects no date of birth, postal address or phone number, although
   6. Type `/done R8-29`.
 - **R8-30 General Assembly on live.** After the cutover (R1-23), the release check, the privacy policy (R8-23) and the list of kinds (R8-26).
   1. Upload to live with its button on GitHub.
-  2. On the admin overview, check that the line "members have no kind of membership set" is gone, or set the remaining ones by hand.
+  2. Prepare the first assembly as a draft, then check on the admin overview that the line "members have no kind of membership set" is gone, or use the filter "Kind not set" on the member list and set the remaining ones by hand. (The line shows only while an assembly is a draft or invited.)
   3. Prepare the first real assembly early enough that the invitation goes out at least 14 days ahead; invite the members on the list "Invite in writing" by letter on the same day.
   4. Type `/done R8-30`.
 

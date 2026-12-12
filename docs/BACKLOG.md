@@ -1996,7 +1996,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R8-30 General Assembly on live
 - Needs: R8-29, R8-23, R8-26, R1-23
-- Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (the overview line of R8-21 is gone), and that the first invitation goes out at least 14 days before the assembly.
+- Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (prepare the first assembly as a draft, then check on the overview that the line "members have no kind of membership set" is gone, or use the filter "Kind not set" on the member list), and that the first invitation goes out at least 14 days before the assembly.
 
 ## Release 4: Conference pages (outline)
 
