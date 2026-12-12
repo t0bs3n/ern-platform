@@ -101,8 +101,7 @@ class MembersAdminController extends Controller
                     'byPost' => $listed(MemberMailingFailure::BY_POST),
                     'unusable' => $listed(MemberMailingFailure::UNUSABLE),
                     // Members approved after the last e-mail went out never got the invitation.
-                    'joined' => $mailing->finished_at === null ? collect()
-                        : $named((new MailingRecipients)->query()->where('approved_at', '>', $mailing->finished_at)),
+                    'joined' => $mailing->finished_at === null ? collect() : $named((new MailingRecipients)->joinedAfter($mailing)),
                 ];
             });
 

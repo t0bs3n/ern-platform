@@ -33,7 +33,8 @@ trait MakesAssemblyOverview
 
     protected function admin(): User
     {
-        return User::factory()->withRoles(Role::Admin)->create();
+        // Approved long ago, so that the admin is not a member who joined after an invitation went out.
+        return User::factory()->withRoles(Role::Admin)->create(['approved_at' => now()->subDays(100)]);
     }
 
     protected function overview(User $user)
@@ -75,7 +76,7 @@ trait MakesAssemblyOverview
     /** A member the invitation could not reach by e-mail. */
     protected function failure(MemberMailing $mailing, string $reason = MemberMailingFailure::UNUSABLE): User
     {
-        $member = User::factory()->ordinary()->create();
+        $member = User::factory()->ordinary()->create(['approved_at' => now()->subDays(100)]);
         MemberMailingFailure::query()->insert(['mailing_id' => $mailing->id, 'user_id' => $member->id, 'reason' => $reason]);
 
         return $member;

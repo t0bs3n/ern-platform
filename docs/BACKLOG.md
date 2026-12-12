@@ -1927,7 +1927,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Only while the member's account is linked to an About Us entry, the profile's Visibility card shows: "You are on About Us: your name and institution are shown there publicly." (new wording, for Tobi to approve in R8-29), next to the existing "Show my photo on About Us" switch. No change to what About Us shows.
 - Test: The line shows for a linked member and not for an unlinked one; a member who is linked only by an ended board term does not see it; escaping.
 
-### [ ] R8-21 Overview lines for the assembly
+### [x] R8-21 Overview lines for the assembly (2026-12-12)
 - Model: opus
 - Needs: R8-20
 - Can: Admins see on the admin overview what the assembly and the e-mails to members need next.

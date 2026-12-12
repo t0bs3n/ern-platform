@@ -4,13 +4,13 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\Attention;
 use App\Assembly\AssemblyAttention;
+use App\Members\MailingRecipients;
 use App\Models\Assembly;
 use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
 use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
 use App\Models\User;
-use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -137,6 +137,23 @@ class AssemblyAttentionTest extends TestCase
             ->assertDontSee('Too Near Assembly');
     }
 
+    public function test_invite_by_line_uses_the_assemblys_date_when_it_is_still_yesterday_in_new_york(): void
+    {
+        // 03:00 UTC on 10 February is 22:00 on 9 February in New York: the assembly is 16 days ahead there, so the line shows.
+        $this->resetTime();
+        $this->fixTime('2027-02-10 03:00:00');
+        $this->assembly(Assembly::DRAFT, '2027-02-25 18:00', 'America/New_York', ['title' => 'New York Assembly']);
+        // 15 days ahead in New York (but 16 in UTC dates): the last day is 10 February in New York and the line shows too.
+        $this->assembly(Assembly::DRAFT, '2027-02-24 18:00', 'America/New_York', ['title' => 'Near New York Assembly']);
+        // 14 days ahead in New York: nothing.
+        $this->assembly(Assembly::DRAFT, '2027-02-23 18:00', 'America/New_York', ['title' => 'Too Near Assembly']);
+
+        $this->overview($this->admin)->assertOk()
+            ->assertSee('Invite to New York Assembly by 10 February 2027 at the latest')
+            ->assertSee('Invite to Near New York Assembly by 9 February 2027 at the latest')
+            ->assertDontSee('Too Near Assembly');
+    }
+
     // Invited in writing
 
     public function test_invited_in_writing_counts_by_post_and_unusable_rows(): void
@@ -163,6 +180,35 @@ class AssemblyAttentionTest extends TestCase
 
         $this->failure($mailing, MemberMailingFailure::BY_POST);
         $assembly->forceFill(['status' => Assembly::OPEN])->save();
+        $this->overview($this->admin)->assertOk()->assertDontSee('invited in writing');
+    }
+
+    public function test_invited_in_writing_counts_members_approved_after_the_invitation_finished_like_the_page(): void
+    {
+        $assembly = $this->ahead(30, Assembly::INVITED, 'Written Assembly');
+        $mailing = $this->invitation($assembly);
+        $this->failure($mailing, MemberMailingFailure::BY_POST);
+        // Approved after the invitation finished (yesterday): never invited. A member who left and an applicant do not count.
+        User::factory()->ordinary()->create(['approved_at' => now()]);
+        User::factory()->ordinary()->create(['approved_at' => now()->subHours(2), 'membership_ended_at' => now()]);
+        User::factory()->unapproved()->create();
+        // Approved before the invitation finished: not counted.
+        User::factory()->ordinary()->create(['approved_at' => now()->subDays(3)]);
+
+        $this->overview($this->admin)->assertOk()->assertSee('2 members are invited in writing to Written Assembly');
+        // The page lists the same people: one by post and one who joined later.
+        $this->actingAs($this->admin)->get(route('admin.members.by-post'))->assertOk();
+        $this->assertSame(1, (new MailingRecipients)->joinedAfter($mailing)->count());
+    }
+
+    public function test_invited_in_writing_shows_for_a_late_member_alone_and_not_while_the_invitation_runs(): void
+    {
+        $assembly = $this->ahead(30, Assembly::INVITED, 'Written Assembly');
+        $mailing = $this->invitation($assembly);
+        User::factory()->ordinary()->create(['approved_at' => now()]);
+        $this->overview($this->admin)->assertOk()->assertSee('1 member is invited in writing to Written Assembly');
+
+        $mailing->forceFill(['status' => MemberMailing::SENDING, 'finished_at' => null])->save();
         $this->overview($this->admin)->assertOk()->assertDontSee('invited in writing');
     }
 
@@ -218,6 +264,16 @@ class AssemblyAttentionTest extends TestCase
         $this->overview($this->admin)->assertDontSee('went out fewer than');
     }
 
+    public function test_late_invitation_line_goes_when_the_assembly_is_canceled(): void
+    {
+        $late = $this->ahead(10, Assembly::INVITED, 'Late Assembly');
+        $this->invitation($late);
+        $this->overview($this->admin)->assertSee('Some invitations to Late Assembly went out fewer than 14 days ahead');
+
+        $late->forceFill(['status' => Assembly::CANCELED])->save();
+        $this->overview($this->admin)->assertOk()->assertDontSee('went out fewer than');
+    }
+
     public function test_a_stopped_invitation_shows_a_line_until_the_assembly_starts_or_is_canceled(): void
     {
         $assembly = $this->ahead(40, Assembly::INVITED, 'Stopped Assembly');
@@ -270,7 +326,7 @@ class AssemblyAttentionTest extends TestCase
 
     public function test_minutes_line_shows_30_days_after_the_end_and_goes_with_the_upload(): void
     {
-        $recent = $this->ahead(-40, Assembly::ENDED, 'Recent Assembly', ['ended_at' => now()->subDays(29)]);
+        $this->ahead(-40, Assembly::ENDED, 'Recent Assembly', ['ended_at' => now()->subDays(29)]);
         $old = $this->ahead(-50, Assembly::ENDED, 'Old Assembly', ['ended_at' => now()->subDays(30)]);
 
         $this->overview($this->admin)->assertOk()
@@ -279,7 +335,6 @@ class AssemblyAttentionTest extends TestCase
 
         $old->forceFill(['minutes_path' => 'minutes/old.pdf', 'minutes_uploaded_at' => now()])->save();
         $this->overview($this->admin)->assertDontSee('are not uploaded yet');
-        $this->assertNotNull($recent->id);
     }
 
     // The board list
@@ -314,6 +369,16 @@ class AssemblyAttentionTest extends TestCase
         $this->overview($this->admin)->assertOk()->assertDontSee('The board list waits');
     }
 
+    public function test_board_line_waits_for_the_confirmation_of_a_closed_election(): void
+    {
+        $assembly = $this->ahead(-3, Assembly::ENDED, 'Closed Assembly', ['ended_at' => now()->subDays(2)]);
+        $this->electionWith($assembly, AssemblyVote::CLOSED);
+
+        $this->overview($this->admin)->assertOk()
+            ->assertSee('A vote result of Closed Assembly waits for confirmation')
+            ->assertDontSee('The board list waits');
+    }
+
     public function test_board_line_is_absent_for_questions_only(): void
     {
         $assembly = $this->ahead(-3, Assembly::ENDED, 'Questions Assembly', ['ended_at' => now()->subDays(2)]);
@@ -341,12 +406,21 @@ class AssemblyAttentionTest extends TestCase
         $this->overview($this->admin)->assertOk()->assertDontSee('The board list waits');
     }
 
+    public function test_a_canceled_later_assembly_with_an_applied_election_does_not_hide_the_board_line(): void
+    {
+        $this->endedWithBoard(20, 'Earlier Assembly');
+        $later = $this->ahead(10, Assembly::CANCELED, 'Canceled Later Assembly');
+        $this->electionWith($later, AssemblyVote::CONFIRMED, AssemblyCandidate::ELECTED, ['applied_at' => now()]);
+
+        $this->overview($this->admin)->assertOk()->assertSee('The board list waits for the election result of Earlier Assembly');
+    }
+
     // What a line never holds
 
     public function test_no_line_holds_a_member_or_candidate_name(): void
     {
         User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Alpha', 'institution' => 'Alpha University (example)']);
-        $draft = $this->ahead(20, Assembly::DRAFT, 'Draft Assembly');
+        $this->ahead(20, Assembly::DRAFT, 'Draft Assembly');
         $invited = $this->ahead(40, Assembly::INVITED, 'Invited Assembly');
         $mailing = $this->invitation($invited);
         $member = $this->failure($mailing, MemberMailingFailure::BY_POST);
@@ -355,7 +429,6 @@ class AssemblyAttentionTest extends TestCase
         $this->candidate($vote, null, 'Ada Alpha (example)');
         $this->endedWithBoard(5, 'Board Assembly');
         $this->ahead(-60, Assembly::ENDED, 'Minutes Assembly', ['ended_at' => now()->subDays(40)]);
-        $this->assertNotNull($draft->id.$member->id);
 
         $lines = [...app(AssemblyAttention::class)->memberLines(now()), ...app(AssemblyAttention::class)->assemblyLines(now())];
         $this->assertGreaterThanOrEqual(7, count($lines));
@@ -404,6 +477,7 @@ class AssemblyAttentionTest extends TestCase
         $mine = array_values(array_filter($lines, fn ($line) => str_starts_with($line['text'], 'Invite to ')));
         $this->assertCount(1, $mine);
         $this->assertSame('Admin', $mine[0]['owner']);
-        $this->assertSame(CarbonImmutable::now('UTC')->toDateString(), '2027-02-10');
+        $this->assertSame('Open the assembly', $mine[0]['action']);
+        $this->assertSame(route('admin.assembly.edit', Assembly::query()->firstOrFail()->id), $mine[0]['url']);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Assembly;
 
+use App\Members\MailingRecipients;
 use App\Models\Assembly;
 use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
@@ -95,12 +96,14 @@ final class AssemblyAttention
     private function invitedInWriting(): array
     {
         $lines = [];
-        foreach ($this->assemblies(Assembly::INVITED) as $assembly) {
-            $mailingId = $assembly->invitation_mailing_id;
-            if ($mailingId === null) {
+        foreach ($this->assemblies(Assembly::INVITED, ['invitationMailing']) as $assembly) {
+            $mailing = $assembly->invitationMailing;
+            if ($mailing === null) {
                 continue;
             }
-            $n = MemberMailingFailure::query()->where('mailing_id', $mailingId)->count();
+            // The count of the page "Invite in writing": the rows of both reasons, and the members approved after the invitation finished.
+            $n = MemberMailingFailure::query()->where('mailing_id', $mailing->id)->whereIn('reason', [MemberMailingFailure::BY_POST, MemberMailingFailure::UNUSABLE])->count()
+                + (new MailingRecipients)->joinedAfter($mailing)->count();
             if ($n === 0) {
                 continue;
             }
