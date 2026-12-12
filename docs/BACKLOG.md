@@ -1920,6 +1920,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Secrecy as for every vote (R8-11); no new table if the existing candidate rows can carry it.
 - Test: Setting up, voting Yes/No/Abstain, the elected outcome when it passes and none when it fails, the acceptance tick, and that "Update the board list" accepts it as a 1st Chair or 2nd Chair election; wrong roles refused.
 
+### [ ] R8-32 The profile says when About Us shows a member publicly
+- Model: sonnet
+- Needs: R8-18
+- Can: A member linked to an About Us entry reads on the profile that their name and institution are shown there publicly (decided by Tobi on 12 December 2026).
+- Do: Only while the member's account is linked to an About Us entry, the profile's Visibility card shows: "You are on About Us: your name and institution are shown there publicly." (new wording, for Tobi to approve in R8-29), next to the existing "Show my photo on About Us" switch. No change to what About Us shows.
+- Test: The line shows for a linked member and not for an unlinked one; a member who is linked only by an ended board term does not see it; escaping.
+
 ### [ ] R8-21 Overview lines for the assembly
 - Model: opus
 - Needs: R8-20
