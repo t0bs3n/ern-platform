@@ -88,7 +88,7 @@ class AnonymizeMemberTest extends TestCase
         $this->assertNull($row->refused_user_id);
         $this->assertSame(0, (int) $row->refused_runs);
         $this->assertSame(MemberMailing::PAUSED, $row->status);
-        $this->assertSame('refused', $row->pause_reason);
+        $this->assertSame('mail-server', $row->pause_reason);
         $this->assertSame(77, (int) $row->cursor_user_id);
         $this->assertSame('2026-01-01 10:00:00', $row->updated_at->format('Y-m-d H:i:s'));
         $this->assertSame($other->id, $theirs->fresh()->refused_user_id);
