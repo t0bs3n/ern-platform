@@ -24,6 +24,8 @@ class ContentLog extends Model
 
     public const KIND_ABSTRACT = 'abstract';
 
+    public const KIND_PROGRAM = 'program';
+
     public const CREATED = 'created';
 
     public const EDITED = 'edited';
@@ -35,6 +37,13 @@ class ContentLog extends Model
     public const HIDDEN = 'hidden';
 
     public const AGREEMENT = 'agreement';
+
+    // Rooms of the program (R4-11). Sessions use created, edited and deleted.
+    public const ROOM_ADDED = 'room_added';
+
+    public const ROOM_EDITED = 'room_edited';
+
+    public const ROOM_REMOVED = 'room_removed';
 
     public const LINKED = 'linked';
 

@@ -19,6 +19,7 @@
                         </span>
                         <span class="x-row">
                             <a class="x-link" href="{{ route('admin.conference.abstracts.index', $conference) }}">Abstracts<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            <a class="x-link" href="{{ route('admin.conference.program.index', $conference) }}">Program<span class="x-vh"> of {{ $conference->name }}</span></a>
                             <a class="x-link" href="{{ route('admin.conference.sponsors.index', $conference) }}">Sponsors<span class="x-vh"> of {{ $conference->name }}</span></a>
                             <a class="x-link" href="{{ route('admin.conference.edit', $conference) }}">Edit<span class="x-vh"> {{ $conference->name }}</span></a>
                         </span>

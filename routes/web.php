@@ -14,6 +14,8 @@ use App\Http\Controllers\Admin\ConferenceAbstractController;
 use App\Http\Controllers\Admin\ConferenceAbstractDeleteController;
 use App\Http\Controllers\Admin\ConferenceAbstractRecordingController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
+use App\Http\Controllers\Admin\ConferenceProgramController;
+use App\Http\Controllers\Admin\ConferenceProgramSessionController;
 use App\Http\Controllers\Admin\ConferenceSponsorController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
@@ -381,6 +383,20 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             Route::delete('{sponsor}/logo', [ConferenceSponsorController::class, 'removeLogo'])->whereNumber('sponsor')->name('logo.destroy');
             Route::get('{sponsor}/delete', [ConferenceSponsorController::class, 'confirmDelete'])->whereNumber('sponsor')->name('delete');
             Route::delete('{sponsor}', [ConferenceSponsorController::class, 'destroy'])->whereNumber('sponsor')->name('destroy');
+        });
+
+        // The program editor (R4-11): rooms and sessions. A room or session of another conference answers 404.
+        Route::prefix('conference/{conference}/program')->name('admin.conference.program.')->scopeBindings()->group(function () {
+            Route::get('/', [ConferenceProgramController::class, 'index'])->name('index');
+            Route::post('rooms', [ConferenceProgramController::class, 'storeRoom'])->name('rooms.store');
+            Route::put('rooms/{room}', [ConferenceProgramController::class, 'updateRoom'])->whereNumber('room')->name('rooms.update');
+            Route::delete('rooms/{room}', [ConferenceProgramController::class, 'destroyRoom'])->whereNumber('room')->name('rooms.destroy');
+            Route::get('sessions/new', [ConferenceProgramSessionController::class, 'create'])->name('sessions.create');
+            Route::post('sessions', [ConferenceProgramSessionController::class, 'store'])->name('sessions.store');
+            Route::get('sessions/{session}', [ConferenceProgramSessionController::class, 'edit'])->whereNumber('session')->name('sessions.edit');
+            Route::put('sessions/{session}', [ConferenceProgramSessionController::class, 'update'])->whereNumber('session')->name('sessions.update');
+            Route::get('sessions/{session}/delete', [ConferenceProgramSessionController::class, 'confirmDelete'])->whereNumber('session')->name('sessions.delete');
+            Route::delete('sessions/{session}', [ConferenceProgramSessionController::class, 'destroy'])->whereNumber('session')->name('sessions.destroy');
         });
 
         // The abstracts of a conference (R4-04). An abstract of another conference answers 404 (scoped bindings).

@@ -91,6 +91,26 @@ class Conference extends Model
             ->values();
     }
 
+    /**
+     * The rooms of this conference, in the order of the program (R4-11): position, then name.
+     *
+     * @return HasMany<ConferenceRoom, $this>
+     */
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(ConferenceRoom::class)->orderBy('position')->orderBy('name')->orderBy('id');
+    }
+
+    /**
+     * The sessions of this conference by start (R4-11).
+     *
+     * @return HasMany<ConferenceSession, $this>
+     */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(ConferenceSession::class)->orderBy('starts_at')->orderBy('id');
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::DRAFT;

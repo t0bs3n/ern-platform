@@ -132,6 +132,18 @@ final class LogLines
             };
         }
 
+        if ($row->kind === ContentLog::KIND_PROGRAM) {
+            return match ($row->action) {
+                ContentLog::CREATED => 'Added program session '.$row->item_id,
+                ContentLog::EDITED => 'Edited program session '.$row->item_id,
+                ContentLog::DELETED => 'Removed program session '.$row->item_id,
+                ContentLog::ROOM_ADDED => 'Added program room '.$row->item_id,
+                ContentLog::ROOM_EDITED => 'Edited program room '.$row->item_id,
+                ContentLog::ROOM_REMOVED => 'Removed program room '.$row->item_id,
+                default => (string) $row->action.' program '.$row->item_id,
+            };
+        }
+
         if ($row->kind === ContentLog::KIND_ABSTRACT && $row->action === ContentLog::AGREEMENT) {
             return "Changed the presenters' agreement for abstract ".$row->item_id;
         }

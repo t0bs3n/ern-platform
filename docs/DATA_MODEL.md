@@ -952,9 +952,12 @@ A room with slots cannot be removed.
 | kind | string(10) | `parallel`, `plenary`, `keynote`, `panel`, `poster`, `workshop`, `break`. |
 | starts_at, ends_at | timestamp | UTC. The end is after the start, on the same day in the conference's zone. |
 | note | string(300), nullable | Shown under the session's title. |
+| stream_url | string(300), nullable | The public stream ("Watch online"): the address built by `App\Conference\StreamLink` (YouTube, Twitch or the ERN Live page, https only), never the text that was typed. Meeting links are refused. |
 | timestamps | | |
 
 Index `(conference_id, starts_at)`.
+
+As built by R4-11 (`starts_at` and `ends_at` are `datetime` columns holding UTC, as in the assembly tables, because a second NOT NULL `timestamp` column is refused by MariaDB with `explicit_defaults_for_timestamp` off): migrations `2027_01_06_100000_create_conference_rooms_table` (unique `(conference_id, name)`) and `2027_01_07_100000_create_conference_sessions_table`. The program editor (`/admin/conference/{conference}/program`) is the only writer. The day and the two times are typed in the conference's zone and stored in UTC; a time that does not exist on its day (the hour skipped when clocks go forward) is refused, and the end must be after the start. A session on a day outside the conference's dates is saved with a warning. Content log: kind `program`; sessions `created`, `edited`, `deleted` (the session id), rooms `room_added`, `room_edited`, `room_removed` (the room id). Until R4-12 builds `conference_slots`, `ConferenceRoom::talkCount()` and `ConferenceSession::talkCount()` answer 0 when the table is missing (R4-12 removes that guard).
 
 ### conference_slots
 

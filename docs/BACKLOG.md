@@ -2178,7 +2178,7 @@ More answers from Tobi on 12 December 2026:
   - The page's security policy allows the two player frames only as R3-07 does.
 - Test: each state; nothing from YouTube or Twitch in the first response; a withheld row written with a raw query (recording, agreement and transcript set) shows no player, no transcript, no "in preparation" and no link to the video; the transcript search and its links; the Twitch parent is the host of `config('app.url')`.
 
-### [ ] R4-11 Program editor: rooms and sessions
+### [x] R4-11 Program editor: rooms and sessions (2026-12-12)
 - Model: sonnet
 - Needs: R4-01
 - Can: The conference team sets up the rooms of a conference and its sessions by day, with times in the conference's time zone.
@@ -2215,6 +2215,7 @@ More answers from Tobi on 12 December 2026:
 - Do:
   - `/conferences/{slug}/program` for upcoming and past conferences. Day chips as links (`?day=YYYY-MM-DD`, the first day with sessions by default), then each session as a card "<title>" with "<from> to <to>", the rooms side by side (`x-halls`, stacked on a phone), slots with time, linked title (only public abstracts are linked; a slot whose abstract is not public is left out), authors, "· Panel". Items without an abstract show title and speaker line. The line "All times are <time label>." once at the top.
   - Empty day: "No sessions on this day."
+  - A session with `stream_url` shows "Watch online" (opens in a new tab, `rel="noopener noreferrer"`), from the stored address only (R4-11).
   - Before `program_published_at`, an upcoming conference shows a migration-added `program_note` (Markdown, written by the conference team in the edit form) under the fixed line "The program is published here after the review." and the card "How the program will look" ("By day and session, with every talk linked to its abstract, and a personal agenda.") with "See the <name> program" to the newest past conference with a published program. A past conference without a published program has no Program tab.
   - The session line used in R4-05 and R4-06 now comes from the slot: "Session <title> · <Weekday, d Month yyyy> · <time> · <room>"; online talks without a slot read "Pre-recorded talk".
   - Add "Program" to the tab row of upcoming and past conferences (the full row of the upcoming conference comes in R4-22).
