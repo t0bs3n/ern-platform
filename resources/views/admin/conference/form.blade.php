@@ -1,11 +1,12 @@
 @extends('admin.layout', ['tab' => 'conference', 'pageTitle' => 'Edit '.$conference->name.' | Admin area'])
 
 @section('panel')
+    @include('admin.conference._nav', ['part' => 'details'])
     <form class="x-card x-stack" style="gap:1rem;max-width:48rem" method="POST" novalidate action="{{ route('admin.conference.update', $conference) }}">
         @csrf
         @method('PUT')
         <div class="x-row x-between">
-            <h2 class="x-card-h" style="margin:0">Edit {{ $conference->name }}</h2>
+            <h2 class="x-card-h" style="margin:0">Edit {{ $conference->name }}@if ($conference->isDraft()) <span class="x-tag x-grey">Draft, not public</span>@endif</h2>
             <a class="x-link" href="{{ route('admin.conference.index') }}">Back to the conferences</a>
         </div>
 
@@ -17,6 +18,12 @@
             <x-field name="start_date" label="First day" type="date" :value="old('start_date', $conference->start_date?->format('Y-m-d'))" mark="required" />
             <x-field name="end_date" label="Last day" type="date" :value="old('end_date', $conference->end_date?->format('Y-m-d'))" mark="required" />
         </div>
+        <x-field name="hero_note" label="Short line under the title" :value="old('hero_note', $conference->hero_note)" help="For example: 163 participants from 29 countries. At most 120 characters." />
+        <div class="x-two">
+            <x-select name="timezone" label="Time zone" :options="$zones" :value="old('timezone', $conference->timezone)" mark="required" />
+            <x-field name="time_label" label="Time zone name shown" :value="old('time_label', $conference->time_label)" help="For example Raleigh time" mark="required" />
+        </div>
+        @unless ($conference->isDraft())
         <fieldset class="x-fieldset" id="f-status" @error('status') aria-describedby="f-status-err" @enderror>
             <legend>Status</legend>
             @foreach ([\App\Models\Conference::UPCOMING => 'Upcoming: shown as the next conference', \App\Models\Conference::PAST => 'Past: shown in the archive'] as $value => $text)
@@ -24,6 +31,7 @@
             @endforeach
             <x-field-error name="status" id="f-status" />
         </fieldset>
+        @endunless
 
         <fieldset class="x-fieldset" id="f-kd" @error('key_dates') aria-describedby="f-kd-err" @enderror>
             <legend>Key dates <small>Shown on the conference page, the start page and under "Coming up". Leave a row empty to drop it.</small></legend>
@@ -37,6 +45,36 @@
             <x-field-error name="key_dates" id="f-kd" />
         </fieldset>
 
+        <fieldset class="x-fieldset" id="f-registration">
+            <legend>Registration <small>The Registration tab hands visitors over to the host's page. Nothing is paid or stored here. Leave the host empty for no tab.</small></legend>
+            <x-field name="registration_host" label="Host" :value="old('registration_host', $conference->registration_host)" help="For example NC State University. Without it there is no Registration tab." />
+            <div class="x-two">
+                <x-field name="registration_button" label="Button text" :value="old('registration_button', $conference->registration_button)" help="For example Register at NC State" />
+                <x-field name="registration_opens_on" label="Registration opens on" type="date" :value="old('registration_opens_on', $conference->registration_opens_on?->format('Y-m-d'))" help="The button becomes a link on this day, in the conference's time zone. Add it under Key dates too, so it shows in the events calendar." />
+            </div>
+            <x-field name="registration_url" label="Address of the host's registration page" type="url" :value="old('registration_url', $conference->registration_url)" help="Starts with https://. At most 500 characters." />
+            @php $facts = old('registration_facts', $conference->registrationFacts()); @endphp
+            <div class="x-stack" style="gap:.75rem" id="f-facts">
+                <p class="x-small x-muted" style="margin:0">Facts shown on the tab, for example Opens, Fees, Presenters, Online presenters. Leave a row empty to drop it.</p>
+                @for ($i = 0; $i < 8; $i++)
+                    <div class="x-two">
+                        <x-field :name="'registration_facts.'.$i.'.label'" :id="'f-rf-'.$i.'-label'" label="Fact {{ $i + 1 }}: name" :value="$facts[$i]['label'] ?? ''" />
+                        <x-field :name="'registration_facts.'.$i.'.text'" :id="'f-rf-'.$i.'-text'" label="Fact {{ $i + 1 }}: text" :value="$facts[$i]['text'] ?? ''" />
+                    </div>
+                @endfor
+                <x-field-error name="registration_facts" id="f-facts" />
+            </div>
+        </fieldset>
+
         <div class="x-row"><button class="btn btn-primary" type="submit">Save</button></div>
     </form>
+
+    @if ($conference->isDraft())
+        <form class="x-card x-stack" style="gap:.75rem;max-width:48rem" method="POST" action="{{ route('admin.conference.publish', $conference) }}">
+            @csrf
+            <h2 class="x-card-h" style="margin:0">Publish the conference</h2>
+            <p class="x-small x-muted" style="margin:0">{{ $conference->name }} is a draft. Nobody but the conference team sees it. After you publish it, it shows in the conference list and in the events calendar, and on the start page once it is the next conference.</p>
+            <div class="x-row"><button class="btn btn-primary x-btn-sm" type="submit">Publish the conference</button></div>
+        </form>
+    @endif
 @endsection

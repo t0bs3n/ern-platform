@@ -147,3 +147,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R8-33: A volunteer linked to an account is removed from About Us when the membership ends; board entries keep name and years. A member left out of a mailing is unlinked from it.
 - 2026-12-12 R8-27: Release 8 pages checked at phone and desktop width: result tables and long names fit on phones, larger ballot choices, a refused ballot shows its message next to it, and mailing pages say "Not sent." where sending failed.
 - 2026-12-12 R8-28: Check sheet for release 8 (docs/checks/release-8.md), in two sittings, with a trial vote among the board.
+- 2026-12-12 R4-01: The conference team adds a conference as a draft nobody else sees, sets its time zone and a short line under the title, and publishes it.
+- 2026-12-12 R4-02: The Registration tab of an upcoming conference explains how to register and links to the host's registration page from its opening day; nothing is paid or stored on the platform.
+- 2026-12-12 R4-03: The table for conference abstracts with invented example abstracts; the two withheld ERNC26 talks can never get a recording, transcript, "in preparation" mark or agreement.
+- 2026-12-12 R4-18: The conference team adds sponsors with level, logo (PNG or JPEG, cleaned and stored privately) and link, and shows them only after the sponsor agreed.
+- 2026-12-12 R4-04: The conference team lists, adds, corrects, publishes and hides the abstracts of a conference; "Publish all drafts" with a count check; an admin deletes one after the password check.
+- 2026-12-12 R4-05: Past conferences with abstracts get the tab "Abstracts and talks" with search, keyword, pre-recorded and video filters; withheld talks never show a video tag.
+- 2026-12-12 R4-09: The conference team adds a recording, transcript and the presenters' agreement to an abstract; every change of the agreement is kept as a history; the two withheld talks refuse all of it.
+- 2026-12-12 R4-06: Each abstract has its own page with sections, keywords, references with DOI links, "Cite this abstract" in APA 7, more by the same authors, related talks and the previous and next abstract.

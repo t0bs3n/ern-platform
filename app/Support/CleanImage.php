@@ -5,7 +5,8 @@ namespace App\Support;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * Makes a clean square picture from an uploaded JPEG or PNG (R8-17; R1-50 uses it for news images).
+ * Makes a clean picture from an uploaded JPEG or PNG: a square one (square(), R8-17; R1-50 uses it for news images) or a
+ * logo that keeps its proportions (fit(), R4-18).
  *
  * The type is judged by the content, never by the name. The size of the file and the width and height are checked
  * before anything is decoded, so a huge image cannot use up the server's memory. The picture is decoded with GD,
@@ -25,6 +26,77 @@ final class CleanImage
      * @throws ImageRefused
      */
     public static function square(UploadedFile|string $file, int $size = 400): string
+    {
+        $source = self::load($file);
+
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $side = min($width, $height);
+
+        $target = imagecreatetruecolor($size, $size);
+        if ($target === false) {
+            throw new ImageRefused(ImageRefused::NOT_IMAGE);
+        }
+
+        imagefill($target, 0, 0, (int) imagecolorallocate($target, 255, 255, 255));
+        imagecopyresampled($target, $source, 0, 0, intdiv($width - $side, 2), intdiv($height - $side, 2), $size, $size, $side, $side);
+
+        ob_start();
+        $written = imagejpeg($target, null, 85);
+        $jpeg = (string) ob_get_clean();
+
+        if (! $written || $jpeg === '') {
+            throw new ImageRefused(ImageRefused::NOT_IMAGE);
+        }
+
+        return $jpeg;
+    }
+
+    /**
+     * A logo (R4-18): the whole picture, scaled down to fit into the box, never enlarged, proportions and transparency kept,
+     * written as a new PNG. GD writes no text, EXIF or profile chunks, so no metadata survives.
+     *
+     * @return array{png: string, width: int, height: int}
+     *
+     * @throws ImageRefused
+     */
+    public static function fit(UploadedFile|string $file, int $maxWidth = 800, int $maxHeight = 400): array
+    {
+        $source = self::load($file);
+
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $factor = min(1, $maxWidth / $width, $maxHeight / $height);
+        $newWidth = max(1, (int) round($width * $factor));
+        $newHeight = max(1, (int) round($height * $factor));
+
+        $target = imagecreatetruecolor($newWidth, $newHeight);
+        if ($target === false) {
+            throw new ImageRefused(ImageRefused::NOT_IMAGE);
+        }
+
+        imagealphablending($target, false);
+        imagesavealpha($target, true);
+        imagefill($target, 0, 0, (int) imagecolorallocatealpha($target, 0, 0, 0, 127));
+        imagecopyresampled($target, $source, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+
+        ob_start();
+        $written = imagepng($target, null, 9);
+        $png = (string) ob_get_clean();
+
+        if (! $written || $png === '') {
+            throw new ImageRefused(ImageRefused::NOT_IMAGE);
+        }
+
+        return ['png' => $png, 'width' => $newWidth, 'height' => $newHeight];
+    }
+
+    /**
+     * Checks size, type (by content) and pixels before anything is decoded, then decodes with GD and, for a JPEG, turns it upright.
+     *
+     * @throws ImageRefused
+     */
+    private static function load(UploadedFile|string $file): \GdImage
     {
         if ($file instanceof UploadedFile) {
             if (! $file->isValid()) {
@@ -71,28 +143,11 @@ final class CleanImage
         if ($isJpeg) {
             $source = self::upright($source, self::orientation($path));
         }
-
-        $width = imagesx($source);
-        $height = imagesy($source);
-        $side = min($width, $height);
-
-        $target = imagecreatetruecolor($size, $size);
-        if ($target === false) {
-            throw new ImageRefused(ImageRefused::NOT_IMAGE);
+        if (! imageistruecolor($source)) {
+            imagepalettetotruecolor($source);
         }
 
-        imagefill($target, 0, 0, (int) imagecolorallocate($target, 255, 255, 255));
-        imagecopyresampled($target, $source, 0, 0, intdiv($width - $side, 2), intdiv($height - $side, 2), $size, $size, $side, $side);
-
-        ob_start();
-        $written = imagejpeg($target, null, 85);
-        $jpeg = (string) ob_get_clean();
-
-        if (! $written || $jpeg === '') {
-            throw new ImageRefused(ImageRefused::NOT_IMAGE);
-        }
-
-        return $jpeg;
+        return $source;
     }
 
     /** The EXIF orientation mark of a JPEG (1 to 8), or 1 when there is none. */

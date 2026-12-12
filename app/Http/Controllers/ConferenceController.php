@@ -2,10 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Conference\AbstractReading;
+use App\Conference\AbstractSearch;
 use App\Models\Conference;
+use App\Models\ConferenceAbstract;
 use App\Models\Page;
 use App\Support\Markdown;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /** Conferences (R1-06): the overview, each past conference's summary, and the ERNC27 call. */
@@ -13,26 +18,112 @@ class ConferenceController extends Controller
 {
     public function index(): View
     {
+        $past = Conference::past()->get();
+        // Which past conferences have abstracts as pages, and whether any talk has a video to show (R4-05).
+        $pages = [];
+        foreach (self::publicAbstracts($past->pluck('id')->all())->groupBy('conference_id') as $id => $rows) {
+            $pages[$id] = ['count' => $rows->count(), 'videos' => $rows->filter(fn (ConferenceAbstract $a) => $a->showsRecording())->count()];
+        }
+
         return view('conferences.index', [
             'featured' => Conference::featured(),
-            'past' => Conference::past()->get(),
+            'past' => $past,
+            'pages' => $pages,
         ]);
     }
 
-    public function show(Conference $conference, ?string $tab = null): View
+    /**
+     * The public abstracts of the given conferences in the order of the book, with only the columns a list needs
+     * (never the transcript).
+     *
+     * @param  list<int>  $conferenceIds
+     * @return Collection<int, ConferenceAbstract>
+     */
+    private static function publicAbstracts(array $conferenceIds): Collection
     {
+        return ConferenceAbstract::public()
+            ->whereIn('conference_id', $conferenceIds)
+            ->select(['id', 'conference_id', 'position', 'title', 'byline', 'authors', 'sections', 'keywords', 'format', 'status',
+                'recording_provider', 'recording_id', 'recording_agreed', 'recording_soon'])
+            ->inBookOrder()
+            ->get();
+    }
+
+    public function show(Request $request, Conference $conference, ?string $tab = null): View
+    {
+        // A draft is answered exactly like an unknown address (R4-01).
+        abort_if($conference->isDraft(), 404);
+
         if ($conference->status === Conference::UPCOMING) {
-            // Only the call exists for now; program, registration and sponsors come in release 4.
+            // The call and, when a host is named, the registration tab. Program and sponsors come in release 4.
+            if ($tab === 'registration') {
+                abort_unless($conference->hasRegistration(), 404);
+
+                return view('conferences.registration', ['conference' => $conference, 'facts' => $conference->registrationFacts()]);
+            }
             abort_unless(in_array($tab, [null, 'call'], true), 404);
             $call = Page::where('slug', $conference->slug.'-call-for-abstracts')->first();
 
             return view('conferences.upcoming', ['conference' => $conference] + Markdown::withSections($call?->body));
         }
 
-        // The Book of Abstracts as pages comes in release 4.
-        abort_unless(in_array($tab, [null, 'summary'], true), 404);
+        // A past conference: the abstracts as pages (R4-05) when it has published ones, and the summary.
+        $abstracts = self::publicAbstracts([$conference->id]);
+        abort_unless(in_array($tab, [null, 'summary', 'abstracts'], true), 404);
+        abort_if($tab === 'abstracts' && $abstracts->isEmpty(), 404);
+        $common = ['conference' => $conference, 'abstractCount' => $abstracts->count()];
 
-        return view('conferences.past', ['conference' => $conference]);
+        if ($tab === 'abstracts' || ($tab === null && $abstracts->isNotEmpty())) {
+            $filters = AbstractSearch::filters($request->query());
+            $videos = $abstracts->filter(fn (ConferenceAbstract $a) => $a->showsRecording())->count();
+
+            return view('conferences.abstracts', $common + [
+                'filters' => $filters,
+                'active' => AbstractSearch::isActive($filters),
+                'list' => AbstractSearch::apply($abstracts, $filters),
+                'videoCount' => $videos,
+                'onlineCount' => $abstracts->filter(fn (ConferenceAbstract $a) => $a->format === 'online')->count(),
+            ]);
+        }
+
+        return view('conferences.past', $common);
+    }
+
+    /**
+     * One abstract (R4-06). Looked up inside its conference; a draft conference, a draft or hidden abstract
+     * and an abstract of another conference answer 404 exactly like an unknown address.
+     */
+    public function abstract(string $slug, string $id): View
+    {
+        $conference = Conference::where('slug', $slug)->first();
+        abort_if($conference === null || $conference->isDraft(), 404);
+
+        // The whole book in order, without the transcript: previous, next and related come from it.
+        $book = self::publicAbstracts([$conference->id]);
+        $abstract = $book->firstWhere('id', (int) $id);
+        abort_if($abstract === null, 404);
+        // The one row, without the transcript (R4-10 loads it when it needs it). Its conference is known to be public, so the relation is not read again.
+        $abstract = ConferenceAbstract::public()->where('conference_id', $conference->id)->whereKey($abstract->id)
+            ->select(['id', 'conference_id', 'ref', 'position', 'title', 'byline', 'authors', 'sections', 'keywords', 'references', 'format', 'book_page', 'status',
+                'recording_provider', 'recording_id', 'recording_minutes', 'recording_soon', 'recording_agreed', 'recording_agreed_source', 'recording_agreed_on',
+                'transcript_checked', 'created_at', 'updated_at'])
+            ->firstOrFail();
+        $abstract->setRelation('conference', $conference);
+
+        $position = $book->search(fn (ConferenceAbstract $a) => $a->id === $abstract->id);
+
+        return view('conferences.abstract', [
+            'conference' => $conference,
+            'abstract' => $abstract,
+            'previous' => $position > 0 ? $book[$position - 1] : null,
+            'next' => $book[$position + 1] ?? null,
+            'related' => AbstractReading::related($abstract, $book),
+            'references' => AbstractReading::references($abstract->references ?? []),
+            'citation' => AbstractReading::citation($conference, $abstract),
+            // The list tab exists for past conferences only.
+            'hasList' => $conference->status === Conference::PAST,
+            'sessionLine' => $abstract->format === 'online' ? 'Pre-recorded talk' : null,
+        ]);
     }
 
     /** "Submit an abstract": the submission form on the current website, until release 5. */

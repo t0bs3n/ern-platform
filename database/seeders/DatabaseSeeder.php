@@ -29,6 +29,8 @@ class DatabaseSeeder extends Seeder
             ReadingListSeeder::class,
             TeachingSeeder::class,
             LectureSeriesSeeder::class,
+            ConferenceSeeder::class,
+            ConferenceSponsorSeeder::class,
         ]);
     }
 }

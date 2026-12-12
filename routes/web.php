@@ -10,7 +10,11 @@ use App\Http\Controllers\Admin\AssemblyBoardController;
 use App\Http\Controllers\Admin\AssemblyInvitationController;
 use App\Http\Controllers\Admin\AssemblyRecordController;
 use App\Http\Controllers\Admin\AssemblyVoteController;
+use App\Http\Controllers\Admin\ConferenceAbstractController;
+use App\Http\Controllers\Admin\ConferenceAbstractDeleteController;
+use App\Http\Controllers\Admin\ConferenceAbstractRecordingController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
+use App\Http\Controllers\Admin\ConferenceSponsorController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\DatabaseDuplicatesController;
@@ -62,6 +66,7 @@ use App\Http\Controllers\PublicationReportController;
 use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Controllers\SavedSearchController;
+use App\Http\Controllers\SponsorLogoController;
 use App\Http\Controllers\TeachingController;
 use App\Http\Controllers\TeachingMaterialsController;
 use App\Http\Controllers\TeachingSeriesController;
@@ -96,6 +101,10 @@ Route::get('get-involved', [AboutController::class, 'involved'])->name('involved
 // Conferences (R1-06).
 Route::get('conferences', [ConferenceController::class, 'index'])->name('conferences.index');
 Route::get('conferences/{conference}/submit', [ConferenceController::class, 'submit'])->name('conferences.submit');
+// The logo of a shown sponsor (R4-18): public, no session and no cookie, so that `public` caching is safe.
+Route::get('conferences/{slug}/sponsors/{id}/logo', [SponsorLogoController::class, 'show'])->whereNumber('id')->name('conferences.sponsor-logo')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+Route::get('conferences/{slug}/abstracts/{id}', [ConferenceController::class, 'abstract'])->where('slug', '[a-z0-9-]+')->whereNumber('id')->name('conferences.abstract');
 Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'show'])->where('tab', '[a-z]+')->name('conferences.show');
 
 // Events and deadlines (R1-08).
@@ -355,8 +364,44 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // Conference tab (R1-06): the list for the tab's roles, editing for the conference team.
     Route::get('conference', [ConferenceAdminController::class, 'index'])->name('admin.conference.index');
     Route::middleware('can:manage-conference')->group(function () {
+        // New conference (R4-01). "new" is a reserved short name, so it never meets a conference address.
+        Route::get('conference/new', [ConferenceAdminController::class, 'create'])->name('admin.conference.create');
+        Route::post('conference', [ConferenceAdminController::class, 'store'])->name('admin.conference.store');
+        Route::post('conference/{conference}/publish', [ConferenceAdminController::class, 'publish'])->name('admin.conference.publish');
         Route::get('conference/{conference}', [ConferenceAdminController::class, 'edit'])->name('admin.conference.edit');
         Route::put('conference/{conference}', [ConferenceAdminController::class, 'update'])->name('admin.conference.update');
+
+        // The sponsors of a conference (R4-18). A sponsor of another conference answers 404 (scoped bindings).
+        Route::prefix('conference/{conference}/sponsors')->name('admin.conference.sponsors.')->scopeBindings()->group(function () {
+            Route::get('/', [ConferenceSponsorController::class, 'index'])->name('index');
+            Route::get('new', [ConferenceSponsorController::class, 'create'])->name('create');
+            Route::post('/', [ConferenceSponsorController::class, 'store'])->name('store');
+            Route::get('{sponsor}', [ConferenceSponsorController::class, 'edit'])->whereNumber('sponsor')->name('edit');
+            Route::put('{sponsor}', [ConferenceSponsorController::class, 'update'])->whereNumber('sponsor')->name('update');
+            Route::delete('{sponsor}/logo', [ConferenceSponsorController::class, 'removeLogo'])->whereNumber('sponsor')->name('logo.destroy');
+            Route::get('{sponsor}/delete', [ConferenceSponsorController::class, 'confirmDelete'])->whereNumber('sponsor')->name('delete');
+            Route::delete('{sponsor}', [ConferenceSponsorController::class, 'destroy'])->whereNumber('sponsor')->name('destroy');
+        });
+
+        // The abstracts of a conference (R4-04). An abstract of another conference answers 404 (scoped bindings).
+        // Fixed words come before {abstract}. Deleting is for admins, with the fresh password check (gate first).
+        Route::prefix('conference/{conference}/abstracts')->name('admin.conference.abstracts.')->scopeBindings()->group(function () {
+            Route::get('/', [ConferenceAbstractController::class, 'index'])->name('index');
+            Route::get('new', [ConferenceAbstractController::class, 'create'])->name('create');
+            Route::post('new', [ConferenceAbstractController::class, 'store'])->name('store');
+            Route::get('publish-drafts', [ConferenceAbstractController::class, 'confirmPublishDrafts'])->name('publish-drafts');
+            Route::post('publish-drafts', [ConferenceAbstractController::class, 'publishDrafts'])->name('publish-drafts.store');
+            Route::get('{abstract}', [ConferenceAbstractController::class, 'edit'])->whereNumber('abstract')->name('edit');
+            Route::put('{abstract}', [ConferenceAbstractController::class, 'update'])->whereNumber('abstract')->name('update');
+            // The recording, the transcript and the presenters' agreement (R4-09): a form of its own.
+            Route::put('{abstract}/recording', [ConferenceAbstractRecordingController::class, 'update'])->whereNumber('abstract')->name('recording');
+            Route::post('{abstract}/publish', [ConferenceAbstractController::class, 'publish'])->whereNumber('abstract')->name('publish');
+            Route::post('{abstract}/hide', [ConferenceAbstractController::class, 'hide'])->whereNumber('abstract')->name('hide');
+            Route::get('{abstract}/delete', [ConferenceAbstractDeleteController::class, 'confirm'])->whereNumber('abstract')
+                ->middleware(['can:administer', 'password.confirm'])->name('delete');
+            Route::delete('{abstract}', [ConferenceAbstractDeleteController::class, 'destroy'])->whereNumber('abstract')
+                ->middleware(['can:administer', 'password.confirm'])->name('destroy');
+        });
     });
 
     // Content tab (R1-01): news and pages, for editors.

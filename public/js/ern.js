@@ -64,6 +64,12 @@
             frame.focus();
         });
     }
+    // Filter forms of the abstracts list (R4-05): a change submits the form, so the "Show" button is not needed.
+    // Without JavaScript the button stays and does the same.
+    Array.prototype.forEach.call(document.querySelectorAll('form[data-live-filter]'), function (form) {
+        Array.prototype.forEach.call(form.querySelectorAll('[data-live-filter-hide]'), function (button) { button.hidden = true; });
+        form.addEventListener('change', function () { form.submit(); });
+    });
     // Copy buttons (database, R2-03): hidden without JavaScript, where the text can be selected.
     var toast = document.getElementById('toast');
     var toastTimer;

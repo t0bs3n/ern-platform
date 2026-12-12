@@ -72,9 +72,9 @@ Two new tables and one new action word. Ids, words, times and one coded value; n
 |---|---|---|
 | id | bigint | |
 | actor_id | foreign key to `users`, nullable, set to null if the user row is ever deleted | the editor |
-| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference` |
+| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference`, `sponsor` (R4-18), `abstract` (R4-04; `program` follows with its task in release 4) |
 | item_id | unsigned bigint | no foreign key: the item may be deleted, the line stays |
-| action | string(20) | `created`, `edited`, `deleted` |
+| action | string(20) | `created`, `edited`, `deleted`, `published`, `hidden`, `agreement` (the last three added by R4-18; `abstract` uses `created`, `edited`, `published`, `hidden` and `deleted`, R4-04; `linked`, `unlinked` and `imported` belong to other tasks) |
 | created_at | timestamp | rows are never changed; index for the listing and the deleting job (R1-39) |
 
 Every successful save and every delete writes one line, in the same database transaction as the change. A preview, a refused request and a form with errors write nothing. Saving without changing anything still writes a line: the editor pressed Save. The privacy policy, the imprint and the code of conduct are pages. A new controller in these tabs has to write its line too (`ContentLog::write`).
@@ -520,7 +520,7 @@ Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. Th
 
 ### Code that connects it
 
-- `App\Teaching\WithheldTalks::isWithheld(?string $title): bool`. It folds the title: symbols and superscript digits become spaces, full-width letters and ligatures become plain letters (Unicode form KC), invisible format characters are removed, accents become ASCII, the text goes to lower case, every run of characters that is not a letter or digit becomes one space, and "e sports" becomes "esports". It refuses when the folded title *starts with* "being an esports fan across borders" or "equality work in esports" (a whole word ends the phrase), so the full titles with their subtitles, other case, quotes, dashes and trademark signs are caught, and "Inequality Work in Esports" is not. It is a safety net: admins do not upload these videos. It is used by a `saving` listener on `TeachingUnit` (which throws `WithheldTalkException`, for the title and for the draft title), by the editor's validation, and by `scopePublic()` and `isPublic()` as a second guard. Release 4 uses it to hide only recordings, transcripts and teaching units on abstract pages, never the abstract itself. It quotes `docs/DECISIONS.md` section 3. It reads titles only: a unit about one of these talks under a neutral title is not caught.
+- `App\Teaching\WithheldTalks::isWithheld(?string $title): bool`. It folds the title: symbols and superscript digits become spaces, full-width letters and ligatures become plain letters (Unicode form KC), invisible format characters are removed, accents become ASCII, the text goes to lower case, every run of characters that is not a letter or digit becomes one space, and "e sports" becomes "esports". It refuses when the folded title *starts with* "being an esports fan across borders" or "equality work in esports" (a whole word ends the phrase), so the full titles with their subtitles, other case, quotes, dashes and trademark signs are caught, and "Inequality Work in Esports" is not. It is a safety net: admins do not upload these videos. It is used by a `saving` listener on `TeachingUnit` (which throws `WithheldTalkException`, for the title and for the draft title), by the editor's validation, and by `scopePublic()` and `isPublic()` as a second guard. Release 4 uses it to hide only recordings, transcripts and teaching units on abstract pages, never the abstract itself. Built in R4-03 (R4-10 and R4-21 follow): `ConferenceAbstract` refuses a recording, transcript, "in preparation" or agreement on a withheld title when saving (`WithheldTalks::RECORDING_MESSAGE`), and `showsRecording()` checks again when a page is built. It quotes `docs/DECISIONS.md` section 3. It reads titles only: a unit about one of these talks under a neutral title is not caught.
 - Teaching units are never written past the model: no `saveQuietly`, `updateQuietly`, `withoutEvents` and no query-builder `insert`, `update` or `upsert` on `teaching_units` in `app/` (a test enforces it). Deleting is allowed, so a stray row can be removed.
 - What later tasks must do with units: (1) every public read starts from `TeachingUnit::public()` (library list, filter values, counts, unit page, teacher guide, package, single files, series lecture links, calendar, feeds, sitemap, member overview, search); a unit reached through a relation is checked with `isPublic()`. (2) Public routes never use implicit route-model binding for `TeachingUnit`; they look up `TeachingUnit::public()->where('slug', $slug)->firstOrFail()`, so a withheld, draft, offline or unpermitted unit gives the same 404 as an unknown address. (3) Admin lists may show a withheld row so that an admin can delete it, marked with `WithheldTalks::MESSAGE`; it can never be saved or published. (4) Every public teaching page keeps a test that a withheld row written with a raw query is absent or gives 404. (5) Log lines never hold a title: `detail` holds a version, a step word or a count.
 - `App\Teaching\TranscriptSearch` (R3-07): `words($query)` folds the query like the mockup's `trHtml` (small letters, no accents, split on non-letters and non-digits, one-letter words dropped, at most 10 words, query cut at 100 characters) and `filter($passages, $words)` says which passages hold every word. The unit page (`GET /teaching/{slug}`) reads only published columns of a `public()` unit and answers 404 for anything else.
@@ -840,6 +840,7 @@ Planned on 12 December 2026 by `/plan-release 4`. Six new tables, new columns on
 
 ```
 conferences ─┬─< conference_abstracts ──(teaching_units.conference_abstract_id)── teaching_units (release 3)
+             │                      └─< conference_abstract_agreements >── users (who changed it)
              ├─< conference_rooms ───────┐
              ├─< conference_sessions ──< conference_slots >── conference_abstract_id (nullable, unique)
              │                              └─< conference_agenda_items >── users
@@ -849,6 +850,7 @@ conferences ─┬─< conference_abstracts ──(teaching_units.conference_abs
 Personal data in this release:
 - `conference_agenda_items`: which talks a member plans to attend (seen only by the member).
 - `conference_abstracts`: names and institutions of real authors, as published in a Book of Abstracts, and the recording and transcript of their talk (the presenters' words) with the record of their agreement. Public by publication; never an e-mail address, never a review, never an abstract that was not accepted.
+- `conference_abstract_agreements` (R4-09): when the presenters' agreement was ticked or unticked, with source and date, and the id of the team member who changed it (emptied when that membership ends). No name, no e-mail address.
 - `conference_slots.speaker_line`: the name of a keynote speaker or moderator, public by agreement with the conference team.
 - `conference_sponsors`: company data; a sponsor's contact person is never stored.
 - Actor ids in `content_log`.
@@ -859,17 +861,17 @@ Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the
 
 | Field | Type | Notes |
 |---|---|---|
-| status | (existing) string(16) | Gets the word `draft` (R4-01): not public anywhere, every public address answers 404. `upcoming` and `past` as before. |
-| timezone | string(64), default `Europe/Berlin` | A PHP time zone name. ERNC27: `America/New_York`. |
-| time_label | string(40), default `Berlin time` | Shown with times: "13:25 (Raleigh time)". |
-| hero_note | string(120), nullable | The short line under the title ("163 participants from 29 countries"). |
+| status | (existing) string(16) | Gets the word `draft` (R4-01, built): not public anywhere, every public address answers 404. `upcoming` and `past` as before. |
+| timezone | string(64), default `Europe/Berlin` | A PHP time zone name. ERNC27: `America/New_York`, ERNC26: `Asia/Tokyo`. Built in R4-01. |
+| time_label | string(40), default `Berlin time` | Shown with times: "13:25 (Raleigh time)". ERNC27: "Raleigh time", ERNC26: "Tsukuba time". Built in R4-01. |
+| hero_note | string(120), nullable | The short line under the title ("163 participants from 29 countries"). Built in R4-01; shown in the title area of the conference page. |
 | program_note | text, nullable | Markdown, raw HTML off. Shown on the Program tab of an upcoming conference before the program is published. |
 | program_published_at | timestamp, nullable | Null: the program is not public (question 5). Set once by "Publish the program", emptied by "Take the program offline". |
-| registration_host | string(120), nullable | "NC State University". Without it there is no Registration tab. |
+| registration_host | string(120), nullable | "NC State University". Without it there is no Registration tab. The five registration columns are built in R4-02. |
 | registration_button | string(60), nullable | "Register at NC State". |
 | registration_url | string(500), nullable | `https` only, no user part. The host's page; nothing about registration is stored here. |
 | registration_opens_on | date, nullable | The button is a link from this day, in the conference's zone. |
-| registration_facts | json, nullable | Up to eight `{label, text}` rows (Opens, Fees, Presenters, Online presenters). |
+| registration_facts | json, nullable | Up to eight `{label, text}` rows (Opens, Fees, Presenters, Online presenters); label at most 60, text at most 300 characters. |
 | book_pdf_path | string(255), nullable | Private disk, `conferences/{id}/book-<random>.pdf`. |
 | book_pdf_pages | smallint unsigned, nullable | Typed by the conference team (1 to 2,000). |
 | book_pdf_bytes | unsigned int, nullable | Shown as the size. |
@@ -878,7 +880,7 @@ Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the
 
 ### conference_abstracts
 
-One entry of a Book of Abstracts. Kept for as long as the conference's archive exists; hidden at once on request, deleted by an admin (gate `administer`, fresh password check).
+Built in R4-03. One entry of a Book of Abstracts. Kept for as long as the conference's archive exists; hidden at once on request, deleted by an admin (gate `administer`, fresh password check).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -888,10 +890,10 @@ One entry of a Book of Abstracts. Kept for as long as the conference's archive e
 | position | unsigned int, default 0 | Order in the book; previous and next follow it. |
 | title | string(400) | |
 | byline | string(1000) | "Authors as printed", with institutions. |
-| authors | json | List of names, at most 30 of at most 120 characters. Feeds "More by" and related talks. |
-| sections | json | `[{heading, text}]`, at most 10; heading at most 120, text at most 6,000 characters. Plain text. |
-| keywords | json | At most 10 of at most 60 characters. |
-| references | json | At most 80 lines of at most 1,000 characters. A DOI in a line is matched against `publications.doi` when shown; nothing is stored about the match. |
+| authors | json | No database default (MySQL and MariaDB take none on json); the model sets `[]`. List of names, at most 30 of at most 120 characters. Feeds "More by" and related talks. |
+| sections | json | `[{heading, text}]`, at most 10; heading at most 120, text at most 6,000 characters. Plain text, paragraphs separated by a blank line. A row without a heading that follows another row is joined to it as a new paragraph (`App\Conference\AbstractLists::sections()`); a first row without heading is kept. No default, the model sets `[]`. |
+| keywords | json | At most 10 of at most 60 characters. No default, the model sets `[]`. |
+| references | json | At most 80 lines of at most 1,000 characters. A DOI in a line is matched against `publications.doi` when shown; nothing is stored about the match. No default, the model sets `[]` (`references` is a reserved word in MySQL: never use it in raw SQL). |
 | format | string(10) | `talk`, `online`, `panel`, `poster`, `workshop`. |
 | book_page | smallint unsigned, nullable | "page N" in the citation. |
 | status | string(10), default `draft` | `draft`, `published`, `hidden`. Only `published` of a conference that is not a draft is public. |
@@ -908,7 +910,25 @@ One entry of a Book of Abstracts. Kept for as long as the conference's archive e
 
 Indexes: `(conference_id, status, position)`, unique `(conference_id, ref)`.
 
-Rules: a `saving` listener refuses a recording id, a transcript or the agreement on a withheld title (`App\Teaching\WithheldTalks`); `showsRecording()` checks the title again when the page is built, so a row written past the model still shows nothing. The abstract of a withheld talk itself stays, as printed. Abstracts are never written past the model in `app/` (a test enforces it).
+Rules (built in R4-03): a `saving` listener refuses seven fields on a withheld title (`App\Teaching\WithheldTalks`): `recording_provider`, `recording_id`, `transcript`, `recording_agreed`, `recording_soon`, `recording_agreed_source` and `recording_agreed_on`, with `WithheldTalks::RECORDING_MESSAGE`. It checks the values after the change, so renaming a recorded abstract to a withheld title is refused and clearing the fields of a bad row is allowed. `showsRecording()` needs a well-formed stored id (`Recording::fromStored()`), the agreement and a title that is not withheld, and is worked out on every call, so a row written past the model still shows nothing. `showsTranscript()` needs `showsRecording()` and a transcript. `showsRecordingSoon()` ("in preparation") needs `recording_soon`, the agreement, a title that is not withheld and no shown recording. The abstract of a withheld talk itself stays public, as printed. `public()` is an allow list: status `published` and a conference that is `upcoming` or `past`. Abstracts are never written past the model in `app/`: no quiet saves, no query-builder writes, no mass update through a query or the `abstracts()` relation (a test enforces it), so "Publish all drafts" (R4-04) saves each row through the model.
+
+### conference_abstract_agreements
+
+Built in R4-09, decided by Tobi on 12 December 2026: the history of the presenters' agreement. One row for each change of the agreement of an abstract (ticked with source and date, or unticked), written in the same transaction as the change by the recording action of the Conference tab only (never by a content save, publish or hide). The current agreement stays in `conference_abstracts`; this table is the record of how it came about. Read by the conference team and admins on the abstract editor ("Earlier agreements", one line per row, newest first, no names), never shown to visitors and never exported. Kept as long as the abstract: deleted with it. A withheld abstract never gets a row.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| conference_abstract_id | foreignId → conference_abstracts, cascadeOnDelete | |
+| agreed | boolean | True: ticked. False: unticked ("Withdrawn"). |
+| source | string(12), nullable | `registration` or `writing`; null when unticked. |
+| agreed_on | date, nullable | The date of the agreement; null when unticked. |
+| changed_by | foreignId → users, nullable, nullOnDelete | The team member who saved the change. `AnonymizeMember::REFERENCES`: `unlink` (the row stays, the id is emptied). |
+| created_at | timestamp, nullable | When the change was saved ("recorded"). No `updated_at`: rows are never changed. |
+
+Index: `(conference_abstract_id, id)`. Migration `2027_01_05_100000_create_conference_abstract_agreements_table`.
+
+As built by R4-09: the editor of an abstract (not of a new one) has the card "Recording" with its own form and button "Save the recording" at `PUT /admin/conference/{conference}/abstracts/{abstract}/recording`. It is the only writer of `recording_provider`, `recording_id`, `recording_minutes`, `recording_soon`, `transcript`, `transcript_checked`, `recording_agreed`, `recording_agreed_source` and `recording_agreed_on` (the content form still ignores them). The link is stored as provider and id only, the transcript as the normalized text. A saved link clears `recording_soon`. Unticking the agreement writes `recording_agreed` only: source and date stay (shown as "Recorded earlier"), and ticking again replaces them. A hidden fingerprint of the stored row refuses a save from a page that is out of date. For a withheld title the card shows `WithheldTalks::RECORDING_MESSAGE` and no form, and a post is refused before any validation, without keeping the input. Content log (ids only): `abstract` / `edited` when the recording fields changed and `abstract` / `agreement` when the agreement changed, plus a row of this table for the agreement.
 
 ### conference_rooms
 
@@ -983,6 +1003,8 @@ Guests: the agenda of a visitor without an account lives in the browser's local 
 
 Removing a sponsor deletes its logo file after the commit. No contact person, address or contract is stored.
 
+As built by R4-18: migration `2027_01_04_100000_create_conference_sponsors_table`, index `(conference_id, shown, level)`. The level order lives in code (`ConferenceSponsor::LEVELS`, the array order is the rank), not in the database; `Conference::sponsorsInOrder()` sorts by rank, then `position`, then name, in PHP. The logo is at most 800 by 400 pixels (never enlarged), PNG only, at most 2 MB uploaded (PNG or JPEG in, judged by content; SVG is refused). `ConferenceSponsor::logoUrl()` adds `?v=` and the first 8 characters of the sha1 of the path, so a replaced logo is not served from a browser's cache. Only a path of the shape `sponsors/<conference id>/<40 letters or digits>.png` for the sponsor's own conference is ever read or deleted. Log lines (kind `sponsor`, ids only): `created`, `edited` (also logo replaced or removed), `deleted`, plus `agreement` when `agreed_on` changes and `published` or `hidden` when `shown` changes, all in the same transaction. A restore brings back a sponsor removed since the backup (name and link; and `shown` as it was): the conference team checks the sponsor lists (docs/DEPLOY.md).
+
 ### teaching_units: new column
 
 | Field | Type | Notes |
@@ -1008,6 +1030,7 @@ Removing a sponsor deletes its logo file after the commit. No contact person, ad
 | A visitor's agenda | Never on the server; the visitor clears it in the browser |
 | Abstracts, with recording link, transcript and agreement record | Kept with the conference's archive. Hidden at once on request ("Hide"); deleted by an admin on request |
 | The agreement record (source and date) | As long as the abstract exists, also after the box is unticked (proof) |
+| The history of the agreement (`conference_abstract_agreements`, R4-09) | As long as the abstract exists; deleted with it. The id of who changed it is emptied when that membership ends |
 | Program (rooms, sessions, slots) | Kept with the conference's archive; removed by the conference team |
 | Sponsors and their logos | Kept with the conference's archive; removed by the conference team (the file goes with the row) |
 | The abstracts import file | Deleted by the import right after the commit; never in the repository or a log |
@@ -1027,7 +1050,7 @@ Removing a sponsor deletes its logo file after the commit. No contact person, ad
 ### Changes to earlier sections (made by the release 4 task that builds each part)
 
 1. **"Release 1: ending a membership (R1-31)", table "Other places", first row:** `user_roles`, `saved_publications` → add `conference_agenda_items` ("the member's rows are deleted").
-2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row lists `page`, `news`, `person`, `notice`, `event`, `conference` → add `abstract`, `program`, `sponsor`. The `action` row lists `created`, `edited`, `deleted` → add `published`, `hidden`, `imported`, `agreement` (the code already has `linked` and `unlinked` from R8-18; the line can name them too). The sentence "who saved or deleted what in the Content and Conference tabs" stays true.
+2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row lists `page`, `news`, `person`, `notice`, `event`, `conference` → add `abstract`, `program`, `sponsor`. The `action` row lists `created`, `edited`, `deleted` → add `published`, `hidden`, `imported`, `agreement` (the code already has `linked` and `unlinked` from R8-18; the line can name them too). The sentence "who saved or deleted what in the Content and Conference tabs" stays true. *Done by R4-18 for `sponsor`, `published`, `hidden` and `agreement`, and by R4-04 for `abstract`; R4-09 uses `agreement` also for `abstract` (the presenters' agreement of an abstract); `program` and `imported` follow with their tasks.*
 3. **"Release 3: Teaching library", `teaching_units`, the line under the table:** "Release 4 may add an `abstract_id` when abstracts exist." → "Release 4 adds `conference_abstract_id` (see "Release 4: Conference pages")." Also add the column to the table.
 4. **"Release 3", `teaching_log`, row `action`:** add `abstract_linked` to the list.
 5. **"Release 3", "Code that connects it", the `WithheldTalks` bullet:** "Release 4 uses it to hide only recordings, transcripts and teaching units on abstract pages, never the abstract itself." → keep, and add: "Built in R4-03, R4-10 and R4-21: `ConferenceAbstract` refuses a recording, transcript or agreement on a withheld title when saving, and `showsRecording()` checks again when a page is built."

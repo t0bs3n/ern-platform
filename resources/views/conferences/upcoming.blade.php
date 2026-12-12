@@ -1,25 +1,7 @@
 @extends('layouts.site', ['nav' => 'conferences', 'title' => $conference->name.': Call for Abstracts', 'description' => $conference->name.': '.$conference->theme])
 
 @section('content')
-    <section class="hero-section x-short x-hero-conf">
-        <div class="container-ern">
-            <div style="max-width:64rem">
-                <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('conferences.index') }}">Conferences</a></li><li aria-current="page">{{ $conference->name }}</li></ol></nav>
-                @php [$titlePart, $leadPart] = array_pad(explode(': ', $conference->theme, 2), 2, null); @endphp
-                <h1>{{ $conference->name }}: {{ $titlePart }}</h1>
-                @if ($leadPart)
-                    <p>{{ $leadPart }}</p>
-                @endif
-                @include('conferences._info', ['withMode' => false])
-            </div>
-        </div>
-    </section>
-    <div class="container-ern x-tabwrap">
-        <nav class="x-tabs x-many" aria-label="{{ $conference->name }}">
-            <a class="x-tab" href="{{ route('conferences.show', [$conference, 'call']) }}" aria-current="page">Call for Abstracts</a>
-            <a class="x-tab" href="{{ route('conferences.submit', $conference) }}">Submit</a>
-        </nav>
-    </div>
+    @include('conferences._upcoming-head', ['active' => 'call'])
     @if (count($sections) > 1)
         <x-subnav :items="$sections" />
     @endif

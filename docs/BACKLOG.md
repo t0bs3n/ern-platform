@@ -2048,7 +2048,7 @@ More answers from Tobi on 12 December 2026:
 - **Registration:** ERNC27 registration stays on the current site until the launch.
 - **Past conferences:** all past conferences get pages. ERNC26 and ERNC27 come from the import; the older books exist only as PDFs, so they are shown in the viewer (R4-19, R4-32), and the conference team adds their abstracts by hand with the editor of R4-04 when it has time.
 - **Own time:** the program also shows each visitor's own time (R4-33).
-- **Sponsors:** on the Sponsors tab, in the band on every tab of that conference, and the top level on the start page (R4-34).
+- **Sponsors:** on the Sponsors tab, in the band on every tab of that conference, and the level Main sponsor on the start page (R4-34).
 - **Authors who are members:** linked only when the member claims the abstract and the conference team confirms (R4-35). No matching by name.
 - **No agreement, no video hint:** a talk without the presenters' agreement shows nothing about a video, not even "in preparation".
 - **Early abstracts:** abstracts can be public before the program, as soon as the conference team publishes them.
@@ -2058,7 +2058,7 @@ More answers from Tobi on 12 December 2026:
 - **Citation:** APA 7.
 - **Sponsors of past years:** they stay on that conference's pages as a record, never on the start page or a new conference.
 
-### [ ] R4-01 Add a conference as a draft, and the new conference details
+### [x] R4-01 Add a conference as a draft, and the new conference details (2026-12-12)
 - Model: sonnet
 - Needs: R1-06, R1-08
 - Can: The conference team adds the next conference as a draft that nobody else sees, fills in its time zone and the short line under the title, and publishes it when ready.
@@ -2071,7 +2071,7 @@ More answers from Tobi on 12 December 2026:
   - Content log lines `conference` with `created` and a new action word `published`.
 - Test: create a draft (refused without short name, place or dates; a taken or reserved short name is refused); a draft answers 404 on every public address and is absent from `/`, `/conferences`, `/events` and `/events.ics`; publishing shows it; the time zone must be a valid zone name; a log line per change; access as stated for the release, on every address.
 
-### [ ] R4-02 Registration tab: the handoff to the host
+### [x] R4-02 Registration tab: the handoff to the host (2026-12-12)
 - Model: sonnet
 - Needs: R4-01
 - Can: A visitor reads how to register for the conference and is sent to the host's registration page once it is open. Nothing is paid or stored on the platform.
@@ -2082,7 +2082,7 @@ More answers from Tobi on 12 December 2026:
   - Registration for ERNC27 stays linked from the current site until the launch (decided by Tobi on 12 December 2026); the tab is ready from the first day of the new site.
 - Test: the tab is 404 without a host and for a past or draft conference; before the opening day the button is disabled and has no link; on the opening day (time travel, in the conference's zone) it links to the stored address; an `http:` address, a `javascript:` address and an address with a user part are refused; the page holds no form that posts anywhere; access as stated for the release on the edit form.
 
-### [ ] R4-03 Abstracts: the table, invented example data, and the two withheld talks
+### [x] R4-03 Abstracts: the table, invented example data, and the two withheld talks (2026-12-12)
 - Model: opus
 - Needs: R4-01, R3-01
 - Can: The platform stores the abstracts of a conference, as printed in a Book of Abstracts, with the recording fields that R4-09 fills, and refuses a recording or transcript for the two withheld ERNC26 talks.
@@ -2095,7 +2095,7 @@ More answers from Tobi on 12 December 2026:
   - A factory and `ConferenceSeeder` (called by `DatabaseSeeder` only, never by `ContentSeeder`): 24 invented abstracts for ERNC26 and 12 for ERNC27, all titles and names invented, institutions ending in "(example)", the six headings of the mockup, keywords, two or three references each (some with a DOI of a seeded publication), formats like the mockup's mix (mostly talks, some pre-recorded, one panel). Two invented abstracts carry the titles of the two withheld talks, so the guard can be seen working; they have no recording. Seeders already refuse to run on staging and live.
 - Test: migrations run on SQLite (and MySQL and MariaDB on GitHub); no seeded title, author name or byline matches one in `docs/mockup/data.json`; both withheld titles (and the variants of R3-01) cannot be saved with a recording, a transcript or the agreement, on create and on update; `public()` leaves out drafts, hidden abstracts and abstracts of a draft conference; `showsRecording()` is false for a withheld row written with a raw query; list limits.
 
-### [ ] R4-04 Conference tab: the abstracts of a conference
+### [x] R4-04 Conference tab: the abstracts of a conference (2026-12-12)
 - Model: opus
 - Needs: R4-03, R1-28
 - Can: The conference team sees all abstracts of a conference, adds or corrects one by hand, publishes or hides it. An admin can delete one when an author asks.
@@ -2103,13 +2103,13 @@ More answers from Tobi on 12 December 2026:
 - Do:
   - Under `/admin/conference/{conference}`: a small sub-navigation (Details, Abstracts, Program, Sponsors, Book), each added by its task. In the tab's list of conferences each row gets "N abstracts, M drafts" and a link to Abstracts; reviewers and final editors still see the tab without these rows, as today. `GET .../abstracts`: a table with Position, Title and authors, Format, Page, Recording ("Shown", "Agreed, no link yet", "None"), Status ("Draft", "Published", "Hidden"), "Edit"; a search by title; counts at the top.
   - `GET|POST .../abstracts/new`, `GET|PUT .../abstracts/{abstract}`: Title, "Authors as printed" (the byline with institutions), "Author names" (one per line), Format, "Page in the book", Position, the sections (heading and text, up to ten pairs), Keywords (separated by commas), References (one per line). Errors tied to their fields.
-  - `POST .../abstracts/{abstract}/publish` and `.../hide` ("The abstract disappears from the conference pages at once. Nothing is deleted."). "Publish all drafts" (`POST .../abstracts/publish-drafts`) with a confirmation page that names the count.
+  - `POST .../abstracts/{abstract}/publish` and `.../hide` ("The abstract disappears from the conference pages at once. Nothing is deleted."). "Publish all drafts" (`POST .../abstracts/publish-drafts`) with a confirmation page that names the count. It saves each abstract through the model (no mass update; a test refuses it).
   - `GET .../abstracts/{abstract}/delete` (confirmation page) and `DELETE .../abstracts/{abstract}`: gate `administer`, then the fresh password check. Text: "Delete this abstract? Its page, its place in the program and its recording link are removed. Members who had it in their agenda lose it. This cannot be undone." Its program slot and the agenda rows of that slot go with it (built in R4-12).
   - Content log kind `abstract` with `created`, `edited`, `published`, `hidden`, `deleted` (ids only).
   - Bindings scoped: an abstract of another conference answers 404.
 - Test: add, edit, publish, hide, publish all drafts; a hidden abstract leaves every public page at once; field limits; scoped binding; the delete needs admin and the password check (a conference team member gets 403 before any password page); a log line per change, with no title in it; access as stated for the release, on every address.
 
-### [ ] R4-05 "Abstracts and talks": the list with search and filters
+### [x] R4-05 "Abstracts and talks": the list with search and filters (2026-12-12)
 - Model: sonnet
 - Needs: R4-03
 - Can: A visitor reads every entry of a conference's Book of Abstracts as a list, searches titles, authors, keywords and the full text, and filters by day, pre-recorded talks, talks with video and keyword.
@@ -2121,9 +2121,9 @@ More answers from Tobi on 12 December 2026:
   - Items: the session line (R4-13 fills it; until then the format label), title and authors with the search words marked (`App\Support\Highlight`), tags "Panel", "Video" (only `showsRecording()`), "Video in preparation" (`recording_soon`, never for a withheld title).
   - The filter line "N of M entries" (with ` with the keyword "<k>"`) and "Clear all filters"; empty: "Nothing found. Try another word." (the mockup's examples are real ERNC26 words; new wording).
   - The overview `/conferences`: each past conference card links "Summary", "Abstracts" (the abstracts tab when there are pages, else the PDF), and "Videos" (`videos_url`, opens in a new tab). The mockup's "Videos" for ERNC26 opens the list with "With video" on (`?video=1`).
-- Test: 200 with only public abstracts; each filter and filters combined; unknown filter values are ignored; the search finds a word from a section text; a withheld row written with a raw query shows no "Video" tag and is not counted; a draft conference answers 404; exactly one h1; no external script or frame.
+- Test: 200 with only public abstracts; each filter and filters combined; unknown filter values are ignored; the search finds a word from a section text; a withheld row written with a raw query shows no "Video" tag and is not counted; a draft conference answers 404; exactly one h1; no external script or frame. A hidden abstract answers 404 / is absent (R4-04 could only test the scope).
 
-### [ ] R4-06 The abstract page
+### [x] R4-06 The abstract page (2026-12-12)
 - Model: sonnet
 - Needs: R4-05
 - Can: A visitor reads one abstract as printed, cites it, follows its keywords and references, finds more by the same authors, related talks, and the previous and next abstract.
@@ -2135,7 +2135,7 @@ More answers from Tobi on 12 December 2026:
   - Aside "Cite this abstract" in APA 7 (decided by Tobi on 12 December 2026), authors as "Surname, I." joined as APA does, with the existing APA helper of R2-01 where it fits: "<authors> (<year>). <title> [Abstract]. In <name> Book of Abstracts (p. <page>). Esports Research Network." (without the page part when there is none), visible as text, with "Copy citation" from `ern.js`. "In the book": "<name> Book of Abstracts, page N", the session line or "Pre-recorded talk", "Back to all abstracts". "Related talks": up to three, by shared keywords (words longer than 3 letters, not "esports") and shared authors as in the mockup.
   - "Previous abstract" and "Next abstract" by position. The mockup's "Save" button is an idea and is left out.
   - Leave the place for the recording and the transcript (R4-10) and the teaching unit link (R4-21).
-- Test: 200 for a public abstract; 404 for a draft, a hidden one, one of another conference and a draft conference; the citation with and without a page; the DOI match links only to a published entry and never matches on text; previous and next; related talks never include the abstract itself; exactly one h1; text with `<script>` in a section shows as text.
+- Test: 200 for a public abstract; 404 for a draft, a hidden one, one of another conference and a draft conference; the citation with and without a page; the DOI match links only to a published entry and never matches on text; previous and next; related talks never include the abstract itself; exactly one h1; text with `<script>` in a section shows as text. A hidden abstract answers 404 / is absent (R4-04 could only test the scope).
 
 ### [H] R4-07 The layout of the abstracts file
 - Needs: question 1
@@ -2154,7 +2154,7 @@ More answers from Tobi on 12 December 2026:
   - `.github/workflows/import-abstracts.yml`: started by hand, environment `live` only, steps "trial run" and "import", the conference short name typed as a word (checked against `^[a-z0-9]{2,20}$` in the workflow and again by the command, which refuses a conference it does not know), the confirmation word `live`; built like `import-members.yml` (pinned actions, no token in the checkout, the upload key from the live environment). Update `docs/DEPLOY.md`.
 - Test: with an invented file only: import, dry run (writes nothing, keeps the file), an unknown column refuses everything and names only the column number, broken rows by number, a second run skips existing refs, the file is deleted after import, the output holds no title or name from the file, the command refuses outside production (also as a dry run), the workflow offers only `live` and pins every action.
 
-### [ ] R4-09 Recording, transcript and the presenters' agreement in the abstract editor
+### [x] R4-09 Recording, transcript and the presenters' agreement in the abstract editor (2026-12-12)
 - Model: opus
 - Needs: R4-04, R3-04, question 2
 - Can: The conference team links the recording of a talk, pastes its transcript, marks a recording as in preparation, and records that the presenters agreed it is shown.
@@ -2162,7 +2162,7 @@ More answers from Tobi on 12 December 2026:
 - Do:
   - A fieldset "Recording" on the abstract editor (outside any draft: a change shows at once): "Link to the recording" through `App\Teaching\Recording::parse()` (same message and hosts as R3-04), "Length in minutes", "Transcript (optional)" through `App\Teaching\Transcript::parse()` with "A person has checked the transcript", and "The recording is in preparation" (`recording_soon`).
   - "The presenters agreed that this recording is shown" with "Where" ("At registration", "In writing") and a required date not in the future. Unticking takes recording and transcript off the page at once: "The recording is no longer shown." Link and transcript stay stored so that the team can tick again.
-  - For a withheld title the whole fieldset is replaced by `WithheldTalks::MESSAGE` and a POST is refused with it.
+  - For a withheld title the whole fieldset is replaced by `WithheldTalks::RECORDING_MESSAGE` and a POST is refused with it.
   - Content log `abstract` `edited`; the agreement change writes the new action word `agreement` (ids only).
 - Test: each accepted and refused address of R3-04 (reuse its cases); the transcript forms; the agreement needs a date and a source; unticking hides the recording on the abstract page and the "Video" tag at once; a withheld title is refused with the message, also when posted by hand; access as stated for the release.
 
@@ -2265,7 +2265,7 @@ More answers from Tobi on 12 December 2026:
 - Do: Optional columns `session`, `date`, `start`, `end`, `room` in the import of R4-08 (all five or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
 - Test: with an invented file: placing, rooms and sessions reused by name, half-filled program columns refused by row number, times across a daylight saving change, the program stays unpublished, a second run does not place a talk twice.
 
-### [ ] R4-18 Sponsors in the Conference tab: levels, logos and links
+### [x] R4-18 Sponsors in the Conference tab: levels, logos and links (2026-12-12)
 - Model: opus
 - Needs: R4-01, R8-17
 - Can: The conference team adds a sponsor with its level, link and logo, and publishes it only once the sponsor has agreed.
@@ -2399,12 +2399,12 @@ More answers from Tobi on 12 December 2026:
 ### [ ] R4-34 Main sponsors on the start page
 - Model: sonnet
 - Needs: R4-20
-- Can: A visitor sees the highest level of sponsors of the upcoming conference on the start page.
+- Can: A visitor sees the main sponsors of the upcoming conference on the start page.
 - Mockup: `js/20-conf.js` (the sponsor band, used as the model); wording new: "Thank you to our sponsors"
 - Do:
-  - On `/`, below the conference block, a small band "Thank you to our sponsors" with the logos of the highest sponsor level of the next published upcoming conference only, each linking where the Sponsors tab links (new tab, `rel="noopener noreferrer"`), and "All sponsors" to the conference's Sponsors tab. Shown only when that level has at least one sponsor with a logo; never for a draft conference; no empty shell.
+  - On `/`, below the conference block, a small band "Thank you to our sponsors" with the logos of the level Main sponsor of the next published upcoming conference only, each linking where the Sponsors tab links (new tab, `rel="noopener noreferrer"`), and "All sponsors" to the conference's Sponsors tab. Shown only when that level has at least one sponsor with a logo; never for a draft conference; no empty shell.
   - Logos through the same address as R4-18; alt text is the sponsor's name.
-- Test: the band shows only the top level; nothing for a draft conference, a past conference or no sponsors; links and alt texts; no address outside the site loads.
+- Test: the band shows only the level Main sponsor; nothing for a draft conference, a past conference or no sponsors; links and alt texts; no address outside the site loads.
 
 ### [ ] R4-35 A member links their own abstract to their researcher page
 - Model: opus

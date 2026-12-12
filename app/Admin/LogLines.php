@@ -120,10 +120,28 @@ final class LogLines
             return 'Unlinked the member account of person '.$row->item_id;
         }
 
+        if ($row->kind === ContentLog::KIND_SPONSOR) {
+            return match ($row->action) {
+                ContentLog::CREATED => 'Added sponsor '.$row->item_id,
+                ContentLog::EDITED => 'Edited sponsor '.$row->item_id,
+                ContentLog::DELETED => 'Removed sponsor '.$row->item_id,
+                ContentLog::PUBLISHED => 'Showed sponsor '.$row->item_id,
+                ContentLog::HIDDEN => 'Hid sponsor '.$row->item_id,
+                ContentLog::AGREEMENT => 'Recorded the agreement of sponsor '.$row->item_id,
+                default => (string) $row->action.' sponsor '.$row->item_id,
+            };
+        }
+
+        if ($row->kind === ContentLog::KIND_ABSTRACT && $row->action === ContentLog::AGREEMENT) {
+            return "Changed the presenters' agreement for abstract ".$row->item_id;
+        }
+
         $verb = match ($row->action) {
             ContentLog::CREATED => 'Created',
             ContentLog::EDITED => 'Edited',
             ContentLog::DELETED => 'Deleted',
+            ContentLog::PUBLISHED => 'Published',
+            ContentLog::HIDDEN => 'Hid',
             default => null,
         };
         $kind = match ($row->kind) {
@@ -133,6 +151,7 @@ final class LogLines
             ContentLog::KIND_NOTICE => 'notice',
             ContentLog::KIND_EVENT => 'event',
             ContentLog::KIND_CONFERENCE => 'conference',
+            ContentLog::KIND_ABSTRACT => 'abstract',
             default => null,
         };
 

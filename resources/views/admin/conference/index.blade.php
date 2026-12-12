@@ -3,17 +3,36 @@
 @section('panel')
     @can('manage-conference')
         <div class="x-card">
-            <h2 class="x-card-h">Conferences</h2>
+            <div class="x-row x-between" style="margin-bottom:1rem">
+                <h2 class="x-card-h" style="margin:0">Conferences</h2>
+                <a class="btn btn-primary x-btn-sm" href="{{ route('admin.conference.create') }}">Add a conference</a>
+            </div>
             <ul class="x-admlist">
                 @foreach ($conferences as $conference)
                     <li>
                         <span>{{ $conference->name }}: {{ $conference->theme }}
-                            <small class="x-muted">{{ $conference->datesText() }} · {{ $conference->status === \App\Models\Conference::UPCOMING ? 'Upcoming' : 'Past' }}</small>
+                            <small class="x-muted">{{ $conference->datesText() }}@unless ($conference->isDraft()) · {{ $conference->status === \App\Models\Conference::UPCOMING ? 'Upcoming' : 'Past' }}@endunless</small>
+                            @if ($conference->isDraft())
+                                <span class="x-tag x-grey">Draft, not public</span>
+                            @endif
+                            <small class="x-muted">{{ $conference->abstracts_count }} {{ $conference->abstracts_count === 1 ? 'abstract' : 'abstracts' }}, {{ $conference->drafts_count }} {{ $conference->drafts_count === 1 ? 'draft' : 'drafts' }}</small>
                         </span>
-                        <a class="x-link" href="{{ route('admin.conference.edit', $conference) }}">Edit<span class="x-vh"> {{ $conference->name }}</span></a>
+                        <span class="x-row">
+                            <a class="x-link" href="{{ route('admin.conference.abstracts.index', $conference) }}">Abstracts<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            <a class="x-link" href="{{ route('admin.conference.sponsors.index', $conference) }}">Sponsors<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            <a class="x-link" href="{{ route('admin.conference.edit', $conference) }}">Edit<span class="x-vh"> {{ $conference->name }}</span></a>
+                        </span>
                     </li>
                 @endforeach
             </ul>
+        </div>
+        <div class="x-card">
+            <h2 class="x-card-h">Sponsors</h2>
+            <p class="x-muted">Add a logo, choose the level and set the link of the sponsor.</p>
+            @if ($conferences->isNotEmpty())
+                {{-- The newest conference by its first day, a draft included. --}}
+                <a class="btn btn-outline x-btn-sm" href="{{ route('admin.conference.sponsors.index', $conferences->first()) }}">Manage sponsors</a>
+            @endif
         </div>
     @else
         <div>

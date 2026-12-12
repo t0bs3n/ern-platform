@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Casts\KeyedRows;
 use App\Support\Markdown;
+use Database\Factories\ConferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
@@ -13,12 +17,21 @@ use Illuminate\Support\HtmlString;
 /**
  * An ERN conference (R1-06). Key dates are a list of {label, date}.
  */
-#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates'])]
+#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note', 'registration_host', 'registration_button', 'registration_url', 'registration_opens_on'])]
 class Conference extends Model
 {
+    /** @use HasFactory<ConferenceFactory> */
+    use HasFactory;
+
     public const UPCOMING = 'upcoming';
 
     public const PAST = 'past';
+
+    /** Not public anywhere: every public address answers 404 (R4-01). */
+    public const DRAFT = 'draft';
+
+    /** Words that cannot be a conference's address: they are the names of fixed addresses. */
+    public const RESERVED_SLUGS = ['submit', 'new'];
 
     /**
      * @return array<string, string>
@@ -30,7 +43,57 @@ class Conference extends Model
             'end_date' => 'date',
             'facts' => 'array',
             'key_dates' => 'array',
+            'registration_opens_on' => 'date',
+            'registration_facts' => KeyedRows::class.':label,text',
         ];
+    }
+
+    /**
+     * The abstracts of this conference, in no order (R4-03). Public pages start from ConferenceAbstract::public().
+     *
+     * @return HasMany<ConferenceAbstract, $this>
+     */
+    public function abstracts(): HasMany
+    {
+        return $this->hasMany(ConferenceAbstract::class);
+    }
+
+    /**
+     * The sponsors of this conference, in no order (R4-18). Public pages use only the shown ones, through sponsorsInOrder().
+     *
+     * @return HasMany<ConferenceSponsor, $this>
+     */
+    public function sponsors(): HasMany
+    {
+        return $this->hasMany(ConferenceSponsor::class);
+    }
+
+    /**
+     * The sponsors by level (the order of ConferenceSponsor::LEVELS), then position, then name. Sorted in PHP so that it works
+     * the same on SQLite, MySQL and MariaDB. Only the shown ones unless $onlyShown is false (the admin list).
+     *
+     * @return Collection<int, ConferenceSponsor>
+     */
+    public function sponsorsInOrder(bool $onlyShown = true): Collection
+    {
+        $query = $this->sponsors();
+        if ($onlyShown) {
+            $query->shown();
+        }
+
+        return $query->get()
+            ->sortBy([
+                fn (ConferenceSponsor $a, ConferenceSponsor $b) => $a->levelRank() <=> $b->levelRank(),
+                fn (ConferenceSponsor $a, ConferenceSponsor $b) => $a->position <=> $b->position,
+                fn (ConferenceSponsor $a, ConferenceSponsor $b) => strcasecmp($a->name, $b->name),
+                fn (ConferenceSponsor $a, ConferenceSponsor $b) => $a->id <=> $b->id,
+            ])
+            ->values();
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::DRAFT;
     }
 
     public function getRouteKeyName(): string
@@ -91,6 +154,48 @@ class Conference extends Model
             ->map(fn (array $row) => ['label' => (string) $row['label'], 'date' => Carbon::parse($row['date'])])
             ->sortBy('date')
             ->values();
+    }
+
+    /** The Registration tab exists only when the host is named (R4-02). */
+    public function hasRegistration(): bool
+    {
+        return filled($this->registration_host);
+    }
+
+    /** The button text: the stored one, or "Register at <host>". */
+    public function registrationButtonText(): string
+    {
+        return filled($this->registration_button) ? (string) $this->registration_button : 'Register at '.$this->registration_host;
+    }
+
+    /**
+     * True from the opening day on, counted in the conference's own time zone (not the server's). Without an
+     * opening day the registration page is linked at once, as long as it has an address.
+     */
+    public function registrationIsOpen(): bool
+    {
+        if (blank($this->registration_url)) {
+            return false;
+        }
+        if ($this->registration_opens_on === null) {
+            return true;
+        }
+
+        return now($this->timezone)->toDateString() >= $this->registration_opens_on->toDateString();
+    }
+
+    /**
+     * The fact rows of the Registration tab (label and text), without empty rows.
+     *
+     * @return list<array{label: string, text: string}>
+     */
+    public function registrationFacts(): array
+    {
+        return collect($this->registration_facts ?? [])
+            ->filter(fn ($row) => is_array($row) && filled($row['label'] ?? null) && filled($row['text'] ?? null))
+            ->map(fn (array $row) => ['label' => (string) $row['label'], 'text' => (string) $row['text']])
+            ->values()
+            ->all();
     }
 
     public function introHtml(): HtmlString

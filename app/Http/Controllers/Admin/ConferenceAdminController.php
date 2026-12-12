@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ConferenceCreateRequest;
 use App\Http\Requests\Admin\ConferenceRequest;
 use App\Models\Conference;
+use App\Models\ConferenceAbstract;
 use App\Models\ContentLog;
+use DateTimeZone;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -19,19 +24,79 @@ class ConferenceAdminController extends Controller
         abort_unless(Gate::any(AdminAreaController::TABS['conference'][1]), 403);
 
         return view('admin.conference.index', [
-            'conferences' => Gate::allows('manage-conference') ? Conference::orderByDesc('start_date')->get() : collect(),
+            'conferences' => Gate::allows('manage-conference')
+                ? Conference::withCount(['abstracts', 'abstracts as drafts_count' => fn ($q) => $q->where('status', ConferenceAbstract::DRAFT)])->orderByDesc('start_date')->get()
+                : collect(),
         ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.conference.new', ['zones' => $this->zones()]);
+    }
+
+    /** The conference starts as a draft that nobody else sees. */
+    public function store(ConferenceCreateRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        $conference = new Conference;
+        $conference->slug = strtolower($data['name']);
+        $conference->name = $data['name'];
+        $conference->fill([
+            'theme' => $data['theme'], 'place' => $data['place'], 'mode' => $data['mode'],
+            'start_date' => $data['start_date'], 'end_date' => $data['end_date'],
+            'timezone' => $data['timezone'], 'time_label' => $data['time_label'],
+            'status' => Conference::DRAFT,
+        ]);
+
+        try {
+            DB::transaction(function () use ($conference, $request) {
+                $conference->save();
+                ContentLog::write(ContentLog::KIND_CONFERENCE, ContentLog::CREATED, $request->user()->id, $conference->id);
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Two people added the same short name at the same moment.
+            return back()->withInput()->withErrors(['name' => 'A conference with this short name exists already.']);
+        }
+
+        return redirect()->route('admin.conference.edit', $conference)
+            ->with('status', 'Created as a draft: '.$conference->name.'. Nobody else sees it until you publish it.');
     }
 
     public function edit(Conference $conference): View
     {
-        return view('admin.conference.form', ['conference' => $conference]);
+        return view('admin.conference.form', ['conference' => $conference, 'zones' => $this->zones()]);
+    }
+
+    /** "Publish the conference": a draft becomes the upcoming conference and shows on the public pages. */
+    public function publish(Request $request, Conference $conference): RedirectResponse
+    {
+        if (! $conference->isDraft()) {
+            return redirect()->route('admin.conference.edit', $conference)->with('status', $conference->name.' is public already.');
+        }
+
+        DB::transaction(function () use ($conference, $request) {
+            $conference->status = Conference::UPCOMING;
+            $conference->save();
+            ContentLog::write(ContentLog::KIND_CONFERENCE, ContentLog::PUBLISHED, $request->user()->id, $conference->id);
+        });
+
+        return redirect()->route('admin.conference.index')->with('status', 'Published: '.$conference->name);
+    }
+
+    /** @return list<string> */
+    private function zones(): array
+    {
+        return DateTimeZone::listIdentifiers();
     }
 
     public function update(ConferenceRequest $request, Conference $conference): RedirectResponse
     {
-        $conference->fill($request->safe()->except('key_dates'));
+        $conference->fill($request->safe()->except($conference->isDraft() ? ['key_dates', 'registration_facts', 'status'] : ['key_dates', 'registration_facts']));
         $conference->key_dates = $request->keyDates();
+        if ($request->has('registration_facts')) {
+            $conference->registration_facts = $request->registrationFacts() ?: null;
+        }
         DB::transaction(function () use ($conference, $request) {
             $conference->save();
             ContentLog::write(ContentLog::KIND_CONFERENCE, ContentLog::EDITED, $request->user()->id, $conference->id);
