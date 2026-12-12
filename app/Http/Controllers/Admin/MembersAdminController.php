@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Assembly\ApplyMakeOrdinary;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateMembershipKindRequest;
@@ -172,7 +173,7 @@ class MembersAdminController extends Controller
         // the ordinary membership (statutes § 9 (2)). Nothing changes by itself.
         $onBoard = $member->membership_kind !== MembershipKind::Ordinary && TeamMember::boardEntryOf($member);
 
-        return view('admin.members.show', ['member' => $member->load('roles'), 'onBoard' => $onBoard]);
+        return view('admin.members.show', ['member' => $member->load('roles'), 'onBoard' => $onBoard, 'ordinarySince' => ApplyMakeOrdinary::since($member)]);
     }
 
     /** An admin sets the kind of membership and the honorary mark (R8-01). Gate and fresh password check are on the route. */

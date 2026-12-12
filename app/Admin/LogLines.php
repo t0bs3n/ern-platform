@@ -41,6 +41,10 @@ final class LogLines
             return '('.$m[1].' '.((int) $m[1] === 1 ? 'row' : 'rows').')';
         }
 
+        if ($row instanceof MemberAdminLog && preg_match('/^ordinary vote:(\d+)$/', $detail, $m)) {
+            return '(by a vote of a General Assembly, vote '.$m[1].')';
+        }
+
         return $detail;
     }
 

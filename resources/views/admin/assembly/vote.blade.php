@@ -51,6 +51,29 @@
 
         @if (! $isNew && $vote->hasResult())
             @include('assembly._result', ['vote' => $vote, 'candidates' => $candidates])
+            @if ($apply !== null)
+                @php
+                    $applyZone = $assembly->timezone ?: \App\Models\Assembly::DEFAULT_TIMEZONE;
+                    $applyName = $apply['subject']?->full_name;
+                @endphp
+                @if ($vote->applied_at !== null)
+                    <div class="x-card"><p style="margin:0" role="status">Applied on {{ $vote->applied_at->setTimezone($applyZone)->format('j F Y') }}.</p></div>
+                @elseif ($vote->status !== \App\Models\AssemblyVote::CONFIRMED)
+                    <div class="x-card"><p class="x-small" style="margin:0">Confirm the result first, then the kind of membership can be changed here.</p></div>
+                @elseif ($vote->passed === true)
+                    <div class="x-card x-stack" style="gap:.5rem">
+                        @if ($apply['refusal'] === null)
+                            <form class="x-stack" style="gap:.5rem" method="POST" action="{{ route('admin.assembly.votes.apply', [$assembly, $vote]) }}">
+                                @csrf
+                                <div class="x-row"><button class="btn btn-primary" type="submit">Make {{ $applyName }} an ordinary member</button></div>
+                                <p class="x-small x-muted" style="margin:0">Changes the kind of membership to Ordinary member. The member page and the log name this vote.</p>
+                            </form>
+                        @else
+                            <p class="x-small" style="margin:0">{{ $apply['refusal'] }}</p>
+                        @endif
+                    </div>
+                @endif
+            @endif
             @if ($election && $candidates->contains(fn ($c) => $c->isElected()))
                 <div class="x-card x-stack" style="gap:.75rem">
                     <h3 class="x-card-h" style="margin:0">Accepted the election</h3>

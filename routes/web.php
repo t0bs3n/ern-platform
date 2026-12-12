@@ -556,6 +556,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             Route::post('{vote}/confirm', [AssemblyVoteController::class, 'confirm'])->whereNumber('vote')->middleware('password.confirm')->name('confirm.store');
             Route::post('{vote}/candidates/{candidate}/accepted', [AssemblyVoteController::class, 'accepted'])
                 ->whereNumber(['vote', 'candidate'])->name('candidates.accepted');
+            // The kind of membership from a passed result (R8-16): the gate `run-assembly` (the group), then `manage-members`, then the fresh password check. POST only.
+            Route::post('{vote}/apply', [AssemblyVoteController::class, 'apply'])->whereNumber('vote')->middleware(['can:manage-members', 'password.confirm'])->name('apply');
             Route::get('{vote}/cancel', [AssemblyVoteController::class, 'confirmCancel'])->whereNumber('vote')->name('cancel');
             Route::post('{vote}/cancel', [AssemblyVoteController::class, 'cancel'])->whereNumber('vote')->name('cancel.store');
         });
