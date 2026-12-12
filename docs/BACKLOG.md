@@ -1887,7 +1887,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The member page (R8-01) shows the board warning when a linked entry exists and the kind leaves `ordinary`: "This member is on the board. The office ends with the ordinary membership (statutes § 9 (2)). Update About Us." R8-19 narrows it to open terms. Match on the link `team_members.user_id`, never on the name.
 - Test: Link and unlink with `content_log` lines; the page shows profile data while linked; the photo shows only with the switch; the photo address answers 404 without a link, without the switch or without a photo; the researcher link only for a signed-in member and a listed account; ending the membership unlinks and keeps the name; an editor links, a member and a Database Lead are refused with 403, a guest is sent to sign-in.
 
-### [ ] R8-19 Board terms and former board members
+### [x] R8-19 Board terms and former board members (2026-12-12)
 - Model: opus
 - Needs: R8-18, question 5
 - Can: Each board entry has a term; ended terms move to "Former board members" on About Us with their years (decided by Tobi on 9 December 2026).
