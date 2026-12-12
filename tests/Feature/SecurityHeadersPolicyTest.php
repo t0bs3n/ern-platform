@@ -40,4 +40,11 @@ class SecurityHeadersPolicyTest extends TestCase
         $this->assertSame(SecurityHeaders::CSP, $this->get('/test-hidden-sandbox')->headers->get('Content-Security-Policy'));
         $this->assertSame(SecurityHeaders::CSP, $this->get('/test-loose-sandbox')->headers->get('Content-Security-Policy'));
     }
+
+    public function test_a_controller_cannot_set_the_viewer_policy_on_another_route(): void
+    {
+        Route::middleware('web')->get('/test-viewer-policy', fn () => response('x', 200, ['Content-Security-Policy' => SecurityHeaders::BOOK_VIEWER_CSP]));
+
+        $this->assertSame(SecurityHeaders::CSP, $this->get('/test-viewer-policy')->headers->get('Content-Security-Policy'));
+    }
 }

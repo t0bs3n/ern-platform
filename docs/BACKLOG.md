@@ -2364,7 +2364,7 @@ More answers from Tobi on 12 December 2026:
 - Mockup: all of the release
 - Do: Write `docs/checks/release-4.md` in the form of `docs/checks/release-3.md`, with about twenty tasks, each with the expected result and the mockup page to compare with:
   - a visitor: the overview with the band, ERNC26 (seeded, invented) "Abstracts and talks" with search, a day, "With video" and a keyword, an abstract with citation, references, related talks and its recording and transcript, the program by day, a guest agenda with a clash and the calendar file, the Book as PDF, the ERNC27 tabs with Registration before and after its opening day (the conference team moves the opening day to try both), Sponsors;
-  - the Book as PDF: open the book ("Open the PDF in a new tab") in Chrome, Firefox and Safari, and on a phone too: it must show in the browser's own PDF viewer, not a blank page (R4-19 cannot test this in PHPUnit);
+  - the Book as PDF: open the book ("Open the PDF in a new tab") in Chrome, Firefox and Safari, and on a phone too: it must show in the browser's own PDF viewer, not a blank page (R4-19 cannot test this in PHPUnit); and on staging the viewer inside the page must draw page 1 (not the line "The viewer could not open this file."), turn pages, and find a word in the search, and the viewer's fallback when the worker file is blocked shows the line and keeps the button (the server's file type for `.mjs` cannot be tested in PHPUnit);
   - a member: the agenda, "My agenda", moving the browser's agenda in, the overview tile, "Download my data";
   - the conference team: add a conference as a draft and publish it, add and correct an abstract, hide and publish, link a recording with the agreement and take it away, rooms, sessions and talks, publish the program, a sponsor with a logo (try an SVG: refused), upload the book;
   - one task that tries to add a recording to the invented abstract titled "Equality Work in Esports" and expects the refusal;
@@ -2373,7 +2373,7 @@ More answers from Tobi on 12 December 2026:
   - List what is not part of this release. Plain words.
 - Test: none. The check sheet is a document; the person who checks it in R4-30 is the test.
 
-### [ ] R4-32 The Book of Abstracts viewer inside the page
+### [x] R4-32 The Book of Abstracts viewer inside the page (2026-12-12)
 - Model: opus
 - Needs: R4-19, question 3
 - Can: A visitor reads the Book of Abstracts page by page inside the conference page, searches it, and jumps to a page, without anything loading from another server.

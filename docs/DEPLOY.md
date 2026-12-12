@@ -148,6 +148,19 @@ You can test the password by hand as well: open the staging address in a private
 
 **Never change** the file `ern-next/.htaccess`. The customer area writes it for the directory password, and a wrong line there can switch the password off.
 
+## Updates on the four fixed dates
+
+Four dates a year (and at once for a security release), Claude does these steps. Uploading is still your button, through staging.
+
+1. **Composer packages.** Update them, run `composer check` and `composer audit`. Dependabot proposes the updates.
+2. **pdf.js (the Book of Abstracts viewer), which no tool watches.** Not Dependabot, not `composer audit`: it is a copy in `public/vendor/pdfjs/`.
+   1. Take the newest `pdfjs-dist` release that is at least two weeks old. Read its release notes.
+   2. Fetch and check it as described in `public/vendor/pdfjs/README.md`. Replace the version folder and delete the old one.
+   3. Update `App\Conference\PdfJs::VERSION`, the README, the version line in `docs/DECISIONS.md` section 1, and the copy of the `.textLayer` rules in `public/css/ern.css`.
+   4. Run `composer check` and the browser check of the viewer (pages turn, search finds a word, the fallback shows when the worker is blocked).
+   5. After the upload to staging, click through the "Book as PDF" tab there: the viewer must draw a page, not show the line "The viewer could not open this file."
+   6. Do the same at once for a pdf.js security release (Mozilla's advisories, or the GitHub advisories for `pdfjs-dist`).
+
 ## Scheduled jobs (cron)
 
 The platform has jobs that must run by themselves:

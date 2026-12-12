@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Conference\AbstractReading;
 use App\Conference\AbstractSearch;
 use App\Conference\AuthorClaims;
+use App\Conference\PdfJs;
+use App\Http\Middleware\SecurityHeaders;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\Page;
@@ -14,6 +16,7 @@ use App\Teaching\Transcript;
 use App\Teaching\TranscriptSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
@@ -56,7 +59,7 @@ class ConferenceController extends Controller
             ->get();
     }
 
-    public function show(Request $request, Conference $conference, ?string $tab = null): View
+    public function show(Request $request, Conference $conference, ?string $tab = null): View|Response
     {
         // A draft is answered exactly like an unknown address (R4-01).
         abort_if($conference->isDraft(), 404);
@@ -84,7 +87,15 @@ class ConferenceController extends Controller
         $common = ['conference' => $conference, 'abstractCount' => $abstracts->count(), 'book' => $book];
 
         if ($tab === 'book') {
-            return view('conferences.book', $common);
+            // The viewer only for a stored file: with just the old link there is nothing of ours to fetch (R4-32). Its page also gets
+            // the policy with `worker-src 'self'`; any other tab or answer keeps the site policy.
+            $viewer = $book['own'] ? ['module' => PdfJs::moduleUrl(), 'worker' => PdfJs::workerUrl(), 'src' => route('conferences.book-pdf', $conference->slug, false)] : null;
+            $response = response()->view('conferences.book', $common + ['viewer' => $viewer]);
+            if ($viewer !== null) {
+                $response->headers->set('Content-Security-Policy', SecurityHeaders::BOOK_VIEWER_CSP);
+            }
+
+            return $response;
         }
 
         if ($tab === 'abstracts' || ($tab === null && $abstracts->isNotEmpty())) {

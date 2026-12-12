@@ -28,6 +28,17 @@ class SecurityHeaders
      */
     public const BOOK_PDF_CSP = "frame-ancestors 'none'";
 
+    /**
+     * The policy of the Book as PDF tab with the viewer (R4-32): the site policy plus `worker-src 'self'`, and nothing else.
+     * Measured in Chromium with the real pdf.js files: a page is drawn and its text layer built with no violation, so
+     * no `blob:` (pdf.js makes one only to wrap a worker from another origin; the worker address is root-relative),
+     * no `data:` (fonts reach the browser as bytes through the FontFace API, which is no fetch), no `'wasm-unsafe-eval'`
+     * (no wasm file is copied) and no `'unsafe-eval'` (the script passes `isEvalSupported: false`). `worker-src 'self'`
+     * widens nothing, because without it workers fall back to `script-src 'self'`; it names the intent.
+     * It is kept only when it is exactly this value and the route is the conference page.
+     */
+    public const BOOK_VIEWER_CSP = self::CSP."; worker-src 'self'";
+
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
@@ -44,7 +55,8 @@ class SecurityHeaders
         $kept = $response->headers->get('Content-Security-Policy');
         // A "304 not modified" of the book's own route keeps the policy too: it has no body and no type, and a browser takes its headers over.
         $isBookPdf = $kept === self::BOOK_PDF_CSP && ($response->headers->get('Content-Type') === 'application/pdf' || ($response->getStatusCode() === 304 && $request->routeIs('conferences.book-pdf')));
-        if ($kept !== UnitSlides::DOWNLOAD_CSP && ! $isBookPdf) {
+        $isBookViewer = $kept === self::BOOK_VIEWER_CSP && $request->routeIs('conferences.show');
+        if ($kept !== UnitSlides::DOWNLOAD_CSP && ! $isBookPdf && ! $isBookViewer) {
             $response->headers->set('Content-Security-Policy', self::CSP);
         }
 
