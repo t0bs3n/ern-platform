@@ -1984,7 +1984,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - With scripts off: check in, vote, read results, every admin form. Extend the R1-20 test to the new addresses that answer 200 for a member. Write what could only be checked by reading the code into the hand-over note.
 - Test: Every new page answers with exactly one h1 and a title; no `{!!` in the new views and mails; the ballot is a fieldset with a legend; a refused ballot shows the top notice.
 
-### [ ] R8-28 Release notes and check sheet
+### [x] R8-28 Release notes and check sheet (2026-12-12)
 - Model: sonnet
 - Needs: R8-27
 - Can: A person who did not build the release can check it, and the board can hold a trial vote.
