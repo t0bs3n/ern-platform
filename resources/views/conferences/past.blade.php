@@ -21,8 +21,8 @@
                     @if ($abstractCount > 0)
                         <a href="{{ route('conferences.show', [$conference, 'abstracts']) }}" class="btn btn-primary x-btn-sm"><x-icon name="search" />Search the abstracts</a>
                     @endif
-                    @if ($conference->book_pdf_url)
-                        <a href="{{ $conference->book_pdf_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary x-btn-sm"><x-icon name="book" />Read the Book of Abstracts<span class="x-vh"> (PDF, opens in a new tab)</span></a>
+                    @if ($book)
+                        <a href="{{ $book['url'] }}" target="_blank" rel="noopener{{ $book['own'] ? '' : ' noreferrer' }}" class="btn btn-primary x-btn-sm"><x-icon name="book" />Read the Book of Abstracts<span class="x-vh"> (PDF, opens in a new tab)</span></a>
                     @endif
                     @if ($conference->videos_url)
                         <a href="{{ $conference->videos_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline x-btn-sm"><x-icon name="video" />Videos on YouTube<span class="x-vh"> (opens in a new tab)</span></a>

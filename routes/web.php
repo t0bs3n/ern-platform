@@ -14,6 +14,9 @@ use App\Http\Controllers\Admin\ConferenceAbstractController;
 use App\Http\Controllers\Admin\ConferenceAbstractDeleteController;
 use App\Http\Controllers\Admin\ConferenceAbstractRecordingController;
 use App\Http\Controllers\Admin\ConferenceAdminController;
+use App\Http\Controllers\Admin\ConferenceBookController;
+use App\Http\Controllers\Admin\ConferenceProgramController;
+use App\Http\Controllers\Admin\ConferenceProgramSessionController;
 use App\Http\Controllers\Admin\ConferenceSponsorController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
@@ -42,6 +45,7 @@ use App\Http\Controllers\Admin\TeachingUnitDeleteController;
 use App\Http\Controllers\Admin\TeachingUnitPermissionsController;
 use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
+use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
@@ -103,6 +107,10 @@ Route::get('conferences', [ConferenceController::class, 'index'])->name('confere
 Route::get('conferences/{conference}/submit', [ConferenceController::class, 'submit'])->name('conferences.submit');
 // The logo of a shown sponsor (R4-18): public, no session and no cookie, so that `public` caching is safe.
 Route::get('conferences/{slug}/sponsors/{id}/logo', [SponsorLogoController::class, 'show'])->whereNumber('id')->name('conferences.sponsor-logo')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+// The Book of Abstracts as a file (R4-19): public, no session and no cookie, so that `public` caching is safe and the viewer of
+// R4-32 can fetch it from the same address without credentials. Before the tab address below.
+Route::get('conferences/{slug}/book.pdf', [BookPdfController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('conferences.book-pdf')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 Route::get('conferences/{slug}/abstracts/{id}', [ConferenceController::class, 'abstract'])->where('slug', '[a-z0-9-]+')->whereNumber('id')->name('conferences.abstract');
 Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'show'])->where('tab', '[a-z]+')->name('conferences.show');
@@ -371,6 +379,11 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('conference/{conference}', [ConferenceAdminController::class, 'edit'])->name('admin.conference.edit');
         Route::put('conference/{conference}', [ConferenceAdminController::class, 'update'])->name('admin.conference.update');
 
+        // The Book of Abstracts file of a conference (R4-19): the page, upload or replace (with the page count), and removal.
+        Route::get('conference/{conference}/book', [ConferenceBookController::class, 'edit'])->name('admin.conference.book.edit');
+        Route::post('conference/{conference}/book', [ConferenceBookController::class, 'store'])->name('admin.conference.book.store');
+        Route::delete('conference/{conference}/book', [ConferenceBookController::class, 'destroy'])->name('admin.conference.book.destroy');
+
         // The sponsors of a conference (R4-18). A sponsor of another conference answers 404 (scoped bindings).
         Route::prefix('conference/{conference}/sponsors')->name('admin.conference.sponsors.')->scopeBindings()->group(function () {
             Route::get('/', [ConferenceSponsorController::class, 'index'])->name('index');
@@ -381,6 +394,20 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             Route::delete('{sponsor}/logo', [ConferenceSponsorController::class, 'removeLogo'])->whereNumber('sponsor')->name('logo.destroy');
             Route::get('{sponsor}/delete', [ConferenceSponsorController::class, 'confirmDelete'])->whereNumber('sponsor')->name('delete');
             Route::delete('{sponsor}', [ConferenceSponsorController::class, 'destroy'])->whereNumber('sponsor')->name('destroy');
+        });
+
+        // The program editor (R4-11): rooms and sessions. A room or session of another conference answers 404.
+        Route::prefix('conference/{conference}/program')->name('admin.conference.program.')->scopeBindings()->group(function () {
+            Route::get('/', [ConferenceProgramController::class, 'index'])->name('index');
+            Route::post('rooms', [ConferenceProgramController::class, 'storeRoom'])->name('rooms.store');
+            Route::put('rooms/{room}', [ConferenceProgramController::class, 'updateRoom'])->whereNumber('room')->name('rooms.update');
+            Route::delete('rooms/{room}', [ConferenceProgramController::class, 'destroyRoom'])->whereNumber('room')->name('rooms.destroy');
+            Route::get('sessions/new', [ConferenceProgramSessionController::class, 'create'])->name('sessions.create');
+            Route::post('sessions', [ConferenceProgramSessionController::class, 'store'])->name('sessions.store');
+            Route::get('sessions/{session}', [ConferenceProgramSessionController::class, 'edit'])->whereNumber('session')->name('sessions.edit');
+            Route::put('sessions/{session}', [ConferenceProgramSessionController::class, 'update'])->whereNumber('session')->name('sessions.update');
+            Route::get('sessions/{session}/delete', [ConferenceProgramSessionController::class, 'confirmDelete'])->whereNumber('session')->name('sessions.delete');
+            Route::delete('sessions/{session}', [ConferenceProgramSessionController::class, 'destroy'])->whereNumber('session')->name('sessions.destroy');
         });
 
         // The abstracts of a conference (R4-04). An abstract of another conference answers 404 (scoped bindings).

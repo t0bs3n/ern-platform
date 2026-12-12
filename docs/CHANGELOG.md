@@ -155,3 +155,6 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R4-05: Past conferences with abstracts get the tab "Abstracts and talks" with search, keyword, pre-recorded and video filters; withheld talks never show a video tag.
 - 2026-12-12 R4-09: The conference team adds a recording, transcript and the presenters' agreement to an abstract; every change of the agreement is kept as a history; the two withheld talks refuse all of it.
 - 2026-12-12 R4-06: Each abstract has its own page with sections, keywords, references with DOI links, "Cite this abstract" in APA 7, more by the same authors, related talks and the previous and next abstract.
+- 2026-12-12 R4-11: The conference team sets up rooms and sessions by day in the conference's time zone, with an optional public stream link; meeting links are refused.
+- 2026-12-12 R4-10: The abstract page shows the recording (loaded only after "Play here") and the searchable transcript when the presenters agreed; otherwise nothing about a video is revealed.
+- 2026-12-12 R4-19: The conference team uploads the Book of Abstracts as a PDF; past conferences get the tab "Book as PDF" or "Book of Abstracts" with "Open the PDF in a new tab".

@@ -7,7 +7,10 @@ use App\Conference\AbstractSearch;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\Page;
+use App\Support\Input;
 use App\Support\Markdown;
+use App\Teaching\Transcript;
+use App\Teaching\TranscriptSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -19,6 +22,8 @@ class ConferenceController extends Controller
     public function index(): View
     {
         $past = Conference::past()->get();
+        // The link of the badge "Abstracts (PDF)" (R4-19): the Book tab, for a conference with a file or an old link.
+        $books = $past->mapWithKeys(fn (Conference $c) => [$c->id => $c->bookLink() !== null]);
         // Which past conferences have abstracts as pages, and whether any talk has a video to show (R4-05).
         $pages = [];
         foreach (self::publicAbstracts($past->pluck('id')->all())->groupBy('conference_id') as $id => $rows) {
@@ -29,6 +34,7 @@ class ConferenceController extends Controller
             'featured' => Conference::featured(),
             'past' => $past,
             'pages' => $pages,
+            'books' => $books,
         ]);
     }
 
@@ -69,9 +75,16 @@ class ConferenceController extends Controller
 
         // A past conference: the abstracts as pages (R4-05) when it has published ones, and the summary.
         $abstracts = self::publicAbstracts([$conference->id]);
-        abort_unless(in_array($tab, [null, 'summary', 'abstracts'], true), 404);
+        // The Book of Abstracts as a file or, until it is uploaded, as the link to the current website (R4-19).
+        $book = $conference->bookLink();
+        abort_unless(in_array($tab, [null, 'summary', 'abstracts', 'book'], true), 404);
         abort_if($tab === 'abstracts' && $abstracts->isEmpty(), 404);
-        $common = ['conference' => $conference, 'abstractCount' => $abstracts->count()];
+        abort_if($tab === 'book' && $book === null, 404);
+        $common = ['conference' => $conference, 'abstractCount' => $abstracts->count(), 'book' => $book];
+
+        if ($tab === 'book') {
+            return view('conferences.book', $common);
+        }
 
         if ($tab === 'abstracts' || ($tab === null && $abstracts->isNotEmpty())) {
             $filters = AbstractSearch::filters($request->query());
@@ -93,7 +106,7 @@ class ConferenceController extends Controller
      * One abstract (R4-06). Looked up inside its conference; a draft conference, a draft or hidden abstract
      * and an abstract of another conference answer 404 exactly like an unknown address.
      */
-    public function abstract(string $slug, string $id): View
+    public function abstract(Request $request, string $slug, string $id): View
     {
         $conference = Conference::where('slug', $slug)->first();
         abort_if($conference === null || $conference->isDraft(), 404);
@@ -112,6 +125,17 @@ class ConferenceController extends Controller
 
         $position = $book->search(fn (ConferenceAbstract $a) => $a->id === $abstract->id);
 
+        // The transcript is read only when the recording is shown (R4-10): a withheld, unagreed or "in preparation" row never loads it.
+        $query = '';
+        $passages = [];
+        if ($abstract->showsRecording()) {
+            $stored = ConferenceAbstract::public()->where('conference_id', $conference->id)->whereKey($abstract->id)->value('transcript');
+            $query = mb_substr(trim(Input::text($request->query('tq'))), 0, TranscriptSearch::QUERY_MAX);
+            $passages = Transcript::passages(is_string($stored) ? $stored : null);
+        }
+        $words = TranscriptSearch::words($query);
+        $matches = TranscriptSearch::filter($passages, $words);
+
         return view('conferences.abstract', [
             'conference' => $conference,
             'abstract' => $abstract,
@@ -123,6 +147,12 @@ class ConferenceController extends Controller
             // The list tab exists for past conferences only.
             'hasList' => $conference->status === Conference::PAST,
             'sessionLine' => $abstract->format === 'online' ? 'Pre-recorded talk' : null,
+            'recording' => $abstract->recording(),
+            'passages' => $passages,
+            'matches' => $matches,
+            'matchCount' => count(array_filter($matches)),
+            'words' => $words,
+            'query' => $query,
         ]);
     }
 

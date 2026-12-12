@@ -520,7 +520,7 @@ Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. Th
 
 ### Code that connects it
 
-- `App\Teaching\WithheldTalks::isWithheld(?string $title): bool`. It folds the title: symbols and superscript digits become spaces, full-width letters and ligatures become plain letters (Unicode form KC), invisible format characters are removed, accents become ASCII, the text goes to lower case, every run of characters that is not a letter or digit becomes one space, and "e sports" becomes "esports". It refuses when the folded title *starts with* "being an esports fan across borders" or "equality work in esports" (a whole word ends the phrase), so the full titles with their subtitles, other case, quotes, dashes and trademark signs are caught, and "Inequality Work in Esports" is not. It is a safety net: admins do not upload these videos. It is used by a `saving` listener on `TeachingUnit` (which throws `WithheldTalkException`, for the title and for the draft title), by the editor's validation, and by `scopePublic()` and `isPublic()` as a second guard. Release 4 uses it to hide only recordings, transcripts and teaching units on abstract pages, never the abstract itself. Built in R4-03 (R4-10 and R4-21 follow): `ConferenceAbstract` refuses a recording, transcript, "in preparation" or agreement on a withheld title when saving (`WithheldTalks::RECORDING_MESSAGE`), and `showsRecording()` checks again when a page is built. It quotes `docs/DECISIONS.md` section 3. It reads titles only: a unit about one of these talks under a neutral title is not caught.
+- `App\Teaching\WithheldTalks::isWithheld(?string $title): bool`. It folds the title: symbols and superscript digits become spaces, full-width letters and ligatures become plain letters (Unicode form KC), invisible format characters are removed, accents become ASCII, the text goes to lower case, every run of characters that is not a letter or digit becomes one space, and "e sports" becomes "esports". It refuses when the folded title *starts with* "being an esports fan across borders" or "equality work in esports" (a whole word ends the phrase), so the full titles with their subtitles, other case, quotes, dashes and trademark signs are caught, and "Inequality Work in Esports" is not. It is a safety net: admins do not upload these videos. It is used by a `saving` listener on `TeachingUnit` (which throws `WithheldTalkException`, for the title and for the draft title), by the editor's validation, and by `scopePublic()` and `isPublic()` as a second guard. Release 4 uses it to hide only recordings, transcripts and teaching units on abstract pages, never the abstract itself. Built in R4-03 (R4-10 built, R4-21 follows): `ConferenceAbstract` refuses a recording, transcript, "in preparation" or agreement on a withheld title when saving (`WithheldTalks::RECORDING_MESSAGE`), and `showsRecording()` checks again when a page is built. It quotes `docs/DECISIONS.md` section 3. It reads titles only: a unit about one of these talks under a neutral title is not caught.
 - Teaching units are never written past the model: no `saveQuietly`, `updateQuietly`, `withoutEvents` and no query-builder `insert`, `update` or `upsert` on `teaching_units` in `app/` (a test enforces it). Deleting is allowed, so a stray row can be removed.
 - What later tasks must do with units: (1) every public read starts from `TeachingUnit::public()` (library list, filter values, counts, unit page, teacher guide, package, single files, series lecture links, calendar, feeds, sitemap, member overview, search); a unit reached through a relation is checked with `isPublic()`. (2) Public routes never use implicit route-model binding for `TeachingUnit`; they look up `TeachingUnit::public()->where('slug', $slug)->firstOrFail()`, so a withheld, draft, offline or unpermitted unit gives the same 404 as an unknown address. (3) Admin lists may show a withheld row so that an admin can delete it, marked with `WithheldTalks::MESSAGE`; it can never be saved or published. (4) Every public teaching page keeps a test that a withheld row written with a raw query is absent or gives 404. (5) Log lines never hold a title: `detail` holds a version, a step word or a count.
 - `App\Teaching\TranscriptSearch` (R3-07): `words($query)` folds the query like the mockup's `trHtml` (small letters, no accents, split on non-letters and non-digits, one-letter words dropped, at most 10 words, query cut at 100 characters) and `filter($passages, $words)` says which passages hold every word. The unit page (`GET /teaching/{slug}`) reads only published columns of a `public()` unit and answers 404 for anything else.
@@ -872,9 +872,9 @@ Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the
 | registration_url | string(500), nullable | `https` only, no user part. The host's page; nothing about registration is stored here. |
 | registration_opens_on | date, nullable | The button is a link from this day, in the conference's zone. |
 | registration_facts | json, nullable | Up to eight `{label, text}` rows (Opens, Fees, Presenters, Online presenters); label at most 60, text at most 300 characters. |
-| book_pdf_path | string(255), nullable | Private disk, `conferences/{id}/book-<random>.pdf`. |
-| book_pdf_pages | smallint unsigned, nullable | Typed by the conference team (1 to 2,000). |
-| book_pdf_bytes | unsigned int, nullable | Shown as the size. |
+| book_pdf_path | string(255), nullable | Private disk, `conferences/{id}/book-<random>.pdf`. Built in R4-19. |
+| book_pdf_pages | smallint unsigned, nullable | Typed by the conference team (1 to 2,000). Built in R4-19. |
+| book_pdf_bytes | unsigned int, nullable | Shown as the size. Built in R4-19. |
 
 `book_pdf_url` (existing) stays as a fallback link until a file is uploaded.
 
@@ -952,9 +952,12 @@ A room with slots cannot be removed.
 | kind | string(10) | `parallel`, `plenary`, `keynote`, `panel`, `poster`, `workshop`, `break`. |
 | starts_at, ends_at | timestamp | UTC. The end is after the start, on the same day in the conference's zone. |
 | note | string(300), nullable | Shown under the session's title. |
+| stream_url | string(300), nullable | The public stream ("Watch online"): the address built by `App\Conference\StreamLink` (YouTube, Twitch or the ERN Live page, https only), never the text that was typed. Meeting links are refused. |
 | timestamps | | |
 
 Index `(conference_id, starts_at)`.
+
+As built by R4-11 (`starts_at` and `ends_at` are `datetime` columns holding UTC, as in the assembly tables, because a second NOT NULL `timestamp` column is refused by MariaDB with `explicit_defaults_for_timestamp` off): migrations `2027_01_06_100000_create_conference_rooms_table` (unique `(conference_id, name)`) and `2027_01_07_100000_create_conference_sessions_table`. The program editor (`/admin/conference/{conference}/program`) is the only writer. The day and the two times are typed in the conference's zone and stored in UTC; a time that does not exist on its day (the hour skipped when clocks go forward) is refused, and the end must be after the start. A session on a day outside the conference's dates is saved with a warning. Content log: kind `program`; sessions `created`, `edited`, `deleted` (the session id), rooms `room_added`, `room_edited`, `room_removed` (the room id). Until R4-12 builds `conference_slots`, `ConferenceRoom::talkCount()` and `ConferenceSession::talkCount()` answer 0 when the table is missing (R4-12 removes that guard).
 
 ### conference_slots
 
@@ -1015,7 +1018,7 @@ As built by R4-18: migration `2027_01_04_100000_create_conference_sponsors_table
 
 | File | Where | Served | In the nightly backup |
 |---|---|---|---|
-| Book of Abstracts PDF | `conferences/{id}/book-<random>.pdf`, private disk | `GET /conferences/{slug}/book.pdf`, inline, `nosniff`, public cache 1 hour | No. The originals are kept in the ERN folder and uploaded again after a restore (they are public documents). |
+| Book of Abstracts PDF (built in R4-19) | `conferences/{id}/book-<random>.pdf`, private disk | `GET /conferences/{slug}/book.pdf`, inline, `nosniff`, public cache 1 hour | No. The originals are kept in the ERN folder and uploaded again after a restore (they are public documents). |
 | Sponsor logo | `sponsors/{conference id}/<random>.png`, private disk | `GET /conferences/{slug}/sponsors/{id}/logo`, `image/png`, `nosniff`, public cache 1 day | No. Uploaded again after a restore. A row whose file is missing shows the sponsor's name instead. |
 
 ### Log lines (no new table)

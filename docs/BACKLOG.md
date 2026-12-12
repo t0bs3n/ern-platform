@@ -2166,7 +2166,7 @@ More answers from Tobi on 12 December 2026:
   - Content log `abstract` `edited`; the agreement change writes the new action word `agreement` (ids only).
 - Test: each accepted and refused address of R3-04 (reuse its cases); the transcript forms; the agreement needs a date and a source; unticking hides the recording on the abstract page and the "Video" tag at once; a withheld title is refused with the message, also when posted by hand; access as stated for the release.
 
-### [ ] R4-10 Recording and transcript on the abstract page
+### [x] R4-10 Recording and transcript on the abstract page (2026-12-12)
 - Model: opus
 - Needs: R4-06, R4-09, R3-07
 - Can: A visitor watches the talk on its abstract page, after pressing "Play here", and searches what was said in the transcript; for the two withheld talks the page shows only the abstract.
@@ -2178,7 +2178,7 @@ More answers from Tobi on 12 December 2026:
   - The page's security policy allows the two player frames only as R3-07 does.
 - Test: each state; nothing from YouTube or Twitch in the first response; a withheld row written with a raw query (recording, agreement and transcript set) shows no player, no transcript, no "in preparation" and no link to the video; the transcript search and its links; the Twitch parent is the host of `config('app.url')`.
 
-### [ ] R4-11 Program editor: rooms and sessions
+### [x] R4-11 Program editor: rooms and sessions (2026-12-12)
 - Model: sonnet
 - Needs: R4-01
 - Can: The conference team sets up the rooms of a conference and its sessions by day, with times in the conference's time zone.
@@ -2215,6 +2215,7 @@ More answers from Tobi on 12 December 2026:
 - Do:
   - `/conferences/{slug}/program` for upcoming and past conferences. Day chips as links (`?day=YYYY-MM-DD`, the first day with sessions by default), then each session as a card "<title>" with "<from> to <to>", the rooms side by side (`x-halls`, stacked on a phone), slots with time, linked title (only public abstracts are linked; a slot whose abstract is not public is left out), authors, "· Panel". Items without an abstract show title and speaker line. The line "All times are <time label>." once at the top.
   - Empty day: "No sessions on this day."
+  - A session with `stream_url` shows "Watch online" (opens in a new tab, `rel="noopener noreferrer"`), from the stored address only (R4-11).
   - Before `program_published_at`, an upcoming conference shows a migration-added `program_note` (Markdown, written by the conference team in the edit form) under the fixed line "The program is published here after the review." and the card "How the program will look" ("By day and session, with every talk linked to its abstract, and a personal agenda.") with "See the <name> program" to the newest past conference with a published program. A past conference without a published program has no Program tab.
   - The session line used in R4-05 and R4-06 now comes from the slot: "Session <title> · <Weekday, d Month yyyy> · <time> · <room>"; online talks without a slot read "Pre-recorded talk".
   - Add "Program" to the tab row of upcoming and past conferences (the full row of the upcoming conference comes in R4-22).
@@ -2279,7 +2280,7 @@ More answers from Tobi on 12 December 2026:
   - Public logo: `GET /conferences/{slug}/sponsors/{id}/logo` (`whereNumber`): `image/png`, `public, max-age=86400`, `nosniff`; 404 alike for an unknown id, another conference's sponsor, one not shown, no logo, a draft conference and a missing file.
 - Test: add, edit, order, remove; showing needs the agreement date; an SVG, an HTML file renamed `.png` and a file over 2 MB are refused; the stored file is a PNG under private storage with a random name, and the original name appears nowhere; replacing and removing delete the old file; the logo address answers 404 in every case above; access as stated for the release, on every address.
 
-### [ ] R4-19 The Book of Abstracts as a file
+### [x] R4-19 The Book of Abstracts as a file (2026-12-12)
 - Model: opus
 - Needs: R4-05, question 3
 - Can: The conference team uploads the published Book of Abstracts, and a visitor opens it in the browser's own PDF viewer (the viewer inside the page follows in R4-32).
@@ -2363,6 +2364,7 @@ More answers from Tobi on 12 December 2026:
 - Mockup: all of the release
 - Do: Write `docs/checks/release-4.md` in the form of `docs/checks/release-3.md`, with about twenty tasks, each with the expected result and the mockup page to compare with:
   - a visitor: the overview with the band, ERNC26 (seeded, invented) "Abstracts and talks" with search, a day, "With video" and a keyword, an abstract with citation, references, related talks and its recording and transcript, the program by day, a guest agenda with a clash and the calendar file, the Book as PDF, the ERNC27 tabs with Registration before and after its opening day (the conference team moves the opening day to try both), Sponsors;
+  - the Book as PDF: open the book ("Open the PDF in a new tab") in Chrome, Firefox and Safari, and on a phone too: it must show in the browser's own PDF viewer, not a blank page (R4-19 cannot test this in PHPUnit);
   - a member: the agenda, "My agenda", moving the browser's agenda in, the overview tile, "Download my data";
   - the conference team: add a conference as a draft and publish it, add and correct an abstract, hide and publish, link a recording with the agreement and take it away, rooms, sessions and talks, publish the program, a sponsor with a logo (try an SVG: refused), upload the book;
   - one task that tries to add a recording to the invented abstract titled "Equality Work in Esports" and expects the refusal;
@@ -2418,12 +2420,20 @@ More answers from Tobi on 12 December 2026:
   - Ending the membership deletes the claims and the links (`AnonymizeMember::REFERENCES`, `delete`); "Download my data" lists the member's claims. New table in `docs/DATA_MODEL.md` with its keeping period.
 - Test: a guest sees no claim button; a member can claim only an author of that abstract and only once; another member cannot see or withdraw it; confirm and refuse as conference team; 403 for every other role; the link shows only with a public profile; ending the membership removes claims and links; log lines hold ids only.
 
+### [ ] R4-36 Redirect the old Book of Abstracts addresses
+- Model: sonnet
+- Needs: R4-19, R4-27
+- Can: Someone who follows an old link to a Book of Abstracts on the current website lands on the book on the new site.
+- Do:
+  - Add each old `wp-content` book address from `database/seeders/content/conferences.json` (`book_pdf_url`) to `config/redirects.php`, pointing to `/conferences/<slug>/book.pdf`. Permanent redirect, only for conferences whose book is uploaded (decided by Tobi on 12 December 2026: all books are uploaded before going live and the old addresses are redirected). A conference whose book is not uploaded keeps no line.
+- Test: each old path redirects (301) to the new address of its conference; a conference without an uploaded book has no line; the new address answers 200.
+
 ### [H] R4-30 Release check on staging
 - Needs: R4-29
 - Tobi: See `docs/HUMAN_TODO.md`, R4-30. Start the upload to staging. Give the tester the conference team role. A person who did not build it works through `docs/checks/release-4.md` on a computer and a phone, and Tobi reads the new wording listed in the hand-over notes and approves it or names changes. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R4-31 The abstracts on live, and going live
-- Needs: R4-30, R4-24, R4-25, R4-26, R4-27, R1-23, question 1, question 2
+- Needs: R4-30, R4-24, R4-25, R4-26, R4-27, R4-36, R1-23, question 1, question 2
 - Tobi: See `docs/HUMAN_TODO.md`, R4-31. Upload to live with its button on GitHub (with the releases before it that are checked). Give the conference team the role. Prepare the ERNC26 and the ERNC27 abstracts files from the export of the current site, as `docs/DEPLOY.md` says, place each on the live server and run "Import abstracts" (trial run, then import), one conference at a time. Never on staging, never in Claude Code or GitHub. The conference team then checks the drafts, publishes them, records the presenters' agreements and recordings, builds and publishes the program, uploads the books and enters the sponsors.
 
 ## Release 5: Submissions and review (outline)

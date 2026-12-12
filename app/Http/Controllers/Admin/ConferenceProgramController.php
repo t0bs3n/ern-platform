@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ConferenceRoomRequest;
+use App\Models\Conference;
+use App\Models\ConferenceRoom;
+use App\Models\ContentLog;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+/**
+ * The program editor of a conference (R4-11): the rooms and the sessions by day. Sessions are in
+ * ConferenceProgramSessionController. The routes carry `can:manage-conference` and scoped bindings, so a room of
+ * another conference answers 404. Talks in sessions come with R4-12.
+ */
+class ConferenceProgramController extends Controller
+{
+    public function index(Conference $conference): View
+    {
+        $zone = $conference->timezone;
+        $sessions = $conference->sessions()->get();
+
+        return view('admin.conference.program.index', [
+            'conference' => $conference,
+            'rooms' => $conference->rooms()->get(),
+            'days' => $sessions->groupBy(fn ($session) => $session->startsIn($zone)->toDateString())->sortKeys(),
+        ]);
+    }
+
+    public function storeRoom(ConferenceRoomRequest $request, Conference $conference): RedirectResponse
+    {
+        $data = $request->validated();
+        $room = DB::transaction(function () use ($request, $conference, $data) {
+            $room = new ConferenceRoom;
+            $room->conference_id = $conference->id;
+            $room->fill(['name' => trim($data['name']), 'position' => (int) ($data['position'] ?? 0)])->save();
+            ContentLog::write(ContentLog::KIND_PROGRAM, ContentLog::ROOM_ADDED, $request->user()->id, $room->id);
+
+            return $room;
+        });
+
+        return redirect()->route('admin.conference.program.index', $conference)->with('status', 'Added the room: '.$room->name.'.');
+    }
+
+    public function updateRoom(ConferenceRoomRequest $request, Conference $conference, ConferenceRoom $room): RedirectResponse
+    {
+        $data = $request->validated();
+        DB::transaction(function () use ($request, $room, $data) {
+            $row = ConferenceRoom::query()->whereKey($room->id)->lockForUpdate()->firstOrFail();
+            $row->fill(['name' => trim($data['name']), 'position' => (int) ($data['position'] ?? 0)])->save();
+            ContentLog::write(ContentLog::KIND_PROGRAM, ContentLog::ROOM_EDITED, $request->user()->id, $row->id);
+        });
+
+        return redirect()->route('admin.conference.program.index', $conference)->with('status', 'Saved the room: '.trim($data['name']).'.');
+    }
+
+    public function destroyRoom(Request $request, Conference $conference, ConferenceRoom $room): RedirectResponse
+    {
+        $refused = null;
+        DB::transaction(function () use ($request, $room, &$refused) {
+            $row = ConferenceRoom::query()->whereKey($room->id)->lockForUpdate()->first();
+            if ($row === null) {
+                return;
+            }
+            $talks = $row->talkCount();
+            if ($talks > 0) {
+                $refused = 'The room '.$row->name.' has '.$talks.($talks === 1 ? ' talk' : ' talks').' and cannot be removed. Move the talks to another room first.';
+
+                return;
+            }
+            $row->delete();
+            ContentLog::write(ContentLog::KIND_PROGRAM, ContentLog::ROOM_REMOVED, $request->user()->id, $row->id);
+        });
+
+        if ($refused !== null) {
+            return redirect()->route('admin.conference.program.index', $conference)->withErrors(['room' => $refused], 'room');
+        }
+
+        return redirect()->route('admin.conference.program.index', $conference)->with('status', 'Removed the room: '.$room->name.'.');
+    }
+}

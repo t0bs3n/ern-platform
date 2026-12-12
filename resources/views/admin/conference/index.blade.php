@@ -19,12 +19,22 @@
                         </span>
                         <span class="x-row">
                             <a class="x-link" href="{{ route('admin.conference.abstracts.index', $conference) }}">Abstracts<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            <a class="x-link" href="{{ route('admin.conference.program.index', $conference) }}">Program<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            <a class="x-link" href="{{ route('admin.conference.book.edit', $conference) }}">Book<span class="x-vh"> of Abstracts of {{ $conference->name }}</span></a>
                             <a class="x-link" href="{{ route('admin.conference.sponsors.index', $conference) }}">Sponsors<span class="x-vh"> of {{ $conference->name }}</span></a>
                             <a class="x-link" href="{{ route('admin.conference.edit', $conference) }}">Edit<span class="x-vh"> {{ $conference->name }}</span></a>
                         </span>
                     </li>
                 @endforeach
             </ul>
+        </div>
+        <div class="x-card">
+            <h2 class="x-card-h">Book of Abstracts</h2>
+            <p class="x-muted">Upload the PDF and publish the abstracts as pages.</p>
+            @if ($conferences->isNotEmpty())
+                {{-- The newest conference by its first day, a draft included (the same rule as the Sponsors card). --}}
+                <a class="btn btn-outline x-btn-sm" href="{{ route('admin.conference.book.edit', $conferences->first()) }}">Upload the PDF</a>
+            @endif
         </div>
         <div class="x-card">
             <h2 class="x-card-h">Sponsors</h2>
