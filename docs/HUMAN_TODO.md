@@ -200,10 +200,11 @@ Three things in this release are about real people, so they follow the same rule
   3. Timing: ERNC27 registration opens before release 4 is due. If the new site goes live (R1-23) before release 4, tell Claude: the Registration tab is built first (R4-02) so it can go out with an earlier upload, and visitors of the new site are not left without the registration link.
   4. Type `/done R4-26`.
 - **R4-27 Books of Abstracts as files, and the upload limit (about 20 minutes).**
-  1. Download the published PDFs of the past Books of Abstracts from the current site (they are public). Keep them in the ERN folder: the platform's nightly backup holds the database, not these files, so after a restore they are uploaded again.
+  1. Download the published PDFs of the past Books of Abstracts from the current site (they are public). Do this for every past conference, not only ERNC26: the older ones will be shown in the viewer, since they exist only as PDFs. Keep them in the ERN folder: the platform's nightly backup holds the database, not these files, so after a restore they are uploaded again.
   2. Check the size of each file. Each must be under 40 MB. If one is larger, tell Claude.
   3. In the all-inkl customer area, set the PHP settings of staging and live so that a 40 MB file fits: upload limit (`upload_max_filesize`) at least 41 MB and post limit (`post_max_size`) at least 42 MB. Tell Claude the values you set (they are not secrets).
   4. Type `/done R4-27`.
+- **Conference team (when going live, R4-31).** Give the role "Conference team" to each member of the ERN conference committee on live, and only to them.
 - **R4-30 Release check (about two hours for the tester).**
   1. Start the upload to staging with its button on GitHub.
   2. In the admin area on staging, give the tester the role "Conference team". If the tester has no account on staging yet, they apply through "Become a Member" first and you confirm the application. The tester also needs a second account as a plain member (their own second e-mail address, an invented name).

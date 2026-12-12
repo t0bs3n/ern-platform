@@ -2044,6 +2044,16 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 5. **When do visitors see changes to the program?** The teaching program has a draft and a "Publish" button. Recommended, simpler: the program of a conference stays hidden until the conference team presses "Publish the program" once; after that, every change shows at once, and the editor says so: "The program is public. Changes show at once." The platform sends no e-mail about times or rooms (it has no presenter addresses); the conference team tells presenters as it does now. (Needed by R4-12, R4-13.)
    Answered 2026-12-12: as recommended.
 
+More answers from Tobi on 12 December 2026:
+- **Registration:** ERNC27 registration stays on the current site until the launch.
+- **Past conferences:** all past conferences get pages. ERNC26 and ERNC27 come from the import; the older books exist only as PDFs, so they are shown in the viewer (R4-19, R4-32), and the conference team adds their abstracts by hand with the editor of R4-04 when it has time.
+- **Own time:** the program also shows each visitor's own time (R4-33).
+- **Sponsors:** on the Sponsors tab, in the band on every tab of that conference, and the top level on the start page (R4-34).
+- **Authors who are members:** linked only when the member claims the abstract and the conference team confirms (R4-35). No matching by name.
+- **No agreement, no video hint:** a talk without the presenters' agreement shows nothing about a video, not even "in preparation".
+- **Early abstracts:** abstracts can be public before the program, as soon as the conference team publishes them.
+- **Conference team:** the ERN conference committee; Tobi gives the role to each member on live.
+
 ### [ ] R4-01 Add a conference as a draft, and the new conference details
 - Model: sonnet
 - Needs: R1-06, R1-08
@@ -2065,7 +2075,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - Migration on `conferences`: `registration_host`, `registration_button`, `registration_url`, `registration_opens_on`, `registration_facts` (see the data model). The edit form gets a fieldset "Registration" with these fields; the address must be `https`, with no user part, at most 500 characters; facts are up to eight rows of label and text, like the key dates.
   - Tab `/conferences/{slug}/registration` for an upcoming conference, shown only when `registration_host` is filled. Heading "Registration is handled by <host>", the facts, and the button: before `registration_opens_on` (in the conference's time zone) a disabled button with the line "The button opens the registration page of <host> from <date>."; from that day a link to the address that opens in a new tab with `rel="noopener noreferrer"`. Cards "What happens where" (On this site: "Call for Abstracts, submission, review, program and your agenda"; At <host>: "Registration, payment and your receipt"), "Questions about registration" (the address `ernc@esportsresearch.net` from `config/ern.php`, "We pass questions on payment to the team at <host>.") and "Remind me" with "Open the calendar" to `/events`.
-  - Built early on purpose: registration for ERNC27 opens on 3 April 2027, before the rest of this release is due. If the cutover (R1-23) comes first, this task can ship with an earlier upload (Tobi decides, R4-26).
+  - Registration for ERNC27 stays linked from the current site until the launch (decided by Tobi on 12 December 2026); the tab is ready from the first day of the new site.
 - Test: the tab is 404 without a host and for a past or draft conference; before the opening day the button is disabled and has no link; on the opening day (time travel, in the conference's zone) it links to the stored address; an `http:` address, a `javascript:` address and an address with a user part are refused; the page holds no form that posts anywhere; access as stated for the release on the edit form.
 
 ### [ ] R4-03 Abstracts: the table, invented example data, and the two withheld talks
@@ -2159,7 +2169,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/20-conf.js` (`videoBlock`), `js/27-talk.js` (`trHtml`, `trBlock`), `js/90-router.js` (`play`, `trgo`)
 - Do:
   - Reuse the player partial and the transcript partial of the unit page (R3-07): nothing loads before "Play here"; without scripts the recording opens on YouTube or Twitch in a new tab; transcript passages are links to that moment; search through `TranscriptSearch` with `?tq=` and the count line "N of M passages" / "M passages. Choose one to jump to that moment."; empty "Not said in this talk."; the status line "Transcript status: made automatically, not yet checked by a person." or "checked by a person". "Report an error" is left out.
-  - States: `showsRecording()` shows the player; `recording_soon` (and not withheld) shows "The recording of this talk is in preparation" with "It appears here as soon as it is on the ERN YouTube channel."; otherwise "No recording is available for this talk" with "The abstract, its references and related talks are on this page."
+  - States: `showsRecording()` shows the player; `recording_soon` (and not withheld, and only with the presenters' agreement recorded: without it the page says nothing about a video, decided by Tobi on 12 December 2026) shows "The recording of this talk is in preparation" with "It appears here as soon as it is on the ERN YouTube channel."; otherwise "No recording is available for this talk" with "The abstract, its references and related talks are on this page."
   - A withheld title always gets the last state, whatever is stored.
   - The page's security policy allows the two player frames only as R3-07 does.
 - Test: each state; nothing from YouTube or Twitch in the first response; a withheld row written with a raw query (recording, agreement and transcript set) shows no player, no transcript, no "in preparation" and no link to the video; the transcript search and its links; the Twitch parent is the host of `config('app.url')`.
@@ -2333,7 +2343,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [ ] R4-28 Accessibility and phone pass
 - Model: sonnet
-- Needs: R4-10, R4-16, R4-17, R4-19, R4-21, R4-22, R4-32
+- Needs: R4-10, R4-16, R4-17, R4-19, R4-21, R4-22, R4-32, R4-33, R4-34, R4-35
 - Can: Every page of release 4 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
 - Mockup: all of the release
 - Do:
@@ -2369,6 +2379,39 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Keyboard: arrows on the page buttons, focus visible, the canvas has `role="img"` with "Page <n> of the Book of Abstracts", and the text layer is readable by screen readers; respects reduced motion (no animated page turns).
   - Record the version in `docs/DECISIONS.md` section 1 next to the exception, and add the files to the list of what the quarterly updates check.
 - Test: the tab holds the viewer markup and the script tag only for a conference with an uploaded PDF; the script and worker addresses are under `/vendor/pdfjs/` with the version from the README; no address outside the site appears on the page; the CSP header on the tab has `worker-src 'self'` and no outside host; the folder holds the license file; the fallback button is in the HTML. In a browser (Playwright, part of the R4-28 pass): pages turn, search finds a word of an invented test PDF, and the fallback shows when the worker is blocked.
+
+### [ ] R4-33 The program in the visitor's own time
+- Model: sonnet
+- Needs: R4-13, R4-14
+- Can: A visitor who follows online sees each time on the program and in the agenda also in their own time zone.
+- Mockup: none: new, decided by Tobi on 12 December 2026; wording listed here
+- Do:
+  - Every time on the Program tab, in the agenda and on the abstract page's session line carries its UTC moment in a `<time datetime="...">` element. A few lines in `public/js/ern.js` add a small second time after it, "(19:25 your time)", worked out by the browser's own time zone. When the visitor's zone is the conference's zone, nothing is added. Day changes say so: "(01:10 next day your time)".
+  - The line "All times are Raleigh time." gets ", with your own time in brackets." only when the script ran.
+  - Without scripts only the conference time shows. Nothing is stored and nothing is sent: the visitor's zone never leaves the browser.
+- Test: every program, agenda and session time has a `datetime` in UTC that matches the stored slot; the conference-time text is unchanged; no form field or request carries a time zone. In a browser (Playwright with a set time zone, part of R4-28): the second time and the "next day" case.
+
+### [ ] R4-34 Main sponsors on the start page
+- Model: sonnet
+- Needs: R4-20
+- Can: A visitor sees the highest level of sponsors of the upcoming conference on the start page.
+- Mockup: `js/20-conf.js` (the sponsor band, used as the model); wording new: "Thank you to our sponsors"
+- Do:
+  - On `/`, below the conference block, a small band "Thank you to our sponsors" with the logos of the highest sponsor level of the next published upcoming conference only, each linking where the Sponsors tab links (new tab, `rel="noopener noreferrer"`), and "All sponsors" to the conference's Sponsors tab. Shown only when that level has at least one sponsor with a logo; never for a draft conference; no empty shell.
+  - Logos through the same address as R4-18; alt text is the sponsor's name.
+- Test: the band shows only the top level; nothing for a draft conference, a past conference or no sponsors; links and alt texts; no address outside the site loads.
+
+### [ ] R4-35 A member links their own abstract to their researcher page
+- Model: opus
+- Needs: R4-06
+- Can: A member who is an author of an abstract claims it from the abstract page; after the conference team confirms it, the abstract page links that author to the member's researcher page, and the researcher page lists it.
+- Mockup: none: new, decided by Tobi on 12 December 2026; wording listed here
+- Do:
+  - On the abstract page, for a signed-in member only: "This is my abstract" with a choice of which listed author they are (the authors of that abstract only) and a short note to the team. The claim is stored (member, abstract, author position, note, time); no matching by name ever happens.
+  - Conference tab: "Author claims" lists open claims with the member's name and the abstract; "Confirm" or "Refuse" (with a reason shown to the member). Only `manage-conference`. A member sees their own claims and can withdraw them. One confirmed claim per author position.
+  - After confirming, the author's name on the abstract page links to the researcher page (only if the member's profile is visible to the public, otherwise plain text), and the researcher page gets "Abstracts and talks" with the confirmed ones.
+  - Ending the membership deletes the claims and the links (`AnonymizeMember::REFERENCES`, `delete`); "Download my data" lists the member's claims. New table in `docs/DATA_MODEL.md` with its keeping period.
+- Test: a guest sees no claim button; a member can claim only an author of that abstract and only once; another member cannot see or withdraw it; confirm and refuse as conference team; 403 for every other role; the link shows only with a public profile; ending the membership removes claims and links; log lines hold ids only.
 
 ### [H] R4-30 Release check on staging
 - Needs: R4-29
