@@ -27,7 +27,13 @@
             </div>
         @else
             <p class="x-small x-muted" style="margin:0">All times are {{ $conference->time_label }}.</p>
-            @php $onMine = $agenda !== null && $agenda['mine']; $mineQuery = $onMine ? '&mine=1' : ''; @endphp
+            @php
+                $guestAgenda ??= null;
+                $onMine = $agenda !== null && $agenda['mine'];
+                $guestMine = $guestAgenda !== null && $guestAgenda['mine'];
+                $mineQuery = ($onMine || $guestMine) ? '&mine=1' : '';
+                $programUrl = route('conferences.show', [$conference, 'program']);
+            @endphp
             @if ($days !== [])
                 {{-- The day chips are plain links: each is a GET address (?day=YYYY-MM-DD). A member also gets "My agenda" (R4-14). --}}
                 <div class="x-chips" role="group" aria-label="Day">
@@ -38,11 +44,32 @@
                         <span class="x-chip-sep" aria-hidden="true"></span>
                         <a class="x-chip" href="{{ route('conferences.show', [$conference, 'program']) }}?day={{ $day }}{{ $onMine ? '' : '&mine=1' }}" @if ($onMine) aria-current="true" @endif>My agenda (<span data-agenda-count>{{ $agenda['count'] }}</span>)</a>
                     @endif
+                    @if ($guestAgenda !== null)
+                        <span class="x-chip-sep" aria-hidden="true" hidden data-agenda-guest-chip></span>
+                        <a class="x-chip" hidden data-agenda-guest-chip href="{{ $programUrl }}?day={{ $day }}{{ $guestMine ? '' : '&mine=1' }}" @if ($guestMine) aria-current="true" @endif>My agenda (<span data-agenda-guest-count>0</span>)</a>
+                    @endif
                 </div>
             @endif
-            @if ($agenda !== null)
-                <p class="x-small x-muted" style="margin:0" data-agenda-line @if ($agenda['count'] === 0) hidden @endif>Your agenda holds the talks you plan to attend. It is separate from your saved library.</p>
+            @if ($guestAgenda !== null)
+                {{-- The agenda of a guest (R4-15): kept in this browser by the script. Everything here stays hidden until the script has storage. --}}
+                <div hidden data-agenda-guest-root data-conference="{{ $conference->slug }}" data-slots="{{ implode(' ', $guestAgenda['slots']) }}" data-mine="{{ $guestMine ? '1' : '0' }}"
+                     data-text-added="Added to your agenda. It is kept in this browser. Sign in to keep it in your account."
+                     data-text-removed="Removed from your agenda."
+                     data-text-full="Your agenda for {{ $conference->name }} is full at {{ \App\Conference\MemberAgenda::LIMIT }} talks. Remove one to add another."
+                     data-text-blocked="This browser does not let the site keep your agenda. Sign in to add talks."
+                     data-text-clash="Two talks in your agenda overlap"
+                     data-text-more-one="1 more pair of talks in your agenda overlap on this day."
+                     data-text-more="{n} more pairs of talks in your agenda overlap on this day."></div>
+                <p class="x-small x-muted" style="margin:0" hidden data-agenda-guest-line>Your agenda holds the talks you plan to attend. It is separate from your saved library. It is kept in this browser. <a class="x-link" href="{{ route('login') }}">Sign in</a> to keep it in your account.</p>
                 <p class="x-small" role="status" style="margin:0" data-agenda-status></p>
+                <template data-agenda-icon><x-icon name="clock" /></template>
+                <div class="x-stack" style="gap:.75rem" data-agenda-clashes aria-live="polite"></div>
+                <div class="x-empty" hidden data-agenda-guest-empty>Nothing from this day is in your agenda yet. Use the plus next to a talk.</div>
+            @endif
+            @if ($agenda !== null)
+                @include('conferences._agenda-move', ['conference' => $conference])
+                <p class="x-small x-muted" style="margin:0" data-agenda-line @if ($agenda['count'] === 0) hidden @endif>Your agenda holds the talks you plan to attend. It is separate from your saved library.</p>
+                <p class="x-small" role="status" style="margin:0" data-agenda-status>{{ session('agenda_move_status') }}</p>
                 <template data-agenda-icon><x-icon name="clock" /></template>
                 <div class="x-stack" style="gap:.75rem" data-agenda-clashes aria-live="polite">
                     @foreach ($agenda['clashes'] as [$first, $second])
@@ -78,7 +105,7 @@
                     @if ($card['plenary']->isNotEmpty())
                         <ul class="x-slots" style="margin-bottom:1rem">
                             @foreach ($card['plenary'] as $slot)
-                                @include('conferences._slot', ['slot' => $slot, 'agenda' => $agenda, 'inBreak' => $session->kind === 'break'])
+                                @include('conferences._slot', ['slot' => $slot, 'agenda' => $agenda, 'guestAgenda' => $guestAgenda, 'inBreak' => $session->kind === 'break'])
                             @endforeach
                         </ul>
                     @endif
@@ -89,7 +116,7 @@
                                     <h4 class="x-h4" style="margin-top:0">{{ $room['name'] }}</h4>
                                     <ul class="x-slots">
                                         @foreach ($room['slots'] as $slot)
-                                            @include('conferences._slot', ['slot' => $slot, 'agenda' => $agenda, 'inBreak' => $session->kind === 'break'])
+                                            @include('conferences._slot', ['slot' => $slot, 'agenda' => $agenda, 'guestAgenda' => $guestAgenda, 'inBreak' => $session->kind === 'break'])
                                         @endforeach
                                     </ul>
                                 </div>

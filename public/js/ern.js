@@ -694,6 +694,266 @@
         });
     })();
     // End of the personal agenda block.
+    // Guest agenda (R4-15): a visitor without an account keeps the talks of a conference in this browser (own key, see KEY below,
+    // {"<conference slug>":[slot ids]}). Written only after a plus is pressed. Nothing is sent anywhere. A member with talks here
+    // may move them into the account with the button the server renders; this script only fills in that form and shows it.
+    // Storage is read with checks every time, so changed storage cannot put anything but plain numbers into the page.
+    (function () {
+        var KEY = 'ern.agenda.v1';
+        var LIMIT = 200;
+        var MAX_CONFERENCES = 20;
+        var MAX_RAW = 64000;
+        var MAX_NOTICES = 10;
+        var SLUG = /^[a-z0-9-]{1,40}$/;
+        var TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+        var root = document.querySelector('[data-agenda-guest-root]');
+        var moveForm = document.querySelector('form[data-agenda-move]');
+        var forgetBox = document.querySelector('[data-agenda-forget]');
+        if (!root && !moveForm && !forgetBox) {
+            return;
+        }
+
+        var cleanIds = function (value) {
+            var ids = [];
+            if (!Array.isArray(value)) {
+                return ids;
+            }
+            value.forEach(function (id) {
+                if (ids.length < LIMIT && typeof id === 'number' && Number.isSafeInteger(id) && id > 0 && ids.indexOf(id) < 0) {
+                    ids.push(id);
+                }
+            });
+            return ids;
+        };
+        // The cleaned object, or null when storage cannot be used at all.
+        var read = function () {
+            var raw;
+            try { raw = window.localStorage.getItem(KEY); } catch (e) { return null; }
+            var clean = {};
+            var parsed = null;
+            if (typeof raw === 'string' && raw.length <= MAX_RAW) {
+                try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+            }
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                var kept = 0;
+                Object.keys(parsed).forEach(function (slug) {
+                    if (kept >= MAX_CONFERENCES || !SLUG.test(slug)) {
+                        return;
+                    }
+                    kept++;
+                    var ids = cleanIds(parsed[slug]);
+                    if (ids.length) {
+                        clean[slug] = ids;
+                    }
+                });
+            }
+            return clean;
+        };
+        // True when written. An empty object removes the key.
+        var write = function (data) {
+            try {
+                if (Object.keys(data).length) {
+                    window.localStorage.setItem(KEY, JSON.stringify(data));
+                } else {
+                    window.localStorage.removeItem(KEY);
+                }
+            } catch (e) { return false; }
+            return true;
+        };
+        var show = function (selector, visible) {
+            Array.prototype.forEach.call(document.querySelectorAll(selector), function (node) { node.hidden = !visible; });
+        };
+
+        // After a move the server names the ids it took care of: forget exactly those.
+        if (forgetBox) {
+            var forget = null;
+            try { forget = JSON.parse(forgetBox.getAttribute('data-agenda-forget')); } catch (e) { forget = null; }
+            if (forget && typeof forget.conference === 'string' && SLUG.test(forget.conference) && Array.isArray(forget.ids)) {
+                var stored = read();
+                if (stored !== null) {
+                    var gone = cleanIds(forget.ids);
+                    var rest = (stored[forget.conference] || []).filter(function (id) { return gone.indexOf(id) < 0; });
+                    if (rest.length) { stored[forget.conference] = rest; } else { delete stored[forget.conference]; }
+                    write(stored);
+                }
+            }
+        }
+
+        // A member with talks of this conference in the browser: the form to move them. It is shown, never sent from here.
+        if (moveForm) {
+            var slugOfForm = moveForm.getAttribute('data-conference') || '';
+            var held = SLUG.test(slugOfForm) ? read() : null;
+            var ids = held ? (held[slugOfForm] || []) : [];
+            Array.prototype.forEach.call(moveForm.querySelectorAll('input[data-agenda-id]'), function (input) { input.parentNode.removeChild(input); });
+            if (ids.length) {
+                ids.forEach(function (id) {
+                    var input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'ids[]';
+                    input.value = String(id);
+                    input.setAttribute('data-agenda-id', '');
+                    moveForm.appendChild(input);
+                });
+                moveForm.querySelector('[data-agenda-move-label]').textContent = ids.length === 1
+                    ? moveForm.getAttribute('data-label-one')
+                    : moveForm.getAttribute('data-label').replace(':n', String(ids.length));
+                moveForm.hidden = false;
+            } else {
+                moveForm.hidden = true;
+            }
+        }
+
+        if (!root) {
+            return;
+        }
+        var slug = root.getAttribute('data-conference') || '';
+        var onPage = {};
+        (root.getAttribute('data-slots') || '').split(' ').forEach(function (part) {
+            var id = Number(part);
+            if (part !== '' && Number.isSafeInteger(id) && id > 0) { onPage[id] = true; }
+        });
+        var buttons = Array.prototype.slice.call(document.querySelectorAll('button[data-agenda-guest]'));
+        var current = read();
+        if (!SLUG.test(slug) || current === null) {
+            // No usable storage: the plus stays a link to sign-in.
+            return;
+        }
+        var text = function (name) { return root.getAttribute('data-text-' + name) || ''; };
+        var say = function (message) {
+            var status = document.querySelector('[data-agenda-status]');
+            if (status) { status.textContent = message; }
+        };
+        var slotOf = function (button) { return Number(button.getAttribute('data-slot')); };
+
+        var clashLine = function (pair) {
+            var line = document.createElement('p');
+            line.className = 'x-small';
+            line.style.margin = '.25rem 0 0';
+            pair.forEach(function (button, index) {
+                if (index === 1) { line.appendChild(document.createTextNode(' and ')); }
+                line.appendChild(document.createTextNode((button.getAttribute('data-title') || '') + ' ('));
+                var time = document.createElement('time');
+                time.setAttribute('datetime', button.getAttribute('data-start') || '');
+                time.textContent = button.getAttribute('data-time') || '';
+                line.appendChild(time);
+                var room = button.getAttribute('data-room');
+                line.appendChild(document.createTextNode((room ? ', ' + room : '') + ')'));
+            });
+            line.appendChild(document.createTextNode('.'));
+            return line;
+        };
+        // The pairs of agenda talks on this page that overlap: each starts before the other ends; talks that only touch do not.
+        var drawClashes = function (ids) {
+            var box = document.querySelector('[data-agenda-clashes]');
+            if (!box) { return; }
+            while (box.firstChild) { box.removeChild(box.firstChild); }
+            var items = buttons.filter(function (button) {
+                return ids.indexOf(slotOf(button)) >= 0 && TIME.test(button.getAttribute('data-start') || '') && TIME.test(button.getAttribute('data-end') || '');
+            }).map(function (button) {
+                return { button: button, id: slotOf(button), start: Date.parse(button.getAttribute('data-start')), end: Date.parse(button.getAttribute('data-end')) };
+            }).sort(function (a, b) { return (a.start - b.start) || (a.id - b.id); });
+            var pairs = [];
+            for (var i = 0; i < items.length; i++) {
+                for (var j = i + 1; j < items.length; j++) {
+                    if (items[i].start < items[j].end && items[j].start < items[i].end) { pairs.push([items[i].button, items[j].button]); }
+                }
+            }
+            pairs.slice(0, MAX_NOTICES).forEach(function (pair) {
+                var card = document.createElement('div');
+                card.className = 'x-card x-notice';
+                var template = document.querySelector('template[data-agenda-icon]');
+                if (template && template.content.firstElementChild) {
+                    card.appendChild(document.importNode(template.content.firstElementChild, true));
+                }
+                var body = document.createElement('div');
+                var heading = document.createElement('strong');
+                heading.textContent = text('clash');
+                body.appendChild(heading);
+                body.appendChild(clashLine(pair));
+                card.appendChild(body);
+                box.appendChild(card);
+            });
+            if (pairs.length > MAX_NOTICES) {
+                var more = document.createElement('p');
+                more.className = 'x-small';
+                more.style.margin = '0';
+                var left = pairs.length - MAX_NOTICES;
+                more.textContent = left === 1 ? text('more-one') : text('more').replace('{n}', String(left));
+                box.appendChild(more);
+            }
+        };
+        var paint = function (button, pressed) {
+            var title = button.getAttribute('data-title') || '';
+            button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+            button.setAttribute('aria-label', (pressed ? 'Remove from my agenda: ' : 'Add to my agenda: ') + title);
+            button.setAttribute('title', pressed ? 'In my agenda' : 'Add to my agenda');
+            button.querySelector('[data-ag-on]').hidden = !pressed;
+            button.querySelector('[data-ag-off]').hidden = pressed;
+        };
+        var redraw = function (ids) {
+            var count = ids.filter(function (id) { return onPage[id] === true; }).length;
+            Array.prototype.forEach.call(document.querySelectorAll('[data-agenda-guest-count]'), function (hook) { hook.textContent = String(count); });
+            show('[data-agenda-guest-line]', count > 0);
+            drawClashes(ids);
+        };
+
+        var mine = current[slug] || [];
+        show('a[data-agenda-guest-link]', false);
+        buttons.forEach(function (button) {
+            paint(button, mine.indexOf(slotOf(button)) >= 0);
+            button.hidden = false;
+        });
+        show('[data-agenda-guest-chip]', true);
+        redraw(mine);
+
+        // "My agenda" of a guest: only the talks that were in the agenda when the page loaded. A talk taken out stays until the next load.
+        if (root.getAttribute('data-mine') === '1') {
+            var rows = Array.prototype.slice.call(document.querySelectorAll('li[id^="slot-"]'));
+            rows.forEach(function (row) {
+                var button = row.querySelector('button[data-agenda-guest]');
+                row.hidden = !(button && mine.indexOf(slotOf(button)) >= 0);
+            });
+            var visibleIn = function (node) {
+                return Array.prototype.some.call(node.querySelectorAll('li[id^="slot-"]'), function (row) { return !row.hidden; });
+            };
+            Array.prototype.forEach.call(document.querySelectorAll('.x-halls > div, section.x-session > ul.x-slots'), function (node) { node.hidden = !visibleIn(node); });
+            var sections = Array.prototype.slice.call(document.querySelectorAll('section.x-session'));
+            sections.forEach(function (section) {
+                section.hidden = !visibleIn(section);
+                var halls = section.querySelector('.x-halls');
+                if (halls) { halls.hidden = !visibleIn(halls); }
+            });
+            show('[data-agenda-guest-empty]', !sections.some(function (section) { return !section.hidden; }));
+        }
+
+        buttons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                // Read again: another tab may have changed the list since this page was loaded.
+                var latest = read();
+                if (latest === null) { say(text('blocked')); return; }
+                var list = latest[slug] || [];
+                var id = slotOf(button);
+                var at = list.indexOf(id);
+                var added = at < 0;
+                if (added) {
+                    if (list.length >= LIMIT) { say(text('full')); return; }
+                    list.push(id);
+                } else {
+                    list.splice(at, 1);
+                }
+                if (list.length) { latest[slug] = list; } else { delete latest[slug]; }
+                // Never more than MAX_CONFERENCES keys: the oldest other keys go first.
+                Object.keys(latest).forEach(function (other) {
+                    if (Object.keys(latest).length > MAX_CONFERENCES && other !== slug) { delete latest[other]; }
+                });
+                if (!write(latest)) { say(text('blocked')); return; }
+                paint(button, added);
+                say(added ? text('added') : text('removed'));
+                redraw(list);
+            });
+        });
+    })();
+    // End of the guest agenda block.
     // Voting (R8-13): when the page comes back from the browser's history (the back button), no choice stays ticked, so the next
     // person on a borrowed device sees nothing. Comfort only: the server also sends the page with no-store and autocomplete off.
     // Only the ballot boxes are cleared, so the page that shows a refusal with choices ticked again is cleared too.

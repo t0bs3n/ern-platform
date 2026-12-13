@@ -343,6 +343,7 @@ class ConferenceProgramPageTest extends TestCase
     public function test_a_guest_sees_no_agenda_form(): void
     {
         $this->simpleProgram();
-        $this->get($this->url())->assertOk()->assertDontSee('Add to my agenda')->assertDontSee('<form', false);
+        // The guest's plus is a link and a hidden button (R4-15), never a form.
+        $this->get($this->url())->assertOk()->assertDontSee('<form', false);
     }
 }

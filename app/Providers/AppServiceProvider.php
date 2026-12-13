@@ -89,6 +89,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('conference-agenda', fn (Request $request) => Limit::perMinute(60)
             ->by(LimitKey::for('agenda-member', (string) $request->user()?->id)));
 
+        // Moving the agenda kept in the browser into the account (R4-15): 10 an hour per member, counted on every post.
+        RateLimiter::for('conference-agenda-move', fn (Request $request) => Limit::perHour(10)
+            ->by(LimitKey::for('agenda-move', (string) $request->user()?->id)));
+
         // A member claims an abstract as its author (R4-35): 10 an hour per member, counted on every post.
         RateLimiter::for('abstract-claim', fn (Request $request) => Limit::perHour(10)
             ->by(LimitKey::for('abstract-claim', (string) $request->user()?->id))

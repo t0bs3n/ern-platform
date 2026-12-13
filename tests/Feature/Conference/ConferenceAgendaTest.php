@@ -326,7 +326,9 @@ class ConferenceAgendaTest extends TestCase
         $this->inAgenda($this->member, $in);
 
         $this->get($this->programUrl('?mine=1'))->assertOk()->assertSee('Invented talk in')->assertSee('Invented talk out')
-            ->assertDontSee('My agenda')->assertDontSee('data-agenda-form', false);
+            ->assertDontSee('data-agenda-form', false)->assertDontSee('<form', false);
+        // The chip "My agenda" is in the guest shell (R4-15): hidden, filled in by the script from the browser.
+        $this->get($this->programUrl('?mine=1'))->assertSee('data-agenda-guest-chip', false);
         foreach (['?mine=true', '?mine=2', '?mine[]=1', '?mine='] as $query) {
             $this->actingAs($this->member)->get($this->programUrl($query))->assertOk()->assertSee('Invented talk out');
         }

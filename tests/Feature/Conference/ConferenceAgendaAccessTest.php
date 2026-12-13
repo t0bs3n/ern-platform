@@ -127,7 +127,7 @@ class ConferenceAgendaAccessTest extends TestCase
         $this->actingAs($this->member)->delete('/conferences/exconfag/agenda/999999')->assertNotFound();
         $this->actingAs($this->member)->post('/conferences/nothing-here/agenda/'.$slot->id)->assertNotFound();
         $this->actingAs($this->member)->delete('/conferences/nothing-here/agenda/'.$slot->id)->assertNotFound();
-        $this->actingAs($this->member)->post('/conferences/exconfag/agenda/move')->assertStatus(404);
+        // `agenda/move` is the address of the move (R4-15), not a slot: it is tested in ConferenceAgendaMoveTest.
         $this->actingAs($this->member)->post('/conferences/exconfag/agenda/abc')->assertStatus(404);
         $this->actingAs($this->member)->post('/conferences/EXCONFAG/agenda/'.$slot->id)->assertStatus(404);
         $this->assertSame(0, $this->agendaCount());

@@ -84,6 +84,56 @@ final class MemberAgenda
         });
     }
 
+    /**
+     * The given slot ids that are public slots of this conference, in the order given, each once. Unknown ids, ids of
+     * another conference, hidden or draft abstracts and breaks are all simply missing, so a caller cannot tell them apart.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    public static function publicIdsAmong(Conference $conference, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $found = self::publicSlots($conference)->whereIn('conference_slots.id', $ids)->pluck('conference_slots.id')->map(fn ($id) => (int) $id)->all();
+
+        return array_values(array_unique(array_filter($ids, fn (int $id) => in_array($id, $found, true))));
+    }
+
+    /**
+     * Moves the agenda a visitor kept in the browser into a member's account (R4-15). The ids must already be public slots of
+     * this conference (publicIdsAmong). One transaction, the same lock and limit as add(); a second run changes nothing.
+     * The first ids in the order given are taken while there is room; the rest are refused.
+     *
+     * @param  list<int>  $slotIds
+     * @return array{added: int, already: int, full: int, refused: list<int>}
+     */
+    public static function addMany(User $user, Conference $conference, array $slotIds): array
+    {
+        return DB::transaction(function () use ($user, $conference, $slotIds) {
+            User::whereKey($user->id)->lockForUpdate()->first();
+
+            $ids = array_values(array_unique($slotIds));
+            $have = $ids === [] ? [] : DB::table('conference_agenda_items')->where('user_id', $user->id)
+                ->whereIn('conference_slot_id', $ids)->pluck('conference_slot_id')->map(fn ($id) => (int) $id)->all();
+            $new = array_values(array_filter($ids, fn (int $id) => ! in_array($id, $have, true)));
+            $room = max(0, self::LIMIT - self::count($user, $conference));
+            $take = array_slice($new, 0, $room);
+            $refused = array_slice($new, $room);
+
+            if ($take !== []) {
+                $now = now();
+                DB::table('conference_agenda_items')->insertOrIgnore(array_map(
+                    fn (int $id) => ['user_id' => $user->id, 'conference_slot_id' => $id, 'created_at' => $now],
+                    $take,
+                ));
+            }
+
+            return ['added' => count($take), 'already' => count($have), 'full' => count($refused), 'refused' => $refused];
+        });
+    }
+
     public static function remove(User $user, ConferenceSlot $slot): void
     {
         DB::table('conference_agenda_items')->where('user_id', $user->id)->where('conference_slot_id', $slot->id)->delete();

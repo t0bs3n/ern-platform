@@ -124,6 +124,10 @@ Route::middleware(['auth', 'can:use-member-area', 'throttle:conference-agenda'])
     Route::post('conferences/{slug}/agenda/{slot}', [ConferenceAgendaController::class, 'store'])->where('slug', '[a-z0-9-]+')->whereNumber('slot')->name('conferences.agenda.store');
     Route::delete('conferences/{slug}/agenda/{slot}', [ConferenceAgendaController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->whereNumber('slot')->name('conferences.agenda.destroy');
 });
+// Moving the agenda a visitor kept in the browser into the account (R4-15): its own group, so it does not also count against the 60 a minute.
+Route::middleware(['auth', 'can:use-member-area', 'throttle:conference-agenda-move'])->group(function () {
+    Route::post('conferences/{slug}/agenda/move', [ConferenceAgendaController::class, 'move'])->where('slug', '[a-z0-9-]+')->name('conferences.agenda.move');
+});
 Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'show'])->where('tab', '[a-z]+')->name('conferences.show');
 
 // Events and deadlines (R1-08).

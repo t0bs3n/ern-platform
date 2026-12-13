@@ -38,6 +38,59 @@ class ConferenceAgendaController extends Controller
     }
 
     /**
+     * A member moves the agenda kept in the browser into the account (R4-15). Only after the member pressed the button.
+     * Nothing is logged: the ids say what a person plans to attend. The member is always the signed-in account.
+     * An unknown, draft or closed conference answers 404 before anything is read from the body.
+     */
+    public function move(Request $request, string $slug): RedirectResponse
+    {
+        $conference = Conference::where('slug', $slug)->firstOrFail();
+        abort_unless(MemberAgenda::isOpen($conference), 404);
+
+        $nothing = 'There was nothing to move.';
+        $request->validate([
+            'ids' => ['required', 'array', 'list', 'max:'.MemberAgenda::LIMIT],
+            'ids.*' => ['required', 'integer', 'min:1'],
+        ], [
+            'ids.required' => $nothing,
+            'ids.array' => $nothing,
+            'ids.list' => $nothing,
+            'ids.max' => 'The agenda in this browser holds more than '.MemberAgenda::LIMIT.' talks. Nothing was moved.',
+            'ids.*.required' => $nothing,
+            'ids.*.integer' => $nothing,
+            'ids.*.min' => $nothing,
+        ]);
+
+        /** @var User $member */
+        $member = $request->user();
+        $sent = array_values(array_unique(array_map('intval', $request->input('ids'))));
+        // Unknown, hidden, other-conference and break ids are alike: only a count is reported.
+        $public = MemberAgenda::publicIdsAmong($conference, $sent);
+        $result = MemberAgenda::addMany($member, $conference, $public);
+
+        $moved = $result['added'] + $result['already'];
+        $leftOut = count($sent) - count($public);
+        $message = $moved === 0
+            ? 'Nothing was moved.'
+            : ($moved === 1 ? 'Your talk is now in your agenda.' : 'Your '.$moved.' talks are now in your agenda.');
+        if ($leftOut > 0) {
+            $message .= ' '.($leftOut === 1 ? '1 was' : $leftOut.' were').' no longer in the program and '.($leftOut === 1 ? 'was' : 'were').' left out and removed from this browser.';
+        }
+        if ($result['full'] > 0) {
+            $message .= ' Your agenda for '.$conference->name.' is full at '.MemberAgenda::LIMIT.' talks. '.$result['full'].' stay in this browser.';
+        }
+
+        // Where the member's agenda starts: the day of its first talk.
+        $first = MemberAgenda::slots($member, $conference)->first();
+        $query = ($first !== null ? '?day='.$first->startsIn($conference->timezone)->toDateString().'&' : '?').'mine=1';
+
+        // The browser forgets what the server took care of: every id sent except the ones a full agenda refused.
+        return redirect(route('conferences.show', [$conference, 'program']).$query)
+            ->with('agenda_move_status', $message)
+            ->with('agenda_forget', ['conference' => $conference->slug, 'ids' => array_values(array_diff($sent, $result['refused']))]);
+    }
+
+    /**
      * The conference and the slot; an unknown or draft conference, an unpublished program, a closed agenda and a slot that is
      * not public in this conference all give the same 404.
      *

@@ -192,10 +192,20 @@ class ConferenceController extends Controller
             ];
         }
 
+        // The agenda of a guest (R4-15) lives in the browser: the page only names the public slots of this conference.
+        // An account without the member area gets neither the member's nor the guest's controls.
+        $guestAgenda = null;
+        if ($member === null && MemberAgenda::isOpen($conference)) {
+            $guestAgenda = [
+                'slots' => MemberAgenda::publicSlots($conference)->orderBy('conference_slots.id')->pluck('conference_slots.id')->map(fn ($id) => (int) $id)->all(),
+                'mine' => $request->query('mine') === '1',
+            ];
+        }
+
         return view('conferences.program', $common + [
             'conference' => $conference, 'published' => true, 'title' => $title,
             'days' => $days, 'day' => $day, 'cards' => ProgramPage::cardsFor($conference, $sessions, $day),
-            'agenda' => $agenda,
+            'agenda' => $agenda, 'guestAgenda' => $guestAgenda,
         ]);
     }
 

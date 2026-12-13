@@ -2244,7 +2244,7 @@ More answers from Tobi on 12 December 2026:
   - Daily `ern:delete-old-agendas`: rows of conferences whose last day is more than 90 days ago. Also run after a restore, as `ern:delete-old-logs` is.
 - Test: add, remove, the limit of 200, a slot of another conference or of an unpublished program answers 404; the agenda of one member is never visible to another (two members, same page); a guest posting is sent to sign-in; the clash notice for overlapping and not for touching talks; the overview tile; "Download my data"; ending a membership deletes the rows; the daily job deletes after 90 days and not before; the rate limit; access as stated for the release. Agenda rows go when their slot, its session or its abstract is deleted (foreign key cascade, R4-12).
 
-### [ ] R4-15 Agenda for guests in the browser, and moving it into the account
+### [x] R4-15 Agenda for guests in the browser, and moving it into the account (2026-12-13)
 - Model: opus
 - Needs: R4-14, R2-11, question 4
 - Can: A visitor without an account keeps an agenda in this browser, and after signing in moves it into the account with one button.
@@ -2373,6 +2373,7 @@ More answers from Tobi on 12 December 2026:
 - Do: Write `docs/checks/release-4.md` in the form of `docs/checks/release-3.md`, with about twenty tasks, each with the expected result and the mockup page to compare with:
   - a visitor: the overview with the band, ERNC26 (seeded, invented) "Abstracts and talks" with search, a day, "With video" and a keyword, an abstract with citation, references, related talks and its recording and transcript, the program by day, a guest agenda with a clash and the calendar file, the Book as PDF, the ERNC27 tabs with Registration before and after its opening day (the conference team moves the opening day to try both), Sponsors;
   - the Book as PDF: open the book ("Open the PDF in a new tab") in Chrome, Firefox and Safari, and on a phone too: it must show in the browser's own PDF viewer, not a blank page (R4-19 cannot test this in PHPUnit); and on staging the viewer inside the page must draw page 1 (not the line "The viewer could not open this file."), turn pages, and find a word in the search, and the viewer's fallback when the worker file is blocked shows the line and keeps the button (the server's file type for `.mjs` cannot be tested in PHPUnit);
+  - the browser check of the guest agenda (R4-15 had no way to test the script in PHPUnit; it was run once with a scripted browser, see `docs/briefs/R4-15.md`): in a real browser press the plus on a few talks, reload, open "My agenda", see the clash notice, sign in and press "Move the N talks saved in this browser into your account", and check that the browser list is empty afterwards and the talks are in the account;
   - a member: the agenda, "My agenda", moving the browser's agenda in, the overview tile, "Download my data";
   - the conference team: add a conference as a draft and publish it, add and correct an abstract, hide and publish, link a recording with the agreement and take it away, rooms, sessions and talks, publish the program, a sponsor with a logo (try an SVG: refused), upload the book;
   - one task that tries to add a recording to the invented abstract titled "Equality Work in Esports" and expects the refusal;

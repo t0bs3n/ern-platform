@@ -33,6 +33,9 @@
         @endif
 
         @include('saved._move')
+        @if ($agendaConference)
+            @include('conferences._agenda-move', ['conference' => $agendaConference])
+        @endif
 
         <div class="x-cols x-wide-side">
             <div class="x-stack" style="gap:2rem">
