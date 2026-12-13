@@ -6,7 +6,7 @@
     @else
         @include('conferences._past-head', ['active' => 'program'])
     @endif
-    <div class="container-ern content-wrap x-stack" role="tabpanel">
+    <div class="container-ern content-wrap x-stack" role="tabpanel" data-conference-zone="{{ $conference->timezone }}">
         <h2 class="x-vh">Program of {{ $conference->name }}</h2>
         @if (! $published)
             {{-- Before "Publish the program" (R4-12): the frame text and the team's note, and a look at a past program beside them. --}}
@@ -26,7 +26,7 @@
                 </aside>
             </div>
         @else
-            <p class="x-small x-muted" style="margin:0">All times are {{ $conference->time_label }}.</p>
+            <p class="x-small x-muted" style="margin:0" data-own-time-note>All times are {{ $conference->time_label }}.</p>
             @php
                 $guestAgenda ??= null;
                 $onMine = $agenda !== null && $agenda['mine'];

@@ -2,6 +2,62 @@
 (function () {
     'use strict';
 
+    // Own time (R4-33): after each <time datetime="...Z"> on the conference pages the browser's own time, "(19:25 your time)",
+    // worked out by the browser (Intl) from the moment in the attribute. Nothing is added when the visitor's clock shows the same
+    // as the conference's. Nothing is stored or sent: the visitor's zone is read, used for the text and forgotten. textContent only.
+    // The script-built clash notices (R4-14, R4-15) call window.ernOwnTime on their new line.
+    (function () {
+        var UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+        var zoneOf = function (node) {
+            // A line built by the script is not on the page yet: the page's one conference zone is used.
+            var holder = (node.closest && node.closest('[data-conference-zone]')) || document.querySelector('[data-conference-zone]');
+            return holder ? holder.getAttribute('data-conference-zone') : '';
+        };
+        // The clock and the calendar day of a moment in a zone: { time: '19:25', day: days since 1970 }.
+        var clock = function (moment, zone) {
+            var parts = new Intl.DateTimeFormat('en-GB', {
+                timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+            }).formatToParts(moment);
+            var got = {};
+            parts.forEach(function (part) { got[part.type] = part.value; });
+            return { time: got.hour + ':' + got.minute, day: Date.UTC(Number(got.year), Number(got.month) - 1, Number(got.day)) / 86400000 };
+        };
+        var own = function (time) {
+            if (time.nextElementSibling && time.nextElementSibling.hasAttribute('data-own-time')) { return false; }
+            var utc = time.getAttribute('datetime') || '';
+            var zone = zoneOf(time);
+            if (!UTC.test(utc) || !zone) { return false; }
+            try {
+                var moment = new Date(utc);
+                var mine = clock(moment, new Intl.DateTimeFormat().resolvedOptions().timeZone);
+                var theirs = clock(moment, zone);
+                if (mine.time === theirs.time && mine.day === theirs.day) { return false; }
+                var shift = mine.day > theirs.day ? ' next day' : (mine.day < theirs.day ? ' previous day' : '');
+                var note = document.createElement('span');
+                note.className = 'x-small x-muted';
+                note.setAttribute('data-own-time', '');
+                note.textContent = ' (' + mine.time + shift + ' your time)';
+                time.parentNode.insertBefore(note, time.nextSibling);
+                return true;
+            } catch (error) {
+                return false;
+            }
+        };
+        window.ernOwnTime = function (root) {
+            var shown = false;
+            Array.prototype.forEach.call(root.querySelectorAll('time[datetime]'), function (time) {
+                if (own(time)) { shown = true; }
+            });
+            return shown;
+        };
+        var any = window.ernOwnTime(document);
+        var line = document.querySelector('[data-own-time-note]');
+        if (line && any) {
+            line.textContent = line.textContent.replace(/\.\s*$/, '') + ', with your own time in brackets.';
+        }
+    })();
+    // End of the own time block.
+
     // Mobile menu: without JavaScript the button is a link to #mobile-menu,
     // which CSS opens with :target. With JavaScript it becomes a toggle.
     var toggle = document.getElementById('mobile-menu-toggle');
@@ -608,6 +664,7 @@
                 line.appendChild(document.createTextNode((item.room ? ', ' + item.room : '') + ')'));
             });
             line.appendChild(document.createTextNode('.'));
+            if (window.ernOwnTime) { window.ernOwnTime(line); }
             return line;
         };
         var showClashes = function (data) {
@@ -843,6 +900,7 @@
                 line.appendChild(document.createTextNode((room ? ', ' + room : '') + ')'));
             });
             line.appendChild(document.createTextNode('.'));
+            if (window.ernOwnTime) { window.ernOwnTime(line); }
             return line;
         };
         // The pairs of agenda talks on this page that overlap: each starts before the other ends; talks that only touch do not.

@@ -8,7 +8,7 @@
         $listUrl = route('conferences.show', [$conference, 'abstracts']);
     @endphp
     @include('conferences._past-head', ['active' => 'abstracts'])
-    <div class="container-ern content-wrap x-stack" role="tabpanel">
+    <div class="container-ern content-wrap x-stack" role="tabpanel" data-conference-zone="{{ $conference->timezone }}">
         <h2 class="x-vh">Abstracts and talks of {{ $conference->name }}</h2>
         <p class="x-muted x-lead" style="margin:0">All {{ $total }} entries of the printed book. Open an entry to read the abstract, watch the talk and follow its references.</p>
         <form method="GET" action="{{ $listUrl }}" class="x-stack" style="gap:1rem" data-live-filter>

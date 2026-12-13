@@ -2478,6 +2478,10 @@ ol.x-numbered { list-style: none; margin: 0; padding: 0; }
 .x-halls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1.5rem; }
 .x-slots { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
 .x-slots li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: .625rem; align-items: start; font-size: .9375rem; }
+.x-slots li > time { grid-column: 1; grid-row: 1; }
+.x-slots li > div { grid-column: 2; grid-row: 1; }
+.x-slots li > :last-child:not([data-own-time]) { grid-column: 3; grid-row: 1; }
+.x-slots li > [data-own-time] { grid-column: 2; grid-row: 2; margin-top: -.5rem; }
 .x-slots time { font-variant-numeric: tabular-nums; font-weight: 600; color: hsl(var(--primary)); }
 .x-slots a { font-weight: 500; display: block; }
 .x-slots .x-save { background: none; border: 0; padding: .375rem; min-width: 2.25rem; min-height: 2.25rem; color: hsl(var(--muted-foreground)); cursor: pointer; border-radius: .375rem; }

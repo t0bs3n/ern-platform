@@ -2363,7 +2363,7 @@ More answers from Tobi on 12 December 2026:
 - Do:
   - Go through every template of this release as in R1-20 and R3-28: one h1; labels on every field, chip and checkbox; errors tied to their fields and the top notice of R1-52; visible focus on chips, tabs, the agenda buttons, "Play here" and transcript passages; `aria-current` on tabs and day chips; `aria-pressed` on the agenda buttons; `aria-live` on the filter line, the transcript count and the agenda messages; the program's rooms stacked at 360 pixels with no horizontal scrolling; the admin tables in `x-table`; long titles and bylines wrap.
   - With scripts off, check: abstracts search and filters, the abstract page with its recording link, the program with day chips and "My agenda", adding and removing as a member, the calendar file, every Conference tab form. Extend the R1-20 test to the new public addresses. Write what could only be checked by reading the code into the hand-over note (the guest agenda needs scripts by design).
-- Test: every new public address answers 200 with exactly one h1 and a title; the abstract page and the program contain no external script, frame or image in their first response; no `{!!` in the new views.
+- Test: every new public address answers 200 with exactly one h1 and a title; the abstract page and the program contain no external script, frame or image in their first response; no `{!!` in the new views. In a browser with a set time zone (R4-33): the second time, "next day", "previous day", the changed "All times" line, and the member clash notice built after pressing the plus.
 
 ### [ ] R4-29 Release notes and check sheet
 - Model: sonnet
@@ -2396,7 +2396,7 @@ More answers from Tobi on 12 December 2026:
   - Record the version in `docs/DECISIONS.md` section 1 next to the exception, and add the files to the list of what the quarterly updates check.
 - Test: the tab holds the viewer markup and the script tag only for a conference with an uploaded PDF; the script and worker addresses are under `/vendor/pdfjs/` with the version from the README; no address outside the site appears on the page; the CSP header on the tab has `worker-src 'self'` and no outside host; the folder holds the license file; the fallback button is in the HTML. In a browser (Playwright, part of the R4-28 pass): pages turn, search finds a word of an invented test PDF, and the fallback shows when the worker is blocked.
 
-### [ ] R4-33 The program in the visitor's own time
+### [x] R4-33 The program in the visitor's own time (2026-12-13)
 - Model: sonnet
 - Needs: R4-13, R4-14
 - Can: A visitor who follows online sees each time on the program and in the agenda also in their own time zone.

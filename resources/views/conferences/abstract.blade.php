@@ -14,7 +14,7 @@
         $address = fn ($a) => route('conferences.abstract', [$conference->slug, $a->id]);
     @endphp
     @use('App\Conference\AbstractReading')
-    <div class="container-ern content-wrap x-abstract">
+    <div class="container-ern content-wrap x-abstract" data-conference-zone="{{ $conference->timezone }}">
         <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('conferences.index') }}">Conferences</a></li><li><a href="{{ route('conferences.show', $conference) }}">{{ $conference->name }}</a></li><li aria-current="page">Abstract</li></ol></nav>
         <div class="x-cols">
             <article>
