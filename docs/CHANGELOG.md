@@ -168,3 +168,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-13 R8-34: The list of ended memberships keeps the Berlin day of an ending, so a restore gives a board member the same last day in office as before.
 - 2026-12-13 R4-15: Visitors keep an agenda in their own browser only; after signing in, one button moves it into their account, from the Program tab or the member overview.
 - 2026-12-13 R4-34: The start page thanks the Main sponsors of the upcoming conference with their logos and links to all sponsors.
+- 2026-12-13 R4-16: "Add my agenda to my calendar" downloads a calendar file of the agenda, for members from their account and for visitors from their browser; it holds no names.

@@ -343,7 +343,10 @@ class ConferenceProgramPageTest extends TestCase
     public function test_a_guest_sees_no_agenda_form(): void
     {
         $this->simpleProgram();
-        // The guest's plus is a link and a hidden button (R4-15), never a form.
-        $this->get($this->url())->assertOk()->assertDontSee('<form', false);
+        // The guest's plus is a link and a hidden button (R4-15), never a form. The one form is the hidden calendar form (R4-16), with no ids.
+        $html = $this->get($this->url())->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, '<form'));
+        $this->assertStringContainsString('data-agenda-ics', $html);
+        $this->assertStringNotContainsString('data-agenda-form', $html);
     }
 }

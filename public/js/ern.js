@@ -697,6 +697,8 @@
     // Guest agenda (R4-15): a visitor without an account keeps the talks of a conference in this browser (own key, see KEY below,
     // {"<conference slug>":[slot ids]}). Written only after a plus is pressed. Nothing is sent anywhere. A member with talks here
     // may move them into the account with the button the server renders; this script only fills in that form and shows it.
+    // The ids go out only when the visitor presses "Move ..." (members) or "Add my agenda to my calendar" (R4-16, the form
+    // data-agenda-ics): this script fills that form and never sends it.
     // Storage is read with checks every time, so changed storage cannot put anything but plain numbers into the page.
     (function () {
         var KEY = 'ern.agenda.v1';
@@ -709,6 +711,7 @@
         var root = document.querySelector('[data-agenda-guest-root]');
         var moveForm = document.querySelector('form[data-agenda-move]');
         var forgetBox = document.querySelector('[data-agenda-forget]');
+        var calendarForm = document.querySelector('form[data-agenda-ics]');
         if (!root && !moveForm && !forgetBox) {
             return;
         }
@@ -890,10 +893,25 @@
             button.querySelector('[data-ag-on]').hidden = !pressed;
             button.querySelector('[data-ag-off]').hidden = pressed;
         };
+        // The calendar form: one hidden ids[] per id of this conference held in the browser, refilled before each press.
+        var fillCalendar = function (ids) {
+            if (!calendarForm) { return; }
+            Array.prototype.forEach.call(calendarForm.querySelectorAll('input[data-agenda-ics-id]'), function (input) { input.parentNode.removeChild(input); });
+            ids.forEach(function (id) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ids[]';
+                input.value = String(id);
+                input.setAttribute('data-agenda-ics-id', '');
+                calendarForm.appendChild(input);
+            });
+        };
         var redraw = function (ids) {
+            fillCalendar(ids);
             var count = ids.filter(function (id) { return onPage[id] === true; }).length;
             Array.prototype.forEach.call(document.querySelectorAll('[data-agenda-guest-count]'), function (hook) { hook.textContent = String(count); });
-            show('[data-agenda-guest-line]', count > 0);
+            // The count is for the chip (talks on this page); the calendar row shows whenever the browser holds any id of this conference.
+            show('[data-agenda-guest-line]', ids.length > 0);
             drawClashes(ids);
         };
 
@@ -924,6 +942,20 @@
                 if (halls) { halls.hidden = !visibleIn(halls); }
             });
             show('[data-agenda-guest-empty]', !sections.some(function (section) { return !section.hidden; }));
+        }
+
+        if (calendarForm) {
+            calendarForm.addEventListener('submit', function (event) {
+                // Read again: another tab may have changed the list. An empty or unusable list sends nothing.
+                var latest = read();
+                var list = latest === null ? [] : (latest[slug] || []);
+                if (!list.length) {
+                    event.preventDefault();
+                    say(calendarForm.getAttribute('data-text-calendar-empty') || '');
+                    return;
+                }
+                fillCalendar(list);
+            });
         }
 
         buttons.forEach(function (button) {

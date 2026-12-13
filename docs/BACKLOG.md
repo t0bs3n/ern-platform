@@ -2256,7 +2256,7 @@ More answers from Tobi on 12 December 2026:
   - Record the browser key in `docs/DECISIONS.md` next to `ern.saved.v1`.
 - Test: the move takes valid ids of public slots of this conference only, skips others, keeps the limit of 200, ignores doubles; a guest cannot call it; feature test of the page markup for guests (no form that posts their agenda); a script test is not possible without a browser: say so in the hand-over note and add the check to the release sheet.
 
-### [ ] R4-16 "Add my agenda to my calendar"
+### [x] R4-16 "Add my agenda to my calendar" (2026-12-13)
 - Model: opus
 - Needs: R4-14, R4-15, R1-08
 - Can: A member or a visitor downloads a calendar file with the talks of the agenda, which the calendar app shows in the reader's own time zone.

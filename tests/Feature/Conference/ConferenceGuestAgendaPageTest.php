@@ -36,16 +36,23 @@ class ConferenceGuestAgendaPageTest extends TestCase
         $this->assertStringContainsString('data-start="2027-11-09T14:10:00Z" data-end="2027-11-09T14:30:00Z" data-time="09:10" data-room="Hall A (example)" aria-pressed="false" aria-label="Add to my agenda: Invented talk A"', $html);
     }
 
-    public function test_a_guest_page_has_no_form_that_posts_an_agenda(): void
+    public function test_the_only_guest_form_is_the_hidden_calendar_form_without_ids(): void
     {
         $this->talk('Invented talk A');
 
         $html = $this->get($this->programUrl())->assertOk()->getContent();
 
-        $this->assertStringNotContainsString('<form', $html);
+        // R4-16: one form, for the calendar file, with no id in the markup. Nothing else posts the agenda of a guest.
+        $this->assertSame(1, substr_count($html, 'data-agenda-ics '));
+        $this->assertStringContainsString('<form method="POST" action="'.route('conferences.agenda.ics.guest', 'exconfag').'" data-agenda-ics data-conference="exconfag"', $html);
+        $this->assertSame(1, preg_match_all('/<form\b[^>]*data-agenda-ics/', $html));
+        $this->assertSame(1, preg_match_all('/<form\b[^>]*action="[^"]*agenda/', $html));
+        $this->assertMatchesRegularExpression('/<div class="x-row x-between x-small" hidden data-agenda-guest-line>.*Add my agenda to my calendar/s', $html);
         $this->assertStringNotContainsString('agenda/', $html);
         $this->assertStringNotContainsString('ids[]', $html);
         $this->assertStringNotContainsString('data-agenda-form', $html);
+        $this->assertStringNotContainsString('data-agenda-ics-id', $html);
+        $this->assertStringContainsString('The file does not change when the program changes. Download it again after a change.', $html);
     }
 
     public function test_breaks_get_no_guest_button(): void
@@ -71,7 +78,9 @@ class ConferenceGuestAgendaPageTest extends TestCase
         $this->assertStringContainsString('data-text-removed="Removed from your agenda."', $html);
         $this->assertStringContainsString('data-text-full="Your agenda for EXCONFAG is full at 200 talks. Remove one to add another."', $html);
         $this->assertStringContainsString('data-text-blocked="This browser does not let the site keep your agenda. Sign in to add talks."', $html);
-        $this->assertStringContainsString('hidden data-agenda-guest-line>Your agenda holds the talks you plan to attend. It is separate from your saved library. It is kept in this browser. <a class="x-link" href="'.route('login').'">Sign in</a> to keep it in your account.', $html);
+        $this->assertStringContainsString('hidden data-agenda-guest-line>', $html);
+        $this->assertStringContainsString('<span class="x-muted">Your agenda holds the talks you plan to attend. It is separate from your saved library. It is kept in this browser. <a class="x-link" href="'.route('login').'">Sign in</a> to keep it in your account.', $html);
+        $this->assertStringContainsString('data-text-calendar-empty="There is nothing in your agenda to add to your calendar."', $html);
         $this->assertStringContainsString('hidden data-agenda-guest-chip', $html);
         $this->assertStringContainsString('My agenda (<span data-agenda-guest-count>0</span>)', $html);
         $this->assertStringContainsString('<div class="x-empty" hidden data-agenda-guest-empty>Nothing from this day is in your agenda yet. Use the plus next to a talk.</div>', $html);
@@ -200,6 +209,10 @@ class ConferenceGuestAgendaPageTest extends TestCase
         $this->assertStringContainsString("'ern.agenda.v1'", $block);
         $this->assertStringContainsString('LIMIT = 200', $block);
         $this->assertStringContainsString('Number.isSafeInteger', $block);
+        // R4-16: the calendar form is filled and checked by the script, never sent by it (the visitor's press sends it).
+        $this->assertStringContainsString('form[data-agenda-ics]', $block);
+        $this->assertStringContainsString("addEventListener('submit'", $block);
+        $this->assertStringContainsString('preventDefault()', $block);
         foreach (['fetch(', 'XMLHttpRequest', 'sendBeacon', 'innerHTML', 'insertAdjacentHTML', 'eval(', 'document.cookie', 'sessionStorage', '.submit(', 'requestSubmit', '.click(', 'WebSocket', 'EventSource'] as $forbidden) {
             $this->assertStringNotContainsString($forbidden, $block, $forbidden);
         }

@@ -229,10 +229,10 @@ class ConferenceAgendaTest extends TestCase
         $line = 'Your agenda holds the talks you plan to attend. It is separate from your saved library.';
 
         $empty = $this->actingAs($this->member)->get($this->programUrl())->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/data-agenda-line\s+hidden\s*>'.preg_quote($line, '/').'/', $empty);
+        $this->assertMatchesRegularExpression('/data-agenda-line\s+hidden\s*>\s*<span class="x-muted">'.preg_quote($line, '/').'/', $empty);
         $this->inAgenda($this->member, $slot);
         $html = $this->actingAs($this->member)->get($this->programUrl())->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/data-agenda-line\s*>'.preg_quote($line, '/').'/', $html);
+        $this->assertMatchesRegularExpression('/data-agenda-line\s*>\s*<span class="x-muted">'.preg_quote($line, '/').'/', $html);
         $this->assertDoesNotMatchRegularExpression('/data-agenda-line\s+hidden/', $html);
     }
 
@@ -326,7 +326,9 @@ class ConferenceAgendaTest extends TestCase
         $this->inAgenda($this->member, $in);
 
         $this->get($this->programUrl('?mine=1'))->assertOk()->assertSee('Invented talk in')->assertSee('Invented talk out')
-            ->assertDontSee('data-agenda-form', false)->assertDontSee('<form', false);
+            ->assertDontSee('data-agenda-form', false)->assertDontSee('ids[]', false);
+        // The only form a guest gets is the hidden calendar form (R4-16).
+        $this->assertSame(1, substr_count($this->get($this->programUrl('?mine=1'))->getContent(), '<form'));
         // The chip "My agenda" is in the guest shell (R4-15): hidden, filled in by the script from the browser.
         $this->get($this->programUrl('?mine=1'))->assertSee('data-agenda-guest-chip', false);
         foreach (['?mine=true', '?mine=2', '?mine[]=1', '?mine='] as $query) {

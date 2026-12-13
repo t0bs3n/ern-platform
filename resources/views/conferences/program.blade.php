@@ -60,16 +60,29 @@
                      data-text-clash="Two talks in your agenda overlap"
                      data-text-more-one="1 more pair of talks in your agenda overlap on this day."
                      data-text-more="{n} more pairs of talks in your agenda overlap on this day."></div>
-                <p class="x-small x-muted" style="margin:0" hidden data-agenda-guest-line>Your agenda holds the talks you plan to attend. It is separate from your saved library. It is kept in this browser. <a class="x-link" href="{{ route('login') }}">Sign in</a> to keep it in your account.</p>
-                <p class="x-small" role="status" style="margin:0" data-agenda-status></p>
+                {{-- "Add my agenda to my calendar" (R4-16): a form a visitor's own press sends; the script puts the ids of this browser into it. No ids in the markup. --}}
+                <div class="x-row x-between x-small" hidden data-agenda-guest-line>
+                    <span class="x-muted">Your agenda holds the talks you plan to attend. It is separate from your saved library. It is kept in this browser. <a class="x-link" href="{{ route('login') }}">Sign in</a> to keep it in your account. The file does not change when the program changes. Download it again after a change.</span>
+                    <form method="POST" action="{{ route('conferences.agenda.ics.guest', $conference->slug) }}" data-agenda-ics data-conference="{{ $conference->slug }}" data-text-calendar-empty="{{ \App\Http\Controllers\ConferenceAgendaCalendarController::NOTHING }}">
+                        @csrf
+                        <input type="hidden" name="day" value="{{ $day }}">
+                        @if ($guestMine)<input type="hidden" name="mine" value="1">@endif
+                        <button type="submit" class="btn btn-outline x-btn-sm">Add my agenda to my calendar</button>
+                    </form>
+                </div>
+                <p class="x-small" role="status" style="margin:0" data-agenda-status>{{ session('agenda_calendar_status') }}</p>
                 <template data-agenda-icon><x-icon name="clock" /></template>
                 <div class="x-stack" style="gap:.75rem" data-agenda-clashes aria-live="polite"></div>
                 <div class="x-empty" hidden data-agenda-guest-empty>Nothing from this day is in your agenda yet. Use the plus next to a talk.</div>
             @endif
             @if ($agenda !== null)
                 @include('conferences._agenda-move', ['conference' => $conference])
-                <p class="x-small x-muted" style="margin:0" data-agenda-line @if ($agenda['count'] === 0) hidden @endif>Your agenda holds the talks you plan to attend. It is separate from your saved library.</p>
-                <p class="x-small" role="status" style="margin:0" data-agenda-status>{{ session('agenda_move_status') }}</p>
+                {{-- "Add my agenda to my calendar" (R4-16): a plain link to the member's own file; the script only hides the row at 0 talks. --}}
+                <div class="x-row x-between x-small" data-agenda-line @if ($agenda['count'] === 0) hidden @endif>
+                    <span class="x-muted">Your agenda holds the talks you plan to attend. It is separate from your saved library. The file does not change when the program changes. Download it again after a change.</span>
+                    <a class="btn btn-outline x-btn-sm" href="{{ route('conferences.agenda.ics', $conference->slug) }}{{ $day !== '' ? '?day='.$day : '' }}">Add my agenda to my calendar</a>
+                </div>
+                <p class="x-small" role="status" style="margin:0" data-agenda-status>{{ session('agenda_move_status') ?? session('agenda_calendar_status') }}</p>
                 <template data-agenda-icon><x-icon name="clock" /></template>
                 <div class="x-stack" style="gap:.75rem" data-agenda-clashes aria-live="polite">
                     @foreach ($agenda['clashes'] as [$first, $second])

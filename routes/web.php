@@ -51,6 +51,7 @@ use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
+use App\Http\Controllers\ConferenceAgendaCalendarController;
 use App\Http\Controllers\ConferenceAgendaController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
@@ -127,6 +128,14 @@ Route::middleware(['auth', 'can:use-member-area', 'throttle:conference-agenda'])
 // Moving the agenda a visitor kept in the browser into the account (R4-15): its own group, so it does not also count against the 60 a minute.
 Route::middleware(['auth', 'can:use-member-area', 'throttle:conference-agenda-move'])->group(function () {
     Route::post('conferences/{slug}/agenda/move', [ConferenceAgendaController::class, 'move'])->where('slug', '[a-z0-9-]+')->name('conferences.agenda.move');
+});
+// "Add my agenda to my calendar" (R4-16): a file built on request. A member's own agenda by GET; a visitor posts the ids the browser holds
+// (CSRF on, nothing stored). Each has its own limit, and neither reads an id of a member from the address or the body.
+Route::middleware(['auth', 'can:use-member-area', 'throttle:conference-agenda-ics'])->group(function () {
+    Route::get('conferences/{slug}/agenda.ics', [ConferenceAgendaCalendarController::class, 'member'])->where('slug', '[a-z0-9-]+')->name('conferences.agenda.ics');
+});
+Route::middleware(['throttle:conference-agenda-ics-guest'])->group(function () {
+    Route::post('conferences/{slug}/agenda.ics', [ConferenceAgendaCalendarController::class, 'guest'])->where('slug', '[a-z0-9-]+')->name('conferences.agenda.ics.guest');
 });
 Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'show'])->where('tab', '[a-z]+')->name('conferences.show');
 
