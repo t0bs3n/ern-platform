@@ -1,22 +1,22 @@
 @extends('layouts.site', ['formerr' => 'sent', 'nav' => 'conferences', 'title' => $conference->name.': Submit an abstract', 'description' => $conference->name.': submit an abstract.'])
 
-{{-- The Submit tab (R5-03). $state: form, preview, done or closed. Everything typed is view data of this one answer. --}}
+{{-- The Submit tab (R5-03). $state: form, preview, done, saved (R5-04) or closed. Everything typed is view data of this one answer. --}}
 @section('content')
     @include('conferences._upcoming-head', ['active' => 'submit'])
     <div class="container-ern content-wrap x-stack">
         <div class="x-cols">
             <div class="x-stack">
                 @if ($state === 'done')
+                    @include('conferences.submit._done')
+                @elseif ($state === 'saved')
                     <div class="x-card" role="status">
                         <div class="x-success">
                             <x-icon name="check" />
                             <div>
-                                <h2 class="x-card-h">Thank you, your abstract is submitted</h2>
-                                <p style="margin-bottom:.5rem"><strong>{{ $done['title'] }}</strong></p>
-                                <p class="x-small x-muted" style="margin:0">{{ $done['format'] }} · {{ $done['strand'] }}@if ($done['reference'] !== null) · Reference number {{ $done['reference'] }}@endif</p>
+                                <h2 class="x-card-h">Your draft is saved</h2>
+                                <p class="x-small" style="margin:0">Saved at {{ $saved['time'] }}. We sent a link to <strong>{{ $saved['email'] }}</strong>. You can close this page. The link brings you back to your draft until the deadline on {{ $saved['deadline'] }}.</p>
                             </div>
                         </div>
-                        <p class="x-small" style="margin:1rem 0 0">We sent a confirmation to <strong>{{ $done['email'] }}</strong>. It holds the link to your submission page, where you follow the review.</p>
                     </div>
                 @elseif ($state === 'closed')
                     <div class="x-card x-notice" role="status">
@@ -33,9 +33,9 @@
                         </div>
                     @endif
                 @elseif ($state === 'preview')
-                    @include('conferences.submit._preview')
+                    @include('conferences.submit._preview', ['action' => route('conferences.submit.send', $conference)])
                 @else
-                    @include('conferences.submit._form')
+                    @include('conferences.submit._form', ['action' => route('conferences.submit.send', $conference)])
                 @endif
             </div>
             @include('conferences.submit._aside')

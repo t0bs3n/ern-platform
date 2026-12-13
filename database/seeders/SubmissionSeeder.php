@@ -57,6 +57,7 @@ class SubmissionSeeder extends Seeder
                 'registration_promised' => $row['status'] !== Submission::DRAFT,
                 'coauthors_agreed' => $row['status'] !== Submission::DRAFT,
                 'submitted_at' => $row['status'] === Submission::DRAFT ? null : now()->subDays(20 - $i),
+                'draft_saved_at' => $row['status'] === Submission::DRAFT ? now()->subDays(3) : null,
                 'revised_at' => $row['status'] === Submission::REVISED ? now()->subDays(2) : null,
                 'before_revision' => $row['before'] ?? null,
             ]);

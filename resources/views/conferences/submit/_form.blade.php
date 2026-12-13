@@ -1,14 +1,20 @@
-{{-- The form of the Submit tab (R5-03). $typed holds the typed values; $errors the refusals of this answer. --}}
+{{-- The form of the Submit tab (R5-03) and of the page of a draft (R5-04). $typed holds the typed values; $errors the refusals of this answer.
+     $action: the address to post to, or null on the page of a draft (no `action`: the form posts to the address it came from, so the token is
+     never in the page). $onLink: the page of a draft. $contact: fields (the Submit tab), account (name and address as text), stored (a guest
+     draft: the address as text). $savedLine: "Draft, last saved at ...". --}}
 @php
+    $onLink = $onLink ?? false;
+    $contact = $contact ?? ($member ? 'account' : 'fields');
+    $savedLine = $savedLine ?? null;
     $over = $words > $limit;
     $lengths = ['title' => \App\Models\Submission::TITLE, 'name' => \App\Conference\SubmissionForm::NAME, 'email' => \App\Conference\SubmissionForm::EMAIL, 'affiliation' => \App\Models\Submission::AFFILIATION, 'coauthors' => \App\Models\Submission::COAUTHORS, 'section' => \App\Models\Submission::SECTION_TEXT, 'keywords' => \App\Models\Submission::KEYWORDS];
     $dayError = $errors->getBag('default')->first('sub_days');
     // The first refused field gets the focus (the boxes and the count line are no field components).
     $first = $errors->getBag('default')->keys()[0] ?? null;
 @endphp
-<form class="x-card x-form" method="POST" action="{{ route('conferences.submit.send', $conference) }}" novalidate data-submit-form>
+<form class="x-card x-form" method="POST" @if ($action !== null) action="{{ $action }}" @endif novalidate data-submit-form>
     @csrf
-    <p class="x-small x-muted" style="margin:0">Abstracts are due on {{ $window->deadlineText() }}. Fields marked with <span class="x-req">*</span> are required.</p>
+    <p class="x-small x-muted" style="margin:0">Abstracts are due on {{ $window->deadlineText() }}. Fields marked with <span class="x-req">*</span> are required.@if ($savedLine) <strong id="sub-savedat">{{ $savedLine }}</strong>@endif</p>
 
     <h2 class="x-formhead">1. Your contribution</h2>
     <x-field name="sub_title" label="Title" mark="required" :value="$typed['sub_title']" maxlength="{{ $lengths['title'] }}" />
@@ -18,9 +24,12 @@
     </div>
 
     <h2 class="x-formhead">2. Authors</h2>
-    @if ($member)
+    @if ($contact === 'account')
         <p class="x-small" style="margin:0">We use the name and e-mail address of your account.</p>
         <p style="margin:0"><strong>{{ $typed['sub_name'] }}</strong><br>{{ $typed['sub_email'] }}</p>
+    @elseif ($contact === 'stored')
+        <p class="x-small" style="margin:0">E-mail address: <strong>{{ $typed['sub_email'] }}</strong>. To change it, write to {{ config('ern.conference_email') }}.</p>
+        <x-field name="sub_name" label="Corresponding author" mark="required" :value="$typed['sub_name']" autocomplete="name" maxlength="{{ $lengths['name'] }}" />
     @else
         <div class="x-two">
             <x-field name="sub_name" label="Corresponding author" mark="required" :value="$typed['sub_name']" autocomplete="name" maxlength="{{ $lengths['name'] }}" />
@@ -70,11 +79,16 @@
         <x-field-error name="sub_agreed" id="f-sub_agreed" />
     </div>
 
-    {{-- For spam robots only: people never see or fill this field. --}}
-    <div class="x-hp" aria-hidden="true">
-        <label for="f-website">Leave this field empty</label>
-        <input id="f-website" name="website" type="text" value="" tabindex="-1" autocomplete="off">
-    </div>
+    @unless ($onLink)
+        {{-- For spam robots only: people never see or fill this field. --}}
+        <div class="x-hp" aria-hidden="true">
+            <label for="f-website">Leave this field empty</label>
+            <input id="f-website" name="website" type="text" value="" tabindex="-1" autocomplete="off">
+        </div>
+    @endunless
 
-    <div class="x-row"><button class="btn btn-primary" type="submit" name="do" value="preview">Preview and submit</button></div>
+    <div class="x-row">
+        <button class="btn btn-primary" type="submit" name="do" value="preview">Preview and submit</button>
+        <button class="btn btn-outline" type="submit" name="do" value="draft">{{ $onLink ? 'Save the draft' : 'Save as a draft' }}</button>
+    </div>
 </form>

@@ -162,4 +162,13 @@ class NoStoreTest extends TestCase
         // "Send me my link again" (R3-16): the answer to the form is never stored either.
         $this->assertStringContainsString('no-store', (string) $this->post('/teaching/my-lectures/link', ['email' => 'speaker@example.test'])->headers->get('Cache-Control'));
     }
+
+    public function test_the_submission_pages_are_never_stored_for_a_guest_either(): void
+    {
+        // The page behind an author's private link can show a draft or a submission (R5-04).
+        foreach (['/submissions/'.str_repeat('x', 48), '/submissions/short'] as $address) {
+            $this->assertStringContainsString('no-store', (string) $this->get($address)->headers->get('Cache-Control'), $address);
+        }
+        $this->assertStringContainsString('no-store', (string) $this->post('/submissions/'.str_repeat('x', 48), ['do' => 'draft'])->headers->get('Cache-Control'));
+    }
 }

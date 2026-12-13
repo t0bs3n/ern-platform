@@ -46,7 +46,8 @@ class SubmitTabTest extends TestCase
         ] as $text) {
             $page->assertSee($text, false);
         }
-        $page->assertDontSee('Save as a draft')->assertDontSee('Open my submission page');
+        // R5-04 adds the second button; the button "Open my submission page" stays out (the page holds no token).
+        $page->assertSee('Save as a draft')->assertSee('name="do" value="draft"', false)->assertDontSee('Open my submission page');
         foreach (['sub_title', 'sub_format', 'sub_strand', 'sub_name', 'sub_email', 'sub_affiliation', 'sub_coauthors', 'sub_s0', 'sub_s5', 'sub_references', 'sub_keywords', 'sub_days[]', 'sub_registration', 'sub_agreed', 'website'] as $name) {
             $page->assertSee('name="'.$name.'"', false);
         }

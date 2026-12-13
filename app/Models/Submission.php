@@ -92,6 +92,7 @@ class Submission extends Model
             'coauthors_agreed' => 'boolean',
             'editor_conflict' => 'boolean',
             'submitted_at' => 'immutable_datetime',
+            'draft_saved_at' => 'immutable_datetime',
             'revised_at' => 'immutable_datetime',
         ];
     }

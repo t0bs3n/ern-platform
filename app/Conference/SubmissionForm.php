@@ -9,6 +9,7 @@ use App\Support\Input;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -128,11 +129,12 @@ final class SubmissionForm
     }
 
     /**
-     * The rules. A member has no name and address field.
+     * The rules. A member has no name and address field. `$withEmail` false: the address is the stored one of a draft that
+     * is opened through its link (R5-04), so it is never asked for or checked, but the name still is.
      *
      * @return array<string, mixed>
      */
-    public static function rules(Conference $conference, bool $member): array
+    public static function rules(Conference $conference, bool $member, bool $withEmail = true): array
     {
         $rules = [
             'sub_title' => ['required', 'string', 'max:'.Submission::TITLE],
@@ -141,7 +143,9 @@ final class SubmissionForm
         ];
         if (! $member) {
             $rules['sub_name'] = ['required', 'string', 'max:'.self::NAME];
-            $rules['sub_email'] = ['required', 'string', 'email:rfc', 'max:'.self::EMAIL];
+            if ($withEmail) {
+                $rules['sub_email'] = ['required', 'string', 'email:rfc', 'max:'.self::EMAIL];
+            }
         }
         $rules['sub_affiliation'] = ['required', 'string', 'max:'.Submission::AFFILIATION];
         $rules['sub_coauthors'] = ['nullable', 'string', 'max:'.Submission::COAUTHORS, self::coauthorLines()];
@@ -156,6 +160,69 @@ final class SubmissionForm
         $rules['sub_agreed'] = ['accepted'];
 
         return $rules;
+    }
+
+    /**
+     * The rules of a draft (R5-04): the address of a guest is the only thing that is needed; everything else is checked for its
+     * length only, with the limits of the full form. A format, a strand and a day, if given, must be one of the lists (a forged
+     * format would otherwise stop the model's saving guard). The word limit and the two boxes are not checked: they are checked
+     * at "Submit now". `$withEmail` false: see rules().
+     *
+     * @return array<string, mixed>
+     */
+    public static function draftRules(Conference $conference, bool $member, bool $withEmail = true): array
+    {
+        $rules = [
+            'sub_title' => ['nullable', 'string', 'max:'.Submission::TITLE],
+            'sub_format' => ['nullable', 'string', Rule::in(array_keys(SubmissionWindow::FORMATS))],
+            'sub_strand' => ['nullable', 'string', Rule::in(self::strands($conference))],
+        ];
+        if (! $member) {
+            $rules['sub_name'] = ['nullable', 'string', 'max:'.self::NAME];
+            if ($withEmail) {
+                $rules['sub_email'] = ['required', 'string', 'email:rfc', 'max:'.self::EMAIL];
+            }
+        }
+        $rules['sub_affiliation'] = ['nullable', 'string', 'max:'.Submission::AFFILIATION];
+        $rules['sub_coauthors'] = ['nullable', 'string', 'max:'.Submission::COAUTHORS, self::coauthorLines()];
+        foreach (range(0, 5) as $n) {
+            $rules['sub_s'.$n] = ['nullable', 'string', 'max:'.Submission::SECTION_TEXT];
+        }
+        $rules['sub_references'] = ['nullable', 'string', 'max:'.self::REFERENCES_TOTAL, self::referenceLines()];
+        $rules['sub_keywords'] = ['nullable', 'string', 'max:'.Submission::KEYWORDS, self::keywordLengths()];
+        $rules['sub_days'] = ['array', 'max:'.self::MAX_DAYS];
+        $rules['sub_days.*'] = ['string', 'distinct', Rule::in(array_keys(self::days($conference)))];
+
+        return $rules;
+    }
+
+    /** The words of a draft's refusals: the full form's, and the address with the sentence of the mockup. @return array<string, string> */
+    public static function draftMessages(): array
+    {
+        $address = 'Enter your e-mail address. The link to your draft goes there.';
+
+        return [
+            'sub_email.required' => $address, 'sub_email.email' => $address, 'sub_email.max' => $address, 'sub_email.string' => $address,
+        ] + self::messages();
+    }
+
+    /**
+     * The checker of the full form (preview and "Submit now"): the rules, and the word limit.
+     *
+     * @param  array<string, mixed>  $typed
+     */
+    public static function validator(Conference $conference, array $typed, bool $member, bool $withEmail = true): \Illuminate\Validation\Validator
+    {
+        $limit = (int) $conference->submission_word_limit;
+        $validator = Validator::make($typed, self::rules($conference, $member, $withEmail), self::messages());
+        $validator->after(function ($validator) use ($typed, $limit) {
+            $words = self::wordCount($typed);
+            if ($words > $limit) {
+                $validator->errors()->add('sub_words', self::overLimitMessage($words, $limit));
+            }
+        });
+
+        return $validator;
     }
 
     /** @return array<string, string> */
@@ -255,6 +322,20 @@ final class SubmissionForm
         };
     }
 
+    /** Each keyword at most 60 characters; the number of keywords is not checked on a draft. */
+    private static function keywordLengths(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            foreach (self::keywordPieces((string) $value) as $piece) {
+                if (mb_strlen($piece) > Submission::KEYWORD) {
+                    $fail('Each keyword can have at most '.Submission::KEYWORD.' characters.');
+
+                    return;
+                }
+            }
+        };
+    }
+
     /** The lines of a text, each trimmed, the empty ones dropped. @return list<string> */
     public static function lines(string $text): array
     {
@@ -275,6 +356,45 @@ final class SubmissionForm
      */
     public static function fill(Submission $submission, Conference $conference, array $typed, ?User $member): void
     {
+        $submission->forceFill([
+            'conference_id' => $conference->id,
+            'user_id' => $member?->id,
+            'status' => Submission::SUBMITTED,
+            'submitted_at' => now(),
+            'email' => (string) $typed['sub_email'],
+            'registration_promised' => true,
+            'coauthors_agreed' => true,
+        ]);
+        self::writeText($submission, $typed, false);
+    }
+
+    /**
+     * Puts a new draft on a submission (R5-04): the same text columns, empty values stored as null, `draft_saved_at` now. The
+     * boxes stay unticked and there is no reference. The caller saves it (through SubmissionLink::issue()).
+     *
+     * @param  array<string, mixed>  $typed
+     */
+    public static function fillDraft(Submission $submission, Conference $conference, array $typed, ?User $member): void
+    {
+        $submission->forceFill([
+            'conference_id' => $conference->id,
+            'user_id' => $member?->id,
+            'status' => Submission::DRAFT,
+            'email' => (string) $typed['sub_email'],
+            'draft_saved_at' => now(),
+        ]);
+        self::writeText($submission, $typed, true);
+    }
+
+    /**
+     * The text columns of a submission from the typed values, the one place for the Submit tab, a draft and the draft's page.
+     * Never the address, the user, the conference, the status, the reference or a time: the callers set those. A draft stores an
+     * empty value as null; the six sections are always six rows.
+     *
+     * @param  array<string, mixed>  $typed
+     */
+    public static function writeText(Submission $submission, array $typed, bool $draft): void
+    {
         $sections = [];
         foreach (SubmissionWindow::HEADINGS as $n => $heading) {
             $sections[] = ['heading' => $heading, 'text' => (string) $typed['sub_s'.$n]];
@@ -282,26 +402,50 @@ final class SubmissionForm
         $coauthors = self::lines((string) $typed['sub_coauthors']);
         $references = self::lines((string) $typed['sub_references']);
         $days = array_values(array_unique((array) $typed['sub_days']));
+        $keywords = implode(', ', self::keywordPieces((string) $typed['sub_keywords']));
+        $text = fn (string $value): ?string => $draft && trim($value) === '' ? null : trim($value);
 
         $submission->forceFill([
-            'conference_id' => $conference->id,
-            'user_id' => $member?->id,
-            'status' => Submission::SUBMITTED,
-            'submitted_at' => now(),
-            'title' => trim((string) $typed['sub_title']),
-            'format' => (string) $typed['sub_format'],
-            'strand' => (string) $typed['sub_strand'],
-            'author_name' => trim((string) $typed['sub_name']),
-            'email' => (string) $typed['sub_email'],
-            'affiliation' => trim((string) $typed['sub_affiliation']),
+            'title' => $text((string) $typed['sub_title']),
+            'format' => $draft && (string) $typed['sub_format'] === '' ? null : (string) $typed['sub_format'],
+            'strand' => $draft && (string) $typed['sub_strand'] === '' ? null : (string) $typed['sub_strand'],
+            'author_name' => $text((string) $typed['sub_name']),
+            'affiliation' => $text((string) $typed['sub_affiliation']),
             'coauthors' => $coauthors === [] ? null : implode("\n", $coauthors),
             'sections' => $sections,
             'reference_list' => $references === [] ? null : implode("\n", $references),
-            'keywords' => implode(', ', self::keywordPieces((string) $typed['sub_keywords'])),
+            'keywords' => $draft && $keywords === '' ? null : $keywords,
             'unavailable_days' => $days === [] ? null : $days,
-            'registration_promised' => true,
-            'coauthors_agreed' => true,
         ]);
+    }
+
+    /**
+     * The form values of a stored submission (R5-04), for the page of a draft: the text columns, the stored address and name.
+     * Both boxes are empty (they are not stored with a draft).
+     *
+     * @return array<string, mixed>
+     */
+    public static function typedOf(Submission $submission): array
+    {
+        $typed = [
+            'sub_title' => (string) $submission->title,
+            'sub_format' => (string) $submission->format,
+            'sub_strand' => (string) $submission->strand,
+            'sub_name' => (string) $submission->author_name,
+            'sub_email' => (string) $submission->email,
+            'sub_affiliation' => (string) $submission->affiliation,
+            'sub_coauthors' => (string) $submission->coauthors,
+            'sub_references' => (string) $submission->reference_list,
+            'sub_keywords' => (string) $submission->keywords,
+            'sub_days' => array_values(array_filter((array) $submission->unavailable_days, 'is_string')),
+            'sub_registration' => '',
+            'sub_agreed' => '',
+        ];
+        foreach (SubmissionWindow::HEADINGS as $n => $heading) {
+            $typed['sub_s'.$n] = $submission->sectionText($heading);
+        }
+
+        return $typed;
     }
 
     /**

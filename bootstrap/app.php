@@ -2,6 +2,7 @@
 
 use App\Conference\SubmissionForm;
 use App\Http\Controllers\ConcernController;
+use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
@@ -75,6 +76,11 @@ return Application::configure(basePath: dirname(__DIR__))
             // The same for the Submit tab (R5-03): an abstract is never lost to a timeout.
             if ($e->getStatusCode() === 419 && $request->routeIs('conferences.submit.send') && ConcernController::isSameSite($request)) {
                 return SubmitController::expired($request);
+            }
+
+            // And for the page of a draft (R5-04), also only for a post from the site itself.
+            if ($e->getStatusCode() === 419 && $request->routeIs('submissions.private.act') && ConcernController::isSameSite($request)) {
+                return SubmissionPageController::expired($request);
             }
 
             return null;

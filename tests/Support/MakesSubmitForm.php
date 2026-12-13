@@ -3,7 +3,9 @@
 namespace Tests\Support;
 
 use App\Models\Conference;
+use App\Models\Submission;
 use App\Models\User;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -63,5 +65,35 @@ trait MakesSubmitForm
         $caller = $as !== null ? $this->actingAs($as) : $this;
 
         return $caller->withServerVariables(['REMOTE_ADDR' => $ip])->post('/conferences/exnext/submit', ['do' => $do] + $data);
+    }
+
+    /**
+     * A stored draft of the conference and its token (R5-04). The token is made here, so a test can open the link; only its hash is stored.
+     *
+     * @return array{0: Submission, 1: string}
+     */
+    protected function makeDraft(array $override = [], ?User $user = null): array
+    {
+        $token = Str::random(48);
+        $factory = Submission::factory()->draft();
+        if ($user !== null) {
+            $factory = $factory->forUser($user);
+        }
+        $defaults = ['conference_id' => $this->conference->id, 'token_hash' => hash('sha256', $token)];
+        if ($user === null) {
+            $defaults += ['author_name' => 'Wren Draftwriter', 'email' => 'wren@example.test'];
+        }
+        $row = $factory->create($override + $defaults);
+
+        return [$row, $token];
+    }
+
+    /** A post to the page of a link. Each call comes from its own network unless one is given. */
+    protected function act(string $token, array $data, string $do = 'submit', ?User $as = null, ?string $ip = null): TestResponse
+    {
+        $ip ??= '198.51.100.'.(++$this->made % 250 + 1);
+        $caller = $as !== null ? $this->actingAs($as) : $this;
+
+        return $caller->withServerVariables(['REMOTE_ADDR' => $ip])->post('/submissions/'.$token, ['do' => $do] + $data);
     }
 }

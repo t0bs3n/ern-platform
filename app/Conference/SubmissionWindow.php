@@ -4,6 +4,7 @@ namespace App\Conference;
 
 use App\Models\Conference;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 
 /**
  * Whether the platform takes submissions for a conference and until when (R5-01). The formats and the six headings stay in code.
@@ -41,5 +42,13 @@ class SubmissionWindow
         $local = CarbonImmutable::instance($deadline)->setTimezone($this->conference->timezone);
 
         return $local->format('l j F Y, H:i').' ('.$this->conference->time_label.')';
+    }
+
+    /** "07:00 (Raleigh time)", or with the date "07:00 on 1 March 2027 (Raleigh time)": a moment in the conference's zone. */
+    public function momentText(DateTimeInterface $moment, bool $withDate = false): string
+    {
+        $local = CarbonImmutable::instance($moment)->setTimezone($this->conference->timezone);
+
+        return $local->format('H:i').($withDate ? ' on '.$local->format('j F Y') : '').' ('.$this->conference->time_label.')';
     }
 }

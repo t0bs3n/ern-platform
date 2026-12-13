@@ -1,5 +1,6 @@
 <?php
 
+use App\Conference\SubmissionLink;
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\AboutPhotoController;
 use App\Http\Controllers\AbstractClaimController;
@@ -78,6 +79,7 @@ use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Controllers\SavedSearchController;
 use App\Http\Controllers\SponsorLogoController;
+use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
 use App\Http\Controllers\TeachingController;
 use App\Http\Controllers\TeachingMaterialsController;
@@ -115,6 +117,11 @@ Route::get('conferences', [ConferenceController::class, 'index'])->name('confere
 // The Submit tab (R5-03): public on purpose, like the concern form. The send is declared before the catch-all tab route.
 Route::get('conferences/{conference}/submit', [SubmitController::class, 'show'])->name('conferences.submit');
 Route::post('conferences/{conference}/submit', [SubmitController::class, 'send'])->middleware('throttle:conference-submit')->name('conferences.submit.send');
+// The private link of a submission (R5-04): the token is the only key, no sign-in, no role. The page and every action are the same address.
+Route::get('submissions/{token}', [SubmissionPageController::class, 'show'])
+    ->where('token', SubmissionLink::TOKEN_PATTERN)->middleware('throttle:submission-link')->name('submissions.private');
+Route::post('submissions/{token}', [SubmissionPageController::class, 'act'])
+    ->where('token', SubmissionLink::TOKEN_PATTERN)->middleware('throttle:submission-link')->name('submissions.private.act');
 // The logo of a shown sponsor (R4-18): public, no session and no cookie, so that `public` caching is safe.
 Route::get('conferences/{slug}/sponsors/{id}/logo', [SponsorLogoController::class, 'show'])->whereNumber('id')->name('conferences.sponsor-logo')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);

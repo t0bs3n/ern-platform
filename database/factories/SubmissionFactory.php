@@ -50,7 +50,7 @@ class SubmissionFactory extends Factory
 
     public function draft(): static
     {
-        return $this->state(fn () => ['status' => Submission::DRAFT, 'reference' => null, 'submitted_at' => null, 'registration_promised' => false, 'coauthors_agreed' => false]);
+        return $this->state(fn () => ['status' => Submission::DRAFT, 'reference' => null, 'submitted_at' => null, 'draft_saved_at' => now(), 'registration_promised' => false, 'coauthors_agreed' => false]);
     }
 
     /** Submitted while signed in: the link to the account, and its name and address. */

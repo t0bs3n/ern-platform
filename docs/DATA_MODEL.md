@@ -1174,9 +1174,10 @@ One abstract submitted to a conference, or a draft of one. Seen by its author (t
 | reference_list | text, nullable | References, one per line, at most 80 lines of at most 1,000 characters and at most 16,000 characters in all, so that 4-byte characters still fit the 65,535 bytes of a `text` column (R5-03; the name avoids the reserved word `references`). |
 | keywords | string(400), nullable on a draft | Three to five, comma-separated, each at most 60 characters. |
 | unavailable_days | json, nullable | Dates (Y-m-d) among the conference's days. |
-| registration_promised | boolean, default false | "If the abstract is accepted, at least one author registers for the conference." |
-| coauthors_agreed | boolean, default false | The box of question 5. Required at submit. |
+| registration_promised | boolean, default false | "If the abstract is accepted, at least one author registers for the conference." Not stored with a draft: ticked again at "Submit now" (R5-04, decided by Tobi). |
+| coauthors_agreed | boolean, default false | The box of question 5. Required at submit; not stored with a draft (R5-04). |
 | submitted_at | timestamp, explicitly nullable | |
+| draft_saved_at | timestamp, explicitly nullable (R5-04) | The last save of a draft: set when the draft is stored and at every "Save the draft", never by "Submit now". It exists because `updated_at` also changes with a renewed link (R5-06). It is shown as "Draft, last saved at ..." and no keeping period counts from it. |
 | revised_at | timestamp, explicitly nullable | |
 | before_revision | json, nullable | The title, sections, references and keywords as first submitted, copied once when the revision is sent (R5-12). Hidden on the model. |
 | editor_conflict | boolean, default false | The final editor declared a conflict of interest: only an admin decides (R5-10). |
@@ -1184,6 +1185,8 @@ One abstract submitted to a conference, or a draft of one. Seen by its author (t
 | created_at, updated_at | timestamps | `updated_at` changes with a renewed link: no keeping period counts from it. |
 
 Indexes: `token_hash` unique, unique `(conference_id, reference)`, `(conference_id, status)`, `email`. `user_id` has the index of its foreign key (MySQL and MariaDB make one; as on `lecture_proposals`).
+
+As built by R5-04 (migration `add_draft_saved_at_to_submissions`): a draft row has `status` `draft`, no `reference`, no `submitted_at`, the token hash, the address in lower case (and `user_id` for a signed-in member), `draft_saved_at`, and the text as typed with an empty value stored as null; `sections` always holds the six rows, an empty text allowed. A draft is stored by `SubmissionForm::fillDraft()` and changed through the link by `SubmissionDraft::save()` (text and `draft_saved_at` only, under a row lock, only while it is still a draft). `SubmissionDraft::submit()` locks the conference row first, then the submission row, writes the full text, `status`, `submitted_at`, both boxes and the reference number, and keeps the token and `draft_saved_at`. The address, `user_id`, `conference_id`, `status` and `reference` are never changed through the link. Drafts that were never submitted are deleted 30 days after `submission_deadline_at` (R5-18). The e-mail `SubmissionDraftSaved` (conference, deadline, link: no typed text) goes to the typed address when a draft is stored on the Submit tab; "Save the draft" through the link sends nothing. The author's own actions write no log line.
 
 Writers: the Submit tab and the private link (R5-03, R5-04, R5-12, by the author), `SubmissionLink` (token only), the decision sending (status, R5-11), the contact form (`author_name`, `email`, R5-13), the copy into abstracts (`conference_abstract_id`, R5-14), the admin delete and the daily rule (R5-13, R5-18). Nothing is fillable.
 
@@ -1257,7 +1260,7 @@ The daily job counts from the stored dates named above, never from `updated_at`,
 
 ### Code that connects it
 
-- `App\Conference\SubmissionWindow` (open, closed, deadline text), `SubmissionLink` (token, like `App\Teaching\ProposalLink`), `SubmissionNumber`, `WordCount`, `SubmissionConflicts` (the one rule for "own submission" and the reviewer pool), `SubmissionLimits` (like `ProposalLimits`), `DecisionSender` (the one place that sends a decision, used by the button and by `ern:send-decisions`), `AbstractFromSubmission` (R5-14).
+- `App\Conference\SubmissionWindow` (open, closed, deadline text), `SubmissionLink` (token, like `App\Teaching\ProposalLink`), `SubmissionNumber`, `WordCount`, `SubmissionConflicts` (the one rule for "own submission" and the reviewer pool), `SubmissionLimits` (like `ProposalLimits`), `SubmissionDraft` (R5-04: "Save the draft" and "Submit now" through the link, under locks), `DecisionSender` (the one place that sends a decision, used by the button and by `ern:send-decisions`), `AbstractFromSubmission` (R5-14).
 - `App\Http\Middleware\StartSessionWithoutPrivateLinks` and `SecurityHeaders`: `/submissions` and everything under it.
 - `App\Members\AnonymizeMember::REFERENCES`: `submissions.user_id => unlink`, `submission_reviews.reviewer_id => unlink`, `submission_reviews.assigned_by => keep`, `submission_decisions.decided_by => keep`. "Download my data": `submissions` and `reviews_written`.
 - `App\Auth\Permissions`: new gate `see-submissions` (conference team, final editor, admin).

@@ -33,7 +33,7 @@ class SubmissionDataTest extends TestCase
         $columns = [
             'id', 'conference_id', 'user_id', 'token_hash', 'reference', 'status', 'title', 'format', 'strand', 'author_name', 'email',
             'affiliation', 'coauthors', 'sections', 'reference_list', 'keywords', 'unavailable_days', 'registration_promised',
-            'coauthors_agreed', 'submitted_at', 'revised_at', 'before_revision', 'editor_conflict', 'conference_abstract_id',
+            'coauthors_agreed', 'submitted_at', 'revised_at', 'before_revision', 'editor_conflict', 'conference_abstract_id', 'draft_saved_at',
             'created_at', 'updated_at',
         ];
         $this->assertEqualsCanonicalizing($columns, Schema::getColumnListing('submissions'));

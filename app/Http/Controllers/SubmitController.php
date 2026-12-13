@@ -7,6 +7,7 @@ use App\Conference\SubmissionLimits;
 use App\Conference\SubmissionLink;
 use App\Conference\SubmissionNumber;
 use App\Conference\SubmissionWindow;
+use App\Mail\SubmissionDraftSaved;
 use App\Mail\SubmissionReceived;
 use App\Models\Conference;
 use App\Models\Submission;
@@ -27,7 +28,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 /**
- * The Submit tab (R5-03): the form, the preview and "Submit now". Public on purpose, like /report-a-concern and
+ * The Submit tab (R5-03): the form, the preview, "Submit now" and "Save as a draft" (R5-04). Public on purpose, like /report-a-concern and
  * /teaching/propose: no sign-in and no role, CSRF stays on.
  *
  * What makes a long abstract safe, and what a change here must not break:
@@ -73,18 +74,14 @@ class SubmitController extends Controller
         if (! $window->isOpen()) {
             return self::closed($conference, $typed, $member, shows: true);
         }
+        if ($do === 'draft') {
+            return $this->draft($request, $conference, $typed, $member);
+        }
         if (! in_array($do, ['preview', 'submit'], true)) {
             return self::render($conference, 'form', $typed, $member);
         }
 
-        $limit = (int) $conference->submission_word_limit;
-        $validator = Validator::make($typed, SubmissionForm::rules($conference, $member !== null), SubmissionForm::messages());
-        $validator->after(function ($validator) use ($typed, $limit) {
-            $words = SubmissionForm::wordCount($typed);
-            if ($words > $limit) {
-                $validator->errors()->add('sub_words', SubmissionForm::overLimitMessage($words, $limit));
-            }
-        });
+        $validator = SubmissionForm::validator($conference, $typed, $member !== null);
         if ($validator->fails()) {
             return self::render($conference, 'form', $typed, $member, 422, $validator->errors());
         }
@@ -94,6 +91,57 @@ class SubmitController extends Controller
         }
 
         return $this->submit($request, $conference, $typed, $member);
+    }
+
+    /**
+     * "Save as a draft" (R5-04): only a valid address is needed, everything else is checked for its length. The draft is stored
+     * with the hash of a new token, and the link goes to the typed address at once, after the answer. The answer holds no link.
+     * A robot gets the same answer and nothing is stored or sent. The same limits as "Submit now".
+     *
+     * @param  array<string, mixed>  $typed
+     */
+    private function draft(Request $request, Conference $conference, array $typed, ?User $member): Response
+    {
+        $validator = Validator::make($typed, SubmissionForm::draftRules($conference, $member !== null), SubmissionForm::draftMessages());
+        if ($validator->fails()) {
+            return self::render($conference, 'form', $typed, $member, 422, $validator->errors());
+        }
+
+        $email = Str::lower(trim((string) $typed['sub_email']));
+        if (SubmissionLimits::personalReached($request, $email, $member)) {
+            return self::render($conference, 'form', $typed, $member, 429, self::notice('You have sent several abstracts already. Please try again tomorrow, or write to '.config('ern.conference_email').'.'));
+        }
+        if (filled($request->input(SubmissionForm::HONEYPOT))) {
+            SubmissionLimits::hitPersonal($request, $email, $member);
+
+            return self::saved($conference, $email);
+        }
+        if (SubmissionLimits::siteReached()) {
+            return self::render($conference, 'form', $typed, $member, 429, self::notice('We received many abstracts today. Please try again tomorrow.'));
+        }
+
+        // One insert: no number is given to a draft, so the conference row is not locked (R5-02 lock order starts at "Submit now").
+        $submission = new Submission;
+        SubmissionForm::fillDraft($submission, $conference, $typed, $member);
+        $token = SubmissionLink::issue($submission);
+
+        SubmissionLimits::hitPersonal($request, $email, $member);
+        SubmissionLimits::hitSite();
+
+        // Sent at once, inside the deferred callback and never through the queue, so the link is not written into the jobs table.
+        $name = (string) $conference->name;
+        $deadline = (string) $conference->submissionWindow()->deadlineText();
+        $link = SubmissionLink::url($token);
+        $id = $submission->id;
+        defer(function () use ($email, $name, $deadline, $link, $id) {
+            try {
+                Mail::to($email)->send(new SubmissionDraftSaved($name, $deadline, $link));
+            } catch (Throwable $e) {
+                Log::warning('A draft link could not be sent.', ['submission' => $id, 'kind' => 'draft', 'error' => $e::class]);
+            }
+        });
+
+        return self::saved($conference, $email);
     }
 
     /**
@@ -270,6 +318,20 @@ class SubmitController extends Controller
     }
 
     /**
+     * "Your draft is saved": the time, the address and the deadline. No link and no button: the link is in the e-mail only.
+     */
+    private static function saved(Conference $conference, string $email): Response
+    {
+        $window = $conference->submissionWindow();
+
+        return self::render($conference, 'saved', SubmissionForm::typed(null), null, saved: [
+            'email' => $email,
+            'time' => $window->momentText(now()),
+            'deadline' => (string) $window->deadlineText(),
+        ]);
+    }
+
+    /**
      * After the deadline: the notice, and for a post the typed text read-only. Nothing is stored.
      *
      * @param  array<string, mixed>  $typed
@@ -287,7 +349,7 @@ class SubmitController extends Controller
      * @param  array<string, mixed>  $typed
      * @param  array<string, mixed>|null  $done
      */
-    private static function render(Conference $conference, string $state, array $typed, ?User $member, int $status = 200, ?MessageBag $errors = null, ?array $done = null, bool $showText = false): Response
+    private static function render(Conference $conference, string $state, array $typed, ?User $member, int $status = 200, ?MessageBag $errors = null, ?array $done = null, bool $showText = false, ?array $saved = null): Response
     {
         // Shared, so that the components of the page (the notice, the field messages) see them too.
         view()->share('errors', (new ViewErrorBag)->put('default', self::onePerGroup($errors ?? new MessageBag)));
@@ -306,6 +368,7 @@ class SubmitController extends Controller
             'words' => SubmissionForm::wordCount($typed),
             'abstract' => in_array($state, ['preview'], true) || $showText ? SubmissionForm::shown($typed, $limit) : null,
             'done' => $done,
+            'saved' => $saved,
             'active' => 'submit',
         ], $status)->header('Cache-Control', 'no-store, private');
     }

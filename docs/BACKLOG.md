@@ -2540,7 +2540,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Add the address to `docs/DECISIONS.md` section 2.
 - Test: a guest's submission is stored with the token hash only and the e-mail goes to that address with a link of the right form, and its body holds neither title, name nor any typed text; a member's submission gets `user_id` and the account's address; each required field, each length, the keyword count, the word limit at the limit and one above; the preview stores nothing and sends nothing; "Submit now" after the deadline stores nothing; the honeypot and the duplicate store nothing and answer the same; the limits and the site cap; a 419 shows the typed text again; a conference with the switch off still redirects; no internet address or browser detail is stored; a post without the CSRF token is refused.
 
-### [ ] R5-04 Save as a draft, and come back to it
+### [x] R5-04 Save as a draft, and come back to it (2026-12-13)
 - Model: opus
 - Needs: R5-03
 - Can: An author saves an unfinished abstract, gets a link by e-mail, and continues later until the deadline.
