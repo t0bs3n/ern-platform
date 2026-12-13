@@ -22,6 +22,9 @@
                             <a class="x-link" href="{{ route('admin.conference.program.index', $conference) }}">Program<span class="x-vh"> of {{ $conference->name }}</span></a>
                             <a class="x-link" href="{{ route('admin.conference.book.edit', $conference) }}">Book<span class="x-vh"> of Abstracts of {{ $conference->name }}</span></a>
                             <a class="x-link" href="{{ route('admin.conference.claims.index', $conference) }}">Author claims<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            @if ($conference->submissions_on_platform || $conference->submitted_count > 0)
+                                <a class="x-link" href="{{ route('admin.conference.submissions.index', $conference) }}">Submissions ({{ $conference->submitted_count }})<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            @endif
                             <a class="x-link" href="{{ route('admin.conference.sponsors.index', $conference) }}">Sponsors<span class="x-vh"> of {{ $conference->name }}</span></a>
                             <a class="x-link" href="{{ route('admin.conference.edit', $conference) }}">Edit<span class="x-vh"> {{ $conference->name }}</span></a>
                         </span>
@@ -51,6 +54,23 @@
             @if ($conferences->isNotEmpty())
                 {{-- The newest conference by its first day, a draft included. --}}
                 <a class="btn btn-outline x-btn-sm" href="{{ route('admin.conference.sponsors.index', $conferences->first()) }}">Manage sponsors</a>
+            @endif
+        </div>
+    @elsecan('see-submissions')
+        {{-- The final editor without the conference team role (R5-07): only the submissions. --}}
+        <div class="x-card">
+            <h2 class="x-card-h">Submissions</h2>
+            @if ($submissionConferences->isEmpty())
+                <p class="x-muted">No conference takes submissions on this site yet.</p>
+            @else
+                <ul class="x-admlist">
+                    @foreach ($submissionConferences as $conference)
+                        <li>
+                            <span>{{ $conference->name }}: {{ $conference->theme }}</span>
+                            <a class="x-link" href="{{ route('admin.conference.submissions.index', $conference) }}">Submissions ({{ $conference->submitted_count }})<span class="x-vh"> of {{ $conference->name }}</span></a>
+                        </li>
+                    @endforeach
+                </ul>
             @endif
         </div>
     @else

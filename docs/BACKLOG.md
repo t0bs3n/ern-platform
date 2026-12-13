@@ -2574,7 +2574,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: As R3-16, unchanged in its rules: `POST /submissions/link` (the field `email`), the same answer for every address and for robots ("If we have a submission from this address, we sent you the link."), the lookup, the new links and the e-mail after the answer (`defer`), sent at once; every submission and draft of that address gets a new link and the old ones stop; renewal and sending in one transaction; 5 an hour per network and 2 an hour per typed address, counted before anything is looked up; a site cap of 50 e-mails a day counting e-mails really sent; nothing stored or logged about a request. One e-mail `SubmissionLinks` per address, listing for each submission the conference, the reference number (or "Draft") and its link, nothing typed. The form shows on the Submit tab ("Lost the link to your draft or submission?"), on the submission page and on the 404 page of a wrong link.
 - Test: the same answer for a known, an unknown address and a robot; old links stop and new ones work; the e-mail lists only that address's submissions and no title; the limits and the cap; nothing in the database, the log or the session holds the address or a token.
 
-### [ ] R5-07 Conference tab: the submissions of a conference
+### [x] R5-07 Conference tab: the submissions of a conference (2026-12-13)
 - Model: opus
 - Needs: R5-02, question 1, question 2
 - Can: The conference team and the final editor see every submission of a conference, its state and its two reviews, in one table and on one page per submission.
@@ -2599,7 +2599,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - When a reviewer left ERN or lost the role, the row shows "The reviewer left: choose another." and the free place counts as open.
   - "Make a member a reviewer" links to the Members tab for admins only.
   - Log: `submission` / `assigned`, `unassigned` (ids only).
-- Test: at least one and at most two are required; a member without the role, an ended account, the author (by account and by address) and a reviewer who declared a conflict are refused; a third assignment is refused; a done review cannot be removed; the e-mail goes to the reviewer and holds no title or name; the final editor without the conference team role gets 403; access as stated for the release.
+  - R5-07 built the page and the table without reviews (it adds no table and no model). This task fills them: "1. Reviews" on `show.blade.php` (for each review "<name> has been asked. The review is open." or "<name> recommends: <recommendation>" with the comments) and the columns "Reviewers" and "Review status" of the table, by adding `withCount` aliases `open_reviews_count` (open rows that have a reviewer) and `done_reviews_count` (done rows) to the query of `ConferenceSubmissionController::index`; `App\Conference\ReviewStatus` reads them already. "Not their own" uses `App\Policies\SubmissionPolicy::view` and refuses drafts (404) as R5-07 does. A conference team member or the final editor who is also an assigned reviewer sees every review on the team page, at any time (decided by Tobi on 13 December 2026, `docs/DECISIONS.md` section 4). Add review rows to the ERNC99 seeder.
+- Test: the table and the page show the true counts and the reviews (a team member who is also the reviewer sees both reviews); at least one and at most two are required; a member without the role, an ended account, the author (by account and by address) and a reviewer who declared a conflict are refused; a third assignment is refused; a done review cannot be removed; the e-mail goes to the reviewer and holds no title or name; the final editor without the conference team role gets 403; access as stated for the release.
 
 ### [ ] R5-09 The reviewer's pages: my reviews and the review form
 - Model: opus
@@ -2613,6 +2614,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `GET` and `POST /admin/conference/reviews/{review}/conflict`: "I cannot review this: conflict of interest" (a confirmation page first: "Hand this review back? The conference team chooses someone else. You are not asked for a reason."). The row becomes `conflict`, its text is emptied, and the reviewer is never offered for this submission again.
   - The reviewer never sees the other review, the decision, the corresponding author's e-mail address or the internal status.
   - Log: `submission` / `reviewed`, `conflict` (ids only).
+  - The link "My reviews" on the Conference tab for a reviewer without another role: it replaces the sentence "The submissions for review will appear here." (moved here from R5-07, because the address `/admin/conference/reviews` is built by this task).
 - Test: a reviewer sees only their own rows; another reviewer's row answers 404; an admin who is not the reviewer gets 404 on the row; saving needs both fields; a change after the decision is refused; the conflict hands back, empties the text and removes the person from the pool; the page holds no e-mail address and not the other review; a member, the conference team without the role and a guest are refused (403, sign-in).
 
 ### [ ] R5-10 The final decision: save, preview and change
@@ -2628,6 +2630,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The preview shows the e-mail exactly as R5-11 will send it (question 3), with "To: <name>, corresponding author", and "Send to the author" (R5-11) and "Change the decision" (`DELETE .../decision`, only while not sent).
   - "I cannot decide this: conflict of interest" for the final editor (`POST .../submissions/{submission}/editor-conflict`): sets `editor_conflict`; the row then says "Decided by an admin"; an admin can clear it.
   - Log: `submission` / `decided`, `decision_removed`, `editor_conflict` (ids only).
+  - R5-07 shows "Not decided" in the table and "Not decided." in "2. Final decision by the editor" of the page. This task fills the column "Final decision" (the saved result, or "Not decided") and section 2 (the form, the preview). The seeded ERNC99 submissions in the states accepted, revising and rejected get their decision rows here.
 - Test: the final editor and an admin save; the conference team without the role gets 403; the own submission is refused for the final editor and for an admin who is its author; after `editor_conflict` the final editor is refused and an admin passes; "Change the decision" works before sending and is refused after; take-over with no review; saving sends nothing; feedback with `<script>` shows as text.
 
 ### [ ] R5-11 Sending decisions to the authors
@@ -2641,6 +2644,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `GET` and `POST .../submissions/send-all` (`decide-submissions`; the GET is the confirmation page with the count): marks every saved, unsent decision of the conference with `send_requested_at`; the every-minute job `ern:send-decisions` (`withoutOverlapping`) sends up to 20 per run, each as above, and leaves a failed one marked for the next run (after 3 failed runs it is unmarked and listed: "Could not be sent: <ref>"). The overview and the card show "Sending: <n> of <m>".
   - The history of the submission lists each sent decision with its date.
   - Log: `submission` / `sent` per e-mail (ids only).
+  - R5-07 shows "Not sent" in the column "Sent to author" and has no history. This task fills the column (the date, or "Not sent") and adds the history of sent decisions to the submission page.
 - Test: sending makes a new link (the old one stops), sets the state and the time and writes one log line; a mail failure changes nothing; "Send all" sends in batches and never twice (two runs at once); a decision changed after "Send all" was pressed is sent as changed; the e-mail holds no title, feedback, reviewer word or name except the address line; the author page shows the feedback only after sending; the final editor's own submission is refused; access as stated for the release.
 
 ### [ ] R5-12 The revision by the author

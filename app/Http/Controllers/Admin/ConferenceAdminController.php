@@ -9,6 +9,7 @@ use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ConferenceAbstractClaim;
 use App\Models\ContentLog;
+use App\Models\Submission;
 use DateTimeZone;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +35,14 @@ class ConferenceAdminController extends Controller
                     ->pluck('total', 'conference_key')
                 : collect(),
             'conferences' => Gate::allows('manage-conference')
-                ? Conference::withCount(['abstracts', 'abstracts as drafts_count' => fn ($q) => $q->where('status', ConferenceAbstract::DRAFT)])->orderByDesc('start_date')->get()
+                ? Conference::withCount(['abstracts', 'abstracts as drafts_count' => fn ($q) => $q->where('status', ConferenceAbstract::DRAFT), 'submissions as submitted_count' => fn ($q) => $q->where('status', '!=', Submission::DRAFT)])->orderByDesc('start_date')->get()
+                : collect(),
+            // The conferences with submissions (R5-07), for whoever may see them, the final editor included. A conference whose
+            // switch was turned off after the call stays in the list while it holds submissions.
+            'submissionConferences' => Gate::allows('see-submissions')
+                ? Conference::withCount(['submissions as submitted_count' => fn ($q) => $q->where('status', '!=', Submission::DRAFT)])
+                    ->orderByDesc('start_date')->get()
+                    ->filter(fn (Conference $conference) => $conference->submissions_on_platform || $conference->submitted_count > 0)->values()
                 : collect(),
         ]);
     }

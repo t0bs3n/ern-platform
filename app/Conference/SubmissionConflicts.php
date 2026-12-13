@@ -39,7 +39,8 @@ final class SubmissionConflicts
         return Submission::query()->where(function (Builder $query) use ($user, $address): void {
             $query->where('user_id', $user->id);
             if ($address !== '') {
-                $query->orWhere('email', $address);
+                // Lower case on both sides: a stored address typed in another case is still the same person's.
+                $query->orWhereRaw('lower(trim(email)) = ?', [$address]);
             }
         });
     }

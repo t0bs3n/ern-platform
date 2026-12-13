@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\ConferenceProgramController;
 use App\Http\Controllers\Admin\ConferenceProgramSessionController;
 use App\Http\Controllers\Admin\ConferenceProgramSlotController;
 use App\Http\Controllers\Admin\ConferenceSponsorController;
+use App\Http\Controllers\Admin\ConferenceSubmissionController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\DatabaseDuplicatesController;
@@ -476,6 +477,15 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             Route::delete('{abstract}', [ConferenceAbstractDeleteController::class, 'destroy'])->whereNumber('abstract')
                 ->middleware(['can:administer', 'password.confirm'])->name('destroy');
         });
+    });
+
+    // The submissions of a conference (R5-07), read only: the conference team, the final editor and admins (`see-submissions`),
+    // outside the `manage-conference` group. A submission of another conference answers 404 (scoped bindings); a person's own
+    // submission answers 403 (the policy), an admin included.
+    Route::middleware('can:see-submissions')->prefix('conference/{conference}/submissions')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::get('/', [ConferenceSubmissionController::class, 'index'])->name('index');
+        Route::get('{submission}', [ConferenceSubmissionController::class, 'show'])->whereNumber('submission')
+            ->middleware('can:view,submission')->name('show');
     });
 
     // Content tab (R1-01): news and pages, for editors.

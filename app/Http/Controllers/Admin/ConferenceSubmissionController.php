@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Conference\ReviewStatus;
+use App\Conference\SubmissionConflicts;
+use App\Conference\SubmissionForm;
+use App\Http\Controllers\Controller;
+use App\Models\Conference;
+use App\Models\Submission;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/**
+ * The submissions of a conference on the Conference tab (R5-07), read only, for the conference team, the final editor and
+ * admins (the gate `see-submissions` on the routes). A person's own submission is never shown to them: the list shows the number
+ * and "Your own submission" and nothing else, and the page answers 403 (App\Policies\SubmissionPolicy). Reading writes nothing.
+ * The e-mail address is not read into the page and cannot be searched.
+ */
+class ConferenceSubmissionController extends Controller
+{
+    public const SEARCH_MAX = 200;
+
+    public function index(Request $request, Conference $conference): View
+    {
+        $user = $request->user();
+        $rows = $conference->submissions()->where('status', '!=', Submission::DRAFT)
+            ->get(['id', 'conference_id', 'reference', 'title', 'author_name', 'strand', 'format', 'status', 'submitted_at'])
+            ->sort(fn (Submission $a, Submission $b) => strnatcmp((string) $a->reference, (string) $b->reference))
+            ->values();
+        $drafts = $conference->submissions()->where('status', Submission::DRAFT)->count();
+
+        $status = $request->query('status');
+        $status = is_string($status) && array_key_exists($status, ReviewStatus::LABELS) ? $status : null;
+        $search = $request->query('q');
+        $search = is_string($search) && trim($search) !== '' && mb_strlen($search) <= self::SEARCH_MAX ? trim($search) : null;
+        $filtered = $status !== null || $search !== null;
+
+        // The one rule for "own" (account or address), asked of the database: the address is not read into the page.
+        $ownIds = SubmissionConflicts::ownedBy($user)->where('conference_id', $conference->id)->pluck('id')->all();
+        $own = $rows->mapWithKeys(fn (Submission $row) => [$row->id => in_array($row->id, $ownIds, true)]);
+        $shown = $rows->filter(function (Submission $row) use ($own, $status, $search, $filtered) {
+            if ($own[$row->id]) {
+                // Never matched by a filter: an own row only shows in the list without filters.
+                return ! $filtered;
+            }
+
+            return ($status === null || ReviewStatus::forSubmission($row) === $status)
+                && ($search === null || mb_stripos((string) $row->title, $search) !== false
+                    || mb_stripos((string) $row->reference, $search) !== false
+                    || mb_stripos((string) $row->author_name, $search) !== false);
+        })->values();
+
+        return view('admin.conference.submissions.index', [
+            'conference' => $conference,
+            'submissions' => $shown,
+            'own' => $own,
+            'total' => $rows->count(),
+            'drafts' => $drafts,
+            'status' => $status,
+            'search' => $search,
+            'filtered' => $filtered,
+            'deadline' => $conference->submissionWindow()->deadlineText(),
+        ]);
+    }
+
+    public function show(Conference $conference, Submission $submission): View
+    {
+        $zone = $conference->timezone;
+        $local = fn (?CarbonImmutable $moment) => $moment?->setTimezone($zone)->format('j F Y, H:i');
+        $days = collect($submission->unavailable_days ?? [])->filter(fn ($day) => is_string($day))->sort()
+            ->map(fn (string $day) => CarbonImmutable::parse($day)->format('l j F Y'))->values()->all();
+
+        return view('admin.conference.submissions.show', [
+            'conference' => $conference,
+            'submission' => $submission,
+            'abstract' => SubmissionForm::shownOf($submission, (int) $conference->submission_word_limit),
+            'submittedOn' => $local($submission->submitted_at),
+            'revisedOn' => $local($submission->revised_at),
+            'days' => $days,
+            'firstVersion' => $submission->firstVersion(),
+        ]);
+    }
+}

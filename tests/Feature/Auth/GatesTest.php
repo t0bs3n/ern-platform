@@ -101,6 +101,7 @@ class GatesTest extends TestCase
         $agreed = [
             'manage-members' => ['admin'],
             'manage-conference' => ['conference_team', 'admin'],
+            'see-submissions' => ['conference_team', 'final_editor', 'admin'],
             'review-submissions' => ['reviewer', 'admin'],
             'decide-submissions' => ['final_editor', 'admin'],
             'manage-database' => ['database_lead', 'admin'],
