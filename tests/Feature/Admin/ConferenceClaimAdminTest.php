@@ -26,6 +26,8 @@ class ConferenceClaimAdminTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // A fixed day: the list prints the claim's date.
+        $this->travelTo('2026-12-12 12:00:00');
         $this->conference = $this->makeConference();
         $this->abstract = $this->makeAbstract($this->conference, 'Claimed title', ['Anna Berg', 'Carl Dahl']);
         $this->team = User::factory()->withRoles(Role::ConferenceTeam)->create();
