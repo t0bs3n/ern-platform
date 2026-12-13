@@ -4,7 +4,7 @@ namespace App\Members;
 
 use App\Models\MemberAdminLog;
 use App\Models\User;
-use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 
 /**
  * After a restore (R1-32): every restored member on the list of ended memberships is anonymized again.
@@ -32,7 +32,13 @@ final class ReapplyEndedMemberships
                 continue;
             }
             $wasEnded = $member->membership_ended_at !== null;
-            ($this->anonymize)($member, $member->membership_ended_at ?? Carbon::parse($entries[$hash], 'UTC')->startOfDay());
+            // The list holds the day of ending in the event time zone (R8-34), so it is read as the start of that day
+            // in the same zone: a board term then ends on the same day as before the restore. Lines written before
+            // R8-34 hold the UTC day and come out as they did before. The zone is fixed to Europe/Berlin (DECISIONS).
+            // Converted to UTC: the framework writes a date as its wall-clock time, without converting the zone.
+            $endedAt = $member->membership_ended_at
+                ?? CarbonImmutable::parse($entries[$hash], (string) config('ern.event_timezone'))->startOfDay()->utc();
+            ($this->anonymize)($member, $endedAt);
             if (! $wasEnded) {
                 MemberAdminLog::write(MemberAdminLog::MEMBERSHIP_ENDED_AGAIN, null, $member->id);
                 $again++;

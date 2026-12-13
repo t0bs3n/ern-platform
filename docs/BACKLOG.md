@@ -2001,7 +2001,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R8-28, R8-24, R8-25, R8-31, R8-33
 - Tobi: See `docs/HUMAN_TODO.md`, R8-29. Start the upload to staging. A person who did not build it works through `docs/checks/release-8.md`. Then the board holds a trial vote on staging with their own staging accounts (invented names are fine; their own e-mail addresses), before the first real assembly. Findings go back to Claude as new tasks at the end of this release.
 
-### [ ] R8-34 A restore keeps the Berlin day of an ending
+### [x] R8-34 A restore keeps the Berlin day of an ending (2026-12-13)
 - Model: opus
 - Needs: R8-33
 - Can: After a backup restore, a board entry of a member who left near midnight keeps the same last day in office as before the restore.

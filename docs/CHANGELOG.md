@@ -165,3 +165,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R4-20: The Sponsors tab lists the shown sponsors by level, and a sponsor band appears at the foot of every tab of the conference, on the conference overview and on Live during the conference.
 - 2026-12-13 R4-21: The lecture team links a teaching unit to its conference abstract; both pages then link to each other, never for the two withheld talks.
 - 2026-12-13 R4-14: Members add talks and program items to their own agenda from the Program tab, see "My agenda" and overlap notices; the agenda is in "Download my data" and is deleted 90 days after the conference.
+- 2026-12-13 R8-34: The list of ended memberships keeps the Berlin day of an ending, so a restore gives a board member the same last day in office as before.

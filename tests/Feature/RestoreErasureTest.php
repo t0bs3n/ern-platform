@@ -12,11 +12,13 @@ use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
 use App\Models\TeamMember;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
@@ -104,8 +106,6 @@ class RestoreErasureTest extends TestCase
 
     public function test_a_restore_removes_a_linked_volunteer_entry_again_and_keeps_the_board_entry(): void
     {
-        // Midday: the erasure list keeps only the UTC day of an ending, so near midnight the Berlin day can differ by one.
-        $this->travelTo(now('UTC')->addDay()->setTime(12, 0));
         $volunteer = TeamMember::create(['group' => 'governance', 'name' => 'Lukas Brandt', 'role_title' => 'Volunteer (example)']);
         $board = TeamMember::create(['group' => 'board', 'name' => 'Lukas Brandt', 'role_title' => 'Treasurer', 'term_from' => '2024-01-01']);
         foreach ([$volunteer, $board] as $entry) {
@@ -123,6 +123,77 @@ class RestoreErasureTest extends TestCase
         $this->assertSame('Lukas Brandt', $row->name);
         $this->assertSame($day, $row->term_until->toDateString());
         $this->assertSame(1, ContentLog::where('action', 'deleted')->where('item_id', $volunteer->id)->whereNull('actor_id')->count());
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function nearMidnightEndings(): array
+    {
+        return [
+            'winter, 00:30 in Berlin' => ['2026-12-13 23:30:00', '2026-12-14'],
+            'summer, 00:30 in Berlin' => ['2026-07-01 22:30:00', '2026-07-02'],
+            'winter, 23:30 in Berlin' => ['2026-12-13 22:30:00', '2026-12-13'],
+        ];
+    }
+
+    private function linkedBoardEntry(): TeamMember
+    {
+        $board = TeamMember::create(['group' => 'board', 'name' => 'Lukas Brandt', 'role_title' => 'Treasurer', 'term_from' => '2024-01-01']);
+        $board->forceFill(['user_id' => $this->member->id])->save();
+
+        return $board;
+    }
+
+    #[DataProvider('nearMidnightEndings')]
+    public function test_an_ending_near_midnight_keeps_its_berlin_day_after_a_restore(string $utcMoment, string $berlinDay): void
+    {
+        $this->travelTo(CarbonImmutable::parse($utcMoment, 'UTC'));
+        $board = $this->linkedBoardEntry();
+        $file = $this->backup();
+        $this->end($this->member);
+        $before = $this->listFile();
+        $hash = (new ErasureList)->hash($this->member);
+
+        $this->assertSame($berlinDay, $board->fresh()->term_until->toDateString());
+        $lines = explode("\n", rtrim($before));
+        $this->assertCount(2, $lines);
+        $this->assertSame($hash.' '.$berlinDay, $lines[1]);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64} \d{4}-\d{2}-\d{2}$/', $lines[1]);
+
+        $this->restore($file);
+
+        $this->assertSame($berlinDay, $board->fresh()->term_until->toDateString());
+        $this->assertSame($before, $this->listFile());
+    }
+
+    public function test_a_list_line_in_the_old_utc_format_is_still_read_and_applied(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-14 09:00:00', 'UTC'));
+        $board = $this->linkedBoardEntry();
+        $file = $this->backup();
+        $key = (string) config('ern.erasure_key');
+        File::ensureDirectoryExists(dirname(config('ern.erasure_list')));
+        // A line as the code before R8-34 wrote it for an ending at 2026-12-13 23:30 UTC.
+        File::put(config('ern.erasure_list'), 'ern-ended-memberships v1 '.hash_hmac('sha256', 'ern-ended-memberships-check', $key)."\n".(new ErasureList)->hash($this->member)." 2026-12-13\n");
+
+        $this->restore($file);
+
+        $this->assertSame('', DB::table('users')->where('id', $this->member->id)->value('first_name'));
+        $this->assertSame(1, MemberAdminLog::where('action', MemberAdminLog::MEMBERSHIP_ENDED_AGAIN)->where('member_id', $this->member->id)->count());
+        // The known limit of old lines: they hold the UTC day, so the result is the same as before R8-34.
+        $this->assertSame('2026-12-13', $board->fresh()->term_until->toDateString());
+    }
+
+    public function test_the_reapplied_ending_moment_is_the_start_of_the_berlin_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 23:30:00', 'UTC'));
+        $file = $this->backup();
+        $this->end($this->member);
+
+        $this->restore($file);
+
+        $ended = User::find($this->member->id)->membership_ended_at;
+        $this->assertTrue($ended->equalTo(CarbonImmutable::parse('2026-12-14 00:00:00', 'Europe/Berlin')));
+        $this->assertSame('2026-12-13 23:00:00', $ended->copy()->utc()->format('Y-m-d H:i:s'));
     }
 
     public function test_the_list_survives_the_database_wipe_of_a_restore(): void
