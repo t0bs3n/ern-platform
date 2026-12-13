@@ -10,6 +10,11 @@
                     <div class="conference-tags" style="margin-bottom:1rem">
                         <a href="{{ route('conferences.show', [$featured, 'call']) }}" class="badge-circle">Call for Abstracts</a>
                         <a href="{{ route('conferences.submit', $featured) }}" class="badge-circle">Submit an Abstract</a>
+                        {{-- Program always has its page for an upcoming conference (frame text before publication, R4-13); Sponsors only with a shown sponsor (R4-20). --}}
+                        <a href="{{ route('conferences.show', [$featured, 'program']) }}" class="badge-circle">Program</a>
+                        @if ($featured->shownSponsors()->isNotEmpty())
+                            <a href="{{ route('conferences.show', [$featured, 'sponsors']) }}" class="badge-circle">Sponsors</a>
+                        @endif
                     </div>
                     @if ($featured->keyDates()->isNotEmpty())
                         <ul class="ern-key-dates">
