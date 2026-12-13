@@ -578,6 +578,122 @@
         timer = window.setInterval(ask, 15000);
     })();
     // End of the General Assembly page block.
+    // Personal agenda (R4-14): the plus button of the program adds or removes a talk without a reload. Comfort only: without
+    // scripts the form posts and the page comes back at the same day and talk. Every answer that is not a plain 200 falls back to
+    // the normal form post, so the server's own answer (sign-in, 404, 429) shows. Titles are set with textContent and setAttribute only.
+    (function () {
+        var forms = document.querySelectorAll('form[data-agenda-form]');
+        if (!forms.length || !window.fetch || !window.FormData) {
+            return;
+        }
+        var say = function (text) {
+            var status = document.querySelector('[data-agenda-status]');
+            if (status) {
+                status.textContent = text;
+            }
+        };
+        var clashLine = function (pair) {
+            var line = document.createElement('p');
+            line.className = 'x-small';
+            line.style.margin = '.25rem 0 0';
+            pair.forEach(function (item, index) {
+                if (index === 1) {
+                    line.appendChild(document.createTextNode(' and '));
+                }
+                line.appendChild(document.createTextNode(item.title + ' ('));
+                var time = document.createElement('time');
+                time.setAttribute('datetime', item.utc);
+                time.textContent = item.time;
+                line.appendChild(time);
+                line.appendChild(document.createTextNode((item.room ? ', ' + item.room : '') + ')'));
+            });
+            line.appendChild(document.createTextNode('.'));
+            return line;
+        };
+        var showClashes = function (data) {
+            var box = document.querySelector('[data-agenda-clashes]');
+            if (!box) {
+                return;
+            }
+            while (box.firstChild) {
+                box.removeChild(box.firstChild);
+            }
+            (data.clashes || []).forEach(function (pair) {
+                var card = document.createElement('div');
+                card.className = 'x-card x-notice';
+                var template = document.querySelector('template[data-agenda-icon]');
+                if (template && template.content.firstElementChild) {
+                    card.appendChild(document.importNode(template.content.firstElementChild, true));
+                }
+                var body = document.createElement('div');
+                var heading = document.createElement('strong');
+                heading.textContent = 'Two talks in your agenda overlap';
+                body.appendChild(heading);
+                body.appendChild(clashLine(pair));
+                card.appendChild(body);
+                box.appendChild(card);
+            });
+            if (data.more > 0) {
+                var more = document.createElement('p');
+                more.className = 'x-small';
+                more.style.margin = '0';
+                more.textContent = data.more + (data.more === 1 ? ' more pair' : ' more pairs') + ' of talks in your agenda overlap on this day.';
+                box.appendChild(more);
+            }
+        };
+        var paint = function (form, pressed) {
+            var button = form.querySelector('button');
+            var title = form.getAttribute('data-title') || '';
+            form.setAttribute('action', form.getAttribute(pressed ? 'data-remove' : 'data-add'));
+            var method = form.querySelector('input[name="_method"]');
+            if (pressed && !method) {
+                method = document.createElement('input');
+                method.type = 'hidden';
+                method.name = '_method';
+                method.value = 'DELETE';
+                form.appendChild(method);
+            } else if (!pressed && method) {
+                form.removeChild(method);
+            }
+            button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+            button.setAttribute('aria-label', (pressed ? 'Remove from my agenda: ' : 'Add to my agenda: ') + title);
+            button.setAttribute('title', pressed ? 'In my agenda' : 'Add to my agenda');
+            button.querySelector('[data-ag-on]').hidden = !pressed;
+            button.querySelector('[data-ag-off]').hidden = pressed;
+        };
+        Array.prototype.forEach.call(forms, function (form) {
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                var button = form.querySelector('button');
+                button.disabled = true;
+                fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                }).then(function (response) {
+                    if (response.status !== 200) {
+                        throw new Error('fallback');
+                    }
+                    return response.json();
+                }).then(function (data) {
+                    paint(form, data.pressed === true);
+                    document.querySelectorAll('[data-agenda-count]').forEach(function (hook) { hook.textContent = String(data.count); });
+                    var line = document.querySelector('[data-agenda-line]');
+                    if (line) {
+                        line.hidden = !data.count;
+                    }
+                    say(typeof data.message === 'string' ? data.message : '');
+                    showClashes(data);
+                    button.disabled = false;
+                }, function () {
+                    // Only a failed request or a status other than 200 falls back to the normal post.
+                    form.submit();
+                });
+            });
+        });
+    })();
+    // End of the personal agenda block.
     // Voting (R8-13): when the page comes back from the browser's history (the back button), no choice stays ticked, so the next
     // person on a borrowed device sees nothing. Comfort only: the server also sends the page with no-store and autocomplete off.
     // Only the ballot boxes are cleared, so the page that shows a refusal with choices ticked again is cleared too.

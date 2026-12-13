@@ -85,6 +85,10 @@ class AppServiceProvider extends ServiceProvider
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
                 ->withErrors(['photo' => 'You changed your photo ten times in the last hour. Please try again later.'])));
 
+        // Adding and removing talks of the personal agenda (R4-14): 60 a minute per member.
+        RateLimiter::for('conference-agenda', fn (Request $request) => Limit::perMinute(60)
+            ->by(LimitKey::for('agenda-member', (string) $request->user()?->id)));
+
         // A member claims an abstract as its author (R4-35): 10 an hour per member, counted on every post.
         RateLimiter::for('abstract-claim', fn (Request $request) => Limit::perHour(10)
             ->by(LimitKey::for('abstract-claim', (string) $request->user()?->id))

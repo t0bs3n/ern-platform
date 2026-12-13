@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Conference\AuthorClaims;
+use App\Conference\MemberAgenda;
 use App\Enums\Role;
 use App\Http\Requests\ProfileRequest;
 use App\Mail\ConfirmNewEmail;
@@ -262,6 +263,8 @@ class ProfileController extends Controller
                 ->map(fn ($p) => ['slug' => $p->slug, 'title' => $p->title, 'saved_at' => $time($p->pivot->created_at ? Carbon::parse($p->pivot->created_at) : null)])->values()->all(),
             'saved_searches' => $member->savedSearches()->orderBy('created_at')->orderBy('id')->get()
                 ->map(fn ($s) => ['label' => $s->toQuery()->label(), 'params' => $s->toQuery()->toParams(), 'saved_at' => $time($s->created_at)])->values()->all(),
+            // R4-14: the talks in the member's conference agenda. Never an id, never the room.
+            'conference_agenda' => MemberAgenda::forDownload($member),
             'lecture_proposals' => $this->proposalsForDownload($member, $time),
             // R4-35: the member's author claims. Never an id, never who decided.
             'abstract_claims' => AuthorClaims::forMember($member)->sortBy('id')->map(fn ($claim) => [

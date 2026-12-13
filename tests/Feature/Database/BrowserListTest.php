@@ -623,6 +623,28 @@ class BrowserListTest extends TestCase
         $block = substr($script, $start, $end - $start);
         $this->assertLessThan(3000, strlen($block), 'the exception must stay small');
         $script = substr($script, 0, $start).substr($script, $end);
+
+        // The second exception (R4-14): the plus button of the personal agenda posts the member's own form (the same address and
+        // fields the page would post without scripts), asks for JSON and shows the answer as text. It reads and writes no storage.
+        $agendaStart = strpos($script, '// Personal agenda (R4-14)');
+        $agendaEnd = strpos($script, '// End of the personal agenda block.');
+        $this->assertNotFalse($agendaStart);
+        $this->assertNotFalse($agendaEnd);
+        $this->assertGreaterThan($agendaStart, $agendaEnd);
+        $agenda = substr($script, $agendaStart, $agendaEnd - $agendaStart);
+        $this->assertLessThan(8000, strlen($agenda), 'the exception must stay small');
+        $script = substr($script, 0, $agendaStart).substr($script, $agendaEnd);
+        $this->assertSame(1, substr_count($agenda, 'fetch('));
+        $this->assertStringContainsString('fetch(form.action, {', $agenda);
+        $this->assertStringContainsString('body: new FormData(form)', $agenda);
+        $this->assertStringContainsString("credentials: 'same-origin'", $agenda);
+        $this->assertStringContainsString("headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }", $agenda);
+        $this->assertStringContainsString('data-agenda-form', $agenda);
+        $this->assertStringContainsString('form.submit()', $agenda);
+        foreach (['localStorage', 'sessionStorage', 'document.cookie', 'sendBeacon', 'eval(', 'insertAdjacentHTML', 'innerHTML', 'WebSocket', 'EventSource'] as $forbidden) {
+            $this->assertStringNotContainsString($forbidden, $agenda, $forbidden);
+        }
+
         $this->assertSame(1, substr_count($block, 'fetch('));
         $this->assertSame(1, substr_count($block, 'XMLHttpRequest'), 'the name appears once, in the header');
         $this->assertStringContainsString("headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }", $block);

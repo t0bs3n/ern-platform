@@ -51,6 +51,7 @@ use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
+use App\Http\Controllers\ConferenceAgendaController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\DirectoryController;
@@ -117,6 +118,12 @@ Route::get('conferences/{slug}/sponsors/{id}/logo', [SponsorLogoController::clas
 Route::get('conferences/{slug}/book.pdf', [BookPdfController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('conferences.book-pdf')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 Route::get('conferences/{slug}/abstracts/{id}', [ConferenceController::class, 'abstract'])->where('slug', '[a-z0-9-]+')->whereNumber('id')->name('conferences.abstract');
+// The personal agenda of a member (R4-14): add and remove a talk. `whereNumber('slot')` keeps the later addresses
+// `agenda/move` (R4-15) and `agenda.ics` (R4-16) apart.
+Route::middleware(['auth', 'can:use-member-area', 'throttle:conference-agenda'])->group(function () {
+    Route::post('conferences/{slug}/agenda/{slot}', [ConferenceAgendaController::class, 'store'])->where('slug', '[a-z0-9-]+')->whereNumber('slot')->name('conferences.agenda.store');
+    Route::delete('conferences/{slug}/agenda/{slot}', [ConferenceAgendaController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->whereNumber('slot')->name('conferences.agenda.destroy');
+});
 Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'show'])->where('tab', '[a-z]+')->name('conferences.show');
 
 // Events and deadlines (R1-08).

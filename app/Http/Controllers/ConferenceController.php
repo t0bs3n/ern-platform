@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Conference\AbstractReading;
 use App\Conference\AbstractSearch;
 use App\Conference\AuthorClaims;
+use App\Conference\MemberAgenda;
 use App\Conference\PdfJs;
 use App\Conference\ProgramPage;
 use App\Http\Middleware\SecurityHeaders;
@@ -158,7 +159,7 @@ class ConferenceController extends Controller
         if (! $conference->programIsPublished()) {
             // Only an upcoming conference reaches this point: a past one without a program has no tab.
             return view('conferences.program', $common + [
-                'conference' => $conference, 'published' => false, 'title' => $title,
+                'conference' => $conference, 'published' => false, 'title' => $title, 'agenda' => null,
                 'example' => ProgramPage::newestPastWithProgram(),
             ]);
         }
@@ -166,9 +167,35 @@ class ConferenceController extends Controller
         $days = ProgramPage::days($conference, $sessions);
         $day = ProgramPage::chooseDay($days, $request->query('day'));
 
+        // The personal agenda (R4-14): only for a member, and only while the agenda is open. Everyone else sees the plain program.
+        $member = $request->user();
+        $agenda = null;
+        if ($member !== null && $member->can('use-member-area') && MemberAgenda::isOpen($conference)) {
+            $mine = $request->query('mine') === '1';
+            $own = MemberAgenda::slots($member, $conference);
+            if ($mine) {
+                // Only the agenda talks, copied so that the day chips (worked out from the whole program) stay.
+                $sessions = $sessions->map(function (ConferenceSession $session) use ($own) {
+                    $copy = clone $session;
+                    $copy->setRelation('slots', $session->slots->filter(fn ($slot) => $own->contains('id', $slot->id))->values());
+
+                    return $copy;
+                })->filter(fn (ConferenceSession $session) => $session->slots->isNotEmpty())->values();
+            }
+            $pairs = $day === '' ? [] : MemberAgenda::clashes($own, $conference, $day);
+            $agenda = [
+                'ids' => $own->mapWithKeys(fn ($slot) => [$slot->id => true])->all(),
+                'count' => $own->count(),
+                'mine' => $mine,
+                'clashes' => array_slice($pairs, 0, ConferenceAgendaController::MAX_NOTICES),
+                'moreClashes' => max(0, count($pairs) - ConferenceAgendaController::MAX_NOTICES),
+            ];
+        }
+
         return view('conferences.program', $common + [
             'conference' => $conference, 'published' => true, 'title' => $title,
             'days' => $days, 'day' => $day, 'cards' => ProgramPage::cardsFor($conference, $sessions, $day),
+            'agenda' => $agenda,
         ]);
     }
 

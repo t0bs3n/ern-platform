@@ -61,6 +61,9 @@ Schedule::command('ern:classify-candidates')->hourly()->withoutOverlapping(30)->
 // Delete decided candidates 180 days after the decision (R2-16).
 Schedule::command('ern:prune-candidates')->daily();
 
+// Delete members' conference agenda rows 90 days after the conference's last day (R4-14, question 4 in docs/DECISIONS.md).
+Schedule::command('ern:delete-old-agendas')->daily();
+
 // Delete e-mails to all members 2 years after they finished, and their lists of members who could not be reached 90 days after (R8-06).
 Schedule::command('ern:delete-old-mailings')->daily();
 

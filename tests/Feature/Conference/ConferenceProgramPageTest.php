@@ -340,7 +340,7 @@ class ConferenceProgramPageTest extends TestCase
         $this->get('/conferences/exconf-prog/abstracts?day=2026-11-11')->assertOk()->assertSee('All 3 entries');
     }
 
-    public function test_no_agenda_buttons_yet(): void
+    public function test_a_guest_sees_no_agenda_form(): void
     {
         $this->simpleProgram();
         $this->get($this->url())->assertOk()->assertDontSee('Add to my agenda')->assertDontSee('<form', false);

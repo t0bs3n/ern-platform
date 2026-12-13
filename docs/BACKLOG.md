@@ -2229,7 +2229,7 @@ More answers from Tobi on 12 December 2026:
   - Add "Program" to the tab row of upcoming and past conferences (the full row of the upcoming conference comes in R4-22).
 - Test: days and order; a draft or hidden abstract in a slot is not shown; the time line in the conference's zone; the note before publication; 404 for a draft conference; exactly one h1.
 
-### [ ] R4-14 Personal agenda for members, with the clash notice
+### [x] R4-14 Personal agenda for members, with the clash notice (2026-12-13)
 - Model: opus
 - Needs: R4-13, question 4
 - Can: A member adds talks to an agenda, sees only the agenda with "My agenda", is told when two talks overlap, and sees the count on the member overview.
