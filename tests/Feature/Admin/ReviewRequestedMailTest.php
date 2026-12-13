@@ -85,6 +85,15 @@ class ReviewRequestedMailTest extends TestCase
         });
     }
 
+    public function test_the_link_in_the_email_is_the_named_route(): void
+    {
+        Mail::fake();
+
+        $this->assign([$this->reviewer('Anna')])->assertSessionHasNoErrors();
+
+        Mail::assertSent(ReviewRequested::class, fn (ReviewRequested $mail) => $mail->link === route('admin.conference.reviews.index') && $mail->link === url('/admin/conference/reviews'));
+    }
+
     public function test_the_email_links_to_my_reviews(): void
     {
         $mail = new ReviewRequested('ERNC28', url('/admin/conference/reviews'));

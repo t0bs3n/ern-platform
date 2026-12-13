@@ -71,6 +71,11 @@ class ContentLog extends Model
 
     public const UNASSIGNED = 'unassigned';
 
+    // A reviewer saved a review, or handed an assignment back (R5-09). Ids only: never a recommendation or a word of a review.
+    public const REVIEWED = 'reviewed';
+
+    public const CONFLICT = 'conflict';
+
     public const LINKED = 'linked';
 
     public const UNLINKED = 'unlinked';

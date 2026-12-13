@@ -27,9 +27,6 @@ final class ReviewerAssignment
 
     public const NOT_IN_LIST = 'Please choose from the list.';
 
-    /** The address of "My reviews" (built by R5-09, which then switches the e-mail to route()). */
-    public const REVIEWS_PATH = '/admin/conference/reviews';
-
     /**
      * Whether the reviewers of this submission may still be chosen or removed. Today: it is submitted and no decision was sent.
      * R5-10 adds: and no round-1 decision is saved. The one place for the rule.

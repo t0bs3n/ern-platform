@@ -35,6 +35,7 @@ use App\Http\Controllers\Admin\ManualProposalController;
 use App\Http\Controllers\Admin\MemberMailingController;
 use App\Http\Controllers\Admin\MemberMailingSendController;
 use App\Http\Controllers\Admin\MembersAdminController;
+use App\Http\Controllers\Admin\MyReviewsController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
@@ -406,6 +407,19 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         // "Mark as handled": a request to end the membership is closed, the membership continues.
         Route::delete('members/{member}/end-request', [MembersAdminController::class, 'closeEndRequest'])->whereNumber('member')
             ->name('admin.members.end-request.destroy');
+    });
+
+    // The reviewer's pages (R5-09): "My reviews" and the review form. Declared before the `manage-conference` group, whose
+    // `conference/{conference}` would otherwise answer "reviews" first (and `reviews` is a reserved short name). The gate is
+    // `review-submissions`; the policy `review` lets only the row's own reviewer in and answers 404 for every other row, admins included.
+    Route::middleware('can:review-submissions')->prefix('conference/reviews')->name('admin.conference.reviews.')->group(function () {
+        Route::get('/', [MyReviewsController::class, 'index'])->name('index');
+        Route::middleware('can:review,review')->group(function () {
+            Route::get('{review}', [MyReviewsController::class, 'show'])->whereNumber('review')->name('show');
+            Route::put('{review}', [MyReviewsController::class, 'update'])->whereNumber('review')->name('update');
+            Route::get('{review}/conflict', [MyReviewsController::class, 'conflict'])->whereNumber('review')->name('conflict');
+            Route::post('{review}/conflict', [MyReviewsController::class, 'confirmConflict'])->whereNumber('review')->name('conflict.store');
+        });
     });
 
     // Conference tab (R1-06): the list for the tab's roles, editing for the conference team.

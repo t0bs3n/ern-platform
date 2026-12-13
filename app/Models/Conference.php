@@ -33,7 +33,7 @@ class Conference extends Model
     public const DRAFT = 'draft';
 
     /** Words that cannot be a conference's address: they are the names of fixed addresses. */
-    public const RESERVED_SLUGS = ['submit', 'new'];
+    public const RESERVED_SLUGS = ['submit', 'new', 'reviews'];
 
     /** The submission settings (R5-01): 1 to 8 strands of at most 80 characters, a word limit of 100 to 2,000. */
     public const MAX_STRANDS = 8;

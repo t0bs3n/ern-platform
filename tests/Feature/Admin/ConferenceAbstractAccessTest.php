@@ -224,9 +224,9 @@ class ConferenceAbstractAccessTest extends TestCase
 
     public function test_reviewers_and_final_editors_see_the_tab_without_counts_or_abstract_links(): void
     {
-        // A reviewer keeps the sentence. A final editor sees the Submissions card instead (R5-07), and neither sees abstracts.
+        // A reviewer sees the link "My reviews" (R5-09). A final editor sees the Submissions card instead (R5-07), and neither sees abstracts.
         $this->actingAs(User::factory()->withRoles(Role::Reviewer)->create())->get('/admin/conference')->assertOk()
-            ->assertSee('The submissions for review will appear here.')
+            ->assertSee('My reviews')->assertSee('href="'.route('admin.conference.reviews.index').'"', false)
             ->assertDontSee('/abstracts')
             ->assertDontSee('1 abstract')
             ->assertDontSee($this->conference->theme);

@@ -73,10 +73,18 @@
                 </ul>
             @endif
         </div>
-    @else
+    @elseif (! $reviewer)
         <div>
             <h2 class="x-h2">Conference</h2>
             <p class="x-muted">The submissions for review will appear here.</p>
         </div>
     @endcan
+    @if ($reviewer)
+        {{-- Everyone who holds the role Reviewer, whatever other roles they have (R5-09, decided by Tobi). --}}
+        <div class="x-card">
+            <h2 class="x-card-h">My reviews</h2>
+            <p class="x-muted">The abstracts that the conference team asked you to review.</p>
+            <a class="btn btn-outline x-btn-sm" href="{{ route('admin.conference.reviews.index') }}">My reviews</a>
+        </div>
+    @endif
 @endsection

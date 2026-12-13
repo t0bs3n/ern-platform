@@ -251,12 +251,12 @@ class ConferenceSubmissionListTest extends TestCase
         $this->actingAs($editor)->get('/admin/conference')->assertOk()->assertSee('No conference takes submissions on this site yet.');
     }
 
-    public function test_reviewer_only_keeps_the_sentence(): void
+    public function test_reviewer_only_sees_the_link_my_reviews(): void
     {
         $this->make();
         $reviewer = User::factory()->withRoles(Role::Reviewer)->create();
 
-        $this->actingAs($reviewer)->get('/admin/conference')->assertOk()->assertSee('The submissions for review will appear here.')
-            ->assertDontSee('/submissions', false)->assertDontSee('My reviews');
+        $this->actingAs($reviewer)->get('/admin/conference')->assertOk()->assertSee('My reviews')->assertSee('href="'.route('admin.conference.reviews.index').'"', false)
+            ->assertDontSee('The submissions for review will appear here.')->assertDontSee('/submissions', false);
     }
 }

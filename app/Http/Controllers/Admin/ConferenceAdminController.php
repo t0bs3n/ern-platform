@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceCreateRequest;
 use App\Http\Requests\Admin\ConferenceRequest;
@@ -26,6 +27,8 @@ class ConferenceAdminController extends Controller
         abort_unless(Gate::any(AdminAreaController::TABS['conference'][1]), 403);
 
         return view('admin.conference.index', [
+            // The link "My reviews" (R5-09) for everyone who holds the role Reviewer, the team and the final editor included.
+            'reviewer' => auth()->user()->hasRole(Role::Reviewer),
             // Open author claims by conference (R4-35), for ", K author claims waiting".
             'openClaims' => Gate::allows('manage-conference')
                 ? ConferenceAbstractClaim::query()->where('conference_abstract_claims.status', ConferenceAbstractClaim::OPEN)

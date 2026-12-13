@@ -96,7 +96,7 @@ class SubmissionReviewerController extends Controller
      */
     private function tell(array $people, string $conference, int $submissionId): void
     {
-        $link = url(ReviewerAssignment::REVIEWS_PATH);
+        $link = route('admin.conference.reviews.index');
         $addresses = array_map(fn (User $person) => (string) $person->email, $people);
         defer(function () use ($addresses, $conference, $link, $submissionId) {
             foreach ($addresses as $address) {

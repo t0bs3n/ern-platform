@@ -1,6 +1,7 @@
 <?php
 
 use App\Conference\SubmissionForm;
+use App\Http\Controllers\Admin\MyReviewsController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
@@ -81,6 +82,11 @@ return Application::configure(basePath: dirname(__DIR__))
             // And for the page of a draft (R5-04), also only for a post from the site itself.
             if ($e->getStatusCode() === 419 && $request->routeIs('submissions.private.act') && ConcernController::isSameSite($request)) {
                 return SubmissionPageController::expired($request);
+            }
+
+            // And for the review form (R5-09): a long review is never lost to a timeout, also only for a post from the site itself.
+            if ($e->getStatusCode() === 419 && $request->routeIs('admin.conference.reviews.update') && ConcernController::isSameSite($request)) {
+                return MyReviewsController::expired($request);
             }
 
             return null;

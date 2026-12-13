@@ -1,0 +1,160 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Admin\LogLines;
+use App\Conference\SubmissionConflicts;
+use App\Enums\Role;
+use App\Models\Conference;
+use App\Models\ContentLog;
+use App\Models\Submission;
+use App\Models\SubmissionReview;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Tests\TestCase;
+
+/** R5-09: handing an assignment back for a conflict of interest. Time is pinned. */
+class ReviewHandBackTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Conference $conference;
+
+    private Submission $submission;
+
+    private User $reviewer;
+
+    private SubmissionReview $row;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo('2028-12-01 12:00:00');
+        $this->conference = Conference::factory()->upcoming()->create(['slug' => 'ernc28', 'name' => 'ERNC28', 'submissions_on_platform' => true]);
+        $this->submission = Submission::factory()->create(['conference_id' => $this->conference->id]);
+        $this->reviewer = User::factory()->withRoles(Role::Reviewer)->create();
+        $this->row = SubmissionReview::factory()->create(['submission_id' => $this->submission->id, 'reviewer_id' => $this->reviewer->id]);
+    }
+
+    private function url(string $tail = '/conflict'): string
+    {
+        return '/admin/conference/reviews/'.$this->row->id.$tail;
+    }
+
+    public function test_confirmation_page_wording_and_get_changes_nothing(): void
+    {
+        Mail::fake();
+
+        $this->actingAs($this->reviewer)->get($this->url())->assertOk()
+            ->assertSee('Hand this review back?')
+            ->assertSee('The conference team chooses someone else. You are not asked for a reason.')
+            ->assertSee('Hand back the review')->assertSee('Cancel')
+            ->assertSee('href="'.route('admin.conference.reviews.show', $this->row).'"', false)
+            ->assertDontSee('name="reason"', false)->assertDontSee('<textarea', false);
+
+        $this->assertSame('open', $this->row->fresh()->status);
+        $this->assertSame(0, ContentLog::count());
+        Mail::assertNothingSent();
+    }
+
+    public function test_hand_back_empties_text_keeps_reviewer_and_writes_log_line(): void
+    {
+        $this->row->forceFill(['status' => 'done', 'recommendation' => 'reject', 'comments' => 'Wombat Secret Words', 'completed_at' => now()])->save();
+        Mail::fake();
+
+        $this->actingAs($this->reviewer)->post($this->url())
+            ->assertRedirect(route('admin.conference.reviews.index'))->assertSessionHas('status', 'Handed back. The conference team chooses someone else.');
+
+        $row = $this->row->fresh();
+        $this->assertSame(['conflict', null, null, null], [$row->status, $row->recommendation, $row->comments, $row->completed_at]);
+        $this->assertSame($this->reviewer->id, $row->reviewer_id);
+
+        $log = ContentLog::sole();
+        $this->assertSame([ContentLog::KIND_SUBMISSION, ContentLog::CONFLICT, $this->reviewer->id, $this->submission->id], [$log->kind, $log->action, $log->actor_id, $log->item_id]);
+        $this->assertStringNotContainsString('Wombat', json_encode($log->getAttributes()));
+        $this->assertSame('Handed back a review of submission '.$this->submission->id.': conflict of interest', LogLines::describe('content', $log));
+        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
+
+        $this->followingRedirects()->actingAs($this->reviewer)->post($this->url('/conflict'))->assertNotFound();
+        $this->actingAs($this->reviewer)->get('/admin/conference/reviews')->assertOk()->assertSee('You have no reviews yet.');
+    }
+
+    public function test_handed_back_reviewer_is_never_offered_again(): void
+    {
+        $this->assertFalse(SubmissionConflicts::reviewerPool($this->submission)->whereKey($this->reviewer->id)->exists());
+
+        $this->actingAs($this->reviewer)->post($this->url())->assertRedirect();
+
+        $this->assertFalse(SubmissionConflicts::reviewerPool($this->submission)->whereKey($this->reviewer->id)->exists());
+        $team = User::factory()->withRoles(Role::ConferenceTeam)->create();
+        $other = User::factory()->withRoles(Role::Reviewer)->create(['first_name' => 'Nora', 'last_name' => 'Otherperson']);
+        $page = $this->actingAs($team)->get('/admin/conference/ernc28/submissions/'.$this->submission->id)->assertOk();
+        $page->assertSee('Nora Otherperson')->assertDontSee('value="'.$this->reviewer->id.'"', false);
+
+        // Choosing the person by a forged id is refused as for any wrong choice.
+        $this->actingAs($team)->post('/admin/conference/ernc28/submissions/'.$this->submission->id.'/reviewers', ['reviewers' => [(string) $this->reviewer->id]])
+            ->assertSessionHasErrors(['reviewers' => 'Please choose from the list.']);
+        $this->assertSame(1, SubmissionReview::count());
+    }
+
+    public function test_place_counts_as_free_and_team_page_says_handed_back(): void
+    {
+        $other = User::factory()->withRoles(Role::Reviewer)->create();
+        SubmissionReview::factory()->create(['submission_id' => $this->submission->id, 'reviewer_id' => $other->id]);
+        User::factory()->withRoles(Role::Reviewer)->create(['first_name' => 'Nora', 'last_name' => 'Candidate']);
+        $team = User::factory()->withRoles(Role::ConferenceTeam)->create();
+        $this->actingAs($team)->get('/admin/conference/ernc28/submissions/'.$this->submission->id)->assertDontSee('Choose one more member');
+
+        $this->actingAs($this->reviewer)->post($this->url())->assertRedirect();
+
+        $this->actingAs($team)->get('/admin/conference/ernc28/submissions/'.$this->submission->id)
+            ->assertSee($this->reviewer->full_name.' handed this review back: conflict of interest.')->assertSee('Choose one more member');
+    }
+
+    public function test_finished_review_can_be_handed_back_while_open(): void
+    {
+        $this->actingAs($this->reviewer)->put($this->url(''), ['recommendation' => 'accept', 'comments' => 'Quokka words'])->assertSessionHasNoErrors();
+        $this->assertSame('done', $this->row->fresh()->status);
+
+        $this->actingAs($this->reviewer)->post($this->url())->assertRedirect(route('admin.conference.reviews.index'));
+
+        $this->assertSame('conflict', $this->row->fresh()->status);
+        $this->assertNull($this->row->fresh()->comments);
+        $this->assertSame([ContentLog::REVIEWED, ContentLog::CONFLICT], ContentLog::orderBy('id')->pluck('action')->all());
+    }
+
+    public function test_hand_back_after_closed_is_refused(): void
+    {
+        $this->row->forceFill(['status' => 'done', 'recommendation' => 'accept', 'comments' => 'Kept words', 'completed_at' => now()])->save();
+
+        foreach ([Submission::REVISING, Submission::REVISED, Submission::ACCEPTED, Submission::REJECTED] as $status) {
+            $this->submission->forceFill(['status' => $status])->save();
+
+            $this->actingAs($this->reviewer)->post($this->url())
+                ->assertRedirect(route('admin.conference.reviews.show', $this->row))
+                ->assertSessionHasErrors(['review' => 'The final editor has decided. Your review can no longer be changed.']);
+            $this->actingAs($this->reviewer)->get($this->url())->assertOk()
+                ->assertSee('The final editor has decided. Your review can no longer be changed.')->assertDontSee('Hand back the review');
+
+            $this->assertSame(['done', 'Kept words'], [$this->row->fresh()->status, $this->row->fresh()->comments]);
+        }
+        $this->assertSame(0, ContentLog::count());
+    }
+
+    public function test_second_hand_back_answers_404(): void
+    {
+        $this->actingAs($this->reviewer)->post($this->url())->assertRedirect();
+        $this->actingAs($this->reviewer)->post($this->url())->assertNotFound();
+        $this->actingAs($this->reviewer)->get($this->url())->assertNotFound();
+
+        $this->assertSame(1, ContentLog::count());
+    }
+
+    public function test_the_link_to_the_confirmation_is_on_the_form(): void
+    {
+        $this->actingAs($this->reviewer)->get('/admin/conference/reviews/'.$this->row->id)->assertOk()
+            ->assertSee('I cannot review this: conflict of interest')->assertSee('href="'.route('admin.conference.reviews.conflict', $this->row).'"', false);
+    }
+}
