@@ -172,6 +172,55 @@ All answered on 9 December 2026; the answers are in `docs/DECISIONS.md`, section
 
 Already decided: the confirmation e-mail after "Become a Member" is a fixed text and repeats nothing that was typed in (4 December 2026).
 
+## Release 5: Submissions and review
+
+The ERNC27 call stays on the current website until its decisions are out (production plan, assumption 5). The platform's own form is first used for the ERNC28 call. Before building, answer the five open questions at the top of release 5 in `docs/BACKLOG.md`; each has a recommended answer. Most tasks wait for questions 1 to 5.
+
+Real submissions never go to Claude, staging or GitHub. Staging and the tests use invented abstracts only. No submission of the current site is imported.
+
+- **Questions 1 to 5 (about 30 minutes, best with the board's conference committee).** Read the five questions in `docs/BACKLOG.md`, release 5. For each, tell Claude "as recommended" or what you want instead. Claude writes the answers into the backlog and into `docs/DECISIONS.md`.
+- **R5-21 Privacy policy for submissions and review (about 30 minutes for you, plus the board).**
+  1. When R5-20 is built, Claude gives you `docs/privacy-release-5.md`: a plain list of what the submission form and the review store, who sees it and when it is deleted.
+  2. The board adds to the privacy policy: what the form stores and why; that the corresponding author types the co-authors' names and confirms that they agree; that reviewers see names and institutions (if question 1 is answered that way) and that authors never see who reviewed; that the e-mails repeat nothing typed; how long drafts, submissions, reviews and decisions are kept (question 4); that accepted abstracts are published with names and institutions; how to ask for deletion (write to ernc@esportsresearch.net).
+  3. The new sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 5 is live]".
+  4. Type `/done R5-21`. Must be done before release 5 goes live.
+- **R5-22 The review rules and the conflict-of-interest sentence (about 30 minutes for the conference committee).**
+  1. The committee confirms the review rules of questions 1 and 2: two reviewers per abstract, what reviewers see, who sees the reviews.
+  2. The committee writes one or two plain sentences of its conflict-of-interest rule, for example what counts as a conflict (the same institution, a co-author in the last years, a supervisor). They appear on the reviewer's page and the decision form. Send them to Claude (they are not secret).
+  3. The committee approves the wording of the co-authors' box (question 5), or changes it.
+  4. Type `/done R5-22`.
+- **R5-25 The first call on the platform (about 20 minutes, when the ERNC28 dates are known).**
+  1. Tell Claude: the day and time the ERNC28 call closes (and in which time zone), the decision day, the date for revised abstracts, the date by which one author registers, and the strands (up to eight). Claude puts them into the release notes; the conference team types them on live.
+  2. The board approves the ERNC28 Call for Abstracts text. The conference team (or an editor) enters it on live as the page `ernc28-call-for-abstracts`, as for ERNC27.
+  3. Tell Claude the day the call should open on the platform. The form is switched on by hand on that day (R5-28).
+  4. Type `/done R5-25`.
+- **R5-26 Reviewers and the final editor (spread over the weeks before the call closes).**
+  1. The board names the final editor: one person. If that person submits an abstract too, an admin decides on it.
+  2. The board names the reviewers of the Scientific Committee. Each needs a member account on the platform (an application through "Become a Member" if they have none).
+  3. You give the roles on live when going live (R5-28): "Final editor" to one person (giving it to someone new takes it from the old holder by itself), "Reviewer" to each reviewer.
+  4. Type `/done R5-26`.
+- **R5-27 Release check (about three hours for the testers).**
+  1. Start the upload to staging with its button on GitHub.
+  2. In the admin area on staging, give the testers the roles: one "Conference team", two "Reviewer", one "Final editor", one admin. Each needs an account; a role can share a person, but one tester also needs a plain member account (a second e-mail address of their own, an invented name).
+  3. The conference team tester switches the submission form on for the invented conference ERNC99 with a deadline a few days ahead.
+  4. The testers work through `docs/checks/release-5.md` next to the mockup, on a computer and then on a phone, using only invented abstracts and their own e-mail addresses, and send you the filled-in sheet. Pass it to Claude.
+  5. Read the e-mail texts and the new wording that the hand-over notes list (in `docs/briefs/R5-*.md`) and tell Claude what to change, or that it is approved.
+  6. Type `/done R5-27`.
+- **R5-28 Going live, and the ERNC28 Submit tab (about 30 minutes, then on the day the call opens).** After the cutover (R1-23), the release check, the privacy policy and R5-25 and R5-26.
+  1. Upload to live with its button on GitHub (it ships the checked releases before it too).
+  2. In the admin area on live, give the roles of R5-26.
+  3. The conference team opens Admin area, Conference, ERNC28, fieldset "Submissions", and types the deadline, the dates and the strands of R5-25. They publish the Call for Abstracts text.
+  4. On the day the call opens, the conference team ticks "Take submissions on this site" for ERNC28. Leave it off for ERNC27: its Submit tab keeps leading to the current website.
+  5. Send one test submission with your own e-mail address and an invented title, check the e-mail, then delete it as an admin (Admin area, Conference, ERNC28, Submissions, the submission, "Delete").
+  6. Type `/done R5-28`.
+
+### Release 5 after the launch
+
+- **On the decision day:** the final editor checks that every submission has a saved decision, presses "Send all saved decisions" and waits: the platform sends about 20 a minute. The card shows "Sending: N of M". A line "Could not be sent" names reference numbers only; the conference team then writes to those authors from the ERN mailbox.
+- **When an author asks for deletion:** an admin deletes the submission (Admin area, Conference, the conference, Submissions, the submission, "Delete", with the password). If an abstract was already made from it and published, the conference team hides or deletes that abstract as in release 4.
+- **When an author lost the link:** they use "Send me my link again" on the Submit tab or on the submission page. If their address was mistyped, the conference team corrects it and sends a new link.
+- **After a restore during an open call:** follow `docs/DEPLOY.md` (R5-19): the conference team adds a line to the call asking those who submitted after the backup date to submit again, and the final editor checks the waiting decisions before sending.
+
 ## Release 4: Conference pages
 
 Before building, answer the five open questions at the top of release 4 in `docs/BACKLOG.md`; each has a recommended answer. Tasks that need an answer wait until it is written there.

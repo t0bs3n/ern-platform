@@ -1111,3 +1111,168 @@ As built by R4-18: migration `2027_01_04_100000_create_conference_sponsors_table
 6. **"Release 2: Database", `saved_publications`, paragraph "Guests":** no change to its content; add one sentence at its end: "The conference agenda of a visitor uses its own key `ern.agenda.v1` (release 4)." *Done by R4-15.*
 7. **"Release 1: keeping periods (R1-39)":** no change to the table (it lists log tables); add one sentence after it: "Agenda rows (release 4) are deleted by their own daily job `ern:delete-old-agendas`, which also runs after a restore." *Done by R4-14.*
 8. **The migration comment of `conferences` ("The full conference pages come in release 4.")** is in a migration and stays as it is (migrations that ran are never edited); the R4-01 migration's comment points to this section instead.
+
+## Release 5: Submissions and review
+
+Planned on 13 December 2026 by `/plan-release 5`. Three new tables and new columns on `conferences`. All migrations run on SQLite, MySQL and MariaDB (datetime columns that hold UTC where a second NOT NULL timestamp would be refused, as in R4-11). Times in UTC, shown in the conference's own time zone with its name. The keeping periods follow question 4 of release 5 and are built only after Tobi's answer.
+
+### Overview
+
+```
+conferences ──< submissions ──┬─< submission_reviews >── users (reviewer_id, assigned_by)
+                 │  │          └─< submission_decisions >── users (decided_by)
+                 │  └── user_id → users (a member who submitted while signed in)
+                 └── conference_abstract_id → conference_abstracts (the draft made from an accepted submission, R5-14)
+```
+
+Personal data in this release:
+- `submissions`: the corresponding author's name, e-mail address and institution; the co-authors' names and institutions as typed by the corresponding author; the abstract; the days the authors cannot present; the two confirmations; for a member, the link to the account.
+- `submission_reviews`: who reviews which abstract, and the reviewer's own words and recommendation about a named person's work.
+- `submission_decisions`: the final editor's feedback to the author and the decision.
+- Actor ids in `content_log`.
+
+Not stored anywhere: the private link's token (only its sha256), the typed text of a preview, the honeypot, an internet address or browser detail, a request of "Send me my link again", a reason for a declared conflict of interest. Limits live in the cache only, keyed with `App\Support\LimitKey`.
+
+Public: nothing of this release is public. An accepted abstract becomes public only as a `conference_abstracts` row that the conference team publishes (release 4 rules: names and institutions as published, never an e-mail address or a review).
+
+### conferences: new columns (R5-01)
+
+| Field | Type | Notes |
+|---|---|---|
+| submissions_on_platform | boolean, default false | "Take submissions on this site". Off: `/conferences/{slug}/submit` redirects to `ern.submission_url` (the current website), as before release 5. ERNC27 stays off. |
+| submission_deadline_at | datetime (UTC), nullable | Typed as day and time in the conference's zone. Required before the switch can be on. After it, nothing can be saved or submitted. |
+| decisions_on | date, nullable | Shown in "What happens next" and on the submission page. |
+| revisions_due_on | date, nullable | A revision is accepted until the end of this day in the conference's zone. |
+| register_by_on | date, nullable | "At least one author registers by <date>". |
+| submission_strands | json, nullable | 1 to 8 names of at most 80 characters. No database default (MySQL and MariaDB take none on json). Required before the switch can be on. |
+| submission_word_limit | smallint unsigned, default 500 | 100 to 2,000. Counts the six sections and the references. |
+
+The formats ("Presentation, in person" `talk`, "Presentation, online" `online`, "Poster" `poster`) and the six headings (Introduction, Purpose, Methods, Results, Practical Implications, Conclusion) live in code, not in the database.
+
+### submissions (personal data)
+
+One abstract submitted to a conference, or a draft of one. Seen by its author (through the private link, or as the member it is linked to), by the conference team and the final editor (`see-submissions`), and by its two reviewers (only their assigned submissions, without the e-mail address). Never by the person whose own submission it is in a team role (`App\Conference\SubmissionConflicts`).
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| conference_id | foreignId → conferences, restrictOnDelete | Conferences are never deleted by the application. |
+| user_id | foreignId → users, nullable, nullOnDelete | Set when a signed-in member submits or saves the draft. Never set by matching an address. `AnonymizeMember::REFERENCES`: `unlink` (the submission keeps its own name and address and its private link until its normal deletion). |
+| token_hash | char(64), unique | sha256 of the private link's token. Hidden on the model. |
+| reference | string(20), nullable | "ERNC28-001". Given at "Submit now". Unique with `conference_id`. Null for a draft. |
+| status | string(10), default `draft` | `draft`, `submitted`, `revising` (a "Revisions requested" decision was sent), `revised`, `accepted`, `rejected`. Changes only at submit, at revision and when a decision is SENT, never when it is saved. The review status the team sees is worked out from `submission_reviews`, not stored. |
+| title | string(300), nullable on a draft | |
+| format | string(10), nullable on a draft | `talk`, `online`, `poster` (the words of `conference_abstracts.format`). |
+| strand | string(80), nullable on a draft | One of the conference's strands at the time of saving (kept as text). |
+| author_name | string(150) | The corresponding author. For a member: the account's name at the time of saving. |
+| email | string(255), index | Lower case. For a member: the account's address. Hidden on the model. Never in a reviewer's page, a log, an export or an abstract. |
+| affiliation | string(150), nullable on a draft | "University or organization". |
+| coauthors | text, nullable | At most 29 lines and 650 characters; one per line "name, institution". |
+| sections | json | Six `{heading, text}` in the fixed order; plain text, paragraphs by a blank line. No database default; the model sets `[]`. |
+| reference_list | text, nullable | References, one per line, at most 80 lines of at most 1,000 characters (the name avoids the reserved word `references`). |
+| keywords | string(400), nullable on a draft | Three to five, comma-separated, each at most 60 characters. |
+| unavailable_days | json, nullable | Dates (Y-m-d) among the conference's days. |
+| registration_promised | boolean, default false | "If the abstract is accepted, at least one author registers for the conference." |
+| coauthors_agreed | boolean, default false | The box of question 5. Required at submit. |
+| submitted_at | timestamp, explicitly nullable | |
+| revised_at | timestamp, explicitly nullable | |
+| before_revision | json, nullable | The title, sections, references and keywords as first submitted, copied once when the revision is sent (R5-12). Hidden on the model. |
+| editor_conflict | boolean, default false | The final editor declared a conflict of interest: only an admin decides (R5-10). |
+| conference_abstract_id | foreignId → conference_abstracts, nullable, unique, nullOnDelete | The draft abstract made from it (R5-14). |
+| created_at, updated_at | timestamps | `updated_at` changes with a renewed link: no keeping period counts from it. |
+
+Indexes: `token_hash` unique, unique `(conference_id, reference)`, `(conference_id, status)`, `email`, `user_id`.
+
+Writers: the Submit tab and the private link (R5-03, R5-04, R5-12, by the author), `SubmissionLink` (token only), the decision sending (status, R5-11), the contact form (`author_name`, `email`, R5-13), the copy into abstracts (`conference_abstract_id`, R5-14), the admin delete and the daily rule (R5-13, R5-18). Nothing is fillable.
+
+### submission_reviews (personal data)
+
+An assignment of one reviewer to one submission, and the review itself. At most two rows that are not `conflict` per submission.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| submission_id | foreignId → submissions, cascadeOnDelete | |
+| reviewer_id | foreignId → users, nullable, nullOnDelete | `AnonymizeMember::REFERENCES`: `unlink`. An open row without a reviewer counts as a free place ("The reviewer left: choose another."); a done row stays as "Reviewer 1" or "Reviewer 2". |
+| assigned_by | foreignId → users, nullable, nullOnDelete | `keep`. |
+| status | string(10), default `open` | `open`, `done`, `conflict`. |
+| recommendation | string(10), nullable | `accept`, `revise`, `reject` (shown as Acceptance, Acceptance subject to revisions, Rejection). |
+| comments | text, nullable | At most 4,000 characters. For the final editor. Emptied when the row becomes `conflict`. Never shown to the author or to the other reviewer, never in an e-mail. |
+| assigned_at | timestamp, explicitly nullable | |
+| completed_at | timestamp, explicitly nullable | The last save of a complete review. |
+| created_at, updated_at | timestamps | |
+
+Unique `(submission_id, reviewer_id)`. Index `(reviewer_id, status)`. Read by the reviewer (own rows only, through a policy), the conference team and the final editor. Locked once a decision of round 1 is saved.
+
+### submission_decisions (personal data)
+
+The final editor's decision per round. Round 1 after the reviews, round 2 after a revision.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| submission_id | foreignId → submissions, cascadeOnDelete | |
+| round | tinyint unsigned | 1 or 2. Unique with `submission_id`. |
+| result | string(10) | `accept`, `revise` (round 1 only), `reject`. |
+| feedback | text, nullable | At most 4,000 characters. Shown to the author on the submission page once sent. Never in an e-mail. |
+| decided_by | foreignId → users, nullable, nullOnDelete | `keep`. Shown in the admin area only. |
+| saved_at | timestamp | |
+| send_requested_at | timestamp, explicitly nullable | Set by "Send all saved decisions"; emptied by a restore (R5-19). |
+| send_failures | tinyint unsigned, default 0 | After 3 failed runs the request is emptied and the row is listed. |
+| sent_at | timestamp, explicitly nullable | Once set, the row never changes. |
+| created_at, updated_at | timestamps | |
+
+An unsent decision can be changed or deleted ("Change the decision"); a sent one is history.
+
+### Log lines (no new table)
+
+`content_log` gets the kind `submission` and the action words `assigned`, `unassigned`, `reviewed`, `conflict`, `decided`, `decision_removed`, `editor_conflict`, `sent`, `contact_changed`, `link_renewed`, `deleted`, `deleted_by_rule`, `copied`, `exported` (all within 20 characters; ids only: the submission id, or the conference id for `exported` and a count for `deleted_by_rule`). The copy into abstracts also writes `abstract` / `created` per abstract. The author's own actions (save, submit, revise) and "Send me my link again" write no log line.
+
+### Files
+
+None. Submissions are text only; nothing is uploaded.
+
+### The record after a restore (R5-19)
+
+The same folder, class and rules as R3-32 and R4-37, in own month files `storage/app/erasures/submissions-YYYY-MM.txt`. A line: `<unix seconds> submission <id> <created_at of the row, unix seconds> deleted`. Written after the commit of an admin's delete only (never by the daily rule). No name, title, address, reference or member id. The restore deletes the matching rows again (id and creation time must match), empties every `send_requested_at`, and prints counts only. Kept 45 days after its month ends, carried by the encrypted weekly copy.
+
+### Retention (release 5, question 4)
+
+| What | Deleted |
+|---|---|
+| A draft never submitted | 30 days after `submission_deadline_at`, by the daily `ern:delete-old-submissions` |
+| A submission not accepted | 90 days after the `sent_at` of its "Rejection" |
+| A submission with "Revisions requested" that was never revised | 90 days after the end of `revisions_due_on` |
+| Every other submission, accepted ones included | 90 days after the conference's last day (`end_date` in its zone) |
+| Reviews and decisions | With their submission (foreign key cascade) |
+| On request | At once, by an admin after the fresh password check (R5-13); recorded for a restore (R5-19) |
+| The abstract made from an accepted submission | Kept with the conference's archive (release 4 rules); its `conference_abstract_id` link goes with the submission |
+| `content_log` lines | 2 years, ids only, as before |
+| Restore record files | 45 days after their month ends |
+| Nightly backups | 30 days, as before; the restore applies admin deletions again and the daily rule runs after it |
+
+The daily job counts from the stored dates named above, never from `updated_at`, and also runs after a restore.
+
+### Code that connects it
+
+- `App\Conference\SubmissionWindow` (open, closed, deadline text), `SubmissionLink` (token, like `App\Teaching\ProposalLink`), `SubmissionNumber`, `WordCount`, `SubmissionConflicts` (the one rule for "own submission" and the reviewer pool), `SubmissionLimits` (like `ProposalLimits`), `DecisionSender` (the one place that sends a decision, used by the button and by `ern:send-decisions`), `AbstractFromSubmission` (R5-14).
+- `App\Http\Middleware\StartSessionWithoutPrivateLinks` and `SecurityHeaders`: `/submissions` and everything under it.
+- `App\Members\AnonymizeMember::REFERENCES`: `submissions.user_id => unlink`, `submission_reviews.reviewer_id => unlink`, `submission_reviews.assigned_by => keep`, `submission_decisions.decided_by => keep`. "Download my data": `submissions` and `reviews_written`.
+- `App\Auth\Permissions`: new gate `see-submissions` (conference team, final editor, admin).
+- `App\Members\PrivilegedRoles::watched()` adds `reviewer` and `conference_team` (R5-19).
+- Scheduler: `ern:send-decisions` every minute (`withoutOverlapping`), `ern:delete-old-submissions` daily.
+
+---
+
+### Changes to earlier sections (made by the release 5 task that builds each part)
+
+1. **"Release 1: ending a membership (R1-31)", table "Other places":** add a row: `submissions` (R5-02): the member's submissions stay, unlinked (`user_id` empty), with their own name and address until their normal deletion; the private link keeps working. Add a row: `submission_reviews` (R5-08): `reviewer_id` emptied, the review stays as "Reviewer 1" or "2"; `assigned_by` and `submission_decisions.decided_by` kept as ids. *By R5-02, R5-08, R5-10.*
+2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row gets `submission`; the `action` row gets the fourteen words of "Release 5: Log lines". The sentence "who saved or deleted what in the Content and Conference tabs" stays true. *By the task that first writes each word.*
+3. **"Release 1: ended memberships after a restore (R1-32)", table `restore_role_differences`:** "admin, final editor or member-management roles" becomes "admin, final editor, member-management, reviewer or conference team roles". *By R5-19.*
+4. **"Release 1: keeping periods (R1-39)":** add one sentence after the table: "Submissions, their reviews and decisions (release 5) are deleted by their own daily job `ern:delete-old-submissions`, which also runs after a restore." *By R5-18.*
+5. **"Release 4: withdrawn agreements and hidden abstracts after a restore (R4-37)":** add one sentence at the end: "Release 5 adds its own month files `submissions-YYYY-MM.txt` (see "Release 5: The record after a restore")." *By R5-19.*
+6. **"Release 4: Conference pages", "Overview", last paragraph:** "Not stored anywhere: ... any presenter's e-mail address. No e-mail is sent by this release" stays true for release 4; add: "Release 5 stores the corresponding author's address in `submissions` only, until the submission is deleted; it never reaches `conference_abstracts`." *By R5-02.*
+7. **"Release 4", `conference_abstracts`, row `ref`:** "The reference number from the current site's export." becomes "The reference number from the current site's export, or of the submission it was made from (R5-14)." And after "Rules (built in R4-03)": "A second writer since R5-14: `AbstractFromSubmission` creates drafts from accepted submissions through the model (never an e-mail address, a review or the days)." *By R5-14.*
+8. **"Release 4", "Retention (release 4)", row "Abstracts ...":** add "An abstract made from a submission stays when the submission is deleted." *By R5-18.*
+9. **"Release 4", "Code that connects it", the import bullet:** add "The CSV export of R5-15 writes the same layout." *By R5-15.*
+10. **"Release 3: Teaching library", "Code that connects it" (and R3-32 section):** `App\Teaching\WithdrawalRecord` now also writes `submissions-YYYY-MM.txt`; name it in the R3-32 section's first sentence. *By R5-19.*
