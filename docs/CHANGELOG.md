@@ -169,3 +169,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-13 R4-15: Visitors keep an agenda in their own browser only; after signing in, one button moves it into their account, from the Program tab or the member overview.
 - 2026-12-13 R4-34: The start page thanks the Main sponsors of the upcoming conference with their logos and links to all sponsors.
 - 2026-12-13 R4-16: "Add my agenda to my calendar" downloads a calendar file of the agenda, for members from their account and for visitors from their browser; it holds no names.
+- 2026-12-13 R4-23: A plain list of what the conference pages store (docs/privacy-release-4.md) and the matching section in the privacy policy draft, for the board; new task R4-37 for restores.

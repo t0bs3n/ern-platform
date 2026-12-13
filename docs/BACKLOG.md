@@ -2331,7 +2331,7 @@ More answers from Tobi on 12 December 2026:
 - Do: The overview's hero tags and the upcoming conference's tab row with all five tabs (a tab without content is left out); the "At a glance" card on the Call tab keeps its key dates; the band of R4-20 at the foot. Check every link of `js/20-conf.js` against the address plan and list deviations in the hand-over note.
 - Test: the tab row of an upcoming conference with and without a program, registration and sponsors; every tab link answers 200; exactly one h1 per page.
 
-### [ ] R4-23 Privacy list for the conference pages
+### [x] R4-23 Privacy list for the conference pages (2026-12-13)
 - Model: sonnet
 - Needs: R4-16, R4-20
 - Can: The board has what it needs to write the privacy section for the conference pages.
@@ -2437,12 +2437,20 @@ More answers from Tobi on 12 December 2026:
   - Add each old `wp-content` book address from `database/seeders/content/conferences.json` (`book_pdf_url`) to `config/redirects.php`, pointing to `/conferences/<slug>/book.pdf`. Permanent redirect, only for conferences whose book is uploaded (decided by Tobi on 12 December 2026: all books are uploaded before going live and the old addresses are redirected). A conference whose book is not uploaded keeps no line.
 - Test: each old path redirects (301) to the new address of its conference; a conference without an uploaded book has no line; the new address answers 200.
 
+### [ ] R4-37 A restore keeps withdrawn presenters' agreements and abstracts hidden on request
+- Model: opus
+- Needs: R4-09, R4-04, R3-32
+- Can: After a backup is restored, a recording whose presenters withdrew their agreement after the backup, and an abstract hidden on an author's request after the backup, stay off the public pages.
+- Mockup: none
+- Do: Like R3-32 for the teaching library (decided by Tobi on 13 December 2026). Record each withdrawal of a presenters' agreement and each hide of an abstract in the existing record of withdrawn permissions (abstract id, what changed, the time; no name, no title). `ern:restore-backup` applies the ones made after the backup again, after `migrate`, and prints only counts. The encrypted weekly copy carries the record. Sponsors whose "Show on the site" was unticked stay a manual check in `docs/DEPLOY.md` (decided by Tobi). Update `docs/DEPLOY.md` and `docs/privacy-release-4.md` point 9.
+- Test: a withdrawal or hide after the backup date is applied again after a restore; one before it changes nothing; a ticked agreement after the withdrawal is not undone; the record and the output hold no personal data; pinned dates.
+
 ### [H] R4-30 Release check on staging
-- Needs: R4-29
+- Needs: R4-29, R4-37
 - Tobi: See `docs/HUMAN_TODO.md`, R4-30. Start the upload to staging. Give the tester the conference team role. A person who did not build it works through `docs/checks/release-4.md` on a computer and a phone, and Tobi reads the new wording listed in the hand-over notes and approves it or names changes. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R4-31 The abstracts on live, and going live
-- Needs: R4-30, R4-24, R4-25, R4-26, R4-27, R4-36, R1-23, question 1, question 2
+- Needs: R4-30, R4-24, R4-25, R4-26, R4-27, R4-36, R1-23, question 1, question 2, R4-37
 - Tobi: See `docs/HUMAN_TODO.md`, R4-31. Upload to live with its button on GitHub (with the releases before it that are checked). Give the conference team the role. Prepare the ERNC26 and the ERNC27 abstracts files from the export of the current site, as `docs/DEPLOY.md` says, place each on the live server and run "Import abstracts" (trial run, then import), one conference at a time. Never on staging, never in Claude Code or GitHub. The conference team then checks the drafts, publishes them, records the presenters' agreements and recordings, builds and publishes the program, uploads the books and enters the sponsors.
 
 ## Release 5: Submissions and review (outline)
