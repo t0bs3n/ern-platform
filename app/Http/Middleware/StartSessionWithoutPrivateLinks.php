@@ -16,8 +16,14 @@ class StartSessionWithoutPrivateLinks extends StartSession
 
     public const PRIVATE_ACT_ROUTE = 'teaching.my-lectures.private.act';
 
+    /** R4-16: the calendar file is no page: as "previous address" it would make a refused form download the file. */
+    public const AGENDA_FILE_ROUTE = 'conferences.agenda.ics';
+
     protected function storeCurrentUrl(Request $request, $session)
     {
+        if ($request->route()?->getName() === self::AGENDA_FILE_ROUTE) {
+            return;
+        }
         if (in_array($request->route()?->getName(), [self::PRIVATE_ROUTE, self::PRIVATE_ACT_ROUTE], true)) {
             // A stale session (password changed elsewhere) makes the framework's AuthenticateSession refuse the request, and the
             // handler then keeps the full address as the page to return to after sign-in. Drop it before the session is saved.

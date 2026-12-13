@@ -19,9 +19,11 @@ final class EndMembership
 
     public function __invoke(User $admin, User $member): void
     {
+        // One moment for the whole ending: the list day and the board term day must come from the same instant.
+        $at = now();
         $lineMayExist = false;
         try {
-            DB::transaction(function () use ($admin, $member, &$lineMayExist) {
+            DB::transaction(function () use ($admin, $member, $at, &$lineMayExist) {
                 // First, before any lock or change: a missing or wrong key stops everything here.
                 $this->erasures->assertUsable(forWriting: true);
 
@@ -36,21 +38,21 @@ final class EndMembership
                     throw new DecisionException('Give the role to someone else first.');
                 }
 
-                ($this->anonymize)($locked, now());
+                ($this->anonymize)($locked, $at);
                 MemberAdminLog::write(MemberAdminLog::MEMBERSHIP_ENDED, $admin->id, $locked->id);
 
                 // Last, while the changes are still uncommitted: if the line cannot be written, everything
                 // rolls back, so a membership never ends without a line on the list (R1-32).
                 // Set before the call, so that a failure part-way through the write counts too.
                 $lineMayExist = true;
-                $this->erasures->append($locked, now());
+                $this->erasures->append($locked, $at);
             });
         } catch (\Throwable $e) {
             if ($lineMayExist && $this->notEnded($member->id)) {
                 // The commit itself failed after the line was written: cancel the line, so that a restore
                 // does not end a member whose ending never happened.
                 try {
-                    $this->erasures->withdraw($member, now());
+                    $this->erasures->withdraw($member, $at);
                 } catch (\Throwable) {
                     Log::warning('A line of the list of ended memberships could not be withdrawn.');
                 }

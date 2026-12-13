@@ -43,6 +43,7 @@ use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
 use App\Http\Controllers\Admin\SystemController;
+use App\Http\Controllers\Admin\TeachingUnitAbstractController;
 use App\Http\Controllers\Admin\TeachingUnitAdminController;
 use App\Http\Controllers\Admin\TeachingUnitDeleteController;
 use App\Http\Controllers\Admin\TeachingUnitPermissionsController;
@@ -50,6 +51,8 @@ use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
+use App\Http\Controllers\ConferenceAgendaCalendarController;
+use App\Http\Controllers\ConferenceAgendaController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\DirectoryController;
@@ -116,6 +119,24 @@ Route::get('conferences/{slug}/sponsors/{id}/logo', [SponsorLogoController::clas
 Route::get('conferences/{slug}/book.pdf', [BookPdfController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('conferences.book-pdf')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 Route::get('conferences/{slug}/abstracts/{id}', [ConferenceController::class, 'abstract'])->where('slug', '[a-z0-9-]+')->whereNumber('id')->name('conferences.abstract');
+// The personal agenda of a member (R4-14): add and remove a talk. `whereNumber('slot')` keeps the later addresses
+// `agenda/move` (R4-15) and `agenda.ics` (R4-16) apart.
+Route::middleware(['auth', 'can:use-member-area', 'throttle:conference-agenda'])->group(function () {
+    Route::post('conferences/{slug}/agenda/{slot}', [ConferenceAgendaController::class, 'store'])->where('slug', '[a-z0-9-]+')->whereNumber('slot')->name('conferences.agenda.store');
+    Route::delete('conferences/{slug}/agenda/{slot}', [ConferenceAgendaController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->whereNumber('slot')->name('conferences.agenda.destroy');
+});
+// Moving the agenda a visitor kept in the browser into the account (R4-15): its own group, so it does not also count against the 60 a minute.
+Route::middleware(['auth', 'can:use-member-area', 'throttle:conference-agenda-move'])->group(function () {
+    Route::post('conferences/{slug}/agenda/move', [ConferenceAgendaController::class, 'move'])->where('slug', '[a-z0-9-]+')->name('conferences.agenda.move');
+});
+// "Add my agenda to my calendar" (R4-16): a file built on request. A member's own agenda by GET; a visitor posts the ids the browser holds
+// (CSRF on, nothing stored). Each has its own limit, and neither reads an id of a member from the address or the body.
+Route::middleware(['auth', 'can:use-member-area', 'throttle:conference-agenda-ics'])->group(function () {
+    Route::get('conferences/{slug}/agenda.ics', [ConferenceAgendaCalendarController::class, 'member'])->where('slug', '[a-z0-9-]+')->name('conferences.agenda.ics');
+});
+Route::middleware(['throttle:conference-agenda-ics-guest'])->group(function () {
+    Route::post('conferences/{slug}/agenda.ics', [ConferenceAgendaCalendarController::class, 'guest'])->where('slug', '[a-z0-9-]+')->name('conferences.agenda.ics.guest');
+});
 Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'show'])->where('tab', '[a-z]+')->name('conferences.show');
 
 // Events and deadlines (R1-08).
@@ -582,6 +603,9 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('units/{unit}/readings', [TeachingUnitAdminController::class, 'addReading'])->whereNumber('unit')->name('units.readings.add');
         Route::post('units/{unit}/readings/move', [TeachingUnitAdminController::class, 'moveReading'])->whereNumber('unit')->name('units.readings.move');
         Route::delete('units/{unit}/readings/{publication}', [TeachingUnitAdminController::class, 'removeReading'])->whereNumber(['unit', 'publication'])->name('units.readings.remove');
+        // R4-21: the abstract of the talk, outside the draft.
+        Route::post('units/{unit}/abstract', [TeachingUnitAbstractController::class, 'link'])->whereNumber('unit')->name('units.abstract.link');
+        Route::delete('units/{unit}/abstract', [TeachingUnitAbstractController::class, 'unlink'])->whereNumber('unit')->name('units.abstract.unlink');
         Route::post('units/{unit}/publish', [TeachingUnitAdminController::class, 'publish'])->whereNumber('unit')->name('units.publish');
         Route::post('units/{unit}/offline', [TeachingUnitAdminController::class, 'offline'])->whereNumber('unit')->name('units.offline');
         // Speaker permissions, slides and deleting a unit (R3-05). The two delete addresses are for admins only: the gate comes first, then the fresh password check.

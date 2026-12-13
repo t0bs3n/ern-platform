@@ -2,6 +2,62 @@
 (function () {
     'use strict';
 
+    // Own time (R4-33): after each <time datetime="...Z"> on the conference pages the browser's own time, "(19:25 your time)",
+    // worked out by the browser (Intl) from the moment in the attribute. Nothing is added when the visitor's clock shows the same
+    // as the conference's. Nothing is stored or sent: the visitor's zone is read, used for the text and forgotten. textContent only.
+    // The script-built clash notices (R4-14, R4-15) call window.ernOwnTime on their new line.
+    (function () {
+        var UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+        var zoneOf = function (node) {
+            // A line built by the script is not on the page yet: the page's one conference zone is used.
+            var holder = (node.closest && node.closest('[data-conference-zone]')) || document.querySelector('[data-conference-zone]');
+            return holder ? holder.getAttribute('data-conference-zone') : '';
+        };
+        // The clock and the calendar day of a moment in a zone: { time: '19:25', day: days since 1970 }.
+        var clock = function (moment, zone) {
+            var parts = new Intl.DateTimeFormat('en-GB', {
+                timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+            }).formatToParts(moment);
+            var got = {};
+            parts.forEach(function (part) { got[part.type] = part.value; });
+            return { time: got.hour + ':' + got.minute, day: Date.UTC(Number(got.year), Number(got.month) - 1, Number(got.day)) / 86400000 };
+        };
+        var own = function (time) {
+            if (time.nextElementSibling && time.nextElementSibling.hasAttribute('data-own-time')) { return false; }
+            var utc = time.getAttribute('datetime') || '';
+            var zone = zoneOf(time);
+            if (!UTC.test(utc) || !zone) { return false; }
+            try {
+                var moment = new Date(utc);
+                var mine = clock(moment, new Intl.DateTimeFormat().resolvedOptions().timeZone);
+                var theirs = clock(moment, zone);
+                if (mine.time === theirs.time && mine.day === theirs.day) { return false; }
+                var shift = mine.day > theirs.day ? ' next day' : (mine.day < theirs.day ? ' previous day' : '');
+                var note = document.createElement('span');
+                note.className = 'x-small x-muted';
+                note.setAttribute('data-own-time', '');
+                note.textContent = ' (' + mine.time + shift + ' your time)';
+                time.parentNode.insertBefore(note, time.nextSibling);
+                return true;
+            } catch (error) {
+                return false;
+            }
+        };
+        window.ernOwnTime = function (root) {
+            var shown = false;
+            Array.prototype.forEach.call(root.querySelectorAll('time[datetime]'), function (time) {
+                if (own(time)) { shown = true; }
+            });
+            return shown;
+        };
+        var any = window.ernOwnTime(document);
+        var line = document.querySelector('[data-own-time-note]');
+        if (line && any) {
+            line.textContent = line.textContent.replace(/\.\s*$/, '') + ', with your own time in brackets.';
+        }
+    })();
+    // End of the own time block.
+
     // Mobile menu: without JavaScript the button is a link to #mobile-menu,
     // which CSS opens with :target. With JavaScript it becomes a toggle.
     var toggle = document.getElementById('mobile-menu-toggle');
@@ -578,6 +634,416 @@
         timer = window.setInterval(ask, 15000);
     })();
     // End of the General Assembly page block.
+    // Personal agenda (R4-14): the plus button of the program adds or removes a talk without a reload. Comfort only: without
+    // scripts the form posts and the page comes back at the same day and talk. Every answer that is not a plain 200 falls back to
+    // the normal form post, so the server's own answer (sign-in, 404, 429) shows. Titles are set with textContent and setAttribute only.
+    (function () {
+        var forms = document.querySelectorAll('form[data-agenda-form]');
+        if (!forms.length || !window.fetch || !window.FormData) {
+            return;
+        }
+        var say = function (text) {
+            var status = document.querySelector('[data-agenda-status]');
+            if (status) {
+                status.textContent = text;
+            }
+        };
+        var clashLine = function (pair) {
+            var line = document.createElement('p');
+            line.className = 'x-small';
+            line.style.margin = '.25rem 0 0';
+            pair.forEach(function (item, index) {
+                if (index === 1) {
+                    line.appendChild(document.createTextNode(' and '));
+                }
+                line.appendChild(document.createTextNode(item.title + ' ('));
+                var time = document.createElement('time');
+                time.setAttribute('datetime', item.utc);
+                time.textContent = item.time;
+                line.appendChild(time);
+                line.appendChild(document.createTextNode((item.room ? ', ' + item.room : '') + ')'));
+            });
+            line.appendChild(document.createTextNode('.'));
+            if (window.ernOwnTime) { window.ernOwnTime(line); }
+            return line;
+        };
+        var showClashes = function (data) {
+            var box = document.querySelector('[data-agenda-clashes]');
+            if (!box) {
+                return;
+            }
+            while (box.firstChild) {
+                box.removeChild(box.firstChild);
+            }
+            (data.clashes || []).forEach(function (pair) {
+                var card = document.createElement('div');
+                card.className = 'x-card x-notice';
+                var template = document.querySelector('template[data-agenda-icon]');
+                if (template && template.content.firstElementChild) {
+                    card.appendChild(document.importNode(template.content.firstElementChild, true));
+                }
+                var body = document.createElement('div');
+                var heading = document.createElement('strong');
+                heading.textContent = 'Two talks in your agenda overlap';
+                body.appendChild(heading);
+                body.appendChild(clashLine(pair));
+                card.appendChild(body);
+                box.appendChild(card);
+            });
+            if (data.more > 0) {
+                var more = document.createElement('p');
+                more.className = 'x-small';
+                more.style.margin = '0';
+                more.textContent = data.more + (data.more === 1 ? ' more pair' : ' more pairs') + ' of talks in your agenda overlap on this day.';
+                box.appendChild(more);
+            }
+        };
+        var paint = function (form, pressed) {
+            var button = form.querySelector('button');
+            var title = form.getAttribute('data-title') || '';
+            form.setAttribute('action', form.getAttribute(pressed ? 'data-remove' : 'data-add'));
+            var method = form.querySelector('input[name="_method"]');
+            if (pressed && !method) {
+                method = document.createElement('input');
+                method.type = 'hidden';
+                method.name = '_method';
+                method.value = 'DELETE';
+                form.appendChild(method);
+            } else if (!pressed && method) {
+                form.removeChild(method);
+            }
+            button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+            button.setAttribute('aria-label', (pressed ? 'Remove from my agenda: ' : 'Add to my agenda: ') + title);
+            button.setAttribute('title', pressed ? 'In my agenda' : 'Add to my agenda');
+            button.querySelector('[data-ag-on]').hidden = !pressed;
+            button.querySelector('[data-ag-off]').hidden = pressed;
+        };
+        Array.prototype.forEach.call(forms, function (form) {
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                var button = form.querySelector('button');
+                button.disabled = true;
+                fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                }).then(function (response) {
+                    if (response.status !== 200) {
+                        throw new Error('fallback');
+                    }
+                    return response.json();
+                }).then(function (data) {
+                    paint(form, data.pressed === true);
+                    document.querySelectorAll('[data-agenda-count]').forEach(function (hook) { hook.textContent = String(data.count); });
+                    var line = document.querySelector('[data-agenda-line]');
+                    if (line) {
+                        line.hidden = !data.count;
+                    }
+                    say(typeof data.message === 'string' ? data.message : '');
+                    showClashes(data);
+                    button.disabled = false;
+                }, function () {
+                    // Only a failed request or a status other than 200 falls back to the normal post.
+                    form.submit();
+                });
+            });
+        });
+    })();
+    // End of the personal agenda block.
+    // Guest agenda (R4-15): a visitor without an account keeps the talks of a conference in this browser (own key, see KEY below,
+    // {"<conference slug>":[slot ids]}). Written only after a plus is pressed. Nothing is sent anywhere. A member with talks here
+    // may move them into the account with the button the server renders; this script only fills in that form and shows it.
+    // The ids go out only when the visitor presses "Move ..." (members) or "Add my agenda to my calendar" (R4-16, the form
+    // data-agenda-ics): this script fills that form and never sends it.
+    // Storage is read with checks every time, so changed storage cannot put anything but plain numbers into the page.
+    (function () {
+        var KEY = 'ern.agenda.v1';
+        var LIMIT = 200;
+        var MAX_CONFERENCES = 20;
+        var MAX_RAW = 64000;
+        var MAX_NOTICES = 10;
+        var SLUG = /^[a-z0-9-]{1,40}$/;
+        var TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+        var root = document.querySelector('[data-agenda-guest-root]');
+        var moveForm = document.querySelector('form[data-agenda-move]');
+        var forgetBox = document.querySelector('[data-agenda-forget]');
+        var calendarForm = document.querySelector('form[data-agenda-ics]');
+        if (!root && !moveForm && !forgetBox) {
+            return;
+        }
+
+        var cleanIds = function (value) {
+            var ids = [];
+            if (!Array.isArray(value)) {
+                return ids;
+            }
+            value.forEach(function (id) {
+                if (ids.length < LIMIT && typeof id === 'number' && Number.isSafeInteger(id) && id > 0 && ids.indexOf(id) < 0) {
+                    ids.push(id);
+                }
+            });
+            return ids;
+        };
+        // The cleaned object, or null when storage cannot be used at all.
+        var read = function () {
+            var raw;
+            try { raw = window.localStorage.getItem(KEY); } catch (e) { return null; }
+            var clean = {};
+            var parsed = null;
+            if (typeof raw === 'string' && raw.length <= MAX_RAW) {
+                try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+            }
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                var kept = 0;
+                Object.keys(parsed).forEach(function (slug) {
+                    if (kept >= MAX_CONFERENCES || !SLUG.test(slug)) {
+                        return;
+                    }
+                    kept++;
+                    var ids = cleanIds(parsed[slug]);
+                    if (ids.length) {
+                        clean[slug] = ids;
+                    }
+                });
+            }
+            return clean;
+        };
+        // True when written. An empty object removes the key.
+        var write = function (data) {
+            try {
+                if (Object.keys(data).length) {
+                    window.localStorage.setItem(KEY, JSON.stringify(data));
+                } else {
+                    window.localStorage.removeItem(KEY);
+                }
+            } catch (e) { return false; }
+            return true;
+        };
+        var show = function (selector, visible) {
+            Array.prototype.forEach.call(document.querySelectorAll(selector), function (node) { node.hidden = !visible; });
+        };
+
+        // After a move the server names the ids it took care of: forget exactly those.
+        if (forgetBox) {
+            var forget = null;
+            try { forget = JSON.parse(forgetBox.getAttribute('data-agenda-forget')); } catch (e) { forget = null; }
+            if (forget && typeof forget.conference === 'string' && SLUG.test(forget.conference) && Array.isArray(forget.ids)) {
+                var stored = read();
+                if (stored !== null) {
+                    var gone = cleanIds(forget.ids);
+                    var rest = (stored[forget.conference] || []).filter(function (id) { return gone.indexOf(id) < 0; });
+                    if (rest.length) { stored[forget.conference] = rest; } else { delete stored[forget.conference]; }
+                    write(stored);
+                }
+            }
+        }
+
+        // A member with talks of this conference in the browser: the form to move them. It is shown, never sent from here.
+        if (moveForm) {
+            var slugOfForm = moveForm.getAttribute('data-conference') || '';
+            var held = SLUG.test(slugOfForm) ? read() : null;
+            var ids = held ? (held[slugOfForm] || []) : [];
+            Array.prototype.forEach.call(moveForm.querySelectorAll('input[data-agenda-id]'), function (input) { input.parentNode.removeChild(input); });
+            if (ids.length) {
+                ids.forEach(function (id) {
+                    var input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'ids[]';
+                    input.value = String(id);
+                    input.setAttribute('data-agenda-id', '');
+                    moveForm.appendChild(input);
+                });
+                moveForm.querySelector('[data-agenda-move-label]').textContent = ids.length === 1
+                    ? moveForm.getAttribute('data-label-one')
+                    : moveForm.getAttribute('data-label').replace(':n', String(ids.length));
+                moveForm.hidden = false;
+            } else {
+                moveForm.hidden = true;
+            }
+        }
+
+        if (!root) {
+            return;
+        }
+        var slug = root.getAttribute('data-conference') || '';
+        var onPage = {};
+        (root.getAttribute('data-slots') || '').split(' ').forEach(function (part) {
+            var id = Number(part);
+            if (part !== '' && Number.isSafeInteger(id) && id > 0) { onPage[id] = true; }
+        });
+        var buttons = Array.prototype.slice.call(document.querySelectorAll('button[data-agenda-guest]'));
+        var current = read();
+        if (!SLUG.test(slug) || current === null) {
+            // No usable storage: the plus stays a link to sign-in.
+            return;
+        }
+        var text = function (name) { return root.getAttribute('data-text-' + name) || ''; };
+        var say = function (message) {
+            var status = document.querySelector('[data-agenda-status]');
+            if (status) { status.textContent = message; }
+        };
+        var slotOf = function (button) { return Number(button.getAttribute('data-slot')); };
+
+        var clashLine = function (pair) {
+            var line = document.createElement('p');
+            line.className = 'x-small';
+            line.style.margin = '.25rem 0 0';
+            pair.forEach(function (button, index) {
+                if (index === 1) { line.appendChild(document.createTextNode(' and ')); }
+                line.appendChild(document.createTextNode((button.getAttribute('data-title') || '') + ' ('));
+                var time = document.createElement('time');
+                time.setAttribute('datetime', button.getAttribute('data-start') || '');
+                time.textContent = button.getAttribute('data-time') || '';
+                line.appendChild(time);
+                var room = button.getAttribute('data-room');
+                line.appendChild(document.createTextNode((room ? ', ' + room : '') + ')'));
+            });
+            line.appendChild(document.createTextNode('.'));
+            if (window.ernOwnTime) { window.ernOwnTime(line); }
+            return line;
+        };
+        // The pairs of agenda talks on this page that overlap: each starts before the other ends; talks that only touch do not.
+        var drawClashes = function (ids) {
+            var box = document.querySelector('[data-agenda-clashes]');
+            if (!box) { return; }
+            while (box.firstChild) { box.removeChild(box.firstChild); }
+            var items = buttons.filter(function (button) {
+                return ids.indexOf(slotOf(button)) >= 0 && TIME.test(button.getAttribute('data-start') || '') && TIME.test(button.getAttribute('data-end') || '');
+            }).map(function (button) {
+                return { button: button, id: slotOf(button), start: Date.parse(button.getAttribute('data-start')), end: Date.parse(button.getAttribute('data-end')) };
+            }).sort(function (a, b) { return (a.start - b.start) || (a.id - b.id); });
+            var pairs = [];
+            for (var i = 0; i < items.length; i++) {
+                for (var j = i + 1; j < items.length; j++) {
+                    if (items[i].start < items[j].end && items[j].start < items[i].end) { pairs.push([items[i].button, items[j].button]); }
+                }
+            }
+            pairs.slice(0, MAX_NOTICES).forEach(function (pair) {
+                var card = document.createElement('div');
+                card.className = 'x-card x-notice';
+                var template = document.querySelector('template[data-agenda-icon]');
+                if (template && template.content.firstElementChild) {
+                    card.appendChild(document.importNode(template.content.firstElementChild, true));
+                }
+                var body = document.createElement('div');
+                var heading = document.createElement('strong');
+                heading.textContent = text('clash');
+                body.appendChild(heading);
+                body.appendChild(clashLine(pair));
+                card.appendChild(body);
+                box.appendChild(card);
+            });
+            if (pairs.length > MAX_NOTICES) {
+                var more = document.createElement('p');
+                more.className = 'x-small';
+                more.style.margin = '0';
+                var left = pairs.length - MAX_NOTICES;
+                more.textContent = left === 1 ? text('more-one') : text('more').replace('{n}', String(left));
+                box.appendChild(more);
+            }
+        };
+        var paint = function (button, pressed) {
+            var title = button.getAttribute('data-title') || '';
+            button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+            button.setAttribute('aria-label', (pressed ? 'Remove from my agenda: ' : 'Add to my agenda: ') + title);
+            button.setAttribute('title', pressed ? 'In my agenda' : 'Add to my agenda');
+            button.querySelector('[data-ag-on]').hidden = !pressed;
+            button.querySelector('[data-ag-off]').hidden = pressed;
+        };
+        // The calendar form: one hidden ids[] per id of this conference held in the browser, refilled before each press.
+        var fillCalendar = function (ids) {
+            if (!calendarForm) { return; }
+            Array.prototype.forEach.call(calendarForm.querySelectorAll('input[data-agenda-ics-id]'), function (input) { input.parentNode.removeChild(input); });
+            ids.forEach(function (id) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ids[]';
+                input.value = String(id);
+                input.setAttribute('data-agenda-ics-id', '');
+                calendarForm.appendChild(input);
+            });
+        };
+        var redraw = function (ids) {
+            fillCalendar(ids);
+            var count = ids.filter(function (id) { return onPage[id] === true; }).length;
+            Array.prototype.forEach.call(document.querySelectorAll('[data-agenda-guest-count]'), function (hook) { hook.textContent = String(count); });
+            // The count is for the chip (talks on this page); the calendar row shows whenever the browser holds any id of this conference.
+            show('[data-agenda-guest-line]', ids.length > 0);
+            drawClashes(ids);
+        };
+
+        var mine = current[slug] || [];
+        show('a[data-agenda-guest-link]', false);
+        buttons.forEach(function (button) {
+            paint(button, mine.indexOf(slotOf(button)) >= 0);
+            button.hidden = false;
+        });
+        show('[data-agenda-guest-chip]', true);
+        redraw(mine);
+
+        // "My agenda" of a guest: only the talks that were in the agenda when the page loaded. A talk taken out stays until the next load.
+        if (root.getAttribute('data-mine') === '1') {
+            var rows = Array.prototype.slice.call(document.querySelectorAll('li[id^="slot-"]'));
+            rows.forEach(function (row) {
+                var button = row.querySelector('button[data-agenda-guest]');
+                row.hidden = !(button && mine.indexOf(slotOf(button)) >= 0);
+            });
+            var visibleIn = function (node) {
+                return Array.prototype.some.call(node.querySelectorAll('li[id^="slot-"]'), function (row) { return !row.hidden; });
+            };
+            Array.prototype.forEach.call(document.querySelectorAll('.x-halls > div, section.x-session > ul.x-slots'), function (node) { node.hidden = !visibleIn(node); });
+            var sections = Array.prototype.slice.call(document.querySelectorAll('section.x-session'));
+            sections.forEach(function (section) {
+                section.hidden = !visibleIn(section);
+                var halls = section.querySelector('.x-halls');
+                if (halls) { halls.hidden = !visibleIn(halls); }
+            });
+            show('[data-agenda-guest-empty]', !sections.some(function (section) { return !section.hidden; }));
+        }
+
+        if (calendarForm) {
+            calendarForm.addEventListener('submit', function (event) {
+                // Read again: another tab may have changed the list. An empty or unusable list sends nothing.
+                var latest = read();
+                var list = latest === null ? [] : (latest[slug] || []);
+                if (!list.length) {
+                    event.preventDefault();
+                    say(calendarForm.getAttribute('data-text-calendar-empty') || '');
+                    return;
+                }
+                fillCalendar(list);
+            });
+        }
+
+        buttons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                // Read again: another tab may have changed the list since this page was loaded.
+                var latest = read();
+                if (latest === null) { say(text('blocked')); return; }
+                var list = latest[slug] || [];
+                var id = slotOf(button);
+                var at = list.indexOf(id);
+                var added = at < 0;
+                if (added) {
+                    if (list.length >= LIMIT) { say(text('full')); return; }
+                    list.push(id);
+                } else {
+                    list.splice(at, 1);
+                }
+                if (list.length) { latest[slug] = list; } else { delete latest[slug]; }
+                // Never more than MAX_CONFERENCES keys: the oldest other keys go first.
+                Object.keys(latest).forEach(function (other) {
+                    if (Object.keys(latest).length > MAX_CONFERENCES && other !== slug) { delete latest[other]; }
+                });
+                if (!write(latest)) { say(text('blocked')); return; }
+                paint(button, added);
+                say(added ? text('added') : text('removed'));
+                redraw(list);
+            });
+        });
+    })();
+    // End of the guest agenda block.
     // Voting (R8-13): when the page comes back from the browser's history (the back button), no choice stays ticked, so the next
     // person on a borrowed device sees nothing. Comfort only: the server also sends the page with no-store and autocomplete off.
     // Only the ballot boxes are cleared, so the page that shows a refusal with choices ticked again is cleared too.

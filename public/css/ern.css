@@ -2478,10 +2478,16 @@ ol.x-numbered { list-style: none; margin: 0; padding: 0; }
 .x-halls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1.5rem; }
 .x-slots { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
 .x-slots li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: .625rem; align-items: start; font-size: .9375rem; }
+.x-slots li > time { grid-column: 1; grid-row: 1; }
+.x-slots li > div { grid-column: 2; grid-row: 1; }
+.x-slots li > :last-child:not([data-own-time]) { grid-column: 3; grid-row: 1; }
+.x-slots li > [data-own-time] { grid-column: 2; grid-row: 2; margin-top: -.5rem; }
 .x-slots time { font-variant-numeric: tabular-nums; font-weight: 600; color: hsl(var(--primary)); }
 .x-slots a { font-weight: 500; display: block; }
 .x-slots .x-save { background: none; border: 0; padding: .375rem; min-width: 2.25rem; min-height: 2.25rem; color: hsl(var(--muted-foreground)); cursor: pointer; border-radius: .375rem; }
 .x-slots .x-save svg { width: 1.125rem; height: 1.125rem; }
+/* The plus of a guest is a link to sign-in until the script turns it into a button (R4-15). */
+.x-slots a.x-save { display: inline-flex; align-items: center; justify-content: center; font-weight: 400; text-decoration: none; }
 /* member overview and admin */
 .x-h2 { font-size: 1.375rem; margin: 0 0 1rem; }
 .x-things { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: 1rem; }

@@ -15,6 +15,8 @@ use App\Models\AssemblyVote;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ConferenceAbstractClaim;
+use App\Models\ConferenceSession;
+use App\Models\ConferenceSlot;
 use App\Models\LectureProposal;
 use App\Models\MembershipApplication;
 use App\Models\News;
@@ -163,6 +165,24 @@ class BackupTest extends TestCase
         $this->artisan('ern:restore-backup', ['file' => 'db-2027-01-01-100000.sql.gz'])->assertSuccessful();
 
         $this->assertDatabaseCount('conference_abstract_claims', 0);
+    }
+
+    public function test_a_restore_deletes_agenda_rows_older_than_90_days_again(): void
+    {
+        $this->travelTo('2027-01-12 10:00');
+        $conference = Conference::factory()->create(['status' => 'past', 'start_date' => '2027-01-08', 'end_date' => '2027-01-10', 'program_published_at' => now()]);
+        $session = (new ConferenceSession(['title' => 'Invented session (example)', 'kind' => 'parallel']));
+        $session->forceFill(['conference_id' => $conference->id, 'starts_at' => '2027-01-08 15:00:00', 'ends_at' => '2027-01-08 16:00:00'])->save();
+        $slot = (new ConferenceSlot(['title' => 'Invented keynote (example)']));
+        $slot->forceFill(['conference_session_id' => $session->id, 'starts_at' => '2027-01-08 15:00:00', 'ends_at' => '2027-01-08 15:30:00'])->save();
+        DB::table('conference_agenda_items')->insert(['user_id' => User::factory()->create()->id, 'conference_slot_id' => $slot->id, 'created_at' => now()]);
+        $this->artisan('ern:backup-database');
+
+        $this->travelTo('2027-04-15 10:00');
+        $this->artisan('ern:restore-backup', ['file' => 'db-2027-01-12-100000.sql.gz'])->assertSuccessful();
+
+        $this->assertDatabaseCount('conference_agenda_items', 0);
+        $this->assertDatabaseCount('conference_slots', 1);
     }
 
     public function test_on_the_live_site_a_restore_needs_force(): void

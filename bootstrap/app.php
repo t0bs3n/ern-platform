@@ -51,8 +51,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustHosts();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // A message between members is never kept in the session (R1-13), nor the lists a visitor moves from the browser (R2-11, R2-12).
-        $exceptions->dontFlash(['contact_message', 'searches', 'slugs']);
+        // A message between members is never kept in the session (R1-13), nor the lists a visitor moves or sends from the browser (R2-11, R2-12, R4-16).
+        $exceptions->dontFlash(['contact_message', 'searches', 'slugs', 'ids']);
         // A concern report is never kept either (R1-17): the form shows its text again without the session.
         $exceptions->dontFlash([
             'concern_events', 'concern_event_other', 'concern_type', 'concern_type_other', 'concern_description',

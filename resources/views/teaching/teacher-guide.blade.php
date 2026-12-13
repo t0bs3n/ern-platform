@@ -90,6 +90,13 @@
                 <p class="x-small" style="margin:0">A reflection note of about 200 words, or a written answer to one seminar question. Inside the autumn course, only the essay at the end is graded. <a href="{{ route('teaching.guide') }}#sec-essay">What the essay means</a></p>
             </div>
 
+            @if ($abstract !== null)
+                <div class="x-card">
+                    <h2 style="font-size:1.125rem">Optional</h2>
+                    <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('conferences.abstract', [$abstract->conference->slug, $abstract->id]) }}">The abstract with all references</a></p>
+                </div>
+            @endif
+
             <div class="x-card">
                 <h2 style="font-size:1.125rem">What you may do with the materials</h2>
                 <dl class="x-facts x-small">

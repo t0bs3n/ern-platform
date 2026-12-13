@@ -12,6 +12,7 @@ use App\Models\MembershipDecision;
 use App\Models\Publication;
 use App\Models\TeamMember;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -505,13 +506,28 @@ class EndMembershipTest extends TestCase
 
     public function test_ending_a_membership_writes_one_line_to_the_list(): void
     {
+        $this->travelTo(now('UTC')->addDay()->setTime(12, 0));
         $hash = (new ErasureList)->hash($this->member);
 
         $this->end();
 
         $lines = explode("\n", rtrim($this->listFile()));
         $this->assertCount(2, $lines);
-        $this->assertSame($hash.' '.now()->utc()->format('Y-m-d'), $lines[1]);
+        $this->assertSame($hash.' '.now(config('ern.event_timezone'))->format('Y-m-d'), $lines[1]);
+    }
+
+    public function test_the_list_day_and_the_board_term_day_agree_near_midnight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 23:30:00', 'UTC'));
+        $board = TeamMember::create(['group' => 'board', 'name' => 'Lukas Brandt', 'role_title' => 'Treasurer', 'term_from' => '2024-01-01']);
+        $board->forceFill(['user_id' => $this->member->id])->save();
+        $hash = (new ErasureList)->hash($this->member);
+
+        $this->end();
+
+        $lines = explode("\n", rtrim($this->listFile()));
+        $this->assertSame($hash.' 2026-12-14', $lines[1]);
+        $this->assertSame('2026-12-14', $board->fresh()->term_until->toDateString());
     }
 
     public function test_a_wrong_erasure_key_refuses_the_ending_and_changes_nothing(): void

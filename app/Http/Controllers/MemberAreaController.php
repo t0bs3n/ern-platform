@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Calendar\EventCalendar;
+use App\Conference\MemberAgenda;
 use App\Models\Assembly;
 use App\Models\News;
 use App\Models\Notice;
@@ -19,9 +20,13 @@ class MemberAreaController extends Controller
     public function index(Request $request, EventCalendar $calendar): View
     {
         $me = $request->user();
+        // The tile "Talks in my agenda" (R4-14): the featured conference, else the newest past one, while its agenda is open.
+        $agendaConference = MemberAgenda::overviewTarget();
 
         return view('members.index', [
             'me' => $me,
+            'agendaConference' => $agendaConference,
+            'agendaCount' => $agendaConference !== null ? MemberAgenda::count($me, $agendaConference) : 0,
             // The newest proposal of this member (R3-15), only through the member's own account.
             'newestProposal' => $me->lectureProposals()->with('series')->orderByDesc('created_at')->orderByDesc('id')->first(),
             'notices' => Notice::published()->limit(6)->get(),

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Members\ErasureList;
 use App\Members\ErasureListException;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
@@ -35,6 +36,7 @@ class ErasureListTest extends TestCase
 
     public function test_the_first_line_is_the_check_value_and_each_ending_is_one_line(): void
     {
+        $this->travelTo(now('UTC')->addDay()->setTime(12, 0));
         $member = User::factory()->create();
         $this->list->append($member, now());
 
@@ -42,7 +44,35 @@ class ErasureListTest extends TestCase
         $this->assertCount(2, $lines);
         $this->assertSame('ern-ended-memberships v1 '.hash_hmac('sha256', 'ern-ended-memberships-check', config('ern.erasure_key')), $lines[0]);
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64} \d{4}-\d{2}-\d{2}$/', $lines[1]);
-        $this->assertSame([$this->list->hash($member) => now()->utc()->format('Y-m-d')], $this->list->entries());
+        $this->assertSame([$this->list->hash($member) => now(config('ern.event_timezone'))->format('Y-m-d')], $this->list->entries());
+    }
+
+    public function test_the_date_is_the_day_in_the_event_time_zone(): void
+    {
+        foreach ([['2026-12-13 23:30:00', '2026-12-14'], ['2026-07-01 22:30:00', '2026-07-02'], ['2026-07-01 21:30:00', '2026-07-01']] as [$moment, $day]) {
+            File::delete(config('ern.erasure_list'));
+            $this->travelTo(CarbonImmutable::parse($moment, 'UTC'));
+            $member = User::factory()->create();
+
+            $this->list->append($member, now());
+
+            $this->assertSame([$this->list->hash($member) => $day], $this->list->entries());
+        }
+    }
+
+    public function test_old_and_new_lines_in_one_file_are_both_read(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-13 23:30:00', 'UTC'));
+        $old = User::factory()->create();
+        $new = User::factory()->create();
+        $key = (string) config('ern.erasure_key');
+        File::ensureDirectoryExists(dirname(config('ern.erasure_list')));
+        // A line as the code before R8-34 wrote it: the UTC day.
+        File::put(config('ern.erasure_list'), 'ern-ended-memberships v1 '.hash_hmac('sha256', 'ern-ended-memberships-check', $key)."\n".$this->list->hash($old)." 2026-12-13\n");
+
+        $this->list->append($new, now());
+
+        $this->assertSame([$this->list->hash($old) => '2026-12-13', $this->list->hash($new) => '2026-12-14'], $this->list->entries());
     }
 
     public function test_the_list_holds_no_plain_id_name_or_address(): void

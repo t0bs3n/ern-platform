@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\LectureSeries;
 use App\Models\TeachingUnit;
 use App\Support\Input;
+use App\Teaching\AbstractLink;
 use App\Teaching\Chapters;
 use App\Teaching\ClassPlan;
 use App\Teaching\LectureStage;
@@ -90,6 +91,7 @@ class TeachingController extends Controller
         'brief_conclusion', 'outcomes', 'questions_before', 'questions_seminar', 'recording_provider', 'recording_id',
         'recording_minutes', 'chapters', 'recorded_on', 'recorded_where', 'transcript', 'transcript_checked', 'status',
         'version_minor', 'published_at', 'permission_recording', 'activity', 'permission_slides_share', 'permission_slides_adapt', 'slides_ext',
+        'conference_abstract_id',
     ];
 
     /**
@@ -129,13 +131,14 @@ class TeachingController extends Controller
             'package' => $package,
             'packageSummary' => Package::summary($unit, $package),
             'questionsText' => Package::questionsText($unit),
+            'abstract' => AbstractLink::abstractOf($unit),
         ]);
     }
 
     /** The columns the teacher guide may read. Never the draft, the slides path or the dates and source of the permissions. */
     private const GUIDE_COLUMNS = [
         'id', 'slug', 'title', 'speaker_line', 'topic', 'level', 'activity', 'recording_minutes', 'status',
-        'permission_recording', 'permission_slides_share', 'permission_slides_adapt', 'slides_ext',
+        'permission_recording', 'permission_slides_share', 'permission_slides_adapt', 'slides_ext', 'conference_abstract_id',
     ];
 
     /**
@@ -158,6 +161,7 @@ class TeachingController extends Controller
             'minutes' => $minutes,
             'readings' => $readings,
             'slideText' => Package::slidesText($unit),
+            'abstract' => AbstractLink::abstractOf($unit),
         ]);
     }
 }

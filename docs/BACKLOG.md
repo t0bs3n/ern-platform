@@ -2001,7 +2001,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R8-28, R8-24, R8-25, R8-31, R8-33
 - Tobi: See `docs/HUMAN_TODO.md`, R8-29. Start the upload to staging. A person who did not build it works through `docs/checks/release-8.md`. Then the board holds a trial vote on staging with their own staging accounts (invented names are fine; their own e-mail addresses), before the first real assembly. Findings go back to Claude as new tasks at the end of this release.
 
-### [ ] R8-34 A restore keeps the Berlin day of an ending
+### [x] R8-34 A restore keeps the Berlin day of an ending (2026-12-13)
 - Model: opus
 - Needs: R8-33
 - Can: After a backup restore, a board entry of a member who left near midnight keeps the same last day in office as before the restore.
@@ -2229,7 +2229,7 @@ More answers from Tobi on 12 December 2026:
   - Add "Program" to the tab row of upcoming and past conferences (the full row of the upcoming conference comes in R4-22).
 - Test: days and order; a draft or hidden abstract in a slot is not shown; the time line in the conference's zone; the note before publication; 404 for a draft conference; exactly one h1.
 
-### [ ] R4-14 Personal agenda for members, with the clash notice
+### [x] R4-14 Personal agenda for members, with the clash notice (2026-12-13)
 - Model: opus
 - Needs: R4-13, question 4
 - Can: A member adds talks to an agenda, sees only the agenda with "My agenda", is told when two talks overlap, and sees the count on the member overview.
@@ -2244,7 +2244,7 @@ More answers from Tobi on 12 December 2026:
   - Daily `ern:delete-old-agendas`: rows of conferences whose last day is more than 90 days ago. Also run after a restore, as `ern:delete-old-logs` is.
 - Test: add, remove, the limit of 200, a slot of another conference or of an unpublished program answers 404; the agenda of one member is never visible to another (two members, same page); a guest posting is sent to sign-in; the clash notice for overlapping and not for touching talks; the overview tile; "Download my data"; ending a membership deletes the rows; the daily job deletes after 90 days and not before; the rate limit; access as stated for the release. Agenda rows go when their slot, its session or its abstract is deleted (foreign key cascade, R4-12).
 
-### [ ] R4-15 Agenda for guests in the browser, and moving it into the account
+### [x] R4-15 Agenda for guests in the browser, and moving it into the account (2026-12-13)
 - Model: opus
 - Needs: R4-14, R2-11, question 4
 - Can: A visitor without an account keeps an agenda in this browser, and after signing in moves it into the account with one button.
@@ -2256,7 +2256,7 @@ More answers from Tobi on 12 December 2026:
   - Record the browser key in `docs/DECISIONS.md` next to `ern.saved.v1`.
 - Test: the move takes valid ids of public slots of this conference only, skips others, keeps the limit of 200, ignores doubles; a guest cannot call it; feature test of the page markup for guests (no form that posts their agenda); a script test is not possible without a browser: say so in the hand-over note and add the check to the release sheet.
 
-### [ ] R4-16 "Add my agenda to my calendar"
+### [x] R4-16 "Add my agenda to my calendar" (2026-12-13)
 - Model: opus
 - Needs: R4-14, R4-15, R1-08
 - Can: A member or a visitor downloads a calendar file with the talks of the agenda, which the calendar app shows in the reader's own time zone.
@@ -2312,7 +2312,7 @@ More answers from Tobi on 12 December 2026:
   - Logos load from the platform only.
 - Test: only shown sponsors appear, by level; the band's places and days; no band without sponsors; `alt` text; links have the `rel` values; no outside image address; exactly one h1.
 
-### [ ] R4-21 A teaching unit links to its abstract
+### [x] R4-21 A teaching unit links to its abstract (2026-12-13)
 - Model: sonnet
 - Needs: R4-06, R3-07
 - Can: A teaching unit made from an ERNC talk links to the abstract with all references, and the abstract page links to the teaching unit, except for the two withheld talks.
@@ -2331,7 +2331,7 @@ More answers from Tobi on 12 December 2026:
 - Do: The overview's hero tags and the upcoming conference's tab row with all five tabs (a tab without content is left out); the "At a glance" card on the Call tab keeps its key dates; the band of R4-20 at the foot. Check every link of `js/20-conf.js` against the address plan and list deviations in the hand-over note.
 - Test: the tab row of an upcoming conference with and without a program, registration and sponsors; every tab link answers 200; exactly one h1 per page.
 
-### [ ] R4-23 Privacy list for the conference pages
+### [x] R4-23 Privacy list for the conference pages (2026-12-13)
 - Model: sonnet
 - Needs: R4-16, R4-20
 - Can: The board has what it needs to write the privacy section for the conference pages.
@@ -2363,7 +2363,7 @@ More answers from Tobi on 12 December 2026:
 - Do:
   - Go through every template of this release as in R1-20 and R3-28: one h1; labels on every field, chip and checkbox; errors tied to their fields and the top notice of R1-52; visible focus on chips, tabs, the agenda buttons, "Play here" and transcript passages; `aria-current` on tabs and day chips; `aria-pressed` on the agenda buttons; `aria-live` on the filter line, the transcript count and the agenda messages; the program's rooms stacked at 360 pixels with no horizontal scrolling; the admin tables in `x-table`; long titles and bylines wrap.
   - With scripts off, check: abstracts search and filters, the abstract page with its recording link, the program with day chips and "My agenda", adding and removing as a member, the calendar file, every Conference tab form. Extend the R1-20 test to the new public addresses. Write what could only be checked by reading the code into the hand-over note (the guest agenda needs scripts by design).
-- Test: every new public address answers 200 with exactly one h1 and a title; the abstract page and the program contain no external script, frame or image in their first response; no `{!!` in the new views.
+- Test: every new public address answers 200 with exactly one h1 and a title; the abstract page and the program contain no external script, frame or image in their first response; no `{!!` in the new views. In a browser with a set time zone (R4-33): the second time, "next day", "previous day", the changed "All times" line, and the member clash notice built after pressing the plus.
 
 ### [ ] R4-29 Release notes and check sheet
 - Model: sonnet
@@ -2373,6 +2373,7 @@ More answers from Tobi on 12 December 2026:
 - Do: Write `docs/checks/release-4.md` in the form of `docs/checks/release-3.md`, with about twenty tasks, each with the expected result and the mockup page to compare with:
   - a visitor: the overview with the band, ERNC26 (seeded, invented) "Abstracts and talks" with search, a day, "With video" and a keyword, an abstract with citation, references, related talks and its recording and transcript, the program by day, a guest agenda with a clash and the calendar file, the Book as PDF, the ERNC27 tabs with Registration before and after its opening day (the conference team moves the opening day to try both), Sponsors;
   - the Book as PDF: open the book ("Open the PDF in a new tab") in Chrome, Firefox and Safari, and on a phone too: it must show in the browser's own PDF viewer, not a blank page (R4-19 cannot test this in PHPUnit); and on staging the viewer inside the page must draw page 1 (not the line "The viewer could not open this file."), turn pages, and find a word in the search, and the viewer's fallback when the worker file is blocked shows the line and keeps the button (the server's file type for `.mjs` cannot be tested in PHPUnit);
+  - the browser check of the guest agenda (R4-15 had no way to test the script in PHPUnit; it was run once with a scripted browser, see `docs/briefs/R4-15.md`): in a real browser press the plus on a few talks, reload, open "My agenda", see the clash notice, sign in and press "Move the N talks saved in this browser into your account", and check that the browser list is empty afterwards and the talks are in the account;
   - a member: the agenda, "My agenda", moving the browser's agenda in, the overview tile, "Download my data";
   - the conference team: add a conference as a draft and publish it, add and correct an abstract, hide and publish, link a recording with the agreement and take it away, rooms, sessions and talks, publish the program, a sponsor with a logo (try an SVG: refused), upload the book;
   - one task that tries to add a recording to the invented abstract titled "Equality Work in Esports" and expects the refusal;
@@ -2395,7 +2396,7 @@ More answers from Tobi on 12 December 2026:
   - Record the version in `docs/DECISIONS.md` section 1 next to the exception, and add the files to the list of what the quarterly updates check.
 - Test: the tab holds the viewer markup and the script tag only for a conference with an uploaded PDF; the script and worker addresses are under `/vendor/pdfjs/` with the version from the README; no address outside the site appears on the page; the CSP header on the tab has `worker-src 'self'` and no outside host; the folder holds the license file; the fallback button is in the HTML. In a browser (Playwright, part of the R4-28 pass): pages turn, search finds a word of an invented test PDF, and the fallback shows when the worker is blocked.
 
-### [ ] R4-33 The program in the visitor's own time
+### [x] R4-33 The program in the visitor's own time (2026-12-13)
 - Model: sonnet
 - Needs: R4-13, R4-14
 - Can: A visitor who follows online sees each time on the program and in the agenda also in their own time zone.
@@ -2406,7 +2407,7 @@ More answers from Tobi on 12 December 2026:
   - Without scripts only the conference time shows. Nothing is stored and nothing is sent: the visitor's zone never leaves the browser.
 - Test: every program, agenda and session time has a `datetime` in UTC that matches the stored slot; the conference-time text is unchanged; no form field or request carries a time zone. In a browser (Playwright with a set time zone, part of R4-28): the second time and the "next day" case.
 
-### [ ] R4-34 Main sponsors on the start page
+### [x] R4-34 Main sponsors on the start page (2026-12-13)
 - Model: sonnet
 - Needs: R4-20
 - Can: A visitor sees the main sponsors of the upcoming conference on the start page.
@@ -2436,12 +2437,20 @@ More answers from Tobi on 12 December 2026:
   - Add each old `wp-content` book address from `database/seeders/content/conferences.json` (`book_pdf_url`) to `config/redirects.php`, pointing to `/conferences/<slug>/book.pdf`. Permanent redirect, only for conferences whose book is uploaded (decided by Tobi on 12 December 2026: all books are uploaded before going live and the old addresses are redirected). A conference whose book is not uploaded keeps no line.
 - Test: each old path redirects (301) to the new address of its conference; a conference without an uploaded book has no line; the new address answers 200.
 
+### [ ] R4-37 A restore keeps withdrawn presenters' agreements and abstracts hidden on request
+- Model: opus
+- Needs: R4-09, R4-04, R3-32
+- Can: After a backup is restored, a recording whose presenters withdrew their agreement after the backup, and an abstract hidden on an author's request after the backup, stay off the public pages.
+- Mockup: none
+- Do: Like R3-32 for the teaching library (decided by Tobi on 13 December 2026). Record each withdrawal of a presenters' agreement and each hide of an abstract in the existing record of withdrawn permissions (abstract id, what changed, the time; no name, no title). `ern:restore-backup` applies the ones made after the backup again, after `migrate`, and prints only counts. The encrypted weekly copy carries the record. Sponsors whose "Show on the site" was unticked stay a manual check in `docs/DEPLOY.md` (decided by Tobi). Update `docs/DEPLOY.md` and `docs/privacy-release-4.md` point 9.
+- Test: a withdrawal or hide after the backup date is applied again after a restore; one before it changes nothing; a ticked agreement after the withdrawal is not undone; the record and the output hold no personal data; pinned dates.
+
 ### [H] R4-30 Release check on staging
-- Needs: R4-29
+- Needs: R4-29, R4-37
 - Tobi: See `docs/HUMAN_TODO.md`, R4-30. Start the upload to staging. Give the tester the conference team role. A person who did not build it works through `docs/checks/release-4.md` on a computer and a phone, and Tobi reads the new wording listed in the hand-over notes and approves it or names changes. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R4-31 The abstracts on live, and going live
-- Needs: R4-30, R4-24, R4-25, R4-26, R4-27, R4-36, R1-23, question 1, question 2
+- Needs: R4-30, R4-24, R4-25, R4-26, R4-27, R4-36, R1-23, question 1, question 2, R4-37
 - Tobi: See `docs/HUMAN_TODO.md`, R4-31. Upload to live with its button on GitHub (with the releases before it that are checked). Give the conference team the role. Prepare the ERNC26 and the ERNC27 abstracts files from the export of the current site, as `docs/DEPLOY.md` says, place each on the live server and run "Import abstracts" (trial run, then import), one conference at a time. Never on staging, never in Claude Code or GitHub. The conference team then checks the drafts, publishes them, records the presenters' agreements and recordings, builds and publishes the program, uploads the books and enters the sponsors.
 
 ## Release 5: Submissions and review (outline)

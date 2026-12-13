@@ -14,7 +14,7 @@
         $address = fn ($a) => route('conferences.abstract', [$conference->slug, $a->id]);
     @endphp
     @use('App\Conference\AbstractReading')
-    <div class="container-ern content-wrap x-abstract">
+    <div class="container-ern content-wrap x-abstract" data-conference-zone="{{ $conference->timezone }}">
         <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('conferences.index') }}">Conferences</a></li><li><a href="{{ route('conferences.show', $conference) }}">{{ $conference->name }}</a></li><li aria-current="page">Abstract</li></ol></nav>
         <div class="x-cols">
             <article>
@@ -36,7 +36,14 @@
                 @elseif ($conference->status !== \App\Models\Conference::UPCOMING)
                     <div class="x-card x-norec"><x-icon name="video" /><div><strong>No recording is available for this talk</strong><p class="x-small x-muted" style="margin:.125rem 0 0">The abstract, its references and related talks are on this page.</p></div></div>
                 @endif
-                {{-- The teaching unit link comes here (R4-21). --}}
+                {{-- The teaching unit (R4-21): only when the unit is public and neither title is withheld. --}}
+                @if ($teachingUnit !== null)
+                    <div class="x-card" style="margin-bottom:1.5rem">
+                        <h2 style="font-size:1.0625rem;margin:0 0 .25rem">Teaching unit</h2>
+                        <p style="margin:0 0 .75rem">{{ $teachingUnit->title }}</p>
+                        <a class="btn btn-outline x-btn-sm" href="{{ route('teaching.show', $teachingUnit->slug) }}">Open the teaching unit</a>
+                    </div>
+                @endif
                 <div class="x-abstract-body">
                     @foreach ($abstract->sections ?? [] as $section)
                         @if (filled($section['heading'] ?? ''))<h3>{{ $section['heading'] }}</h3>@endif

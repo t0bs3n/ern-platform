@@ -90,6 +90,10 @@
                                 @endforeach
                             </div>
                         @endif
+                        @if ($abstract !== null)
+                            <h3 style="margin-top:1.25rem">Optional</h3>
+                            <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('conferences.abstract', [$abstract->conference->slug, $abstract->id]) }}">The abstract with all references</a></p>
+                        @endif
                     </div>
 
                     @if ($before !== [] || $seminar !== [])

@@ -7,7 +7,9 @@ use Carbon\CarbonInterface;
 
 /**
  * The list of ended memberships (R1-32). It lives in a file outside the database, so a restore cannot remove it.
- * One line per ending: a keyed hash of the member id and the account's creation time, and the UTC date.
+ * One line per ending: a keyed hash of the member id and the account's creation time, and the day of ending in the
+ * event time zone (R8-34). Lines written before R8-34 hold the UTC day, which reads the same (see ReapplyEndedMemberships).
+ * The format has no marker or version on purpose: the old code reads the new lines correctly, so a rollback stays safe.
  * The first line is a check value made with the same key, so a wrong key is noticed instead of lines being skipped.
  * The file is only ever appended to: it is never opened in a mode that cuts it short, and never deleted.
  */
@@ -63,7 +65,7 @@ class ErasureList
     }
 
     /**
-     * The hashes of all ended memberships, each with the date of ending. A missing or empty file means none.
+     * The hashes of all ended memberships, each with the day of ending in the event time zone (older lines: the UTC day). A missing or empty file means none.
      *
      * @return array<string, string>
      *
@@ -166,7 +168,7 @@ class ErasureList
         if ($key === null || $hash === null) {
             throw new ErasureListException('The erasure key is missing. Upload the site again, then try once more.');
         }
-        $line = $hash.' '.$at->copy()->utc()->format('Y-m-d').$suffix."\n";
+        $line = $hash.' '.$at->copy()->setTimezone((string) config('ern.event_timezone'))->format('Y-m-d').$suffix."\n";
 
         $old = umask(0077);
         try {

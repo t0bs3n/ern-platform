@@ -163,3 +163,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R4-32: The Book tab shows the Book of Abstracts page by page with search and zoom, using the platform's own copy of pdf.js 5.4.624; nothing loads from another server, and "Open the PDF in a new tab" stays.
 - 2026-12-12 R4-13: The Program tab shows the published program by day and session in the conference's time zone, with "Watch online" for public streams; abstracts show their session line and the list filters by day.
 - 2026-12-12 R4-20: The Sponsors tab lists the shown sponsors by level, and a sponsor band appears at the foot of every tab of the conference, on the conference overview and on Live during the conference.
+- 2026-12-13 R4-21: The lecture team links a teaching unit to its conference abstract; both pages then link to each other, never for the two withheld talks.
+- 2026-12-13 R4-14: Members add talks and program items to their own agenda from the Program tab, see "My agenda" and overlap notices; the agenda is in "Download my data" and is deleted 90 days after the conference.
+- 2026-12-13 R8-34: The list of ended memberships keeps the Berlin day of an ending, so a restore gives a board member the same last day in office as before.
+- 2026-12-13 R4-15: Visitors keep an agenda in their own browser only; after signing in, one button moves it into their account, from the Program tab or the member overview.
+- 2026-12-13 R4-34: The start page thanks the Main sponsors of the upcoming conference with their logos and links to all sponsors.
+- 2026-12-13 R4-16: "Add my agenda to my calendar" downloads a calendar file of the agenda, for members from their account and for visitors from their browser; it holds no names.
+- 2026-12-13 R4-23: A plain list of what the conference pages store (docs/privacy-release-4.md) and the matching section in the privacy policy draft, for the board; new task R4-37 for restores.
+- 2026-12-13 R4-33: The program, the agenda and the abstract pages also show each time in the visitor's own time zone, worked out in the browser; nothing is stored or sent.

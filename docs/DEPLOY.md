@@ -350,6 +350,10 @@ Sponsors removed since the backup are back: the conference team checks the spons
 
 After a restore, the conference team opens **Conference**, then **Author claims**, and checks the claims. A claim a member withdrew or removed after the backup date is back, and a link that was removed shows again. A member who ended the membership is handled by the platform itself (the claims are deleted again). Refused claims older than 90 days are deleted again by the restore.
 
+Until R4-37 is built, the conference team also checks, after a restore, every abstract whose presenters' agreement was unticked or that was hidden on request after the backup date, and unticks or hides it again.
+
+After a restore, a talk a member removed from the personal agenda after the backup date is back in that agenda, and one a member added after it is gone. Rows of conferences that ended more than 90 days ago are deleted again by the restore itself. A member who ended the membership is handled by the platform (the rows are deleted again).
+
 Books of Abstracts are not in the backup either: a book whose file is missing is uploaded again from the ERN folder.
 
 A restore also brings back the two-factor settings of that night: an admin who set up a new phone or new codes since then uses the old ones or asks another admin to remove it.

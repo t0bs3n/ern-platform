@@ -33,6 +33,9 @@
         @endif
 
         @include('saved._move')
+        @if ($agendaConference)
+            @include('conferences._agenda-move', ['conference' => $agendaConference])
+        @endif
 
         <div class="x-cols x-wide-side">
             <div class="x-stack" style="gap:2rem">
@@ -72,6 +75,9 @@
                     <h2 class="x-h2">Your things</h2>
                     <div class="x-things">
                         <a class="x-card x-thing" href="{{ route('saved') }}"><x-icon name="save" /><b>{{ $savedCount ?? 0 }}</b><span>Items in my saved library</span></a>
+                        @if ($agendaConference)
+                            <a class="x-card x-thing" href="{{ route('conferences.show', [$agendaConference, 'program']) }}?mine=1"><x-icon name="cal" /><b>{{ $agendaCount }}</b><span>Talks in my agenda</span></a>
+                        @endif
                     </div>
                 </div>
 
