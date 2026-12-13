@@ -87,7 +87,9 @@ class ConferencePagesTest extends TestCase
     {
         $this->get('/conferences/ernc99')->assertNotFound();
         $this->get('/conferences/ernc27/programme')->assertNotFound();
-        $this->get('/conferences/ernc26/book')->assertNotFound();
+        // R4-19: ERNC26 has the Book tab (its seeded old book address); an upcoming conference and an unknown word do not.
+        $this->get('/conferences/ernc26/pdf')->assertNotFound();
+        $this->get('/conferences/ernc27/book')->assertNotFound();
     }
 
     public function test_the_start_page_follows_the_conference(): void

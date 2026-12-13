@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\ConferenceCreateRequest;
 use App\Http\Requests\Admin\ConferenceRequest;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
+use App\Models\ConferenceAbstractClaim;
 use App\Models\ContentLog;
 use DateTimeZone;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -24,6 +25,14 @@ class ConferenceAdminController extends Controller
         abort_unless(Gate::any(AdminAreaController::TABS['conference'][1]), 403);
 
         return view('admin.conference.index', [
+            // Open author claims by conference (R4-35), for ", K author claims waiting".
+            'openClaims' => Gate::allows('manage-conference')
+                ? ConferenceAbstractClaim::query()->where('conference_abstract_claims.status', ConferenceAbstractClaim::OPEN)
+                    ->join('conference_abstracts', 'conference_abstracts.id', '=', 'conference_abstract_claims.conference_abstract_id')
+                    ->selectRaw('conference_abstracts.conference_id as conference_key, count(*) as total')
+                    ->groupBy('conference_abstracts.conference_id')
+                    ->pluck('total', 'conference_key')
+                : collect(),
             'conferences' => Gate::allows('manage-conference')
                 ? Conference::withCount(['abstracts', 'abstracts as drafts_count' => fn ($q) => $q->where('status', ConferenceAbstract::DRAFT)])->orderByDesc('start_date')->get()
                 : collect(),

@@ -4,12 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Conference\AbstractReading;
 use App\Conference\AbstractSearch;
+use App\Conference\AuthorClaims;
+use App\Conference\PdfJs;
+use App\Conference\ProgramPage;
+use App\Http\Middleware\SecurityHeaders;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
+use App\Models\ConferenceSession;
 use App\Models\Page;
+use App\Support\Input;
 use App\Support\Markdown;
+use App\Teaching\Transcript;
+use App\Teaching\TranscriptSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
@@ -19,6 +28,8 @@ class ConferenceController extends Controller
     public function index(): View
     {
         $past = Conference::past()->get();
+        // The link of the badge "Abstracts (PDF)" (R4-19): the Book tab, for a conference with a file or an old link.
+        $books = $past->mapWithKeys(fn (Conference $c) => [$c->id => $c->bookLink() !== null]);
         // Which past conferences have abstracts as pages, and whether any talk has a video to show (R4-05).
         $pages = [];
         foreach (self::publicAbstracts($past->pluck('id')->all())->groupBy('conference_id') as $id => $rows) {
@@ -29,6 +40,7 @@ class ConferenceController extends Controller
             'featured' => Conference::featured(),
             'past' => $past,
             'pages' => $pages,
+            'books' => $books,
         ]);
     }
 
@@ -49,13 +61,21 @@ class ConferenceController extends Controller
             ->get();
     }
 
-    public function show(Request $request, Conference $conference, ?string $tab = null): View
+    public function show(Request $request, Conference $conference, ?string $tab = null): View|Response
     {
         // A draft is answered exactly like an unknown address (R4-01).
         abort_if($conference->isDraft(), 404);
 
         if ($conference->status === Conference::UPCOMING) {
-            // The call and, when a host is named, the registration tab. Program and sponsors come in release 4.
+            // The call, the Program tab (R4-13), the registration tab when a host is named, and the Sponsors tab when a sponsor is shown (R4-20).
+            if ($tab === 'sponsors') {
+                abort_if($conference->shownSponsors()->isEmpty(), 404);
+
+                return view('conferences.sponsors', ['conference' => $conference, 'programTab' => true]);
+            }
+            if ($tab === 'program') {
+                return $this->program($request, $conference, ['programTab' => true]);
+            }
             if ($tab === 'registration') {
                 abort_unless($conference->hasRegistration(), 404);
 
@@ -64,23 +84,58 @@ class ConferenceController extends Controller
             abort_unless(in_array($tab, [null, 'call'], true), 404);
             $call = Page::where('slug', $conference->slug.'-call-for-abstracts')->first();
 
-            return view('conferences.upcoming', ['conference' => $conference] + Markdown::withSections($call?->body));
+            return view('conferences.upcoming', ['conference' => $conference, 'programTab' => true] + Markdown::withSections($call?->body));
         }
 
         // A past conference: the abstracts as pages (R4-05) when it has published ones, and the summary.
         $abstracts = self::publicAbstracts([$conference->id]);
-        abort_unless(in_array($tab, [null, 'summary', 'abstracts'], true), 404);
+        // The Book of Abstracts as a file or, until it is uploaded, as the link to the current website (R4-19).
+        $book = $conference->bookLink();
+        abort_unless(in_array($tab, [null, 'summary', 'abstracts', 'book', 'program', 'sponsors'], true), 404);
+        // Past conferences keep their sponsors as a record (R4-20); without a shown sponsor there is no tab.
+        abort_if($tab === 'sponsors' && $conference->shownSponsors()->isEmpty(), 404);
         abort_if($tab === 'abstracts' && $abstracts->isEmpty(), 404);
-        $common = ['conference' => $conference, 'abstractCount' => $abstracts->count()];
+        abort_if($tab === 'book' && $book === null, 404);
+        // The Program tab of a past conference exists only for a published program with something in it (R4-13).
+        $sessions = ProgramPage::sessions($conference);
+        $hasProgram = $sessions->contains(fn ($session) => $session->slots->isNotEmpty());
+        abort_if($tab === 'program' && ! $hasProgram, 404);
+        $common = ['conference' => $conference, 'abstractCount' => $abstracts->count(), 'book' => $book, 'programTab' => $hasProgram];
+
+        if ($tab === 'program') {
+            return $this->program($request, $conference, $common, $sessions);
+        }
+
+        if ($tab === 'sponsors') {
+            return view('conferences.sponsors', $common);
+        }
+
+        if ($tab === 'book') {
+            // The viewer only for a stored file: with just the old link there is nothing of ours to fetch (R4-32). Its page also gets
+            // the policy with `worker-src 'self'`; any other tab or answer keeps the site policy.
+            $viewer = $book['own'] ? ['module' => PdfJs::moduleUrl(), 'worker' => PdfJs::workerUrl(), 'src' => route('conferences.book-pdf', $conference->slug, false)] : null;
+            $response = response()->view('conferences.book', $common + ['viewer' => $viewer]);
+            if ($viewer !== null) {
+                $response->headers->set('Content-Security-Policy', SecurityHeaders::BOOK_VIEWER_CSP);
+            }
+
+            return $response;
+        }
 
         if ($tab === 'abstracts' || ($tab === null && $abstracts->isNotEmpty())) {
-            $filters = AbstractSearch::filters($request->query());
+            // The days of the published program join the filters (R4-13); the session line comes from the slot.
+            $placements = ProgramPage::placements($conference, $abstracts);
+            $dayCounts = array_count_values(array_column($placements, 'day'));
+            ksort($dayCounts);
+            $filters = AbstractSearch::filters($request->query(), array_keys($dayCounts));
             $videos = $abstracts->filter(fn (ConferenceAbstract $a) => $a->showsRecording())->count();
 
             return view('conferences.abstracts', $common + [
                 'filters' => $filters,
                 'active' => AbstractSearch::isActive($filters),
-                'list' => AbstractSearch::apply($abstracts, $filters),
+                'list' => AbstractSearch::apply($abstracts, $filters, $placements),
+                'lines' => array_map(fn (array $p) => $p['short'], $placements),
+                'dayCounts' => $dayCounts,
                 'videoCount' => $videos,
                 'onlineCount' => $abstracts->filter(fn (ConferenceAbstract $a) => $a->format === 'online')->count(),
             ]);
@@ -90,10 +145,37 @@ class ConferenceController extends Controller
     }
 
     /**
+     * The Program tab (R4-13) of an upcoming or a past conference: by day, session and room. Before the program is
+     * published an upcoming conference shows the frame text instead. The agenda buttons come in R4-14.
+     *
+     * @param  array<string, mixed>  $common
+     * @param  Collection<int, ConferenceSession>|null  $sessions
+     */
+    private function program(Request $request, Conference $conference, array $common, ?Collection $sessions = null): View
+    {
+        $title = $conference->name.': Program';
+        if (! $conference->programIsPublished()) {
+            // Only an upcoming conference reaches this point: a past one without a program has no tab.
+            return view('conferences.program', $common + [
+                'conference' => $conference, 'published' => false, 'title' => $title,
+                'example' => ProgramPage::newestPastWithProgram(),
+            ]);
+        }
+        $sessions ??= ProgramPage::sessions($conference);
+        $days = ProgramPage::days($conference, $sessions);
+        $day = ProgramPage::chooseDay($days, $request->query('day'));
+
+        return view('conferences.program', $common + [
+            'conference' => $conference, 'published' => true, 'title' => $title,
+            'days' => $days, 'day' => $day, 'cards' => ProgramPage::cardsFor($conference, $sessions, $day),
+        ]);
+    }
+
+    /**
      * One abstract (R4-06). Looked up inside its conference; a draft conference, a draft or hidden abstract
      * and an abstract of another conference answer 404 exactly like an unknown address.
      */
-    public function abstract(string $slug, string $id): View
+    public function abstract(Request $request, string $slug, string $id): View
     {
         $conference = Conference::where('slug', $slug)->first();
         abort_if($conference === null || $conference->isDraft(), 404);
@@ -112,7 +194,25 @@ class ConferenceController extends Controller
 
         $position = $book->search(fn (ConferenceAbstract $a) => $a->id === $abstract->id);
 
+        // The transcript is read only when the recording is shown (R4-10): a withheld, unagreed or "in preparation" row never loads it.
+        $query = '';
+        $passages = [];
+        if ($abstract->showsRecording()) {
+            $stored = ConferenceAbstract::public()->where('conference_id', $conference->id)->whereKey($abstract->id)->value('transcript');
+            $query = mb_substr(trim(Input::text($request->query('tq'))), 0, TranscriptSearch::QUERY_MAX);
+            $passages = Transcript::passages(is_string($stored) ? $stored : null);
+        }
+        $words = TranscriptSearch::words($query);
+        $matches = TranscriptSearch::filter($passages, $words);
+
+        // Author claims (R4-35): the card and the links show to signed-in members only. A guest sees plain names.
+        $member = $request->user();
+        $isMember = $member !== null && $member->can('use-member-area');
+
         return view('conferences.abstract', [
+            'authorLinks' => $isMember ? AuthorClaims::links($abstract) : [],
+            'claimOffered' => $isMember ? AuthorClaims::offered($abstract) : [],
+            'ownClaim' => $isMember ? $member->abstractClaims()->where('conference_abstract_id', $abstract->id)->first() : null,
             'conference' => $conference,
             'abstract' => $abstract,
             'previous' => $position > 0 ? $book[$position - 1] : null,
@@ -122,7 +222,14 @@ class ConferenceController extends Controller
             'citation' => AbstractReading::citation($conference, $abstract),
             // The list tab exists for past conferences only.
             'hasList' => $conference->status === Conference::PAST,
-            'sessionLine' => $abstract->format === 'online' ? 'Pre-recorded talk' : null,
+            // The slot's line when the abstract is in a published program, else "Pre-recorded talk" for an online talk (R4-13).
+            'sessionLine' => ProgramPage::placements($conference, collect([$abstract]))[$abstract->id]['line'] ?? ($abstract->format === 'online' ? 'Pre-recorded talk' : null),
+            'recording' => $abstract->recording(),
+            'passages' => $passages,
+            'matches' => $matches,
+            'matchCount' => count(array_filter($matches)),
+            'words' => $words,
+            'query' => $query,
         ]);
     }
 

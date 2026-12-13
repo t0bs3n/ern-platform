@@ -9,6 +9,9 @@ use App\Mail\MembershipEndRequested;
 use App\Members\EmailChangeLink;
 use App\Members\MembershipKind;
 use App\Members\ProfilePhoto;
+use App\Models\Conference;
+use App\Models\ConferenceAbstract;
+use App\Models\ConferenceAbstractClaim;
 use App\Models\MembershipDecision;
 use App\Models\TeamMember;
 use App\Models\User;
@@ -607,5 +610,33 @@ class ProfileTest extends TestCase
 
         $this->member->forceFill(['show_photo_on_about' => true])->save();
         $this->assertTrue($this->actingAs($this->member)->get('/members/profile/data')->json('show_my_photo_on_about_us'));
+    }
+
+    public function test_download_my_data_lists_the_members_claims_without_ids(): void
+    {
+        $conference = Conference::factory()->create(['name' => 'ERNCX', 'status' => 'past']);
+        $abstract = ConferenceAbstract::factory()->make(['title' => 'A downloaded title', 'authors' => ['Anna Berg', 'Carl Dahl']]);
+        $abstract->conference_id = $conference->id;
+        $abstract->status = 'published';
+        $abstract->save();
+        $other = User::factory()->create();
+        (new ConferenceAbstractClaim)->forceFill([
+            'conference_abstract_id' => $abstract->id, 'user_id' => $this->member->id, 'author_position' => 1, 'author_name' => 'Carl Dahl',
+            'note' => 'My own note', 'status' => 'refused', 'refusal_reason' => 'Please ask the first author.', 'decided_at' => '2026-12-10 10:00:00',
+        ])->save();
+        (new ConferenceAbstractClaim)->forceFill([
+            'conference_abstract_id' => $abstract->id, 'user_id' => $other->id, 'author_position' => 0, 'author_name' => 'Anna Berg',
+            'note' => 'Somebody elses note', 'status' => 'open',
+        ])->save();
+
+        $response = $this->actingAs($this->member)->get('/members/profile/data')->assertOk();
+        $claims = $response->json('abstract_claims');
+
+        $this->assertCount(1, $claims);
+        $this->assertSame(['conference', 'abstract_title', 'author_as_listed', 'note', 'status', 'refusal_reason', 'claimed_at', 'decided_at'], array_keys($claims[0]));
+        $this->assertSame(['ERNCX', 'A downloaded title', 'Carl Dahl', 'My own note', 'Not confirmed', 'Please ask the first author.'], array_slice(array_values($claims[0]), 0, 6));
+        $this->assertSame('2026-12-10T10:00:00+00:00', $claims[0]['decided_at']);
+        $this->assertStringNotContainsString('Somebody elses note', $response->getContent());
+        $this->assertStringNotContainsString('conference_abstract_id', $response->getContent());
     }
 }

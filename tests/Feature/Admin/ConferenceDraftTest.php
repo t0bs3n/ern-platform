@@ -223,6 +223,19 @@ class ConferenceDraftTest extends TestCase
         $this->assertNull(Conference::where('slug', 'ernc27')->value('hero_note'));
     }
 
+    public function test_the_program_note_is_saved_limited_and_shown_in_the_form(): void
+    {
+        $base = ['theme' => 'x', 'place' => 'x', 'mode' => 'x', 'start_date' => '2027-11-09', 'end_date' => '2027-11-11', 'status' => 'upcoming'];
+        $team = $this->team();
+
+        $this->actingAs($team)->put('/admin/conference/ernc27', $base + ['program_note' => str_repeat('a', 5001)])->assertSessionHasErrors('program_note');
+        $this->actingAs($team)->put('/admin/conference/ernc27', $base + ['program_note' => 'An invented **note**'])->assertSessionHasNoErrors();
+        $this->assertSame('An invented **note**', Conference::where('slug', 'ernc27')->value('program_note'));
+        $this->actingAs($team)->get('/admin/conference/ernc27')->assertOk()->assertSee('Note before the program is published')->assertSee('An invented **note**');
+        $this->actingAs($team)->put('/admin/conference/ernc27', $base + ['program_note' => ''])->assertSessionHasNoErrors();
+        $this->assertNull(Conference::where('slug', 'ernc27')->value('program_note'));
+    }
+
     public function test_the_short_line_shows_under_the_title(): void
     {
         Conference::where('slug', 'ernc26')->update(['hero_note' => '163 participants from 29 countries (invented)']);

@@ -3,9 +3,9 @@
 
     $providerName = $recording && $recording->provider === \App\Teaching\Recording::YOUTUBE ? 'YouTube' : 'Twitch';
 @endphp
-{{-- The player box and the chapters of a unit (R3-07). Also used by the lecture page (R3-12). Needs $unit (title), $recording (or null) and $chapters. --}}
+{{-- The player box and the chapters of a unit (R3-07). Also used by the lecture page (R3-12). Needs $unit (title; the abstract page passes $playerTitle instead), $recording (or null) and $chapters. Optional: $playerTitle, $preparationNote. --}}
 {{-- Nothing loads from YouTube or Twitch until the visitor presses "Play here" (docs/DECISIONS.md: no third parties on page load). --}}
-<div class="x-video" id="unit-player"@if ($recording) data-embed="{{ $recording->embedUrl(0) }}" data-title="Recording: {{ $unit->title }}"@endif>
+<div class="x-video" id="unit-player"@if ($recording) data-embed="{{ $recording->embedUrl(0) }}" data-title="Recording: {{ $playerTitle ?? $unit->title }}"@endif>
     <img src="{{ asset('img/hall.jpg') }}" alt="">
     <div class="x-video-over">
         @if ($recording)
@@ -16,6 +16,7 @@
             </div>
         @else
             <strong>{{ $preparationText ?? 'The recording of this unit is in preparation.' }}</strong>
+            @if (filled($preparationNote ?? null))<span class="x-video-cap">{{ $preparationNote }}</span>@endif
         @endif
     </div>
 </div>

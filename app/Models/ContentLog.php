@@ -24,6 +24,11 @@ class ContentLog extends Model
 
     public const KIND_ABSTRACT = 'abstract';
 
+    public const KIND_PROGRAM = 'program';
+
+    // An author claim on an abstract (R4-35): the decision of the conference team. Ids only.
+    public const KIND_ABSTRACT_CLAIM = 'abstract_claim';
+
     public const CREATED = 'created';
 
     public const EDITED = 'edited';
@@ -35,6 +40,24 @@ class ContentLog extends Model
     public const HIDDEN = 'hidden';
 
     public const AGREEMENT = 'agreement';
+
+    // Rooms of the program (R4-11). Sessions use created, edited and deleted.
+    public const ROOM_ADDED = 'room_added';
+
+    public const ROOM_EDITED = 'room_edited';
+
+    public const ROOM_REMOVED = 'room_removed';
+
+    // Talks and items of the program (R4-12): the item is the slot id.
+    public const SLOT_ADDED = 'slot_added';
+
+    public const SLOT_EDITED = 'slot_edited';
+
+    public const SLOT_REMOVED = 'slot_removed';
+
+    public const CONFIRMED = 'confirmed';
+
+    public const REFUSED = 'refused';
 
     public const LINKED = 'linked';
 

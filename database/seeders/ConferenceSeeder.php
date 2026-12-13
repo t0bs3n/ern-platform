@@ -4,7 +4,9 @@ namespace Database\Seeders;
 
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
+use App\Models\ConferenceAbstractClaim;
 use App\Models\Publication;
+use App\Models\User;
 use App\Teaching\WithheldTalks;
 use Database\Seeders\Concerns\LocalOnly;
 use Illuminate\Database\Seeder;
@@ -121,6 +123,38 @@ class ConferenceSeeder extends Seeder
 
         $this->seed('ernc26', 'EX26', 24, true);
         $this->seed('ernc27', 'EX27', 12, false);
+        $this->claims();
+    }
+
+    /**
+     * Two invented author claims (R4-35), only when the invented members of MemberSeeder are there: one confirmed (the
+     * link shows on the abstract page and the researcher page) and one that waits for the conference team. Both
+     * members and both abstracts are invented. A claim that exists is skipped.
+     */
+    private function claims(): void
+    {
+        $rows = [['Rafael', 'Monteiro', 'EX26-02', ConferenceAbstractClaim::CONFIRMED], ['Ji-ho', 'Baek', 'EX26-06', ConferenceAbstractClaim::OPEN]];
+        foreach ($rows as [$first, $last, $ref, $status]) {
+            $member = User::where('first_name', $first)->where('last_name', $last)->first();
+            $abstract = ConferenceAbstract::where('ref', $ref)->first();
+            if ($member === null || $abstract === null || ! is_array($abstract->authors) || $abstract->authors === []) {
+                continue;
+            }
+            if (ConferenceAbstractClaim::where('user_id', $member->id)->where('conference_abstract_id', $abstract->id)->exists()) {
+                continue;
+            }
+            $confirmed = $status === ConferenceAbstractClaim::CONFIRMED;
+            (new ConferenceAbstractClaim)->forceFill([
+                'conference_abstract_id' => $abstract->id,
+                'user_id' => $member->id,
+                'author_position' => 0,
+                'author_name' => (string) $abstract->authors[0],
+                'note' => $confirmed ? null : 'An invented note: I presented this talk with my team.',
+                'status' => $status,
+                'confirmed_position' => $confirmed ? 0 : null,
+                'decided_at' => $confirmed ? now() : null,
+            ])->save();
+        }
     }
 
     private function seed(string $slug, string $prefix, int $count, bool $withBook): void

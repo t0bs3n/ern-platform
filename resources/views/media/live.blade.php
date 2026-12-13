@@ -54,4 +54,7 @@
             </dl>
         </div>
     </div>
+    @if ($sponsored)
+        @include('conferences._sponsor-band', ['conference' => $sponsored])
+    @endif
 @endsection

@@ -202,8 +202,9 @@ Three things in this release are about real people, so they follow the same rule
 - **R4-27 Books of Abstracts as files, and the upload limit (about 20 minutes).**
   1. Download the published PDFs of the past Books of Abstracts from the current site (they are public). Do this for every past conference, not only ERNC26: the older ones will be shown in the viewer, since they exist only as PDFs. Keep them in the ERN folder: the platform's nightly backup holds the database, not these files, so after a restore they are uploaded again.
   2. Check the size of each file. Each must be under 40 MB. If one is larger, tell Claude.
-  3. In the all-inkl customer area, set the PHP settings of staging and live so that a 40 MB file fits: upload limit (`upload_max_filesize`) at least 41 MB and post limit (`post_max_size`) at least 42 MB. Tell Claude the values you set (they are not secrets).
-  4. Type `/done R4-27`.
+  3. In the all-inkl customer area, set the PHP settings of staging and live so that a 40 MB file fits: upload limit (`upload_max_filesize`) at least 41 MB, post limit (`post_max_size`) at least 42 MB, and the input time (`max_input_time`) at least 300 seconds. Tell Claude the values you set (they are not secrets).
+  4. Check whether the books print e-mail addresses of authors and tell Claude; the privacy list (R4-23) then says the books are shown exactly as printed.
+  5. Type `/done R4-27`.
 - **Conference team (when going live, R4-31).** Give the role "Conference team" to each member of the ERN conference committee on live, and only to them.
 - **R4-30 Release check (about two hours for the tester).**
   1. Start the upload to staging with its button on GitHub.

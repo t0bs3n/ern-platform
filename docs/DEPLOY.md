@@ -148,6 +148,19 @@ You can test the password by hand as well: open the staging address in a private
 
 **Never change** the file `ern-next/.htaccess`. The customer area writes it for the directory password, and a wrong line there can switch the password off.
 
+## Updates on the four fixed dates
+
+Four dates a year (and at once for a security release), Claude does these steps. Uploading is still your button, through staging.
+
+1. **Composer packages.** Update them, run `composer check` and `composer audit`. Dependabot proposes the updates.
+2. **pdf.js (the Book of Abstracts viewer), which no tool watches.** Not Dependabot, not `composer audit`: it is a copy in `public/vendor/pdfjs/`.
+   1. Take the newest `pdfjs-dist` release that is at least two weeks old. Read its release notes.
+   2. Fetch and check it as described in `public/vendor/pdfjs/README.md`. Replace the version folder and delete the old one.
+   3. Update `App\Conference\PdfJs::VERSION`, the README, the version line in `docs/DECISIONS.md` section 1, and the copy of the `.textLayer` rules in `public/css/ern.css`.
+   4. Run `composer check` and the browser check of the viewer (pages turn, search finds a word, the fallback shows when the worker is blocked).
+   5. After the upload to staging, click through the "Book as PDF" tab there: the viewer must draw a page, not show the line "The viewer could not open this file."
+   6. Do the same at once for a pdf.js security release (Mozilla's advisories, or the GitHub advisories for `pdfjs-dist`).
+
 ## Scheduled jobs (cron)
 
 The platform has jobs that must run by themselves:
@@ -334,6 +347,10 @@ What a restore does:
 - It compares the admin, final editor and member-management roles before and after, and prints how many members differ. If that number is not 0, an admin opens **System** and checks each change in the card "Last restore". The output of the workflow is public, so it shows numbers only, never a name or a member number.
 
 Sponsors removed since the backup are back: the conference team checks the sponsor lists. Logo files are not in the backup: a sponsor whose file is missing shows its name, and the team uploads the logo again.
+
+After a restore, the conference team opens **Conference**, then **Author claims**, and checks the claims. A claim a member withdrew or removed after the backup date is back, and a link that was removed shows again. A member who ended the membership is handled by the platform itself (the claims are deleted again). Refused claims older than 90 days are deleted again by the restore.
+
+Books of Abstracts are not in the backup either: a book whose file is missing is uploaded again from the ERN folder.
 
 A restore also brings back the two-factor settings of that night: an admin who set up a new phone or new codes since then uses the old ones or asks another admin to remove it.
 

@@ -3,12 +3,15 @@
 namespace Tests\Feature\Conference;
 
 use App\Conference\AbstractLists;
+use App\Conference\AuthorClaims;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
+use App\Models\ConferenceAbstractClaim;
 use App\Models\Publication;
 use App\Teaching\WithheldTalks;
 use Database\Seeders\ConferenceSeeder;
 use Database\Seeders\ContentSeeder;
+use Database\Seeders\MemberSeeder;
 use Database\Seeders\PublicationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -273,5 +276,32 @@ class ConferenceSeederTest extends TestCase
         foreach (ConferenceAbstract::all() as $row) {
             $this->assertCount(2, $row->references);
         }
+    }
+
+    public function test_seeded_claims_belong_to_invented_members_and_invented_abstracts(): void
+    {
+        $this->seed(MemberSeeder::class);
+        $this->seedAll();
+        $this->seed(ConferenceSeeder::class);
+
+        $claims = ConferenceAbstractClaim::with(['member', 'conferenceAbstract'])->orderBy('id')->get();
+        $this->assertCount(2, $claims);
+        $this->assertSame(['confirmed', 'open'], $claims->pluck('status')->all());
+        foreach ($claims as $claim) {
+            $this->assertStringEndsWith('(example)', (string) $claim->member->institution);
+            $this->assertStringStartsWith('EX2', (string) $claim->conferenceAbstract->ref);
+            $this->assertSame($claim->conferenceAbstract->authors[$claim->author_position], $claim->author_name);
+        }
+        // The confirmed one makes a link and an entry on the researcher page.
+        $confirmed = $claims[0];
+        $this->assertSame([0], array_keys(AuthorClaims::links($confirmed->conferenceAbstract)));
+        $this->assertCount(1, AuthorClaims::confirmedFor($confirmed->member));
+    }
+
+    public function test_without_the_invented_members_no_claim_is_made(): void
+    {
+        $this->seedAll();
+
+        $this->assertSame(0, ConferenceAbstractClaim::count());
     }
 }

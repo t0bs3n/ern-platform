@@ -23,6 +23,7 @@
             <x-select name="timezone" label="Time zone" :options="$zones" :value="old('timezone', $conference->timezone)" mark="required" />
             <x-field name="time_label" label="Time zone name shown" :value="old('time_label', $conference->time_label)" help="For example Raleigh time" mark="required" />
         </div>
+        <x-textarea name="program_note" label="Note before the program is published" :value="old('program_note', $conference->program_note)" rows="5" help="Shown on the Program tab until you publish the program. You can use Markdown. At most 5000 characters." />
         @unless ($conference->isDraft())
         <fieldset class="x-fieldset" id="f-status" @error('status') aria-describedby="f-status-err" @enderror>
             <legend>Status</legend>

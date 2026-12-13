@@ -37,6 +37,7 @@
                 </div>
             </div>
         </section>
+        @include('conferences._sponsor-band', ['conference' => $featured])
     @else
         <section class="hero-section x-short x-hero-conf">
             <div class="container-ern"><div style="max-width:64rem"><h1>Conferences</h1></div></div>
@@ -61,8 +62,8 @@
                             @php $entry = $pages[$conference->id] ?? null; @endphp
                             @if ($entry)
                                 <a href="{{ route('conferences.show', [$conference, 'abstracts']) }}" class="badge-circle">Abstracts<span class="x-vh"> of {{ $conference->name }}</span></a>
-                            @elseif ($conference->book_pdf_url)
-                                <a href="{{ $conference->book_pdf_url }}" target="_blank" rel="noopener noreferrer" class="badge-circle">Abstracts (PDF)<span class="x-vh"> of {{ $conference->name }} (opens in a new tab)</span></a>
+                            @elseif ($books[$conference->id] ?? false)
+                                <a href="{{ route('conferences.show', [$conference, 'book']) }}" class="badge-circle">Abstracts (PDF)<span class="x-vh"> of {{ $conference->name }}</span></a>
                             @endif
                             @if ($entry && $entry['videos'] > 0)
                                 <a href="{{ route('conferences.show', [$conference, 'abstracts']) }}?video=1" class="badge-circle">Videos<span class="x-vh"> of {{ $conference->name }}</span></a>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Conference\AuthorClaims;
 use App\Enums\Role;
 use App\Http\Requests\ProfileRequest;
 use App\Mail\ConfirmNewEmail;
@@ -43,7 +44,7 @@ class ProfileController extends Controller
 {
     public function show(Request $request): View
     {
-        $view = view('members.profile', ['member' => $request->user()]);
+        $view = view('members.profile', ['member' => $request->user(), 'claims' => AuthorClaims::forMember($request->user())]);
 
         // A photo above the hosting's upload size never reaches the photo address (the framework refuses it first), so the
         // refusal comes back as this fixed address (R8-17). Only this one word is read.
@@ -262,6 +263,17 @@ class ProfileController extends Controller
             'saved_searches' => $member->savedSearches()->orderBy('created_at')->orderBy('id')->get()
                 ->map(fn ($s) => ['label' => $s->toQuery()->label(), 'params' => $s->toQuery()->toParams(), 'saved_at' => $time($s->created_at)])->values()->all(),
             'lecture_proposals' => $this->proposalsForDownload($member, $time),
+            // R4-35: the member's author claims. Never an id, never who decided.
+            'abstract_claims' => AuthorClaims::forMember($member)->sortBy('id')->map(fn ($claim) => [
+                'conference' => $claim->conferenceAbstract?->conference?->name,
+                'abstract_title' => $claim->conferenceAbstract?->title,
+                'author_as_listed' => $claim->author_name,
+                'note' => $claim->note,
+                'status' => $claim->statusLabel(),
+                'refusal_reason' => $claim->refusal_reason,
+                'claimed_at' => $time($claim->created_at),
+                'decided_at' => $time($claim->decided_at),
+            ])->values()->all(),
             'kind_of_membership' => MembershipKind::labelOf($member->membership_kind),
             'honorary_member' => (bool) $member->honorary,
             'assembly_invitations_by_post' => (bool) $member->invite_by_post,

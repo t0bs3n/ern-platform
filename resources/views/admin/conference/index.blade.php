@@ -15,16 +15,35 @@
                             @if ($conference->isDraft())
                                 <span class="x-tag x-grey">Draft, not public</span>
                             @endif
-                            <small class="x-muted">{{ $conference->abstracts_count }} {{ $conference->abstracts_count === 1 ? 'abstract' : 'abstracts' }}, {{ $conference->drafts_count }} {{ $conference->drafts_count === 1 ? 'draft' : 'drafts' }}</small>
+                            <small class="x-muted">{{ $conference->abstracts_count }} {{ $conference->abstracts_count === 1 ? 'abstract' : 'abstracts' }}, {{ $conference->drafts_count }} {{ $conference->drafts_count === 1 ? 'draft' : 'drafts' }}{{ ($waiting = (int) ($openClaims[$conference->id] ?? 0)) > 0 ? ', '.$waiting.' author '.($waiting === 1 ? 'claim' : 'claims').' waiting' : '' }}</small>
                         </span>
                         <span class="x-row">
                             <a class="x-link" href="{{ route('admin.conference.abstracts.index', $conference) }}">Abstracts<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            <a class="x-link" href="{{ route('admin.conference.program.index', $conference) }}">Program<span class="x-vh"> of {{ $conference->name }}</span></a>
+                            <a class="x-link" href="{{ route('admin.conference.book.edit', $conference) }}">Book<span class="x-vh"> of Abstracts of {{ $conference->name }}</span></a>
+                            <a class="x-link" href="{{ route('admin.conference.claims.index', $conference) }}">Author claims<span class="x-vh"> of {{ $conference->name }}</span></a>
                             <a class="x-link" href="{{ route('admin.conference.sponsors.index', $conference) }}">Sponsors<span class="x-vh"> of {{ $conference->name }}</span></a>
                             <a class="x-link" href="{{ route('admin.conference.edit', $conference) }}">Edit<span class="x-vh"> {{ $conference->name }}</span></a>
                         </span>
                     </li>
                 @endforeach
             </ul>
+        </div>
+        <div class="x-card">
+            <h2 class="x-card-h">Program</h2>
+            <p class="x-muted">Place the accepted abstracts into sessions and halls. The result is the program page.</p>
+            @if ($conferences->isNotEmpty())
+                {{-- The newest conference by its first day, a draft included. --}}
+                <a class="btn btn-outline x-btn-sm" href="{{ route('admin.conference.program.index', $conferences->first()) }}">Build the program</a>
+            @endif
+        </div>
+        <div class="x-card">
+            <h2 class="x-card-h">Book of Abstracts</h2>
+            <p class="x-muted">Upload the PDF and publish the abstracts as pages.</p>
+            @if ($conferences->isNotEmpty())
+                {{-- The newest conference by its first day, a draft included (the same rule as the Sponsors card). --}}
+                <a class="btn btn-outline x-btn-sm" href="{{ route('admin.conference.book.edit', $conferences->first()) }}">Upload the PDF</a>
+            @endif
         </div>
         <div class="x-card">
             <h2 class="x-card-h">Sponsors</h2>

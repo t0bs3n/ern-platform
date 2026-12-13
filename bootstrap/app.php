@@ -75,10 +75,17 @@ return Application::configure(basePath: dirname(__DIR__))
         // A photo above the hosting's post limit (R8-17): the framework refuses it in its first middleware, before sign-in and
         // the session exist. A plain page would say only "413", so the member is sent back to the profile with the plain message.
         $exceptions->render(function (PostTooLargeException $e, Request $request) {
-            if (! ($request->isMethod('POST') && $request->is('members/profile/photo'))) {
+            if (! $request->isMethod('POST')) {
                 return null;
             }
-            $redirect = redirect('/members/profile?photo=too-large');
+            if ($request->is('members/profile/photo')) {
+                $redirect = redirect('/members/profile?photo=too-large');
+            } elseif ($request->is('admin/conference/*/book') && preg_match('#\Aadmin/conference/([a-z0-9-]+)/book\z#', $request->path(), $found) === 1) {
+                // The Book of Abstracts (R4-19, up to 40 MB): the same way back, to the page with the plain message.
+                $redirect = redirect('/admin/conference/'.$found[1].'/book?file=too-large');
+            } else {
+                return null;
+            }
 
             // This answer also comes before SecurityHeaders, so the headers are added here.
             return (new SecurityHeaders)->handle($request, fn () => $redirect);

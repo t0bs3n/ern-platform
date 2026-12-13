@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\KeyedRows;
+use App\Conference\BookPdf;
 use App\Support\Markdown;
 use Database\Factories\ConferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,7 +18,7 @@ use Illuminate\Support\HtmlString;
 /**
  * An ERN conference (R1-06). Key dates are a list of {label, date}.
  */
-#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note', 'registration_host', 'registration_button', 'registration_url', 'registration_opens_on'])]
+#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note', 'program_note', 'registration_host', 'registration_button', 'registration_url', 'registration_opens_on'])]
 class Conference extends Model
 {
     /** @use HasFactory<ConferenceFactory> */
@@ -44,6 +45,9 @@ class Conference extends Model
             'facts' => 'array',
             'key_dates' => 'array',
             'registration_opens_on' => 'date',
+            'program_published_at' => 'datetime',
+            'book_pdf_pages' => 'integer',
+            'book_pdf_bytes' => 'integer',
             'registration_facts' => KeyedRows::class.':label,text',
         ];
     }
@@ -89,6 +93,78 @@ class Conference extends Model
                 fn (ConferenceSponsor $a, ConferenceSponsor $b) => $a->id <=> $b->id,
             ])
             ->values();
+    }
+
+    /** @var Collection<int, ConferenceSponsor>|null */
+    private ?Collection $shownSponsorsMemo = null;
+
+    /**
+     * The shown sponsors in order, read once per request (the tabs, the band and the Sponsors tab all ask). Each one knows
+     * its conference, so a logo address needs no further query (R4-20).
+     *
+     * @return Collection<int, ConferenceSponsor>
+     */
+    public function shownSponsors(): Collection
+    {
+        return $this->shownSponsorsMemo ??= $this->sponsorsInOrder()->each(fn (ConferenceSponsor $s) => $s->setRelation('conference', $this));
+    }
+
+    /** True from the first to the last day, counted in the conference's own time zone (R4-20: the band on ERN Live). */
+    public function isOnNow(): bool
+    {
+        $today = now($this->timezone)->toDateString();
+
+        return $today >= $this->start_date->toDateString() && $today <= $this->end_date->toDateString();
+    }
+
+    /**
+     * The rooms of this conference, in the order of the program (R4-11): position, then name.
+     *
+     * @return HasMany<ConferenceRoom, $this>
+     */
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(ConferenceRoom::class)->orderBy('position')->orderBy('name')->orderBy('id');
+    }
+
+    /**
+     * The sessions of this conference by start (R4-11).
+     *
+     * @return HasMany<ConferenceSession, $this>
+     */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(ConferenceSession::class)->orderBy('starts_at')->orderBy('id');
+    }
+
+    /** True once "Publish the program" was pressed and not taken back (R4-12; question 5). */
+    public function programIsPublished(): bool
+    {
+        return $this->program_published_at !== null;
+    }
+
+    /** True when a Book of Abstracts file is stored for this conference and lies on the disk (R4-19). */
+    public function hasBookFile(): bool
+    {
+        return BookPdf::exists($this->book_pdf_path, $this->id);
+    }
+
+    /**
+     * Where the Book of Abstracts can be read (R4-19): the stored file at its own address, else the link to the current website.
+     * Null when there is neither. One computation for the tab, the summary and the overview.
+     *
+     * @return array{url: string, own: bool, pages: ?int, bytes: ?int}|null
+     */
+    public function bookLink(): ?array
+    {
+        if ($this->hasBookFile()) {
+            return ['url' => route('conferences.book-pdf', $this->slug), 'own' => true, 'pages' => $this->book_pdf_pages, 'bytes' => $this->book_pdf_bytes];
+        }
+        if (filled($this->book_pdf_url)) {
+            return ['url' => (string) $this->book_pdf_url, 'own' => false, 'pages' => null, 'bytes' => null];
+        }
+
+        return null;
     }
 
     public function isDraft(): bool
@@ -206,5 +282,11 @@ class Conference extends Model
     public function summaryHtml(): HtmlString
     {
         return Markdown::toHtml($this->summary);
+    }
+
+    /** The note on the Program tab before the program is published (R4-13): Markdown, raw HTML off. */
+    public function programNoteHtml(): HtmlString
+    {
+        return Markdown::toHtml($this->program_note);
     }
 }

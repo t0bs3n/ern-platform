@@ -249,8 +249,9 @@ class ConferenceAbstractsListTest extends TestCase
         $this->assertStringContainsString('href="'.url('/conferences/exconf-list/abstracts').'" class="badge-circle">Abstracts<', $html);
         $this->assertStringNotContainsString('href="https://example.com/book.pdf"', $html);
         $this->assertStringContainsString('href="https://example.com/videos"', $html);
-        $this->assertStringContainsString('href="https://example.com/other.pdf"', $html);
-        $this->assertStringContainsString('>Abstracts (PDF)<', $html);
+        // R4-19: the badge opens the Book tab in the same window; the old address is that tab's button.
+        $this->assertStringNotContainsString('href="https://example.com/other.pdf"', $html);
+        $this->assertStringContainsString('href="'.url('/conferences/exconf-pdf/book').'" class="badge-circle">Abstracts (PDF)<', $html);
 
         $this->video('Invented entry with video');
         $html = $this->get('/conferences')->getContent();

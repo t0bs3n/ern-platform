@@ -13,6 +13,8 @@ use App\Models\AssemblyAttendance;
 use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
 use App\Models\Conference;
+use App\Models\ConferenceAbstract;
+use App\Models\ConferenceAbstractClaim;
 use App\Models\LectureProposal;
 use App\Models\MembershipApplication;
 use App\Models\News;
@@ -141,6 +143,26 @@ class BackupTest extends TestCase
         $this->artisan('ern:restore-backup', ['file' => 'db-2027-01-01-100000.sql.gz'])->assertSuccessful();
 
         $this->assertDatabaseCount('membership_applications', 0);
+    }
+
+    public function test_a_restore_does_not_bring_back_a_refused_claim_older_than_90_days(): void
+    {
+        $this->travelTo('2027-01-01 10:00');
+        $conference = Conference::factory()->create(['status' => 'past']);
+        $abstract = ConferenceAbstract::factory()->make(['authors' => ['A One']]);
+        $abstract->conference_id = $conference->id;
+        $abstract->status = 'published';
+        $abstract->save();
+        (new ConferenceAbstractClaim)->forceFill([
+            'conference_abstract_id' => $abstract->id, 'user_id' => User::factory()->create()->id, 'author_position' => 0,
+            'author_name' => 'A One', 'status' => 'refused', 'refusal_reason' => 'No.', 'decided_at' => now(),
+        ])->save();
+        $this->artisan('ern:backup-database');
+
+        $this->travelTo('2027-04-15 10:00');
+        $this->artisan('ern:restore-backup', ['file' => 'db-2027-01-01-100000.sql.gz'])->assertSuccessful();
+
+        $this->assertDatabaseCount('conference_abstract_claims', 0);
     }
 
     public function test_on_the_live_site_a_restore_needs_force(): void

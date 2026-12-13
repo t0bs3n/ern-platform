@@ -1,0 +1,4 @@
+# Module scripts must come back with a JavaScript type, or the browser refuses to load them.
+<IfModule mod_mime.c>
+    AddType text/javascript .mjs
+</IfModule>

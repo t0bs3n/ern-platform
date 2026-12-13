@@ -155,3 +155,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R4-05: Past conferences with abstracts get the tab "Abstracts and talks" with search, keyword, pre-recorded and video filters; withheld talks never show a video tag.
 - 2026-12-12 R4-09: The conference team adds a recording, transcript and the presenters' agreement to an abstract; every change of the agreement is kept as a history; the two withheld talks refuse all of it.
 - 2026-12-12 R4-06: Each abstract has its own page with sections, keywords, references with DOI links, "Cite this abstract" in APA 7, more by the same authors, related talks and the previous and next abstract.
+- 2026-12-12 R4-11: The conference team sets up rooms and sessions by day in the conference's time zone, with an optional public stream link; meeting links are refused.
+- 2026-12-12 R4-10: The abstract page shows the recording (loaded only after "Play here") and the searchable transcript when the presenters agreed; otherwise nothing about a video is revealed.
+- 2026-12-12 R4-19: The conference team uploads the Book of Abstracts as a PDF; past conferences get the tab "Book as PDF" or "Book of Abstracts" with "Open the PDF in a new tab".
+- 2026-12-12 R4-35: A member claims their own abstract; after the conference team confirms, signed-in members see a link to the member's researcher page, which lists the abstract. No e-mail.
+- 2026-12-12 R4-12: The conference team places talks and items into sessions with rooms and times, sees warnings for overlaps, and publishes the program or takes it offline.
+- 2026-12-12 R4-32: The Book tab shows the Book of Abstracts page by page with search and zoom, using the platform's own copy of pdf.js 5.4.624; nothing loads from another server, and "Open the PDF in a new tab" stays.
+- 2026-12-12 R4-13: The Program tab shows the published program by day and session in the conference's time zone, with "Watch online" for public streams; abstracts show their session line and the list filters by day.
+- 2026-12-12 R4-20: The Sponsors tab lists the shown sponsors by level, and a sponsor band appears at the foot of every tab of the conference, on the conference overview and on Live during the conference.

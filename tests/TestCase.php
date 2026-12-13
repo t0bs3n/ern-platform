@@ -52,6 +52,9 @@ abstract class TestCase extends BaseTestCase
 
     protected function tearDown(): void
     {
+        // A test that runs as "production" makes the site set trusted hosts, and they last for the whole run (static). Clear them
+        // after every test, so that the result does not depend on the order in which the files are found (R4-19).
+        \Illuminate\Http\Request::setTrustedHosts([]);
         if ($this->erasureFolder !== null && is_dir($this->erasureFolder)) {
             File::deleteDirectory($this->erasureFolder);
         }

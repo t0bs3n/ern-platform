@@ -4,6 +4,7 @@ namespace Tests\Feature\Members;
 
 use App\Assembly\CastBallot;
 use App\Assembly\Eligibility;
+use App\Conference\AuthorClaims;
 use App\Database\SavedSearches;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
@@ -12,6 +13,9 @@ use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
 use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
+use App\Models\Conference;
+use App\Models\ConferenceAbstract;
+use App\Models\ConferenceAbstractClaim;
 use App\Models\ContentLog;
 use App\Models\LectureProposal;
 use App\Models\MemberMailing;
@@ -454,5 +458,39 @@ class AnonymizeMemberTest extends TestCase
         $this->assertNull($candidate->user_id);
         $this->assertSame(['Vera Invented', 3, 1, AssemblyCandidate::ELECTED], [$candidate->name, (int) $candidate->votes, (int) $candidate->rank, $candidate->outcome]);
         $this->assertTrue((bool) $solo->fresh()->passed);
+    }
+
+    public function test_ending_a_membership_deletes_claims_and_links(): void
+    {
+        $conference = Conference::factory()->create(['status' => 'past']);
+        $abstract = ConferenceAbstract::factory()->make(['authors' => ['Anna Berg', 'Carl Dahl']]);
+        $abstract->conference_id = $conference->id;
+        $abstract->status = 'published';
+        $abstract->save();
+        $leaving = User::factory()->create(['listed_in_directory' => true]);
+        $staying = User::factory()->create(['listed_in_directory' => true]);
+        foreach ([[$leaving, 0], [$staying, 1]] as [$member, $position]) {
+            (new ConferenceAbstractClaim)->forceFill([
+                'conference_abstract_id' => $abstract->id, 'user_id' => $member->id, 'author_position' => $position,
+                'author_name' => $abstract->authors[$position], 'note' => 'A private note', 'status' => 'confirmed',
+                'confirmed_position' => $position, 'decided_at' => now(),
+            ])->save();
+        }
+        $this->assertSame(2, ConferenceAbstractClaim::count());
+
+        app(AnonymizeMember::class)($leaving, now());
+
+        $this->assertSame(0, DB::table('conference_abstract_claims')->where('user_id', $leaving->id)->count());
+        $this->assertSame(1, DB::table('conference_abstract_claims')->where('user_id', $staying->id)->count());
+        $this->assertSame([1], array_keys(AuthorClaims::links($abstract->fresh())));
+        $this->assertSame('delete', AnonymizeMember::REFERENCES['conference_abstract_claims.user_id']);
+
+        // After a restore the claim is back with the old row: ending it again deletes it again.
+        (new ConferenceAbstractClaim)->forceFill([
+            'conference_abstract_id' => $abstract->id, 'user_id' => $leaving->id, 'author_position' => 0, 'author_name' => 'Anna Berg',
+            'note' => null, 'status' => 'open',
+        ])->save();
+        app(AnonymizeMember::class)($leaving->fresh(), now());
+        $this->assertSame(0, DB::table('conference_abstract_claims')->where('user_id', $leaving->id)->count());
     }
 }

@@ -104,6 +104,8 @@ class RestoreErasureTest extends TestCase
 
     public function test_a_restore_removes_a_linked_volunteer_entry_again_and_keeps_the_board_entry(): void
     {
+        // Midday: the erasure list keeps only the UTC day of an ending, so near midnight the Berlin day can differ by one.
+        $this->travelTo(now('UTC')->addDay()->setTime(12, 0));
         $volunteer = TeamMember::create(['group' => 'governance', 'name' => 'Lukas Brandt', 'role_title' => 'Volunteer (example)']);
         $board = TeamMember::create(['group' => 'board', 'name' => 'Lukas Brandt', 'role_title' => 'Treasurer', 'term_from' => '2024-01-01']);
         foreach ([$volunteer, $board] as $entry) {

@@ -1,10 +1,16 @@
-@extends('layouts.site', ['nav' => 'conferences', 'title' => $abstract->title, 'description' => 'Abstract from the '.$conference->name.' Book of Abstracts: '.$abstract->byline])
+@extends('layouts.site', ['formerr' => 'sent', 'nav' => 'conferences', 'title' => $abstract->title, 'description' => 'Abstract from the '.$conference->name.' Book of Abstracts: '.$abstract->byline])
+
+@push('head')
+    <link rel="canonical" href="{{ route('conferences.abstract', [$conference->slug, $abstract->id]) }}">
+@endpush
 
 @section('content')
     @php
         $listUrl = $hasList ? route('conferences.show', [$conference, 'abstracts']) : route('conferences.show', $conference);
-        $line = array_values(array_filter([$sessionLine, $abstract->formatLabel() !== $sessionLine ? $abstract->formatLabel() : null]));
+        $line = array_values(array_filter([$sessionLine, (string) $sessionLine !== $abstract->formatLabel() ? $abstract->formatLabel() : null]));
         $line[] = 'Conference abstract, as printed in the '.$conference->name.' Book of Abstracts';
+        // Each part is escaped here; the session line is already HTML with its <time> elements (R4-13).
+        $lineHtml = new \Illuminate\Support\HtmlString(collect($line)->map(fn ($part) => e($part))->implode(' · '));
         $address = fn ($a) => route('conferences.abstract', [$conference->slug, $a->id]);
     @endphp
     @use('App\Conference\AbstractReading')
@@ -12,13 +18,25 @@
         <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('conferences.index') }}">Conferences</a></li><li><a href="{{ route('conferences.show', $conference) }}">{{ $conference->name }}</a></li><li aria-current="page">Abstract</li></ol></nav>
         <div class="x-cols">
             <article>
-                <p class="x-small x-muted" style="margin-bottom:.5rem">{{ implode(' · ', $line) }}</p>
+                <p class="x-small x-muted" style="margin-bottom:.5rem">{{ $lineHtml }}</p>
                 <h1>{{ $abstract->title }}</h1>
                 <p class="x-muted x-lead">{{ $abstract->byline }}</p>
                 @if (! empty($abstract->authors))
                     <p class="x-small" style="margin:-.25rem 0 1.25rem"><span class="x-muted">More by </span>@foreach ($abstract->authors as $name)<a class="x-link" href="{{ url('database') }}?author={{ rawurlencode(AbstractReading::surname((string) $name)) }}">{{ $name }}</a>@if (! $loop->last), @endif @endforeach</p>
                 @endif
-                {{-- The recording and the transcript come here (R4-10), the teaching unit link too (R4-21). --}}
+                {{-- The link to the researcher pages of confirmed authors (R4-35): worked out in the controller, only for signed-in members. --}}
+                @if ($authorLinks !== [])
+                    <p class="x-small" style="margin:-.75rem 0 1.25rem"><span class="x-muted">Researcher page: </span>@foreach ($authorLinks as $position => $address)<a class="x-link" href="{{ $address }}">{{ $abstract->authors[$position] }}</a>@if (! $loop->last), @endif @endforeach</p>
+                @endif
+                {{-- The video area (R4-10). The state comes from the model only: a shown recording, "in preparation", or nothing (no card before the conference). --}}
+                @if ($recording)
+                    @include('teaching.partials.watch', ['chapters' => [], 'playerTitle' => $abstract->title])
+                @elseif ($abstract->showsRecordingSoon())
+                    @include('teaching.partials.watch', ['recording' => null, 'chapters' => [], 'preparationText' => 'The recording of this talk is in preparation', 'preparationNote' => 'It appears here as soon as it is on the ERN YouTube channel.'])
+                @elseif ($conference->status !== \App\Models\Conference::UPCOMING)
+                    <div class="x-card x-norec"><x-icon name="video" /><div><strong>No recording is available for this talk</strong><p class="x-small x-muted" style="margin:.125rem 0 0">The abstract, its references and related talks are on this page.</p></div></div>
+                @endif
+                {{-- The teaching unit link comes here (R4-21). --}}
                 <div class="x-abstract-body">
                     @foreach ($abstract->sections ?? [] as $section)
                         @if (filled($section['heading'] ?? ''))<h3>{{ $section['heading'] }}</h3>@endif
@@ -27,6 +45,9 @@
                         @endforeach
                     @endforeach
                 </div>
+                @if ($recording && $passages !== [])
+                    @include('teaching.partials.transcript', ['transcriptAction' => route('conferences.abstract', [$conference->slug, $abstract->id]).'#transcript', 'transcriptParam' => 'tq', 'transcriptSectionId' => 'transcript', 'transcriptLevel' => 2, 'transcriptChecked' => (bool) $abstract->transcript_checked])
+                @endif
                 @if (! empty($abstract->keywords))
                     <h2 style="font-size:1.0625rem;margin:1.75rem 0 .25rem">Keywords</h2>
                     @if ($hasList)
@@ -79,6 +100,9 @@
                     @if (filled($sessionLine))<p class="x-small x-muted">{{ $sessionLine }}</p>@endif
                     <a href="{{ $listUrl }}" class="x-small">{{ $hasList ? 'Back to all abstracts' : 'Back to '.$conference->name }}</a>
                 </div>
+                @if ($claimOffered !== [] || $ownClaim !== null)
+                    @include('conferences._claim', ['claim' => $ownClaim, 'offered' => $claimOffered])
+                @endif
                 @if ($related->isNotEmpty())
                     <div class="x-card">
                         <h2 class="x-card-h">Related talks</h2>

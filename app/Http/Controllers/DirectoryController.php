@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Conference\AuthorClaims;
 use App\Mail\MemberMessage;
 use App\Models\User;
 use App\Support\Input;
@@ -81,7 +82,10 @@ class DirectoryController extends Controller
 
     public function show(Request $request, string $slug): View
     {
-        return view('members.show', ['person' => $this->findListed($slug), 'me' => $request->user()]);
+        $person = $this->findListed($slug);
+
+        // "Abstracts and talks" (R4-35): confirmed claims on public abstracts, worked out on every read.
+        return view('members.show', ['person' => $person, 'me' => $request->user(), 'claims' => AuthorClaims::confirmedFor($person)]);
     }
 
     /** Forwards a message by e-mail. The message is stored nowhere. */
@@ -105,6 +109,7 @@ class DirectoryController extends Controller
             return response()->view('members.show', [
                 'person' => $person,
                 'me' => $request->user(),
+                'claims' => AuthorClaims::confirmedFor($person),
                 'failed' => true,
                 'draft' => (string) $request->input('contact_message'),
             ], 503);

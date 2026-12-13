@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Conference;
 use App\Models\Page;
 use Illuminate\View\View;
 
@@ -18,6 +19,9 @@ class MediaController extends Controller
 
     public function live(): View
     {
-        return view('media.live', ['live' => config('ern.live')]);
+        // The sponsor band of the featured conference, from its first to its last day in its own time zone (R4-20).
+        $featured = Conference::featured();
+
+        return view('media.live', ['live' => config('ern.live'), 'sponsored' => $featured !== null && $featured->isOnNow() ? $featured : null]);
     }
 }

@@ -1,7 +1,6 @@
 @php
     use App\Database\Citation;
     use App\Models\TeachingUnit;
-    use App\Support\Highlight;
     use App\Teaching\Package;
     use App\Teaching\Time;
 
@@ -24,7 +23,6 @@
         'Recorded' => $recordedAt,
         'Version' => $unit->published_at ? '1.'.(int) $unit->version_minor.', reviewed '.$unit->published_at->copy()->setTimezone('Europe/Oslo')->format('F Y') : null,
     ], fn ($v) => filled($v));
-    $allText = $total.' passages.'.($recording ? ' Choose one to jump to that moment.' : '');
 @endphp
 @extends('layouts.site', ['nav' => 'teaching', 'title' => $unit->title])
 
@@ -77,33 +75,7 @@
                     @endif
 
                     @if ($total > 0)
-                        <section class="x-card x-trbox x-anchor" id="st-transcript" aria-label="Transcript">
-                            <h3>Transcript</h3>
-                            <form method="GET" action="{{ route('teaching.show', $slug) }}#st-transcript" role="search" id="tr-form">
-                                <div class="x-row">
-                                    <div class="x-search" style="min-height:2.75rem;flex:1 1 14rem">
-                                        <x-icon name="search" />
-                                        <label class="x-vh" for="tr-q">Search in the transcript</label>
-                                        <input id="tr-q" type="search" name="q" value="{{ $query }}" placeholder="Search in what was said" autocomplete="off" maxlength="100" style="height:2.5rem">
-                                    </div>
-                                    <button type="submit" class="btn btn-outline x-btn-sm">Search</button>
-                                </div>
-                            </form>
-                            <p class="x-filterline" aria-live="polite" id="tr-count" data-all="{{ $allText }}"><span>{{ $words !== [] ? $matchCount.' of '.$total.' passages' : $allText }}</span></p>
-                            <ol class="x-tr" id="tr-list">
-                                @foreach ($passages as $i => [$seconds, $text])
-                                    <li{{ $matches[$i] ? '' : ' hidden' }}>
-                                        @if ($recording)
-                                            <a class="x-tr-seg" href="{{ $recording->watchUrl($seconds) }}" target="_blank" rel="noopener noreferrer" data-t="{{ $seconds }}"><time>{{ Time::mmss($seconds) }}</time><span>{{ Highlight::mark($text, $words) }}</span></a>
-                                        @else
-                                            <div class="x-tr-seg x-tr-plain"><time>{{ Time::mmss($seconds) }}</time><span>{{ Highlight::mark($text, $words) }}</span></div>
-                                        @endif
-                                    </li>
-                                @endforeach
-                            </ol>
-                            <div class="x-empty" id="tr-empty" style="padding:1.25rem"{{ $matchCount > 0 ? ' hidden' : '' }}>Not said in this talk.</div>
-                            <p class="x-small x-muted" style="margin:0">{{ $unit->transcript_checked ? 'Transcript status: checked by a person.' : 'Transcript status: made automatically, not yet checked by a person.' }}</p>
-                        </section>
+                        @include('teaching.partials.transcript', ['transcriptAction' => route('teaching.show', $slug).'#st-transcript', 'transcriptParam' => 'q', 'transcriptSectionId' => 'st-transcript', 'transcriptLevel' => 3, 'transcriptChecked' => (bool) $unit->transcript_checked])
                     @endif
 
                     <h2 class="x-h2 x-anchor" id="st-read" style="margin-top:.5rem">Read</h2>

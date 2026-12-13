@@ -2392,6 +2392,29 @@ div.action-card:hover .action-icon svg { color: hsl(var(--primary)); }
 .x-pdf-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; height: 100%; margin: 0; padding: 1rem; text-align: center; color: hsl(var(--muted-foreground)); }
 .x-spin { width: 1.125rem; height: 1.125rem; border-radius: 50%; border: 2px solid hsl(var(--primary) / .25); border-top-color: hsl(var(--primary)); animation: x-spin .8s linear infinite; }
 @keyframes x-spin { to { transform: rotate(360deg); } }
+.x-pdf-btn:disabled, .x-pdf button.btn:disabled { opacity: .45; cursor: default; }
+.x-pdf-btn:disabled:hover { border-color: hsl(var(--border)); color: hsl(var(--foreground) / .8); }
+.x-pdf-line { margin: 0; padding: .375rem .75rem; color: hsl(var(--danger)); }
+.x-pdf-line:empty { display: none; }
+.x-pdf-mark { background: rgba(255, 213, 0, .45); border-radius: .125rem; }
+/*
+ * The text layer of pdf.js (R4-32): copied from web/pdf_viewer.css of pdfjs-dist 5.4.624 (Apache License 2.0, see
+ * public/vendor/pdfjs/5.4.624/LICENSE): base, spans, the scale variables, marked content, selection and the end-of-content block.
+ * Left out: its light-only setting for the browser's color scheme (the site has no dark theme; a test guards that), highlights and the annotation layer.
+ * Update it with the version (docs/DEPLOY.md, "Updates on the four fixed dates").
+ */
+.textLayer { position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; -webkit-text-size-adjust: none; -moz-text-size-adjust: none; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText; z-index: 0; }
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.textLayer { --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.textLayer .markedContent { display: contents; }
+.textLayer span[role="img"] { -webkit-user-select: none; -moz-user-select: none; user-select: none; cursor: default; }
+.textLayer ::-moz-selection { background: rgba(0, 0, 255, .25); background: color-mix(in srgb, AccentColor, transparent 75%); }
+.textLayer ::selection { background: rgba(0, 0, 255, .25); background: color-mix(in srgb, AccentColor, transparent 75%); }
+.textLayer br::-moz-selection { background: transparent; }
+.textLayer br::selection { background: transparent; }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; -webkit-user-select: none; -moz-user-select: none; user-select: none; }
+.textLayer.selecting .endOfContent { top: 0; }
 @media (max-width: 639px) { .x-pdf-pages { height: 70vh; } .x-pdf-col { padding: .5rem; gap: .5rem; } .x-pdf-hit { grid-template-columns: minmax(0, 1fr); gap: .125rem; } }
 
 /* members: six tabs; on a phone the row scrolls and fades out at its right edge */
@@ -2439,6 +2462,14 @@ ol.x-numbered { list-style: none; margin: 0; padding: 0; }
 .x-sponsorstrip .x-sp-m { width: 6.5rem; height: 2.5rem; }
 .x-sp-host { border-style: solid; background: hsl(var(--card)); color: hsl(var(--foreground)); font-family: 'Outfit', system-ui, sans-serif; font-weight: 600; }
 .x-sponsorstrip .x-sp-host { height: 2.5rem; font-size: .9375rem; }
+.x-splogo { display: inline-flex; align-items: center; justify-content: center; padding: .25rem; border-radius: .25rem; }
+.x-splogo img { display: block; width: auto; height: auto; max-width: 100%; max-height: 2.5rem; }
+.x-splogo-m img { max-height: 3.5rem; }
+.x-splogo-s img { max-height: 2.75rem; }
+.x-sponsorstrip .x-splogo img { max-height: 2.5rem; }
+.x-sp.x-sp-name { width: auto; max-width: 100%; height: auto; min-height: 2.5rem; }
+.x-sp.x-sp-name.x-sp-l { min-height: 3.5rem; }
+.x-sponsorstrip a.x-splogo, .x-sponsorstrip a.x-sp { min-height: 2.75rem; }
 .x-formhead { font-size: 1.0625rem; margin: .75rem 0 0; padding-top: 1.25rem; border-top: 1px solid hsl(var(--border)); }
 .x-fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .x-fieldset legend { font-size: .9375rem; font-weight: 500; margin-bottom: .5rem; padding: 0; }
