@@ -35,4 +35,21 @@ final class SponsorBand
 
         return $band->hosts->isEmpty() && $band->partners->isEmpty() && $band->logos->isEmpty() ? null : $band;
     }
+
+    /**
+     * The shown sponsors of the level Main sponsor, for the band on the start page (R4-34). Empty unless the conference is
+     * upcoming (never a draft or a past one) and at least one of them has its logo file: then the band has nothing to show.
+     *
+     * @return Collection<int, ConferenceSponsor>
+     */
+    public static function mainSponsors(?Conference $conference): Collection
+    {
+        if ($conference === null || $conference->status !== Conference::UPCOMING) {
+            return collect();
+        }
+
+        $main = $conference->shownSponsors()->where('level', 'main')->values();
+
+        return $main->contains(fn (ConferenceSponsor $s) => $s->hasLogoFile()) ? $main : collect();
+    }
 }

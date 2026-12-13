@@ -66,6 +66,17 @@
             </div>
         </div>
     </section>
+    @if ($mainSponsors->isNotEmpty())
+        <section class="x-sponsorband" aria-labelledby="main-sponsors-h">
+            <div class="container-ern">
+                <div class="x-sponsorstrip">
+                    <h2 id="main-sponsors-h" class="x-small x-muted" style="margin:0;font-weight:600">Thank you to our sponsors</h2>
+                    @foreach ($mainSponsors as $sponsor)@include('conferences._sponsor', ['size' => 'm'])@endforeach
+                    <a class="x-small" href="{{ route('conferences.show', [$event, 'sponsors']) }}">All sponsors<span class="x-vh"> of {{ $event->name }}</span></a>
+                </div>
+            </div>
+        </section>
+    @endif
     @endif
 
     @if ($comingUp->isNotEmpty())

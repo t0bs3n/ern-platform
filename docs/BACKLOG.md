@@ -2407,7 +2407,7 @@ More answers from Tobi on 12 December 2026:
   - Without scripts only the conference time shows. Nothing is stored and nothing is sent: the visitor's zone never leaves the browser.
 - Test: every program, agenda and session time has a `datetime` in UTC that matches the stored slot; the conference-time text is unchanged; no form field or request carries a time zone. In a browser (Playwright with a set time zone, part of R4-28): the second time and the "next day" case.
 
-### [ ] R4-34 Main sponsors on the start page
+### [x] R4-34 Main sponsors on the start page (2026-12-13)
 - Model: sonnet
 - Needs: R4-20
 - Can: A visitor sees the main sponsors of the upcoming conference on the start page.
