@@ -172,3 +172,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-13 R4-23: A plain list of what the conference pages store (docs/privacy-release-4.md) and the matching section in the privacy policy draft, for the board; new task R4-37 for restores.
 - 2026-12-13 R4-33: The program, the agenda and the abstract pages also show each time in the visitor's own time zone, worked out in the browser; nothing is stored or sent.
 - 2026-12-13 R4-22: The upcoming conference shows its tabs in the mockup's order, only those with content, and the overview tags link to Program and Sponsors.
+- 2026-12-13 R4-37: After a backup restore, a presenters' agreement withdrawn, an abstract hidden on request or deleted after the backup stays so; later agreements are never undone.

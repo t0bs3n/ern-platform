@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\AbstractTakeDown;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceAbstractRequest;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ContentLog;
+use App\Teaching\WithdrawalRecord;
 use App\Teaching\WithheldTalkException;
 use App\Teaching\WithheldTalks;
 use Illuminate\Http\RedirectResponse;
@@ -104,18 +106,24 @@ class ConferenceAbstractController extends Controller
         $back = redirect()->route('admin.conference.abstracts.edit', [$conference, $abstract]);
 
         try {
-            $message = DB::transaction(function () use ($abstract, $request): string {
+            [$message, $fromHidden, $created] = DB::transaction(function () use ($abstract, $request): array {
                 $row = ConferenceAbstract::query()->whereKey($abstract->id)->lockForUpdate()->firstOrFail();
                 if ($row->status === ConferenceAbstract::PUBLISHED) {
-                    return 'This abstract is public already.';
+                    return ['This abstract is public already.', false, 0];
                 }
+                $fromHidden = $row->status === ConferenceAbstract::HIDDEN;
                 $row->forceFill(['status' => ConferenceAbstract::PUBLISHED])->save();
                 ContentLog::write(ContentLog::KIND_ABSTRACT, ContentLog::PUBLISHED, $request->user()->id, $row->id);
 
-                return 'Published.';
+                return ['Published.', $fromHidden, (int) $row->created_at?->getTimestamp()];
             });
         } catch (WithheldTalkException $e) {
             return $back->withErrors(['title' => $e->getMessage()]);
+        }
+
+        // After the commit (R4-37): a later "shown" ends an earlier "hidden" in the record, so a restore does not hide it again.
+        if ($fromHidden) {
+            WithdrawalRecord::appendAbstractSafely([[$abstract->id, $created, 'shown']]);
         }
 
         return $back->with('status', $message);
@@ -124,22 +132,22 @@ class ConferenceAbstractController extends Controller
     /** A take-down always works: on a withheld title the recording fields (they can never be valid there) are emptied too. */
     public function hide(Request $request, Conference $conference, ConferenceAbstract $abstract): RedirectResponse
     {
-        $message = DB::transaction(function () use ($abstract, $request): string {
+        [$message, $changed, $created] = DB::transaction(function () use ($abstract, $request): array {
             $row = ConferenceAbstract::query()->whereKey($abstract->id)->lockForUpdate()->firstOrFail();
             if ($row->status === ConferenceAbstract::HIDDEN) {
-                return 'This abstract is hidden already.';
+                return ['This abstract is hidden already.', false, 0];
             }
-            $row->forceFill(['status' => ConferenceAbstract::HIDDEN]);
-            if ($row->isWithheld()) {
-                foreach (ConferenceAbstract::RECORDING_FIELDS as $field) {
-                    $row->forceFill([$field => in_array($field, ['recording_agreed', 'recording_soon'], true) ? false : null]);
-                }
-            }
+            AbstractTakeDown::hide($row);
             $row->save();
             ContentLog::write(ContentLog::KIND_ABSTRACT, ContentLog::HIDDEN, $request->user()->id, $row->id);
 
-            return 'Hidden. The abstract is no longer on the conference pages.';
+            return ['Hidden. The abstract is no longer on the conference pages.', true, (int) $row->created_at?->getTimestamp()];
         });
+
+        // After the commit (R4-37): the restore hides it again when the backup is older. A failure never blocks the hide.
+        if ($changed) {
+            WithdrawalRecord::appendAbstractSafely([[$abstract->id, $created, 'hidden']]);
+        }
 
         return redirect()->route('admin.conference.abstracts.edit', [$conference, $abstract])->with('status', $message);
     }

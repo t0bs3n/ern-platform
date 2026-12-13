@@ -110,6 +110,20 @@ The admin role alert (a fixed e-mail to every approved admin and to the person) 
 - Keeping: the nightly backup deletes a whole month file when its month ended more than 45 days ago (`WithdrawalRecord::KEEP_DAYS`, backups 30 days plus 15). Nothing is ever rewritten, and no other file in the folder is touched. A failure of this clean-up is logged with the exception class and never fails the backup.
 - No migration. New action word in `teaching_log`: `permissions_again`.
 
+## Release 4: withdrawn agreements and hidden abstracts after a restore (R4-37)
+
+**The record.** The same folder, the same class (`App\Teaching\WithdrawalRecord`) and the same rules as the withdrawn permissions of release 3 (written only after the commit, added only, one write under a lock, mode 700 and 600, never served, no key, same 45-day keeping, same off-site copy), but in their own month files: `storage/app/erasures/abstracts-YYYY-MM.txt`. Own files, so that a version of the platform from before R4-37 (after "going back") reads only `withdrawals-*` and never meets a line it does not know.
+
+- A line: `<unix seconds> abstract <id> <created_at of the row, unix seconds> <word>`, for example `1800000000 abstract 31 1797000000 hidden`. The word is `withdrawn` (the agreement was unticked), `agreed` (it was ticked when it was not), `hidden` (the status changed to hidden), `shown` (published from hidden) or `deleted` (an admin deleted the abstract).
+- No name, title, author, conference, source, date of the agreement, member id or team id. With the database the id points to authors, so the lines are pseudonymous data. The creation time keeps a database that started fresh (ids reused) from matching.
+- Written after the commit by the actions that already check the role: "Hide" and "Publish" (`can:manage-conference`), the recording form (`can:manage-conference`, only when the box itself changes, not a new source or date), and the delete action (admin and fresh password). Never for "Publish all drafts", a stale or refused save, or "already hidden". A write that fails is reported with the class of the exception only and never blocks the action.
+- The restore reads the lines in record order. Per abstract (id and creation time) and per part, the last line decides: for the agreement `withdrawn` or `agreed`, for the visibility `hidden` or `shown`. It is applied only when it takes something away (`withdrawn`, `hidden`) and its time is at or after the backup time minus 5 minutes. A `deleted` line at or after that time wins over every other line. The restore never ticks an agreement and never publishes: what was given after the backup date is lost like any other change, and the conference team does it again (decided by Tobi on 13 December 2026).
+- Per abstract, in its own transaction, with the row locked: `withdrawn` sets `recording_agreed` to false through the model (link, transcript, source and date stay) and adds a row to `conference_abstract_agreements` (agreed false, source and date empty, `changed_by` empty, `created_at` the time of the line); `hidden` hides through `App\Conference\AbstractTakeDown` (on a withheld title the recording fields are emptied); `deleted` deletes the row through the model (slot, agenda rows, claims and agreements go by their keys). A missing row, or one with another creation time, is left alone.
+- Output: "Presenters' agreements withdrawn again: N. Abstracts hidden again: M. Abstracts deleted again: K." Numbers only. When the backup is older than 45 days: "The backup is older than the record of withdrawn agreements and hidden abstracts. Ask the conference team which presenters withdrew their agreement and which abstracts were hidden or deleted, and check those abstracts."
+- A damaged or unreadable abstract file stops the restore before anything changes, with the same fixed text as the teaching record. A cut-off last line is skipped.
+- No migration. New `content_log` action words, written by the restore without an actor: `agreement_again` and `hidden_again`. A deletion by the restore reuses `deleted` without an actor.
+- The table `conference_abstract_agreements` has a second writer: the restore (see that table).
+
 ## Release 1: ended memberships after a restore (R1-32)
 
 **The list.** A text file outside the database, so that a restore cannot remove it: `storage/app/erasures/ended-memberships.txt`, which on the server is `ern-next/shared/storage/app/erasures/`. The folder has mode 700 and the file 600. It is never served. Only `App\Members\ErasureList` writes it, and only by adding lines (no truncating mode, no delete).
@@ -515,7 +529,7 @@ As built by R3-26 (one migration, `step_changed_at`, filled for existing rows fr
 | teaching_log | Ids and action words only. Kept 2 years, like the other record tables (decided 7 December 2026, built by R1-39). |
 | Encrypted backup copy, on the server (R1-34) | `ern-backup-<date>.sealed` beside the backups. Made every night with the backup. Other copies are deleted after 2 days, the newest stays. Leftovers of a killed run (an unsealed zip, a half-written file) are deleted after a day. The server cannot open them. |
 | Encrypted backup copy, at the storage (R1-34) | Sent once a week to ERN's Koofr folder. After every successful send the server deletes its own copies there that are older than 30 days. Koofr's trash may keep deleted files longer (open: Tobi checks; the monthly step in `docs/HUMAN_TODO.md` empties it). If sending stops, the old copies stay until someone deletes them by hand. |
-| Record of withdrawn permissions (files, R3-32) | A month file is deleted by the nightly backup when its month ended more than 45 days ago (30 days of backups plus 15 days for the safety copies and the weekly off-site copy). |
+| Record of withdrawn permissions (files, R3-32) and of take-downs on abstracts (`abstracts-YYYY-MM.txt`, R4-37) | A month file is deleted by the nightly backup when its month ended more than 45 days ago (30 days of backups plus 15 days for the safety copies and the weekly off-site copy). |
 | A proposal spam-deleted by the lecture team | At once |
 
 Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. The proposal keeps its own name and address and follows the rules above.
@@ -922,7 +936,7 @@ Rules (built in R4-03): a `saving` listener refuses seven fields on a withheld t
 
 ### conference_abstract_agreements
 
-Built in R4-09, decided by Tobi on 12 December 2026: the history of the presenters' agreement. One row for each change of the agreement of an abstract (ticked with source and date, or unticked), written in the same transaction as the change by the recording action of the Conference tab only (never by a content save, publish or hide). The current agreement stays in `conference_abstracts`; this table is the record of how it came about. Read by the conference team and admins on the abstract editor ("Earlier agreements", one line per row, newest first, no names), never shown to visitors and never exported. Kept as long as the abstract: deleted with it. A withheld abstract never gets a row.
+Built in R4-09, decided by Tobi on 12 December 2026: the history of the presenters' agreement. One row for each change of the agreement of an abstract (ticked with source and date, or unticked), written in the same transaction as the change by the recording action of the Conference tab only (never by a content save, publish or hide; and, since R4-37, by the restore when it withdraws an agreement again, with `changed_by` empty). The current agreement stays in `conference_abstracts`; this table is the record of how it came about. Read by the conference team and admins on the abstract editor ("Earlier agreements", one line per row, newest first, no names), never shown to visitors and never exported. Kept as long as the abstract: deleted with it. A withheld abstract never gets a row.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -1059,7 +1073,7 @@ As built by R4-18: migration `2027_01_04_100000_create_conference_sponsors_table
 
 ### Log lines (no new table)
 
-`content_log` gets new kinds `abstract`, `program`, `sponsor` and `abstract_claim` and new action words `published`, `hidden`, `imported`, `agreement`, `confirmed` and `refused` (all within 20 characters; ids only, never a title or a name). The import writes one line `conference` / `imported` with no actor and the conference id. `teaching_log` gets the action word `abstract_linked`.
+`content_log` gets new kinds `abstract`, `program`, `sponsor` and `abstract_claim` and new action words `published`, `hidden`, `imported`, `agreement`, `confirmed` and `refused` (all within 20 characters; ids only, never a title or a name). The import writes one line `conference` / `imported` with no actor and the conference id. `teaching_log` gets the action word `abstract_linked`. R4-37 adds the `content_log` action words `agreement_again` and `hidden_again`, written by the restore without an actor.
 
 ### Retention (release 4)
 

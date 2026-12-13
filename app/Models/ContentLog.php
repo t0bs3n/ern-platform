@@ -41,6 +41,11 @@ class ContentLog extends Model
 
     public const AGREEMENT = 'agreement';
 
+    // Written by the restore only (R4-37), without an actor: a withdrawn agreement or a hide that the restore applied again.
+    public const AGREEMENT_AGAIN = 'agreement_again';
+
+    public const HIDDEN_AGAIN = 'hidden_again';
+
     // Rooms of the program (R4-11). Sessions use created, edited and deleted.
     public const ROOM_ADDED = 'room_added';
 

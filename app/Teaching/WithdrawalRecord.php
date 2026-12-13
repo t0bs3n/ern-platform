@@ -14,6 +14,11 @@ use Illuminate\Support\Facades\Log;
  * address, title, text, token, file path or member id. With the database an id still points to a speaker, so the lines
  * count as pseudonymous data and are deleted with their month file (see prune()). Lines are only ever added, after the
  * withdrawal was committed, and never cut short.
+ *
+ * R4-37: the same folder also holds `abstracts-YYYY-MM.txt`, one line per take-down on an abstract of the conference:
+ *   <unix seconds> abstract <id> <created_at of the row, unix seconds> <word>
+ * with the word withdrawn, agreed, hidden, shown or deleted. They are their own files so that an older reader, which only
+ * knows `withdrawals-*`, never meets a line it does not know. Same rules: no name, title or member id, append only.
  */
 class WithdrawalRecord
 {
@@ -29,9 +34,16 @@ class WithdrawalRecord
         'permission_slides_adapt' => 'adapt',
     ];
 
+    /** The words of an abstract line (R4-37). */
+    public const ABSTRACT_WORDS = ['withdrawn', 'agreed', 'hidden', 'shown', 'deleted'];
+
     private const FILE = '/^withdrawals-(\d{4})-(\d{2})\.txt$/';
 
     private const RECORD = '/^(\d{1,12}) (unit|proposal) (\d{1,10}) (\d{1,12}) (rec|share|adapt) (speaker|team)$/';
+
+    private const ABSTRACT_FILE = '/^abstracts-(\d{4})-(\d{2})\.txt$/';
+
+    private const ABSTRACT_RECORD = '/^(\d{1,12}) abstract (\d{1,10}) (\d{1,12}) (withdrawn|agreed|hidden|shown|deleted)$/';
 
     public function folder(): string
     {
@@ -65,15 +77,64 @@ class WithdrawalRecord
     {
         $failed = new WithdrawalRecordException('The record of withdrawn permissions could not be written.');
         $time = CarbonImmutable::now('UTC');
-        $out = '';
+        $lines = [];
         foreach ($items as [$kind, $id, $created, $permission, $by]) {
             $line = $time->getTimestamp().' '.$kind.' '.$id.' '.$created.' '.$permission.' '.$by;
             if (preg_match(self::RECORD, $line) !== 1) {
                 throw $failed;
             }
-            $out .= $line."\n";
+            $lines[] = $line;
         }
-        $path = $this->folder().'/withdrawals-'.$time->format('Y-m').'.txt';
+        $this->write('withdrawals-', $time, $lines, $failed);
+    }
+
+    /**
+     * Adds the lines of abstract take-downs after the change was committed (R4-37). A failure never blocks the
+     * action: it is reported with the exception class only, and the caller goes on.
+     *
+     * @param  list<array{0: int, 1: int, 2: string}>  $items  id, created_at (unix seconds), word
+     */
+    public static function appendAbstractSafely(array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+        try {
+            (new self)->appendAbstract($items);
+        } catch (\Throwable $e) {
+            Log::warning('A withdrawn permission could not be recorded.', ['error' => $e::class]);
+        }
+    }
+
+    /**
+     * @param  list<array{0: int, 1: int, 2: string}>  $items  id, created_at (unix seconds), word
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function appendAbstract(array $items): void
+    {
+        $failed = new WithdrawalRecordException('The record of withdrawn permissions could not be written.');
+        $time = CarbonImmutable::now('UTC');
+        $lines = [];
+        foreach ($items as [$id, $created, $word]) {
+            $line = $time->getTimestamp().' abstract '.$id.' '.$created.' '.$word;
+            if (preg_match(self::ABSTRACT_RECORD, $line) !== 1) {
+                throw $failed;
+            }
+            $lines[] = $line;
+        }
+        $this->write('abstracts-', $time, $lines, $failed);
+    }
+
+    /**
+     * One write under a lock: only ever added at the end, never a mode that truncates.
+     *
+     * @param  list<string>  $lines
+     */
+    private function write(string $prefix, CarbonImmutable $time, array $lines, WithdrawalRecordException $failed): void
+    {
+        $out = implode("\n", $lines)."\n";
+        $path = $this->folder().'/'.$prefix.$time->format('Y-m').'.txt';
 
         $old = umask(0077);
         try {
@@ -117,7 +178,7 @@ class WithdrawalRecord
      *
      * @throws WithdrawalRecordException
      */
-    private function files(): array
+    private function files(string $pattern = self::FILE): array
     {
         $dir = $this->folder();
         if (! is_dir($dir)) {
@@ -130,7 +191,7 @@ class WithdrawalRecord
             throw $this->unreadable();
         }
         foreach ($names as $name) {
-            if (preg_match(self::FILE, $name) === 1 && is_file($dir.'/'.$name)) {
+            if (preg_match($pattern, $name) === 1 && is_file($dir.'/'.$name)) {
                 $files[] = $dir.'/'.$name;
             }
         }
@@ -149,7 +210,39 @@ class WithdrawalRecord
     public function entries(): array
     {
         $entries = [];
-        foreach ($this->files() as $path) {
+        foreach ($this->lines(self::FILE, self::RECORD, false) as $m) {
+            $entries[] = ['time' => (int) $m[1], 'kind' => $m[2], 'id' => (int) $m[3], 'created' => (int) $m[4], 'permission' => $m[5], 'by' => $m[6]];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * All lines of the abstract files (R4-37), in record order: month files oldest first, lines in file order.
+     *
+     * @return list<array{time: int, id: int, created: int, word: string}>
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function abstractEntries(): array
+    {
+        $entries = [];
+        foreach ($this->lines(self::ABSTRACT_FILE, self::ABSTRACT_RECORD, true) as $m) {
+            $entries[] = ['time' => (int) $m[1], 'id' => (int) $m[2], 'created' => (int) $m[3], 'word' => $m[4]];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * @return list<list<string>> the regex matches of every line
+     *
+     * @throws WithdrawalRecordException
+     */
+    private function lines(string $filePattern, string $record, bool $abstract): array
+    {
+        $out = [];
+        foreach ($this->files($filePattern) as $path) {
             $content = @file_get_contents($path);
             if ($content === false) {
                 throw $this->unreadable();
@@ -162,34 +255,39 @@ class WithdrawalRecord
             // meant to say). The next write ends it with a line break.
             $last = array_pop($lines);
             if ($last !== '') {
-                if (preg_match(self::RECORD, $last) === 1) {
+                if (preg_match($record, $last) === 1) {
                     $lines[] = $last;
-                } elseif (! $this->isCutOff($last)) {
+                } elseif (! $this->isCutOff($last, $abstract)) {
                     throw $this->damaged();
                 }
             }
             foreach ($lines as $line) {
-                if (preg_match(self::RECORD, $line, $m) !== 1) {
+                if (preg_match($record, $line, $m) !== 1) {
                     // A cut-off line that a later write ended with a line break.
-                    if ($this->isCutOff($line)) {
+                    if ($this->isCutOff($line, $abstract)) {
                         continue;
                     }
                     throw $this->damaged();
                 }
-                $entries[] = ['time' => (int) $m[1], 'kind' => $m[2], 'id' => (int) $m[3], 'created' => (int) $m[4], 'permission' => $m[5], 'by' => $m[6]];
+                $out[] = $m;
             }
         }
 
-        return $entries;
+        return $out;
     }
 
     /** Whether the line is the beginning of a record, as a write that failed part-way leaves it. */
-    private function isCutOff(string $line): bool
+    private function isCutOff(string $line, bool $abstract = false): bool
     {
-        $whole = ['/^\d{1,12}$/', ['unit', 'proposal'], '/^\d{1,10}$/', '/^\d{1,12}$/', self::PERMISSIONS, ['speaker', 'team']];
-        $start = ['/^\d{0,12}$/', ['unit', 'proposal'], '/^\d{0,10}$/', '/^\d{0,12}$/', self::PERMISSIONS, ['speaker', 'team']];
+        if ($abstract) {
+            $whole = ['/^\d{1,12}$/', ['abstract'], '/^\d{1,10}$/', '/^\d{1,12}$/', self::ABSTRACT_WORDS];
+            $start = ['/^\d{0,12}$/', ['abstract'], '/^\d{0,10}$/', '/^\d{0,12}$/', self::ABSTRACT_WORDS];
+        } else {
+            $whole = ['/^\d{1,12}$/', ['unit', 'proposal'], '/^\d{1,10}$/', '/^\d{1,12}$/', self::PERMISSIONS, ['speaker', 'team']];
+            $start = ['/^\d{0,12}$/', ['unit', 'proposal'], '/^\d{0,10}$/', '/^\d{0,12}$/', self::PERMISSIONS, ['speaker', 'team']];
+        }
         $parts = explode(' ', $line);
-        if (count($parts) > 6) {
+        if (count($parts) > count($whole)) {
             return false;
         }
         foreach ($parts as $i => $part) {
@@ -231,13 +329,15 @@ class WithdrawalRecord
     {
         $limit = CarbonImmutable::now('UTC')->subDays(self::KEEP_DAYS);
         $deleted = 0;
-        foreach ($this->files() as $path) {
-            if (preg_match(self::FILE, basename($path), $m) !== 1) {
-                continue;
-            }
-            $monthEnd = CarbonImmutable::create((int) $m[1], (int) $m[2], 1, 0, 0, 0, 'UTC')->addMonth();
-            if ($monthEnd->lessThan($limit) && @unlink($path)) {
-                $deleted++;
+        foreach ([self::FILE, self::ABSTRACT_FILE] as $pattern) {
+            foreach ($this->files($pattern) as $path) {
+                if (preg_match($pattern, basename($path), $m) !== 1) {
+                    continue;
+                }
+                $monthEnd = CarbonImmutable::create((int) $m[1], (int) $m[2], 1, 0, 0, 0, 'UTC')->addMonth();
+                if ($monthEnd->lessThan($limit) && @unlink($path)) {
+                    $deleted++;
+                }
             }
         }
 
