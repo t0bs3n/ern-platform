@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Conference\SubmissionWindow;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Models\SubmissionReview;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Concerns\LocalOnly;
 use Illuminate\Database\Seeder;
@@ -14,7 +16,7 @@ use Illuminate\Support\Str;
  * Six invented submissions, one in every state, for an invented draft conference ERNC99 (R5-02), so that the later tasks of
  * release 5 can be tried locally and tested. Everything is written by hand, never with Faker: no title, name or text comes from
  * the mockup or from a real submission, every address ends in `@example.org`, and every institution says "(example)". The
- * private links are never printed: only the hash of a random token is stored, so no seeded link exists. Local copies and tests
+ * private links are never printed: only the hash of a random token is stored, so no seeded link exists. Reviews (R5-08) are added in a separate step. Local copies and tests
  * only; called by DatabaseSeeder, never by ContentSeeder, and it refuses on staging and live. ERNC99 starts as a draft, so
  * the Submit tab does not show it; publish it in the Conference tab to try the form. Seeding twice adds nothing.
  */
@@ -33,10 +35,14 @@ class SubmissionSeeder extends Seeder
         $this->ensureLocal();
 
         $conference = $this->conference();
-        if ($conference->submissions()->exists()) {
-            return;
+        if (! $conference->submissions()->exists()) {
+            $this->submissions($conference);
         }
+        $this->reviews($conference);
+    }
 
+    private function submissions(Conference $conference): void
+    {
         foreach ($this->rows() as $i => $row) {
             $submission = new Submission;
             $submission->forceFill([
@@ -64,6 +70,50 @@ class SubmissionSeeder extends Seeder
             $submission->forceFill(['reference' => $row['number'] === null ? null : 'ERNC99-'.sprintf('%03d', $row['number'])])->save();
         }
         $conference->forceFill(['submissions_next_number' => 6])->save();
+    }
+
+    /**
+     * R5-08: reviews for the invented submissions, in a separate step so that it also runs on a database seeded before this task.
+     * Only when no review of ERNC99 exists yet and the two invented reviewers exist (the members of MemberSeeder); otherwise it
+     * skips quietly, so this seeder also runs alone. The comments are written by hand, never from the mockup.
+     */
+    private function reviews(Conference $conference): void
+    {
+        if (SubmissionReview::query()->whereIn('submission_id', $conference->submissions()->select('id'))->exists()) {
+            return;
+        }
+        $amara = User::query()->where('email', 'amara.okafor@example.test')->first();
+        $aiko = User::query()->where('email', 'aiko.tanabe@example.test')->first();
+        if ($amara === null || $aiko === null) {
+            return;
+        }
+        $lukas = User::query()->where('email', 'lukas.brandt@example.test')->first();
+        $byReference = $conference->submissions()->get()->keyBy('reference');
+
+        // [reference, reviewer, status, recommendation, comments]
+        $rows = [
+            ['ERNC99-001', $aiko, SubmissionReview::OPEN, null, null],
+            ['ERNC99-001', $amara, SubmissionReview::DONE, 'accept', "The question is clear and the study is small but careful.\n\nThe results could say more about how the volunteers were chosen."],
+            ['ERNC99-002', $amara, SubmissionReview::CONFLICT, null, null],
+            ['ERNC99-003', $amara, SubmissionReview::DONE, 'accept', 'A short and clear poster idea. The method fits the question.'],
+            ['ERNC99-003', $aiko, SubmissionReview::DONE, 'accept', 'Good use of a small setting. I would like to see the questions that members were asked.'],
+            ['ERNC99-004', $amara, SubmissionReview::DONE, 'revise', 'The topic is interesting. The methods section needs the number of visits and how long each lasted.'],
+            ['ERNC99-004', $aiko, SubmissionReview::DONE, 'revise', 'Please explain how consent was asked from the children.'],
+            ['ERNC99-005', $amara, SubmissionReview::DONE, 'revise', 'The first version did not say who the sponsors were. Please add a sentence.'],
+            ['ERNC99-005', $aiko, SubmissionReview::DONE, 'accept', 'The revised version answers my questions.'],
+        ];
+        foreach ($rows as $i => [$reference, $reviewer, $status, $recommendation, $comments]) {
+            $submission = $byReference->get($reference);
+            if ($submission === null) {
+                continue;
+            }
+            $assigned = now()->subDays(15 - $i);
+            (new SubmissionReview)->forceFill([
+                'submission_id' => $submission->id, 'reviewer_id' => $reviewer->id, 'assigned_by' => $lukas?->id, 'status' => $status,
+                'recommendation' => $recommendation, 'comments' => $comments, 'assigned_at' => $assigned,
+                'completed_at' => $status === SubmissionReview::DONE ? $assigned->copy()->addDays(5) : null,
+            ])->save();
+        }
     }
 
     private function conference(): Conference

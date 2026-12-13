@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -59,6 +60,9 @@ class Submission extends Model
 
     /** The same as the abstract's section text, so that the copy into an abstract (R5-14) always fits. */
     public const SECTION_TEXT = AbstractLists::MAX_SECTION_TEXT;
+
+    /** One or two reviewers per submission (R5 question 1, answered by Tobi on 13 December 2026). */
+    public const MAX_REVIEWERS = 2;
 
     protected $table = 'submissions';
 
@@ -161,6 +165,12 @@ class Submission extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return HasMany<SubmissionReview, $this> */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(SubmissionReview::class);
     }
 
     /** @return BelongsTo<ConferenceAbstract, $this> */

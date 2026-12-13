@@ -2586,12 +2586,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Conference tab index: a link "Submissions" per conference whose switch is on, with the count, for `see-submissions`; a reviewer without another role sees the link "My reviews" (R5-09) instead of "The submissions for review will appear here."
 - Test: the table lists submitted ones and not drafts; each worked-out status; the own-submission row shows no title, reviewer or decision and its page answers 403, for the conference team, the final editor and an admin alike; a submission of another conference answers 404; a reviewer, a member, an editor, a lecture team member and a Database Lead get 403; a guest is sent to sign-in; titles with `<script>` show as text.
 
-### [ ] R5-08 Assign the reviewers
+### [x] R5-08 Assign the reviewers (2026-12-13)
 - Model: opus
 - Needs: R5-07, question 1, question 2
 - Can: The conference team chooses one or two reviewers for a submission (question 1), changes them, and each reviewer gets a short e-mail.
 - Mockup: `js/65-admin.js` (`assignBox`: "No review yet. Choose two members who hold the role "Reviewer".", "Assign the reviewers", "Make a member a reviewer", "<name> has been asked. The review is open.", "Change the reviewers"), `js/90-router.js` (`admassign`: "Please choose two reviewers.", "Assigned: <name> and <name>.")
 - Do:
+  - As built (Tobi, 13 December 2026): one or two reviewers per submission, not exactly two; the wording "Please choose two reviewers." and the mockup's "Choose two members" were replaced as listed in docs/briefs/R5-08.md.
   - Migration and model `SubmissionReview` (table `submission_reviews`) as in `docs/DATA_MODEL.md`. `AnonymizeMember::REFERENCES`: `reviewer_id` => `unlink`, `assigned_by` => `keep`.
   - `POST /admin/conference/{conference}/submissions/{submission}/reviewers` (`manage-conference`, body `reviewers[]`, user ids): the pool is approved members with the role Reviewer, minus anyone for whom the submission is their own (R5-07's rule) and anyone with a `conflict` row on it. Exactly two in total ("Please choose two reviewers."). A refused id answers like a wrong choice, never naming why.
   - "Change the reviewers": `DELETE .../reviewers/{review}` removes an open assignment (a done review stays and cannot be removed: "A finished review stays."). Then the form offers the free place again.
@@ -2614,6 +2615,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `GET` and `POST /admin/conference/reviews/{review}/conflict`: "I cannot review this: conflict of interest" (a confirmation page first: "Hand this review back? The conference team chooses someone else. You are not asked for a reason."). The row becomes `conflict`, its text is emptied, and the reviewer is never offered for this submission again.
   - The reviewer never sees the other review, the decision, the corresponding author's e-mail address or the internal status.
   - Log: `submission` / `reviewed`, `conflict` (ids only).
+  - R5-08 and R5-09 go out together (the e-mail `ReviewRequested` of R5-08 already links to `/admin/conference/reviews`, which only this task builds). When the reviews route exists, switch the link in `SubmissionReviewerController::tell()` from `url(ReviewerAssignment::REVIEWS_PATH)` to `route()` and remove the constant, and change its test.
   - The link "My reviews" on the Conference tab for a reviewer without another role: it replaces the sentence "The submissions for review will appear here." (moved here from R5-07, because the address `/admin/conference/reviews` is built by this task).
 - Test: a reviewer sees only their own rows; another reviewer's row answers 404; an admin who is not the reviewer gets 404 on the row; saving needs both fields; a change after the decision is refused; the conflict hands back, empties the text and removes the person from the pool; the page holds no e-mail address and not the other review; a member, the conference team without the role and a guest are refused (403, sign-in).
 
@@ -2624,6 +2626,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/65-admin.js` (`subDetail`: "2. Final decision by the editor", "Feedback for the authors" with its help, "Final decision", "Save the decision", "Take over the reviewer comments", "Saving does not send anything. You see the e-mail first.", the preview "Preview of the e-mail to the author", "Change the decision"), `js/90-router.js` (`admdec`: "Please choose the final decision.", "Decision saved. It is not sent yet."; `admtake`: "There is no review yet."; `admundo`)
 - Do:
   - A decision can be saved once at least one assigned review is finished (question 1, answered by Tobi); the page says how many of the assigned reviews are finished.
+  - Extend `App\Conference\ReviewerAssignment::isOpenFor()` (R5-08, the one place for "the reviewers can still be changed") with "and no saved round-1 decision", and add the test. Until then the team can still choose or remove reviewers after a decision is saved but before it is sent.
   - Migration and model `SubmissionDecision` (table `submission_decisions`) as in `docs/DATA_MODEL.md`. `AnonymizeMember::REFERENCES`: `decided_by` => `keep`.
   - `PUT /admin/conference/{conference}/submissions/{submission}/decision` (`decide-submissions`, and not the person's own submission, and not the final editor while `editor_conflict` is set): saves the result and the feedback (at most 4,000 characters) of the current round; a submission in round 2 is one that was revised. A saved decision locks the reviews.
   - "Take over the reviewer comments" puts the comments of both reviews into the feedback field (a GET with `?take=1` filling the form, so it works without scripts; the script does it in place), as "Reviewer 1: ...". With no finished review: "There is no review yet."

@@ -44,6 +44,7 @@ use App\Http\Controllers\Admin\ProposalSlidesController;
 use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
+use App\Http\Controllers\Admin\SubmissionReviewerController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeachingUnitAbstractController;
 use App\Http\Controllers\Admin\TeachingUnitAdminController;
@@ -493,6 +494,15 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('/', [ConferenceSubmissionController::class, 'index'])->name('index');
         Route::get('{submission}', [ConferenceSubmissionController::class, 'show'])->whereNumber('submission')
             ->middleware('can:view,submission')->name('show');
+    });
+
+    // The reviewers of a submission (R5-08): the conference team and admins (`manage-conference`), and the policy
+    // `assignReviewers` (never their own submission, never a draft). A review of another submission answers 404 (scoped bindings).
+    Route::middleware('can:manage-conference')->prefix('conference/{conference}/submissions/{submission}/reviewers')->name('admin.conference.submissions.reviewers.')->scopeBindings()->group(function () {
+        Route::post('/', [SubmissionReviewerController::class, 'store'])->whereNumber('submission')
+            ->middleware('can:assignReviewers,submission')->name('store');
+        Route::delete('{review}', [SubmissionReviewerController::class, 'destroy'])->whereNumber(['submission', 'review'])
+            ->middleware('can:assignReviewers,submission')->name('destroy');
     });
 
     // Content tab (R1-01): news and pages, for editors.

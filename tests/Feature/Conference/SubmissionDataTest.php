@@ -46,19 +46,27 @@ class SubmissionDataTest extends TestCase
     public function test_the_migration_goes_down_and_up_again(): void
     {
         $migration = require base_path('database/migrations/2027_01_16_100000_create_submissions_table.php');
+        // R5-08: the reviews point at the submissions, so they go first and come back last.
+        $reviews = require base_path('database/migrations/2027_01_18_100000_create_submission_reviews_table.php');
 
         try {
+            $reviews->down();
             $migration->down();
             $this->assertFalse(Schema::hasTable('submissions'));
             $this->assertFalse(Schema::hasColumn('conferences', 'submissions_next_number'));
         } finally {
+            if (Schema::hasTable('submission_reviews')) {
+                $reviews->down();
+            }
             if (Schema::hasTable('submissions')) {
                 $migration->down();
             }
             $migration->up();
+            $reviews->up();
         }
 
         $this->assertTrue(Schema::hasTable('submissions'));
+        $this->assertTrue(Schema::hasTable('submission_reviews'));
         $this->assertTrue(Schema::hasColumn('conferences', 'submissions_next_number'));
     }
 

@@ -3,10 +3,14 @@
 namespace Tests\Feature\Conference;
 
 use App\Conference\WordCount;
+use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Models\SubmissionReview;
+use App\Models\User;
 use Database\Seeders\ContentSeeder;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\MemberSeeder;
 use Database\Seeders\SubmissionSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -181,5 +185,66 @@ class SubmissionSeederTest extends TestCase
         }
         $this->assertSame(0, Submission::count());
         $this->assertSame(0, Conference::where('slug', 'ernc99')->count());
+    }
+
+    private function seedReviewers(): void
+    {
+        $this->seed(MemberSeeder::class);
+    }
+
+    public function test_the_seeder_adds_reviews_once_and_only_with_invented_reviewers(): void
+    {
+        $this->seedReviewers();
+        $this->seed(SubmissionSeeder::class);
+        $count = SubmissionReview::count();
+        $this->seed(SubmissionSeeder::class);
+
+        $this->assertSame($count, SubmissionReview::count());
+        $byReference = fn (string $reference) => SubmissionReview::query()
+            ->whereIn('submission_id', Submission::where('reference', $reference)->select('id'))->orderBy('id')->get();
+        $amara = User::where('email', 'amara.okafor@example.test')->value('id');
+        $aiko = User::where('email', 'aiko.tanabe@example.test')->value('id');
+
+        $first = $byReference('ERNC99-001');
+        $this->assertSame([[$aiko, 'open'], [$amara, 'done']], $first->map(fn ($r) => [$r->reviewer_id, $r->status])->all());
+        $second = $byReference('ERNC99-002');
+        $this->assertSame([[$amara, 'conflict']], $second->map(fn ($r) => [$r->reviewer_id, $r->status])->all());
+        foreach (['ERNC99-003', 'ERNC99-004', 'ERNC99-005'] as $reference) {
+            $this->assertSame(['done', 'done'], $byReference($reference)->pluck('status')->all());
+        }
+        foreach (SubmissionReview::all() as $row) {
+            $this->assertContains($row->reviewer_id, [$amara, $aiko]);
+            if ($row->status === 'done') {
+                $this->assertNotEmpty($row->comments);
+                $this->assertNotNull($row->completed_at);
+            }
+        }
+        // The seeded status words: "In review" with "1 of 2 done", and "Received" for the handed-back one.
+        $team = User::factory()->withRoles(Role::ConferenceTeam)->create();
+        $this->actingAs($team)->get('/admin/conference/ernc99/submissions')->assertOk()->assertSee('1 of 2 done')->assertSee('In review')->assertSee('Reviews complete');
+    }
+
+    public function test_the_seeder_runs_without_the_member_seeder(): void
+    {
+        $this->seed(SubmissionSeeder::class);
+
+        $this->assertSame(6, Submission::count());
+        $this->assertSame(0, SubmissionReview::count());
+    }
+
+    public function test_the_seeded_comments_are_not_from_the_mockup(): void
+    {
+        $this->seedReviewers();
+        $this->seed(SubmissionSeeder::class);
+        $mockup = mb_strtolower((string) file_get_contents(base_path('docs/mockup/data.json')));
+        foreach (glob(base_path('docs/mockup/js/*.js')) ?: [] as $file) {
+            $mockup .= "\n".mb_strtolower((string) file_get_contents($file));
+        }
+
+        foreach (SubmissionReview::whereNotNull('comments')->pluck('comments') as $comment) {
+            foreach (preg_split('/(?<=\.)\s+/', $comment) ?: [] as $sentence) {
+                $this->assertFalse(str_contains($mockup, mb_strtolower($sentence)), 'Found in the mockup: '.$sentence);
+            }
+        }
     }
 }

@@ -132,6 +132,14 @@ final class LogLines
             };
         }
 
+        if ($row->kind === ContentLog::KIND_SUBMISSION) {
+            return match ($row->action) {
+                ContentLog::ASSIGNED => 'Asked a reviewer for submission '.$row->item_id,
+                ContentLog::UNASSIGNED => 'Removed a reviewer from submission '.$row->item_id,
+                default => (string) $row->action.' submission '.$row->item_id,
+            };
+        }
+
         if ($row->kind === ContentLog::KIND_ABSTRACT_CLAIM) {
             return match ($row->action) {
                 ContentLog::CONFIRMED => 'Confirmed author claim '.$row->item_id,

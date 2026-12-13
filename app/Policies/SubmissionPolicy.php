@@ -23,4 +23,17 @@ class SubmissionPolicy
 
         return $submission->isDraft() ? Response::denyAsNotFound() : true;
     }
+
+    /**
+     * Who may choose and remove the reviewers (R5-08): the roles of `manage-conference`, then the same rules as view(): never
+     * their own submission (403), never a draft (404). No new gate.
+     */
+    public function assignReviewers(User $user, Submission $submission): bool|Response
+    {
+        if (! $user->hasRole(...Permissions::GATES['manage-conference'])) {
+            return false;
+        }
+
+        return $this->view($user, $submission);
+    }
 }

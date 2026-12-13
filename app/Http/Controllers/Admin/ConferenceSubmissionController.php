@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\ReviewerAssignment;
 use App\Conference\ReviewStatus;
 use App\Conference\SubmissionConflicts;
 use App\Conference\SubmissionForm;
 use App\Http\Controllers\Controller;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Models\SubmissionReview;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -25,8 +27,16 @@ class ConferenceSubmissionController extends Controller
     public function index(Request $request, Conference $conference): View
     {
         $user = $request->user();
+        // select() before withCount(): the counts are added to the columns named here. The reviewer of an open row must still be able
+        // to review (a member who left or lost the role leaves a free place, which counts as open for nobody).
         $rows = $conference->submissions()->where('status', '!=', Submission::DRAFT)
-            ->get(['id', 'conference_id', 'reference', 'title', 'author_name', 'strand', 'format', 'status', 'submitted_at'])
+            ->select(['id', 'conference_id', 'reference', 'title', 'author_name', 'strand', 'format', 'status', 'submitted_at'])
+            ->withCount([
+                'reviews as open_reviews_count' => fn ($reviews) => $reviews->where('status', SubmissionReview::OPEN)
+                    ->whereHas('reviewer', fn ($reviewer) => SubmissionConflicts::reviewers($reviewer)),
+                'reviews as done_reviews_count' => fn ($reviews) => $reviews->where('status', SubmissionReview::DONE),
+            ])
+            ->get()
             ->sort(fn (Submission $a, Submission $b) => strnatcmp((string) $a->reference, (string) $b->reference))
             ->values();
         $drafts = $conference->submissions()->where('status', Submission::DRAFT)->count();
@@ -65,14 +75,30 @@ class ConferenceSubmissionController extends Controller
         ]);
     }
 
-    public function show(Conference $conference, Submission $submission): View
+    public function show(Request $request, Conference $conference, Submission $submission): View
     {
         $zone = $conference->timezone;
         $local = fn (?CarbonImmutable $moment) => $moment?->setTimezone($zone)->format('j F Y, H:i');
         $days = collect($submission->unavailable_days ?? [])->filter(fn ($day) => is_string($day))->sort()
             ->map(fn (string $day) => CarbonImmutable::parse($day)->format('l j F Y'))->values()->all();
 
+        // Every review, the team sees all of them (docs/DECISIONS.md section 4). Only the columns the page needs of the reviewer.
+        $reviews = $submission->reviews()
+            ->with(['reviewer:id,first_name,last_name,institution,approved_at,membership_ended_at,membership_end_requested_at', 'reviewer.roles'])
+            ->orderBy('assigned_at')->orderBy('id')->get();
+        $free = max(0, Submission::MAX_REVIEWERS - ReviewerAssignment::placesTaken($reviews));
+        $open = ReviewerAssignment::isOpenFor($submission);
+        $canAssign = $request->user()->can('assignReviewers', $submission);
+        // Only a person who may use the form gets the list of members.
+        $pool = $canAssign && $open && $free > 0
+            ? SubmissionConflicts::reviewerPool($submission)->get(['users.id', 'users.first_name', 'users.last_name', 'users.institution'])
+            : collect();
+
         return view('admin.conference.submissions.show', [
+            'reviews' => $reviews,
+            'freePlaces' => $free,
+            'reviewsOpen' => $open,
+            'reviewerPool' => $pool,
             'conference' => $conference,
             'submission' => $submission,
             'abstract' => SubmissionForm::shownOf($submission, (int) $conference->submission_word_limit),

@@ -22,6 +22,8 @@ use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
 use App\Models\ProposalFeedback;
 use App\Models\Publication;
+use App\Models\Submission;
+use App\Models\SubmissionReview;
 use App\Models\TeamSignIn;
 use App\Models\User;
 use App\Search\PublicationQuery;
@@ -492,5 +494,34 @@ class AnonymizeMemberTest extends TestCase
         ])->save();
         app(AnonymizeMember::class)($leaving->fresh(), now());
         $this->assertSame(0, DB::table('conference_abstract_claims')->where('user_id', $leaving->id)->count());
+    }
+
+    public function test_ending_a_membership_empties_reviewer_id_and_keeps_the_review_and_assigned_by(): void
+    {
+        $leaving = User::factory()->withRoles(Role::Reviewer)->create();
+        $staying = User::factory()->withRoles(Role::Reviewer)->create();
+        $team = User::factory()->withRoles(Role::ConferenceTeam)->create();
+        $submission = Submission::factory()->create();
+        $done = SubmissionReview::factory()->done('revise')->create(['submission_id' => $submission->id, 'reviewer_id' => $leaving->id, 'assigned_by' => $team->id]);
+        $open = SubmissionReview::factory()->create(['submission_id' => Submission::factory()->create()->id, 'reviewer_id' => $leaving->id, 'assigned_by' => $team->id]);
+        $other = SubmissionReview::factory()->create(['submission_id' => $submission->id, 'reviewer_id' => $staying->id, 'assigned_by' => $team->id]);
+
+        app(AnonymizeMember::class)($leaving, now());
+
+        $done = $done->fresh();
+        $this->assertNull($done->reviewer_id);
+        $this->assertSame('done', $done->status);
+        $this->assertSame('revise', $done->recommendation);
+        $this->assertSame('An invented comment about the abstract.', $done->comments);
+        $this->assertSame($team->id, $done->assigned_by);
+        $this->assertNull($open->fresh()->reviewer_id);
+        $this->assertSame('open', $open->fresh()->status);
+        $this->assertSame($staying->id, $other->fresh()->reviewer_id);
+        $this->assertSame('unlink', AnonymizeMember::REFERENCES['submission_reviews.reviewer_id']);
+        $this->assertSame('keep', AnonymizeMember::REFERENCES['submission_reviews.assigned_by']);
+
+        // The team member who asked the reviewer leaves: the id is only a number that points nowhere (the key empties it).
+        app(AnonymizeMember::class)($team, now());
+        $this->assertSame($team->id, $done->fresh()->assigned_by);
     }
 }
