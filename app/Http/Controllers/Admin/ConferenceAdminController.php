@@ -106,6 +106,12 @@ class ConferenceAdminController extends Controller
         if ($request->has('registration_facts')) {
             $conference->registration_facts = $request->registrationFacts() ?: null;
         }
+        if ($request->hasSubmissionFieldset()) {
+            $strands = $request->strands();
+            $conference->submissions_on_platform = $request->input('submissions_on_platform') === '1';
+            $conference->submission_deadline_at = $request->deadlineUtc();
+            $conference->submission_strands = $strands === [] ? null : $strands;
+        }
         DB::transaction(function () use ($conference, $request) {
             $conference->save();
             ContentLog::write(ContentLog::KIND_CONFERENCE, ContentLog::EDITED, $request->user()->id, $conference->id);

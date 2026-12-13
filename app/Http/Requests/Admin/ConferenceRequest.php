@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Conference;
+use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -54,7 +55,57 @@ class ConferenceRequest extends FormRequest
             'key_dates' => ['nullable', 'array', 'max:12'],
             'key_dates.*.label' => ['nullable', 'string', 'max:80', 'required_with:key_dates.*.date'],
             'key_dates.*.date' => ['nullable', 'date', 'required_with:key_dates.*.label'],
-        ];
+        ] + ($this->hasSubmissionFieldset() ? [
+            // The fieldset "Submissions" (R5-01). A save without it (an old form) leaves the settings as they are.
+            'submissions_on_platform' => ['nullable', 'in:1'],
+            'submission_deadline_day' => ['nullable', 'string', 'date_format:Y-m-d', 'required_with:submission_deadline_time'],
+            'submission_deadline_time' => ['nullable', 'string', 'date_format:H:i', 'required_with:submission_deadline_day'],
+            'decisions_on' => ['nullable', 'date'],
+            'revisions_due_on' => ['nullable', 'date'],
+            'register_by_on' => ['nullable', 'date'],
+            'submission_strands' => ['nullable', 'string', 'max:2000'],
+            'submission_word_limit' => ['required', 'integer', 'between:100,2000'],
+        ] : []);
+    }
+
+    /** The form sends this marker with the fieldset. */
+    public function hasSubmissionFieldset(): bool
+    {
+        return $this->has('submissions_form');
+    }
+
+    /** The strands as typed, one per line, without empty lines. @return list<string> */
+    public function strands(): array
+    {
+        $text = $this->input('submission_strands');
+
+        return collect(preg_split('/\R/u', is_string($text) ? $text : '') ?: [])
+            ->map(fn (string $line) => trim($line))
+            ->filter(fn (string $line) => $line !== '')
+            ->values()
+            ->all();
+    }
+
+    /** The deadline in UTC, or null when none is typed or the typed time does not exist (checked in after()). */
+    public function deadlineUtc(): ?CarbonImmutable
+    {
+        $day = $this->input('submission_deadline_day');
+        $time = $this->input('submission_deadline_time');
+        if (! is_string($day) || ! is_string($time) || $day === '' || $time === '') {
+            return null;
+        }
+        $zone = $this->input('timezone', $this->route('conference')?->timezone);
+        if (! is_string($zone) || ! in_array($zone, DateTimeZone::listIdentifiers(), true)) {
+            return null;
+        }
+        $wanted = $day.' '.$time;
+        $local = CarbonImmutable::createFromFormat('Y-m-d H:i', $wanted, $zone);
+        // A time inside the skipped hour of a clock change comes back as another time: refused (as in R4-11).
+        if ($local === false || $local->format('Y-m-d H:i') !== $wanted) {
+            return null;
+        }
+
+        return $local->utc();
     }
 
     /**
@@ -80,6 +131,17 @@ class ConferenceRequest extends FormRequest
             'key_dates.*.label.required_with' => 'Name this date.',
             'key_dates.*.date.required_with' => 'Enter the date.',
             'key_dates.*.date.date' => 'Enter a valid date.',
+            'submission_deadline_day.date_format' => 'Enter the day of the deadline.',
+            'submission_deadline_day.required_with' => 'Enter the day of the deadline.',
+            'submission_deadline_time.date_format' => 'Enter the time of the deadline as hours and minutes, for example 23:59.',
+            'submission_deadline_time.required_with' => 'Enter the time of the deadline, for example 23:59.',
+            'decisions_on.date' => 'Enter a valid date.',
+            'revisions_due_on.date' => 'Enter a valid date.',
+            'register_by_on.date' => 'Enter a valid date.',
+            'submission_strands.max' => 'The list of strands is too long.',
+            'submission_word_limit.required' => 'Enter the word limit, for example 500.',
+            'submission_word_limit.integer' => 'Enter the word limit as a whole number.',
+            'submission_word_limit.between' => 'The word limit must be between 100 and 2,000.',
             // Plain fallbacks, so that no message names an internal field (review of December 2026).
             '*.required' => 'This field is needed.',
             '*.max' => 'This is too long.',
@@ -96,6 +158,10 @@ class ConferenceRequest extends FormRequest
     public function after(): array
     {
         return [function ($validator) {
+            if ($this->hasSubmissionFieldset()) {
+                $this->checkSubmissions($validator);
+            }
+        }, function ($validator) {
             if ($validator->errors()->has('registration_host') || filled($this->input('registration_host'))) {
                 return;
             }
@@ -108,6 +174,32 @@ class ConferenceRequest extends FormRequest
                 }
             }
         }];
+    }
+
+    /** The deadline, the strands and the switch of the fieldset "Submissions" (R5-01). */
+    private function checkSubmissions($validator): void
+    {
+        $errors = $validator->errors();
+        if (! $errors->hasAny(['submission_deadline_day', 'submission_deadline_time', 'timezone']) && filled($this->input('submission_deadline_day')) && $this->deadlineUtc() === null) {
+            $errors->add('submission_deadline_time', 'This time does not exist on this day because the clocks change. Choose another time.');
+        }
+        $strands = $this->strands();
+        if ($errors->has('submission_strands')) {
+            // The list is too long: no second message.
+        } elseif (count($strands) > Conference::MAX_STRANDS) {
+            $errors->add('submission_strands', 'Use at most 8 strands, one per line.');
+        } else {
+            foreach ($strands as $line) {
+                if (mb_strlen($line) > Conference::STRAND_LENGTH) {
+                    $errors->add('submission_strands', 'Each strand can have at most 80 characters.');
+                    break;
+                }
+            }
+        }
+        if ($this->input('submissions_on_platform') === '1' && ! $errors->hasAny(['submission_deadline_day', 'submission_deadline_time', 'submission_strands'])
+            && (blank($this->input('submission_deadline_day')) || $strands === [])) {
+            $errors->add('submissions_on_platform', 'Add a deadline and at least one strand first.');
+        }
     }
 
     /** An https address in printable ASCII with a plain host name, without a user part (R4-02). */

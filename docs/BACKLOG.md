@@ -2492,7 +2492,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 5. **Publication and co-authors.** The form does not say that accepted abstracts are published, and the corresponding author types the co-authors' names. Recommended: one required checkbox above the button, like R3-34: "My co-authors agree to this submission. If it is accepted, the abstract with the names and institutions of all authors is published in the Book of Abstracts and on this site." (new wording, the board may change it in R5-22). Accepted submissions are copied into the conference's abstracts as drafts by one button, without e-mail address or review, and the conference team publishes them as in release 4; a CSV download in the layout of the R4-08 import serves whoever lays out the Book of Abstracts PDF. (Needed by R5-03, R5-14, R5-15.)
    Answered 2026-12-13: as recommended.
 
-### [ ] R5-01 Submission settings of a conference
+### [x] R5-01 Submission settings of a conference (2026-12-13)
 - Model: sonnet
 - Needs: R4-01, R4-22
 - Can: The conference team switches the platform's submission form on for one conference, with its deadline, its dates and its strands, while the Submit tab of every other conference keeps leading to the current website.

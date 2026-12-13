@@ -272,7 +272,10 @@ class ConferenceController extends Controller
         ]);
     }
 
-    /** "Submit an abstract": the submission form on the current website, until release 5. */
+    /**
+     * "Submit an abstract": the form on the current website while the conference does not take submissions on this site
+     * (R5-01). R5-03 fills the other case; until then it leads to the current website too.
+     */
     public function submit(Conference $conference): RedirectResponse
     {
         abort_unless($conference->status === Conference::UPCOMING, 404);
