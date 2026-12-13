@@ -13,19 +13,22 @@
         </div>
     </section>
     <div class="container-ern content-wrap x-stack">
-        @if ($state === 'done' || $state === 'submitted')
+        @if ($state === 'done')
             <div class="x-stack" style="max-width:48rem">
                 @if ($notice)
                     <div class="x-card x-notice" role="status"><x-icon name="clock" /><div><strong>{{ $notice }}</strong></div></div>
                 @endif
-                @if ($state === 'done')
-                    @include('conferences.submit._done')
-                @else
-                    <div class="x-card">
-                        <span class="x-item-meta">Reference number {{ $submission->reference }} · {{ \App\Conference\SubmissionWindow::FORMATS[(string) $submission->format] ?? '' }} · {{ $submission->strand }}</span>
-                        <h2 style="font-size:1.375rem;margin:.25rem 0 1rem">{{ $submission->title }}</h2>
-                    </div>
-                @endif
+                @include('conferences.submit._done')
+            </div>
+        @elseif ($state === 'submitted')
+            <div class="x-cols">
+                <div class="x-stack">
+                    @if ($notice)
+                        <div class="x-card x-notice" role="status"><x-icon name="clock" /><div><strong>{{ $notice }}</strong></div></div>
+                    @endif
+                    @include('submissions._status')
+                </div>
+                @include('submissions._aside')
             </div>
         @else
             <div class="x-cols">

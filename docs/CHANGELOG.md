@@ -180,3 +180,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-13 R5-04: Authors save a submission as a draft, get the private link by e-mail, and come back to edit, preview and submit it before the deadline; the link stays the same.
 - 2026-12-13 R5-08: the conference team assigns one or two reviewers to a submission; reviewers get a short e-mail without the title.
 - 2026-12-13 R5-09: reviewers see "My reviews", write their review, or hand it back for a conflict of interest.
+- 2026-12-13 R5-05: the author's private link shows where the submission stands, the timeline and how to register once accepted.

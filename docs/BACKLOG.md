@@ -2553,7 +2553,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Lookup, 404 page and headers as in R5-05 (built here first if R5-05 is not yet done: the two tasks share `SubmissionPageController`).
 - Test: a draft needs only the address; the e-mail holds no typed text; "Save the draft" through the link changes the text and sends nothing; submit from the draft gives the reference number and the confirmation e-mail; after the deadline nothing can be saved or submitted; the token is not in the page, the session or a log; a forwarded link can change the text but never the e-mail address.
 
-### [ ] R5-05 The author's submission page
+### [x] R5-05 The author's submission page (2026-12-13)
 - Model: opus
 - Needs: R5-04
 - Can: An author opens "My submission" from the link and sees the status of the review, the editor's feedback once a decision is sent, and the next step.
@@ -2572,6 +2572,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: An author who lost the e-mail gets a new link to every submission and draft of their address.
 - Mockup: `js/20-conf.js` (`submission`: "Lost the link?"; `submitTab`: "Drafts and your submission page open through a link that we send you.")
 - Do: As R3-16, unchanged in its rules: `POST /submissions/link` (the field `email`), the same answer for every address and for robots ("If we have a submission from this address, we sent you the link."), the lookup, the new links and the e-mail after the answer (`defer`), sent at once; every submission and draft of that address gets a new link and the old ones stop; renewal and sending in one transaction; 5 an hour per network and 2 an hour per typed address, counted before anything is looked up; a site cap of 50 e-mails a day counting e-mails really sent; nothing stored or logged about a request. One e-mail `SubmissionLinks` per address, listing for each submission the conference, the reference number (or "Draft") and its link, nothing typed. The form shows on the Submit tab ("Lost the link to your draft or submission?"), on the submission page and on the 404 page of a wrong link.
+  - Note from R5-05: add the card "Lost the link?" and its form to `resources/views/submissions/_aside.blade.php` and to the 404 page `submissions/invalid`. Wording fixed by the R5-05 task: heading "Lost the link?", text "Enter your e-mail address below and we send it again."
 - Test: the same answer for a known, an unknown address and a robot; old links stop and new ones work; the e-mail lists only that address's submissions and no title; the limits and the cap; nothing in the database, the log or the session holds the address or a token.
 
 ### [x] R5-07 Conference tab: the submissions of a conference (2026-12-13)
@@ -2648,6 +2649,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The history of the submission lists each sent decision with its date.
   - Log: `submission` / `sent` per e-mail (ids only).
   - R5-07 shows "Not sent" in the column "Sent to author" and has no history. This task fills the column (the date, or "Not sent") and adds the history of sent decisions to the submission page.
+  - Note from R5-05: fill `$feedback` in `SubmissionPageController::render()` from the newest SENT decision of the current round (the slot is there and always empty; `_status` shows it only for Revisions requested, Not accepted and Accepted). Add the tests "feedback only after sending" and "a saved, unsent decision shows In review". Also test that In review and Revision received hide feedback that exists.
 - Test: sending makes a new link (the old one stops), sets the state and the time and writes one log line; a mail failure changes nothing; "Send all" sends in batches and never twice (two runs at once); a decision changed after "Send all" was pressed is sent as changed; the e-mail holds no title, feedback, reviewer word or name except the address line; the author page shows the feedback only after sending; the final editor's own submission is refused; access as stated for the release.
 
 ### [ ] R5-12 The revision by the author
@@ -2662,6 +2664,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - E-mail `RevisionReceived` (fixed text, the reference number, no link).
   - The team's page shows "Show the first version" and the round 2 decision form (R5-10); no new review.
   - Decide which version a reviewer sees after a revision: R5-09's review page shows the current abstract, read only. A reviewer who has finished a review may find the text changed under it.
+  - Note from R5-05: the button "Revise the abstract" goes into `resources/views/submissions/_status.blade.php`, in the card, for the state `revise`.
 - Test: only a `revising` submission can be revised, once; after the due date it is refused; `before_revision` keeps the first text; the e-mail has no link and no typed text; the address cannot be changed by the revision; the second decision and its sending work like the first.
 
 ### [ ] R5-13 The author's contact, a new link, and deleting a submission
@@ -2704,6 +2707,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - On the member overview, for submissions with the member's `user_id` only (never by matching the address): the tile "<conference> submissions" and a row per submission with the sentence of the mockup. The row links to a member page `GET /submissions/mine/{submission}` (`auth`, `can:use-member-area`, `whereNumber`; the member's own only, another answers 404; under `/submissions` so it carries the private-link headers and needs no new reserved member slug) that shows the same as `/submissions/{token}` and lets a draft be edited and submitted through POST with `do` as in R5-04 (no token needed for the member).
   - "Download my data": `submissions` (conference, reference, title, status as the author sees it, submitted and revised times, sent decisions with their feedback) and `reviews_written` (conference, reference, recommendation, comments, times). Never the internal status, the other review or who decided.
   - Log nothing.
+  - Note from R5-05: reuse `resources/views/submissions/_status.blade.php` and `App\Conference\AuthorStatus` (the one place for the state an author may see).
 - Test: a member sees only submissions with their `user_id`, never a guest submission with the same address; another member's page answers 404; the download lists both parts and leaves out what is named; after ending the membership the submission stays, unlinked, and its private link still works.
 
 ### [ ] R5-17 Overview lines for submissions

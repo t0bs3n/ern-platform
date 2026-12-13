@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Conference\AuthorStatus;
 use App\Conference\SubmissionDraft;
 use App\Conference\SubmissionForm;
 use App\Conference\SubmissionLink;
@@ -273,7 +274,15 @@ class SubmissionPageController extends Controller
         $words = $typed === [] ? 0 : SubmissionForm::wordCount($typed);
         $abstract = $typed !== [] && (in_array($state, ['preview'], true) || $showText) ? SubmissionForm::shown($typed, $limit) : null;
 
+        // The page of a submitted abstract (R5-05): only the state the author may see, from `status`. No review, no reviewer and no
+        // decision is loaded here. `feedback` is the slot of R5-11 (the newest SENT decision of the round); until then it is empty.
+        $submitted = $state === 'submitted';
+        $authorStatus = $submitted ? AuthorStatus::of($submission) : null;
+
         return response()->view('submissions.page', [
+            'authorStatus' => $authorStatus,
+            'feedback' => null,
+            'registerLink' => $authorStatus === AuthorStatus::ACCEPTED && $conference->status === Conference::UPCOMING && $conference->hasRegistration(),
             'submission' => $submission,
             'conference' => $conference,
             'window' => $window,
