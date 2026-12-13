@@ -2323,7 +2323,7 @@ More answers from Tobi on 12 December 2026:
   - Abstract page: a card "Teaching unit" with the unit's title and "Open the teaching unit" when the unit is public and neither title is withheld.
 - Test: the link both ways; a hidden abstract removes the line on the unit page; a withheld title (raw query on either side) never shows the card; deleting the abstract keeps the unit; access as in release 3 on the editor address.
 
-### [ ] R4-22 Upcoming conference tabs and the overview, as in the mockup
+### [x] R4-22 Upcoming conference tabs and the overview, as in the mockup (2026-12-13)
 - Model: sonnet
 - Needs: R4-13, R4-20, R4-02
 - Can: A visitor of the upcoming conference finds Call, Submit, Program, Registration and Sponsors as tabs and on the overview, as in the mockup.
