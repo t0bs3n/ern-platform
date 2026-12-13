@@ -308,7 +308,8 @@ class MemberMailingTest extends TestCase
         $limit = RateLimiter::limiter('mailing-test')($request);
 
         $this->assertMatchesRegularExpression('/^mailing-test\|[0-9a-f]{64}$/', $limit->key);
-        $this->assertStringNotContainsString('|'.$this->admin->id, $limit->key);
+        // The key is a hash, never the plain member id (a hash may start with the same digit by chance).
+        $this->assertNotSame('mailing-test|'.$this->admin->id, $limit->key);
     }
 
     public function test_a_failed_test_is_logged_with_the_error_class_only(): void
