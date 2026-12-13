@@ -206,4 +206,64 @@ class WithdrawalRecordTest extends TestCase
             UnreadableFolderStream::unregister();
         }
     }
+
+    public function test_an_abstract_line_is_added_to_its_own_file_and_read_back_in_order(): void
+    {
+        (new WithdrawalRecord)->appendAbstract([[31, 1797000000, 'hidden'], [31, 1797000000, 'shown']]);
+        (new WithdrawalRecord)->append([['unit', 12, 1795000000, 'share', 'speaker']]);
+
+        $now = Carbon::now()->getTimestamp();
+        $this->assertSame($now.' abstract 31 1797000000 hidden'."\n".$now.' abstract 31 1797000000 shown'."\n", file_get_contents($this->folder().'/abstracts-2026-12.txt'));
+        $this->assertSame([
+            ['time' => $now, 'id' => 31, 'created' => 1797000000, 'word' => 'hidden'],
+            ['time' => $now, 'id' => 31, 'created' => 1797000000, 'word' => 'shown'],
+        ], (new WithdrawalRecord)->abstractEntries());
+        // The teaching reader never sees the abstract lines.
+        $this->assertCount(1, (new WithdrawalRecord)->entries());
+        $this->assertSame('0600', substr(sprintf('%o', fileperms($this->folder().'/abstracts-2026-12.txt')), -4));
+    }
+
+    public function test_an_abstract_line_of_the_wrong_shape_is_refused_and_nothing_is_written(): void
+    {
+        try {
+            (new WithdrawalRecord)->appendAbstract([[31, 1797000000, 'hidden'], [31, 1797000000, 'A title']]);
+            $this->fail('A word that is not allowed must be refused.');
+        } catch (WithdrawalRecordException) {
+            $this->assertFileDoesNotExist($this->folder().'/abstracts-2026-12.txt');
+        }
+    }
+
+    public function test_a_damaged_abstract_file_is_refused_and_a_cut_off_last_line_is_skipped(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        $file = $this->folder().'/abstracts-2026-12.txt';
+        File::put($file, "1797160000 abstract 31 1797000000 hidden\n1797160001 abstract 32 1797000000 wit");
+        $this->assertCount(1, (new WithdrawalRecord)->abstractEntries());
+
+        // Ended by a later write, the cut-off line stays skipped.
+        File::put($file, "1797160000 abstract 31 1797000000 hidden\n1797160001 abstract 32 1\n1797160002 abstract 33 1797000000 deleted\n");
+        $this->assertCount(2, (new WithdrawalRecord)->abstractEntries());
+
+        File::put($file, "1797160000 abstract 31 1797000000 hidden\nthis is not a record\n");
+        $this->expectException(WithdrawalRecordException::class);
+        $this->expectExceptionMessage('The list of withdrawn permissions is damaged.');
+        (new WithdrawalRecord)->abstractEntries();
+    }
+
+    public function test_prune_deletes_old_abstract_month_files_too(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        foreach (['2026-08', '2026-09', '2026-10', '2026-12'] as $month) {
+            File::put($this->folder().'/abstracts-'.$month.'.txt', "1797160000 abstract 31 1797000000 hidden\n");
+        }
+        File::put($this->folder().'/abstracts-2026-09.txt.bak', 'keep');
+
+        $this->assertSame(2, (new WithdrawalRecord)->prune());
+
+        $this->assertFileDoesNotExist($this->folder().'/abstracts-2026-08.txt');
+        $this->assertFileDoesNotExist($this->folder().'/abstracts-2026-09.txt');
+        $this->assertFileExists($this->folder().'/abstracts-2026-10.txt');
+        $this->assertFileExists($this->folder().'/abstracts-2026-12.txt');
+        $this->assertFileExists($this->folder().'/abstracts-2026-09.txt.bak');
+    }
 }

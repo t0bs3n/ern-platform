@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Backup\SqlDumper;
+use App\Conference\ReapplyAbstractTakeDowns;
 use App\Enums\Role;
 use App\Members\ErasureList;
 use App\Members\ErasureListException;
@@ -29,7 +30,7 @@ use Illuminate\Support\Facades\Storage;
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
  * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
- * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) again, and stops every e-mail to all members that was going out (R8-06). The output is public: it holds numbers, never a member's id or name.
+ * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -75,6 +76,7 @@ class RestoreBackup extends Command
             $list->entries();
             $stage = 'withdrawn';
             app(WithdrawalRecord::class)->entries();
+            app(WithdrawalRecord::class)->abstractEntries();
         } catch (\Throwable $e) {
             $this->error($this->listProblem($e, $stage));
             if (! str_contains($this->listProblem($e, $stage), 'Nothing was changed')) {
@@ -110,6 +112,7 @@ class RestoreBackup extends Command
             $entries = $list->entries();
             $stage = 'withdrawn';
             $withdrawals = app(WithdrawalRecord::class)->entries();
+            $abstractLines = app(WithdrawalRecord::class)->abstractEntries();
             $stage = 'roles';
             $rolesBefore = PrivilegedRoles::snapshot();
         } catch (\Throwable $e) {
@@ -132,6 +135,8 @@ class RestoreBackup extends Command
             // Before the clean-ups, so that a proposal deleted by rule leaves a unit that is already offline (R3-32).
             $backupTime = CarbonImmutable::createFromFormat('Y-m-d-His', substr($file, 3, 17), 'UTC');
             $withdrawn = app(ReapplyWithdrawals::class)($withdrawals, $backupTime);
+            // Presenters' agreements withdrawn, abstracts hidden or deleted after the backup (R4-37).
+            $abstracts = app(ReapplyAbstractTakeDowns::class)($abstractLines, $backupTime);
             Artisan::call('ern:delete-declined-applications');
             Artisan::call('ern:clear-expired-email-changes');
             Artisan::call('ern:delete-closed-reports');
@@ -171,8 +176,10 @@ class RestoreBackup extends Command
         $this->info('Votes that were open in the backup and are canceled now: '.$canceledVotes.'. Hold them again.');
         $this->info('Votes that were closed in the backup are confirmed now with their counts: '.$confirmedVotes.'.');
         $this->info('Permissions withdrawn again: '.$withdrawn['units'].' units, '.$withdrawn['proposals'].' proposals.');
+        $this->info('Presenters\' agreements withdrawn again: '.$abstracts['withdrawn'].'. Abstracts hidden again: '.$abstracts['hidden'].'. Abstracts deleted again: '.$abstracts['deleted'].'.');
         if ($backupTime->lessThan(CarbonImmutable::now('UTC')->subDays(WithdrawalRecord::KEEP_DAYS))) {
             $this->warn('The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units.');
+            $this->warn('The backup is older than the record of withdrawn agreements and hidden abstracts. Ask the conference team which presenters withdrew their agreement and which abstracts were hidden or deleted, and check those abstracts.');
         }
         if ($noAdminLeft) {
             $this->warn('No admin is left. Run "Create the first admin".');

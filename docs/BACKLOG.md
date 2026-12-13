@@ -2437,7 +2437,7 @@ More answers from Tobi on 12 December 2026:
   - Add each old `wp-content` book address from `database/seeders/content/conferences.json` (`book_pdf_url`) to `config/redirects.php`, pointing to `/conferences/<slug>/book.pdf`. Permanent redirect, only for conferences whose book is uploaded (decided by Tobi on 12 December 2026: all books are uploaded before going live and the old addresses are redirected). A conference whose book is not uploaded keeps no line.
 - Test: each old path redirects (301) to the new address of its conference; a conference without an uploaded book has no line; the new address answers 200.
 
-### [ ] R4-37 A restore keeps withdrawn presenters' agreements and abstracts hidden on request
+### [x] R4-37 A restore keeps withdrawn presenters' agreements and abstracts hidden on request (2026-12-13)
 - Model: opus
 - Needs: R4-09, R4-04, R3-32
 - Can: After a backup is restored, a recording whose presenters withdrew their agreement after the backup, and an abstract hidden on an author's request after the backup, stay off the public pages.

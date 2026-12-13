@@ -9,6 +9,7 @@ use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ConferenceAbstractAgreement;
 use App\Models\ContentLog;
+use App\Teaching\WithdrawalRecord;
 use App\Teaching\WithheldTalkException;
 use App\Teaching\WithheldTalks;
 use Illuminate\Http\RedirectResponse;
@@ -31,8 +32,9 @@ class ConferenceAbstractRecordingController extends Controller
         $actor = $request->user()->id;
         $back = redirect()->to(route('admin.conference.abstracts.edit', [$conference, $abstract]).'#recording');
 
+        $record = null;
         try {
-            $outcome = DB::transaction(function () use ($abstract, $values, $actor): string {
+            $outcome = DB::transaction(function () use ($abstract, $values, $actor, &$record): string {
                 $row = ConferenceAbstract::query()->whereKey($abstract->id)->lockForUpdate()->firstOrFail();
                 if ($row->isWithheld()) {
                     return 'withheld';
@@ -75,10 +77,20 @@ class ConferenceAbstractRecordingController extends Controller
                     ])->save();
                 }
 
+                // Only the box itself is recorded: a new source or date alone changes nothing a restore must keep.
+                if ($wasAgreed !== $values['agreed']) {
+                    $record = [$row->id, (int) $row->created_at?->getTimestamp(), $values['agreed'] ? 'agreed' : 'withdrawn'];
+                }
+
                 return $wasAgreed && ! $values['agreed'] ? 'withdrawn' : 'saved';
             });
         } catch (WithheldTalkException) {
             $outcome = 'withheld';
+        }
+
+        // After the commit (R4-37): the restore applies a withdrawal again, and a later tick ends it. A failure never blocks the save.
+        if ($record !== null && in_array($outcome, ['withdrawn', 'saved'], true)) {
+            WithdrawalRecord::appendAbstractSafely([$record]);
         }
 
         return match ($outcome) {

@@ -161,6 +161,13 @@ final class LogLines
             return "Changed the presenters' agreement for abstract ".$row->item_id;
         }
 
+        if ($row->kind === ContentLog::KIND_ABSTRACT && $row->action === ContentLog::AGREEMENT_AGAIN) {
+            return "Withdrew the presenters' agreement for abstract ".$row->item_id.' again after a restore';
+        }
+        if ($row->kind === ContentLog::KIND_ABSTRACT && $row->action === ContentLog::HIDDEN_AGAIN) {
+            return 'Hid abstract '.$row->item_id.' again after a restore';
+        }
+
         $verb = match ($row->action) {
             ContentLog::CREATED => 'Created',
             ContentLog::EDITED => 'Edited',
