@@ -43,6 +43,7 @@ use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
 use App\Http\Controllers\Admin\SystemController;
+use App\Http\Controllers\Admin\TeachingUnitAbstractController;
 use App\Http\Controllers\Admin\TeachingUnitAdminController;
 use App\Http\Controllers\Admin\TeachingUnitDeleteController;
 use App\Http\Controllers\Admin\TeachingUnitPermissionsController;
@@ -582,6 +583,9 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('units/{unit}/readings', [TeachingUnitAdminController::class, 'addReading'])->whereNumber('unit')->name('units.readings.add');
         Route::post('units/{unit}/readings/move', [TeachingUnitAdminController::class, 'moveReading'])->whereNumber('unit')->name('units.readings.move');
         Route::delete('units/{unit}/readings/{publication}', [TeachingUnitAdminController::class, 'removeReading'])->whereNumber(['unit', 'publication'])->name('units.readings.remove');
+        // R4-21: the abstract of the talk, outside the draft.
+        Route::post('units/{unit}/abstract', [TeachingUnitAbstractController::class, 'link'])->whereNumber('unit')->name('units.abstract.link');
+        Route::delete('units/{unit}/abstract', [TeachingUnitAbstractController::class, 'unlink'])->whereNumber('unit')->name('units.abstract.unlink');
         Route::post('units/{unit}/publish', [TeachingUnitAdminController::class, 'publish'])->whereNumber('unit')->name('units.publish');
         Route::post('units/{unit}/offline', [TeachingUnitAdminController::class, 'offline'])->whereNumber('unit')->name('units.offline');
         // Speaker permissions, slides and deleting a unit (R3-05). The two delete addresses are for admins only: the gate comes first, then the fresh password check.

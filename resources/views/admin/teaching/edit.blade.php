@@ -98,6 +98,7 @@
             </div>
         </form>
         @include('admin.teaching._readings')
+        @include('admin.teaching._abstract')
         @include('admin.teaching._permissions')
         @include('admin.teaching._slides')
         @include('admin.teaching._publish')

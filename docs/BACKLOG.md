@@ -2312,7 +2312,7 @@ More answers from Tobi on 12 December 2026:
   - Logos load from the platform only.
 - Test: only shown sponsors appear, by level; the band's places and days; no band without sponsors; `alt` text; links have the `rel` values; no outside image address; exactly one h1.
 
-### [ ] R4-21 A teaching unit links to its abstract
+### [x] R4-21 A teaching unit links to its abstract (2026-12-13)
 - Model: sonnet
 - Needs: R4-06, R3-07
 - Can: A teaching unit made from an ERNC talk links to the abstract with all references, and the abstract page links to the teaching unit, except for the two withheld talks.

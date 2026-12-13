@@ -48,7 +48,7 @@ class TeachingUnitDataTest extends TestCase
             'transcript_checked', 'slides_path', 'slides_ext', 'permission_recording', 'permission_slides_share',
             'permission_slides_adapt', 'permissions_at', 'permissions_text_version', 'permission_withdrawn_at',
             'permissions_source', 'status', 'version_minor', 'published_at', 'draft', 'draft_saved_at',
-            'draft_saved_by', 'created_at', 'updated_at', 'lecture_proposal_id',
+            'draft_saved_by', 'created_at', 'updated_at', 'lecture_proposal_id', 'conference_abstract_id',
         ], Schema::getColumnListing('teaching_units'));
         $this->assertEqualsCanonicalizing(['teaching_unit_id', 'publication_id', 'position'], Schema::getColumnListing('teaching_unit_publication'));
         $this->assertEqualsCanonicalizing(

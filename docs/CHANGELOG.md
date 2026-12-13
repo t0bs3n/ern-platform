@@ -163,3 +163,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-12 R4-32: The Book tab shows the Book of Abstracts page by page with search and zoom, using the platform's own copy of pdf.js 5.4.624; nothing loads from another server, and "Open the PDF in a new tab" stays.
 - 2026-12-12 R4-13: The Program tab shows the published program by day and session in the conference's time zone, with "Watch online" for public streams; abstracts show their session line and the list filters by day.
 - 2026-12-12 R4-20: The Sponsors tab lists the shown sponsors by level, and a sponsor band appears at the foot of every tab of the conference, on the conference overview and on Live during the conference.
+- 2026-12-13 R4-21: The lecture team links a teaching unit to its conference abstract; both pages then link to each other, never for the two withheld talks.

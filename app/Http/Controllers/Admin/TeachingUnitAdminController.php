@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\TeachingUnitCreateRequest;
 use App\Http\Requests\Admin\TeachingUnitDraftRequest;
+use App\Models\ConferenceAbstract;
 use App\Models\LectureProposal;
 use App\Models\Publication;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Support\Like;
+use App\Teaching\AbstractLink;
 use App\Teaching\Chapters;
 use App\Teaching\DraftSaver;
 use App\Teaching\MaterialsAcceptance;
@@ -84,7 +86,7 @@ class TeachingUnitAdminController extends Controller
 
     public function edit(Request $request, TeachingUnit $unit): View
     {
-        return view('admin.teaching.edit', $this->editorData($unit) + $this->readingsData($request, $unit) + $this->versionsData($unit));
+        return view('admin.teaching.edit', $this->editorData($unit) + $this->readingsData($request, $unit) + $this->abstractData($request, $unit) + $this->versionsData($unit));
     }
 
     public function update(TeachingUnitDraftRequest $request, TeachingUnit $unit): RedirectResponse
@@ -378,6 +380,28 @@ class TeachingUnitAdminController extends Controller
             'q' => $q,
             'found' => $found,
             'readings' => array_map(fn (int $id): array => ['id' => $id, 'publication' => $known->get($id)], $ids),
+        ];
+    }
+
+    /**
+     * The card "From the abstract" (R4-21): the abstract that is linked now, and the search for another one.
+     *
+     * @return array<string, mixed>
+     */
+    private function abstractData(Request $request, TeachingUnit $unit): array
+    {
+        if (UnitDraft::isWithheld($unit)) {
+            return [];
+        }
+        $q = self::cleanQuery($request->query('aq'));
+        $linked = $unit->conference_abstract_id === null ? null
+            : ConferenceAbstract::query()->with('conference:id,name,slug,status')->find($unit->conference_abstract_id, ['id', 'conference_id', 'title', 'status']);
+
+        return [
+            'abstractQuery' => $q,
+            'abstractFound' => AbstractLink::search($q),
+            'abstractLinked' => $linked,
+            'abstractLinkedPublic' => $linked !== null && AbstractLink::mayLink($linked),
         ];
     }
 

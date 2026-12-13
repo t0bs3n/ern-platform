@@ -14,6 +14,7 @@ use App\Models\ConferenceSession;
 use App\Models\Page;
 use App\Support\Input;
 use App\Support\Markdown;
+use App\Teaching\AbstractLink;
 use App\Teaching\Transcript;
 use App\Teaching\TranscriptSearch;
 use Illuminate\Http\RedirectResponse;
@@ -225,6 +226,7 @@ class ConferenceController extends Controller
             // The slot's line when the abstract is in a published program, else "Pre-recorded talk" for an online talk (R4-13).
             'sessionLine' => ProgramPage::placements($conference, collect([$abstract]))[$abstract->id]['line'] ?? ($abstract->format === 'online' ? 'Pre-recorded talk' : null),
             'recording' => $abstract->recording(),
+            'teachingUnit' => AbstractLink::unitOf($abstract),
             'passages' => $passages,
             'matches' => $matches,
             'matchCount' => count(array_filter($matches)),

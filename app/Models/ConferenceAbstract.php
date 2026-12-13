@@ -189,6 +189,12 @@ class ConferenceAbstract extends Model
             && ! $this->showsRecording();
     }
 
+    /** The teaching unit made from this talk (R4-21). Public pages read it through `App\Teaching\AbstractLink`. @return HasOne<TeachingUnit, $this> */
+    public function teachingUnit(): HasOne
+    {
+        return $this->hasOne(TeachingUnit::class, 'conference_abstract_id');
+    }
+
     /** The place of this abstract in the program (R4-12); at most one, deleted with the abstract. @return HasOne<ConferenceSlot, $this> */
     public function slot(): HasOne
     {
