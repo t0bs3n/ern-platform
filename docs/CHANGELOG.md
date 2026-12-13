@@ -174,3 +174,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-13 R4-22: The upcoming conference shows its tabs in the mockup's order, only those with content, and the overview tags link to Program and Sponsors.
 - 2026-12-13 R4-37: After a backup restore, a presenters' agreement withdrawn, an abstract hidden on request or deleted after the backup stays so; later agreements are never undone.
 - 2026-12-13 R5-01: The conference team sets a conference's submission deadline, strands, word limit and key dates, and the switch "Take submissions on this site".
+- 2026-12-13 R5-02: The table for submissions with a private link stored only as a code, reference numbers that are never given twice, and invented examples for local copies and tests.

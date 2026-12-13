@@ -1,0 +1,185 @@
+<?php
+
+namespace Tests\Feature\Conference;
+
+use App\Conference\WordCount;
+use App\Models\Conference;
+use App\Models\Submission;
+use Database\Seeders\ContentSeeder;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\SubmissionSeeder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
+use Tests\TestCase;
+
+/** R5-02: the six invented submissions of ERNC99. */
+class SubmissionSeederTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo('2028-12-01 12:00:00');
+    }
+
+    /** @return Collection<int, Submission> */
+    private function seeded()
+    {
+        $this->seed(SubmissionSeeder::class);
+
+        return Submission::orderBy('id')->get();
+    }
+
+    public function test_six_submissions_one_per_state_for_the_draft_conference_ernc99(): void
+    {
+        $rows = $this->seeded();
+
+        $conference = Conference::where('slug', 'ernc99')->first();
+        $this->assertSame('ERNC99', $conference->name);
+        $this->assertSame(Conference::DRAFT, $conference->status);
+        $this->assertStringEndsWith('(example)', $conference->theme);
+        $this->assertTrue($conference->submissions_on_platform);
+        $this->assertSame('2029-06-01', $conference->start_date->toDateString());
+        // 8 weeks before the start, 23:59 in Berlin (summer time: UTC+2).
+        $this->assertSame('2029-04-06 21:59:00', $conference->submission_deadline_at->format('Y-m-d H:i:s'));
+        $this->assertSame(500, $conference->submission_word_limit);
+        $this->assertGreaterThanOrEqual(2, count($conference->submission_strands));
+        $this->assertNotNull($conference->decisions_on);
+        $this->assertNotNull($conference->revisions_due_on);
+        $this->assertNotNull($conference->register_by_on);
+
+        $this->assertCount(6, $rows);
+        $this->assertSame(['draft', 'submitted', 'submitted', 'accepted', 'revising', 'revised'], $rows->pluck('status')->all());
+        $this->assertSame(6, $conference->submissions_next_number);
+        $this->assertNull($rows[0]->user_id);
+        $this->assertNotNull($rows[5]->before_revision);
+        $this->assertNotNull($rows[5]->revised_at);
+        $this->assertNull($rows[4]->revised_at);
+    }
+
+    public function test_every_address_ends_in_example_org(): void
+    {
+        foreach ($this->seeded() as $row) {
+            $this->assertMatchesRegularExpression('/\A[a-z]+\.[a-z]+@example\.org\z/', $row->email);
+        }
+    }
+
+    public function test_every_institution_and_co_author_line_says_example(): void
+    {
+        foreach ($this->seeded() as $row) {
+            $this->assertStringEndsWith(' (example)', $row->affiliation);
+            foreach (array_filter(explode("\n", (string) $row->coauthors)) as $line) {
+                $this->assertMatchesRegularExpression('/\A[^,]+, .+ \(example\)\z/', $line);
+            }
+            foreach (array_filter(explode("\n", (string) $row->reference_list)) as $line) {
+                $this->assertStringContainsString('(example)', $line);
+                $this->assertStringNotContainsString('doi', strtolower($line));
+                $this->assertStringNotContainsString('http', $line);
+            }
+        }
+    }
+
+    public function test_no_title_name_or_text_comes_from_the_mockup(): void
+    {
+        $mockup = mb_strtolower((string) file_get_contents(base_path('docs/mockup/data.json')));
+        foreach (glob(base_path('docs/mockup/js/*.js')) ?: [] as $file) {
+            $mockup .= "\n".mb_strtolower((string) file_get_contents($file));
+        }
+
+        foreach ($this->seeded() as $row) {
+            $pieces = [$row->title, $row->author_name, $row->email, $row->affiliation];
+            foreach (array_filter(explode("\n", (string) $row->coauthors)) as $line) {
+                $pieces[] = explode(',', $line)[0];
+            }
+            foreach ($row->sections as $section) {
+                foreach (preg_split('/(?<=\.)\s+/', $section['text']) ?: [] as $sentence) {
+                    if (mb_strlen($sentence) >= 25) {
+                        $pieces[] = $sentence;
+                    }
+                }
+            }
+            foreach ($pieces as $piece) {
+                if ($piece !== null && $piece !== '') {
+                    $this->assertFalse(str_contains($mockup, mb_strtolower($piece)), 'Found in the mockup: '.$piece);
+                }
+            }
+        }
+    }
+
+    public function test_the_numbers_are_unique_and_the_draft_has_none(): void
+    {
+        $rows = $this->seeded();
+
+        $this->assertNull($rows[0]->reference);
+        $this->assertSame(['ERNC99-001', 'ERNC99-002', 'ERNC99-003', 'ERNC99-004', 'ERNC99-005'], $rows->slice(1)->pluck('reference')->all());
+        $this->assertCount(6, $rows->pluck('token_hash')->unique());
+        foreach ($rows as $row) {
+            $this->assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $row->token_hash);
+        }
+    }
+
+    public function test_each_submitted_row_is_complete_and_within_the_word_limit(): void
+    {
+        $rows = $this->seeded();
+
+        foreach ($rows->slice(1) as $row) {
+            $this->assertNotEmpty($row->title);
+            $this->assertContains($row->format, ['talk', 'online', 'poster']);
+            $this->assertContains($row->strand, Conference::where('slug', 'ernc99')->first()->submission_strands);
+            $this->assertNotEmpty($row->author_name);
+            $this->assertCount(6, $row->sections);
+            foreach ($row->sections as $section) {
+                $this->assertNotSame('', $section['text'], $row->reference);
+            }
+            $count = WordCount::forSubmission($row);
+            $this->assertLessThanOrEqual(500, $count, $row->reference);
+            $this->assertGreaterThan(60, $count, $row->reference);
+            $keywords = array_map('trim', explode(',', (string) $row->keywords));
+            $this->assertGreaterThanOrEqual(3, count($keywords));
+            $this->assertLessThanOrEqual(5, count($keywords));
+            $this->assertTrue($row->registration_promised);
+            $this->assertTrue($row->coauthors_agreed);
+            $this->assertNotNull($row->submitted_at);
+        }
+        $this->assertFalse($rows[0]->registration_promised);
+        $this->assertNull($rows[0]->submitted_at);
+        $this->assertLessThan(500, WordCount::forSubmission($rows[0]));
+    }
+
+    public function test_seeding_twice_adds_nothing(): void
+    {
+        $this->seed(SubmissionSeeder::class);
+        $this->seed(SubmissionSeeder::class);
+
+        $this->assertSame(6, Submission::count());
+        $this->assertSame(1, Conference::where('slug', 'ernc99')->count());
+    }
+
+    public function test_the_database_seeder_makes_the_submissions_and_the_content_seeder_makes_none(): void
+    {
+        $this->seed(ContentSeeder::class);
+        $this->assertSame(0, Submission::count());
+        $this->assertSame(0, Conference::where('slug', 'ernc99')->count());
+
+        config(['ern.seed_password' => 'a-local-test-password']);
+        $this->seed(DatabaseSeeder::class);
+        $this->assertSame(6, Submission::count());
+    }
+
+    public function test_the_seeder_refuses_on_staging_and_live(): void
+    {
+        foreach (['staging', 'production'] as $environment) {
+            $this->app['env'] = $environment;
+            try {
+                $this->app->make(SubmissionSeeder::class)->setContainer($this->app)->__invoke();
+                $this->fail('The seeder ran on '.$environment);
+            } catch (RuntimeException $e) {
+                $this->assertStringContainsString('never in production or on staging', $e->getMessage());
+            }
+        }
+        $this->assertSame(0, Submission::count());
+        $this->assertSame(0, Conference::where('slug', 'ernc99')->count());
+    }
+}

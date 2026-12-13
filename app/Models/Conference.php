@@ -58,11 +58,22 @@ class Conference extends Model
             'register_by_on' => 'date',
             'submission_strands' => 'array',
             'submission_word_limit' => 'integer',
+            'submissions_next_number' => 'integer',
             'program_published_at' => 'datetime',
             'book_pdf_pages' => 'integer',
             'book_pdf_bytes' => 'integer',
             'registration_facts' => KeyedRows::class.':label,text',
         ];
+    }
+
+    /**
+     * The submissions of this conference, drafts included, in no order (R5-02). Only the team's pages (R5-07) and the private link read them.
+     *
+     * @return HasMany<Submission, $this>
+     */
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class);
     }
 
     /**

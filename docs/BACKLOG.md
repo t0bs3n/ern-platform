@@ -2505,10 +2505,10 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Content log: the save is the existing `conference` / `edited` line.
 - Test: the fieldset saves and shows each field; the switch is refused without a deadline or strand; a strand list of 9 lines and a line of 81 characters are refused; a deadline in a skipped hour is refused; the deadline is stored in UTC and shown in the zone with its name; the Submit tab of a conference with the switch off still redirects to the current website, and a past conference still answers 404, also with the switch on; access as stated for the release.
 
-### [ ] R5-02 Submissions: the table, the private link and invented examples
+### [x] R5-02 Submissions: the table, the private link and invented examples (2026-12-13)
 - Model: opus
 - Needs: R5-01, R1-37
-- Can: The platform stores submissions, each found only through its private link or by the team, with invented examples for staging and tests.
+- Can: The platform stores submissions, each found only through its private link or by the team, with invented examples for local copies and tests.
 - Mockup: `js/20-conf.js` (`SUBIDS`: the fields of the form), `js/65-admin.js` (`EXSUBS`: the example rows)
 - Do:
   - Migration and model `Submission` (table `submissions`) as in `docs/DATA_MODEL.md`, Release 5: no column for the token; `token_hash`, `email` and `before_revision` hidden on the model; nothing fillable (the code sets fields by name).
@@ -2525,6 +2525,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: Anyone, with or without an account, writes an abstract, checks it in the preview and submits it, and gets a confirmation e-mail with the link to their submission page.
 - Mockup: `js/20-conf.js` (`submitTab`, `fillSub`, the cards "What happens next", "No account needed", "Panels and workshops"), `js/90-router.js` (`submit`, `subfinal`, `subedit`)
 - Do:
+  - Limit of the corresponding author's name: 120 characters (the column holds 150; decided in R5-02, `Submission::NAME` is 150, the form is stricter).
+  - In the transaction of "Submit now", call `SubmissionNumber::lockConference()` first, before `SubmissionLink::issue()` makes the insert (R5-02: two submits at once must not deadlock on InnoDB).
   - `GET /conferences/{slug}/submit` when `takesSubmissions()`: the Submit tab inside the conference's tab row (`aria-current` on Submit), the form of the mockup in its four parts: "1. Your contribution" (Title*, Preferred format*, Strand* with "If none fits, choose the closest one."), "2. Authors" (Corresponding author*, E-mail address* with placeholder and help "Drafts, the confirmation and the decision go to this address.", University or organization*, Co-authors with "One per line: name, university or organization."), "3. Abstract" (the six headings*, References with "APA 7th edition. They count towards the 500 words.", the count line "<n> of 500 words", Keywords* with "Three to five, separated by commas."), "4. Presenting" (the conference's days as "Days on which you cannot present (optional)", the required box "If the abstract is accepted, at least one author registers for the conference.") and the box of question 5. The word limit and the days come from the conference.
   - A signed-in member sees the name and the address of the account as text ("We use the name and e-mail address of your account."), and `user_id` is set; a posted address is ignored (as R3-14).
   - Errors as in the mockup: "This field is needed.", "Please choose one.", "Enter an e-mail address, for example you@university.edu.", "Every abstract has this section.", "Enter three to five keywords, separated by commas.", "Please confirm this.", and above the limit "The abstract has <n> words. The limit is <limit>, including references." Lengths as in the data model. A hidden honeypot `website` as on `/join`.
@@ -2545,6 +2547,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/20-conf.js` (`submitTab`: stage `saved`, "Draft, last saved at ..."), `js/90-router.js` (`subdraft`, `subresume`)
 - Do:
   - "Save as a draft" (POST with `do=draft` on the Submit tab): needs only a valid e-mail address ("Enter your e-mail address. The link to your draft goes there."); every other field is checked for its length only. Stores `status` `draft` and the token hash; answers with the card "Your draft is saved" ("Saved at <time>. We sent a link to <address>. You can close this page. The link brings you back to your draft until the deadline on <date>."). E-mail `SubmissionDraftSaved` (fixed text, the conference, the deadline and the link), at once, after the answer. Same limits as R5-03.
+  - In the transaction of "Submit now", call `SubmissionNumber::lockConference()` first, before `SubmissionLink::issue()` makes the insert (R5-02: two submits at once must not deadlock on InnoDB).
   - `GET /submissions/{token}` of a draft before the deadline shows the form filled in, with "Draft, last saved at <time> (<zone>)." Buttons "Save the draft" (`do=draft`, no new e-mail and no new link), "Preview and submit" (`do=preview`) and, on the preview, "Submit now" (`do=submit`), all POST on the same address. A signed-in member's draft keeps the account's name and address as text.
   - After the deadline a draft page says "The deadline has passed. This draft was not submitted." with the text read-only, and every POST is refused with the same sentence.
   - Lookup, 404 page and headers as in R5-05 (built here first if R5-05 is not yet done: the two tasks share `SubmissionPageController`).

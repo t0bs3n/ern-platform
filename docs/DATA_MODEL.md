@@ -47,6 +47,7 @@ Other places:
 | Place | What happens |
 |---|---|
 | `user_roles`, `saved_publications`, `conference_agenda_items` (R4-14) | the member's rows are deleted |
+| `submissions` (R5-02) | the member's submissions stay, unlinked (`user_id` empty), with their own name and address until their normal deletion; the private link keeps working; `updated_at` is not touched |
 | `conference_abstract_claims` (R4-35) | the member's author claims are deleted, with their notes and every link on an abstract page or researcher page; also after a restore (R1-32) |
 | `sessions` | the member's rows are deleted (`EndSessions`). `ip_address` and `user_agent` stay empty (R1-37) |
 | `password_reset_tokens` | the member's row is deleted, before the address is overwritten |
@@ -877,7 +878,7 @@ Personal data in this release:
 - `conference_sponsors`: company data; a sponsor's contact person is never stored.
 - Actor ids in `content_log`.
 
-Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the slot ids a visitor sends for a calendar file, any presenter's e-mail address. No e-mail is sent by this release, and none about an author claim ever (decided by Tobi on 12 December 2026).
+Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the slot ids a visitor sends for a calendar file, any presenter's e-mail address. No e-mail is sent by this release, and none about an author claim ever (decided by Tobi on 12 December 2026). Release 5 stores the corresponding author's address in `submissions` only, until the submission is deleted; it never reaches `conference_abstracts`.
 
 ### conferences: new columns
 
@@ -1146,6 +1147,7 @@ Public: nothing of this release is public. An accepted abstract becomes public o
 | register_by_on | date, nullable | "At least one author registers by <date>". |
 | submission_strands | json, nullable | 1 to 8 names of at most 80 characters. No database default (MySQL and MariaDB take none on json). Required before the switch can be on. |
 | submission_word_limit | smallint unsigned, default 500 | 100 to 2,000. Counts the six sections and the references. |
+| submissions_next_number | unsigned integer, default 1 (R5-02) | The next reference number of this conference. `SubmissionNumber::assign()` locks the conference row, takes this number and writes the next one in the same transaction. It only goes up: a number is never given twice, also not after a submission is deleted (decided by Tobi on 13 December 2026). Never shown. |
 
 The formats ("Presentation, in person" `talk`, "Presentation, online" `online`, "Poster" `poster`) and the six headings (Introduction, Purpose, Methods, Results, Practical Implications, Conclusion) live in code, not in the database.
 
@@ -1159,16 +1161,16 @@ One abstract submitted to a conference, or a draft of one. Seen by its author (t
 | conference_id | foreignId → conferences, restrictOnDelete | Conferences are never deleted by the application. |
 | user_id | foreignId → users, nullable, nullOnDelete | Set when a signed-in member submits or saves the draft. Never set by matching an address. `AnonymizeMember::REFERENCES`: `unlink` (the submission keeps its own name and address and its private link until its normal deletion). |
 | token_hash | char(64), unique | sha256 of the private link's token. Hidden on the model. |
-| reference | string(20), nullable | "ERNC28-001". Given at "Submit now". Unique with `conference_id`. Null for a draft. |
+| reference | string(40), nullable | "ERNC28-001": the conference's short name in capitals, a hyphen and three digits (four after 999). 40 because a short name may have 40 characters (R4-01) and R5-14 copies the number into `conference_abstracts.ref` (40); `SubmissionNumber` refuses a longer result. Given at "Submit now", from `conferences.submissions_next_number`. Unique with `conference_id`. Null for a draft. |
 | status | string(10), default `draft` | `draft`, `submitted`, `revising` (a "Revisions requested" decision was sent), `revised`, `accepted`, `rejected`. Changes only at submit, at revision and when a decision is SENT, never when it is saved. The review status the team sees is worked out from `submission_reviews`, not stored. |
 | title | string(300), nullable on a draft | |
 | format | string(10), nullable on a draft | `talk`, `online`, `poster` (the words of `conference_abstracts.format`). |
 | strand | string(80), nullable on a draft | One of the conference's strands at the time of saving (kept as text). |
-| author_name | string(150) | The corresponding author. For a member: the account's name at the time of saving. |
+| author_name | string(150), nullable on a draft | The corresponding author. For a member: the account's name at the time of saving. A draft needs only the address (R5-04). The form takes at most 120 characters (R5-03). |
 | email | string(255), index | Lower case. For a member: the account's address. Hidden on the model. Never in a reviewer's page, a log, an export or an abstract. |
 | affiliation | string(150), nullable on a draft | "University or organization". |
 | coauthors | text, nullable | At most 29 lines and 650 characters; one per line "name, institution". |
-| sections | json | Six `{heading, text}` in the fixed order; plain text, paragraphs by a blank line. No database default; the model sets `[]`. |
+| sections | json | Six `{heading, text}` in the fixed order; plain text, paragraphs by a blank line, each text at most 6,000 characters (`Submission::SECTION_TEXT`, the same as `AbstractLists::MAX_SECTION_TEXT`, so that the copy into an abstract in R5-14 always fits). No database default; the model sets `[]`. |
 | reference_list | text, nullable | References, one per line, at most 80 lines of at most 1,000 characters (the name avoids the reserved word `references`). |
 | keywords | string(400), nullable on a draft | Three to five, comma-separated, each at most 60 characters. |
 | unavailable_days | json, nullable | Dates (Y-m-d) among the conference's days. |
@@ -1181,7 +1183,7 @@ One abstract submitted to a conference, or a draft of one. Seen by its author (t
 | conference_abstract_id | foreignId → conference_abstracts, nullable, unique, nullOnDelete | The draft abstract made from it (R5-14). |
 | created_at, updated_at | timestamps | `updated_at` changes with a renewed link: no keeping period counts from it. |
 
-Indexes: `token_hash` unique, unique `(conference_id, reference)`, `(conference_id, status)`, `email`, `user_id`.
+Indexes: `token_hash` unique, unique `(conference_id, reference)`, `(conference_id, status)`, `email`. `user_id` has the index of its foreign key (MySQL and MariaDB make one; as on `lecture_proposals`).
 
 Writers: the Submit tab and the private link (R5-03, R5-04, R5-12, by the author), `SubmissionLink` (token only), the decision sending (status, R5-11), the contact form (`author_name`, `email`, R5-13), the copy into abstracts (`conference_abstract_id`, R5-14), the admin delete and the daily rule (R5-13, R5-18). Nothing is fillable.
 

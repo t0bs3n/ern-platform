@@ -9,6 +9,7 @@ use App\Models\ContentLog;
 use App\Models\LectureProposal;
 use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
+use App\Models\Submission;
 use App\Models\TeamMember;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -102,6 +103,9 @@ final class AnonymizeMember
         'conference_abstract_claims.user_id' => 'delete',
         // R4-14: the talks a member plans to attend say where a person will be. Deleted; also after a restore.
         'conference_agenda_items.user_id' => 'delete',
+        // R5-02: a submission stays with its own copy of name and address and its private link until its normal deletion (R5-18);
+        // only the link to the account is emptied.
+        'submissions.user_id' => 'unlink',
     ];
 
     /** Columns in REFERENCES that hold a member id without a foreign key. The test checks that they exist and have no key. */
@@ -137,6 +141,8 @@ final class AnonymizeMember
             DB::table('conference_abstract_claims')->where('user_id', $member->id)->delete();
             DB::table('conference_agenda_items')->where('user_id', $member->id)->delete();
             DB::table('conference_abstract_agreements')->where('changed_by', $member->id)->update(['changed_by' => null]);
+            // toBase: updated_at is not touched.
+            Submission::query()->toBase()->where('user_id', $member->id)->update(['user_id' => null]);
             // No step or outcome changes, so the deletion clock of the proposal does not restart.
             LectureProposal::query()->where('user_id', $member->id)->update(['user_id' => null]);
 
