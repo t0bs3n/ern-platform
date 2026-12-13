@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\Conference;
 use App\Models\LectureProposal;
 use App\Models\User;
 use App\Teaching\ProposalLink;
@@ -48,6 +49,19 @@ class NoStoreTest extends TestCase
         $this->assertNoStore($this->get('/report-a-concern'), 'concern form, guest');
         $this->assertNoStore($this->actingAs(User::factory()->create())->get('/report-a-concern'), 'concern form, member');
         $this->assertNoStore($this->post('/report-a-concern', []), 'concern form, refused');
+    }
+
+    public function test_the_submit_tab_is_not_stored(): void
+    {
+        $this->travelTo('2027-03-01 12:00:00');
+        Conference::factory()->upcoming()->create([
+            'slug' => 'exnext', 'submissions_on_platform' => true, 'submission_deadline_at' => '2027-03-10 04:59:00', 'submission_strands' => ['Technology'],
+        ]);
+
+        $this->assertNoStore($this->get('/conferences/exnext/submit'), 'submit tab, guest');
+        $this->assertNoStore($this->actingAs(User::factory()->create())->get('/conferences/exnext/submit'), 'submit tab, member');
+        $this->assertNoStore($this->post('/conferences/exnext/submit', ['do' => 'submit']), 'submit tab, refused');
+        $this->assertNoStore($this->post('/conferences/exnext/submit', ['do' => 'preview']), 'submit tab, preview refused');
     }
 
     public function test_every_admin_tab_is_not_stored(): void

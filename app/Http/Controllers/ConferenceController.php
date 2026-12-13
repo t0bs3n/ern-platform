@@ -18,7 +18,6 @@ use App\Support\Markdown;
 use App\Teaching\AbstractLink;
 use App\Teaching\Transcript;
 use App\Teaching\TranscriptSearch;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
@@ -270,16 +269,5 @@ class ConferenceController extends Controller
             'words' => $words,
             'query' => $query,
         ]);
-    }
-
-    /**
-     * "Submit an abstract": the form on the current website while the conference does not take submissions on this site
-     * (R5-01). R5-03 fills the other case; until then it leads to the current website too.
-     */
-    public function submit(Conference $conference): RedirectResponse
-    {
-        abort_unless($conference->status === Conference::UPCOMING, 404);
-
-        return redirect()->away((string) config('ern.submission_url'));
     }
 }

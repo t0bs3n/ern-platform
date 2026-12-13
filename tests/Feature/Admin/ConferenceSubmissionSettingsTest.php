@@ -203,11 +203,12 @@ class ConferenceSubmissionSettingsTest extends TestCase
         $this->assertSame('Monday 8 January 2029, 23:59 (Berlin time)', $c->submissionWindow()->deadlineText());
     }
 
-    public function test_the_submit_tab_still_leads_to_the_current_website_with_the_switch_off_and_on(): void
+    public function test_the_submit_tab_leads_to_the_current_website_with_the_switch_off_and_shows_the_form_with_it_on(): void
     {
         $this->get('/conferences/ernc28/submit')->assertRedirect('https://old.example.test/submission/');
         $this->save()->assertSessionHasNoErrors();
-        $this->get('/conferences/ernc28/submit')->assertRedirect('https://old.example.test/submission/');
+        // R5-03 fills the other case: the form of this site.
+        $this->get('/conferences/ernc28/submit')->assertOk()->assertSee('Preview and submit');
         $this->get('/conferences/ernc28')->assertOk()->assertSee('href="'.url('/conferences/ernc28/submit').'"', false);
     }
 

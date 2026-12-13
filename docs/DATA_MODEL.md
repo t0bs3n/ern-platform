@@ -1169,9 +1169,9 @@ One abstract submitted to a conference, or a draft of one. Seen by its author (t
 | author_name | string(150), nullable on a draft | The corresponding author. For a member: the account's name at the time of saving. A draft needs only the address (R5-04). The form takes at most 120 characters (R5-03). |
 | email | string(255), index | Lower case. For a member: the account's address. Hidden on the model. Never in a reviewer's page, a log, an export or an abstract. |
 | affiliation | string(150), nullable on a draft | "University or organization". |
-| coauthors | text, nullable | At most 29 lines and 650 characters; one per line "name, institution". |
+| coauthors | text, nullable | At most 29 lines and 650 characters; one per line "name, institution"; each name before the first comma at most 120 characters, so that R5-14's `authors` fit `AbstractLists::MAX_AUTHOR` (R5-03). |
 | sections | json | Six `{heading, text}` in the fixed order; plain text, paragraphs by a blank line, each text at most 6,000 characters (`Submission::SECTION_TEXT`, the same as `AbstractLists::MAX_SECTION_TEXT`, so that the copy into an abstract in R5-14 always fits). No database default; the model sets `[]`. |
-| reference_list | text, nullable | References, one per line, at most 80 lines of at most 1,000 characters (the name avoids the reserved word `references`). |
+| reference_list | text, nullable | References, one per line, at most 80 lines of at most 1,000 characters and at most 16,000 characters in all, so that 4-byte characters still fit the 65,535 bytes of a `text` column (R5-03; the name avoids the reserved word `references`). |
 | keywords | string(400), nullable on a draft | Three to five, comma-separated, each at most 60 characters. |
 | unavailable_days | json, nullable | Dates (Y-m-d) among the conference's days. |
 | registration_promised | boolean, default false | "If the abstract is accepted, at least one author registers for the conference." |

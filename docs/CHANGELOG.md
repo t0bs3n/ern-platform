@@ -175,3 +175,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-13 R4-37: After a backup restore, a presenters' agreement withdrawn, an abstract hidden on request or deleted after the backup stays so; later agreements are never undone.
 - 2026-12-13 R5-01: The conference team sets a conference's submission deadline, strands, word limit and key dates, and the switch "Take submissions on this site".
 - 2026-12-13 R5-02: The table for submissions with a private link stored only as a code, reference numbers that are never given twice, and invented examples for local copies and tests.
+- 2026-12-13 R5-03: The Submit tab takes abstracts on the platform: the form with live word count, a preview that stores nothing, "Submit now" with a reference number and a confirmation e-mail with the private link.

@@ -1,6 +1,8 @@
 <?php
 
+use App\Conference\SubmissionForm;
 use App\Http\Controllers\ConcernController;
+use App\Http\Controllers\SubmitController;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\SecurityHeaders;
@@ -58,6 +60,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'concern_events', 'concern_event_other', 'concern_type', 'concern_type_other', 'concern_description',
             'concern_more', 'concern_first', 'concern_last', 'concern_email', 'concern_trap_hp',
         ]);
+        // An abstract is never kept in the session either (R5-03): the form shows its text again without it.
+        $exceptions->dontFlash(SubmissionForm::allFields());
         // A ballot is never kept in the session (R8-13, docs/DATA_MODEL.md "Secret ballots" point 5): not the answer, not the ticks.
         $exceptions->dontFlash(['ballot_answer', 'ballot_candidates', 'ballot_abstain']);
 
@@ -67,6 +71,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (HttpException $e, Request $request) {
             if ($e->getStatusCode() === 419 && $request->routeIs('concern.send') && ConcernController::isSameSite($request)) {
                 return ConcernController::expired($request);
+            }
+            // The same for the Submit tab (R5-03): an abstract is never lost to a timeout.
+            if ($e->getStatusCode() === 419 && $request->routeIs('conferences.submit.send') && ConcernController::isSameSite($request)) {
+                return SubmitController::expired($request);
             }
 
             return null;
