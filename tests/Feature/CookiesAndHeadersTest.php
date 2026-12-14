@@ -91,4 +91,18 @@ class CookiesAndHeadersTest extends TestCase
                 ->assertHeaderMissing('Strict-Transport-Security');
         }
     }
+
+    /** R5-04: the author's submission pages pass on no address and are not indexed, whatever the answer. */
+    public function test_the_submission_pages_carry_the_private_link_headers_on_every_answer(): void
+    {
+        $this->app['env'] = 'production';
+
+        foreach (['/submissions/'.str_repeat('a', 48), '/submissions/short', '/submissions'] as $address) {
+            $this->get($address)
+                ->assertHeader('Referrer-Policy', 'no-referrer')
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
+        $this->assertStringContainsString('no-store', (string) $this->get('/submissions/'.str_repeat('a', 48))->headers->get('Cache-Control'));
+        $this->get('/')->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')->assertHeaderMissing('X-Robots-Tag');
+    }
 }

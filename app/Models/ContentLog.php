@@ -29,6 +29,9 @@ class ContentLog extends Model
     // An author claim on an abstract (R4-35): the decision of the conference team. Ids only.
     public const KIND_ABSTRACT_CLAIM = 'abstract_claim';
 
+    // A submission (R5-08 on): reviewers asked and removed. Ids only.
+    public const KIND_SUBMISSION = 'submission';
+
     public const CREATED = 'created';
 
     public const EDITED = 'edited';
@@ -63,6 +66,15 @@ class ContentLog extends Model
     public const CONFIRMED = 'confirmed';
 
     public const REFUSED = 'refused';
+
+    public const ASSIGNED = 'assigned';
+
+    public const UNASSIGNED = 'unassigned';
+
+    // A reviewer saved a review, or handed an assignment back (R5-09). Ids only: never a recommendation or a word of a review.
+    public const REVIEWED = 'reviewed';
+
+    public const CONFLICT = 'conflict';
 
     public const LINKED = 'linked';
 

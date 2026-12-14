@@ -1044,6 +1044,35 @@
         });
     })();
     // End of the guest agenda block.
+    // The live word count of the Submit tab (R5-03): the six sections and the references, each trimmed and split on runs of white
+    // space, the same rule as the server's WordCount (JavaScript's trim() and \s are the set it copies). Only the text of the
+    // line #sub-count is written (textContent, no markup from the page). Comfort only: the server counts again on every send.
+    (function () {
+        var form = document.querySelector('form[data-submit-form]');
+        var line = document.getElementById('sub-count');
+        if (!form || !line) { return; }
+        var limit = parseInt(line.getAttribute('data-limit') || '0', 10);
+        var fields = form.querySelectorAll('[data-input="subw"]');
+        var count = function () {
+            var sum = 0;
+            Array.prototype.forEach.call(fields, function (field) {
+                var text = field.value.trim();
+                if (text !== '') { sum += text.split(/\s+/).length; }
+            });
+            return sum;
+        };
+        var show = function () {
+            var n = count();
+            var strong = document.createElement('strong');
+            strong.textContent = String(n);
+            line.textContent = '';
+            line.appendChild(strong);
+            line.appendChild(document.createTextNode(' of ' + limit + ' words' + (n > limit ? ', ' + (n - limit) + ' too many' : '')));
+            line.classList.toggle('x-over', n > limit);
+        };
+        Array.prototype.forEach.call(fields, function (field) { field.addEventListener('input', show); });
+    })();
+    // End of the Submit count block.
     // Voting (R8-13): when the page comes back from the browser's history (the back button), no choice stays ticked, so the next
     // person on a borrowed device sees nothing. Comfort only: the server also sends the page with no-store and autocomplete off.
     // Only the ballot boxes are cleared, so the page that shows a refusal with choices ticked again is cleared too.

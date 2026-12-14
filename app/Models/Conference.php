@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\KeyedRows;
 use App\Conference\BookPdf;
+use App\Conference\SubmissionWindow;
 use App\Support\Markdown;
 use Database\Factories\ConferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,7 +19,7 @@ use Illuminate\Support\HtmlString;
 /**
  * An ERN conference (R1-06). Key dates are a list of {label, date}.
  */
-#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note', 'program_note', 'registration_host', 'registration_button', 'registration_url', 'registration_opens_on'])]
+#[Fillable(['theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'key_dates', 'timezone', 'time_label', 'hero_note', 'program_note', 'registration_host', 'registration_button', 'registration_url', 'registration_opens_on', 'decisions_on', 'revisions_due_on', 'register_by_on', 'submission_word_limit'])]
 class Conference extends Model
 {
     /** @use HasFactory<ConferenceFactory> */
@@ -32,7 +33,12 @@ class Conference extends Model
     public const DRAFT = 'draft';
 
     /** Words that cannot be a conference's address: they are the names of fixed addresses. */
-    public const RESERVED_SLUGS = ['submit', 'new'];
+    public const RESERVED_SLUGS = ['submit', 'new', 'reviews'];
+
+    /** The submission settings (R5-01): 1 to 8 strands of at most 80 characters, a word limit of 100 to 2,000. */
+    public const MAX_STRANDS = 8;
+
+    public const STRAND_LENGTH = 80;
 
     /**
      * @return array<string, string>
@@ -45,11 +51,29 @@ class Conference extends Model
             'facts' => 'array',
             'key_dates' => 'array',
             'registration_opens_on' => 'date',
+            'submissions_on_platform' => 'boolean',
+            'submission_deadline_at' => 'datetime',
+            'decisions_on' => 'date',
+            'revisions_due_on' => 'date',
+            'register_by_on' => 'date',
+            'submission_strands' => 'array',
+            'submission_word_limit' => 'integer',
+            'submissions_next_number' => 'integer',
             'program_published_at' => 'datetime',
             'book_pdf_pages' => 'integer',
             'book_pdf_bytes' => 'integer',
             'registration_facts' => KeyedRows::class.':label,text',
         ];
+    }
+
+    /**
+     * The submissions of this conference, drafts included, in no order (R5-02). Only the team's pages (R5-07) and the private link read them.
+     *
+     * @return HasMany<Submission, $this>
+     */
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class);
     }
 
     /**
@@ -165,6 +189,12 @@ class Conference extends Model
         }
 
         return null;
+    }
+
+    /** The submission settings as one object (R5-01). */
+    public function submissionWindow(): SubmissionWindow
+    {
+        return new SubmissionWindow($this);
     }
 
     public function isDraft(): bool

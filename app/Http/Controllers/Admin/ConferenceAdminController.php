@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceCreateRequest;
 use App\Http\Requests\Admin\ConferenceRequest;
@@ -9,6 +10,7 @@ use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ConferenceAbstractClaim;
 use App\Models\ContentLog;
+use App\Models\Submission;
 use DateTimeZone;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +27,8 @@ class ConferenceAdminController extends Controller
         abort_unless(Gate::any(AdminAreaController::TABS['conference'][1]), 403);
 
         return view('admin.conference.index', [
+            // The link "My reviews" (R5-09) for everyone who holds the role Reviewer, the team and the final editor included.
+            'reviewer' => auth()->user()->hasRole(Role::Reviewer),
             // Open author claims by conference (R4-35), for ", K author claims waiting".
             'openClaims' => Gate::allows('manage-conference')
                 ? ConferenceAbstractClaim::query()->where('conference_abstract_claims.status', ConferenceAbstractClaim::OPEN)
@@ -34,7 +38,14 @@ class ConferenceAdminController extends Controller
                     ->pluck('total', 'conference_key')
                 : collect(),
             'conferences' => Gate::allows('manage-conference')
-                ? Conference::withCount(['abstracts', 'abstracts as drafts_count' => fn ($q) => $q->where('status', ConferenceAbstract::DRAFT)])->orderByDesc('start_date')->get()
+                ? Conference::withCount(['abstracts', 'abstracts as drafts_count' => fn ($q) => $q->where('status', ConferenceAbstract::DRAFT), 'submissions as submitted_count' => fn ($q) => $q->where('status', '!=', Submission::DRAFT)])->orderByDesc('start_date')->get()
+                : collect(),
+            // The conferences with submissions (R5-07), for whoever may see them, the final editor included. A conference whose
+            // switch was turned off after the call stays in the list while it holds submissions.
+            'submissionConferences' => Gate::allows('see-submissions')
+                ? Conference::withCount(['submissions as submitted_count' => fn ($q) => $q->where('status', '!=', Submission::DRAFT)])
+                    ->orderByDesc('start_date')->get()
+                    ->filter(fn (Conference $conference) => $conference->submissions_on_platform || $conference->submitted_count > 0)->values()
                 : collect(),
         ]);
     }
@@ -105,6 +116,12 @@ class ConferenceAdminController extends Controller
         $conference->key_dates = $request->keyDates();
         if ($request->has('registration_facts')) {
             $conference->registration_facts = $request->registrationFacts() ?: null;
+        }
+        if ($request->hasSubmissionFieldset()) {
+            $strands = $request->strands();
+            $conference->submissions_on_platform = $request->input('submissions_on_platform') === '1';
+            $conference->submission_deadline_at = $request->deadlineUtc();
+            $conference->submission_strands = $strands === [] ? null : $strands;
         }
         DB::transaction(function () use ($conference, $request) {
             $conference->save();

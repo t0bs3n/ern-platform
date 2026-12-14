@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Auth\HashedLoginRateLimiter;
 use App\Members\ActivationLink;
 use App\Members\EndSessions;
+use App\Models\Conference;
 use App\Models\LectureProposal;
 use App\Models\Publication;
 use App\Models\User;
@@ -177,6 +178,29 @@ class NoAddressesStoredTest extends TestCase
             LimitKey::for('proposal-net', $this->network($ip)),
             LimitKey::for('proposal-mail', strtolower(self::EMAIL)),
             'proposal-site',
+        ]);
+    }
+
+    #[DataProvider('addresses')]
+    public function test_the_submit_tab_leaves_no_plain_address_in_the_cache(string $ip): void
+    {
+        $this->travelTo('2027-03-01 12:00:00');
+        Conference::factory()->upcoming()->create([
+            'slug' => 'exnext', 'name' => 'EXNEXT', 'start_date' => '2027-11-09', 'end_date' => '2027-11-11', 'submissions_on_platform' => true,
+            'submission_deadline_at' => '2027-03-10 04:59:00', 'submission_strands' => ['Technology'], 'submission_word_limit' => 500,
+        ]);
+        $sections = ['sub_s0' => 'One', 'sub_s1' => 'Two', 'sub_s2' => 'Three', 'sub_s3' => 'Four', 'sub_s4' => 'Five', 'sub_s5' => 'Six'];
+
+        $this->fromAddress($ip)->post('/conferences/exnext/submit', [
+            'do' => 'submit', 'sub_title' => 'An invented title', 'sub_format' => 'talk', 'sub_strand' => 'Technology', 'sub_name' => 'Nora Test', 'sub_email' => self::EMAIL,
+            'sub_affiliation' => 'Example University (example)', 'sub_keywords' => 'a, b, c', 'sub_registration' => '1', 'sub_agreed' => '1',
+        ] + $sections)->assertOk()->assertSee('Thank you, your abstract is submitted');
+
+        $this->assertNoReadableKeys($ip, [
+            md5('conference-submit'.LimitKey::for('submit-flood', $this->network($ip))),
+            LimitKey::for('submission-net', $this->network($ip)),
+            LimitKey::for('submission-mail', strtolower(self::EMAIL)),
+            'submission-site',
         ]);
     }
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Models\Conference;
 use App\Models\LectureProposal;
 use App\Models\User;
 use App\Teaching\ProposalLink;
@@ -48,6 +49,19 @@ class NoStoreTest extends TestCase
         $this->assertNoStore($this->get('/report-a-concern'), 'concern form, guest');
         $this->assertNoStore($this->actingAs(User::factory()->create())->get('/report-a-concern'), 'concern form, member');
         $this->assertNoStore($this->post('/report-a-concern', []), 'concern form, refused');
+    }
+
+    public function test_the_submit_tab_is_not_stored(): void
+    {
+        $this->travelTo('2027-03-01 12:00:00');
+        Conference::factory()->upcoming()->create([
+            'slug' => 'exnext', 'submissions_on_platform' => true, 'submission_deadline_at' => '2027-03-10 04:59:00', 'submission_strands' => ['Technology'],
+        ]);
+
+        $this->assertNoStore($this->get('/conferences/exnext/submit'), 'submit tab, guest');
+        $this->assertNoStore($this->actingAs(User::factory()->create())->get('/conferences/exnext/submit'), 'submit tab, member');
+        $this->assertNoStore($this->post('/conferences/exnext/submit', ['do' => 'submit']), 'submit tab, refused');
+        $this->assertNoStore($this->post('/conferences/exnext/submit', ['do' => 'preview']), 'submit tab, preview refused');
     }
 
     public function test_every_admin_tab_is_not_stored(): void
@@ -147,5 +161,14 @@ class NoStoreTest extends TestCase
         $this->assertStringNotContainsString('no-store', (string) $this->get('/teaching')->headers->get('Cache-Control'));
         // "Send me my link again" (R3-16): the answer to the form is never stored either.
         $this->assertStringContainsString('no-store', (string) $this->post('/teaching/my-lectures/link', ['email' => 'speaker@example.test'])->headers->get('Cache-Control'));
+    }
+
+    public function test_the_submission_pages_are_never_stored_for_a_guest_either(): void
+    {
+        // The page behind an author's private link can show a draft or a submission (R5-04).
+        foreach (['/submissions/'.str_repeat('x', 48), '/submissions/short'] as $address) {
+            $this->assertStringContainsString('no-store', (string) $this->get($address)->headers->get('Cache-Control'), $address);
+        }
+        $this->assertStringContainsString('no-store', (string) $this->post('/submissions/'.str_repeat('x', 48), ['do' => 'draft'])->headers->get('Cache-Control'));
     }
 }

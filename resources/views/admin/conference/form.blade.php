@@ -46,6 +46,31 @@
             <x-field-error name="key_dates" id="f-kd" />
         </fieldset>
 
+        <fieldset class="x-fieldset" id="f-submissions">
+            <legend>Submissions <small>The Submit tab can lead to the form on this site. Off, it leads to the form on the current website. Times are in the time zone of this conference.</small></legend>
+            <input type="hidden" name="submissions_form" value="1">
+            @php
+                $deadline = $conference->submission_deadline_at ? \Carbon\CarbonImmutable::instance($conference->submission_deadline_at)->setTimezone($conference->timezone) : null;
+                $strandText = old('submission_strands', implode("\n", $conference->submission_strands ?? []));
+            @endphp
+            <div>
+                <label class="x-check" for="f-submissions_on_platform"><input type="checkbox" id="f-submissions_on_platform" name="submissions_on_platform" value="1" @checked(old('submissions_form') !== null ? old('submissions_on_platform') === '1' : (bool) $conference->submissions_on_platform) aria-describedby="f-submissions_on_platform-help{{ $errors->has('submissions_on_platform') ? ' f-submissions_on_platform-err' : '' }}" @if ($errors->has('submissions_on_platform')) aria-invalid="true" @endif><span>Take submissions on this site</span></label>
+                <small class="x-muted" id="f-submissions_on_platform-help">Off: the Submit tab leads to the form on the current website.</small>
+                <x-field-error name="submissions_on_platform" id="f-submissions_on_platform" />
+            </div>
+            <div class="x-two">
+                <x-field name="submission_deadline_day" label="Deadline: day" type="date" :value="old('submission_deadline_day', $deadline?->format('Y-m-d'))" />
+                <x-field name="submission_deadline_time" label="Deadline: time" type="time" :value="old('submission_deadline_time', $deadline?->format('H:i'))" help="For example 23:59." />
+            </div>
+            <div class="x-two">
+                <x-field name="decisions_on" label="Decisions on" type="date" :value="old('decisions_on', $conference->decisions_on?->format('Y-m-d'))" />
+                <x-field name="revisions_due_on" label="Revised abstracts due on" type="date" :value="old('revisions_due_on', $conference->revisions_due_on?->format('Y-m-d'))" />
+            </div>
+            <x-field name="register_by_on" label="Authors register by" type="date" :value="old('register_by_on', $conference->register_by_on?->format('Y-m-d'))" />
+            <x-textarea name="submission_strands" label="Strands" :value="$strandText" rows="5" help="One per line, at least 1 and at most 8, each at most 80 characters." />
+            <x-field name="submission_word_limit" label="Word limit" type="number" :value="old('submission_word_limit', $conference->submission_word_limit)" help="From 100 to 2,000. It counts the six sections and the references." mark="required" />
+        </fieldset>
+
         <fieldset class="x-fieldset" id="f-registration">
             <legend>Registration <small>The Registration tab hands visitors over to the host's page. Nothing is paid or stored here. Leave the host empty for no tab.</small></legend>
             <x-field name="registration_host" label="Host" :value="old('registration_host', $conference->registration_host)" help="For example NC State University. Without it there is no Registration tab." />

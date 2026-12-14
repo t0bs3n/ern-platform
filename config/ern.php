@@ -141,6 +141,10 @@ return [
     // The fallback address is named in the message when sending fails; the Code of Conduct names it too.
     // The lists are what the form offers. "Other" stays last in both. Once a year, add the new conference
     // at the top of 'events'; old years stay, so an old report still makes sense.
+    // The board's one sentence on conflicts of interest, shown above the review form (R5-09). A plain text here, not from `.env`:
+    // empty means no line. R5-22 writes the text, and the release check R5-27 waits for it.
+    'review' => ['conflict_rule' => ''],
+
     'concern' => [
         'address' => env('ERN_CONCERN_ADDRESS', ''),
         'fallback_address' => 'ernc@esportsresearch.net',

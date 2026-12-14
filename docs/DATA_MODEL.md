@@ -47,6 +47,8 @@ Other places:
 | Place | What happens |
 |---|---|
 | `user_roles`, `saved_publications`, `conference_agenda_items` (R4-14) | the member's rows are deleted |
+| `submissions` (R5-02) | the member's submissions stay, unlinked (`user_id` empty), with their own name and address until their normal deletion; the private link keeps working; `updated_at` is not touched |
+| `submission_reviews` (R5-08) | `reviewer_id` is emptied (`updated_at` is not touched). An open row then counts as a free place and the team page says "The reviewer left: choose another."; a finished review stays and shows as "Reviewer <n>" with its recommendation and comments. `assigned_by` stays as an id |
 | `conference_abstract_claims` (R4-35) | the member's author claims are deleted, with their notes and every link on an abstract page or researcher page; also after a restore (R1-32) |
 | `sessions` | the member's rows are deleted (`EndSessions`). `ip_address` and `user_agent` stay empty (R1-37) |
 | `password_reset_tokens` | the member's row is deleted, before the address is overwritten |
@@ -73,9 +75,9 @@ Two new tables and one new action word. Ids, words, times and one coded value; n
 |---|---|---|
 | id | bigint | |
 | actor_id | foreign key to `users`, nullable, set to null if the user row is ever deleted | the editor |
-| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference`, `sponsor` (R4-18), `abstract` (R4-04), `program` (R4-11), `abstract_claim` (R4-35) |
+| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference`, `sponsor` (R4-18), `abstract` (R4-04), `program` (R4-11), `abstract_claim` (R4-35), `submission` (R5-08) |
 | item_id | unsigned bigint | no foreign key: the item may be deleted, the line stays |
-| action | string(20) | `created`, `edited`, `deleted`, `published`, `hidden`, `agreement` (the last three added by R4-18; `abstract` uses `created`, `edited`, `published`, `hidden` and `deleted`, R4-04; `confirmed` and `refused` for `abstract_claim`, R4-35; `linked`, `unlinked` and `imported` belong to other tasks) |
+| action | string(20) | `created`, `edited`, `deleted`, `published`, `hidden`, `agreement` (the last three added by R4-18; `abstract` uses `created`, `edited`, `published`, `hidden` and `deleted`, R4-04; `confirmed` and `refused` for `abstract_claim`, R4-35; `assigned` and `unassigned` for `submission`, R5-08; `linked`, `unlinked` and `imported` belong to other tasks) |
 | created_at | timestamp | rows are never changed; index for the listing and the deleting job (R1-39) |
 
 Every successful save and every delete writes one line, in the same database transaction as the change. A preview, a refused request and a form with errors write nothing. Saving without changing anything still writes a line: the editor pressed Save. The privacy policy, the imprint and the code of conduct are pages. A new controller in these tabs has to write its line too (`ContentLog::write`).
@@ -877,7 +879,7 @@ Personal data in this release:
 - `conference_sponsors`: company data; a sponsor's contact person is never stored.
 - Actor ids in `content_log`.
 
-Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the slot ids a visitor sends for a calendar file, any presenter's e-mail address. No e-mail is sent by this release, and none about an author claim ever (decided by Tobi on 12 December 2026).
+Not stored anywhere: a visitor's agenda (browser only, key `ern.agenda.v1`), the slot ids a visitor sends for a calendar file, any presenter's e-mail address. No e-mail is sent by this release, and none about an author claim ever (decided by Tobi on 12 December 2026). Release 5 stores the corresponding author's address in `submissions` only, until the submission is deleted; it never reaches `conference_abstracts`.
 
 ### conferences: new columns
 
@@ -1146,6 +1148,7 @@ Public: nothing of this release is public. An accepted abstract becomes public o
 | register_by_on | date, nullable | "At least one author registers by <date>". |
 | submission_strands | json, nullable | 1 to 8 names of at most 80 characters. No database default (MySQL and MariaDB take none on json). Required before the switch can be on. |
 | submission_word_limit | smallint unsigned, default 500 | 100 to 2,000. Counts the six sections and the references. |
+| submissions_next_number | unsigned integer, default 1 (R5-02) | The next reference number of this conference. `SubmissionNumber::assign()` locks the conference row, takes this number and writes the next one in the same transaction. It only goes up: a number is never given twice, also not after a submission is deleted (decided by Tobi on 13 December 2026). Never shown. |
 
 The formats ("Presentation, in person" `talk`, "Presentation, online" `online`, "Poster" `poster`) and the six headings (Introduction, Purpose, Methods, Results, Practical Implications, Conclusion) live in code, not in the database.
 
@@ -1159,29 +1162,32 @@ One abstract submitted to a conference, or a draft of one. Seen by its author (t
 | conference_id | foreignId → conferences, restrictOnDelete | Conferences are never deleted by the application. |
 | user_id | foreignId → users, nullable, nullOnDelete | Set when a signed-in member submits or saves the draft. Never set by matching an address. `AnonymizeMember::REFERENCES`: `unlink` (the submission keeps its own name and address and its private link until its normal deletion). |
 | token_hash | char(64), unique | sha256 of the private link's token. Hidden on the model. |
-| reference | string(20), nullable | "ERNC28-001". Given at "Submit now". Unique with `conference_id`. Null for a draft. |
+| reference | string(40), nullable | "ERNC28-001": the conference's short name in capitals, a hyphen and three digits (four after 999). 40 because a short name may have 40 characters (R4-01) and R5-14 copies the number into `conference_abstracts.ref` (40); `SubmissionNumber` refuses a longer result. Given at "Submit now", from `conferences.submissions_next_number`. Unique with `conference_id`. Null for a draft. |
 | status | string(10), default `draft` | `draft`, `submitted`, `revising` (a "Revisions requested" decision was sent), `revised`, `accepted`, `rejected`. Changes only at submit, at revision and when a decision is SENT, never when it is saved. The review status the team sees is worked out from `submission_reviews`, not stored. |
 | title | string(300), nullable on a draft | |
 | format | string(10), nullable on a draft | `talk`, `online`, `poster` (the words of `conference_abstracts.format`). |
 | strand | string(80), nullable on a draft | One of the conference's strands at the time of saving (kept as text). |
-| author_name | string(150) | The corresponding author. For a member: the account's name at the time of saving. |
+| author_name | string(150), nullable on a draft | The corresponding author. For a member: the account's name at the time of saving. A draft needs only the address (R5-04). The form takes at most 120 characters (R5-03). |
 | email | string(255), index | Lower case. For a member: the account's address. Hidden on the model. Never in a reviewer's page, a log, an export or an abstract. |
 | affiliation | string(150), nullable on a draft | "University or organization". |
-| coauthors | text, nullable | At most 29 lines and 650 characters; one per line "name, institution". |
-| sections | json | Six `{heading, text}` in the fixed order; plain text, paragraphs by a blank line. No database default; the model sets `[]`. |
-| reference_list | text, nullable | References, one per line, at most 80 lines of at most 1,000 characters (the name avoids the reserved word `references`). |
+| coauthors | text, nullable | At most 29 lines and 650 characters; one per line "name, institution"; each name before the first comma at most 120 characters, so that R5-14's `authors` fit `AbstractLists::MAX_AUTHOR` (R5-03). |
+| sections | json | Six `{heading, text}` in the fixed order; plain text, paragraphs by a blank line, each text at most 6,000 characters (`Submission::SECTION_TEXT`, the same as `AbstractLists::MAX_SECTION_TEXT`, so that the copy into an abstract in R5-14 always fits). No database default; the model sets `[]`. |
+| reference_list | text, nullable | References, one per line, at most 80 lines of at most 1,000 characters and at most 16,000 characters in all, so that 4-byte characters still fit the 65,535 bytes of a `text` column (R5-03; the name avoids the reserved word `references`). |
 | keywords | string(400), nullable on a draft | Three to five, comma-separated, each at most 60 characters. |
 | unavailable_days | json, nullable | Dates (Y-m-d) among the conference's days. |
-| registration_promised | boolean, default false | "If the abstract is accepted, at least one author registers for the conference." |
-| coauthors_agreed | boolean, default false | The box of question 5. Required at submit. |
+| registration_promised | boolean, default false | "If the abstract is accepted, at least one author registers for the conference." Not stored with a draft: ticked again at "Submit now" (R5-04, decided by Tobi). |
+| coauthors_agreed | boolean, default false | The box of question 5. Required at submit; not stored with a draft (R5-04). |
 | submitted_at | timestamp, explicitly nullable | |
+| draft_saved_at | timestamp, explicitly nullable (R5-04) | The last save of a draft: set when the draft is stored and at every "Save the draft", never by "Submit now". It exists because `updated_at` also changes with a renewed link (R5-06). It is shown as "Draft, last saved at ..." and no keeping period counts from it. |
 | revised_at | timestamp, explicitly nullable | |
 | before_revision | json, nullable | The title, sections, references and keywords as first submitted, copied once when the revision is sent (R5-12). Hidden on the model. |
 | editor_conflict | boolean, default false | The final editor declared a conflict of interest: only an admin decides (R5-10). |
 | conference_abstract_id | foreignId → conference_abstracts, nullable, unique, nullOnDelete | The draft abstract made from it (R5-14). |
 | created_at, updated_at | timestamps | `updated_at` changes with a renewed link: no keeping period counts from it. |
 
-Indexes: `token_hash` unique, unique `(conference_id, reference)`, `(conference_id, status)`, `email`, `user_id`.
+Indexes: `token_hash` unique, unique `(conference_id, reference)`, `(conference_id, status)`, `email`. `user_id` has the index of its foreign key (MySQL and MariaDB make one; as on `lecture_proposals`).
+
+As built by R5-04 (migration `add_draft_saved_at_to_submissions`): a draft row has `status` `draft`, no `reference`, no `submitted_at`, the token hash, the address in lower case (and `user_id` for a signed-in member), `draft_saved_at`, and the text as typed with an empty value stored as null; `sections` always holds the six rows, an empty text allowed. A draft is stored by `SubmissionForm::fillDraft()` and changed through the link by `SubmissionDraft::save()` (text and `draft_saved_at` only, under a row lock, only while it is still a draft). `SubmissionDraft::submit()` locks the conference row first, then the submission row, writes the full text, `status`, `submitted_at`, both boxes and the reference number, and keeps the token and `draft_saved_at`. The address, `user_id`, `conference_id`, `status` and `reference` are never changed through the link. Drafts that were never submitted are deleted 30 days after `submission_deadline_at` (R5-18). The e-mail `SubmissionDraftSaved` (conference, deadline, link: no typed text) goes to the typed address when a draft is stored on the Submit tab; "Save the draft" through the link sends nothing. The author's own actions write no log line.
 
 Writers: the Submit tab and the private link (R5-03, R5-04, R5-12, by the author), `SubmissionLink` (token only), the decision sending (status, R5-11), the contact form (`author_name`, `email`, R5-13), the copy into abstracts (`conference_abstract_id`, R5-14), the admin delete and the daily rule (R5-13, R5-18). Nothing is fillable.
 
@@ -1203,6 +1209,10 @@ An assignment of one reviewer to one submission, and the review itself. At most 
 | created_at, updated_at | timestamps | |
 
 Unique `(submission_id, reviewer_id)`. Index `(reviewer_id, status)`. Read by the reviewer (own rows only, through a policy), the conference team and the final editor. Locked once a decision of round 1 is saved.
+
+As built by R5-08 (migration `create_submission_reviews_table`): exactly the columns above. The key and index names are given by hand and are under 64 characters: unique `sub_reviews_submission_reviewer_unique`, index `sub_reviews_reviewer_status_index`, keys `sub_reviews_submission_fk`, `sub_reviews_reviewer_fk`, `sub_reviews_assigned_by_fk`. The unique index allows several rows without a reviewer (SQLite, MySQL 8 and MariaDB 10.11 treat empty values as different). The model refuses a state or a recommendation that is not in its lists. Written by `App\Conference\ReviewerAssignment` (the team: assign and remove) and `App\Conference\OwnReview` (the reviewer: save and hand back, R5-09): all four actions lock the submission row first, read the rows again inside the lock and write their `content_log` lines in the same transaction. **Places:** a place is taken by a `done` row, or by an `open` row whose reviewer can still review (`SubmissionConflicts::canReview()`: approved, membership not ended, no "End my membership" sent, holds the role Reviewer). A `conflict` row and an open row without such a reviewer take none; "Assign the reviewers" deletes those open rows first (one `unassigned` line each), so there are never more than two rows that are not `conflict`. **Pool** (`SubmissionConflicts::reviewerPool()`): members who can review, minus the author (by account, and by the account's address in any case), minus anyone with any row on the submission (open or done: already asked; `conflict`: never again). The table shows "None yet" or "<n> of <m> done" and the review status from the counts `open_reviews_count` (open rows whose reviewer can still review) and `done_reviews_count`. Removing an open assignment deletes the row (an open row holds no text); a finished review cannot be removed. Log lines: `assigned` once per reviewer chosen and `unassigned` once per removed row (kind `submission`, actor, the submission id). The invented reviews of the ERNC99 examples come from `SubmissionSeeder`, only when the invented reviewers of `MemberSeeder` exist.
+
+As built by R5-09 (no migration): **Save** (`OwnReview::save`) sets `recommendation`, `comments` (trimmed, line breaks as `\n`, at most 4,000 characters), `status` `done` and `completed_at` to now, on every save. **Hand back** (`OwnReview::handBack`) sets `status` `conflict` and empties `recommendation`, `comments` and `completed_at`; `reviewer_id` stays, which keeps the person out of `reviewerPool()` for good; no reason is stored. A finished review can be handed back too. Both lock the submission row first, read the row again by id, submission and reviewer (status `open` or `done`, the person still able to review, not their own submission) and ask `ReviewerAssignment::isOpenFor()`: the one rule for "can still be changed" (R5-10 adds "no saved round-1 decision", which then locks the review form and the hand-back as well). The `content_log` line (`reviewed` or `conflict`, actor, submission id) is written in the same transaction and never holds a recommendation or a word of the comments. Read by the reviewer through `SubmissionReviewPolicy::review` (own row only, 404 for any other). An open row of a reviewer who left, or a handed-back row, answers 404 to everybody on the reviewer's pages.
 
 ### submission_decisions (personal data)
 
@@ -1255,7 +1265,7 @@ The daily job counts from the stored dates named above, never from `updated_at`,
 
 ### Code that connects it
 
-- `App\Conference\SubmissionWindow` (open, closed, deadline text), `SubmissionLink` (token, like `App\Teaching\ProposalLink`), `SubmissionNumber`, `WordCount`, `SubmissionConflicts` (the one rule for "own submission" and the reviewer pool), `SubmissionLimits` (like `ProposalLimits`), `DecisionSender` (the one place that sends a decision, used by the button and by `ern:send-decisions`), `AbstractFromSubmission` (R5-14).
+- `App\Conference\SubmissionWindow` (open, closed, deadline text), `SubmissionLink` (token, like `App\Teaching\ProposalLink`), `SubmissionNumber`, `WordCount`, `SubmissionConflicts` (the one rule for "own submission" and the reviewer pool), `OwnReview` and `SubmissionReviewPolicy` (R5-09: the reviewer's save and hand-back, and who may open a review), `SubmissionLimits` (like `ProposalLimits`), `SubmissionDraft` (R5-04: "Save the draft" and "Submit now" through the link, under locks), `DecisionSender` (the one place that sends a decision, used by the button and by `ern:send-decisions`), `AbstractFromSubmission` (R5-14). `AuthorStatus` (R5-05: the state of a submitted abstract that its author may see, worked out from `submissions.status` only; reused by R5-16).
 - `App\Http\Middleware\StartSessionWithoutPrivateLinks` and `SecurityHeaders`: `/submissions` and everything under it.
 - `App\Members\AnonymizeMember::REFERENCES`: `submissions.user_id => unlink`, `submission_reviews.reviewer_id => unlink`, `submission_reviews.assigned_by => keep`, `submission_decisions.decided_by => keep`. "Download my data": `submissions` and `reviews_written`.
 - `App\Auth\Permissions`: new gate `see-submissions` (conference team, final editor, admin).
@@ -1266,8 +1276,8 @@ The daily job counts from the stored dates named above, never from `updated_at`,
 
 ### Changes to earlier sections (made by the release 5 task that builds each part)
 
-1. **"Release 1: ending a membership (R1-31)", table "Other places":** add a row: `submissions` (R5-02): the member's submissions stay, unlinked (`user_id` empty), with their own name and address until their normal deletion; the private link keeps working. Add a row: `submission_reviews` (R5-08): `reviewer_id` emptied, the review stays as "Reviewer 1" or "2"; `assigned_by` and `submission_decisions.decided_by` kept as ids. *By R5-02, R5-08, R5-10.*
-2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row gets `submission`; the `action` row gets the fourteen words of "Release 5: Log lines". The sentence "who saved or deleted what in the Content and Conference tabs" stays true. *By the task that first writes each word.*
+1. **"Release 1: ending a membership (R1-31)", table "Other places":** add a row: `submissions` (R5-02): the member's submissions stay, unlinked (`user_id` empty), with their own name and address until their normal deletion; the private link keeps working. Add a row: `submission_reviews` (R5-08): `reviewer_id` emptied, the review stays as "Reviewer 1" or "2"; `assigned_by` and `submission_decisions.decided_by` kept as ids. *Done by R5-02 and R5-08 (the `submission_decisions` part comes with R5-10).*
+2. **"Release 1: logs and the team sign-in record (R1-38)", `content_log` table:** the `kind` row gets `submission`; the `action` row gets the fourteen words of "Release 5: Log lines". The sentence "who saved or deleted what in the Content and Conference tabs" stays true. *By the task that first writes each word. Done for `submission`, `assigned` and `unassigned` by R5-08, and for `reviewed` and `conflict` by R5-09.*
 3. **"Release 1: ended memberships after a restore (R1-32)", table `restore_role_differences`:** "admin, final editor or member-management roles" becomes "admin, final editor, member-management, reviewer or conference team roles". *By R5-19.*
 4. **"Release 1: keeping periods (R1-39)":** add one sentence after the table: "Submissions, their reviews and decisions (release 5) are deleted by their own daily job `ern:delete-old-submissions`, which also runs after a restore." *By R5-18.*
 5. **"Release 4: withdrawn agreements and hidden abstracts after a restore (R4-37)":** add one sentence at the end: "Release 5 adds its own month files `submissions-YYYY-MM.txt` (see "Release 5: The record after a restore")." *By R5-19.*

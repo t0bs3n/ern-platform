@@ -1,4 +1,4 @@
-{{-- Title area and tabs of an upcoming conference (R1-06, R4-02, R4-13). $active: call, program, registration or sponsors. --}}
+{{-- Title area and tabs of an upcoming conference (R1-06, R4-02, R4-13). $active: call, submit, program, registration or sponsors. --}}
     <section class="hero-section x-short x-hero-conf">
         <div class="container-ern">
             <div style="max-width:64rem">
@@ -15,7 +15,7 @@
     <div class="container-ern x-tabwrap">
         <nav class="x-tabs x-many" aria-label="{{ $conference->name }}">
             <a class="x-tab" href="{{ route('conferences.show', [$conference, 'call']) }}" @if ($active === 'call') aria-current="page" @endif>Call for Abstracts</a>
-            <a class="x-tab" href="{{ route('conferences.submit', $conference) }}">Submit</a>
+            <a class="x-tab" href="{{ route('conferences.submit', $conference) }}" @if ($active === 'submit') aria-current="page" @endif>Submit</a>
             <a class="x-tab" href="{{ route('conferences.show', [$conference, 'program']) }}" @if ($active === 'program') aria-current="page" @endif>Program</a>
             @if ($conference->hasRegistration())
                 <a class="x-tab" href="{{ route('conferences.show', [$conference, 'registration']) }}" @if ($active === 'registration') aria-current="page" @endif>Registration</a>

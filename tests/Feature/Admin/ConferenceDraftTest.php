@@ -90,6 +90,7 @@ class ConferenceDraftTest extends TestCase
             'name too long' => [['name' => str_repeat('a', 41)], 'name'],
             'reserved: submit' => [['name' => 'submit'], 'name'],
             'reserved: new' => [['name' => 'NEW'], 'name'],
+            'reserved: reviews (R5-09)' => [['name' => 'Reviews'], 'name'],
             'taken, other case' => [['name' => 'Ernc27'], 'name'],
             'taken by a draft' => [['name' => 'ERNC28'], 'name'],
             'not a time zone' => [['timezone' => 'Mars/Olympus'], 'timezone'],

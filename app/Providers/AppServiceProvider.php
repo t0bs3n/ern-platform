@@ -7,6 +7,8 @@ use App\Database\SavedLibrary;
 use App\Enums\Role;
 use App\Http\Controllers\AbstractClaimController;
 use App\Http\Controllers\ConcernController;
+use App\Http\Controllers\SubmissionPageController;
+use App\Http\Controllers\SubmitController;
 use App\Models\User;
 use App\Search\FulltextPublicationSearch;
 use App\Search\LikePublicationSearch;
@@ -125,6 +127,19 @@ class AppServiceProvider extends ServiceProvider
             ->by(LimitKey::for('proposal-flood', LimitKey::network($request)))
             ->response(fn (Request $request, array $headers) => redirect()->route('teaching.propose')
                 ->withInput()->withErrors(['limit' => self::tooMany($headers)])));
+
+        // The Submit tab (R5-03): a flood guard of 60 posts an hour per network, counting every post (the preview and the
+        // refused too). The real limits are counted by the controller after validation (App\Conference\SubmissionLimits), so
+        // that typing mistakes do not use them up. A refusal shows the form again with what was typed, never through the session.
+        RateLimiter::for('conference-submit', fn (Request $request) => Limit::perHour(60)
+            ->by(LimitKey::for('submit-flood', LimitKey::network($request)))
+            ->response(fn (Request $request, array $headers) => SubmitController::tooMany($request, $headers)));
+
+        // The private link of a submission (R5-04): 60 requests a minute from one network, pages and actions together. Never keyed by
+        // the token. A refusal on an open draft shows the form again with the text, never through the session.
+        RateLimiter::for('submission-link', fn (Request $request) => Limit::perMinute(60)
+            ->by(LimitKey::for('submission-link-net', LimitKey::network($request)))
+            ->response(fn (Request $request, array $headers) => SubmissionPageController::tooMany($request, $headers)));
 
         // The teaching package (R3-09): 20 packages a minute from one network, and 30 on the whole site. A package is
         // at most about 25 MB (the speaker's slides, stored without compression), so 30 a minute keeps the temporary

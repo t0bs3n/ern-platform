@@ -2492,7 +2492,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 5. **Publication and co-authors.** The form does not say that accepted abstracts are published, and the corresponding author types the co-authors' names. Recommended: one required checkbox above the button, like R3-34: "My co-authors agree to this submission. If it is accepted, the abstract with the names and institutions of all authors is published in the Book of Abstracts and on this site." (new wording, the board may change it in R5-22). Accepted submissions are copied into the conference's abstracts as drafts by one button, without e-mail address or review, and the conference team publishes them as in release 4; a CSV download in the layout of the R4-08 import serves whoever lays out the Book of Abstracts PDF. (Needed by R5-03, R5-14, R5-15.)
    Answered 2026-12-13: as recommended.
 
-### [ ] R5-01 Submission settings of a conference
+### [x] R5-01 Submission settings of a conference (2026-12-13)
 - Model: sonnet
 - Needs: R4-01, R4-22
 - Can: The conference team switches the platform's submission form on for one conference, with its deadline, its dates and its strands, while the Submit tab of every other conference keeps leading to the current website.
@@ -2505,10 +2505,10 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Content log: the save is the existing `conference` / `edited` line.
 - Test: the fieldset saves and shows each field; the switch is refused without a deadline or strand; a strand list of 9 lines and a line of 81 characters are refused; a deadline in a skipped hour is refused; the deadline is stored in UTC and shown in the zone with its name; the Submit tab of a conference with the switch off still redirects to the current website, and a past conference still answers 404, also with the switch on; access as stated for the release.
 
-### [ ] R5-02 Submissions: the table, the private link and invented examples
+### [x] R5-02 Submissions: the table, the private link and invented examples (2026-12-13)
 - Model: opus
 - Needs: R5-01, R1-37
-- Can: The platform stores submissions, each found only through its private link or by the team, with invented examples for staging and tests.
+- Can: The platform stores submissions, each found only through its private link or by the team, with invented examples for local copies and tests.
 - Mockup: `js/20-conf.js` (`SUBIDS`: the fields of the form), `js/65-admin.js` (`EXSUBS`: the example rows)
 - Do:
   - Migration and model `Submission` (table `submissions`) as in `docs/DATA_MODEL.md`, Release 5: no column for the token; `token_hash`, `email` and `before_revision` hidden on the model; nothing fillable (the code sets fields by name).
@@ -2519,38 +2519,41 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Seeder: six invented submissions for an invented draft conference with the short name ERNC99 (its theme ends in "(example)") in every state (draft, submitted, in review, decided and sent, revision requested, revised), invented names, `@example.org` addresses, institutions with "(example)". Never in the content seeder for live.
 - Test: no column holds a token; `find()` refuses a wrong shape and a wrong token; a reference number per conference counts from 001 and two submits at once get two numbers; the word count matches the mockup's rule on a text with line breaks, tabs and double spaces; the seeder holds no address outside `example.org` and every institution says "(example)"; ending a membership empties `user_id` and keeps the row.
 
-### [ ] R5-03 The Submit tab: the form, the preview and "Submit now"
+### [x] R5-03 The Submit tab: the form, the preview and "Submit now" (2026-12-13)
 - Model: opus
 - Needs: R5-02, question 5
 - Can: Anyone, with or without an account, writes an abstract, checks it in the preview and submits it, and gets a confirmation e-mail with the link to their submission page.
 - Mockup: `js/20-conf.js` (`submitTab`, `fillSub`, the cards "What happens next", "No account needed", "Panels and workshops"), `js/90-router.js` (`submit`, `subfinal`, `subedit`)
 - Do:
+  - Limit of the corresponding author's name: 120 characters (the column holds 150; decided in R5-02, `Submission::NAME` is 150, the form is stricter).
+  - In the transaction of "Submit now", call `SubmissionNumber::lockConference()` first, before `SubmissionLink::issue()` makes the insert (R5-02: two submits at once must not deadlock on InnoDB).
   - `GET /conferences/{slug}/submit` when `takesSubmissions()`: the Submit tab inside the conference's tab row (`aria-current` on Submit), the form of the mockup in its four parts: "1. Your contribution" (Title*, Preferred format*, Strand* with "If none fits, choose the closest one."), "2. Authors" (Corresponding author*, E-mail address* with placeholder and help "Drafts, the confirmation and the decision go to this address.", University or organization*, Co-authors with "One per line: name, university or organization."), "3. Abstract" (the six headings*, References with "APA 7th edition. They count towards the 500 words.", the count line "<n> of 500 words", Keywords* with "Three to five, separated by commas."), "4. Presenting" (the conference's days as "Days on which you cannot present (optional)", the required box "If the abstract is accepted, at least one author registers for the conference.") and the box of question 5. The word limit and the days come from the conference.
   - A signed-in member sees the name and the address of the account as text ("We use the name and e-mail address of your account."), and `user_id` is set; a posted address is ignored (as R3-14).
   - Errors as in the mockup: "This field is needed.", "Please choose one.", "Enter an e-mail address, for example you@university.edu.", "Every abstract has this section.", "Enter three to five keywords, separated by commas.", "Please confirm this.", and above the limit "The abstract has <n> words. The limit is <limit>, including references." Lengths as in the data model. A hidden honeypot `website` as on `/join`.
   - "Preview and submit" (POST with `do=preview`): the preview card of the mockup ("Check your abstract. This is how the reviewers will see it.", format and strand, title, name and institution with co-authors, the six sections, references, keywords, "<n> of 500 words"), with "Submit now" and "Back to edit". The typed text travels back as hidden fields; nothing is stored or sent before "Submit now". The page is `no-store`.
   - "Submit now" (POST with `do=submit`): checks everything again and the window (after the deadline: "The deadline has passed. Submissions for <conference> closed on <date>."), stores the submission with `status` `submitted`, `submitted_at`, the reference number and the token hash, and answers with the mockup's card "Thank you, your abstract is submitted" (title, format, strand, "Reference number <ref>", "We sent a confirmation to <address>. It holds the link to your submission page, where you follow the review."). Without the "Open my submission page" button: the page has no token (new: say so in the hand-over note).
   - E-mail `SubmissionReceived` after the answer (`defer`), at once, to the stored address: fixed text with the conference, the reference number and the link. Subject "<conference>: your abstract <ref> is submitted".
-  - Limits (keyed, cache only): 5 an hour per network, 5 a day per address and per member, 150 new submissions or drafts a day across the site. A robot, or the same address and title within 24 hours: nothing is stored, and the answer is the same.
+  - Limits (keyed, cache only): 10 an hour per network (decided by Tobi on 13 December 2026), 5 a day per address and per member, 150 new submissions or drafts a day across the site. A robot, or the same address and title within 24 hours: nothing is stored, and the answer is the same.
   - A session that ran out (419) shows the form again with the typed text and a fresh token, as the concern form does (R1-17); the typed fields are in `dontFlash`. A long abstract must never be lost to a timeout.
   - The aside of the mockup: "What happens next" built from the conference's dates (a step without its date is left out), "No account needed", "Panels and workshops" with `ern.conference_email`.
   - The live word count in `public/js/ern.js` (`aria-live="polite"`, the class `x-over` above the limit), as in `INPUT.subw`.
   - Add the address to `docs/DECISIONS.md` section 2.
 - Test: a guest's submission is stored with the token hash only and the e-mail goes to that address with a link of the right form, and its body holds neither title, name nor any typed text; a member's submission gets `user_id` and the account's address; each required field, each length, the keyword count, the word limit at the limit and one above; the preview stores nothing and sends nothing; "Submit now" after the deadline stores nothing; the honeypot and the duplicate store nothing and answer the same; the limits and the site cap; a 419 shows the typed text again; a conference with the switch off still redirects; no internet address or browser detail is stored; a post without the CSRF token is refused.
 
-### [ ] R5-04 Save as a draft, and come back to it
+### [x] R5-04 Save as a draft, and come back to it (2026-12-13)
 - Model: opus
 - Needs: R5-03
 - Can: An author saves an unfinished abstract, gets a link by e-mail, and continues later until the deadline.
 - Mockup: `js/20-conf.js` (`submitTab`: stage `saved`, "Draft, last saved at ..."), `js/90-router.js` (`subdraft`, `subresume`)
 - Do:
   - "Save as a draft" (POST with `do=draft` on the Submit tab): needs only a valid e-mail address ("Enter your e-mail address. The link to your draft goes there."); every other field is checked for its length only. Stores `status` `draft` and the token hash; answers with the card "Your draft is saved" ("Saved at <time>. We sent a link to <address>. You can close this page. The link brings you back to your draft until the deadline on <date>."). E-mail `SubmissionDraftSaved` (fixed text, the conference, the deadline and the link), at once, after the answer. Same limits as R5-03.
+  - In the transaction of "Submit now", call `SubmissionNumber::lockConference()` first, before `SubmissionLink::issue()` makes the insert (R5-02: two submits at once must not deadlock on InnoDB).
   - `GET /submissions/{token}` of a draft before the deadline shows the form filled in, with "Draft, last saved at <time> (<zone>)." Buttons "Save the draft" (`do=draft`, no new e-mail and no new link), "Preview and submit" (`do=preview`) and, on the preview, "Submit now" (`do=submit`), all POST on the same address. A signed-in member's draft keeps the account's name and address as text.
   - After the deadline a draft page says "The deadline has passed. This draft was not submitted." with the text read-only, and every POST is refused with the same sentence.
   - Lookup, 404 page and headers as in R5-05 (built here first if R5-05 is not yet done: the two tasks share `SubmissionPageController`).
 - Test: a draft needs only the address; the e-mail holds no typed text; "Save the draft" through the link changes the text and sends nothing; submit from the draft gives the reference number and the confirmation e-mail; after the deadline nothing can be saved or submitted; the token is not in the page, the session or a log; a forwarded link can change the text but never the e-mail address.
 
-### [ ] R5-05 The author's submission page
+### [x] R5-05 The author's submission page (2026-12-13)
 - Model: opus
 - Needs: R5-04
 - Can: An author opens "My submission" from the link and sees the status of the review, the editor's feedback once a decision is sent, and the next step.
@@ -2569,9 +2572,10 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: An author who lost the e-mail gets a new link to every submission and draft of their address.
 - Mockup: `js/20-conf.js` (`submission`: "Lost the link?"; `submitTab`: "Drafts and your submission page open through a link that we send you.")
 - Do: As R3-16, unchanged in its rules: `POST /submissions/link` (the field `email`), the same answer for every address and for robots ("If we have a submission from this address, we sent you the link."), the lookup, the new links and the e-mail after the answer (`defer`), sent at once; every submission and draft of that address gets a new link and the old ones stop; renewal and sending in one transaction; 5 an hour per network and 2 an hour per typed address, counted before anything is looked up; a site cap of 50 e-mails a day counting e-mails really sent; nothing stored or logged about a request. One e-mail `SubmissionLinks` per address, listing for each submission the conference, the reference number (or "Draft") and its link, nothing typed. The form shows on the Submit tab ("Lost the link to your draft or submission?"), on the submission page and on the 404 page of a wrong link.
+  - Note from R5-05: add the card "Lost the link?" and its form to `resources/views/submissions/_aside.blade.php` and to the 404 page `submissions/invalid`. Wording fixed by the R5-05 task: heading "Lost the link?", text "Enter your e-mail address below and we send it again."
 - Test: the same answer for a known, an unknown address and a robot; old links stop and new ones work; the e-mail lists only that address's submissions and no title; the limits and the cap; nothing in the database, the log or the session holds the address or a token.
 
-### [ ] R5-07 Conference tab: the submissions of a conference
+### [x] R5-07 Conference tab: the submissions of a conference (2026-12-13)
 - Model: opus
 - Needs: R5-02, question 1, question 2
 - Can: The conference team and the final editor see every submission of a conference, its state and its two reviews, in one table and on one page per submission.
@@ -2583,12 +2587,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Conference tab index: a link "Submissions" per conference whose switch is on, with the count, for `see-submissions`; a reviewer without another role sees the link "My reviews" (R5-09) instead of "The submissions for review will appear here."
 - Test: the table lists submitted ones and not drafts; each worked-out status; the own-submission row shows no title, reviewer or decision and its page answers 403, for the conference team, the final editor and an admin alike; a submission of another conference answers 404; a reviewer, a member, an editor, a lecture team member and a Database Lead get 403; a guest is sent to sign-in; titles with `<script>` show as text.
 
-### [ ] R5-08 Assign the reviewers
+### [x] R5-08 Assign the reviewers (2026-12-13)
 - Model: opus
 - Needs: R5-07, question 1, question 2
 - Can: The conference team chooses one or two reviewers for a submission (question 1), changes them, and each reviewer gets a short e-mail.
 - Mockup: `js/65-admin.js` (`assignBox`: "No review yet. Choose two members who hold the role "Reviewer".", "Assign the reviewers", "Make a member a reviewer", "<name> has been asked. The review is open.", "Change the reviewers"), `js/90-router.js` (`admassign`: "Please choose two reviewers.", "Assigned: <name> and <name>.")
 - Do:
+  - As built (Tobi, 13 December 2026): one or two reviewers per submission, not exactly two; the wording "Please choose two reviewers." and the mockup's "Choose two members" were replaced as listed in docs/briefs/R5-08.md.
   - Migration and model `SubmissionReview` (table `submission_reviews`) as in `docs/DATA_MODEL.md`. `AnonymizeMember::REFERENCES`: `reviewer_id` => `unlink`, `assigned_by` => `keep`.
   - `POST /admin/conference/{conference}/submissions/{submission}/reviewers` (`manage-conference`, body `reviewers[]`, user ids): the pool is approved members with the role Reviewer, minus anyone for whom the submission is their own (R5-07's rule) and anyone with a `conflict` row on it. Exactly two in total ("Please choose two reviewers."). A refused id answers like a wrong choice, never naming why.
   - "Change the reviewers": `DELETE .../reviewers/{review}` removes an open assignment (a done review stays and cannot be removed: "A finished review stays."). Then the form offers the free place again.
@@ -2596,9 +2601,10 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - When a reviewer left ERN or lost the role, the row shows "The reviewer left: choose another." and the free place counts as open.
   - "Make a member a reviewer" links to the Members tab for admins only.
   - Log: `submission` / `assigned`, `unassigned` (ids only).
-- Test: at least one and at most two are required; a member without the role, an ended account, the author (by account and by address) and a reviewer who declared a conflict are refused; a third assignment is refused; a done review cannot be removed; the e-mail goes to the reviewer and holds no title or name; the final editor without the conference team role gets 403; access as stated for the release.
+  - R5-07 built the page and the table without reviews (it adds no table and no model). This task fills them: "1. Reviews" on `show.blade.php` (for each review "<name> has been asked. The review is open." or "<name> recommends: <recommendation>" with the comments) and the columns "Reviewers" and "Review status" of the table, by adding `withCount` aliases `open_reviews_count` (open rows that have a reviewer) and `done_reviews_count` (done rows) to the query of `ConferenceSubmissionController::index`; `App\Conference\ReviewStatus` reads them already. "Not their own" uses `App\Policies\SubmissionPolicy::view` and refuses drafts (404) as R5-07 does. A conference team member or the final editor who is also an assigned reviewer sees every review on the team page, at any time (decided by Tobi on 13 December 2026, `docs/DECISIONS.md` section 4). Add review rows to the ERNC99 seeder.
+- Test: the table and the page show the true counts and the reviews (a team member who is also the reviewer sees both reviews); at least one and at most two are required; a member without the role, an ended account, the author (by account and by address) and a reviewer who declared a conflict are refused; a third assignment is refused; a done review cannot be removed; the e-mail goes to the reviewer and holds no title or name; the final editor without the conference team role gets 403; access as stated for the release.
 
-### [ ] R5-09 The reviewer's pages: my reviews and the review form
+### [x] R5-09 The reviewer's pages: my reviews and the review form (2026-12-13)
 - Model: opus
 - Needs: R5-08, question 1, question 2
 - Can: A reviewer reads the abstracts assigned to them, writes comments and a recommendation, and hands back an assignment when they have a conflict of interest.
@@ -2610,6 +2616,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `GET` and `POST /admin/conference/reviews/{review}/conflict`: "I cannot review this: conflict of interest" (a confirmation page first: "Hand this review back? The conference team chooses someone else. You are not asked for a reason."). The row becomes `conflict`, its text is emptied, and the reviewer is never offered for this submission again.
   - The reviewer never sees the other review, the decision, the corresponding author's e-mail address or the internal status.
   - Log: `submission` / `reviewed`, `conflict` (ids only).
+  - R5-08 and R5-09 go out together (the e-mail `ReviewRequested` of R5-08 already links to `/admin/conference/reviews`, which only this task builds). When the reviews route exists, switch the link in `SubmissionReviewerController::tell()` from `url(ReviewerAssignment::REVIEWS_PATH)` to `route()` and remove the constant, and change its test.
+  - The link "My reviews" on the Conference tab for a reviewer without another role: it replaces the sentence "The submissions for review will appear here." (moved here from R5-07, because the address `/admin/conference/reviews` is built by this task).
 - Test: a reviewer sees only their own rows; another reviewer's row answers 404; an admin who is not the reviewer gets 404 on the row; saving needs both fields; a change after the decision is refused; the conflict hands back, empties the text and removes the person from the pool; the page holds no e-mail address and not the other review; a member, the conference team without the role and a guest are refused (403, sign-in).
 
 ### [ ] R5-10 The final decision: save, preview and change
@@ -2619,12 +2627,14 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `js/65-admin.js` (`subDetail`: "2. Final decision by the editor", "Feedback for the authors" with its help, "Final decision", "Save the decision", "Take over the reviewer comments", "Saving does not send anything. You see the e-mail first.", the preview "Preview of the e-mail to the author", "Change the decision"), `js/90-router.js` (`admdec`: "Please choose the final decision.", "Decision saved. It is not sent yet."; `admtake`: "There is no review yet."; `admundo`)
 - Do:
   - A decision can be saved once at least one assigned review is finished (question 1, answered by Tobi); the page says how many of the assigned reviews are finished.
+  - Extend `App\Conference\ReviewerAssignment::isOpenFor()` (R5-08, the one place for "the reviewers can still be changed") with "and no saved round-1 decision", and add the test. R5-09's review form, the saving of a review and the hand-back (`App\Conference\OwnReview`) and the "Closed" state of "My reviews" all ask `isOpenFor()`, so they close with it: add a test that a saved decision refuses a save and a hand-back. Until then the team can still choose or remove reviewers after a decision is saved but before it is sent.
   - Migration and model `SubmissionDecision` (table `submission_decisions`) as in `docs/DATA_MODEL.md`. `AnonymizeMember::REFERENCES`: `decided_by` => `keep`.
   - `PUT /admin/conference/{conference}/submissions/{submission}/decision` (`decide-submissions`, and not the person's own submission, and not the final editor while `editor_conflict` is set): saves the result and the feedback (at most 4,000 characters) of the current round; a submission in round 2 is one that was revised. A saved decision locks the reviews.
   - "Take over the reviewer comments" puts the comments of both reviews into the feedback field (a GET with `?take=1` filling the form, so it works without scripts; the script does it in place), as "Reviewer 1: ...". With no finished review: "There is no review yet."
   - The preview shows the e-mail exactly as R5-11 will send it (question 3), with "To: <name>, corresponding author", and "Send to the author" (R5-11) and "Change the decision" (`DELETE .../decision`, only while not sent).
   - "I cannot decide this: conflict of interest" for the final editor (`POST .../submissions/{submission}/editor-conflict`): sets `editor_conflict`; the row then says "Decided by an admin"; an admin can clear it.
   - Log: `submission` / `decided`, `decision_removed`, `editor_conflict` (ids only).
+  - R5-07 shows "Not decided" in the table and "Not decided." in "2. Final decision by the editor" of the page. This task fills the column "Final decision" (the saved result, or "Not decided") and section 2 (the form, the preview). The seeded ERNC99 submissions in the states accepted, revising and rejected get their decision rows here.
 - Test: the final editor and an admin save; the conference team without the role gets 403; the own submission is refused for the final editor and for an admin who is its author; after `editor_conflict` the final editor is refused and an admin passes; "Change the decision" works before sending and is refused after; take-over with no review; saving sends nothing; feedback with `<script>` shows as text.
 
 ### [ ] R5-11 Sending decisions to the authors
@@ -2638,6 +2648,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `GET` and `POST .../submissions/send-all` (`decide-submissions`; the GET is the confirmation page with the count): marks every saved, unsent decision of the conference with `send_requested_at`; the every-minute job `ern:send-decisions` (`withoutOverlapping`) sends up to 20 per run, each as above, and leaves a failed one marked for the next run (after 3 failed runs it is unmarked and listed: "Could not be sent: <ref>"). The overview and the card show "Sending: <n> of <m>".
   - The history of the submission lists each sent decision with its date.
   - Log: `submission` / `sent` per e-mail (ids only).
+  - R5-07 shows "Not sent" in the column "Sent to author" and has no history. This task fills the column (the date, or "Not sent") and adds the history of sent decisions to the submission page.
+  - Note from R5-05: fill `$feedback` in `SubmissionPageController::render()` from the newest SENT decision of the current round (the slot is there and always empty; `_status` shows it only for Revisions requested, Not accepted and Accepted). Add the tests "feedback only after sending" and "a saved, unsent decision shows In review". Also test that In review and Revision received hide feedback that exists.
 - Test: sending makes a new link (the old one stops), sets the state and the time and writes one log line; a mail failure changes nothing; "Send all" sends in batches and never twice (two runs at once); a decision changed after "Send all" was pressed is sent as changed; the e-mail holds no title, feedback, reviewer word or name except the address line; the author page shows the feedback only after sending; the final editor's own submission is refused; access as stated for the release.
 
 ### [ ] R5-12 The revision by the author
@@ -2651,6 +2663,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - After the due date: "The date for the revision has passed. Please write to <conference address> and name your reference number."
   - E-mail `RevisionReceived` (fixed text, the reference number, no link).
   - The team's page shows "Show the first version" and the round 2 decision form (R5-10); no new review.
+  - Decide which version a reviewer sees after a revision: R5-09's review page shows the current abstract, read only. A reviewer who has finished a review may find the text changed under it.
+  - Note from R5-05: the button "Revise the abstract" goes into `resources/views/submissions/_status.blade.php`, in the card, for the state `revise`.
 - Test: only a `revising` submission can be revised, once; after the due date it is refused; `before_revision` keeps the first text; the e-mail has no link and no typed text; the address cannot be changed by the revision; the second decision and its sending work like the first.
 
 ### [ ] R5-13 The author's contact, a new link, and deleting a submission
@@ -2693,6 +2707,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - On the member overview, for submissions with the member's `user_id` only (never by matching the address): the tile "<conference> submissions" and a row per submission with the sentence of the mockup. The row links to a member page `GET /submissions/mine/{submission}` (`auth`, `can:use-member-area`, `whereNumber`; the member's own only, another answers 404; under `/submissions` so it carries the private-link headers and needs no new reserved member slug) that shows the same as `/submissions/{token}` and lets a draft be edited and submitted through POST with `do` as in R5-04 (no token needed for the member).
   - "Download my data": `submissions` (conference, reference, title, status as the author sees it, submitted and revised times, sent decisions with their feedback) and `reviews_written` (conference, reference, recommendation, comments, times). Never the internal status, the other review or who decided.
   - Log nothing.
+  - Note from R5-05: reuse `resources/views/submissions/_status.blade.php` and `App\Conference\AuthorStatus` (the one place for the state an author may see).
 - Test: a member sees only submissions with their `user_id`, never a guest submission with the same address; another member's page answers 404; the download lists both parts and leaves out what is named; after ending the membership the submission stays, unlinked, and its private link still works.
 
 ### [ ] R5-17 Overview lines for submissions

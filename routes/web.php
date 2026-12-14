@@ -1,5 +1,6 @@
 <?php
 
+use App\Conference\SubmissionLink;
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\AboutPhotoController;
 use App\Http\Controllers\AbstractClaimController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Admin\ConferenceProgramController;
 use App\Http\Controllers\Admin\ConferenceProgramSessionController;
 use App\Http\Controllers\Admin\ConferenceProgramSlotController;
 use App\Http\Controllers\Admin\ConferenceSponsorController;
+use App\Http\Controllers\Admin\ConferenceSubmissionController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\DatabaseDuplicatesController;
@@ -33,6 +35,7 @@ use App\Http\Controllers\Admin\ManualProposalController;
 use App\Http\Controllers\Admin\MemberMailingController;
 use App\Http\Controllers\Admin\MemberMailingSendController;
 use App\Http\Controllers\Admin\MembersAdminController;
+use App\Http\Controllers\Admin\MyReviewsController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
@@ -42,6 +45,7 @@ use App\Http\Controllers\Admin\ProposalSlidesController;
 use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
+use App\Http\Controllers\Admin\SubmissionReviewerController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeachingUnitAbstractController;
 use App\Http\Controllers\Admin\TeachingUnitAdminController;
@@ -77,6 +81,8 @@ use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Controllers\SavedSearchController;
 use App\Http\Controllers\SponsorLogoController;
+use App\Http\Controllers\SubmissionPageController;
+use App\Http\Controllers\SubmitController;
 use App\Http\Controllers\TeachingController;
 use App\Http\Controllers\TeachingMaterialsController;
 use App\Http\Controllers\TeachingSeriesController;
@@ -110,7 +116,14 @@ Route::get('get-involved', [AboutController::class, 'involved'])->name('involved
 
 // Conferences (R1-06).
 Route::get('conferences', [ConferenceController::class, 'index'])->name('conferences.index');
-Route::get('conferences/{conference}/submit', [ConferenceController::class, 'submit'])->name('conferences.submit');
+// The Submit tab (R5-03): public on purpose, like the concern form. The send is declared before the catch-all tab route.
+Route::get('conferences/{conference}/submit', [SubmitController::class, 'show'])->name('conferences.submit');
+Route::post('conferences/{conference}/submit', [SubmitController::class, 'send'])->middleware('throttle:conference-submit')->name('conferences.submit.send');
+// The private link of a submission (R5-04): the token is the only key, no sign-in, no role. The page and every action are the same address.
+Route::get('submissions/{token}', [SubmissionPageController::class, 'show'])
+    ->where('token', SubmissionLink::TOKEN_PATTERN)->middleware('throttle:submission-link')->name('submissions.private');
+Route::post('submissions/{token}', [SubmissionPageController::class, 'act'])
+    ->where('token', SubmissionLink::TOKEN_PATTERN)->middleware('throttle:submission-link')->name('submissions.private.act');
 // The logo of a shown sponsor (R4-18): public, no session and no cookie, so that `public` caching is safe.
 Route::get('conferences/{slug}/sponsors/{id}/logo', [SponsorLogoController::class, 'show'])->whereNumber('id')->name('conferences.sponsor-logo')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
@@ -396,6 +409,19 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             ->name('admin.members.end-request.destroy');
     });
 
+    // The reviewer's pages (R5-09): "My reviews" and the review form. Declared before the `manage-conference` group, whose
+    // `conference/{conference}` would otherwise answer "reviews" first (and `reviews` is a reserved short name). The gate is
+    // `review-submissions`; the policy `review` lets only the row's own reviewer in and answers 404 for every other row, admins included.
+    Route::middleware('can:review-submissions')->prefix('conference/reviews')->name('admin.conference.reviews.')->group(function () {
+        Route::get('/', [MyReviewsController::class, 'index'])->name('index');
+        Route::middleware('can:review,review')->group(function () {
+            Route::get('{review}', [MyReviewsController::class, 'show'])->whereNumber('review')->name('show');
+            Route::put('{review}', [MyReviewsController::class, 'update'])->whereNumber('review')->name('update');
+            Route::get('{review}/conflict', [MyReviewsController::class, 'conflict'])->whereNumber('review')->name('conflict');
+            Route::post('{review}/conflict', [MyReviewsController::class, 'confirmConflict'])->whereNumber('review')->name('conflict.store');
+        });
+    });
+
     // Conference tab (R1-06): the list for the tab's roles, editing for the conference team.
     Route::get('conference', [ConferenceAdminController::class, 'index'])->name('admin.conference.index');
     Route::middleware('can:manage-conference')->group(function () {
@@ -473,6 +499,24 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             Route::delete('{abstract}', [ConferenceAbstractDeleteController::class, 'destroy'])->whereNumber('abstract')
                 ->middleware(['can:administer', 'password.confirm'])->name('destroy');
         });
+    });
+
+    // The submissions of a conference (R5-07), read only: the conference team, the final editor and admins (`see-submissions`),
+    // outside the `manage-conference` group. A submission of another conference answers 404 (scoped bindings); a person's own
+    // submission answers 403 (the policy), an admin included.
+    Route::middleware('can:see-submissions')->prefix('conference/{conference}/submissions')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::get('/', [ConferenceSubmissionController::class, 'index'])->name('index');
+        Route::get('{submission}', [ConferenceSubmissionController::class, 'show'])->whereNumber('submission')
+            ->middleware('can:view,submission')->name('show');
+    });
+
+    // The reviewers of a submission (R5-08): the conference team and admins (`manage-conference`), and the policy
+    // `assignReviewers` (never their own submission, never a draft). A review of another submission answers 404 (scoped bindings).
+    Route::middleware('can:manage-conference')->prefix('conference/{conference}/submissions/{submission}/reviewers')->name('admin.conference.submissions.reviewers.')->scopeBindings()->group(function () {
+        Route::post('/', [SubmissionReviewerController::class, 'store'])->whereNumber('submission')
+            ->middleware('can:assignReviewers,submission')->name('store');
+        Route::delete('{review}', [SubmissionReviewerController::class, 'destroy'])->whereNumber(['submission', 'review'])
+            ->middleware('can:assignReviewers,submission')->name('destroy');
     });
 
     // Content tab (R1-01): news and pages, for editors.

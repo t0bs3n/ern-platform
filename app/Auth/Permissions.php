@@ -15,6 +15,8 @@ final class Permissions
     public const GATES = [
         'manage-members' => [Role::Admin],
         'manage-conference' => [Role::ConferenceTeam, Role::Admin],
+        // The submissions of a conference, read-only (R5-07). Never the person's own submission: App\Policies\SubmissionPolicy.
+        'see-submissions' => [Role::ConferenceTeam, Role::FinalEditor, Role::Admin],
         'review-submissions' => [Role::Reviewer, Role::Admin],
         'decide-submissions' => [Role::FinalEditor, Role::Admin],
         'manage-database' => [Role::DatabaseLead, Role::Admin],

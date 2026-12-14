@@ -224,12 +224,17 @@ class ConferenceAbstractAccessTest extends TestCase
 
     public function test_reviewers_and_final_editors_see_the_tab_without_counts_or_abstract_links(): void
     {
-        foreach ([Role::Reviewer, Role::FinalEditor] as $role) {
-            $this->actingAs(User::factory()->withRoles($role)->create())->get('/admin/conference')->assertOk()
-                ->assertSee('The submissions for review will appear here.')
-                ->assertDontSee('/abstracts')
-                ->assertDontSee('1 abstract')
-                ->assertDontSee($this->conference->theme);
-        }
+        // A reviewer sees the link "My reviews" (R5-09). A final editor sees the Submissions card instead (R5-07), and neither sees abstracts.
+        $this->actingAs(User::factory()->withRoles(Role::Reviewer)->create())->get('/admin/conference')->assertOk()
+            ->assertSee('My reviews')->assertSee('href="'.route('admin.conference.reviews.index').'"', false)
+            ->assertDontSee('/abstracts')
+            ->assertDontSee('1 abstract')
+            ->assertDontSee($this->conference->theme);
+
+        $this->actingAs(User::factory()->withRoles(Role::FinalEditor)->create())->get('/admin/conference')->assertOk()
+            ->assertSee('No conference takes submissions on this site yet.')
+            ->assertDontSee('/abstracts')
+            ->assertDontSee('1 abstract')
+            ->assertDontSee($this->conference->theme);
     }
 }
