@@ -83,6 +83,7 @@ use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Controllers\SavedSearchController;
 use App\Http\Controllers\SponsorLogoController;
+use App\Http\Controllers\SubmissionLinkController;
 use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
 use App\Http\Controllers\TeachingController;
@@ -122,6 +123,9 @@ Route::get('conferences', [ConferenceController::class, 'index'])->name('confere
 Route::get('conferences/{conference}/submit', [SubmitController::class, 'show'])->name('conferences.submit');
 Route::post('conferences/{conference}/submit', [SubmitController::class, 'send'])->middleware('throttle:conference-submit')->name('conferences.submit.send');
 // The private link of a submission (R5-04): the token is the only key, no sign-in, no role. The page and every action are the same address.
+// "Send me my link again" (R5-06): no token, no gate. Declared before the token routes (the word `link` is no token anyway).
+Route::get('submissions/link', [SubmissionLinkController::class, 'show'])->name('submissions.link');
+Route::post('submissions/link', [SubmissionLinkController::class, 'store'])->middleware('throttle:submission-resend')->name('submissions.link.send');
 Route::get('submissions/{token}', [SubmissionPageController::class, 'show'])
     ->where('token', SubmissionLink::TOKEN_PATTERN)->middleware('throttle:submission-link')->name('submissions.private');
 Route::post('submissions/{token}', [SubmissionPageController::class, 'act'])

@@ -8,6 +8,7 @@ use App\Members\EndSessions;
 use App\Models\Conference;
 use App\Models\LectureProposal;
 use App\Models\Publication;
+use App\Models\Submission;
 use App\Models\User;
 use App\Support\LimitKey;
 use App\Teaching\ProposalLink;
@@ -228,6 +229,20 @@ class NoAddressesStoredTest extends TestCase
             md5('my-lectures-resend'.LimitKey::for('my-lectures-resend-net', $this->network($ip))),
             md5('my-lectures-resend'.LimitKey::for('my-lectures-resend-mail', strtolower(self::EMAIL))),
             LimitKey::for('my-lectures-resend-site'),
+        ]);
+    }
+
+    #[DataProvider('addresses')]
+    public function test_send_me_my_link_again_for_submissions_leaves_no_plain_address_or_token_in_the_cache(string $ip): void
+    {
+        Submission::factory()->create(['email' => self::EMAIL]);
+
+        $this->fromAddress($ip)->post('/submissions/link', ['email' => self::EMAIL])->assertSessionHasNoErrors();
+
+        $this->assertNoReadableKeys($ip, [
+            md5('submission-resend'.LimitKey::for('submission-resend-net', $this->network($ip))),
+            md5('submission-resend'.LimitKey::for('submission-resend-mail', strtolower(self::EMAIL))),
+            LimitKey::for('submission-resend-site'),
         ]);
     }
 

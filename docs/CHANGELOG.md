@@ -184,3 +184,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-15 Test fix: the mailing time-budget test is frozen on a whole second, so it cannot fail when the clock ticks during the run.
 - 2026-12-15 R5-10: the final editor (or an admin standing in) saves, previews and changes a decision; reviews close once a decision is saved; nothing is sent yet.
 - 2026-12-15 R5-11: decisions go to the authors one by one or with "Send all" in small batches, each with a new private link; the author page shows the editor's feedback once sent.
+- 2026-12-15 R5-06: "Lost the link?": an author enters their e-mail address and gets new links to their drafts and submissions; the answer never tells whether the address is known.

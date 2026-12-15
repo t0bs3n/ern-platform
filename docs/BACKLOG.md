@@ -2566,7 +2566,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Add `/submissions/{token}` and `/submissions` to `StartSessionWithoutPrivateLinks` and the header paths of `SecurityHeaders`; add the addresses to `docs/DECISIONS.md` section 2.
 - Test: each state shows its notice and only then the feedback; a saved, unsent decision shows "In review"; no reviewer name, comment or recommendation is anywhere on the page; the three headers also on the 404, 419 and 429 answers; the session holds no token after a visit; a GET changes nothing; exactly one h1.
 
-### [ ] R5-06 "Send me my link again" for submissions
+### [x] R5-06 "Send me my link again" for submissions (2026-12-15)
 - Model: opus
 - Needs: R5-05
 - Can: An author who lost the e-mail gets a new link to every submission and draft of their address.
@@ -2792,8 +2792,16 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R5-08, R5-10
 - Tobi: See `docs/HUMAN_TODO.md`, R5-26. The board names the final editor (one person) and the reviewers of the Scientific Committee; each needs a member account. Tobi gives the roles on live when going live.
 
+### [ ] R5-38 Keep the typed text when a draft's link was renewed
+- Model: sonnet
+- Needs: R5-06
+- Can: An author whose draft link was renewed from another tab does not lose the text they were typing.
+- Mockup: none (new wording)
+- Do: After a post made from the site itself to a draft link that was renewed in the meantime ("Send me my link again", R5-06), the page "This link does not work anymore." shows the posted text read-only, with the sentence "Your text is still here, so that you can copy it. Nothing was stored." (the wording of the closed draft page). The text is view data of that one answer only: never in the session, the cache, a log or the database. Only a post to the draft link shows the text, and only for a post to a token address that does not work (unknown, renewed or deleted alike); every GET and every post of another shape show the plain 404 page as before. A post "from the site itself" is told as the 419 page of `submissions.private.act` does it, with `ConcernController::isSameSite`. Nothing else changes: the 404 status, the headers and the form "Send me my link again" on that page stay.
+- Test: a draft's link is renewed, then the old tab posts "Save the draft": the 404 page shows the text read-only, escaped, with the sentence; a post without that mark and a GET show no text; nothing typed is in the session, the cache, the log or any table; a `<script>` text shows as text; the 404 status and the three headers stay.
+
 ### [H] R5-27 Release check on staging
-- Needs: R5-24, R5-19, R5-22
+- Needs: R5-24, R5-19, R5-22, R5-38
 - Tobi: See `docs/HUMAN_TODO.md`, R5-27. Start the upload to staging. Give the testers the roles (conference team, two reviewers, final editor, an admin). A person who did not build it works through `docs/checks/release-5.md` on a computer and a phone, and Tobi reads the new wording and the e-mail texts listed in the hand-over notes and approves them or names changes. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R5-28 Going live, and the ERNC28 Submit tab

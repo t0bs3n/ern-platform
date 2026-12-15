@@ -265,16 +265,18 @@ class SubmissionPageTest extends TestCase
         Mail::assertNothingQueued();
     }
 
-    public function test_the_token_is_not_in_the_page_and_the_page_has_no_form(): void
+    public function test_the_token_is_not_in_the_page_and_the_only_form_is_the_link_form(): void
     {
         [, $token] = $this->makeSubmitted(Submission::REVISING);
 
         $page = $this->get($this->path($token))->assertOk();
         $this->assertStringNotContainsString($token, $page->getContent());
-        $this->assertStringNotContainsString('/submissions/', $page->getContent());
-        $this->assertStringNotContainsString('<form', $page->getContent());
-        $this->assertStringNotContainsString('<input', $page->getContent());
+        // R5-06: the one form is "Send me my link again", with a fixed address and an e-mail field; there is no other address and no abstract field.
+        $this->assertStringNotContainsString('/submissions/', str_replace('/submissions/link', '', $page->getContent()));
+        $this->assertSame(1, substr_count($page->getContent(), '<form'));
+        $this->assertStringContainsString('action="'.route('submissions.link.send').'"', $page->getContent());
         $this->assertStringNotContainsString('<textarea', $page->getContent());
+        $this->assertStringNotContainsString('name="sub_', $page->getContent());
     }
 
     public function test_exactly_one_h1_and_a_title_with_script_shows_as_text(): void

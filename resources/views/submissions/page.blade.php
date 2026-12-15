@@ -58,7 +58,7 @@
                         @include('conferences.submit._form', ['action' => null, 'onLink' => true])
                     @endif
                 </div>
-                @include('conferences.submit._aside')
+                @include('conferences.submit._aside', ['onLink' => true])
             </div>
         @endif
     </div>

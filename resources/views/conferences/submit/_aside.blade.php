@@ -1,4 +1,4 @@
-{{-- The aside of the Submit tab (R5-03): the dates of the conference, shown with the form and after the deadline. --}}
+{{-- The aside of the Submit tab (R5-03): the dates of the conference, shown with the form and after the deadline. R5-06: the card with "Send me my link again", never on the draft page ($onLink). --}}
 <aside class="x-stack" style="gap:1rem">
     <div class="x-card">
         <h2 class="x-card-h">What happens next</h2>
@@ -24,4 +24,7 @@
         <h2 class="x-card-h">Panels and workshops</h2>
         <p class="x-small x-muted" style="margin:0">These are proposed with template B by e-mail to <strong>{{ config('ern.conference_email') }}</strong>, not with this form.</p>
     </div>
+    @unless ($onLink ?? false)
+        @include('submissions._link-form', ['heading' => 'Lost the link to your draft or submission?', 'level' => 2])
+    @endunless
 </aside>

@@ -168,6 +168,17 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // "Send me my link again" for submissions (R5-06): the same limits as R3-16, counted on every post before validation and
+        // lookup. Keys through LimitKey. The site cap (50 e-mails a day) is counted in SubmissionLinkResender, for e-mails really sent.
+        RateLimiter::for('submission-resend', function (Request $request) {
+            $refuse = fn (Request $request, array $headers) => redirect('/submissions/link')->withErrors(['limit' => self::tooMany($headers)]);
+
+            return [
+                Limit::perHour(5)->by(LimitKey::for('submission-resend-net', LimitKey::network($request)))->response($refuse),
+                Limit::perHour(2)->by(LimitKey::for('submission-resend-mail', LimitKey::email($request->input('email'))))->response($refuse),
+            ];
+        });
+
         // "Send a test to me" on an e-mail to all members (R8-05): five an hour per admin. The key holds no readable id.
         // The throttle runs before the permission check, so a wrong role is not counted: it always gets 403.
         RateLimiter::for('mailing-test', fn (Request $request) => $request->user()?->can('manage-members')
