@@ -67,7 +67,7 @@ class SubmissionSeeder extends Seeder
                 'submitted_at' => $row['status'] === Submission::DRAFT ? null : now()->subDays(20 - $i),
                 'draft_saved_at' => $row['status'] === Submission::DRAFT ? now()->subDays(3) : null,
                 'revised_at' => $row['status'] === Submission::REVISED ? now()->subDays(2) : null,
-                'before_revision' => $row['before'] ?? null,
+                'before_revision' => isset($row['before']) ? $row['before'] + ['unavailable_days' => array_map(fn (int $d) => $conference->start_date->copy()->addDays($d)->toDateString(), $row['before_days'])] : null,
             ]);
             $submission->forceFill(['reference' => $row['number'] === null ? null : 'ERNC99-'.sprintf('%03d', $row['number'])])->save();
         }
@@ -275,8 +275,14 @@ class SubmissionSeeder extends Seeder
                     'Small sponsors buy goodwill. The cost of a banner is small, and the thanks matter.',
                 ],
                 'references' => self::REFERENCES[2], 'keywords' => 'sponsors, local business, tournaments, goodwill', 'days' => [1, 2],
+                // R5-12: the first version keeps every part the author may change (all but the name and address). Days as offsets from the start.
+                'before_days' => [1],
                 'before' => [
                     'title' => 'Sponsor banners in a village hall',
+                    'format' => 'poster',
+                    'strand' => 'Media and business',
+                    'affiliation' => 'Ostrander University (example)',
+                    'coauthors' => null,
                     'sections' => [
                         ['heading' => 'Introduction', 'text' => 'Small shops and workshops pay for banners in village halls.'],
                         ['heading' => 'Purpose', 'text' => 'We want to learn what small local sponsors expect.'],

@@ -498,4 +498,36 @@ final class SubmissionForm
 
         return self::shown($typed, $limit);
     }
+
+    /**
+     * The abstract as a reviewer saw it (R5-12, decided by Tobi): once a revision was sent, the first version, with the current
+     * value for anything that the first version does not hold (a snapshot from before R5-12 kept fewer parts). Without a first
+     * version it is shownOf(). The name and the word limit are the current ones. No new rules: it only chooses which values to show.
+     */
+    public static function shownAsReviewed(Submission $submission, int $limit): array
+    {
+        $first = $submission->firstVersion();
+        if ($first === null) {
+            return self::shownOf($submission, $limit);
+        }
+        $typed = [
+            'sub_title' => (string) ($first['title'] ?? ''),
+            'sub_format' => (string) ($first['extended'] ? $first['format'] : $submission->format),
+            'sub_strand' => (string) ($first['extended'] ? $first['strand'] : $submission->strand),
+            'sub_name' => (string) $submission->author_name,
+            'sub_affiliation' => (string) ($first['extended'] ? $first['affiliation'] : $submission->affiliation),
+            'sub_coauthors' => (string) ($first['extended'] ? $first['coauthors'] : $submission->coauthors),
+            'sub_references' => (string) $first['reference_list'],
+            'sub_keywords' => (string) $first['keywords'],
+        ];
+        $text = [];
+        foreach ($first['sections'] as $row) {
+            $text[$row['heading']] = $row['text'];
+        }
+        foreach (SubmissionWindow::HEADINGS as $n => $heading) {
+            $typed['sub_s'.$n] = $text[$heading] ?? '';
+        }
+
+        return self::shown($typed, $limit);
+    }
 }

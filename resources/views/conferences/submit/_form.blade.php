@@ -1,9 +1,11 @@
 {{-- The form of the Submit tab (R5-03) and of the page of a draft (R5-04). $typed holds the typed values; $errors the refusals of this answer.
      $action: the address to post to, or null on the page of a draft (no `action`: the form posts to the address it came from, so the token is
      never in the page). $onLink: the page of a draft. $contact: fields (the Submit tab), account (name and address as text), stored (a guest
-     draft: the address as text). $savedLine: "Draft, last saved at ...". --}}
+     draft: the address as text), revision (R5-12: both as text, they cannot be changed here). $revision: the revision form of a `revising` submission
+     (R5-12): the due date line, no draft button, "Preview the revision". $revisionDue: its due day. $savedLine: "Draft, last saved at ...". --}}
 @php
     $onLink = $onLink ?? false;
+    $revision = $revision ?? false;
     $contact = $contact ?? ($member ? 'account' : 'fields');
     $savedLine = $savedLine ?? null;
     $over = $words > $limit;
@@ -14,7 +16,7 @@
 @endphp
 <form class="x-card x-form" method="POST" @if ($action !== null) action="{{ $action }}" @endif novalidate data-submit-form>
     @csrf
-    <p class="x-small x-muted" style="margin:0">Abstracts are due on {{ $window->deadlineText() }}. Fields marked with <span class="x-req">*</span> are required.@if ($savedLine) <strong id="sub-savedat">{{ $savedLine }}</strong>@endif</p>
+    <p class="x-small x-muted" style="margin:0">{{ $revision ? 'The revised abstract is due on '.($revisionDue?->format('j F Y') ?? '').'.' : 'Abstracts are due on '.$window->deadlineText().'.' }} Fields marked with <span class="x-req">*</span> are required.@if ($savedLine) <strong id="sub-savedat">{{ $savedLine }}</strong>@endif</p>
 
     <h2 class="x-formhead">1. Your contribution</h2>
     <x-field name="sub_title" label="Title" mark="required" :value="$typed['sub_title']" maxlength="{{ $lengths['title'] }}" />
@@ -24,7 +26,10 @@
     </div>
 
     <h2 class="x-formhead">2. Authors</h2>
-    @if ($contact === 'account')
+    @if ($contact === 'revision')
+        <p style="margin:0"><strong>{{ $typed['sub_name'] }}</strong><br>{{ $typed['sub_email'] }}</p>
+        <p class="x-small" style="margin:0">To change the name or the e-mail address, write to {{ config('ern.conference_email') }} and name your reference number.</p>
+    @elseif ($contact === 'account')
         <p class="x-small" style="margin:0">We use the name and e-mail address of your account.</p>
         <p style="margin:0"><strong>{{ $typed['sub_name'] }}</strong><br>{{ $typed['sub_email'] }}</p>
     @elseif ($contact === 'stored')
@@ -88,7 +93,11 @@
     @endunless
 
     <div class="x-row">
-        <button class="btn btn-primary" type="submit" name="do" value="preview">Preview and submit</button>
-        <button class="btn btn-outline" type="submit" name="do" value="draft">{{ $onLink ? 'Save the draft' : 'Save as a draft' }}</button>
+        @if ($revision)
+            <button class="btn btn-primary" type="submit" name="do" value="revision-preview">Preview the revision</button>
+        @else
+            <button class="btn btn-primary" type="submit" name="do" value="preview">Preview and submit</button>
+            <button class="btn btn-outline" type="submit" name="do" value="draft">{{ $onLink ? 'Save the draft' : 'Save as a draft' }}</button>
+        @endif
     </div>
 </form>

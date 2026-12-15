@@ -126,10 +126,12 @@ class Submission extends Model
 
     /**
      * What was first submitted, once a revision was sent (R5-12), or null. The nested rows of `before_revision` are not covered
-     * by the cast, so the keys are put in a fixed order here: title, sections (heading then text, in the order of the six
-     * headings), references, keywords.
+     * by the cast, and MySQL sorts the keys of a JSON object, so the keys are read by name and put in a fixed order here: title,
+     * sections (heading then text, in the order of the six headings), references, keywords, and the parts that R5-12 keeps since
+     * the author may change them (format, strand, affiliation, coauthors, unavailable_days). Never read the raw attribute.
+     * `extended` says whether the snapshot holds those five parts (a snapshot made before R5-12 did not): each is null when it does not.
      *
-     * @return array{title: ?string, sections: list<array{heading: string, text: string}>, reference_list: ?string, keywords: ?string}|null
+     * @return array{title: ?string, sections: list<array{heading: string, text: string}>, reference_list: ?string, keywords: ?string, format: ?string, strand: ?string, affiliation: ?string, coauthors: ?string, unavailable_days: ?list<string>, extended: bool}|null
      */
     public function firstVersion(): ?array
     {
@@ -147,11 +149,22 @@ class Submission extends Model
         $order = array_flip(SubmissionWindow::HEADINGS);
         usort($rows, fn (array $a, array $b) => ($order[$a['heading']] ?? count($order)) <=> ($order[$b['heading']] ?? count($order)));
 
+        $text = fn (string $key): ?string => isset($before[$key]) && is_string($before[$key]) ? $before[$key] : null;
+        $days = isset($before['unavailable_days']) && is_array($before['unavailable_days'])
+            ? array_values(array_filter($before['unavailable_days'], 'is_string'))
+            : null;
+
         return [
             'title' => $before['title'] ?? null,
             'sections' => $rows,
             'reference_list' => $before['reference_list'] ?? null,
             'keywords' => $before['keywords'] ?? null,
+            'format' => $text('format'),
+            'strand' => $text('strand'),
+            'affiliation' => $text('affiliation'),
+            'coauthors' => $text('coauthors'),
+            'unavailable_days' => $days,
+            'extended' => array_key_exists('affiliation', $before),
         ];
     }
 

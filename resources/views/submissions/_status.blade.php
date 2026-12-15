@@ -1,8 +1,10 @@
 {{-- The status of a submitted abstract (R5-05): the card and the timeline. $authorStatus is one of AuthorStatus::LABELS' keys, worked out
      from `submissions.status` only. $feedback is the editor's text of the newest SENT decision (R5-11), shown in paragraphs. Nothing here
-     reads a review, a reviewer or an unsent decision. R5-12 puts "Revise the abstract" here, R5-16 includes this on the member's page. --}}
+     reads a review, a reviewer or an unsent decision. R5-12: "Revise the abstract" while $revisionOpen (a POST with `do=revise` to the address of the page, no `action`), else the sentence that the date has
+     passed. $revisionDue is the day of SubmissionRevision::dueOn(); R5-16 passes both when it includes this on the member's page. --}}
 @php
-    $due = $conference->revisions_due_on;
+    $due = $revisionDue ?? $conference->revisions_due_on;
+    $open = $revisionOpen ?? null;
     $icon = ['review' => 'clock', 'revised' => 'clock', 'revise' => 'pen', 'rejected' => 'x', 'accepted' => 'check'][$authorStatus];
     $headline = \App\Conference\AuthorStatus::label($authorStatus);
     $sentence = match ($authorStatus) {
@@ -28,6 +30,16 @@
                     <p style="margin:{{ $loop->first ? '0' : '.5rem' }} 0 0">@foreach (preg_split('/\R/u', $paragraph) as $line)@if (! $loop->first)<br>@endif{{ $line }}@endforeach</p>
                 @endforeach
             </div>
+        @endif
+        @if ($authorStatus === 'revise')
+            @if ($open === true)
+                <form method="POST" class="x-row" style="margin-top:1rem" novalidate>
+                    @csrf
+                    <button class="btn btn-primary" type="submit" name="do" value="revise">Revise the abstract</button>
+                </form>
+            @elseif ($open === false)
+                <p class="x-small" style="margin:1rem 0 0">The date for the revision has passed. Please write to {{ config('ern.conference_email') }} and name your reference number.</p>
+            @endif
         @endif
         @if ($registerLink)
             <div class="x-row" style="margin-top:1rem"><a href="{{ route('conferences.show', [$conference, 'registration']) }}" class="btn btn-primary x-btn-sm">How to register</a></div>

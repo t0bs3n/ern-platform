@@ -1,6 +1,7 @@
-@extends('layouts.site', ['formerr' => 'saved', 'nav' => 'conferences', 'title' => 'My submission', 'description' => 'My submission to '.$conference->name.'.'])
+@extends('layouts.site', ['formerr' => ($revision ?? false) ? 'sent' : 'saved', 'nav' => 'conferences', 'title' => 'My submission', 'description' => 'My submission to '.$conference->name.'.'])
 
-{{-- "My submission" (R5-04, R5-05): the page behind a private link. $state: form, preview, closed, submitted or done. Everything typed is
+{{-- "My submission" (R5-04, R5-05, R5-12): the page behind a private link. $state: form, preview, closed, submitted or done; for a revision
+     (R5-12): revise, revise-preview, revise-closed and revise-done. Everything typed is
      view data of this one answer. The forms have no `action`, so the address with the token is not in the page. --}}
 @section('content')
     <section class="hero-section x-short x-hero-conf">
@@ -13,12 +14,12 @@
         </div>
     </section>
     <div class="container-ern content-wrap x-stack">
-        @if ($state === 'done')
+        @if ($state === 'done' || $state === 'revise-done')
             <div class="x-stack" style="max-width:48rem">
                 @if ($notice)
                     <div class="x-card x-notice" role="status"><x-icon name="clock" /><div><strong>{{ $notice }}</strong></div></div>
                 @endif
-                @include('conferences.submit._done')
+                @include('conferences.submit._done', ['revision' => $state === 'revise-done'])
             </div>
         @elseif ($state === 'submitted')
             <div class="x-cols">
@@ -52,13 +53,46 @@
                                 @include('conferences.submit._abstract', ['abstract' => $abstract, 'level' => 2])
                             </div>
                         @endif
+                    @elseif ($state === 'revise-closed' || $state === 'revise-received')
+                        @if ($state === 'revise-closed')
+                        <div class="x-card x-notice" role="status">
+                            <x-icon name="clock" />
+                            <div>
+                                <strong>The date for the revision has passed.</strong>
+                                <p class="x-small" style="margin:.125rem 0 0">Please write to {{ config('ern.conference_email') }} and name your reference number.</p>
+                            </div>
+                        </div>
+                        @endif
+                        @if ($abstract !== null)
+                            <div class="x-card">
+                                @if ($posted)
+                                    <p class="x-small x-muted" style="margin-bottom:.75rem">Your text is still here, so that you can copy it. Nothing was stored.</p>
+                                @endif
+                                @include('conferences.submit._abstract', ['abstract' => $abstract, 'level' => 2])
+                            </div>
+                        @endif
+                    @elseif ($state === 'revise-preview')
+                        @include('conferences.submit._preview', ['action' => null, 'onLink' => true])
+                    @elseif ($state === 'revise')
+                        <div class="x-card x-notice" role="status">
+                            <x-icon name="pen" />
+                            <div>
+                                <strong>You are revising {{ $submission->reference }}</strong>
+                                <p class="x-small" style="margin:.125rem 0 0">Change the text where the editor asked for it, then submit the revision.</p>
+                            </div>
+                        </div>
+                        @include('conferences.submit._form', ['action' => null, 'onLink' => true])
                     @elseif ($state === 'preview')
                         @include('conferences.submit._preview', ['action' => null, 'onLink' => true])
                     @else
                         @include('conferences.submit._form', ['action' => null, 'onLink' => true])
                     @endif
                 </div>
-                @include('conferences.submit._aside', ['onLink' => true])
+                @if ($revision)
+                    @include('submissions._aside', ['withLinkForm' => false])
+                @else
+                    @include('conferences.submit._aside', ['onLink' => true])
+                @endif
             </div>
         @endif
     </div>

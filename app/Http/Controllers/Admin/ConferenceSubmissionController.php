@@ -8,6 +8,7 @@ use App\Conference\ReviewerAssignment;
 use App\Conference\ReviewStatus;
 use App\Conference\SubmissionConflicts;
 use App\Conference\SubmissionForm;
+use App\Conference\SubmissionRevision;
 use App\Http\Controllers\Controller;
 use App\Mail\SubmissionDecided;
 use App\Models\Conference;
@@ -133,6 +134,8 @@ class ConferenceSubmissionController extends Controller
             'revisedOn' => $local($submission->revised_at),
             'days' => $days,
             'firstVersion' => $submission->firstVersion(),
+            // R5-12: what the author changed in the revision.
+            'changedParts' => SubmissionRevision::changedParts($submission),
         ]);
     }
 

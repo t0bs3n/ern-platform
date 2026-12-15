@@ -41,6 +41,24 @@ class MyReviewsListTest extends TestCase
         return $this->actingAs($user ?? $this->reviewer)->get('/admin/conference/reviews')->assertOk()->getContent();
     }
 
+    public function test_after_a_revision_the_list_shows_the_first_title_strand_and_no_hint(): void
+    {
+        $row = $this->row('done', null, ['title' => 'Quokka First Title', 'strand' => 'First strand']);
+        $submission = $row->submission;
+        $submission->forceFill(['status' => Submission::REVISED, 'before_revision' => ['title' => 'Quokka First Title', 'format' => 'talk', 'strand' => 'First strand', 'affiliation' => 'A (example)', 'coauthors' => null,
+            'sections' => [], 'reference_list' => null, 'keywords' => 'a, b, c', 'unavailable_days' => null]])->save();
+        $submission->forceFill(['title' => 'Wombat Revised Title', 'strand' => 'Revised strand'])->save();
+
+        $html = $this->list();
+
+        $this->assertStringContainsString('Quokka First Title', $html);
+        $this->assertStringContainsString('First strand', $html);
+        $this->assertStringNotContainsString('Wombat Revised Title', $html);
+        $this->assertStringNotContainsString('Revised strand', $html);
+        $this->assertStringNotContainsString('Revised', $html);
+        $this->assertStringContainsString('Closed', $html);
+    }
+
     public function test_lists_only_own_open_and_done_rows(): void
     {
         $mine = $this->row('open', null, ['title' => 'Quokka Open Title']);

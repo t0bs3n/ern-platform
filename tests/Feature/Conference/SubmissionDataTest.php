@@ -257,7 +257,11 @@ class SubmissionDataTest extends TestCase
         ]]);
 
         $first = $submission->fresh()->firstVersion();
-        $this->assertSame(['title', 'sections', 'reference_list', 'keywords'], array_keys($first));
+        // R5-12 added the parts the author may change in the revision. A snapshot from before holds none of them.
+        $this->assertSame(['title', 'sections', 'reference_list', 'keywords', 'format', 'strand', 'affiliation', 'coauthors', 'unavailable_days', 'extended'], array_keys($first));
+        $this->assertFalse($first['extended']);
+        $this->assertNull($first['format']);
+        $this->assertNull($first['unavailable_days']);
         $this->assertSame([['heading' => 'Introduction', 'text' => 'First text'], ['heading' => 'Purpose', 'text' => 'Second text']], $first['sections']);
         $this->assertSame('The first title', $first['title']);
         $this->assertNull(Submission::factory()->create()->firstVersion());

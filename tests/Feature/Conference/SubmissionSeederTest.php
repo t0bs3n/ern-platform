@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Conference;
 
+use App\Conference\SubmissionRevision;
 use App\Conference\WordCount;
 use App\Enums\Role;
 use App\Models\Conference;
@@ -62,6 +63,23 @@ class SubmissionSeederTest extends TestCase
         $this->assertNotNull($rows[5]->before_revision);
         $this->assertNotNull($rows[5]->revised_at);
         $this->assertNull($rows[4]->revised_at);
+    }
+
+    public function test_the_first_version_of_the_revised_submission_has_every_key_and_stays_invented(): void
+    {
+        $rows = $this->seeded();
+        $first = $rows[5]->firstVersion();
+
+        $this->assertTrue($first['extended']);
+        $this->assertSame(['talk', 'poster'], [$rows[5]->format, $first['format']]);
+        $this->assertSame('Media and business', $first['strand']);
+        $this->assertStringContainsString('(example)', (string) $first['affiliation']);
+        $this->assertNull($first['coauthors']);
+        $this->assertCount(1, $first['unavailable_days']);
+        $this->assertCount(6, $first['sections']);
+        $this->assertContains('Format', SubmissionRevision::changedParts($rows[5]));
+        $this->assertContains('Co-authors', SubmissionRevision::changedParts($rows[5]));
+        $this->assertContains('Days on which the authors cannot present', SubmissionRevision::changedParts($rows[5]));
     }
 
     public function test_every_address_ends_in_example_org(): void

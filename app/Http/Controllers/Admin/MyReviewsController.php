@@ -37,7 +37,7 @@ class MyReviewsController extends Controller
                 ->whereIn('status', [SubmissionReview::OPEN, SubmissionReview::DONE])
                 ->with([
                     // The decision flag is read here for every row at once: ReviewerAssignment::isOpenFor() uses it and asks nothing more.
-                    'submission' => fn ($submission) => $submission->select(['id', 'conference_id', 'reference', 'title', 'strand', 'format', 'status', 'user_id', 'email'])
+                    'submission' => fn ($submission) => $submission->select(['id', 'conference_id', 'reference', 'title', 'strand', 'format', 'status', 'user_id', 'email', 'before_revision'])
                         ->withExists(['decisions as has_round_one_decision' => fn ($decisions) => $decisions->where('round', 1)]),
                     'submission.conference:id,submission_deadline_at',
                 ])->get()
@@ -64,7 +64,7 @@ class MyReviewsController extends Controller
         return view('admin.conference.reviews.show', [
             'review' => $review,
             'submission' => $submission,
-            'abstract' => SubmissionForm::shownOf($submission, (int) $submission->conference->submission_word_limit),
+            'abstract' => SubmissionForm::shownAsReviewed($submission, (int) $submission->conference->submission_word_limit),
             'canChange' => ReviewerAssignment::isOpenFor($submission),
             'conflictRule' => trim((string) config('ern.review.conflict_rule')),
         ]);

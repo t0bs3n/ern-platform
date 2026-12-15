@@ -55,6 +55,34 @@ class ReviewFormTest extends TestCase
         return $this->actingAs($this->reviewer)->get($this->url())->assertOk()->getContent();
     }
 
+    /** R5-12 (decided by Tobi): after a revision the reviewer keeps seeing the version they reviewed, with no hint of the revision. */
+    private function revised(): void
+    {
+        $this->submission->forceFill(['status' => Submission::REVISED, 'revised_at' => now(), 'before_revision' => [
+            'title' => $this->submission->title, 'format' => $this->submission->format, 'strand' => $this->submission->strand, 'affiliation' => $this->submission->affiliation,
+            'coauthors' => $this->submission->coauthors, 'sections' => $this->submission->sections, 'reference_list' => $this->submission->reference_list,
+            'keywords' => $this->submission->keywords, 'unavailable_days' => $this->submission->unavailable_days,
+        ]])->save();
+        $sections = $this->submission->sections;
+        $sections[2]['text'] = 'The revised Quokka methods.';
+        $this->submission->forceFill(['title' => 'The Revised Title', 'strand' => 'Revised strand', 'affiliation' => 'Revised Institute (example)', 'sections' => $sections, 'keywords' => 'revised, new, words'])->save();
+    }
+
+    public function test_after_a_revision_the_reviewer_sees_the_first_version_and_no_hint_of_the_revision(): void
+    {
+        $this->revised();
+
+        $html = $this->page();
+
+        $this->assertStringContainsString('An invented text for the section Methods of submission', $html);
+        $this->assertStringContainsString('Thistledown Polytechnic (example)', $html);
+        $this->assertStringContainsString('Zebrafish Title &lt;script&gt;alert(1)&lt;/script&gt;', $html);
+        foreach (['The revised Quokka methods.', 'The Revised Title', 'Revised Institute (example)', 'Revised strand', 'revised, new, words'] as $new) {
+            $this->assertStringNotContainsString($new, $html);
+        }
+        $this->assertDoesNotMatchRegularExpression('/revis(ed|ion)/i', preg_replace('/Acceptance subject to revisions/', '', $html));
+    }
+
     public function test_page_shows_abstract_with_names_and_institutions(): void
     {
         $html = $this->page();
