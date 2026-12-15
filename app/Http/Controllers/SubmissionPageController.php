@@ -10,6 +10,7 @@ use App\Conference\SubmissionWindow;
 use App\Mail\SubmissionReceived;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Models\SubmissionDecision;
 use App\Providers\AppServiceProvider;
 use App\Support\Input;
 use Illuminate\Http\Request;
@@ -274,14 +275,20 @@ class SubmissionPageController extends Controller
         $words = $typed === [] ? 0 : SubmissionForm::wordCount($typed);
         $abstract = $typed !== [] && (in_array($state, ['preview'], true) || $showText) ? SubmissionForm::shown($typed, $limit) : null;
 
-        // The page of a submitted abstract (R5-05): only the state the author may see, from `status`. No review, no reviewer and no
-        // decision is loaded here. `feedback` is the slot of R5-11 (the newest SENT decision of the round); until then it is empty.
+        // The page of a submitted abstract (R5-05): only the state the author may see, from `status`. No review and no reviewer is
+        // loaded here. `feedback` (R5-11) is the text of the newest SENT decision (highest round with `sent_at`): never a saved,
+        // unsent one. The view shows it only for the states that follow a decision.
         $submitted = $state === 'submitted';
         $authorStatus = $submitted ? AuthorStatus::of($submission) : null;
+        $feedback = null;
+        if ($submitted && in_array($authorStatus, [AuthorStatus::REVISE, AuthorStatus::REJECTED, AuthorStatus::ACCEPTED], true)) {
+            $feedback = SubmissionDecision::query()->where('submission_id', $submission->id)->whereNotNull('sent_at')
+                ->orderByDesc('round')->value('feedback');
+        }
 
         return response()->view('submissions.page', [
             'authorStatus' => $authorStatus,
-            'feedback' => null,
+            'feedback' => $feedback,
             'registerLink' => $authorStatus === AuthorStatus::ACCEPTED && $conference->status === Conference::UPCOMING && $conference->hasRegistration(),
             'submission' => $submission,
             'conference' => $conference,

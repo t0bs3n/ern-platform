@@ -21,10 +21,12 @@ trait MakesDecisions
 
     protected User $admin;
 
-    protected function setUpDecisions(): void
+    protected function setUpDecisions(bool $fakeMail = true): void
     {
         $this->travelTo('2028-12-01 12:00:00');
-        Mail::fake();
+        if ($fakeMail) {
+            Mail::fake();
+        }
         $this->conference = Conference::factory()->upcoming()->create([
             'slug' => 'ernc28', 'name' => 'ERNC28', 'submissions_on_platform' => true, 'revisions_due_on' => '2029-01-15',
         ]);

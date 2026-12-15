@@ -49,6 +49,9 @@ class SubmissionDecision extends Model
             if ($decision->saved_at === null) {
                 throw new LogicException('A decision has the time it was saved.');
             }
+            if ($decision->revisions_due_on !== null && $decision->result !== self::REVISE) {
+                throw new LogicException('Only "Acceptance subject to revisions" has a due date for the revision.');
+            }
             if ($decision->getOriginal('sent_at') !== null) {
                 throw new LogicException('A sent decision never changes.');
             }
@@ -63,13 +66,19 @@ class SubmissionDecision extends Model
     /** @return array<string, mixed> */
     protected function casts(): array
     {
-        return ['saved_at' => 'immutable_datetime', 'send_requested_at' => 'immutable_datetime', 'sent_at' => 'immutable_datetime'];
+        return ['saved_at' => 'immutable_datetime', 'send_requested_at' => 'immutable_datetime', 'sent_at' => 'immutable_datetime', 'revisions_due_on' => 'immutable_date'];
     }
 
     /** @return BelongsTo<Submission, $this> */
     public function submission(): BelongsTo
     {
         return $this->belongsTo(Submission::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function sendRequestedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'send_requested_by');
     }
 
     /** @return BelongsTo<User, $this> */

@@ -268,6 +268,8 @@ class SubmissionSeederTest extends TestCase
             $this->assertCount(0, $byReference($reference));
         }
         foreach (SubmissionDecision::all() as $row) {
+            // R5-11: the date of the revision is stored at sending, for "Acceptance subject to revisions" only.
+            $this->assertSame($row->result === 'revise', $row->revisions_due_on !== null);
             $this->assertNotNull($row->sent_at);
             $this->assertNotNull($row->saved_at);
             $this->assertSame($lukas, $row->decided_by);

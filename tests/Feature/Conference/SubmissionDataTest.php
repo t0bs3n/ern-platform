@@ -49,8 +49,17 @@ class SubmissionDataTest extends TestCase
         // R5-08 and R5-10: the reviews and the decisions point at the submissions, so they go first and come back last.
         $reviews = require base_path('database/migrations/2027_01_18_100000_create_submission_reviews_table.php');
         $decisions = require base_path('database/migrations/2027_01_19_100000_create_submission_decisions_table.php');
+        // R5-11: the two columns and the index of sending go first and come back right after the table.
+        $sending = require base_path('database/migrations/2027_01_20_100000_add_sending_to_submission_decisions.php');
 
         try {
+            $sending->down();
+            $this->assertFalse(Schema::hasColumn('submission_decisions', 'revisions_due_on'));
+            $this->assertFalse(Schema::hasColumn('submission_decisions', 'send_requested_by'));
+            $this->assertNotContains('sub_decisions_send_requested_index', array_column(Schema::getIndexes('submission_decisions'), 'name'));
+            $sending->up();
+            $this->assertTrue(Schema::hasColumn('submission_decisions', 'revisions_due_on'));
+            $sending->down();
             $decisions->down();
             $reviews->down();
             $migration->down();
@@ -69,11 +78,13 @@ class SubmissionDataTest extends TestCase
             $migration->up();
             $reviews->up();
             $decisions->up();
+            $sending->up();
         }
 
         $this->assertTrue(Schema::hasTable('submissions'));
         $this->assertTrue(Schema::hasTable('submission_reviews'));
         $this->assertTrue(Schema::hasTable('submission_decisions'));
+        $this->assertTrue(Schema::hasColumn('submission_decisions', 'send_requested_by'));
         $this->assertTrue(Schema::hasColumn('conferences', 'submissions_next_number'));
     }
 

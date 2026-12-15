@@ -85,6 +85,9 @@ class ContentLog extends Model
 
     public const EDITOR_CLEARED = 'editor_cleared';
 
+    // A decision was sent to the author (R5-11). Ids only: the submission, and the person who pressed the button.
+    public const SENT = 'sent';
+
     public const LINKED = 'linked';
 
     public const UNLINKED = 'unlinked';

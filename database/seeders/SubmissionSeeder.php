@@ -146,6 +146,8 @@ class SubmissionSeeder extends Seeder
             (new SubmissionDecision)->forceFill([
                 'submission_id' => $submission->id, 'round' => $round, 'result' => $result, 'feedback' => $feedback,
                 'decided_by' => $lukas?->id, 'saved_at' => $saved, 'sent_at' => $saved->copy()->addDay(),
+                // R5-11: the date of "Revised abstracts due on" at sending is stored, for "Acceptance subject to revisions" only.
+                'revisions_due_on' => $result === SubmissionDecision::REVISE ? $conference->revisions_due_on?->format('Y-m-d') : null,
             ])->save();
         }
     }

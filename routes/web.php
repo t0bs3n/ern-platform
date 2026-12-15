@@ -47,6 +47,7 @@ use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
 use App\Http\Controllers\Admin\SubmissionDecisionController;
 use App\Http\Controllers\Admin\SubmissionReviewerController;
+use App\Http\Controllers\Admin\SubmissionSendController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeachingUnitAbstractController;
 use App\Http\Controllers\Admin\TeachingUnitAdminController;
@@ -529,10 +530,20 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             ->middleware('can:decide,submission')->name('decision.update');
         Route::delete('decision', [SubmissionDecisionController::class, 'destroy'])->whereNumber('submission')
             ->middleware('can:decide,submission')->name('decision.destroy');
+        // Sending (R5-11): the same gate and policy; the role, the own submission and the conflict are checked again inside the lock.
+        Route::post('decision/send', [SubmissionSendController::class, 'send'])->whereNumber('submission')
+            ->middleware('can:decide,submission')->name('decision.send');
         Route::post('editor-conflict', [SubmissionDecisionController::class, 'declareConflict'])->whereNumber('submission')
             ->middleware('can:declareEditorConflict,submission')->name('editor-conflict.store');
         Route::delete('editor-conflict', [SubmissionDecisionController::class, 'clearConflict'])->whereNumber('submission')
             ->middleware('can:clearEditorConflict,submission')->name('editor-conflict.destroy');
+    });
+
+    // Send all saved decisions (R5-11): the confirmation page and the marking, for the final editor and admins. The job sends.
+    // The words `send-all` never match the numeric `{submission}` of the routes above.
+    Route::middleware('can:decide-submissions')->prefix('conference/{conference}/submissions')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::get('send-all', [SubmissionSendController::class, 'confirmAll'])->name('send-all');
+        Route::post('send-all', [SubmissionSendController::class, 'sendAll'])->name('send-all.store');
     });
 
     // Content tab (R1-01): news and pages, for editors.

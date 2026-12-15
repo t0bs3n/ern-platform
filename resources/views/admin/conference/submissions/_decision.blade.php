@@ -1,4 +1,4 @@
-{{-- R5-10. Section "2. Final decision by the editor". The team sees the saved decision and the preview of the e-mail, read only; the
+{{-- R5-10, R5-11 ("Send to the author", the stored due date in the box of a sent decision). Section "2. Final decision by the editor". The team sees the saved decision and the preview of the e-mail, read only; the
      forms and buttons show only where the policy allows them (hiding them is not the check: every route checks again). The feedback and
      the names go only through {{ }}. The preview is the same partial as the e-mail itself, without the private link. --}}
 @php
@@ -20,7 +20,7 @@
 @endif
 
 @if ($decision !== null)
-    <p class="x-small" style="margin-bottom:.5rem"><strong>Decision: {{ \App\Models\SubmissionDecision::RESULTS[$decision->result] ?? '' }}</strong> · {{ $sent ? 'sent on '.$sentOn : 'saved, not sent yet' }}</p>
+    <p class="x-small" style="margin-bottom:.5rem"><strong>Decision: {{ \App\Models\SubmissionDecision::RESULTS[$decision->result] ?? '' }}</strong> · {{ $sent ? 'sent on '.$sentOn : ($waiting ? 'waiting to be sent' : 'saved, not sent yet') }}</p>
     @if ($savedOn !== null)
         <p class="x-small x-muted" style="margin:0 0 .5rem">Saved{{ $saver !== null ? ' by '.$saver : '' }} on {{ $savedOn }} ({{ $conference->time_label }})</p>
     @endif
@@ -42,12 +42,17 @@
     </div>
 
     @if (! $sent && $canDecide)
-        {{-- "Send to the author" is added next to this button by R5-11. --}}
-        <form method="post" action="{{ route('admin.conference.submissions.decision.destroy', [$conference, $submission]) }}" class="x-row" style="margin-top:.75rem">
-            @csrf
-            @method('DELETE')
-            <button class="x-link" type="submit">Change the decision</button>
-        </form>
+        <div class="x-row" style="margin-top:.75rem">
+            <form method="post" action="{{ route('admin.conference.submissions.decision.send', [$conference, $submission]) }}">
+                @csrf
+                <button class="btn btn-primary x-btn-sm" type="submit">Send to the author</button>
+            </form>
+            <form method="post" action="{{ route('admin.conference.submissions.decision.destroy', [$conference, $submission]) }}">
+                @csrf
+                @method('DELETE')
+                <button class="x-link" type="submit">Change the decision</button>
+            </form>
+        </div>
     @endif
 @elseif ($round === null)
     <p>Not decided.</p>

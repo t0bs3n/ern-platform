@@ -274,7 +274,8 @@ class SubmissionDecisionSaveTest extends TestCase
         $this->assertStringContainsString('Line one', $html);
         $this->assertStringContainsString('Change the decision', $html);
         $this->assertStringNotContainsString('Save the decision', $html);
-        $this->assertStringNotContainsString('Send to the author', $html);
+        // R5-11: the button now exists, next to "Change the decision".
+        $this->assertStringContainsString('Send to the author', $html);
     }
 
     public function test_without_feedback_the_page_says_so(): void

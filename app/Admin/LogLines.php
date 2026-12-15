@@ -142,6 +142,7 @@ final class LogLines
                 ContentLog::DECISION_REMOVED => 'Removed the saved decision of submission '.$row->item_id.' to change it',
                 ContentLog::EDITOR_CONFLICT => 'Handed the decision of submission '.$row->item_id.' to an admin: conflict of interest',
                 ContentLog::EDITOR_CLEARED => 'Let the final editor decide submission '.$row->item_id.' again',
+                ContentLog::SENT => 'Sent the decision of submission '.$row->item_id.' to its author',
                 default => (string) $row->action.' submission '.$row->item_id,
             };
         }

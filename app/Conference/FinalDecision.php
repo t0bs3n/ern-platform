@@ -251,12 +251,12 @@ final class FinalDecision
     }
 
     /**
-     * The first step of a decision or a change: the submission locked, the person as they are now. Refuses without the role,
+     * The first step of a decision, a change or a sending (DecisionSender uses it too): the submission locked, the person as they are now. Refuses without the role,
      * for their own submission and, for a holder of the final editor role, while the conflict is declared (403).
      *
      * @return array{0: Submission, 1: User}
      */
-    private function lock(Submission $submission, User $by): array
+    public function lock(Submission $submission, User $by): array
     {
         $locked = $this->lockedSubmission($submission);
         $person = $this->person($by, $locked);
@@ -268,7 +268,7 @@ final class FinalDecision
         return [$locked, $person];
     }
 
-    private function lockedSubmission(Submission $submission): Submission
+    public function lockedSubmission(Submission $submission): Submission
     {
         $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->first();
         if ($locked === null || $locked->isDraft()) {

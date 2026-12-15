@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\DecisionSender;
 use App\Conference\FinalDecision;
 use App\Conference\ReviewerAssignment;
 use App\Conference\ReviewStatus;
@@ -34,7 +35,7 @@ class ConferenceSubmissionController extends Controller
         // to review (a member who left or lost the role leaves a free place, which counts as open for nobody).
         $rows = $conference->submissions()->where('status', '!=', Submission::DRAFT)
             ->select(['id', 'conference_id', 'reference', 'title', 'author_name', 'strand', 'format', 'status', 'submitted_at', 'editor_conflict'])
-            ->with('decisions:id,submission_id,round,result,sent_at')
+            ->with('decisions:id,submission_id,round,result,sent_at,send_requested_at')
             ->withCount([
                 'reviews as open_reviews_count' => fn ($reviews) => $reviews->where('status', SubmissionReview::OPEN)
                     ->whereHas('reviewer', fn ($reviewer) => SubmissionConflicts::reviewers($reviewer)),
@@ -76,6 +77,10 @@ class ConferenceSubmissionController extends Controller
             'search' => $search,
             'filtered' => $filtered,
             'deadline' => $conference->submissionWindow()->deadlineText(),
+            // R5-11: the card "Send decisions" is for the people who may send (aggregate queries, no rows); the date is in the zone.
+            'card' => $user->can('decide-submissions') ? DecisionSender::counts($conference, $user) : null,
+            'decisionsOn' => $conference->decisions_on?->format('j F Y'),
+            'zone' => $conference->timezone,
         ]);
     }
 
@@ -115,6 +120,10 @@ class ConferenceSubmissionController extends Controller
             'results' => FinalDecision::resultsFor($round),
             'savedOn' => $decision?->saved_at === null ? null : $local($decision->saved_at),
             'sentOn' => $decision?->sent_at?->setTimezone($zone)->format('j F Y'),
+            'waiting' => $decision !== null && $decision->sent_at === null && $decision->send_requested_at !== null,
+            // R5-11: every sent decision with its date, oldest first, in the editor's words.
+            'history' => $decisions->filter(fn (SubmissionDecision $row) => $row->sent_at !== null)
+                ->map(fn (SubmissionDecision $row) => ['on' => $row->sent_at->setTimezone($zone)->format('j F Y'), 'result' => SubmissionDecision::RESULTS[$row->result] ?? ''])->values()->all(),
             'preview' => $decision === null ? null : $this->preview($conference, $submission, $decision),
             'reviewerPool' => $pool,
             'conference' => $conference,
@@ -128,21 +137,24 @@ class ConferenceSubmissionController extends Controller
     }
 
     /**
-     * What the e-mail to the author says, as the data of its fixed text (the same partial as the e-mail itself; the link is left
-     * out). Nothing typed by the final editor or the reviewers goes in: only whether there is feedback.
+     * What the e-mail to the author says, as the data of its fixed text: the same object that is sent (DecisionSender::mailFor),
+     * with the link left out. Nothing typed by the final editor or the reviewers goes in: only whether there is feedback. For a
+     * sent decision the due date is the one stored at sending.
      *
      * @return array<string, mixed>
      */
     private function preview(Conference $conference, Submission $submission, SubmissionDecision $decision): array
     {
+        $mail = DecisionSender::mailFor($conference, $submission, $decision, null);
+
         return [
-            'conference' => (string) $conference->name,
-            'reference' => (string) $submission->reference,
-            'result' => SubmissionDecision::AUTHOR_WORDS[$decision->result] ?? '',
-            'due' => $decision->result === SubmissionDecision::REVISE ? $conference->revisions_due_on?->format('j F Y') : null,
-            'hasFeedback' => filled($decision->feedback),
-            'link' => null,
-            'subject' => SubmissionDecided::subjectFor((string) $conference->name, (string) $submission->reference),
+            'conference' => $mail->conference,
+            'reference' => $mail->reference,
+            'result' => $mail->result,
+            'due' => $mail->due,
+            'hasFeedback' => $mail->hasFeedback,
+            'link' => $mail->link,
+            'subject' => SubmissionDecided::subjectFor($mail->conference, $mail->reference),
         ];
     }
 }

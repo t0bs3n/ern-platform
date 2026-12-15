@@ -10,6 +10,7 @@ use App\Models\Submission;
 use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,7 +32,7 @@ class SubmissionDecisionModelTest extends TestCase
     public function test_the_columns_exist_and_the_names_are_short(): void
     {
         $this->assertSame(
-            ['id', 'submission_id', 'round', 'result', 'feedback', 'decided_by', 'saved_at', 'send_requested_at', 'sent_at', 'send_failures', 'created_at', 'updated_at'],
+            ['id', 'submission_id', 'round', 'result', 'feedback', 'decided_by', 'saved_at', 'send_requested_at', 'sent_at', 'send_failures', 'created_at', 'updated_at', 'revisions_due_on', 'send_requested_by'],
             Schema::getColumnListing('submission_decisions'),
         );
         foreach (Schema::getIndexes('submission_decisions') as $index) {
@@ -44,6 +45,55 @@ class SubmissionDecisionModelTest extends TestCase
         $this->assertNotNull($unique);
         $this->assertSame(['submission_id', 'round'], $unique['columns']);
         $this->assertTrue($unique['unique']);
+    }
+
+    public function test_the_sending_columns_keys_and_index_are_there_with_short_names(): void
+    {
+        $index = collect(Schema::getIndexes('submission_decisions'))->firstWhere('name', 'sub_decisions_send_requested_index');
+        $this->assertNotNull($index);
+        $this->assertSame(['send_requested_at'], $index['columns']);
+        $key = collect(Schema::getForeignKeys('submission_decisions'))->first(fn (array $key) => $key['columns'] === ['send_requested_by']);
+        $this->assertNotNull($key);
+        $this->assertSame('users', $key['foreign_table']);
+        $this->assertSame('set null', $key['on_delete']);
+        // SQLite does not keep the name of a key; the servers do.
+        if ($key['name'] !== null) {
+            $this->assertSame('sub_decisions_send_requested_by_fk', $key['name']);
+        }
+        foreach (Schema::getColumns('submission_decisions') as $column) {
+            if (in_array($column['name'], ['revisions_due_on', 'send_requested_by'], true)) {
+                $this->assertTrue($column['nullable'], $column['name']);
+            }
+        }
+    }
+
+    public function test_the_due_date_belongs_to_revisions_only(): void
+    {
+        $submission = Submission::factory()->create();
+        foreach (['accept', 'reject'] as $result) {
+            try {
+                SubmissionDecision::factory()->result($result)->create(['submission_id' => $submission->id, 'revisions_due_on' => '2029-01-15']);
+                $this->fail('A due date is for revisions only.');
+            } catch (LogicException) {
+                $this->assertSame(0, SubmissionDecision::count());
+            }
+        }
+        $row = SubmissionDecision::factory()->result('revise')->create(['submission_id' => $submission->id, 'revisions_due_on' => '2029-01-15']);
+
+        $this->assertSame('2029-01-15', $row->fresh()->revisions_due_on->format('Y-m-d'));
+        $this->assertInstanceOf(CarbonImmutable::class, $row->fresh()->revisions_due_on);
+    }
+
+    public function test_a_member_who_pressed_send_all_and_leaves_keeps_the_row_with_an_empty_person(): void
+    {
+        $editor = User::factory()->withRoles(Role::FinalEditor)->create();
+        $row = SubmissionDecision::factory()->create(['send_requested_at' => now(), 'send_requested_by' => $editor->id]);
+
+        $this->assertSame($editor->id, $row->fresh()->sendRequestedBy->id);
+        $editor->delete();
+
+        $this->assertNull($row->fresh()->send_requested_by);
+        $this->assertNotNull($row->fresh()->send_requested_at);
     }
 
     public function test_a_second_row_for_the_same_round_is_refused_by_the_database(): void

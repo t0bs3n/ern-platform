@@ -537,4 +537,15 @@ class AnonymizeMemberTest extends TestCase
         $this->assertSame($editor->id, $row->fresh()->decided_by);
         $this->assertSame('An invented note.', $row->fresh()->feedback);
     }
+
+    public function test_the_member_who_pressed_send_all_stays_as_an_id_on_the_row(): void
+    {
+        $editor = User::factory()->withRoles(Role::FinalEditor)->create();
+        $row = SubmissionDecision::factory()->create(['send_requested_at' => now(), 'send_requested_by' => $editor->id]);
+
+        app(AnonymizeMember::class)($editor, now());
+
+        $this->assertSame('keep', AnonymizeMember::REFERENCES['submission_decisions.send_requested_by']);
+        $this->assertSame($editor->id, $row->fresh()->send_requested_by);
+    }
 }

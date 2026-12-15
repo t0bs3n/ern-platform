@@ -1,5 +1,5 @@
 {{-- The status of a submitted abstract (R5-05): the card and the timeline. $authorStatus is one of AuthorStatus::LABELS' keys, worked out
-     from `submissions.status` only. $feedback is the editor's text of the newest SENT decision (R5-11; empty until then). Nothing here
+     from `submissions.status` only. $feedback is the editor's text of the newest SENT decision (R5-11), shown in paragraphs. Nothing here
      reads a review, a reviewer or an unsent decision. R5-12 puts "Revise the abstract" here, R5-16 includes this on the member's page. --}}
 @php
     $due = $conference->revisions_due_on;
@@ -23,7 +23,11 @@
         <div class="x-notice" style="padding:0" role="status"><x-icon :name="$icon" /><div><strong>{{ $headline }}</strong><p class="x-small" style="margin:.125rem 0 0">{{ $sentence }}</p></div></div>
         @if (filled($feedback) && in_array($authorStatus, ['revise', 'rejected', 'accepted'], true))
             <h3 style="font-size:1.0625rem;margin:1.25rem 0 .375rem">Feedback from the editor</h3>
-            <p class="x-cite" style="user-select:text">{{ $feedback }}</p>
+            <div class="x-cite" style="user-select:text">
+                @foreach (preg_split('/\R\s*\R/u', trim((string) $feedback)) as $paragraph)
+                    <p style="margin:{{ $loop->first ? '0' : '.5rem' }} 0 0">@foreach (preg_split('/\R/u', $paragraph) as $line)@if (! $loop->first)<br>@endif{{ $line }}@endforeach</p>
+                @endforeach
+            </div>
         @endif
         @if ($registerLink)
             <div class="x-row" style="margin-top:1rem"><a href="{{ route('conferences.show', [$conference, 'registration']) }}" class="btn btn-primary x-btn-sm">How to register</a></div>
