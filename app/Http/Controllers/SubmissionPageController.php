@@ -43,6 +43,8 @@ use Throwable;
  * R5-39: a draft takes two more words of `do`: `delete` (the confirmation page, nothing changes) and `delete-now` (SubmissionDraft::delete, then the
  * record line for a restore, no e-mail). Both work before and after the deadline. A row that is not a draft is never deleted here.
  *
+ * R5-38: the 404 page of a post from the site itself shows the posted text read-only (see invalid()).
+ *
  * R5-12: a `revising` row takes four more words of `do`: `revise` (the form, filled from the row), `revision-edit`, `revision-preview`
  * and `revision-submit`. The name and the address of a revision are always the stored ones, whoever is signed in. See SubmissionRevision.
  */
@@ -53,6 +55,8 @@ class SubmissionPageController extends Controller
     private const REVISED_ALREADY = 'Your revision was received already. Nothing was changed.';
 
     private const CANNOT_REVISE = 'This abstract cannot be revised. Nothing was changed.';
+
+    private const DRAFT_WORDS = ['draft', 'preview', 'submit', 'edit', 'delete', 'delete-now'];
 
     private const REVISION_WORDS = ['revise', 'revision-edit', 'revision-preview', 'revision-submit'];
 
@@ -78,7 +82,7 @@ class SubmissionPageController extends Controller
     {
         $submission = SubmissionLink::find($token);
         if ($submission === null) {
-            return self::invalid();
+            return self::invalid($request);
         }
         $conference = $submission->conference;
         // Only the word `do` and the `sub_` fields are read.
@@ -400,7 +404,7 @@ class SubmissionPageController extends Controller
     {
         $submission = self::ofRoute($request);
         if ($submission === null) {
-            return self::invalid();
+            return self::invalid($request);
         }
         if (! $submission->isDraft()) {
             return self::revisionRefusal($request, $submission, 419, 'The page was open for a long time. Your text is still here: please send it again.');
@@ -463,10 +467,26 @@ class SubmissionPageController extends Controller
         ];
     }
 
-    /** The 404 page of a link that does not work: the same for an unknown, a renewed and a deleted token. */
-    private static function invalid(): Response
+    /**
+     * The 404 page of a link that does not work: the same for an unknown, a renewed and a deleted token. R5-38: after a post from the
+     * site itself with one of the words of the draft form or the revision form, the page also shows the posted text read-only, so that
+     * an author whose link was renewed in another tab can copy it. The text comes from the post alone: nothing is looked up by the token
+     * here, and nothing is stored or logged. Given a request without those marks (a GET, a post from another site, another word, an
+     * empty post) it is the plain page.
+     */
+    private static function invalid(?Request $request = null): Response
     {
-        return response()->view('submissions.invalid', ['team' => (string) config('ern.conference_email')], 404)
+        $abstract = null;
+        if ($request !== null && $request->isMethod('POST') && ConcernController::isSameSite($request)
+            && in_array(Input::text($request->input('do')), [...self::DRAFT_WORDS, ...self::REVISION_WORDS], true)) {
+            $typed = SubmissionForm::typed($request, null);
+            if (trim($typed['sub_title']) !== '' || SubmissionForm::wordCount($typed) > 0) {
+                // No conference is known here, so no word limit is shown.
+                $abstract = SubmissionForm::shown($typed, null);
+            }
+        }
+
+        return response()->view('submissions.invalid', ['team' => (string) config('ern.conference_email'), 'abstract' => $abstract], 404)
             ->header('Cache-Control', 'no-store, private');
     }
 

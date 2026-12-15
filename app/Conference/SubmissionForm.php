@@ -453,9 +453,9 @@ final class SubmissionForm
      * conference team (R5-07) and the reviewers (R5-09) take the same array.
      *
      * @param  array<string, mixed>  $typed  the typed values (the name and address of a member already replaced)
-     * @return array{format: string, strand: string, title: string, byline: string, sections: list<array{heading: string, text: string}>, references: list<string>, keywords: string, words: int, limit: int}
+     * @return array{format: string, strand: string, title: string, byline: string, sections: list<array{heading: string, text: string}>, references: list<string>, keywords: string, words: int, limit: int|null} limit is null when no limit is to be shown
      */
-    public static function shown(array $typed, int $limit): array
+    public static function shown(array $typed, ?int $limit): array
     {
         $sections = [];
         foreach (SubmissionWindow::HEADINGS as $n => $heading) {

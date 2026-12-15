@@ -188,3 +188,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-15 R5-12: an author asked for revisions changes the abstract through their link until the due date; the final editor sees what changed and decides again.
 - 2026-12-15 R5-13: the conference team changes an author's name or address and sends a new link; an admin deletes a submission on request, and a restore deletes it again.
 - 2026-12-15 R5-39: an author deletes their own draft through its link, after a confirmation; a restore deletes it again.
+- 2026-12-15 R5-38: if a draft's or revision's link was renewed while the author was typing, the page shows their text to copy; nothing is stored.

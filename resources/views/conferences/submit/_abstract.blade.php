@@ -21,4 +21,4 @@
     @endforeach
 @endif
 <p class="x-small"><strong>Keywords:</strong> {{ $abstract['keywords'] }}</p>
-<p class="x-small x-muted">{{ $abstract['words'] }} of {{ $abstract['limit'] }} words</p>
+<p class="x-small x-muted">{{ $abstract['words'] }}@if ($abstract['limit'] !== null) of {{ $abstract['limit'] }}@endif words</p>

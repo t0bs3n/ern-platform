@@ -2797,7 +2797,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R5-08, R5-10
 - Tobi: See `docs/HUMAN_TODO.md`, R5-26. The board names the final editor (one person) and the reviewers of the Scientific Committee; each needs a member account. Tobi gives the roles on live when going live.
 
-### [ ] R5-38 Keep the typed text when a draft's link was renewed
+### [x] R5-38 Keep the typed text when a draft's link was renewed (2026-12-15)
 - Model: sonnet
 - Needs: R5-06
 - Can: An author whose draft link was renewed from another tab does not lose the text they were typing.
