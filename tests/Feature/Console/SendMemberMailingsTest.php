@@ -497,6 +497,8 @@ class SendMemberMailingsTest extends TestCase
 
     public function test_the_time_budget_ends_a_run_early(): void
     {
+        // Frozen on a whole second, so real time passing between the start of the run and the first pause cannot add a second.
+        $this->freezeSecond();
         $this->members(9);
         config(['ern.mailing.batch' => 60, 'ern.mailing.pause_ms' => 1000, 'ern.mailing.max_seconds' => 3]);
         $mailing = $this->mailing();

@@ -12,7 +12,14 @@
                     <thead><tr><th>Number</th><th>Title</th><th>Strand and format</th><th>State</th></tr></thead>
                     <tbody>
                         @foreach ($rows as $row)
-                            @php $submission = $row->submission; @endphp
+                            @php
+                                $submission = $row->submission;
+                                // R5-12: the version the reviewer reviewed, never the revised one (no hint that there was a revision).
+                                $first = $submission->firstVersion();
+                                $listTitle = $first['title'] ?? $submission->title;
+                                $listStrand = $first !== null && $first['extended'] ? $first['strand'] : $submission->strand;
+                                $listFormat = $first !== null && $first['extended'] ? $first['format'] : $submission->format;
+                            @endphp
                             @if ($own[$row->id])
                                 <tr>
                                     <td>{{ $submission->reference }}</td>
@@ -21,8 +28,8 @@
                             @else
                                 <tr>
                                     <td>{{ $submission->reference }}</td>
-                                    <td><a class="x-link" href="{{ route('admin.conference.reviews.show', $row) }}"><strong>{{ $submission->title }}</strong><span class="x-vh"> ({{ $submission->reference }})</span></a></td>
-                                    <td>{{ $submission->strand }}<br>{{ \App\Conference\SubmissionWindow::FORMATS[$submission->format] ?? '' }}</td>
+                                    <td><a class="x-link" href="{{ route('admin.conference.reviews.show', $row) }}"><strong>{{ $listTitle }}</strong><span class="x-vh"> ({{ $submission->reference }})</span></a></td>
+                                    <td>{{ $listStrand }}<br>{{ \App\Conference\SubmissionWindow::FORMATS[(string) $listFormat] ?? '' }}</td>
                                     <td>{{ $row->status === \App\Models\SubmissionReview::OPEN ? 'Open' : (\App\Conference\ReviewerAssignment::isOpenFor($submission) ? 'Done' : 'Closed') }}</td>
                                 </tr>
                             @endif

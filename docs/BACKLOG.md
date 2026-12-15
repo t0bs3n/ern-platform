@@ -2566,7 +2566,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Add `/submissions/{token}` and `/submissions` to `StartSessionWithoutPrivateLinks` and the header paths of `SecurityHeaders`; add the addresses to `docs/DECISIONS.md` section 2.
 - Test: each state shows its notice and only then the feedback; a saved, unsent decision shows "In review"; no reviewer name, comment or recommendation is anywhere on the page; the three headers also on the 404, 419 and 429 answers; the session holds no token after a visit; a GET changes nothing; exactly one h1.
 
-### [ ] R5-06 "Send me my link again" for submissions
+### [x] R5-06 "Send me my link again" for submissions (2026-12-15)
 - Model: opus
 - Needs: R5-05
 - Can: An author who lost the e-mail gets a new link to every submission and draft of their address.
@@ -2620,7 +2620,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The link "My reviews" on the Conference tab for a reviewer without another role: it replaces the sentence "The submissions for review will appear here." (moved here from R5-07, because the address `/admin/conference/reviews` is built by this task).
 - Test: a reviewer sees only their own rows; another reviewer's row answers 404; an admin who is not the reviewer gets 404 on the row; saving needs both fields; a change after the decision is refused; the conflict hands back, empties the text and removes the person from the pool; the page holds no e-mail address and not the other review; a member, the conference team without the role and a guest are refused (403, sign-in).
 
-### [ ] R5-10 The final decision: save, preview and change
+### [x] R5-10 The final decision: save, preview and change (2026-12-15)
 - Model: opus
 - Needs: R5-09, question 3
 - Can: The final editor writes the feedback for the authors, chooses the decision, sees the e-mail before anything is sent, and can still change it.
@@ -2637,7 +2637,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - R5-07 shows "Not decided" in the table and "Not decided." in "2. Final decision by the editor" of the page. This task fills the column "Final decision" (the saved result, or "Not decided") and section 2 (the form, the preview). The seeded ERNC99 submissions in the states accepted, revising and rejected get their decision rows here.
 - Test: the final editor and an admin save; the conference team without the role gets 403; the own submission is refused for the final editor and for an admin who is its author; after `editor_conflict` the final editor is refused and an admin passes; "Change the decision" works before sending and is refused after; take-over with no review; saving sends nothing; feedback with `<script>` shows as text.
 
-### [ ] R5-11 Sending decisions to the authors
+### [x] R5-11 Sending decisions to the authors (2026-12-15)
 - Model: opus
 - Needs: R5-10, question 3
 - Can: The final editor sends one decision, or every saved decision in one go on the decision day; the author gets an e-mail and sees the decision on the submission page.
@@ -2649,10 +2649,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The history of the submission lists each sent decision with its date.
   - Log: `submission` / `sent` per e-mail (ids only).
   - R5-07 shows "Not sent" in the column "Sent to author" and has no history. This task fills the column (the date, or "Not sent") and adds the history of sent decisions to the submission page.
+  - Note from R5-10: the e-mail class `App\Mail\SubmissionDecided` (six values: conference, reference, the word the author reads, the due date text or null, whether there is feedback, the link) and the body partial `resources/views/mail/_submission-decided-body.blade.php` already exist, and the preview in `resources/views/admin/conference/submissions/_decision.blade.php` uses the same partial, so this task only sends it (the author's word is `SubmissionDecision::AUTHOR_WORDS`). Add "Send to the author" next to "Change the decision" in `_decision.blade.php` (the policy is `SubmissionPolicy::decide`). Check the due date again at sending (R5-10 checks it only when the decision is saved). The ERNC99 seeder rows already carry `sent_at`; the model refuses any change to a row whose `sent_at` is set (the sending itself sets it on an unsent row). The 419 handler and the lock order (submission row first, `FinalDecision`) are the pattern for the new routes.
+  - Note from the R5-10 review: store the "Revised abstracts due on" date on the decision row when it is sent, and show that stored date in the "What the author received" box (today the box prints the conference's current date, which the team may change after sending).
   - Note from R5-05: fill `$feedback` in `SubmissionPageController::render()` from the newest SENT decision of the current round (the slot is there and always empty; `_status` shows it only for Revisions requested, Not accepted and Accepted). Add the tests "feedback only after sending" and "a saved, unsent decision shows In review". Also test that In review and Revision received hide feedback that exists.
-- Test: sending makes a new link (the old one stops), sets the state and the time and writes one log line; a mail failure changes nothing; "Send all" sends in batches and never twice (two runs at once); a decision changed after "Send all" was pressed is sent as changed; the e-mail holds no title, feedback, reviewer word or name except the address line; the author page shows the feedback only after sending; the final editor's own submission is refused; access as stated for the release.
+- Test: sending makes a new link (the old one stops), sets the state and the time and writes one log line; a mail failure changes nothing; "Send all" sends in batches and never twice (two runs at once); a decision changed after "Send all" was pressed is taken out of the sending and its new version waits for a new Send (Tobi, 15 December 2026); the e-mail holds no title, feedback, reviewer word or name except the address line; the author page shows the feedback only after sending; the final editor's own submission is refused; access as stated for the release.
 
-### [ ] R5-12 The revision by the author
+### [x] R5-12 The revision by the author (2026-12-15)
 - Model: opus
 - Needs: R5-11, R5-05
 - Can: An author asked for revisions changes the abstract and sends the revision; the final editor sees what changed and decides again.
@@ -2663,11 +2665,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - After the due date: "The date for the revision has passed. Please write to <conference address> and name your reference number."
   - E-mail `RevisionReceived` (fixed text, the reference number, no link).
   - The team's page shows "Show the first version" and the round 2 decision form (R5-10); no new review.
+  - Note from R5-10: the round-2 decision form exists (`FinalDecision::currentRound()` gives 2 for a `revised` submission, no new review is needed, and "Acceptance subject to revisions" is not offered in round 2). A decision of "Acceptance subject to revisions" cannot be saved without a "Revised abstracts due on" date of today or later in the conference's zone, so this task can rely on `revisions_due_on` being set when a submission is `revising`.
   - Decide which version a reviewer sees after a revision: R5-09's review page shows the current abstract, read only. A reviewer who has finished a review may find the text changed under it.
   - Note from R5-05: the button "Revise the abstract" goes into `resources/views/submissions/_status.blade.php`, in the card, for the state `revise`.
+  - Note from R5-11 (decided by Tobi on 15 December 2026): the due date that counts for an author is the later of the date stored on the sent decision (`submission_decisions.revisions_due_on`) and the conference's current `revisions_due_on`, so no author is refused before the date they were told, and a later date helps everyone.
 - Test: only a `revising` submission can be revised, once; after the due date it is refused; `before_revision` keeps the first text; the e-mail has no link and no typed text; the address cannot be changed by the revision; the second decision and its sending work like the first.
 
-### [ ] R5-13 The author's contact, a new link, and deleting a submission
+### [x] R5-13 The author's contact, a new link, and deleting a submission (2026-12-15)
 - Model: opus
 - Needs: R5-07, R1-28, question 4
 - Can: The conference team corrects the corresponding author's e-mail address and sends a new link; an admin deletes a submission at once on request.
@@ -2708,9 +2712,10 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Download my data": `submissions` (conference, reference, title, status as the author sees it, submitted and revised times, sent decisions with their feedback) and `reviews_written` (conference, reference, recommendation, comments, times). Never the internal status, the other review or who decided.
   - Log nothing.
   - Note from R5-05: reuse `resources/views/submissions/_status.blade.php` and `App\Conference\AuthorStatus` (the one place for the state an author may see).
+- Note from R5-12: reuse `App\Conference\SubmissionRevision` (`dueOn`, `isOpen`, `submit`) for the member's page, and pass `$revisionDue` and `$revisionOpen` to `resources/views/submissions/_status.blade.php` (it shows the button "Revise the abstract", a POST with `do=revise`, only while `$revisionOpen`). The revision words are `revise`, `revision-edit`, `revision-preview` and `revision-submit`, as in `SubmissionPageController`; the name and address of a revision are the stored ones.
 - Test: a member sees only submissions with their `user_id`, never a guest submission with the same address; another member's page answers 404; the download lists both parts and leaves out what is named; after ending the membership the submission stays, unlinked, and its private link still works.
 
-### [ ] R5-17 Overview lines for submissions
+### [x] R5-17 Overview lines for submissions (2026-12-15)
 - Model: sonnet
 - Needs: R5-11, R5-12, R5-09
 - Can: The conference team, the final editor and each reviewer see on the admin overview what waits for them.
@@ -2724,6 +2729,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: Submissions, their reviews and decisions are deleted when the privacy policy says so, without anyone remembering to.
 - Mockup: none (`docs/DATA_MODEL.md`, Release 5, Retention)
 - Do: Command `ern:delete-old-submissions`, daily in `routes/console.php`, with the rules of question 4, counted from `submission_deadline_at`, the decision's `sent_at`, `revisions_due_on` and the conference's `end_date` in its zone, never from `updated_at` (a renewed link changes it). Deletes rows with their reviews and decisions; a copied abstract stays. One log line `submission` / `deleted_by_rule` with the count (no actor). Output: counts only. It also runs after a restore (`ern:restore-backup`).
+- Note from R5-12 (decided by Tobi on 15 December 2026): "never revised" counts from the same later due date as the author's revision, `App\Conference\SubmissionRevision::dueOn()` (the later of the `revisions_due_on` of the sent round-1 decision and the conference's current date), not from the conference's date alone. A `revised` submission is no longer "never revised" and follows the rule of its final decision.
+- Note from R5-13: delete each row through `App\Conference\SubmissionDeleter::remove()` (the row, its reviews and decisions go by the database cascade; the abstract stays). The rule writes no record line and no actor: only the log line `deleted_by_rule` with a count.
 - Test: each rule the day before and the day after its limit; an accepted submission stays until 90 days after the conference; the abstract made from it stays; the log line holds a count only; a restore runs it.
 
 ### [ ] R5-19 A restore keeps deleted submissions deleted and stops repeated sending
@@ -2732,6 +2739,9 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: After a backup is restored, a submission an admin deleted on request after the backup stays deleted, and no decision is sent twice by itself.
 - Mockup: none
 - Do: Like R4-37. `App\Teaching\WithdrawalRecord` writes `submissions-YYYY-MM.txt` lines (`<unix seconds> submission <id> <created_at, unix seconds> deleted`; no name, title, address or reference) after the commit of an admin's delete (never for the daily rule). `ern:restore-backup` deletes those rows again (id and creation time must match), and empties `send_requested_at` of every unsent decision, so the final editor presses "Send all saved decisions" again after checking. It prints "Submissions deleted again: N. Decisions waiting to be sent: M (press Send again after checking)." Add `reviewer` and `conference_team` to `PrivilegedRoles::watched()`, so a role that came back with the restore shows on the System page. Write the steps into `docs/DEPLOY.md`: after a restore during an open call, submissions, drafts and renewed links made after the backup are lost, and the platform keeps no other copy of them; the conference team adds a line to the Call text ("If you submitted or saved a draft after <date>, please do it again.") and the final editor checks the decisions before sending. Same 45-day keeping and off-site copy as the other record files.
+  - Note from R5-11: `send_requested_at`, `send_requested_by` and `send_failures` are the marks to empty (waiting rows only; a listed row has none). A decision that was sent after the backup is unsent again after the restore and its new link no longer works (the token hash is restored), so its author holds a link that does not work: after the restore these decisions must be sent again, and the steps and the printed line must say so. Until this task is done, a waiting mark that came back with the backup would resume sending by itself and give those authors a second e-mail; release 5 cannot go live before this task (R5-27 needs it).
+- Note from R5-13: the writing side exists. `WithdrawalRecord::appendSubmission()` and `appendSubmissionSafely()` write `submissions-YYYY-MM.txt` (`<unix seconds> submission <id> <created_at> deleted`, after the commit of an admin's delete), `prune()` already deletes these files 45 days after their month, and `BackupCopy` already carries them. This task builds the reading (with the same cut-off-line rules as the abstract files), the deleting again after a restore, the printed line and the steps in `docs/DEPLOY.md`.
+- Note from R5-12: a revision sent after the backup is lost by a restore (the row goes back to `revising` and the author's text is gone), and the author got an e-mail that says it was received. Add this to the steps in `docs/DEPLOY.md` and to the line for the Call text ("If you submitted, saved a draft or sent a revision after <date>, please do it again."), and the final editor checks the `revised` submissions before deciding round 2.
 - Test: a deletion after the backup date is applied again and one before it changes nothing; a row with another creation time is left alone; waiting sends are unmarked; the record and the output hold no personal data; pinned dates.
 
 ### [ ] R5-20 Privacy list for submissions and review
@@ -2787,8 +2797,25 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R5-08, R5-10
 - Tobi: See `docs/HUMAN_TODO.md`, R5-26. The board names the final editor (one person) and the reviewers of the Scientific Committee; each needs a member account. Tobi gives the roles on live when going live.
 
+### [x] R5-38 Keep the typed text when a draft's link was renewed (2026-12-15)
+- Model: sonnet
+- Needs: R5-06
+- Can: An author whose draft link was renewed from another tab does not lose the text they were typing.
+- Mockup: none (new wording)
+- Do: After a post made from the site itself to a draft link that was renewed in the meantime ("Send me my link again", R5-06), the page "This link does not work anymore." shows the posted text read-only, with the sentence "Your text is still here, so that you can copy it. Nothing was stored." (the wording of the closed draft page). The text is view data of that one answer only: never in the session, the cache, a log or the database. Only a post to the draft link shows the text, and only for a post to a token address that does not work (unknown, renewed or deleted alike); every GET and every post of another shape show the plain 404 page as before. A post "from the site itself" is told as the 419 page of `submissions.private.act` does it, with `ConcernController::isSameSite`. Nothing else changes: the 404 status, the headers and the form "Send me my link again" on that page stay.
+- Note from R5-12 (decided by Tobi on 15 December 2026): the same rule covers the revision form. A post made from the site itself with one of the revision words (`revise`, `revision-edit`, `revision-preview`, `revision-submit`) to a link that was renewed meanwhile shows the posted text read-only on "This link does not work anymore.", with the same sentence, and nothing is stored. Add one case to the test: a `revising` submission's link is renewed, then the old tab posts "Submit the revision".
+- Test: a draft's link is renewed, then the old tab posts "Save the draft": the 404 page shows the text read-only, escaped, with the sentence; a post without that mark and a GET show no text; nothing typed is in the session, the cache, the log or any table; a `<script>` text shows as text; the 404 status and the three headers stay.
+
+### [x] R5-39 Delete this draft (2026-12-15)
+- Model: sonnet
+- Needs: R5-13
+- Can: An author deletes their own draft from the draft page, through the private link.
+- Mockup: none (new wording)
+- Do: On the draft page opened through the private link (only a draft, never a submitted abstract), a link "Delete this draft" leads to a confirmation step ("Delete this draft? Its text is removed. This cannot be undone." with the buttons "Delete this draft" and "Cancel"). The delete is a post to the private link's address (the same address and the same rules as the other actions of the page: the token is the only key, CSRF on, the plain 404 page for a link that does not work). It locks the submission row, checks again that it is still a draft, deletes the row (through `App\Conference\SubmissionDeleter::remove()`) and shows the plain page "The draft is deleted." with no link back. No e-mail. Nothing is logged but the id (a `content_log` line `submission` / `deleted` with no actor, only the submission id). A deleted draft gets the same record line as a deletion in R5-13 (`WithdrawalRecord::appendSubmission`, written after the commit), so a restore deletes it again; this follows Tobi's rule that a restore repeats deletions (R4-37).
+- Test: only a draft can be deleted; a submitted abstract answers as before and stays; the link of a deleted draft shows "This link does not work anymore."; the row is gone and nothing is sent; the log line holds the id only; a second post gives the plain 404 page; a wrong token and a missing CSRF token are refused; the page text is as written here.
+
 ### [H] R5-27 Release check on staging
-- Needs: R5-24, R5-19, R5-22
+- Needs: R5-24, R5-19, R5-22, R5-38, R5-39
 - Tobi: See `docs/HUMAN_TODO.md`, R5-27. Start the upload to staging. Give the testers the roles (conference team, two reviewers, final editor, an admin). A person who did not build it works through `docs/checks/release-5.md` on a computer and a phone, and Tobi reads the new wording and the e-mail texts listed in the hand-over notes and approves them or names changes. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R5-28 Going live, and the ERNC28 Submit tab

@@ -111,6 +111,10 @@ final class AnonymizeMember
         // finished one shows as "Reviewer <n>". The team member who asked the reviewer stays as an id.
         'submission_reviews.reviewer_id' => 'unlink',
         'submission_reviews.assigned_by' => 'keep',
+        // R5-10: the final editor who saved a decision stays as an id (shown in the admin area only).
+        'submission_decisions.decided_by' => 'keep',
+        // R5-11: the person who pressed "Send all saved decisions" stays as an id (the actor of the job's log line).
+        'submission_decisions.send_requested_by' => 'keep',
     ];
 
     /** Columns in REFERENCES that hold a member id without a foreign key. The test checks that they exist and have no key. */

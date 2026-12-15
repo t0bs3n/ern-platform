@@ -181,3 +181,12 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-13 R5-08: the conference team assigns one or two reviewers to a submission; reviewers get a short e-mail without the title.
 - 2026-12-13 R5-09: reviewers see "My reviews", write their review, or hand it back for a conflict of interest.
 - 2026-12-13 R5-05: the author's private link shows where the submission stands, the timeline and how to register once accepted.
+- 2026-12-15 Test fix: the mailing time-budget test is frozen on a whole second, so it cannot fail when the clock ticks during the run.
+- 2026-12-15 R5-10: the final editor (or an admin standing in) saves, previews and changes a decision; reviews close once a decision is saved; nothing is sent yet.
+- 2026-12-15 R5-11: decisions go to the authors one by one or with "Send all" in small batches, each with a new private link; the author page shows the editor's feedback once sent.
+- 2026-12-15 R5-06: "Lost the link?": an author enters their e-mail address and gets new links to their drafts and submissions; the answer never tells whether the address is known.
+- 2026-12-15 R5-12: an author asked for revisions changes the abstract through their link until the due date; the final editor sees what changed and decides again.
+- 2026-12-15 R5-13: the conference team changes an author's name or address and sends a new link; an admin deletes a submission on request, and a restore deletes it again.
+- 2026-12-15 R5-39: an author deletes their own draft through its link, after a confirmation; a restore deletes it again.
+- 2026-12-15 R5-38: if a draft's or revision's link was renewed while the author was typing, the page shows their text to copy; nothing is stored.
+- 2026-12-15 R5-17: the admin overview shows what waits in the submissions: missing reviewers, open reviews, decisions to take or send; counts only.

@@ -4,6 +4,7 @@ namespace App\Admin;
 
 use App\Assembly\AssemblyAttention;
 use App\Backup\BackupCopy;
+use App\Conference\SubmissionAttention;
 use App\Database\CandidateQueue;
 use App\Database\SearchStatus;
 use App\Models\MembershipApplication;
@@ -53,6 +54,11 @@ final class Attention
 
         if (Gate::allows('manage-teaching')) {
             array_push($items, ...app(TeachingAttention::class)->lines(now()));
+        }
+
+        // R5-17: each line asks for its own role inside (conference team, final editor, reviewer).
+        if ($user = auth()->user()) {
+            array_push($items, ...app(SubmissionAttention::class)->lines($user));
         }
 
         if (Gate::allows('manage-database')) {

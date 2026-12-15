@@ -174,7 +174,8 @@ class SubmitStoreTest extends TestCase
         $this->assertStringNotContainsString($token, json_encode(session()->all()));
         $this->assertStringNotContainsString($token, (string) json_encode(DB::table('sessions')->get()));
         $this->assertStringNotContainsString($token, implode("\n", $lines));
-        $this->assertStringNotContainsString('/submissions/', $page->getContent());
+        // Only the fixed address of "Send me my link again" (R5-06) is allowed.
+        $this->assertStringNotContainsString('/submissions/', str_replace('/submissions/link', '', $page->getContent()));
         foreach (Schema::getTableListing() as $table) {
             if ($table !== 'submissions') {
                 $this->assertStringNotContainsString($token, (string) json_encode(DB::table($table)->get()), $table);

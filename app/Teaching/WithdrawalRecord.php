@@ -19,6 +19,11 @@ use Illuminate\Support\Facades\Log;
  *   <unix seconds> abstract <id> <created_at of the row, unix seconds> <word>
  * with the word withdrawn, agreed, hidden, shown or deleted. They are their own files so that an older reader, which only
  * knows `withdrawals-*`, never meets a line it does not know. Same rules: no name, title or member id, append only.
+ *
+ * R5-13: `submissions-YYYY-MM.txt`, one line per submission an admin deleted on request:
+ *   <unix seconds> submission <id> <created_at of the row, unix seconds> deleted
+ * No name, title, address, reference or member id. This class only WRITES them (and prunes them with their month); reading
+ * them and applying them after a restore is R5-19. Never written for the daily rule.
  */
 class WithdrawalRecord
 {
@@ -44,6 +49,10 @@ class WithdrawalRecord
     private const ABSTRACT_FILE = '/^abstracts-(\d{4})-(\d{2})\.txt$/';
 
     private const ABSTRACT_RECORD = '/^(\d{1,12}) abstract (\d{1,10}) (\d{1,12}) (withdrawn|agreed|hidden|shown|deleted)$/';
+
+    private const SUBMISSION_FILE = '/^submissions-(\d{4})-(\d{2})\.txt$/';
+
+    private const SUBMISSION_RECORD = '/^(\d{1,12}) submission (\d{1,10}) (\d{1,12}) deleted$/';
 
     public function folder(): string
     {
@@ -124,6 +133,44 @@ class WithdrawalRecord
             $lines[] = $line;
         }
         $this->write('abstracts-', $time, $lines, $failed);
+    }
+
+    /**
+     * Adds the lines of submissions an admin deleted, after the commit (R5-13). A failure never blocks the delete: it is
+     * reported with the exception class only, and the caller goes on.
+     *
+     * @param  list<array{0: int, 1: int}>  $items  id, created_at (unix seconds)
+     */
+    public static function appendSubmissionSafely(array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+        try {
+            (new self)->appendSubmission($items);
+        } catch (\Throwable $e) {
+            Log::warning('A deleted submission could not be recorded.', ['error' => $e::class]);
+        }
+    }
+
+    /**
+     * @param  list<array{0: int, 1: int}>  $items  id, created_at (unix seconds)
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function appendSubmission(array $items): void
+    {
+        $failed = new WithdrawalRecordException('The record of deleted submissions could not be written.');
+        $time = CarbonImmutable::now('UTC');
+        $lines = [];
+        foreach ($items as [$id, $created]) {
+            $line = $time->getTimestamp().' submission '.$id.' '.$created.' deleted';
+            if (preg_match(self::SUBMISSION_RECORD, $line) !== 1) {
+                throw $failed;
+            }
+            $lines[] = $line;
+        }
+        $this->write('submissions-', $time, $lines, $failed);
     }
 
     /**
@@ -329,7 +376,7 @@ class WithdrawalRecord
     {
         $limit = CarbonImmutable::now('UTC')->subDays(self::KEEP_DAYS);
         $deleted = 0;
-        foreach ([self::FILE, self::ABSTRACT_FILE] as $pattern) {
+        foreach ([self::FILE, self::ABSTRACT_FILE, self::SUBMISSION_FILE] as $pattern) {
             foreach ($this->files($pattern) as $path) {
                 if (preg_match($pattern, basename($path), $m) !== 1) {
                     continue;

@@ -45,7 +45,11 @@ use App\Http\Controllers\Admin\ProposalSlidesController;
 use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
+use App\Http\Controllers\Admin\SubmissionContactController;
+use App\Http\Controllers\Admin\SubmissionDecisionController;
+use App\Http\Controllers\Admin\SubmissionDeleteController;
 use App\Http\Controllers\Admin\SubmissionReviewerController;
+use App\Http\Controllers\Admin\SubmissionSendController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeachingUnitAbstractController;
 use App\Http\Controllers\Admin\TeachingUnitAdminController;
@@ -81,6 +85,7 @@ use App\Http\Controllers\ReadingListController;
 use App\Http\Controllers\SavedController;
 use App\Http\Controllers\SavedSearchController;
 use App\Http\Controllers\SponsorLogoController;
+use App\Http\Controllers\SubmissionLinkController;
 use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
 use App\Http\Controllers\TeachingController;
@@ -120,6 +125,9 @@ Route::get('conferences', [ConferenceController::class, 'index'])->name('confere
 Route::get('conferences/{conference}/submit', [SubmitController::class, 'show'])->name('conferences.submit');
 Route::post('conferences/{conference}/submit', [SubmitController::class, 'send'])->middleware('throttle:conference-submit')->name('conferences.submit.send');
 // The private link of a submission (R5-04): the token is the only key, no sign-in, no role. The page and every action are the same address.
+// "Send me my link again" (R5-06): no token, no gate. Declared before the token routes (the word `link` is no token anyway).
+Route::get('submissions/link', [SubmissionLinkController::class, 'show'])->name('submissions.link');
+Route::post('submissions/link', [SubmissionLinkController::class, 'store'])->middleware('throttle:submission-resend')->name('submissions.link.send');
 Route::get('submissions/{token}', [SubmissionPageController::class, 'show'])
     ->where('token', SubmissionLink::TOKEN_PATTERN)->middleware('throttle:submission-link')->name('submissions.private');
 Route::post('submissions/{token}', [SubmissionPageController::class, 'act'])
@@ -517,6 +525,49 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             ->middleware('can:assignReviewers,submission')->name('store');
         Route::delete('{review}', [SubmissionReviewerController::class, 'destroy'])->whereNumber(['submission', 'review'])
             ->middleware('can:assignReviewers,submission')->name('destroy');
+    });
+
+    // The corresponding author's contact and a new private link (R5-13): the conference team and admins (`manage-conference`), and the
+    // policy `changeContact` (never their own submission, an admin included; never a draft). 30 posts an hour per person, both routes together (the named limit `submission-contact`).
+    Route::middleware('can:manage-conference')->prefix('conference/{conference}/submissions/{submission}')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::put('contact', [SubmissionContactController::class, 'contact'])->whereNumber('submission')
+            ->middleware(['can:changeContact,submission', 'throttle:submission-contact'])->name('contact');
+        Route::post('link', [SubmissionContactController::class, 'link'])->whereNumber('submission')
+            ->middleware(['can:changeContact,submission', 'throttle:submission-contact'])->name('link');
+    });
+
+    // Deleting a submission on request (R5-13): admins only, the policy `delete` (never their own submission, never a draft), and then the
+    // fresh password check. The gates come first, so a wrong role gets 403 and never the password page.
+    Route::middleware('can:administer')->prefix('conference/{conference}/submissions/{submission}')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::get('delete', [SubmissionDeleteController::class, 'confirm'])->whereNumber('submission')
+            ->middleware(['can:delete,submission', 'password.confirm'])->name('delete');
+        Route::delete('/', [SubmissionDeleteController::class, 'destroy'])->whereNumber('submission')
+            ->middleware(['can:delete,submission', 'password.confirm'])->name('destroy');
+    });
+
+    // The final decision of a submission (R5-10): the final editor and admins (`decide-submissions`), and the policies of
+    // SubmissionPolicy: `decide` (never their own submission, never a draft; not the final editor once the conflict is declared),
+    // `declareEditorConflict` (the holder of the final editor role only) and `clearEditorConflict` (admins only). Another
+    // conference's submission answers 404 (scoped bindings).
+    Route::middleware('can:decide-submissions')->prefix('conference/{conference}/submissions/{submission}')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::put('decision', [SubmissionDecisionController::class, 'update'])->whereNumber('submission')
+            ->middleware('can:decide,submission')->name('decision.update');
+        Route::delete('decision', [SubmissionDecisionController::class, 'destroy'])->whereNumber('submission')
+            ->middleware('can:decide,submission')->name('decision.destroy');
+        // Sending (R5-11): the same gate and policy; the role, the own submission and the conflict are checked again inside the lock.
+        Route::post('decision/send', [SubmissionSendController::class, 'send'])->whereNumber('submission')
+            ->middleware('can:decide,submission')->name('decision.send');
+        Route::post('editor-conflict', [SubmissionDecisionController::class, 'declareConflict'])->whereNumber('submission')
+            ->middleware('can:declareEditorConflict,submission')->name('editor-conflict.store');
+        Route::delete('editor-conflict', [SubmissionDecisionController::class, 'clearConflict'])->whereNumber('submission')
+            ->middleware('can:clearEditorConflict,submission')->name('editor-conflict.destroy');
+    });
+
+    // Send all saved decisions (R5-11): the confirmation page and the marking, for the final editor and admins. The job sends.
+    // The words `send-all` never match the numeric `{submission}` of the routes above.
+    Route::middleware('can:decide-submissions')->prefix('conference/{conference}/submissions')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::get('send-all', [SubmissionSendController::class, 'confirmAll'])->name('send-all');
+        Route::post('send-all', [SubmissionSendController::class, 'sendAll'])->name('send-all.store');
     });
 
     // Content tab (R1-01): news and pages, for editors.

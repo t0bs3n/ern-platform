@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Conference;
 
+use App\Conference\SubmissionRevision;
 use App\Conference\WordCount;
 use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
@@ -61,6 +63,23 @@ class SubmissionSeederTest extends TestCase
         $this->assertNotNull($rows[5]->before_revision);
         $this->assertNotNull($rows[5]->revised_at);
         $this->assertNull($rows[4]->revised_at);
+    }
+
+    public function test_the_first_version_of_the_revised_submission_has_every_key_and_stays_invented(): void
+    {
+        $rows = $this->seeded();
+        $first = $rows[5]->firstVersion();
+
+        $this->assertTrue($first['extended']);
+        $this->assertSame(['talk', 'poster'], [$rows[5]->format, $first['format']]);
+        $this->assertSame('Media and business', $first['strand']);
+        $this->assertStringContainsString('(example)', (string) $first['affiliation']);
+        $this->assertNull($first['coauthors']);
+        $this->assertCount(1, $first['unavailable_days']);
+        $this->assertCount(6, $first['sections']);
+        $this->assertContains('Format', SubmissionRevision::changedParts($rows[5]));
+        $this->assertContains('Co-authors', SubmissionRevision::changedParts($rows[5]));
+        $this->assertContains('Days on which the authors cannot present', SubmissionRevision::changedParts($rows[5]));
     }
 
     public function test_every_address_ends_in_example_org(): void
@@ -243,6 +262,53 @@ class SubmissionSeederTest extends TestCase
 
         foreach (SubmissionReview::whereNotNull('comments')->pluck('comments') as $comment) {
             foreach (preg_split('/(?<=\.)\s+/', $comment) ?: [] as $sentence) {
+                $this->assertFalse(str_contains($mockup, mb_strtolower($sentence)), 'Found in the mockup: '.$sentence);
+            }
+        }
+    }
+
+    public function test_the_seeder_adds_sent_decisions_that_match_the_states_once(): void
+    {
+        $this->seedReviewers();
+        $this->seed(SubmissionSeeder::class);
+        $this->seed(SubmissionSeeder::class);
+
+        $this->assertSame(3, SubmissionDecision::count());
+        $byReference = fn (string $reference) => SubmissionDecision::query()
+            ->whereIn('submission_id', Submission::where('reference', $reference)->select('id'))->orderBy('round')->get();
+        $lukas = User::where('email', 'lukas.brandt@example.test')->value('id');
+
+        $this->assertSame([[1, 'accept']], $byReference('ERNC99-003')->map(fn ($r) => [$r->round, $r->result])->all());
+        $this->assertSame([[1, 'revise']], $byReference('ERNC99-004')->map(fn ($r) => [$r->round, $r->result])->all());
+        // Revised since, and no round-2 decision yet.
+        $this->assertSame([[1, 'revise']], $byReference('ERNC99-005')->map(fn ($r) => [$r->round, $r->result])->all());
+        foreach (['ERNC99-001', 'ERNC99-002'] as $reference) {
+            $this->assertCount(0, $byReference($reference));
+        }
+        foreach (SubmissionDecision::all() as $row) {
+            // R5-11: the date of the revision is stored at sending, for "Acceptance subject to revisions" only.
+            $this->assertSame($row->result === 'revise', $row->revisions_due_on !== null);
+            $this->assertNotNull($row->sent_at);
+            $this->assertNotNull($row->saved_at);
+            $this->assertSame($lukas, $row->decided_by);
+            $this->assertNotEmpty($row->feedback);
+        }
+        // The seeded rows are in the table and the page.
+        $team = User::factory()->withRoles(Role::ConferenceTeam)->create();
+        $this->actingAs($team)->get('/admin/conference/ernc99/submissions')->assertOk()->assertSee('Acceptance subject to revisions')->assertSee('Not decided');
+    }
+
+    public function test_the_seeded_feedback_is_not_from_the_mockup(): void
+    {
+        $this->seedReviewers();
+        $this->seed(SubmissionSeeder::class);
+        $mockup = mb_strtolower((string) file_get_contents(base_path('docs/mockup/data.json')));
+        foreach (glob(base_path('docs/mockup/js/*.js')) ?: [] as $file) {
+            $mockup .= "\n".mb_strtolower((string) file_get_contents($file));
+        }
+
+        foreach (SubmissionDecision::pluck('feedback') as $feedback) {
+            foreach (preg_split('/(?<=\.)\s+/', (string) $feedback) ?: [] as $sentence) {
                 $this->assertFalse(str_contains($mockup, mb_strtolower($sentence)), 'Found in the mockup: '.$sentence);
             }
         }

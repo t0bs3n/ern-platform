@@ -1,0 +1,420 @@
+<?php
+
+namespace Tests\Feature\Console;
+
+use App\Enums\Role;
+use App\Models\ContentLog;
+use App\Models\Submission;
+use App\Models\SubmissionDecision;
+use App\Models\User;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event as Events;
+use Illuminate\Support\Sleep;
+use LogicException;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Tests\Support\SendsDecisions;
+use Tests\TestCase;
+
+/** R5-11: the every-minute job that sends the decisions "Send all saved decisions" marked. Time is pinned; no real e-mail. */
+class SendDecisionsCommandTest extends TestCase
+{
+    use RefreshDatabase;
+    use SendsDecisions;
+
+    /** @var list<array{string, string, array<string, mixed>}> */
+    private array $logged = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpSending();
+        $this->finished();
+        Events::listen(MessageLogged::class, function (MessageLogged $e) {
+            $this->logged[] = [$e->level, $e->message, $e->context];
+        });
+    }
+
+    /** @return array{int, string} */
+    private function runJob(): array
+    {
+        $code = Artisan::call('ern:send-decisions');
+
+        return [$code, Artisan::output()];
+    }
+
+    /** A saved decision of a new submission, marked as waiting (as "Send all" does). @param  array<string, mixed>  $attributes */
+    private function waiting(string $result = 'accept', ?string $email = null, array $attributes = []): SubmissionDecision
+    {
+        $submission = $email === null ? $this->another('author'.(Submission::count() + 1).'@example.org') : $this->another($email);
+
+        return $this->saved($result, $submission, $attributes + ['send_requested_at' => now(), 'send_requested_by' => $this->editor->id]);
+    }
+
+    /** @return list<string> */
+    private function addressesSent(): array
+    {
+        return array_map(fn ($m) => $m['to'][0], $this->transport->messages);
+    }
+
+    public function test_a_run_sends_at_most_twenty_and_the_next_run_the_rest(): void
+    {
+        for ($i = 0; $i < 25; $i++) {
+            $this->waiting();
+        }
+
+        [$code, $out] = $this->runJob();
+
+        $this->assertSame(0, $code);
+        $this->assertSame("Decisions: sent 20, could not be sent 0, skipped 0.\n", $out);
+        $this->assertCount(20, $this->transport->messages);
+        $this->assertSame(5, SubmissionDecision::whereNull('sent_at')->count());
+
+        $this->runJob();
+        $this->assertCount(25, $this->transport->messages);
+        $this->assertCount(25, array_unique($this->addressesSent()));
+        $this->assertSame(25, ContentLog::where('action', 'sent')->count());
+    }
+
+    public function test_the_batch_is_clamped_to_one_to_twenty(): void
+    {
+        for ($i = 0; $i < 4; $i++) {
+            $this->waiting();
+        }
+        config(['ern.decisions.batch' => 500]);
+        $this->runJob();
+        $this->assertCount(4, $this->transport->messages);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->waiting();
+        }
+        config(['ern.decisions.batch' => 0]);
+        $this->runJob();
+        $this->assertCount(5, $this->transport->messages);
+    }
+
+    public function test_the_oldest_mark_goes_first_and_ties_go_by_id(): void
+    {
+        $late = $this->waiting('accept', 'late@example.org', ['send_requested_at' => '2028-12-01 11:59:00']);
+        $early = $this->waiting('accept', 'early@example.org', ['send_requested_at' => '2028-12-01 11:00:00']);
+        $tieA = $this->waiting('accept', 'tie-a@example.org', ['send_requested_at' => '2028-12-01 11:30:00']);
+        $tieB = $this->waiting('accept', 'tie-b@example.org', ['send_requested_at' => '2028-12-01 11:30:00']);
+
+        $this->runJob();
+
+        $this->assertSame(['early@example.org', 'tie-a@example.org', 'tie-b@example.org', 'late@example.org'], $this->addressesSent());
+        $this->assertNotNull($late->fresh()->sent_at);
+        $this->assertNotNull($tieB->fresh()->sent_at);
+        $this->assertNotNull($early->fresh()->sent_at);
+        $this->assertNotNull($tieA->fresh()->sent_at);
+    }
+
+    public function test_the_job_sets_status_time_actor_and_a_new_link_for_each_row(): void
+    {
+        $row = $this->waiting('revise', 'revise.me@example.org', ['send_requested_by' => $this->admin->id]);
+        $submission = $row->submission;
+        $before = $submission->token_hash;
+
+        $this->runJob();
+
+        $this->assertSame(Submission::REVISING, $submission->fresh()->status);
+        $this->assertNotSame($before, $submission->fresh()->token_hash);
+        $fresh = $row->fresh();
+        $this->assertSame('2028-12-01 12:00:00', $fresh->sent_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2029-01-15', $fresh->revisions_due_on->format('Y-m-d'));
+        $line = ContentLog::sole();
+        $this->assertSame([$this->admin->id, $submission->id, 'sent'], [$line->actor_id, $line->item_id, $line->action]);
+        $this->assertSame($submission->fresh()->token_hash, hash('sha256', (string) $this->tokenOf()));
+        $this->assertSame(['revise.me@example.org'], $this->transport->messages[0]['to']);
+    }
+
+    public function test_the_pause_after_each_e_mail_and_the_time_budget(): void
+    {
+        for ($i = 0; $i < 6; $i++) {
+            $this->waiting();
+        }
+        config(['ern.decisions.max_seconds' => 3]);
+
+        [, $out] = $this->runJob();
+
+        // Each pause moves the clock by one second: three e-mails fit in three seconds, then the run stops.
+        $this->assertSame("Decisions: sent 3, could not be sent 0, skipped 0.\n", $out);
+        Sleep::assertSleptTimes(3);
+        Sleep::assertSequence([Sleep::for(1000)->milliseconds(), Sleep::for(1000)->milliseconds(), Sleep::for(1000)->milliseconds()]);
+        $this->assertSame(3, SubmissionDecision::whereNull('sent_at')->count());
+    }
+
+    public function test_the_pause_is_at_least_200_milliseconds_and_none_follows_the_last_one(): void
+    {
+        $this->waiting();
+        $this->waiting();
+        config(['ern.decisions.pause_ms' => 5]);
+
+        $this->runJob();
+
+        Sleep::assertSequence([Sleep::for(200)->milliseconds()]);
+    }
+
+    public function test_a_row_is_never_sent_twice_across_runs_and_with_a_button_in_between(): void
+    {
+        $a = $this->waiting('accept', 'a@example.org');
+        $b = $this->waiting('reject', 'b@example.org');
+        $c = $this->waiting('accept', 'c@example.org');
+        config(['ern.decisions.batch' => 1]);
+
+        $this->runJob();
+        // The final editor presses the button for the second row before the job gets to it.
+        $this->actingAs($this->editor)->post($this->sendUrl($b->submission))->assertSessionHasNoErrors();
+        $this->runJob();
+        $this->runJob();
+        $this->runJob();
+
+        $this->assertSame(['a@example.org', 'b@example.org', 'c@example.org'], $this->addressesSent());
+        $this->assertSame(3, ContentLog::where('action', 'sent')->count());
+        $this->assertNotNull($a->fresh()->sent_at);
+        $this->assertNotNull($c->fresh()->sent_at);
+    }
+
+    public function test_a_row_changed_after_the_press_is_not_sent_and_the_new_one_waits(): void
+    {
+        $row = $this->waiting('accept', 'changed@example.org', ['feedback' => 'Old Quokka feedback.']);
+        $submission = $row->submission;
+        $this->finished($submission);
+
+        // "Change the decision" deletes the row with its mark; the editor saves another one.
+        $this->actingAs($this->editor)->delete($this->base($submission).'/decision')->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->put($this->base($submission).'/decision', ['do' => 'save', 'result' => 'reject', 'feedback' => 'New Okapi feedback.'])->assertSessionHasNoErrors();
+        $this->assertNull(SubmissionDecision::where('submission_id', $submission->id)->sole()->send_requested_at);
+
+        [, $out] = $this->runJob();
+
+        $this->assertSame("Decisions: sent 0, could not be sent 0, skipped 0.\n", $out);
+        $this->assertSame([], $this->transport->messages);
+        $this->assertSame(Submission::SUBMITTED, $submission->fresh()->status);
+
+        // Only a new press of "Send all" sends the new version.
+        $this->actingAs($this->editor)->post($this->sendAllUrl())->assertSessionHasNoErrors();
+        $this->runJob();
+        $this->assertSame(['changed@example.org'], $this->addressesSent());
+        $this->assertSame(Submission::REJECTED, $submission->fresh()->status);
+        $this->assertSame('New Okapi feedback.', SubmissionDecision::where('submission_id', $submission->id)->sole()->feedback);
+    }
+
+    public function test_a_row_that_is_no_longer_of_the_current_round_is_unmarked_and_skipped(): void
+    {
+        $row = $this->waiting('accept', 'stale@example.org');
+        $row->submission->forceFill(['status' => Submission::REVISING])->save();
+
+        [, $out] = $this->runJob();
+
+        $this->assertSame("Decisions: sent 0, could not be sent 0, skipped 1.\n", $out);
+        $this->assertNull($row->fresh()->send_requested_at);
+        $this->assertSame([], $this->transport->messages);
+    }
+
+    public function test_a_failure_stops_the_run_keeps_the_row_waiting_and_lists_it_after_three_runs(): void
+    {
+        $first = $this->waiting('accept', 'first@example.org');
+        $broken = $this->waiting('accept', 'broken@example.org');
+        $third = $this->waiting('accept', 'third@example.org');
+        $brokenTokenBefore = $broken->submission->token_hash;
+        $this->transport->failure = fn (string $to) => $to === 'broken@example.org'
+            ? new TransportException('Expected response code "250" but got code "421", with message "421 try later for '.$to.'".', 421) : null;
+
+        [, $out] = $this->runJob();
+
+        $this->assertSame("Decisions: sent 1, could not be sent 0, skipped 0. The mail server refused an e-mail: the run stopped.\n", $out);
+        $this->assertSame(['first@example.org'], $this->addressesSent());
+        $this->assertNotNull($first->fresh()->sent_at);
+        $broken = $broken->fresh();
+        $this->assertNull($broken->sent_at);
+        $this->assertNotNull($broken->send_requested_at);
+        $this->assertSame(1, $broken->send_failures);
+        $this->assertSame($brokenTokenBefore, $broken->submission->fresh()->token_hash);
+        $this->assertSame(Submission::SUBMITTED, $broken->submission->fresh()->status);
+        $this->assertNull($third->fresh()->sent_at);
+        $this->assertSame(1, ContentLog::count());
+
+        $this->runJob();
+        $this->assertSame(2, $broken->fresh()->send_failures);
+        $this->assertNotNull($broken->fresh()->send_requested_at);
+
+        $this->runJob();
+        $listed = $broken->fresh();
+        $this->assertSame(3, $listed->send_failures);
+        $this->assertNull($listed->send_requested_at);
+        $this->assertNull($listed->send_requested_by);
+        $this->assertNull($listed->sent_at);
+
+        // The next run goes on with the third row; the listed one is not asked again.
+        $this->runJob();
+        $this->assertNotNull($third->fresh()->sent_at);
+        $this->assertSame(['first@example.org', 'third@example.org'], $this->addressesSent());
+        $this->assertStringNotContainsString('example.org', json_encode($this->logged));
+    }
+
+    public function test_send_all_marks_a_listed_row_again_and_the_job_sends_it_when_the_server_works(): void
+    {
+        $row = $this->waiting('accept', 'later@example.org', ['send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 3]);
+
+        $this->actingAs($this->editor)->post($this->sendAllUrl())->assertSessionHasNoErrors();
+        $this->assertSame(0, $row->fresh()->send_failures);
+        $this->runJob();
+
+        $this->assertSame(['later@example.org'], $this->addressesSent());
+        $this->assertNotNull($row->fresh()->sent_at);
+    }
+
+    public function test_a_passed_date_lists_the_row_without_an_e_mail_and_the_run_goes_on(): void
+    {
+        $revise = $this->waiting('revise', 'late.date@example.org');
+        $accept = $this->waiting('accept', 'fine@example.org');
+        $this->conference->forceFill(['revisions_due_on' => '2028-11-30'])->save();
+
+        [, $out] = $this->runJob();
+
+        $this->assertSame("Decisions: sent 1, could not be sent 1, skipped 0.\n", $out);
+        $revise = $revise->fresh();
+        $this->assertNull($revise->sent_at);
+        $this->assertNull($revise->send_requested_at);
+        $this->assertSame(3, $revise->send_failures);
+        $this->assertSame(['fine@example.org'], $this->addressesSent());
+        $this->assertNotNull($accept->fresh()->sent_at);
+        $this->assertSame(Submission::SUBMITTED, $revise->submission->fresh()->status);
+    }
+
+    public function test_the_output_holds_counts_only(): void
+    {
+        $this->waiting('accept', 'secret.person@example.org');
+
+        [, $out] = $this->runJob();
+
+        $this->assertMatchesRegularExpression('/\ADecisions: sent \d+, could not be sent \d+, skipped \d+\.\n\z/', $out);
+        $this->assertStringNotContainsString('example.org', $out);
+        $this->assertStringNotContainsString($this->conference->name, $out);
+    }
+
+    public function test_nothing_waiting_does_nothing(): void
+    {
+        $this->saved('accept');
+
+        [$code, $out] = $this->runJob();
+
+        $this->assertSame(0, $code);
+        $this->assertSame("Decisions: sent 0, could not be sent 0, skipped 0.\n", $out);
+        $this->assertSame([], $this->transport->messages);
+    }
+
+    public function test_switched_off_does_nothing_and_says_so(): void
+    {
+        $row = $this->waiting();
+        config(['mail.default' => 'log']);
+
+        [$code, $out] = $this->runJob();
+
+        $this->assertSame(0, $code);
+        $this->assertSame("Sending is switched off: the mail settings are not complete.\n", $out);
+        $this->assertNull($row->fresh()->sent_at);
+        $this->assertSame(0, ContentLog::count());
+    }
+
+    public function test_no_from_address_is_switched_off_too(): void
+    {
+        $row = $this->waiting();
+        config(['mail.from.address' => '']);
+
+        [, $out] = $this->runJob();
+
+        $this->assertSame("Sending is switched off: the mail settings are not complete.\n", $out);
+        $this->assertNull($row->fresh()->sent_at);
+    }
+
+    public function test_a_presser_who_lost_the_role_or_the_membership_gets_nothing_sent(): void
+    {
+        $lost = User::factory()->withRoles(Role::FinalEditor)->create();
+        $ended = User::factory()->withRoles(Role::FinalEditor)->create();
+        $gone = $this->waiting('accept', 'lost@example.org', ['send_requested_by' => $lost->id]);
+        $endedRow = $this->waiting('accept', 'ended@example.org', ['send_requested_by' => $ended->id]);
+        DB::table('user_roles')->where('user_id', $lost->id)->delete();
+        $ended->forceFill(['membership_ended_at' => now()])->save();
+        $fine = $this->waiting('accept', 'fine@example.org');
+
+        [, $out] = $this->runJob();
+
+        $this->assertSame("Decisions: sent 1, could not be sent 2, skipped 0.\n", $out);
+        $this->assertSame(['fine@example.org'], $this->addressesSent());
+        foreach ([$gone, $endedRow] as $row) {
+            $row = $row->fresh();
+            $this->assertNull($row->sent_at);
+            $this->assertNull($row->send_requested_at);
+            $this->assertSame(3, $row->send_failures);
+            $this->assertSame(Submission::SUBMITTED, $row->submission->fresh()->status);
+        }
+        $this->assertNotNull($fine->fresh()->sent_at);
+    }
+
+    public function test_a_final_editor_presser_is_stopped_by_a_conflict_set_after_the_press_but_an_admin_is_not(): void
+    {
+        $row = $this->waiting('accept', 'conflict@example.org');
+        DB::table('submissions')->where('id', $row->submission_id)->update(['editor_conflict' => true]);
+        $byAdmin = $this->waiting('accept', 'byadmin@example.org', ['send_requested_by' => $this->admin->id]);
+        DB::table('submissions')->where('id', $byAdmin->submission_id)->update(['editor_conflict' => true]);
+
+        $this->runJob();
+
+        $this->assertSame(['byadmin@example.org'], $this->addressesSent());
+        $this->assertNull($row->fresh()->sent_at);
+        $this->assertSame(3, $row->fresh()->send_failures);
+        $this->assertNull($row->fresh()->send_requested_at);
+    }
+
+    public function test_a_presser_whose_submission_it_is_gets_nothing_sent(): void
+    {
+        $row = $this->waiting('accept', 'own@example.org');
+        DB::table('submissions')->where('id', $row->submission_id)->update(['user_id' => $this->editor->id]);
+
+        $this->runJob();
+
+        $this->assertSame([], $this->transport->messages);
+        $this->assertSame(3, $row->fresh()->send_failures);
+    }
+
+    public function test_another_kind_of_error_counts_a_failure_stops_the_run_and_lists_the_row_after_three_runs(): void
+    {
+        $bad = $this->waiting('accept', 'bad@example.org');
+        $next = $this->waiting('accept', 'next@example.org');
+        // An unknown format makes the model refuse the save of the submission: not a mail error.
+        DB::table('submissions')->where('id', $bad->submission_id)->update(['format' => 'bogus']);
+
+        [, $out] = $this->runJob();
+        $this->assertStringContainsString('the run stopped.', $out);
+        $this->assertSame(1, $bad->fresh()->send_failures);
+        $this->assertNotNull($bad->fresh()->send_requested_at);
+        $this->assertSame([], $this->transport->messages);
+        $warning = collect($this->logged)->first(fn (array $line) => $line[1] === 'A decision could not be sent.');
+        $this->assertSame(['decision' => $bad->id, 'error' => LogicException::class], $warning[2]);
+
+        $this->runJob();
+        $this->runJob();
+        $this->assertSame(3, $bad->fresh()->send_failures);
+        $this->assertNull($bad->fresh()->send_requested_at);
+
+        $this->runJob();
+        $this->assertSame(['next@example.org'], $this->addressesSent());
+        $this->assertNotNull($next->fresh()->sent_at);
+    }
+
+    public function test_the_schedule_runs_every_minute_without_overlapping(): void
+    {
+        $event = collect(app(Schedule::class)->events())->first(fn (Event $e) => str_contains((string) $e->command, 'ern:send-decisions'));
+
+        $this->assertNotNull($event);
+        $this->assertSame('* * * * *', $event->expression);
+        $this->assertTrue($event->withoutOverlapping);
+        $this->assertSame(10, $event->expiresAt);
+    }
+}

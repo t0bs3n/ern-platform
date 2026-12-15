@@ -170,5 +170,8 @@ class NoStoreTest extends TestCase
             $this->assertStringContainsString('no-store', (string) $this->get($address)->headers->get('Cache-Control'), $address);
         }
         $this->assertStringContainsString('no-store', (string) $this->post('/submissions/'.str_repeat('x', 48), ['do' => 'draft'])->headers->get('Cache-Control'));
+        // "Send me my link again" (R5-06): the page and the answer.
+        $this->assertStringContainsString('no-store', (string) $this->get('/submissions/link')->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-store', (string) $this->post('/submissions/link', ['email' => 'author@example.test'])->headers->get('Cache-Control'));
     }
 }

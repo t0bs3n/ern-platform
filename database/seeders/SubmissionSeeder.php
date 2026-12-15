@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Conference\SubmissionWindow;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -16,7 +17,7 @@ use Illuminate\Support\Str;
  * Six invented submissions, one in every state, for an invented draft conference ERNC99 (R5-02), so that the later tasks of
  * release 5 can be tried locally and tested. Everything is written by hand, never with Faker: no title, name or text comes from
  * the mockup or from a real submission, every address ends in `@example.org`, and every institution says "(example)". The
- * private links are never printed: only the hash of a random token is stored, so no seeded link exists. Reviews (R5-08) are added in a separate step. Local copies and tests
+ * private links are never printed: only the hash of a random token is stored, so no seeded link exists. Reviews (R5-08) and sent decisions (R5-10) are added in separate steps. Local copies and tests
  * only; called by DatabaseSeeder, never by ContentSeeder, and it refuses on staging and live. ERNC99 starts as a draft, so
  * the Submit tab does not show it; publish it in the Conference tab to try the form. Seeding twice adds nothing.
  */
@@ -39,6 +40,7 @@ class SubmissionSeeder extends Seeder
             $this->submissions($conference);
         }
         $this->reviews($conference);
+        $this->decisions($conference);
     }
 
     private function submissions(Conference $conference): void
@@ -65,7 +67,7 @@ class SubmissionSeeder extends Seeder
                 'submitted_at' => $row['status'] === Submission::DRAFT ? null : now()->subDays(20 - $i),
                 'draft_saved_at' => $row['status'] === Submission::DRAFT ? now()->subDays(3) : null,
                 'revised_at' => $row['status'] === Submission::REVISED ? now()->subDays(2) : null,
-                'before_revision' => $row['before'] ?? null,
+                'before_revision' => isset($row['before']) ? $row['before'] + ['unavailable_days' => array_map(fn (int $d) => $conference->start_date->copy()->addDays($d)->toDateString(), $row['before_days'])] : null,
             ]);
             $submission->forceFill(['reference' => $row['number'] === null ? null : 'ERNC99-'.sprintf('%03d', $row['number'])])->save();
         }
@@ -112,6 +114,40 @@ class SubmissionSeeder extends Seeder
                 'submission_id' => $submission->id, 'reviewer_id' => $reviewer->id, 'assigned_by' => $lukas?->id, 'status' => $status,
                 'recommendation' => $recommendation, 'comments' => $comments, 'assigned_at' => $assigned,
                 'completed_at' => $status === SubmissionReview::DONE ? $assigned->copy()->addDays(5) : null,
+            ])->save();
+        }
+    }
+
+    /**
+     * R5-10: the sent decisions of the three submissions that are past review, so that each state matches its row. ERNC99-005 was
+     * asked for revisions in round 1 and has been revised since; it has no round-2 decision yet. The feedback is written by hand,
+     * never from the mockup. Only when no decision of ERNC99 exists yet; the member who decided is the invented final editor.
+     */
+    private function decisions(Conference $conference): void
+    {
+        if (SubmissionDecision::query()->whereIn('submission_id', $conference->submissions()->select('id'))->exists()) {
+            return;
+        }
+        $lukas = User::query()->where('email', 'lukas.brandt@example.test')->first();
+        $byReference = $conference->submissions()->get()->keyBy('reference');
+
+        // [reference, round, result, feedback]
+        $rows = [
+            ['ERNC99-003', 1, SubmissionDecision::ACCEPT, 'A clear idea for a poster. Please bring a printed example of the club questions.'],
+            ['ERNC99-004', 1, SubmissionDecision::REVISE, "Please give the number of visits and how long each lasted.\n\nPlease also say how consent was asked from the children."],
+            ['ERNC99-005', 1, SubmissionDecision::REVISE, 'Please name the sponsors in one sentence and say how they were chosen.'],
+        ];
+        foreach ($rows as $i => [$reference, $round, $result, $feedback]) {
+            $submission = $byReference->get($reference);
+            if ($submission === null) {
+                continue;
+            }
+            $saved = now()->subDays(10 - $i);
+            (new SubmissionDecision)->forceFill([
+                'submission_id' => $submission->id, 'round' => $round, 'result' => $result, 'feedback' => $feedback,
+                'decided_by' => $lukas?->id, 'saved_at' => $saved, 'sent_at' => $saved->copy()->addDay(),
+                // R5-11: the date of "Revised abstracts due on" at sending is stored, for "Acceptance subject to revisions" only.
+                'revisions_due_on' => $result === SubmissionDecision::REVISE ? $conference->revisions_due_on?->format('Y-m-d') : null,
             ])->save();
         }
     }
@@ -239,8 +275,14 @@ class SubmissionSeeder extends Seeder
                     'Small sponsors buy goodwill. The cost of a banner is small, and the thanks matter.',
                 ],
                 'references' => self::REFERENCES[2], 'keywords' => 'sponsors, local business, tournaments, goodwill', 'days' => [1, 2],
+                // R5-12: the first version keeps every part the author may change (all but the name and address). Days as offsets from the start.
+                'before_days' => [1],
                 'before' => [
                     'title' => 'Sponsor banners in a village hall',
+                    'format' => 'poster',
+                    'strand' => 'Media and business',
+                    'affiliation' => 'Ostrander University (example)',
+                    'coauthors' => null,
                     'sections' => [
                         ['heading' => 'Introduction', 'text' => 'Small shops and workshops pay for banners in village halls.'],
                         ['heading' => 'Purpose', 'text' => 'We want to learn what small local sponsors expect.'],

@@ -138,6 +138,14 @@ final class LogLines
                 ContentLog::UNASSIGNED => 'Removed a reviewer from submission '.$row->item_id,
                 ContentLog::REVIEWED => 'Saved a review of submission '.$row->item_id,
                 ContentLog::CONFLICT => 'Handed back a review of submission '.$row->item_id.': conflict of interest',
+                ContentLog::DECIDED => 'Saved the final decision of submission '.$row->item_id,
+                ContentLog::DECISION_REMOVED => 'Removed the saved decision of submission '.$row->item_id.' to change it',
+                ContentLog::EDITOR_CONFLICT => 'Handed the decision of submission '.$row->item_id.' to an admin: conflict of interest',
+                ContentLog::EDITOR_CLEARED => 'Let the final editor decide submission '.$row->item_id.' again',
+                ContentLog::SENT => 'Sent the decision of submission '.$row->item_id.' to its author',
+                ContentLog::CONTACT_CHANGED => 'Changed the name or e-mail address of the corresponding author of submission '.$row->item_id,
+                ContentLog::LINK_RENEWED => 'Made a new private link for submission '.$row->item_id,
+                ContentLog::DELETED => 'Deleted submission '.$row->item_id,
                 default => (string) $row->action.' submission '.$row->item_id,
             };
         }

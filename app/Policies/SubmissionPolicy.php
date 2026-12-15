@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Auth\Permissions;
 use App\Conference\SubmissionConflicts;
+use App\Enums\Role;
 use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -31,6 +32,70 @@ class SubmissionPolicy
     public function assignReviewers(User $user, Submission $submission): bool|Response
     {
         if (! $user->hasRole(...Permissions::GATES['manage-conference'])) {
+            return false;
+        }
+
+        return $this->view($user, $submission);
+    }
+
+    /**
+     * Who may save, send for preview and change the final decision (R5-10): the roles of `decide-submissions` (else 403), then the
+     * same rules as view(): never their own submission (403, an admin included), never a draft (404). While `editor_conflict` is
+     * set, nobody who holds the final editor role decides, even if that person is also an admin; an admin without the role passes.
+     */
+    public function decide(User $user, Submission $submission): bool|Response
+    {
+        if (! $user->hasRole(...Permissions::GATES['decide-submissions'])) {
+            return false;
+        }
+        $view = $this->view($user, $submission);
+        if ($view !== true) {
+            return $view;
+        }
+
+        return ! ($submission->editor_conflict && $user->hasRole(Role::FinalEditor));
+    }
+
+    /** "I cannot decide this: conflict of interest": only the holder of the final editor role, then the rules of view(). */
+    public function declareEditorConflict(User $user, Submission $submission): bool|Response
+    {
+        if (! $user->hasRole(Role::FinalEditor)) {
+            return false;
+        }
+
+        return $this->view($user, $submission);
+    }
+
+    /** "Let the final editor decide again": only an admin who does not hold the final editor role (Tobi: another admin), then the rules of view(). */
+    public function clearEditorConflict(User $user, Submission $submission): bool|Response
+    {
+        if (! $user->hasRole(Role::Admin) || $user->hasRole(Role::FinalEditor)) {
+            return false;
+        }
+
+        return $this->view($user, $submission);
+    }
+
+    /**
+     * Who may change the corresponding author's name or address and make a new private link (R5-13): the roles of `manage-conference`
+     * (else 403), then the same rules as view(): never their own submission (403, an admin included), never a draft (404).
+     */
+    public function changeContact(User $user, Submission $submission): bool|Response
+    {
+        if (! $user->hasRole(...Permissions::GATES['manage-conference'])) {
+            return false;
+        }
+
+        return $this->view($user, $submission);
+    }
+
+    /**
+     * Who may delete a submission at once (R5-13): admins only (else 403), then the rules of view(): never their own submission
+     * (403, before any password page), never a draft (404).
+     */
+    public function delete(User $user, Submission $submission): bool|Response
+    {
+        if (! $user->hasRole(Role::Admin)) {
             return false;
         }
 

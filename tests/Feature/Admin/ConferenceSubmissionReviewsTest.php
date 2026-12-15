@@ -199,7 +199,11 @@ class ConferenceSubmissionReviewsTest extends TestCase
         $this->row($submission, 'open', $person);
         $this->reviewer('Pool', 'Member');
 
-        $this->page($submission)->assertDontSee($person->email)->assertDontSee('@example', false);
+        $html = $this->page($submission)->assertDontSee($person->email)->getContent();
+
+        // R5-13: the only address on the page is the author's, inside the contact form of the conference team.
+        $this->assertSame(1, substr_count($html, '@example'));
+        $this->assertStringContainsString('name="email" type="email"', $html);
     }
 
     public function test_the_table_with_many_submissions_uses_a_fixed_number_of_queries(): void

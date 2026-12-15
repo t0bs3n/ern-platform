@@ -453,9 +453,9 @@ final class SubmissionForm
      * conference team (R5-07) and the reviewers (R5-09) take the same array.
      *
      * @param  array<string, mixed>  $typed  the typed values (the name and address of a member already replaced)
-     * @return array{format: string, strand: string, title: string, byline: string, sections: list<array{heading: string, text: string}>, references: list<string>, keywords: string, words: int, limit: int}
+     * @return array{format: string, strand: string, title: string, byline: string, sections: list<array{heading: string, text: string}>, references: list<string>, keywords: string, words: int, limit: int|null} limit is null when no limit is to be shown
      */
-    public static function shown(array $typed, int $limit): array
+    public static function shown(array $typed, ?int $limit): array
     {
         $sections = [];
         foreach (SubmissionWindow::HEADINGS as $n => $heading) {
@@ -494,6 +494,38 @@ final class SubmissionForm
         ];
         foreach (SubmissionWindow::HEADINGS as $n => $heading) {
             $typed['sub_s'.$n] = $submission->sectionText($heading);
+        }
+
+        return self::shown($typed, $limit);
+    }
+
+    /**
+     * The abstract as a reviewer saw it (R5-12, decided by Tobi): once a revision was sent, the first version, with the current
+     * value for anything that the first version does not hold (a snapshot from before R5-12 kept fewer parts). Without a first
+     * version it is shownOf(). The name and the word limit are the current ones. No new rules: it only chooses which values to show.
+     */
+    public static function shownAsReviewed(Submission $submission, int $limit): array
+    {
+        $first = $submission->firstVersion();
+        if ($first === null) {
+            return self::shownOf($submission, $limit);
+        }
+        $typed = [
+            'sub_title' => (string) ($first['title'] ?? ''),
+            'sub_format' => (string) ($first['extended'] ? $first['format'] : $submission->format),
+            'sub_strand' => (string) ($first['extended'] ? $first['strand'] : $submission->strand),
+            'sub_name' => (string) $submission->author_name,
+            'sub_affiliation' => (string) ($first['extended'] ? $first['affiliation'] : $submission->affiliation),
+            'sub_coauthors' => (string) ($first['extended'] ? $first['coauthors'] : $submission->coauthors),
+            'sub_references' => (string) $first['reference_list'],
+            'sub_keywords' => (string) $first['keywords'],
+        ];
+        $text = [];
+        foreach ($first['sections'] as $row) {
+            $text[$row['heading']] = $row['text'];
+        }
+        foreach (SubmissionWindow::HEADINGS as $n => $heading) {
+            $typed['sub_s'.$n] = $text[$heading] ?? '';
         }
 
         return self::shown($typed, $limit);

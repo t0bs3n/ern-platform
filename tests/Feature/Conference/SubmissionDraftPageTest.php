@@ -119,22 +119,31 @@ class SubmissionDraftPageTest extends TestCase
         $deleted->delete();
         $unknown = str_repeat('a', 48);
 
-        $answers = [];
-        foreach ([$unknown, $old, $gone] as $token) {
-            foreach (['get', 'post'] as $method) {
-                $answers[] = $method === 'get' ? $this->get($this->path($token)) : $this->post($this->path($token), ['do' => 'draft', 'sub_title' => 'Words']);
+        // R5-38: a post from the site itself with text shows that text (see SubmissionLinkRenewedTextTest); a GET and a post without
+        // text give the plain page. Within each kind the three answers are the same.
+        $kinds = [
+            'get' => fn (string $token) => $this->get($this->path($token)),
+            'empty post' => fn (string $token) => $this->post($this->path($token), ['do' => 'draft']),
+            'post with text' => fn (string $token) => $this->post($this->path($token), ['do' => 'draft', 'sub_title' => 'Words']),
+        ];
+        $firsts = [];
+        foreach ($kinds as $kind => $send) {
+            $answers = array_map($send, [$unknown, $old, $gone]);
+            $firsts[$kind] = $this->plain($answers[0]->getContent());
+            $first = $answers[0];
+            $first->assertNotFound()->assertSee('This link does not work anymore.')->assertSee('Questions? Write to '.config('ern.conference_email').'.');
+            foreach ($answers as $answer) {
+                $this->assertSame(404, $answer->getStatusCode(), $kind);
+                $this->assertSame($this->plain($first->getContent()), $this->plain($answer->getContent()), $kind);
+                foreach (['Cache-Control', 'Referrer-Policy', 'X-Robots-Tag', 'Content-Type'] as $header) {
+                    $this->assertSame($first->headers->get($header), $answer->headers->get($header), $kind.' '.$header);
+                }
+                $this->assertSame($kind === 'post with text', str_contains($answer->getContent(), 'Words'), $kind);
             }
         }
-        $first = $answers[0];
-        $first->assertNotFound()->assertSee('This link does not work anymore.')->assertSee('Questions? Write to '.config('ern.conference_email').'.');
-        foreach ($answers as $answer) {
-            $this->assertSame(404, $answer->getStatusCode());
-            $this->assertSame($this->plain($first->getContent()), $this->plain($answer->getContent()));
-            foreach (['Cache-Control', 'Referrer-Policy', 'X-Robots-Tag', 'Content-Type'] as $header) {
-                $this->assertSame($first->headers->get($header), $answer->headers->get($header), $header);
-            }
-            $this->assertStringNotContainsString('Words', $answer->getContent());
-        }
+        // A GET and a post without text give the same plain page.
+        $this->assertSame($firsts['get'], $firsts['empty post']);
+        $this->assertNotSame($firsts['get'], $firsts['post with text']);
     }
 
     public function test_a_token_of_the_wrong_shape_gives_the_normal_404(): void
@@ -513,7 +522,11 @@ class SubmissionDraftPageTest extends TestCase
             ->assertSee('A closed invented title')->assertSee('An invented text for the section Methods', false)
             ->assertDontSee('Save the draft')->assertDontSee('Preview and submit')->assertDontSee('Your text is still here');
         $this->assertStringNotContainsString('<textarea', $page->getContent());
-        $this->assertStringNotContainsString('<form', substr($page->getContent(), (int) strpos($page->getContent(), '<main')));
+        // R5-39: the only form is the one with "Delete this draft" (a confirmation step, nothing is deleted by it).
+        $main = substr($page->getContent(), (int) strpos($page->getContent(), '<main'));
+        $this->assertSame(1, substr_count($main, '<form'));
+        $this->assertSame(1, substr_count($main, '<button'));
+        $this->assertStringContainsString('name="do" value="delete"', $main);
         $this->assertSame(1, substr_count($page->getContent(), '<h1'));
     }
 

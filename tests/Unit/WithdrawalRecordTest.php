@@ -266,4 +266,49 @@ class WithdrawalRecordTest extends TestCase
         $this->assertFileExists($this->folder().'/abstracts-2026-12.txt');
         $this->assertFileExists($this->folder().'/abstracts-2026-09.txt.bak');
     }
+
+    public function test_a_submission_line_is_added_to_its_own_file_with_the_exact_shape_and_the_other_readers_never_see_it(): void
+    {
+        (new WithdrawalRecord)->appendSubmission([[41, 1797000000]]);
+        WithdrawalRecord::appendSubmissionSafely([[42, 1797000100]]);
+        (new WithdrawalRecord)->append([['unit', 12, 1795000000, 'share', 'speaker']]);
+        (new WithdrawalRecord)->appendAbstract([[31, 1797000000, 'hidden']]);
+
+        $now = Carbon::now()->getTimestamp();
+        $this->assertSame($now.' submission 41 1797000000 deleted'."\n".$now.' submission 42 1797000100 deleted'."\n", file_get_contents($this->folder().'/submissions-2026-12.txt'));
+        $this->assertSame('0600', substr(sprintf('%o', fileperms($this->folder().'/submissions-2026-12.txt')), -4));
+        $this->assertCount(1, (new WithdrawalRecord)->entries());
+        $this->assertCount(1, (new WithdrawalRecord)->abstractEntries());
+    }
+
+    public function test_a_submission_line_of_the_wrong_shape_is_refused_and_nothing_is_written(): void
+    {
+        try {
+            (new WithdrawalRecord)->appendSubmission([[41, 1797000000], [41, 'A title']]);
+            $this->fail('A value that is not a number must be refused.');
+        } catch (WithdrawalRecordException) {
+            $this->assertFileDoesNotExist($this->folder().'/submissions-2026-12.txt');
+        }
+        WithdrawalRecord::appendSubmissionSafely([]);
+        $this->assertFileDoesNotExist($this->folder().'/submissions-2026-12.txt');
+    }
+
+    public function test_prune_deletes_old_submission_month_files_and_nothing_else(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        foreach (['2026-08', '2026-09', '2026-10', '2026-12'] as $month) {
+            File::put($this->folder().'/submissions-'.$month.'.txt', "1797160000 submission 41 1797000000 deleted\n");
+        }
+        File::put($this->folder().'/submissions-2026-09.txt.bak', 'keep');
+        File::put($this->folder().'/submissions.txt', 'keep');
+
+        $this->assertSame(2, (new WithdrawalRecord)->prune());
+
+        $this->assertFileDoesNotExist($this->folder().'/submissions-2026-08.txt');
+        $this->assertFileDoesNotExist($this->folder().'/submissions-2026-09.txt');
+        $this->assertFileExists($this->folder().'/submissions-2026-10.txt');
+        $this->assertFileExists($this->folder().'/submissions-2026-12.txt');
+        $this->assertFileExists($this->folder().'/submissions-2026-09.txt.bak');
+        $this->assertFileExists($this->folder().'/submissions.txt');
+    }
 }

@@ -1,6 +1,6 @@
 @extends('admin.layout', ['tab' => 'conference', 'pageTitle' => 'Submissions | '.$conference->name.' | Admin area'])
 
-{{-- R5-07. Read only. The columns "Final decision" and "Sent to author" say the true state today; R5-10 and R5-11 fill them.
+{{-- R5-07. Read only. The column "Final decision" (R5-10) shows the saved result; "Sent to author" (R5-11) the date or "Not sent". The card "Send decisions" shows only for the final editor and admins.
      An own row (the signed-in person wrote it) shows the number and "Your own submission" and nothing else. --}}
 @php
     $base = route('admin.conference.submissions.index', $conference);
@@ -47,9 +47,18 @@
                                     <td>{{ $submission->strand }}<br>{{ \App\Conference\SubmissionWindow::FORMATS[$submission->format] ?? '' }}</td>
                                     <td>{{ \App\Conference\ReviewStatus::reviewersOf($submission) }}</td>
                                     <td>{{ \App\Conference\ReviewStatus::LABELS[\App\Conference\ReviewStatus::forSubmission($submission)] }}</td>
-                                    {{-- Filled by R5-10 (the decision) and R5-11 (the sending). --}}
-                                    <td class="x-muted">Not decided</td>
-                                    <td class="x-muted">Not sent</td>
+                                    {{-- R5-10 fills the decision; R5-11 the sending (the newest round's date, in the conference's zone). --}}
+                                    @php $newest = $submission->decisions->sortByDesc('round')->first(); @endphp
+                                    @if ($newest !== null)
+                                        <td>{{ \App\Models\SubmissionDecision::RESULTS[$newest->result] ?? '' }}</td>
+                                    @else
+                                        <td class="x-muted">Not decided @if ($submission->editor_conflict)<br><span class="x-small">Decided by an admin</span>@endif</td>
+                                    @endif
+                                    @if ($newest?->sent_at !== null)
+                                        <td>{{ $newest->sent_at->setTimezone($zone)->format('j F Y') }}</td>
+                                    @else
+                                        <td class="x-muted">Not sent</td>
+                                    @endif
                                     <td><a class="x-link" href="{{ route('admin.conference.submissions.show', [$conference, $submission]) }}">Open<span class="x-vh"> {{ $submission->reference }}</span></a></td>
                                 </tr>
                             @endif
@@ -58,6 +67,7 @@
                 </table>
             </div>
         @endif
+        @include('admin.conference.submissions._send-card')
         <p class="x-small x-muted" style="margin:0">Three separate things: the review status is internal, the final decision is saved by the editor, and "sent" shows what the author has received.</p>
     </div>
 @endsection

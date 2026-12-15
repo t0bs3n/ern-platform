@@ -70,3 +70,7 @@ Schedule::command('ern:delete-old-mailings')->daily();
 // Send the e-mails to all members in small batches (R8-06). A run takes 50 seconds at most; the lock frees itself after 10 minutes.
 // Without the smtp mailer and a from address the command does nothing.
 Schedule::command('ern:send-member-mailings')->everyMinute()->withoutOverlapping(10);
+
+// Send the decisions that "Send all saved decisions" marked, in small batches (R5-11). A run takes 30 seconds at most. Without the
+// smtp mailer and a from address the command does nothing.
+Schedule::command('ern:send-decisions')->everyMinute()->withoutOverlapping(10);

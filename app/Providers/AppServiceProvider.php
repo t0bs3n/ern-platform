@@ -135,6 +135,10 @@ class AppServiceProvider extends ServiceProvider
             ->by(LimitKey::for('submit-flood', LimitKey::network($request)))
             ->response(fn (Request $request, array $headers) => SubmitController::tooMany($request, $headers)));
 
+        // The contact change and "Make a new private link" of a submission (R5-13): 30 posts an hour per person, the two routes together.
+        RateLimiter::for('submission-contact', fn (Request $request) => Limit::perHour(30)
+            ->by(LimitKey::for('submission-contact', (string) $request->user()?->id)));
+
         // The private link of a submission (R5-04): 60 requests a minute from one network, pages and actions together. Never keyed by
         // the token. A refusal on an open draft shows the form again with the text, never through the session.
         RateLimiter::for('submission-link', fn (Request $request) => Limit::perMinute(60)
@@ -165,6 +169,17 @@ class AppServiceProvider extends ServiceProvider
             return [
                 Limit::perHour(5)->by(LimitKey::for('my-lectures-resend-net', LimitKey::network($request)))->response($refuse),
                 Limit::perHour(2)->by(LimitKey::for('my-lectures-resend-mail', LimitKey::email($request->input('email'))))->response($refuse),
+            ];
+        });
+
+        // "Send me my link again" for submissions (R5-06): the same limits as R3-16, counted on every post before validation and
+        // lookup. Keys through LimitKey. The site cap (50 e-mails a day) is counted in SubmissionLinkResender, for e-mails really sent.
+        RateLimiter::for('submission-resend', function (Request $request) {
+            $refuse = fn (Request $request, array $headers) => redirect('/submissions/link')->withErrors(['limit' => self::tooMany($headers)]);
+
+            return [
+                Limit::perHour(5)->by(LimitKey::for('submission-resend-net', LimitKey::network($request)))->response($refuse),
+                Limit::perHour(2)->by(LimitKey::for('submission-resend-mail', LimitKey::email($request->input('email'))))->response($refuse),
             ];
         });
 

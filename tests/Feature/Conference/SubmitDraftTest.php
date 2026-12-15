@@ -213,8 +213,10 @@ class SubmitDraftTest extends TestCase
             ->assertSee('You can close this page. The link brings you back to your draft until the deadline on Tuesday 9 March 2027, 23:59 (Raleigh time).');
         $this->assertSame('no-store, private', $page->headers->get('Cache-Control'));
         $html = $page->getContent();
-        $this->assertStringNotContainsString('/submissions/', $html);
-        $this->assertStringNotContainsString('<form', substr($html, (int) strpos($html, 'Your draft is saved')));
+        // The only address of a submission in the page is the fixed one of "Send me my link again" (R5-06), in the aside.
+        $this->assertStringNotContainsString('/submissions/', str_replace('/submissions/link', '', $html));
+        $this->assertSame(1, substr_count($html, '<form'));
+        $this->assertStringContainsString('action="'.route('submissions.link.send').'"', $html);
         $this->assertStringNotContainsString('Reference number', $html);
     }
 
