@@ -315,7 +315,16 @@ final class DecisionSender
      */
     public static function eligible(Conference $conference, User $person): Builder
     {
-        return self::scoped($conference, $person)->whereNull('submission_decisions.sent_at')
+        return self::eligibleIn([$conference->id], $person);
+    }
+
+    /**
+     * @param  list<int>  $conferenceIds
+     * @return Builder<SubmissionDecision>
+     */
+    public static function eligibleIn(array $conferenceIds, User $person): Builder
+    {
+        return self::scopedIn($conferenceIds, $person)->whereNull('submission_decisions.sent_at')
             ->where(function (Builder $round): void {
                 $round->where(fn (Builder $a) => $a->where('submission_decisions.round', 1)->where('submissions.status', Submission::SUBMITTED))
                     ->orWhere(fn (Builder $a) => $a->where('submission_decisions.round', 2)->where('submissions.status', Submission::REVISED));
@@ -330,9 +339,20 @@ final class DecisionSender
      */
     public static function scoped(Conference $conference, User $person): Builder
     {
+        return self::scopedIn([$conference->id], $person);
+    }
+
+    /**
+     * The same rule for several conferences at once (the overview lines of R5-17).
+     *
+     * @param  list<int>  $conferenceIds
+     * @return Builder<SubmissionDecision>
+     */
+    public static function scopedIn(array $conferenceIds, User $person): Builder
+    {
         $rows = SubmissionDecision::query()
             ->join('submissions', 'submissions.id', '=', 'submission_decisions.submission_id')
-            ->where('submissions.conference_id', $conference->id)
+            ->whereIn('submissions.conference_id', $conferenceIds)
             ->where('submissions.status', '!=', Submission::DRAFT)
             ->whereNotIn('submissions.id', SubmissionConflicts::ownedBy($person)->select('id'));
         if ($person->hasRole(Role::FinalEditor)) {

@@ -2715,7 +2715,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Note from R5-12: reuse `App\Conference\SubmissionRevision` (`dueOn`, `isOpen`, `submit`) for the member's page, and pass `$revisionDue` and `$revisionOpen` to `resources/views/submissions/_status.blade.php` (it shows the button "Revise the abstract", a POST with `do=revise`, only while `$revisionOpen`). The revision words are `revise`, `revision-edit`, `revision-preview` and `revision-submit`, as in `SubmissionPageController`; the name and address of a revision are the stored ones.
 - Test: a member sees only submissions with their `user_id`, never a guest submission with the same address; another member's page answers 404; the download lists both parts and leaves out what is named; after ending the membership the submission stays, unlinked, and its private link still works.
 
-### [ ] R5-17 Overview lines for submissions
+### [x] R5-17 Overview lines for submissions (2026-12-15)
 - Model: sonnet
 - Needs: R5-11, R5-12, R5-09
 - Can: The conference team, the final editor and each reviewer see on the admin overview what waits for them.
