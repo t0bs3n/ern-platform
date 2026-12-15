@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Conference\SubmissionWindow;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -16,7 +17,7 @@ use Illuminate\Support\Str;
  * Six invented submissions, one in every state, for an invented draft conference ERNC99 (R5-02), so that the later tasks of
  * release 5 can be tried locally and tested. Everything is written by hand, never with Faker: no title, name or text comes from
  * the mockup or from a real submission, every address ends in `@example.org`, and every institution says "(example)". The
- * private links are never printed: only the hash of a random token is stored, so no seeded link exists. Reviews (R5-08) are added in a separate step. Local copies and tests
+ * private links are never printed: only the hash of a random token is stored, so no seeded link exists. Reviews (R5-08) and sent decisions (R5-10) are added in separate steps. Local copies and tests
  * only; called by DatabaseSeeder, never by ContentSeeder, and it refuses on staging and live. ERNC99 starts as a draft, so
  * the Submit tab does not show it; publish it in the Conference tab to try the form. Seeding twice adds nothing.
  */
@@ -39,6 +40,7 @@ class SubmissionSeeder extends Seeder
             $this->submissions($conference);
         }
         $this->reviews($conference);
+        $this->decisions($conference);
     }
 
     private function submissions(Conference $conference): void
@@ -112,6 +114,38 @@ class SubmissionSeeder extends Seeder
                 'submission_id' => $submission->id, 'reviewer_id' => $reviewer->id, 'assigned_by' => $lukas?->id, 'status' => $status,
                 'recommendation' => $recommendation, 'comments' => $comments, 'assigned_at' => $assigned,
                 'completed_at' => $status === SubmissionReview::DONE ? $assigned->copy()->addDays(5) : null,
+            ])->save();
+        }
+    }
+
+    /**
+     * R5-10: the sent decisions of the three submissions that are past review, so that each state matches its row. ERNC99-005 was
+     * asked for revisions in round 1 and has been revised since; it has no round-2 decision yet. The feedback is written by hand,
+     * never from the mockup. Only when no decision of ERNC99 exists yet; the member who decided is the invented final editor.
+     */
+    private function decisions(Conference $conference): void
+    {
+        if (SubmissionDecision::query()->whereIn('submission_id', $conference->submissions()->select('id'))->exists()) {
+            return;
+        }
+        $lukas = User::query()->where('email', 'lukas.brandt@example.test')->first();
+        $byReference = $conference->submissions()->get()->keyBy('reference');
+
+        // [reference, round, result, feedback]
+        $rows = [
+            ['ERNC99-003', 1, SubmissionDecision::ACCEPT, 'A clear idea for a poster. Please bring a printed example of the club questions.'],
+            ['ERNC99-004', 1, SubmissionDecision::REVISE, "Please give the number of visits and how long each lasted.\n\nPlease also say how consent was asked from the children."],
+            ['ERNC99-005', 1, SubmissionDecision::REVISE, 'Please name the sponsors in one sentence and say how they were chosen.'],
+        ];
+        foreach ($rows as $i => [$reference, $round, $result, $feedback]) {
+            $submission = $byReference->get($reference);
+            if ($submission === null) {
+                continue;
+            }
+            $saved = now()->subDays(10 - $i);
+            (new SubmissionDecision)->forceFill([
+                'submission_id' => $submission->id, 'round' => $round, 'result' => $result, 'feedback' => $feedback,
+                'decided_by' => $lukas?->id, 'saved_at' => $saved, 'sent_at' => $saved->copy()->addDay(),
             ])->save();
         }
     }

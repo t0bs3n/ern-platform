@@ -76,6 +76,15 @@ class ContentLog extends Model
 
     public const CONFLICT = 'conflict';
 
+    // The final editor's decision (R5-10). Ids only: never a result or a word of the feedback.
+    public const DECIDED = 'decided';
+
+    public const DECISION_REMOVED = 'decision_removed';
+
+    public const EDITOR_CONFLICT = 'editor_conflict';
+
+    public const EDITOR_CLEARED = 'editor_cleared';
+
     public const LINKED = 'linked';
 
     public const UNLINKED = 'unlinked';

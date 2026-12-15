@@ -6,6 +6,7 @@ use App\Conference\WordCount;
 use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
@@ -243,6 +244,51 @@ class SubmissionSeederTest extends TestCase
 
         foreach (SubmissionReview::whereNotNull('comments')->pluck('comments') as $comment) {
             foreach (preg_split('/(?<=\.)\s+/', $comment) ?: [] as $sentence) {
+                $this->assertFalse(str_contains($mockup, mb_strtolower($sentence)), 'Found in the mockup: '.$sentence);
+            }
+        }
+    }
+
+    public function test_the_seeder_adds_sent_decisions_that_match_the_states_once(): void
+    {
+        $this->seedReviewers();
+        $this->seed(SubmissionSeeder::class);
+        $this->seed(SubmissionSeeder::class);
+
+        $this->assertSame(3, SubmissionDecision::count());
+        $byReference = fn (string $reference) => SubmissionDecision::query()
+            ->whereIn('submission_id', Submission::where('reference', $reference)->select('id'))->orderBy('round')->get();
+        $lukas = User::where('email', 'lukas.brandt@example.test')->value('id');
+
+        $this->assertSame([[1, 'accept']], $byReference('ERNC99-003')->map(fn ($r) => [$r->round, $r->result])->all());
+        $this->assertSame([[1, 'revise']], $byReference('ERNC99-004')->map(fn ($r) => [$r->round, $r->result])->all());
+        // Revised since, and no round-2 decision yet.
+        $this->assertSame([[1, 'revise']], $byReference('ERNC99-005')->map(fn ($r) => [$r->round, $r->result])->all());
+        foreach (['ERNC99-001', 'ERNC99-002'] as $reference) {
+            $this->assertCount(0, $byReference($reference));
+        }
+        foreach (SubmissionDecision::all() as $row) {
+            $this->assertNotNull($row->sent_at);
+            $this->assertNotNull($row->saved_at);
+            $this->assertSame($lukas, $row->decided_by);
+            $this->assertNotEmpty($row->feedback);
+        }
+        // The seeded rows are in the table and the page.
+        $team = User::factory()->withRoles(Role::ConferenceTeam)->create();
+        $this->actingAs($team)->get('/admin/conference/ernc99/submissions')->assertOk()->assertSee('Acceptance subject to revisions')->assertSee('Not decided');
+    }
+
+    public function test_the_seeded_feedback_is_not_from_the_mockup(): void
+    {
+        $this->seedReviewers();
+        $this->seed(SubmissionSeeder::class);
+        $mockup = mb_strtolower((string) file_get_contents(base_path('docs/mockup/data.json')));
+        foreach (glob(base_path('docs/mockup/js/*.js')) ?: [] as $file) {
+            $mockup .= "\n".mb_strtolower((string) file_get_contents($file));
+        }
+
+        foreach (SubmissionDecision::pluck('feedback') as $feedback) {
+            foreach (preg_split('/(?<=\.)\s+/', (string) $feedback) ?: [] as $sentence) {
                 $this->assertFalse(str_contains($mockup, mb_strtolower($sentence)), 'Found in the mockup: '.$sentence);
             }
         }

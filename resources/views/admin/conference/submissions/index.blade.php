@@ -1,6 +1,6 @@
 @extends('admin.layout', ['tab' => 'conference', 'pageTitle' => 'Submissions | '.$conference->name.' | Admin area'])
 
-{{-- R5-07. Read only. The columns "Final decision" and "Sent to author" say the true state today; R5-10 and R5-11 fill them.
+{{-- R5-07. Read only. The column "Final decision" (R5-10) shows the saved result; "Sent to author" says the true state today and R5-11 fills it.
      An own row (the signed-in person wrote it) shows the number and "Your own submission" and nothing else. --}}
 @php
     $base = route('admin.conference.submissions.index', $conference);
@@ -47,8 +47,13 @@
                                     <td>{{ $submission->strand }}<br>{{ \App\Conference\SubmissionWindow::FORMATS[$submission->format] ?? '' }}</td>
                                     <td>{{ \App\Conference\ReviewStatus::reviewersOf($submission) }}</td>
                                     <td>{{ \App\Conference\ReviewStatus::LABELS[\App\Conference\ReviewStatus::forSubmission($submission)] }}</td>
-                                    {{-- Filled by R5-10 (the decision) and R5-11 (the sending). --}}
-                                    <td class="x-muted">Not decided</td>
+                                    {{-- R5-10 fills the decision; R5-11 fills the sending. --}}
+                                    @php $newest = $submission->decisions->sortByDesc('round')->first(); @endphp
+                                    @if ($newest !== null)
+                                        <td>{{ \App\Models\SubmissionDecision::RESULTS[$newest->result] ?? '' }}</td>
+                                    @else
+                                        <td class="x-muted">Not decided @if ($submission->editor_conflict)<br><span class="x-small">Decided by an admin</span>@endif</td>
+                                    @endif
                                     <td class="x-muted">Not sent</td>
                                     <td><a class="x-link" href="{{ route('admin.conference.submissions.show', [$conference, $submission]) }}">Open<span class="x-vh"> {{ $submission->reference }}</span></a></td>
                                 </tr>

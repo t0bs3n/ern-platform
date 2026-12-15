@@ -36,7 +36,9 @@ class MyReviewsController extends Controller
             $rows = SubmissionReview::query()->where('reviewer_id', $user->id)
                 ->whereIn('status', [SubmissionReview::OPEN, SubmissionReview::DONE])
                 ->with([
-                    'submission:id,conference_id,reference,title,strand,format,status,user_id,email',
+                    // The decision flag is read here for every row at once: ReviewerAssignment::isOpenFor() uses it and asks nothing more.
+                    'submission' => fn ($submission) => $submission->select(['id', 'conference_id', 'reference', 'title', 'strand', 'format', 'status', 'user_id', 'email'])
+                        ->withExists(['decisions as has_round_one_decision' => fn ($decisions) => $decisions->where('round', 1)]),
                     'submission.conference:id,submission_deadline_at',
                 ])->get()
                 ->filter(fn (SubmissionReview $row) => $row->submission !== null && ! $row->submission->isDraft())

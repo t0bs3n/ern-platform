@@ -173,6 +173,12 @@ class Submission extends Model
         return $this->hasMany(SubmissionReview::class);
     }
 
+    /** @return HasMany<SubmissionDecision, $this> */
+    public function decisions(): HasMany
+    {
+        return $this->hasMany(SubmissionDecision::class);
+    }
+
     /** @return BelongsTo<ConferenceAbstract, $this> */
     public function conferenceAbstract(): BelongsTo
     {

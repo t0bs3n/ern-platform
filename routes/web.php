@@ -45,6 +45,7 @@ use App\Http\Controllers\Admin\ProposalSlidesController;
 use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
+use App\Http\Controllers\Admin\SubmissionDecisionController;
 use App\Http\Controllers\Admin\SubmissionReviewerController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TeachingUnitAbstractController;
@@ -517,6 +518,21 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             ->middleware('can:assignReviewers,submission')->name('store');
         Route::delete('{review}', [SubmissionReviewerController::class, 'destroy'])->whereNumber(['submission', 'review'])
             ->middleware('can:assignReviewers,submission')->name('destroy');
+    });
+
+    // The final decision of a submission (R5-10): the final editor and admins (`decide-submissions`), and the policies of
+    // SubmissionPolicy: `decide` (never their own submission, never a draft; not the final editor once the conflict is declared),
+    // `declareEditorConflict` (the holder of the final editor role only) and `clearEditorConflict` (admins only). Another
+    // conference's submission answers 404 (scoped bindings).
+    Route::middleware('can:decide-submissions')->prefix('conference/{conference}/submissions/{submission}')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::put('decision', [SubmissionDecisionController::class, 'update'])->whereNumber('submission')
+            ->middleware('can:decide,submission')->name('decision.update');
+        Route::delete('decision', [SubmissionDecisionController::class, 'destroy'])->whereNumber('submission')
+            ->middleware('can:decide,submission')->name('decision.destroy');
+        Route::post('editor-conflict', [SubmissionDecisionController::class, 'declareConflict'])->whereNumber('submission')
+            ->middleware('can:declareEditorConflict,submission')->name('editor-conflict.store');
+        Route::delete('editor-conflict', [SubmissionDecisionController::class, 'clearConflict'])->whereNumber('submission')
+            ->middleware('can:clearEditorConflict,submission')->name('editor-conflict.destroy');
     });
 
     // Content tab (R1-01): news and pages, for editors.

@@ -2620,7 +2620,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The link "My reviews" on the Conference tab for a reviewer without another role: it replaces the sentence "The submissions for review will appear here." (moved here from R5-07, because the address `/admin/conference/reviews` is built by this task).
 - Test: a reviewer sees only their own rows; another reviewer's row answers 404; an admin who is not the reviewer gets 404 on the row; saving needs both fields; a change after the decision is refused; the conflict hands back, empties the text and removes the person from the pool; the page holds no e-mail address and not the other review; a member, the conference team without the role and a guest are refused (403, sign-in).
 
-### [ ] R5-10 The final decision: save, preview and change
+### [x] R5-10 The final decision: save, preview and change (2026-12-15)
 - Model: opus
 - Needs: R5-09, question 3
 - Can: The final editor writes the feedback for the authors, chooses the decision, sees the e-mail before anything is sent, and can still change it.
@@ -2649,6 +2649,8 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The history of the submission lists each sent decision with its date.
   - Log: `submission` / `sent` per e-mail (ids only).
   - R5-07 shows "Not sent" in the column "Sent to author" and has no history. This task fills the column (the date, or "Not sent") and adds the history of sent decisions to the submission page.
+  - Note from R5-10: the e-mail class `App\Mail\SubmissionDecided` (six values: conference, reference, the word the author reads, the due date text or null, whether there is feedback, the link) and the body partial `resources/views/mail/_submission-decided-body.blade.php` already exist, and the preview in `resources/views/admin/conference/submissions/_decision.blade.php` uses the same partial, so this task only sends it (the author's word is `SubmissionDecision::AUTHOR_WORDS`). Add "Send to the author" next to "Change the decision" in `_decision.blade.php` (the policy is `SubmissionPolicy::decide`). Check the due date again at sending (R5-10 checks it only when the decision is saved). The ERNC99 seeder rows already carry `sent_at`; the model refuses any change to a row whose `sent_at` is set (the sending itself sets it on an unsent row). The 419 handler and the lock order (submission row first, `FinalDecision`) are the pattern for the new routes.
+  - Note from the R5-10 review: store the "Revised abstracts due on" date on the decision row when it is sent, and show that stored date in the "What the author received" box (today the box prints the conference's current date, which the team may change after sending).
   - Note from R5-05: fill `$feedback` in `SubmissionPageController::render()` from the newest SENT decision of the current round (the slot is there and always empty; `_status` shows it only for Revisions requested, Not accepted and Accepted). Add the tests "feedback only after sending" and "a saved, unsent decision shows In review". Also test that In review and Revision received hide feedback that exists.
 - Test: sending makes a new link (the old one stops), sets the state and the time and writes one log line; a mail failure changes nothing; "Send all" sends in batches and never twice (two runs at once); a decision changed after "Send all" was pressed is sent as changed; the e-mail holds no title, feedback, reviewer word or name except the address line; the author page shows the feedback only after sending; the final editor's own submission is refused; access as stated for the release.
 
@@ -2663,6 +2665,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - After the due date: "The date for the revision has passed. Please write to <conference address> and name your reference number."
   - E-mail `RevisionReceived` (fixed text, the reference number, no link).
   - The team's page shows "Show the first version" and the round 2 decision form (R5-10); no new review.
+  - Note from R5-10: the round-2 decision form exists (`FinalDecision::currentRound()` gives 2 for a `revised` submission, no new review is needed, and "Acceptance subject to revisions" is not offered in round 2). A decision of "Acceptance subject to revisions" cannot be saved without a "Revised abstracts due on" date of today or later in the conference's zone, so this task can rely on `revisions_due_on` being set when a submission is `revising`.
   - Decide which version a reviewer sees after a revision: R5-09's review page shows the current abstract, read only. A reviewer who has finished a review may find the text changed under it.
   - Note from R5-05: the button "Revise the abstract" goes into `resources/views/submissions/_status.blade.php`, in the card, for the state `revise`.
 - Test: only a `revising` submission can be revised, once; after the due date it is refused; `before_revision` keeps the first text; the e-mail has no link and no typed text; the address cannot be changed by the revision; the second decision and its sending work like the first.

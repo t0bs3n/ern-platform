@@ -4,6 +4,7 @@ namespace App\Conference;
 
 use App\Models\ContentLog;
 use App\Models\Submission;
+use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -28,12 +29,25 @@ final class ReviewerAssignment
     public const NOT_IN_LIST = 'Please choose from the list.';
 
     /**
-     * Whether the reviewers of this submission may still be chosen or removed. Today: it is submitted and no decision was sent.
-     * R5-10 adds: and no round-1 decision is saved. The one place for the rule.
+     * Whether the reviewers of this submission may still be chosen or removed, and a review still saved or handed back: it is
+     * submitted and no round-1 decision is saved (a saved row counts, sent or not; removing it with "Change the decision" opens
+     * the reviews again). The one place for the rule.
+     *
+     * If the model carries the attribute `has_round_one_decision` (from `withExists()`), that value is used, so a list does not
+     * ask once per row. Otherwise one `exists()` query runs. Every writer (assign, remove, OwnReview, FinalDecision) uses the
+     * freshly locked row, which never carries the attribute, so it always asks the database inside the lock. Only the read pages
+     * use the preloaded value.
      */
     public static function isOpenFor(Submission $submission): bool
     {
-        return $submission->status === Submission::SUBMITTED;
+        if ($submission->status !== Submission::SUBMITTED) {
+            return false;
+        }
+        if (array_key_exists('has_round_one_decision', $submission->getAttributes())) {
+            return ! (bool) $submission->getAttribute('has_round_one_decision');
+        }
+
+        return ! SubmissionDecision::query()->where('submission_id', $submission->id)->where('round', 1)->exists();
     }
 
     /**

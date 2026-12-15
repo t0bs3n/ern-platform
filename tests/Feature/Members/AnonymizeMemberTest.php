@@ -23,6 +23,7 @@ use App\Models\MemberMailingFailure;
 use App\Models\ProposalFeedback;
 use App\Models\Publication;
 use App\Models\Submission;
+use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\TeamSignIn;
 use App\Models\User;
@@ -523,5 +524,17 @@ class AnonymizeMemberTest extends TestCase
         // The team member who asked the reviewer leaves: the id is only a number that points nowhere (the key empties it).
         app(AnonymizeMember::class)($team, now());
         $this->assertSame($team->id, $done->fresh()->assigned_by);
+    }
+
+    public function test_the_final_editor_who_leaves_stays_as_an_id_on_a_saved_decision(): void
+    {
+        $editor = User::factory()->withRoles(Role::FinalEditor)->create();
+        $row = SubmissionDecision::factory()->create(['decided_by' => $editor->id, 'feedback' => 'An invented note.']);
+
+        app(AnonymizeMember::class)($editor, now());
+
+        $this->assertSame('keep', AnonymizeMember::REFERENCES['submission_decisions.decided_by']);
+        $this->assertSame($editor->id, $row->fresh()->decided_by);
+        $this->assertSame('An invented note.', $row->fresh()->feedback);
     }
 }

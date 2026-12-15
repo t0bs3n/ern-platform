@@ -2,6 +2,7 @@
 
 use App\Conference\SubmissionForm;
 use App\Http\Controllers\Admin\MyReviewsController;
+use App\Http\Controllers\Admin\SubmissionDecisionController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
@@ -87,6 +88,11 @@ return Application::configure(basePath: dirname(__DIR__))
             // And for the review form (R5-09): a long review is never lost to a timeout, also only for a post from the site itself.
             if ($e->getStatusCode() === 419 && $request->routeIs('admin.conference.reviews.update') && ConcernController::isSameSite($request)) {
                 return MyReviewsController::expired($request);
+            }
+
+            // And for the decision form (R5-10): the feedback is never lost to a timeout, also only for a post from the site itself.
+            if ($e->getStatusCode() === 419 && $request->routeIs('admin.conference.submissions.decision.update') && ConcernController::isSameSite($request)) {
+                return SubmissionDecisionController::expired($request);
             }
 
             return null;

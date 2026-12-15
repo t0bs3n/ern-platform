@@ -1,7 +1,7 @@
 @extends('admin.layout', ['tab' => 'conference', 'pageTitle' => $submission->reference.' | '.$conference->name.' | Admin area'])
 
 {{-- R5-07. Read only. The page title holds the number, never the title. The e-mail address is not on this page.
-     Section 1 (R5-08) shows the reviews; section 2 says the true state today; R5-10 fills the decision, R5-11 the history. --}}
+     Section 1 (R5-08) shows the reviews; section 2 (R5-10) the final decision and the preview of the e-mail; R5-11 adds the history. --}}
 @php
     $paragraphs = fn (string $text) => array_map(fn (string $paragraph) => preg_split('/\R/u', $paragraph), preg_split('/\R\s*\R/u', trim($text)));
 @endphp
@@ -28,8 +28,7 @@
                 @include('admin.conference.submissions._reviews')
             </div>
             <div>
-                <h3 class="x-h4" style="margin-top:0">2. Final decision by the editor</h3>
-                <p>Not decided.</p>
+                @include('admin.conference.submissions._decision')
             </div>
         </div>
 
