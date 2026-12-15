@@ -90,14 +90,19 @@ class ConferenceSubmissionPageTest extends TestCase
             ->assertSee('The first invented reference.')->assertSee('first, invented')->assertSee('Revised on 25 November 2028, 15:00 (Raleigh time)');
     }
 
-    public function test_no_email_address_token_or_reviewer_form_on_the_page(): void
+    public function test_the_email_address_is_only_inside_the_contact_form_for_the_team_and_never_a_token_or_a_reviewer_form(): void
     {
         $submission = Submission::factory()->create(['conference_id' => $this->conference->id, 'email' => 'unique.private.person@mail.invalid']);
 
-        $this->actingAs($this->team)->get('/admin/conference/ernc28/submissions/'.$submission->id)->assertOk()->assertDontSee('unique.private.person@mail.invalid');
-        $page = $this->actingAs($this->team)->get('/admin/conference/ernc28/submissions/'.$submission->id)->assertOk()
-            ->assertDontSee($submission->token_hash)->assertDontSee('<form', false)
-            ->assertDontSee('Assign')->assertDontSee('Your recommendation');
+        // R5-13 (decided by Tobi on 15 December 2026): once, as the value of the field of the contact form, for the team and admins.
+        $html = $this->actingAs($this->team)->get('/admin/conference/ernc28/submissions/'.$submission->id)->assertOk()
+            ->assertDontSee($submission->token_hash)->assertDontSee('Assign')->assertDontSee('Your recommendation')->getContent();
+        $this->assertSame(1, substr_count($html, 'unique.private.person@mail.invalid'));
+        $this->assertStringContainsString('name="email" type="email" maxlength="255" value="unique.private.person@mail.invalid"', $html);
+
+        $editor = User::factory()->withRoles(Role::FinalEditor)->create();
+        $page = $this->actingAs($editor)->get('/admin/conference/ernc28/submissions/'.$submission->id)->assertOk()
+            ->assertDontSee($submission->token_hash)->assertDontSee('<form', false)->assertDontSee('Assign')->assertDontSee('Your recommendation');
         $this->assertStringNotContainsString('mail.invalid', $page->getContent());
     }
 

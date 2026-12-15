@@ -7,6 +7,7 @@ use App\Conference\FinalDecision;
 use App\Conference\ReviewerAssignment;
 use App\Conference\ReviewStatus;
 use App\Conference\SubmissionConflicts;
+use App\Conference\SubmissionContact;
 use App\Conference\SubmissionForm;
 use App\Conference\SubmissionRevision;
 use App\Http\Controllers\Controller;
@@ -23,7 +24,8 @@ use Illuminate\View\View;
  * The submissions of a conference on the Conference tab (R5-07), read only, for the conference team, the final editor and
  * admins (the gate `see-submissions` on the routes). A person's own submission is never shown to them: the list shows the number
  * and "Your own submission" and nothing else, and the page answers 403 (App\Policies\SubmissionPolicy). Reading writes nothing.
- * The e-mail address is not read into the page and cannot be searched.
+ * The e-mail address is not read into the list and cannot be searched. On the page of one submission it is read only for a person
+ * who may change it (the conference team and admins, R5-13), and only into the contact form.
  */
 class ConferenceSubmissionController extends Controller
 {
@@ -110,7 +112,12 @@ class ConferenceSubmissionController extends Controller
             ? SubmissionConflicts::reviewerPool($submission)->get(['users.id', 'users.first_name', 'users.last_name', 'users.institution'])
             : collect();
 
-        return view('admin.conference.submissions.show', [
+        // R5-13: the contact box, only for the people the policy allows. The address goes nowhere else on the page.
+        $contact = $request->user()->can('changeContact', $submission)
+            ? ['contactHash' => SubmissionContact::contactHash($submission->author_name, $submission->email), 'contactEmail' => (string) $submission->email]
+            : [];
+
+        return view('admin.conference.submissions.show', $contact + [
             'reviews' => $reviews,
             'freePlaces' => $free,
             'reviewsOpen' => $open,

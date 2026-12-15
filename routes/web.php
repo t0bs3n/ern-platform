@@ -45,7 +45,9 @@ use App\Http\Controllers\Admin\ProposalSlidesController;
 use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
+use App\Http\Controllers\Admin\SubmissionContactController;
 use App\Http\Controllers\Admin\SubmissionDecisionController;
+use App\Http\Controllers\Admin\SubmissionDeleteController;
 use App\Http\Controllers\Admin\SubmissionReviewerController;
 use App\Http\Controllers\Admin\SubmissionSendController;
 use App\Http\Controllers\Admin\SystemController;
@@ -523,6 +525,24 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             ->middleware('can:assignReviewers,submission')->name('store');
         Route::delete('{review}', [SubmissionReviewerController::class, 'destroy'])->whereNumber(['submission', 'review'])
             ->middleware('can:assignReviewers,submission')->name('destroy');
+    });
+
+    // The corresponding author's contact and a new private link (R5-13): the conference team and admins (`manage-conference`), and the
+    // policy `changeContact` (never their own submission, an admin included; never a draft). 30 posts an hour per person, both routes together (the named limit `submission-contact`).
+    Route::middleware('can:manage-conference')->prefix('conference/{conference}/submissions/{submission}')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::put('contact', [SubmissionContactController::class, 'contact'])->whereNumber('submission')
+            ->middleware(['can:changeContact,submission', 'throttle:submission-contact'])->name('contact');
+        Route::post('link', [SubmissionContactController::class, 'link'])->whereNumber('submission')
+            ->middleware(['can:changeContact,submission', 'throttle:submission-contact'])->name('link');
+    });
+
+    // Deleting a submission on request (R5-13): admins only, the policy `delete` (never their own submission, never a draft), and then the
+    // fresh password check. The gates come first, so a wrong role gets 403 and never the password page.
+    Route::middleware('can:administer')->prefix('conference/{conference}/submissions/{submission}')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::get('delete', [SubmissionDeleteController::class, 'confirm'])->whereNumber('submission')
+            ->middleware(['can:delete,submission', 'password.confirm'])->name('delete');
+        Route::delete('/', [SubmissionDeleteController::class, 'destroy'])->whereNumber('submission')
+            ->middleware(['can:delete,submission', 'password.confirm'])->name('destroy');
     });
 
     // The final decision of a submission (R5-10): the final editor and admins (`decide-submissions`), and the policies of

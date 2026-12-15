@@ -88,6 +88,11 @@ class ContentLog extends Model
     // A decision was sent to the author (R5-11). Ids only: the submission, and the person who pressed the button.
     public const SENT = 'sent';
 
+    // The conference team changed the corresponding author's name or address, or made a new private link (R5-13). Ids only.
+    public const CONTACT_CHANGED = 'contact_changed';
+
+    public const LINK_RENEWED = 'link_renewed';
+
     public const LINKED = 'linked';
 
     public const UNLINKED = 'unlinked';

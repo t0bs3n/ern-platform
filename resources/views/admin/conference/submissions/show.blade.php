@@ -1,6 +1,6 @@
 @extends('admin.layout', ['tab' => 'conference', 'pageTitle' => $submission->reference.' | '.$conference->name.' | Admin area'])
 
-{{-- R5-07. Read only. The page title holds the number, never the title. The e-mail address is not on this page.
+{{-- R5-07. The page title holds the number, never the title. The e-mail address is only inside the contact form of R5-13 (team and admin only).
      Section 1 (R5-08) shows the reviews; section 2 (R5-10) the final decision and the preview of the e-mail; R5-11 adds the history of sent decisions. --}}
 @php
     $firstDays = collect($firstVersion['unavailable_days'] ?? [])->sort()->map(fn (string $day) => \Carbon\CarbonImmutable::parse($day)->format('l j F Y'))->values()->all();
@@ -36,6 +36,13 @@
                 @include('admin.conference.submissions._history')
             </div>
         </div>
+
+        @isset($contactHash)
+            @include('admin.conference.submissions._contact')
+        @endisset
+        @can('delete', $submission)
+            <p style="margin:0"><a class="x-link" href="{{ route('admin.conference.submissions.delete', [$conference, $submission]) }}">Delete this submission</a></p>
+        @endcan
 
         <div>
             <h3 class="x-h4" style="margin-top:0">The abstract</h3>

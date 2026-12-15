@@ -75,4 +75,30 @@ class SubmissionPolicy
 
         return $this->view($user, $submission);
     }
+
+    /**
+     * Who may change the corresponding author's name or address and make a new private link (R5-13): the roles of `manage-conference`
+     * (else 403), then the same rules as view(): never their own submission (403, an admin included), never a draft (404).
+     */
+    public function changeContact(User $user, Submission $submission): bool|Response
+    {
+        if (! $user->hasRole(...Permissions::GATES['manage-conference'])) {
+            return false;
+        }
+
+        return $this->view($user, $submission);
+    }
+
+    /**
+     * Who may delete a submission at once (R5-13): admins only (else 403), then the rules of view(): never their own submission
+     * (403, before any password page), never a draft (404).
+     */
+    public function delete(User $user, Submission $submission): bool|Response
+    {
+        if (! $user->hasRole(Role::Admin)) {
+            return false;
+        }
+
+        return $this->view($user, $submission);
+    }
 }
