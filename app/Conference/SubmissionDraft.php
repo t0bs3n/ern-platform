@@ -2,11 +2,12 @@
 
 namespace App\Conference;
 
+use App\Models\ContentLog;
 use App\Models\Submission;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The two things an author does to a stored draft through its private link (R5-04): "Save the draft" and "Submit now". One place,
+ * The things an author does to a stored draft through its private link (R5-04, R5-39): "Save the draft", "Submit now" and "Delete this draft". One place,
  * so that the member's page (R5-16) uses the same code and the same locks.
  *
  * Both re-read the row under a lock and act only while it is still a draft, so a late save from a second tab can never overwrite
@@ -68,6 +69,32 @@ final class SubmissionDraft
             SubmissionNumber::assign($row);
 
             return ['result' => 'submitted', 'submission' => $row];
+        });
+    }
+
+    /**
+     * "Delete this draft" (R5-39): the row is locked first (and nothing else: no number is taken, so no deadlock with `submit()`),
+     * read again, and removed only while it is still a draft. The log line holds the submission id and no actor. The record line for a
+     * restore is written by the caller after the commit.
+     *
+     * @return array{result: string, created: int} `deleted`, `submitted` (it is not a draft any more: nothing was changed) or `gone`; `created` is the creation time (unix seconds) of a deleted row
+     */
+    public static function delete(Submission $submission): array
+    {
+        return DB::transaction(function () use ($submission): array {
+            $row = Submission::query()->whereKey($submission->id)->lockForUpdate()->first();
+            if ($row === null) {
+                return ['result' => 'gone', 'created' => 0];
+            }
+            if (! $row->isDraft()) {
+                return ['result' => 'submitted', 'created' => 0];
+            }
+
+            $created = (int) $row->created_at?->getTimestamp();
+            SubmissionDeleter::remove($row);
+            ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::DELETED, null, $row->id);
+
+            return ['result' => 'deleted', 'created' => $created];
         });
     }
 }

@@ -15,6 +15,7 @@ use App\Models\Submission;
 use App\Models\SubmissionDecision;
 use App\Providers\AppServiceProvider;
 use App\Support\Input;
+use App\Teaching\WithdrawalRecord;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
@@ -38,6 +39,9 @@ use Throwable;
  *   of the row are never changed through the link: a forwarded link can change the text, never the address (so never where the
  *   confirmation and the decision go). A member's draft keeps the stored name as well.
  * - The typed text is view data of one answer, never in the session. Every refusal (422, 419, 429, the deadline) shows it again.
+ *
+ * R5-39: a draft takes two more words of `do`: `delete` (the confirmation page, nothing changes) and `delete-now` (SubmissionDraft::delete, then the
+ * record line for a restore, no e-mail). Both work before and after the deadline. A row that is not a draft is never deleted here.
  *
  * R5-12: a `revising` row takes four more words of `do`: `revise` (the form, filled from the row), `revision-edit`, `revision-preview`
  * and `revision-submit`. The name and the address of a revision are always the stored ones, whoever is signed in. See SubmissionRevision.
@@ -84,6 +88,13 @@ class SubmissionPageController extends Controller
             return $this->afterSubmit($request, $submission, $conference, $do);
         }
         $typed = self::posted($request, $submission);
+        // R5-39: a draft can be deleted before and after the deadline.
+        if ($do === 'delete') {
+            return self::render($submission, $conference, 'delete', $typed);
+        }
+        if ($do === 'delete-now') {
+            return $this->deleteDraft($submission, $conference);
+        }
         if (! $conference->submissionWindow()->isOpen()) {
             return self::closed($submission, $conference, $typed, posted: true);
         }
@@ -286,6 +297,26 @@ class SubmissionPageController extends Controller
         $submission->refresh();
 
         return self::render($submission, $conference, 'form', SubmissionForm::typedOf($submission), notice: 'Your draft is saved.');
+    }
+
+    /**
+     * "Delete this draft" (R5-39), second step: the row is locked and checked again (see SubmissionDraft::delete). No e-mail. The
+     * record line for a restore is written after the commit. A row that is not a draft any more stays and gets the usual notice.
+     */
+    private function deleteDraft(Submission $submission, Conference $conference): Response
+    {
+        $done = SubmissionDraft::delete($submission);
+        if ($done['result'] === 'gone') {
+            return self::invalid();
+        }
+        if ($done['result'] === 'submitted') {
+            $row = $submission->fresh() ?? $submission;
+
+            return self::render($row, $conference, 'submitted', [], notice: self::SUBMITTED_ALREADY);
+        }
+        WithdrawalRecord::appendSubmissionSafely([[$submission->id, $done['created']]]);
+
+        return self::render($submission, $conference, 'deleted', []);
     }
 
     /** "Preview and submit": the full rules and the word limit; nothing is stored. */

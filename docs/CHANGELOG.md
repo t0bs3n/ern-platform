@@ -187,3 +187,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-15 R5-06: "Lost the link?": an author enters their e-mail address and gets new links to their drafts and submissions; the answer never tells whether the address is known.
 - 2026-12-15 R5-12: an author asked for revisions changes the abstract through their link until the due date; the final editor sees what changed and decides again.
 - 2026-12-15 R5-13: the conference team changes an author's name or address and sends a new link; an admin deletes a submission on request, and a restore deletes it again.
+- 2026-12-15 R5-39: an author deletes their own draft through its link, after a confirmation; a restore deletes it again.

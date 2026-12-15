@@ -513,7 +513,11 @@ class SubmissionDraftPageTest extends TestCase
             ->assertSee('A closed invented title')->assertSee('An invented text for the section Methods', false)
             ->assertDontSee('Save the draft')->assertDontSee('Preview and submit')->assertDontSee('Your text is still here');
         $this->assertStringNotContainsString('<textarea', $page->getContent());
-        $this->assertStringNotContainsString('<form', substr($page->getContent(), (int) strpos($page->getContent(), '<main')));
+        // R5-39: the only form is the one with "Delete this draft" (a confirmation step, nothing is deleted by it).
+        $main = substr($page->getContent(), (int) strpos($page->getContent(), '<main'));
+        $this->assertSame(1, substr_count($main, '<form'));
+        $this->assertSame(1, substr_count($main, '<button'));
+        $this->assertStringContainsString('name="do" value="delete"', $main);
         $this->assertSame(1, substr_count($page->getContent(), '<h1'));
     }
 

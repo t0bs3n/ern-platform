@@ -2806,7 +2806,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Note from R5-12 (decided by Tobi on 15 December 2026): the same rule covers the revision form. A post made from the site itself with one of the revision words (`revise`, `revision-edit`, `revision-preview`, `revision-submit`) to a link that was renewed meanwhile shows the posted text read-only on "This link does not work anymore.", with the same sentence, and nothing is stored. Add one case to the test: a `revising` submission's link is renewed, then the old tab posts "Submit the revision".
 - Test: a draft's link is renewed, then the old tab posts "Save the draft": the 404 page shows the text read-only, escaped, with the sentence; a post without that mark and a GET show no text; nothing typed is in the session, the cache, the log or any table; a `<script>` text shows as text; the 404 status and the three headers stay.
 
-### [ ] R5-39 Delete this draft
+### [x] R5-39 Delete this draft (2026-12-15)
 - Model: sonnet
 - Needs: R5-13
 - Can: An author deletes their own draft from the draft page, through the private link.

@@ -100,4 +100,8 @@
             <button class="btn btn-outline" type="submit" name="do" value="draft">{{ $onLink ? 'Save the draft' : 'Save as a draft' }}</button>
         @endif
     </div>
+    @if ($onLink && ! $revision)
+        {{-- R5-39: "Delete this draft" leads to a confirmation step; nothing is deleted by this button. --}}
+        <p style="margin:1rem 0 0"><button class="x-link" type="submit" name="do" value="delete">Delete this draft</button></p>
+    @endif
 </form>
