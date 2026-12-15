@@ -181,3 +181,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-13 R5-08: the conference team assigns one or two reviewers to a submission; reviewers get a short e-mail without the title.
 - 2026-12-13 R5-09: reviewers see "My reviews", write their review, or hand it back for a conflict of interest.
 - 2026-12-13 R5-05: the author's private link shows where the submission stands, the timeline and how to register once accepted.
+- 2026-12-15 Test fix: the mailing time-budget test is frozen on a whole second, so it cannot fail when the clock ticks during the run.
