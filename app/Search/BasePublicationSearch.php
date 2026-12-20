@@ -4,6 +4,7 @@ namespace App\Search;
 
 use App\Models\Publication;
 use App\Support\Like;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -54,6 +55,27 @@ abstract class BasePublicationSearch implements PublicationSearch
         }
 
         return $builder->reorder()->orderByDesc('added_at')->orderByDesc('id')->limit(max(1, $limit))->get();
+    }
+
+    public function addedBetween(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to, int $limit): Collection
+    {
+        return $this->window($query, $from, $to)->reorder()->orderByDesc('added_at')->orderByDesc('id')->limit(max(1, $limit))->get();
+    }
+
+    public function countAddedBetween(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to): int
+    {
+        return $this->window($query, $from, $to)->toBase()->getCountForPagination();
+    }
+
+    /** @return Builder<Publication> */
+    private function window(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to): Builder
+    {
+        $builder = $this->filtered($query)->whereNotNull('added_at')->where('added_at', '>', $from)->where('added_at', '<=', $to);
+        if ($query->words() !== []) {
+            $this->matchWords($builder, $query->words());
+        }
+
+        return $builder;
     }
 
     /** @return Builder<Publication> */

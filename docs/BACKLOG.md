@@ -2965,7 +2965,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Record in `docs/DECISIONS.md` section 4: the one address without the CSRF check, and why (RFC 8058); add the addresses to section 2.
 - Test: a GET changes nothing; a POST without any token field or cookie stops every search of that member and none of another member; the same answer twice; an unknown token answers 404 with the same page for GET and POST; no `Set-Cookie`; the three headers, also on the 404 and 429; the token is not in the page, the log or the cache; the member's name, address and searches are not in any answer; the record line; the limit; the rows go when the membership ends.
 
-### [ ] R6-08 The saved-search e-mail and its sending
+### [x] R6-08 The saved-search e-mail and its sending (2026-12-20)
 - Model: opus
 - Needs: R6-06, R6-07, R8-06, R5-11, question 2, question 3
 - Can: A member who chose "Every week" or "Every month" gets one e-mail with the new database entries that match their saved searches, and nobody gets an e-mail with nothing new.

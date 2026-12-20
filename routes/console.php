@@ -77,3 +77,7 @@ Schedule::command('ern:send-decisions')->everyMinute()->withoutOverlapping(10);
 
 // Delete submissions, their reviews and decisions that ran out of their keeping period (R5-18, question 4 of release 5).
 Schedule::command('ern:delete-old-submissions')->daily();
+
+// Send the saved-search e-mails that are due, in small batches (R6-08). A run takes 30 seconds at most. It waits while an e-mail to all
+// members or a decision is going out. Without the smtp mailer and a from address the command does nothing.
+Schedule::command('ern:send-search-digests')->everyMinute()->withoutOverlapping(10);

@@ -1,0 +1,1 @@
+{{-- Plain text part. $plain is an HtmlString on purpose: a text/plain part must not be HTML-escaped (a title with "&" would become "&amp;"). Never print it on a web page. --}}{{ $plain }}

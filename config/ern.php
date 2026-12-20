@@ -97,6 +97,17 @@ return [
         'max_seconds' => 30,
     ],
 
+    // Saved-search e-mails (R6-08): one run of the every-minute job `ern:send-search-digests` sends at most `batch` e-mails (clamped to
+    // 1 to 20, so at most 200 in 10 minutes), waits `pause_ms` after each (at least 200), stops after `max_seconds` and looks at
+    // `max_members` members at most. The job waits while an e-mail to all members or a decision is going out, so the three senders
+    // never add up: at most 800 in 10 minutes from the other two, or 200 from this one, under the hosting mailbox's limit of 1,000.
+    'digests' => [
+        'batch' => (int) env('ERN_DIGESTS_BATCH', 20),
+        'pause_ms' => (int) env('ERN_DIGESTS_PAUSE_MS', 1000),
+        'max_seconds' => 30,
+        'max_members' => 200,
+    ],
+
     // The member figures on About Us, from the mockup. Once the member list is in the
     // platform (R1-19), they can be counted from it instead.
     'member_figures' => [

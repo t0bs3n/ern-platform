@@ -40,6 +40,14 @@ class SystemValue extends Model
 
     public const BACKUP_COPY_CLEANUP_PROBLEM_AT = 'backup_copy_cleanup_problem_at';
 
+    // The saved-search e-mails (R6-08). When the mail server first refused one (an ISO time, kept until one e-mail goes out again), and
+    // the member whose e-mail it refused with an SMTP 5xx answer and in how many runs in a row. Numbers and times only.
+    public const DIGESTS_PAUSED_AT = 'digests_paused_at';
+
+    public const DIGESTS_REFUSED_USER = 'digests_refused_user';
+
+    public const DIGESTS_REFUSED_RUNS = 'digests_refused_runs';
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;

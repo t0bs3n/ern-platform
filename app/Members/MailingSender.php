@@ -144,8 +144,8 @@ final class MailingSender
         } catch (Throwable $e) {
             // Never the message (an answer of the mail server can hold the address), never rethrown: the class and the numeric code only.
             // The message is read only to classify the answer (the enhanced status code), never stored or logged.
-            $code = $this->serverCode($e);
-            $refusedMember = $this->refusesThisRecipient($e);
+            $code = SmtpAnswer::code($e);
+            $refusedMember = SmtpAnswer::refusesRecipient($e);
 
             // The count belongs to one member: another member than the one counted starts at one again.
             $runs = 0;
@@ -190,36 +190,6 @@ final class MailingSender
     {
         MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $member->id, 'reason' => MemberMailingFailure::UNUSABLE]);
         $mailing->forceFill(['failed_count' => $mailing->failed_count + 1, 'cursor_user_id' => $member->id, 'refused_runs' => 0, 'refused_user_id' => null])->save();
-    }
-
-    /** The answer code of the mail server (0 for a broken connection or anything else). */
-    private function serverCode(Throwable $e): int
-    {
-        for ($next = $e; $next !== null; $next = $next->getPrevious()) {
-            $code = $next->getCode();
-            if (is_int($code) && $code >= 100 && $code <= 599) {
-                return $code;
-            }
-        }
-
-        return 0;
-    }
-
-    /**
-     * True only when the server refused this recipient's address: SMTP 550, 551 or 553 together with an enhanced status
-     * code 5.1.x (bad mailbox or address). Every other answer (policy, 5.7.x, 552, 554, sender rejection, a block of the
-     * hosting, a connection error) is not about this member. The message is read here for the classification only.
-     */
-    private function refusesThisRecipient(Throwable $e): bool
-    {
-        for ($next = $e; $next !== null; $next = $next->getPrevious()) {
-            $code = $next->getCode();
-            if (is_int($code) && in_array($code, [550, 551, 553], true) && preg_match('/(?<![\d.])5\.1\.\d{1,3}(?![\d.])/', $next->getMessage()) === 1) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function mailFor(MemberMailing $mailing, ?Assembly $assembly): Mailable

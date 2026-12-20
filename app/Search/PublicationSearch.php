@@ -3,6 +3,7 @@
 namespace App\Search;
 
 use App\Models\Publication;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -22,4 +23,15 @@ interface PublicationSearch
      * @return Collection<int, Publication>
      */
     public function newest(PublicationQuery $query, int $limit): Collection;
+
+    /**
+     * The published entries matching the search that were added after `$from` and up to and including `$to`, newest first (the
+     * saved-search e-mail, R6-08). Entries without a date are never in it.
+     *
+     * @return Collection<int, Publication>
+     */
+    public function addedBetween(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to, int $limit): Collection;
+
+    /** How many entries `addedBetween()` finds without its limit. */
+    public function countAddedBetween(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to): int;
 }

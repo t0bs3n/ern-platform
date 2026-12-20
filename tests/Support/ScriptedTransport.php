@@ -13,7 +13,7 @@ use Symfony\Component\Mime\Email;
  */
 final class ScriptedTransport extends AbstractTransport
 {
-    /** @var list<array{recipients: list<string>, to: list<string>, to_names: list<string>, cc: list<string>, bcc: list<string>, subject: string, text: string, html: string}> */
+    /** @var list<array{recipients: list<string>, to: list<string>, to_names: list<string>, cc: list<string>, bcc: list<string>, subject: string, text: string, html: string, list_unsubscribe: string, list_unsubscribe_post: string}> */
     public array $messages = [];
 
     /** @var Closure(string): ?\Throwable|null Called with the first recipient; returns an exception to throw, or null. */
@@ -38,6 +38,8 @@ final class ScriptedTransport extends AbstractTransport
             'subject' => $email instanceof Email ? (string) $email->getSubject() : '',
             'text' => $email instanceof Email ? (string) $email->getTextBody() : '',
             'html' => $email instanceof Email ? (string) $email->getHtmlBody() : '',
+            'list_unsubscribe' => $email instanceof Email ? $email->getHeaders()->getHeaderBody('List-Unsubscribe') ?? '' : '',
+            'list_unsubscribe_post' => $email instanceof Email ? $email->getHeaders()->getHeaderBody('List-Unsubscribe-Post') ?? '' : '',
         ];
     }
 
