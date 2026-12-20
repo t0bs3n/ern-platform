@@ -33,7 +33,7 @@ use Illuminate\Support\Facades\Storage;
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
  * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
- * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. The output is public: it holds numbers, never a member's id or name.
+ * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -163,6 +163,10 @@ class RestoreBackup extends Command
             Artisan::call('ern:delete-old-proposals');
             // Submissions that ran out of their keeping period since the backup do not come back (R5-18).
             Artisan::call('ern:delete-old-submissions');
+            // Press headlines and stop links that ran out of their keeping period since the backup do not come back (R6-09).
+            // R6-10 puts its reapply steps for stopped e-mails and taken-down headlines BEFORE these two lines.
+            Artisan::call('ern:delete-old-press');
+            Artisan::call('ern:delete-old-stop-links');
             // Every saved decision that is not sent, as the final editor will find it (R5-19).
             $unsent = DecisionSender::unsentCount();
 

@@ -2978,7 +2978,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Change the second half of sentence 1, and sentences 7 and 8, of "Changes to earlier sections" in `docs/DATA_MODEL.md`.
 - Test: due after 7 days and not before, monthly the same; nothing new means no e-mail but the time moves; an entry added before the time is never sent again; a hidden or merged entry never; at most 10 per search and "and <k> more"; the subject holds no search word and the body escapes a label with `<script>`; both headers are present and their link stops the e-mails through R6-07; one recipient, the bare address, a plain-text version; a member who sent "End my membership", an ended member and one whose searches are all "No e-mail" get nothing; the job waits while an e-mail to all members or decisions are going out; the batch limit; a mail server error rolls back and stops; an unusable address moves on; two runs at once send once; nothing in the jobs table or the log holds an address, a token or a search word.
 
-### [ ] R6-09 Keeping periods for release 6
+### [x] R6-09 Keeping periods for release 6 (2026-12-20)
 - Model: opus
 - Needs: R6-04, R6-07, R6-08, question 5
 - Can: Old press headlines and the stop links of old e-mails are deleted when the privacy policy says so, without anyone remembering to.

@@ -78,6 +78,12 @@ Schedule::command('ern:send-decisions')->everyMinute()->withoutOverlapping(10);
 // Delete submissions, their reviews and decisions that ran out of their keeping period (R5-18, question 4 of release 5).
 Schedule::command('ern:delete-old-submissions')->daily();
 
+// Delete press headlines that ran out of their keeping period (R6-09, question 5 of release 6).
+Schedule::command('ern:delete-old-press')->daily();
+
+// Delete the stop links of saved-search e-mails 180 days after they were sent (R6-09, question 5 of release 6).
+Schedule::command('ern:delete-old-stop-links')->daily();
+
 // Read the feeds of the active press sources and keep their new headlines for the editors' check (R6-03). 05:30 UTC, in its own minute (after
 // the new-article search at 04:00), so it does not share the 600-second budget of the web scheduler address. The run stops itself after
 // 2 minutes; the lock frees itself after 30 minutes.
