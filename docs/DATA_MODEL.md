@@ -47,6 +47,7 @@ Other places:
 | Place | What happens |
 |---|---|
 | `user_roles`, `saved_publications`, `conference_agenda_items` (R4-14) | the member's rows are deleted |
+| `digest_stop_links` (R6-07) | the member's rows are deleted (`AnonymizeMember::REFERENCES`: `delete`), also after a restore (R1-32) |
 | `submissions` (R5-02) | the member's submissions stay, unlinked (`user_id` empty), with their own name and address until their normal deletion; the private link keeps working; `updated_at` is not touched |
 | `submission_reviews` (R5-08) | `reviewer_id` is emptied (`updated_at` is not touched). An open row then counts as a free place and the team page says "The reviewer left: choose another."; a finished review stays and shows as "Reviewer <n>" with its recommendation and comments. `assigned_by` stays as an id |
 | `submission_decisions` (R5-10) | `decided_by` stays as an id (the key empties it when the account is deleted); the decision and its feedback stay with their submission |
@@ -127,7 +128,7 @@ The admin role alert (a fixed e-mail to every approved admin and to the person) 
 - No migration. New `content_log` action words, written by the restore without an actor: `agreement_again` and `hidden_again`. A deletion by the restore reuses `deleted` without an actor.
 - The table `conference_abstract_agreements` has a second writer: the restore (see that table).
 
-Release 5 adds its own month files `submissions-YYYY-MM.txt` (see "Release 5: The record after a restore"). Release 6 adds `searches-YYYY-MM.txt` (R6-06, see "Release 6: The records after a restore"; written by `WithdrawalRecord::appendSearchSafely()`).
+Release 5 adds its own month files `submissions-YYYY-MM.txt` (see "Release 5: The record after a restore"). Release 6 adds `searches-YYYY-MM.txt` (R6-06, see "Release 6: The records after a restore"; written by `WithdrawalRecord::appendSearchSafely()` and, for the stop link, `appendSearchMemberSafely()` (R6-07)).
 
 ## Release 1: ended memberships after a restore (R1-32)
 
@@ -158,6 +159,8 @@ users ─┬─< saved_publications >── publications ──< reading_list_pu
        └─(actor)─< database_log          ├──< publication_reports
                                          └──< publication_candidates (publication_id, once published)
 ```
+
+Release 6 adds two columns to `saved_searches`, the table `digest_stop_links` (on `users`) and the press tables, see "Release 6".
 
 Personal data in this release: `saved_publications` and `saved_searches` (what a member reads and looks for), the free text of `publication_reports` (a reporter may write their own name into it), and actor ids in `database_log`. Authors of publications are real, public bibliographic data, not member data.
 
@@ -1378,6 +1381,8 @@ One row per saved-search e-mail that was sent. Its token is the key of the one-c
 
 Written only by `App\Database\DigestStopLink::issue()`, inside the transaction that sends the e-mail (a failed e-mail rolls the row back). Read only by `DigestStopLink::find()` on `/saved/stop-emails/{token}`. Pressing the button (or the one-click POST of a mail program) sets `email_frequency` to `none` for every saved search of that member (question 3); the row itself stays, so a second press gives the same answer. Deleted 180 days after `created_at` by `ern:delete-old-stop-links` (daily and after a restore); after that, the link of that e-mail shows "This link does not work anymore." with the way to stop the e-mails after signing in. Deleted at once when the membership ends.
 
+As built by R6-07: migration `2027_01_25_100000_create_digest_stop_links_table` (indexes `digest_stop_links_user_id_foreign`, `digest_stop_links_token_hash_unique`, `digest_stop_links_created_at_index`; `created_at` is the only timestamp and has a default, no `updated_at`, no `used_at`, no address, no browser). There is no Eloquent model: `App\Database\DigestStopLink` is a small class on the query builder (`issue()`, `find()`, `url()`), because nothing else reads the table. `find()` refuses a token of the wrong shape before any query, a token older than 180 days (`DigestStopLink::KEEP_DAYS`, the same limit the deleting job of R6-09 uses, so a link stops working on the day it is 180 days old even if the job has not run) and a member whose membership ended; all three give the same answer as an unknown token. The stop is `SavedSearches::stopAll()`: it locks the member row first (the same order as `setFrequency()`), switches only searches whose e-mails are on to `none` with an empty `digest_checked_at`, and after the commit, when at least one was on, writes the line `<unix seconds> member <user id> <users.created_at, unix seconds> emails-off` to `searches-YYYY-MM.txt` (`WithdrawalRecord::appendSearchMemberSafely()`). "Download my data" lists the days (UTC, `Y-m-d`, each once) on which a saved-search e-mail was sent to the member, from `digest_stop_links.created_at` (decided by Tobi on 20 December 2026): under the key `saved_search_emails_sent_on`, never a link, a token or its hash.
+
 ### press_sources (R6-02)
 
 A press site whose public feed the platform reads. The list is the allowed hosts: the platform fetches only from hosts of active sources, and links a headline only to hosts of a source in the list (active or paused).
@@ -1473,10 +1478,10 @@ The restore applies the lines at or after the backup time minus 5 minutes, each 
 ### Changes to earlier sections (made by the release 6 task that builds each part)
 
 1. **"Release 2", `saved_searches`:** "Release 6 adds the e-mail frequency column." becomes "Release 6 adds `email_frequency` and `digest_checked_at` (see "Release 6")." The sentence "The search terms never go into a log line or an e-mail." becomes "The search terms never go into a log line. The saved-search e-mail of release 6 names a member's own search in its body, sent only to the member's account address, never in the subject (question 2 of release 6)." *By R6-06 (the first) and R6-08 (the second). Done by R6-06 for the first half.*
-2. **"Release 2", "Overview":** add one line under the diagram: "Release 6 adds two columns to `saved_searches`, the table `digest_stop_links` (on `users`) and the press tables, see "Release 6"." *By R6-07.*
-3. **"Release 1: ending a membership (R1-31)", table "Other places":** add a row: `digest_stop_links` (R6-07): the member's rows are deleted. Add to the row of logs: `press_sources.created_by` and `press_items.decided_by` (R6-02, R6-04) stay as ids. *By R6-07 and R6-04. R6-02 already did the `press_sources.created_by` part in its own section and in `AnonymizeMember::REFERENCES`; R6-04 adds `press_items.decided_by` here.*
+2. **"Release 2", "Overview":** add one line under the diagram: "Release 6 adds two columns to `saved_searches`, the table `digest_stop_links` (on `users`) and the press tables, see "Release 6"." *By R6-07. Done by R6-07.*
+3. **"Release 1: ending a membership (R1-31)", table "Other places":** add a row: `digest_stop_links` (R6-07): the member's rows are deleted. Add to the row of logs: `press_sources.created_by` and `press_items.decided_by` (R6-02, R6-04) stay as ids. *By R6-07 and R6-04. R6-02 already did the `press_sources.created_by` part in its own section and in `AnonymizeMember::REFERENCES`; R6-04 adds `press_items.decided_by` here. R6-07 did the `digest_stop_links` row.*
 4. **"Release 1: logs and the team sign-in record (R1-38)", `content_log`:** the `kind` row gets `press_source` and `press`; the `action` row gets `left_out` (new) and notes that `press` uses `published`, `hidden` and `deleted_by_rule`. *By R6-02 and R6-04, and R6-09 for `deleted_by_rule`.* *R6-02 added `press_source` to the `kind` row above; R6-04 adds `press` and `left_out`.*
 5. **"Release 1: keeping periods (R1-39)":** add after the table: "Press headlines (release 6) are deleted by their own daily job `ern:delete-old-press`, and the stop links of saved-search e-mails by `ern:delete-old-stop-links`; both also run after a restore." *By R6-09.*
-6. **"Release 3: withdrawn permissions after a restore (R3-32)", first sentence:** `WithdrawalRecord` also writes `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (release 6). And in "Release 4 ... (R4-37)" after the release 5 sentence: "Release 6 adds `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (see "Release 6: The records after a restore")." *By R6-04, R6-06 and R6-07 (writing) and R6-10 (reading). R6-06 only named `searches-YYYY-MM.txt` in the release 3 R3-32 section (line 105) and the release 4 section (line 130); the `press-` file and the final wording are left for R6-07 and R6-10.*
+6. **"Release 3: withdrawn permissions after a restore (R3-32)", first sentence:** `WithdrawalRecord` also writes `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (release 6). And in "Release 4 ... (R4-37)" after the release 5 sentence: "Release 6 adds `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (see "Release 6: The records after a restore")." *By R6-04, R6-06 and R6-07 (writing) and R6-10 (reading). R6-06 only named `searches-YYYY-MM.txt` in the release 3 R3-32 section (line 105) and the release 4 section (line 130); the `press-` file and the final wording are left for R6-04 and R6-10. R6-07 added the writing of the `member` line to the sentence in the release 3 section (line 130); the retention row already names `searches-YYYY-MM.txt`, which holds both kinds of line; nothing else of this change is done.*
 7. **"Release 2", "Values in `system_values`":** add `digests_paused_at` (R6-08). *By R6-08.*
 8. **"Release 2", "Code that connects it":** `PublicationSearch` gets `addedBetween()` (R6-08). *By R6-08.*

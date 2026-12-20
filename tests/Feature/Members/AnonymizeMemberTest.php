@@ -5,6 +5,7 @@ namespace Tests\Feature\Members;
 use App\Assembly\CastBallot;
 use App\Assembly\Eligibility;
 use App\Conference\AuthorClaims;
+use App\Database\DigestStopLink;
 use App\Database\SavedSearches;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
@@ -240,6 +241,22 @@ class AnonymizeMemberTest extends TestCase
         $this->assertSame($member->id, $kept->created_by);
         $this->assertSame($member->id, $kept->sent_by);
         $this->assertSame('delete', AnonymizeMember::REFERENCES['member_mailing_failures.user_id']);
+    }
+
+    public function test_ending_a_membership_deletes_the_stop_links(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $token = DigestStopLink::issue($member);
+        DigestStopLink::issue($member);
+        DigestStopLink::issue($other);
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertSame(0, DB::table('digest_stop_links')->where('user_id', $member->id)->count());
+        $this->assertSame(1, DB::table('digest_stop_links')->where('user_id', $other->id)->count());
+        $this->assertNull(DigestStopLink::find($token));
+        $this->assertSame('delete', AnonymizeMember::REFERENCES['digest_stop_links.user_id']);
     }
 
     private function memberWithPhoto(): User

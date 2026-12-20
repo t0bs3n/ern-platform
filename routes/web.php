@@ -1,6 +1,7 @@
 <?php
 
 use App\Conference\SubmissionLink;
+use App\Database\DigestStopLink;
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\AboutPhotoController;
 use App\Http\Controllers\AbstractClaimController;
@@ -65,6 +66,7 @@ use App\Http\Controllers\ConferenceAgendaCalendarController;
 use App\Http\Controllers\ConferenceAgendaController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
+use App\Http\Controllers\DigestStopController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\HomeController;
@@ -362,6 +364,16 @@ Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1,saved-library']
     Route::delete('saved/searches/{search}', [SavedSearchController::class, 'destroy'])->whereNumber('search')->name('saved.searches.destroy');
     Route::put('saved/searches/{search}/emails', [SavedSearchController::class, 'emails'])->whereNumber('search')->name('saved.searches.emails');
 });
+
+// The one-click stop link of the saved-search e-mail (R6-07). The token is the only key: no gate, no policy, no session, no cookie and no
+// forgery check, so that a mail program's one-click POST (RFC 8058) works. This is the one writing route of the site without the check
+// (docs/DECISIONS.md section 4); a test fails if any other one loses it. All it can do is switch e-mails off.
+Route::get('saved/stop-emails/{token}', [DigestStopController::class, 'show'])->where('token', DigestStopLink::TOKEN_PATTERN)
+    ->middleware('throttle:saved-stop')->name('saved.stop-emails')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+Route::post('saved/stop-emails/{token}', [DigestStopController::class, 'stop'])->where('token', DigestStopLink::TOKEN_PATTERN)
+    ->middleware('throttle:saved-stop')->name('saved.stop-emails.act')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 // The reading lists come before the entries, so that "lists" never counts as an entry (R2-07).
 Route::get('database/lists', [ReadingListController::class, 'index'])->name('database.lists');
 Route::get('database/lists/{slug}', [ReadingListController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.list');

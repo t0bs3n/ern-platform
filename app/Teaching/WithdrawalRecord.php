@@ -30,6 +30,10 @@ use Illuminate\Support\Facades\Log;
  *   <unix seconds> search <id> <created_at of the row, unix seconds> emails-off
  * No search word, name, address or member id. This class writes and prunes them; R6-10 reads them after a restore (and R6-07 adds the
  * `member` line of the stop link to the same file).
+ *
+ * R6-07: the stop link (one click from the saved-search e-mail) writes to the same file one line per member whose e-mails it switched off:
+ *   <unix seconds> member <user id> <created_at of the account, unix seconds> emails-off
+ * Nothing else: no search, name or address. Pruned with the month; R6-10 reads it.
  */
 class WithdrawalRecord
 {
@@ -63,6 +67,8 @@ class WithdrawalRecord
     private const SEARCH_FILE = '/^searches-(\d{4})-(\d{2})\.txt$/';
 
     private const SEARCH_RECORD = '/^(\d{1,12}) search (\d{1,10}) (\d{1,12}) emails-off$/';
+
+    private const SEARCH_MEMBER_RECORD = '/^(\d{1,12}) member (\d{1,10}) (\d{1,12}) emails-off$/';
 
     public function folder(): string
     {
@@ -214,6 +220,44 @@ class WithdrawalRecord
         foreach ($items as [$id, $created]) {
             $line = $time->getTimestamp().' search '.$id.' '.$created.' emails-off';
             if (preg_match(self::SEARCH_RECORD, $line) !== 1) {
+                throw $failed;
+            }
+            $lines[] = $line;
+        }
+        $this->write('searches-', $time, $lines, $failed);
+    }
+
+    /**
+     * Adds the line of a member whose saved-search e-mails the stop link switched off, after the commit (R6-07). A failure never blocks the
+     * stop: it is reported with the exception class only, and the caller goes on.
+     *
+     * @param  list<array{0: int, 1: int}>  $items  user id, created_at of the account (unix seconds)
+     */
+    public static function appendSearchMemberSafely(array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+        try {
+            (new self)->appendSearchMember($items);
+        } catch (\Throwable $e) {
+            Log::warning('A stopped saved-search e-mail could not be recorded.', ['error' => $e::class]);
+        }
+    }
+
+    /**
+     * @param  list<array{0: int, 1: int}>  $items  user id, created_at of the account (unix seconds)
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function appendSearchMember(array $items): void
+    {
+        $failed = new WithdrawalRecordException('The record of stopped saved-search e-mails could not be written.');
+        $time = CarbonImmutable::now('UTC');
+        $lines = [];
+        foreach ($items as [$id, $created]) {
+            $line = $time->getTimestamp().' member '.$id.' '.$created.' emails-off';
+            if (preg_match(self::SEARCH_MEMBER_RECORD, $line) !== 1) {
                 throw $failed;
             }
             $lines[] = $line;

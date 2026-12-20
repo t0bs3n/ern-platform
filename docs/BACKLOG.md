@@ -2951,7 +2951,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Change sentence 1 of "Changes to earlier sections" in `docs/DATA_MODEL.md` (the first half).
 - Test: each choice saves and shows its line and message; another member's search answers 404 and stays; switching on sets the time, week to month keeps it, off empties it and writes one record line, a second "No e-mail" writes none; a new save starts at "Every week" and a moved search at "No e-mail"; existing rows are `none` after the migration; the form works without scripts; the download holds both new values; a value other than the three is refused with a message under the field; access as stated for the release.
 
-### [ ] R6-07 The one-click stop link
+### [x] R6-07 The one-click stop link (2026-12-20)
 - Model: opus
 - Needs: R6-06, question 3
 - Can: A member stops all saved-search e-mails from the e-mail itself, with one click or with the mail program's "Unsubscribe" button, without signing in.

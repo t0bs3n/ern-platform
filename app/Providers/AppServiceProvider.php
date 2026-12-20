@@ -87,6 +87,10 @@ class AppServiceProvider extends ServiceProvider
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
                 ->withErrors(['photo' => 'You changed your photo ten times in the last hour. Please try again later.'])));
 
+        // The one-click stop link of the saved-search e-mail (R6-07): GET and POST together, 30 a minute per network. Never keyed by the token.
+        RateLimiter::for('saved-stop', fn (Request $request) => Limit::perMinute(30)
+            ->by(LimitKey::for('saved-stop-net', LimitKey::network($request))));
+
         // Adding and removing talks of the personal agenda (R4-14): 60 a minute per member.
         RateLimiter::for('conference-agenda', fn (Request $request) => Limit::perMinute(60)
             ->by(LimitKey::for('agenda-member', (string) $request->user()?->id)));

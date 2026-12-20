@@ -171,6 +171,37 @@ final class SavedSearches
         return true;
     }
 
+    /**
+     * Switches the e-mails of every saved search of one member off (R6-07, the one-click stop link). The member row is locked first,
+     * the same order as setFrequency(), add() and the job of release 6. Only searches whose e-mails are on are changed (so the count is
+     * the same on SQLite, MySQL and MariaDB); "No e-mail" has no checked time. Null when the member is gone or the membership ended. After
+     * the commit, and only when something was on, one `member` record line follows (a restore switches them off again, R6-10).
+     *
+     * @return int|null how many searches were switched off
+     */
+    public function stopAll(User $user): ?int
+    {
+        $done = DB::transaction(function () use ($user) {
+            $member = User::whereKey($user->id)->lockForUpdate()->first();
+            if ($member === null || $member->membership_ended_at !== null) {
+                return null;
+            }
+            $count = DB::table('saved_searches')->where('user_id', $member->id)
+                ->whereIn('email_frequency', [SavedSearch::WEEK, SavedSearch::MONTH])
+                ->update(['email_frequency' => SavedSearch::NONE, 'digest_checked_at' => null]);
+
+            return ['count' => $count, 'user' => $member->id, 'created' => $member->created_at?->getTimestamp()];
+        });
+        if ($done === null) {
+            return null;
+        }
+        if ($done['count'] > 0 && $done['created'] !== null) {
+            WithdrawalRecord::appendSearchMemberSafely([[$done['user'], $done['created']]]);
+        }
+
+        return $done['count'];
+    }
+
     /** One record line "e-mails off" after a commit, so that a restore does not bring the e-mails back. No search words. */
     public static function recordOff(int $id, ?int $created): void
     {

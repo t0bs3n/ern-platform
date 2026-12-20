@@ -425,4 +425,39 @@ class WithdrawalRecordTest extends TestCase
         $this->assertFileExists($this->folder().'/searches-2026-12.txt');
         $this->assertFileExists($this->folder().'/searches-2026-09.txt.bak');
     }
+
+    public function test_member_lines_are_written_and_pruned_with_their_month(): void
+    {
+        WithdrawalRecord::appendSearchMemberSafely([[12, 1767000000]]);
+        WithdrawalRecord::appendSearchSafely([[7, 1767000000]]);
+
+        // Same file as the search lines, one line each, nothing else in them.
+        $this->assertSame("1796810400 member 12 1767000000 emails-off\n1796810400 search 7 1767000000 emails-off\n", file_get_contents($this->folder().'/searches-2026-12.txt'));
+        WithdrawalRecord::appendSearchMemberSafely([]);
+        $this->assertCount(2, file($this->folder().'/searches-2026-12.txt'));
+
+        foreach ([[-1, 5], [1, -5]] as $wrong) {
+            try {
+                (new WithdrawalRecord)->appendSearchMember([$wrong]);
+                $this->fail('A line of the wrong shape was written.');
+            } catch (WithdrawalRecordException) {
+                $this->assertCount(2, file($this->folder().'/searches-2026-12.txt'));
+            }
+        }
+
+        File::put($this->folder().'/searches-2026-08.txt', "1797160000 member 41 1797000000 emails-off\n");
+        $this->assertSame(1, (new WithdrawalRecord)->prune());
+        $this->assertFileDoesNotExist($this->folder().'/searches-2026-08.txt');
+        $this->assertFileExists($this->folder().'/searches-2026-12.txt');
+    }
+
+    public function test_a_failing_member_line_write_is_reported_with_the_class_only(): void
+    {
+        Log::spy();
+        config(['ern.withdrawal_folder' => '/proc/ern-no-such-folder/x']);
+
+        WithdrawalRecord::appendSearchMemberSafely([[12, 1767000000]]);
+
+        Log::shouldHaveReceived('warning')->once()->with('A stopped saved-search e-mail could not be recorded.', \Mockery::on(fn ($c) => array_keys($c) === ['error']));
+    }
 }
