@@ -85,7 +85,7 @@ jobs:
     name: tests on MySQL
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     services:
       mysql:
         image: mysql:8.0

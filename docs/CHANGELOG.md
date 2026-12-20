@@ -210,3 +210,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-20 Test fix: a link e-mail test searched the random link tokens for forbidden words; the tokens are now taken out first.
 - 2026-12-20 R6-12: the events page groups dates under month headings and adds each visitor's own time next to the event's time.
 - 2026-12-20 R6-04: editors check each collected press headline: show it to members, leave it out, or take it down later; a restore keeps taken-down headlines down.
+- 2026-12-20 Automatic tests: the MySQL run on GitHub gets 60 minutes; it is about two and a half times slower than MariaDB (about 42 minutes for 7,800 tests). A faster reset for the full-text tests was tried and does not work with the in-memory test database.
