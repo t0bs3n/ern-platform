@@ -154,6 +154,11 @@ class SubmissionResendTest extends TestCase
         $mail = Mail::sent(SubmissionLinks::class)->first();
         [$html, $text] = $this->bothParts($mail);
         $all = $html.$text.$mail->envelope()->subject.json_encode($mail->links);
+        // The random private-link tokens may contain any letters ("ZZ", "accept"): take them out before searching.
+        foreach ($mail->links as $link) {
+            $all = str_replace([$link['url'], json_encode($link['url'])], '', $all);
+        }
+        $all = preg_replace('~/submissions/[A-Za-z0-9]{20,}~', '/submissions/TOKEN', $all);
         foreach (['ZZ', 'zzkeyword', '<script', 'Revisions requested', 'Revising', 'revising', 'Accepted', 'Acceptance', 'accept', 'review', 'Review', 'reviewer', 'Reviewer', 'Scientific Committee', 'feedback', 'Feedback', self::ADDRESS, 'wren@'] as $never) {
             $this->assertStringNotContainsString($never, $all, $never);
         }
