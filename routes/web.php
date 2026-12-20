@@ -45,6 +45,7 @@ use App\Http\Controllers\Admin\ProposalSlidesController;
 use App\Http\Controllers\Admin\ProposalUnitController;
 use App\Http\Controllers\Admin\ReadingListAdminController;
 use App\Http\Controllers\Admin\SeriesLectureAdminController;
+use App\Http\Controllers\Admin\SubmissionAbstractController;
 use App\Http\Controllers\Admin\SubmissionContactController;
 use App\Http\Controllers\Admin\SubmissionDecisionController;
 use App\Http\Controllers\Admin\SubmissionDeleteController;
@@ -128,6 +129,11 @@ Route::post('conferences/{conference}/submit', [SubmitController::class, 'send']
 // "Send me my link again" (R5-06): no token, no gate. Declared before the token routes (the word `link` is no token anyway).
 Route::get('submissions/link', [SubmissionLinkController::class, 'show'])->name('submissions.link');
 Route::post('submissions/link', [SubmissionLinkController::class, 'store'])->middleware('throttle:submission-resend')->name('submissions.link.send');
+// R5-16: the same page for a signed-in member, found only through the account's own `user_id`. Never a token.
+Route::middleware(['auth', 'can:use-member-area', 'throttle:submission-mine'])->prefix('submissions/mine/{id}')->where(['id' => '[0-9]{1,18}'])->group(function () {
+    Route::get('/', [SubmissionPageController::class, 'showMine'])->name('submissions.mine');
+    Route::post('/', [SubmissionPageController::class, 'actMine'])->name('submissions.mine.act');
+});
 Route::get('submissions/{token}', [SubmissionPageController::class, 'show'])
     ->where('token', SubmissionLink::TOKEN_PATTERN)->middleware('throttle:submission-link')->name('submissions.private');
 Route::post('submissions/{token}', [SubmissionPageController::class, 'act'])
@@ -568,6 +574,13 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::middleware('can:decide-submissions')->prefix('conference/{conference}/submissions')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
         Route::get('send-all', [SubmissionSendController::class, 'confirmAll'])->name('send-all');
         Route::post('send-all', [SubmissionSendController::class, 'sendAll'])->name('send-all.store');
+    });
+
+    // Abstract drafts from the accepted submissions (R5-14): the confirmation page and the button, for the conference team and admins.
+    // The word `abstracts` never matches the numeric `{submission}` of the routes above.
+    Route::middleware('can:manage-conference')->prefix('conference/{conference}/submissions')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
+        Route::get('abstracts', [SubmissionAbstractController::class, 'confirm'])->name('abstracts');
+        Route::post('abstracts', [SubmissionAbstractController::class, 'store'])->name('abstracts.store');
     });
 
     // Content tab (R1-01): news and pages, for editors.

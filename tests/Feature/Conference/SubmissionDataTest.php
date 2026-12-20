@@ -33,7 +33,7 @@ class SubmissionDataTest extends TestCase
         $columns = [
             'id', 'conference_id', 'user_id', 'token_hash', 'reference', 'status', 'title', 'format', 'strand', 'author_name', 'email',
             'affiliation', 'coauthors', 'sections', 'reference_list', 'keywords', 'unavailable_days', 'registration_promised',
-            'coauthors_agreed', 'submitted_at', 'revised_at', 'before_revision', 'editor_conflict', 'conference_abstract_id', 'draft_saved_at',
+            'coauthors_agreed', 'submitted_at', 'revised_at', 'before_revision', 'editor_conflict', 'conference_abstract_id', 'abstract_made_at', 'draft_saved_at',
             'created_at', 'updated_at',
         ];
         $this->assertEqualsCanonicalizing($columns, Schema::getColumnListing('submissions'));
@@ -51,8 +51,14 @@ class SubmissionDataTest extends TestCase
         $decisions = require base_path('database/migrations/2027_01_19_100000_create_submission_decisions_table.php');
         // R5-11: the two columns and the index of sending go first and come back right after the table.
         $sending = require base_path('database/migrations/2027_01_20_100000_add_sending_to_submission_decisions.php');
+        // R5-14: the column "an abstract was made once" goes first and comes back right after the table.
+        $madeAt = require base_path('database/migrations/2027_01_21_100000_add_abstract_made_at_to_submissions.php');
 
         try {
+            $madeAt->down();
+            $this->assertFalse(Schema::hasColumn('submissions', 'abstract_made_at'));
+            $madeAt->up();
+            $this->assertTrue(Schema::hasColumn('submissions', 'abstract_made_at'));
             $sending->down();
             $this->assertFalse(Schema::hasColumn('submission_decisions', 'revisions_due_on'));
             $this->assertFalse(Schema::hasColumn('submission_decisions', 'send_requested_by'));
@@ -79,12 +85,14 @@ class SubmissionDataTest extends TestCase
             $reviews->up();
             $decisions->up();
             $sending->up();
+            $madeAt->up();
         }
 
         $this->assertTrue(Schema::hasTable('submissions'));
         $this->assertTrue(Schema::hasTable('submission_reviews'));
         $this->assertTrue(Schema::hasTable('submission_decisions'));
         $this->assertTrue(Schema::hasColumn('submission_decisions', 'send_requested_by'));
+        $this->assertTrue(Schema::hasColumn('submissions', 'abstract_made_at'));
         $this->assertTrue(Schema::hasColumn('conferences', 'submissions_next_number'));
     }
 

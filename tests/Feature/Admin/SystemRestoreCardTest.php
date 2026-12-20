@@ -44,12 +44,28 @@ class SystemRestoreCardTest extends TestCase
             ->assertSee('Check each change.');
     }
 
+    public function test_a_reviewer_and_a_conference_team_member_are_listed_for_admins(): void
+    {
+        $this->restored();
+        $reviewer = User::factory()->create(['first_name' => 'Rhea', 'last_name' => 'Reviewer']);
+        $team = User::factory()->create(['first_name' => 'Tamsin', 'last_name' => 'Teamwell']);
+        $this->difference($reviewer, 'reviewer', '');
+        $this->difference($team, '', 'conference_team');
+
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/system')
+            ->assertOk()
+            ->assertSee('Rhea Reviewer')
+            ->assertSee('Before: Reviewer. Now: none.')
+            ->assertSee('Tamsin Teamwell')
+            ->assertSee('Now: Conference team.', false);
+    }
+
     public function test_the_card_says_when_no_role_differs(): void
     {
         $this->restored();
 
         $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/system')
-            ->assertSee('No admin, final editor or member-management role differs from before the restore.');
+            ->assertSee('No admin, final editor, member-management, reviewer or conference team role differs from before the restore.');
     }
 
     public function test_an_ended_member_in_the_list_shows_as_a_member_who_has_since_left(): void

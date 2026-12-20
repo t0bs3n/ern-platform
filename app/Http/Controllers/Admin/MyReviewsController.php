@@ -121,6 +121,15 @@ class MyReviewsController extends Controller
         return response()->view('admin.conference.reviews.expired', ['comments' => Input::text($request->input('comments'))], 419);
     }
 
+    /**
+     * The sign-in ran out while the form was open (R5-40): the same page with the posted text read-only, built from the post alone.
+     * Nothing is looked up, kept or logged. The caller has checked that the post comes from the site itself.
+     */
+    public static function signedOut(Request $request): Response
+    {
+        return response()->view('admin.conference.reviews.expired', ['comments' => Input::text($request->input('comments')), 'signedOut' => true], 419)->header('Cache-Control', 'no-store, private');
+    }
+
     private function submissionOf(SubmissionReview $review): Submission
     {
         $review->loadMissing('submission.conference');

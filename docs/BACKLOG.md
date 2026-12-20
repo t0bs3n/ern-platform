@@ -2683,7 +2683,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Log: `contact_changed`, `link_renewed`, `deleted` (ids only).
 - Test: a changed address ends the old link and sends to both addresses with no typed text; the own submission is refused; delete needs an admin and the password (the conference team gets 403 and never the password page); reviews and decisions go, the abstract stays; access as stated for the release.
 
-### [ ] R5-14 Accepted submissions become abstract drafts
+### [x] R5-14 Accepted submissions become abstract drafts (2026-12-20)
 - Model: opus
 - Needs: R5-11, R4-04, question 5
 - Can: The conference team turns every accepted submission into a draft abstract of the conference, checks it and publishes it as in release 4.
@@ -2699,10 +2699,11 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R5-14, R4-08
 - Can: Whoever lays out the Book of Abstracts downloads the accepted abstracts as one spreadsheet file.
 - Mockup: `js/65-admin.js` (the card "Book of Abstracts")
+- Note from R5-14: use `AbstractFromSubmission::attributes()` for the cell values, so that the CSV and the drafts agree; the download goes into the card `_abstracts-card` (Book of Abstracts) on the submissions list.
 - Do: `GET /admin/conference/{conference}/submissions/export.csv` (`manage-conference`, 10 an hour per account): UTF-8 with the byte order mark, the columns of the R4-08 import layout in `docs/DEPLOY.md` (so the same file could be imported), accepted and sent submissions only, in the order of their reference numbers. Never the e-mail address, a review, a decision text or the days. `Content-Disposition: attachment`, `no-store`, `nosniff`. Cells that start with `=`, `+`, `-` or `@` get a leading apostrophe (spreadsheet formulas). Log `submission` / `exported` (the conference id only).
 - Test: only accepted, sent rows; the header equals the import layout; no address in the file; a title starting with `=` is made harmless; the R4-08 import reads the file back in a test (dry run on SQLite); access as stated for the release.
 
-### [ ] R5-16 Submissions in the member area and in "Download my data"
+### [x] R5-16 Submissions in the member area and in "Download my data" (2026-12-20)
 - Model: opus
 - Needs: R5-05, R5-09
 - Can: A member who submitted while signed in finds the submission and its draft on the overview; a member's submissions and reviews are in "Download my data".
@@ -2723,7 +2724,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Lines in `App\Admin\Attention` for an upcoming conference with the switch on: the two lines of the mockup; "<n> reviews wait for you" (the reviewer's own open rows) · Reviewer · "Review"; "<n> submissions have both reviews and wait for a decision" · Final editor · "Decide"; "<n> revisions wait for the final editor" · Final editor · "Decide"; "<n> places need a new reviewer" (conflict or a reviewer who left) · Conference team · "Assign reviewers". Each line only for the roles that can act, never naming a person or a title; own submissions are not counted for their author.
 - Test: each line for its roles only, with the right count and singular or plural; a reviewer's line counts only their own rows; nothing for a conference with the switch off.
 
-### [ ] R5-18 Deleting old submissions
+### [x] R5-18 Deleting old submissions (2026-12-20)
 - Model: opus
 - Needs: R5-12, R5-13, question 4
 - Can: Submissions, their reviews and decisions are deleted when the privacy policy says so, without anyone remembering to.
@@ -2733,7 +2734,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Note from R5-13: delete each row through `App\Conference\SubmissionDeleter::remove()` (the row, its reviews and decisions go by the database cascade; the abstract stays). The rule writes no record line and no actor: only the log line `deleted_by_rule` with a count.
 - Test: each rule the day before and the day after its limit; an accepted submission stays until 90 days after the conference; the abstract made from it stays; the log line holds a count only; a restore runs it.
 
-### [ ] R5-19 A restore keeps deleted submissions deleted and stops repeated sending
+### [x] R5-19 A restore keeps deleted submissions deleted and stops repeated sending (2026-12-20)
 - Model: opus
 - Needs: R5-13, R5-11, R4-37
 - Can: After a backup is restored, a submission an admin deleted on request after the backup stays deleted, and no decision is sent twice by itself.
@@ -2744,9 +2745,10 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Note from R5-12: a revision sent after the backup is lost by a restore (the row goes back to `revising` and the author's text is gone), and the author got an e-mail that says it was received. Add this to the steps in `docs/DEPLOY.md` and to the line for the Call text ("If you submitted, saved a draft or sent a revision after <date>, please do it again."), and the final editor checks the `revised` submissions before deciding round 2.
 - Test: a deletion after the backup date is applied again and one before it changes nothing; a row with another creation time is left alone; waiting sends are unmarked; the record and the output hold no personal data; pinned dates.
 
-### [ ] R5-20 Privacy list for submissions and review
+### [x] R5-20 Privacy list for submissions and review (2026-12-20)
 - Model: sonnet
 - Needs: R5-16, R5-18, question 4
+- Note from R5-16: "Download my data" holds, for a member's own submissions, the full text as typed (name, address, institution, co-authors, the six sections, references, keywords, days, the two confirmations, the version before a revision), drafts included, and the sent decisions with their feedback; never reviews, reviewer names, unsent decisions or who decided. The reviewer's own reviews (recommendation, comments, times) are in it too, also the handed-back ones; the final editor's own decisions are not. The member's page of a submission is `/submissions/mine/{id}`.
 - Can: The board has what it needs to write the privacy section for submissions and review.
 - Mockup: none: documents only
 - Do: Write `docs/privacy-release-5.md` in the form of `docs/privacy-release-4.md`, taken from `docs/DATA_MODEL.md`: what the form stores (corresponding author's name, address and institution, co-authors' names and institutions typed by the corresponding author, the abstract, the days, the two confirmations); drafts; the private link and that only its hash is stored; who sees what (reviewers with names, question 1; the conference team; the final editor; authors never see reviewers); reviewers' own data (their reviews, in "Download my data"); the e-mails and that they repeat nothing typed; the linked account of a signed-in member; the copy into the conference abstracts and what is published (question 5); the keeping periods (question 4) and deletion on request; backups (30 days) and the restore record. Update `docs/privacy-policy-draft.md` with the new sentences, each marked "[applies once release 5 is live]".
@@ -2760,15 +2762,24 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: question 1, question 2
 - Tobi: See `docs/HUMAN_TODO.md`, R5-22. The board confirms the review rules (questions 1 and 2) and gives one or two sentences of its conflict-of-interest rule for the reviewer's page and the decision form, and approves the wording of the box of question 5.
 
-### [ ] R5-23 Accessibility and phone pass
+### [x] R5-23 Accessibility and phone pass (2026-12-20)
 - Model: sonnet
 - Needs: R5-03, R5-04, R5-05, R5-06, R5-07, R5-08, R5-09, R5-10, R5-11, R5-12, R5-13, R5-14, R5-16, R5-17
+- Note from R5-16: new public-looking addresses behind sign-in: `/submissions/mine/{id}` (use an invented submission of an invented member; every state of the private link's page, with no "Lost the link?" card) and the new answer `submissions/signed-out` (419 after the session ran out: one h1 "My submission", the read-only text and the "Sign in" link). Add both to the checks of this pass.
 - Can: Every page of release 5 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
 - Mockup: all of the release
 - Do:
   - Go through every template of this release as in R1-20, R3-28 and R4-28: one h1; labels on every field and checkbox; the fieldset "Days on which you cannot present" with its legend; required marks with `aria-hidden` and the word in the label; errors tied to their fields and the top notice of R1-52 ("Not sent." on the Submit tab and the revision, "Not saved." on the review, decision and settings forms); visible focus; `aria-live="polite"` on the word count; `role="status"` on the status notice; the timeline as an ordered list; the submissions table in `x-table`; long titles and names wrap; the six text areas usable at 360 pixels.
   - With scripts off: the whole Submit journey (draft, preview, back to edit, submit), the revision, the review, take-over of the reviewer comments, every Conference tab form. Extend the R1-20 test to the new public addresses (with an invented token). Write what could only be checked by reading the code into the hand-over note.
 - Test: every new public address answers 200 with exactly one h1 and a title; no external script, frame or image on the Submit tab and the submission page; no `{!!` in the new views; the word count of the script and of the server agree on the same text (Playwright, part of this pass).
+
+### [x] R5-40 Keep the typed text when the sign-in ran out (2026-12-20)
+- Model: sonnet
+- Needs: R5-16, R5-09, R5-10
+- Can: A member who typed for longer than the session lasts and then presses Save does not lose the text.
+- Why: found in the R5-23 pass. A current browser sends `Sec-Fetch-Site: same-origin`, so the framework's CSRF check lets the post through, and `auth` then redirects a POST to sign-in. The 419 pages that keep typed text (R5-09, R5-10, R5-16) are reached only by old browsers. Decided by Tobi on 20 December 2026: keep the text.
+- Do: for a same-origin POST (`ConcernController::isSameSite`) from a guest to `submissions.mine.act`, `admin.conference.reviews.update` and the decision save, show the existing text-keeping page (the signed-out page for the member area; the expired pages for the review and the decision, adapted to say the sign-in ran out) with the posted text read-only and a "Sign in" link, built from the post alone, nothing looked up, nothing stored or logged. Every other guest request keeps the normal redirect to sign-in. Record the rule in docs/DECISIONS.md.
+- Test: for each of the three, an expired session with `Sec-Fetch-Site: same-origin` (CSRF on, not skipped) shows the text and stores nothing; a cross-site post and a GET get the normal sign-in redirect; the posted text is escaped; nothing about the row is shown.
 
 ### [ ] R5-24 Release notes and check sheet
 - Model: sonnet
@@ -2777,7 +2788,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: all of the release
 - Do: Write `docs/checks/release-5.md` in the form of `docs/checks/release-4.md`, with about twenty-five tasks, each with the expected result and the mockup page to compare with:
   - an author without an account: the form with a mistake in each part, the word limit, the preview and back to edit, save a draft, open it from the e-mail, submit, the submission page, "Send me my link again" (the old link stops);
-  - a member: submit while signed in, the overview row, the member's submission page, "Download my data";
+  - a member: submit while signed in, the overview row, the member's submission page (also save a draft, delete it, revise), "Download my data" (the submissions and, for a reviewer, the reviews written), and the e-mail after "Submit now" on the member page (the member page address instead of a private link; no new link, the draft's link keeps working);
   - the conference team: the settings fieldset and the switch, the submissions table, assign two reviewers (try the author as reviewer: not offered), change a reviewer, correct an author's address, make a new link, create abstract drafts, the CSV export opened in a spreadsheet;
   - two reviewers: "My reviews", save and change a review, hand one back with a conflict;
   - the final editor: take over the comments, save, preview, change, send one, "Send all saved decisions" with three waiting (wait two minutes for the job), a revision and the second decision;
@@ -2815,7 +2826,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: only a draft can be deleted; a submitted abstract answers as before and stays; the link of a deleted draft shows "This link does not work anymore."; the row is gone and nothing is sent; the log line holds the id only; a second post gives the plain 404 page; a wrong token and a missing CSRF token are refused; the page text is as written here.
 
 ### [H] R5-27 Release check on staging
-- Needs: R5-24, R5-19, R5-22, R5-38, R5-39
+- Needs: R5-24, R5-19, R5-22, R5-38, R5-39, R5-40
 - Tobi: See `docs/HUMAN_TODO.md`, R5-27. Start the upload to staging. Give the testers the roles (conference team, two reviewers, final editor, an admin). A person who did not build it works through `docs/checks/release-5.md` on a computer and a phone, and Tobi reads the new wording and the e-mail texts listed in the hand-over notes and approves them or names changes. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R5-28 Going live, and the ERNC28 Submit tab

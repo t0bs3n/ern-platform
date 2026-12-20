@@ -31,7 +31,7 @@
             <div class="x-empty">{{ $filtered ? 'No submission matches.' : 'No submissions yet.' }}</div>
         @else
             <div class="x-table">
-                <table class="x-plaintable" style="min-width:60rem">
+                <table class="x-plaintable x-refcol" style="min-width:60rem">
                     <thead><tr><th>Number</th><th>Title and corresponding author</th><th>Strand and format</th><th>Reviewers</th><th>Review status</th><th>Final decision</th><th>Sent to author</th><th><span class="x-vh">Actions</span></th></tr></thead>
                     <tbody>
                         @foreach ($submissions as $submission)
@@ -68,6 +68,7 @@
             </div>
         @endif
         @include('admin.conference.submissions._send-card')
+        @include('admin.conference.submissions._abstracts-card')
         <p class="x-small x-muted" style="margin:0">Three separate things: the review status is internal, the final decision is saved by the editor, and "sent" shows what the author has received.</p>
     </div>
 @endsection

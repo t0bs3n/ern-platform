@@ -74,3 +74,6 @@ Schedule::command('ern:send-member-mailings')->everyMinute()->withoutOverlapping
 // Send the decisions that "Send all saved decisions" marked, in small batches (R5-11). A run takes 30 seconds at most. Without the
 // smtp mailer and a from address the command does nothing.
 Schedule::command('ern:send-decisions')->everyMinute()->withoutOverlapping(10);
+
+// Delete submissions, their reviews and decisions that ran out of their keeping period (R5-18, question 4 of release 5).
+Schedule::command('ern:delete-old-submissions')->daily();

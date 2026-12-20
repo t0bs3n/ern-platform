@@ -5,9 +5,15 @@
 <body style="font-family: system-ui, sans-serif; line-height: 1.6; color: #1f2329;">
     <p>Hello,</p>
     <p>Thank you. An abstract for {{ $conference }} was submitted with this e-mail address. Its reference number is {{ $reference }}.</p>
-    <p>Open your submission page to follow the review: <a href="{{ $link }}">Open my submission page</a></p>
-    <p style="word-break: break-all;">{{ $link }}</p>
-    <p>Anyone with this link can see your submission. Do not forward it.</p>
+    @if ($memberPage ?? false)
+        <p>You find your submission in your member area. The link from your draft e-mail keeps working.</p>
+        <p>Open your submission page (you sign in first): <a href="{{ $link }}">Open my submission page</a></p>
+        <p style="word-break: break-all;">{{ $link }}</p>
+    @else
+        <p>Open your submission page to follow the review: <a href="{{ $link }}">Open my submission page</a></p>
+        <p style="word-break: break-all;">{{ $link }}</p>
+        <p>Anyone with this link can see your submission. Do not forward it.</p>
+    @endif
     <p>If you did not submit an abstract, ignore this e-mail or write to {{ $team }} and we delete it.</p>
     <p>Esports Research Network</p>
 </body>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Calendar\EventCalendar;
 use App\Conference\MemberAgenda;
+use App\Conference\MemberSubmissions;
 use App\Models\Assembly;
 use App\Models\News;
 use App\Models\Notice;
@@ -26,6 +27,8 @@ class MemberAreaController extends Controller
         return view('members.index', [
             'me' => $me,
             'agendaConference' => $agendaConference,
+            // The member's own submissions and drafts (R5-16), by the account only.
+            'mySubmissions' => MemberSubmissions::overview($me),
             'agendaCount' => $agendaConference !== null ? MemberAgenda::count($me, $agendaConference) : 0,
             // The newest proposal of this member (R3-15), only through the member's own account.
             'newestProposal' => $me->lectureProposals()->with('series')->orderByDesc('created_at')->orderByDesc('id')->first(),

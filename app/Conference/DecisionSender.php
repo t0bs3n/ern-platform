@@ -154,6 +154,25 @@ final class DecisionSender
     }
 
     /**
+     * After a restore (R5-19): takes every waiting decision out of the sending. The backup holds the marks of the night, so
+     * after a restore a decision could go out that was changed or already sent since. A row with `sent_at` is never touched
+     * (the card's "sent of" count uses its mark), and a listed row (no request) stays as it is. One update, no model events.
+     * Returns how many rows were unmarked.
+     */
+    public static function unmarkAfterRestore(): int
+    {
+        return SubmissionDecision::query()->whereNotNull('send_requested_at')->whereNull('sent_at')->toBase()->update([
+            'send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 0, 'updated_at' => now(),
+        ]);
+    }
+
+    /** Decisions that are saved and not sent, of all conferences (R5-19: the number the restore prints). */
+    public static function unsentCount(): int
+    {
+        return SubmissionDecision::query()->whereNull('sent_at')->count();
+    }
+
+    /**
      * One run of the every-minute job: the oldest waiting rows of all conferences, each sent in its own transaction. A failed e-mail
      * stops the run (a broken mail server is not asked twenty times).
      *

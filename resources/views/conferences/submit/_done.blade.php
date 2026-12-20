@@ -10,9 +10,11 @@
         </div>
     </div>
     @if ($revision)
-        <p class="x-small" style="margin:1rem 0 .75rem">We sent a confirmation to <strong>{{ $done['email'] }}</strong>. Your submission page keeps the same link.</p>
+        <p class="x-small" style="margin:1rem 0 .75rem">We sent a confirmation to <strong>{{ $done['email'] }}</strong>. {{ ($mine ?? false) ? 'Your submission page is in your member area.' : 'Your submission page keeps the same link.' }}</p>
         {{-- A GET form without `action`: it opens the address of this page, so the token is not in the page. --}}
         <form method="GET"><button class="btn btn-primary x-btn-sm" type="submit">Open my submission page</button></form>
+    @elseif ($mine ?? false)
+        <p class="x-small" style="margin:1rem 0 0">We sent a confirmation to <strong>{{ $done['email'] }}</strong>. Your submission page is in your member area.</p>
     @else
         <p class="x-small" style="margin:1rem 0 0">We sent a confirmation to <strong>{{ $done['email'] }}</strong>. It holds the link to your submission page, where you follow the review.</p>
     @endif

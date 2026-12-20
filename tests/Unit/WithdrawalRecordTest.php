@@ -311,4 +311,89 @@ class WithdrawalRecordTest extends TestCase
         $this->assertFileExists($this->folder().'/submissions-2026-09.txt.bak');
         $this->assertFileExists($this->folder().'/submissions.txt');
     }
+
+    private function submissionFile(string $month = '2026-12'): string
+    {
+        return $this->folder().'/submissions-'.$month.'.txt';
+    }
+
+    public function test_submission_entries_are_read_in_record_order(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->submissionFile('2026-12'), "1797160000 submission 7 1797000000 deleted\n1797160100 submission 3 1797000500 deleted\n");
+        File::put($this->submissionFile('2026-11'), "1795000000 submission 9 1794000000 deleted\n");
+
+        $this->assertSame([
+            ['time' => 1795000000, 'id' => 9, 'created' => 1794000000],
+            ['time' => 1797160000, 'id' => 7, 'created' => 1797000000],
+            ['time' => 1797160100, 'id' => 3, 'created' => 1797000500],
+        ], (new WithdrawalRecord)->submissionEntries());
+    }
+
+    public function test_an_empty_or_missing_folder_gives_no_submission_entries(): void
+    {
+        $this->assertSame([], (new WithdrawalRecord)->submissionEntries());
+
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->submissionFile(), '');
+
+        $this->assertSame([], (new WithdrawalRecord)->submissionEntries());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function cutOffSubmissionLines(): array
+    {
+        return ['only the time' => ['1797160'], 'nothing' => [''], 'to the word' => ['1797160100 submis'], 'to the id' => ['1797160100 submission 4'], 'to the created time' => ['1797160100 submission 4 17970'], 'to the end word' => ['1797160100 submission 4 1797000500 del']];
+    }
+
+    #[DataProvider('cutOffSubmissionLines')]
+    public function test_a_cut_off_submission_line_is_skipped_and_ended_later(string $cut): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        // As the last line (no line break), and in the middle (a later write ended it with a line break).
+        File::put($this->submissionFile(), "1797160000 submission 7 1797000000 deleted\n".$cut);
+        $this->assertCount(1, (new WithdrawalRecord)->submissionEntries());
+
+        File::put($this->submissionFile(), "1797160000 submission 7 1797000000 deleted\n".$cut."\n1797160200 submission 8 1797000800 deleted\n");
+        $this->assertCount(2, (new WithdrawalRecord)->submissionEntries());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function damagedSubmissionLines(): array
+    {
+        return [
+            'an abstract line' => ['1797160000 abstract 7 1797000000 deleted'],
+            'a unit line' => ['1797160000 unit 7 1797000000 rec speaker'],
+            'another word' => ['1797160000 submission 7 1797000000 hidden'],
+            'a name in it' => ['1797160000 submission 7 1797000000 deleted Invented Person'],
+            'text' => ['this is not a record'],
+        ];
+    }
+
+    #[DataProvider('damagedSubmissionLines')]
+    public function test_a_line_of_another_kind_in_a_submission_file_is_damaged(string $line): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->submissionFile(), "1797160000 submission 6 1797000000 deleted\n".$line."\n");
+
+        $this->expectException(WithdrawalRecordException::class);
+        $this->expectExceptionMessage('is damaged. Nothing was changed.');
+
+        (new WithdrawalRecord)->submissionEntries();
+    }
+
+    public function test_abstract_and_withdrawal_reading_is_unchanged(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->file(), "1797160000 unit 12 1795000000 share speaker\n1797160100 prop");
+        File::put($this->folder().'/abstracts-2026-12.txt', "1797160000 abstract 31 1797000000 hidden\n1797160100 abstract 31 17970");
+        File::put($this->submissionFile(), "1797160000 submission 7 1797000000 deleted\n");
+
+        $this->assertSame([['time' => 1797160000, 'kind' => 'unit', 'id' => 12, 'created' => 1795000000, 'permission' => 'share', 'by' => 'speaker']], (new WithdrawalRecord)->entries());
+        $this->assertSame([['time' => 1797160000, 'id' => 31, 'created' => 1797000000, 'word' => 'hidden']], (new WithdrawalRecord)->abstractEntries());
+        // A submission line is not an abstract line and the other way round.
+        File::put($this->folder().'/abstracts-2026-12.txt', "1797160000 submission 31 1797000000 deleted\n");
+        $this->expectException(WithdrawalRecordException::class);
+        (new WithdrawalRecord)->abstractEntries();
+    }
 }

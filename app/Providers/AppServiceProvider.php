@@ -145,6 +145,12 @@ class AppServiceProvider extends ServiceProvider
             ->by(LimitKey::for('submission-link-net', LimitKey::network($request)))
             ->response(fn (Request $request, array $headers) => SubmissionPageController::tooMany($request, $headers)));
 
+        // The member's page of a submission (R5-16): 60 requests a minute per member, pages and actions together. A refusal on an open
+        // draft shows the form again with the text, as on the private link.
+        RateLimiter::for('submission-mine', fn (Request $request) => Limit::perMinute(60)
+            ->by(LimitKey::for('submission-mine', (string) $request->user()?->id))
+            ->response(fn (Request $request, array $headers) => SubmissionPageController::tooMany($request, $headers)));
+
         // The teaching package (R3-09): 20 packages a minute from one network, and 30 on the whole site. A package is
         // at most about 25 MB (the speaker's slides, stored without compression), so 30 a minute keeps the temporary
         // disk use below 1 GB and still lets a seminar group start at once from different networks. A single file:

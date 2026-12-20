@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Conference\AuthorClaims;
 use App\Conference\MemberAgenda;
+use App\Conference\MemberSubmissions;
 use App\Enums\Role;
 use App\Http\Requests\ProfileRequest;
 use App\Mail\ConfirmNewEmail;
@@ -266,6 +267,10 @@ class ProfileController extends Controller
             // R4-14: the talks in the member's conference agenda. Never an id, never the room.
             'conference_agenda' => MemberAgenda::forDownload($member),
             'lecture_proposals' => $this->proposalsForDownload($member, $time),
+            // R5-16: the member's own abstract submissions (as typed, drafts included, sent decisions with their feedback) and the reviews
+            // the member wrote. Never an id, a reviewer, an unsent decision or who decided.
+            'submissions' => MemberSubmissions::forDownload($member),
+            'reviews_written' => MemberSubmissions::reviewsForDownload($member),
             // R4-35: the member's author claims. Never an id, never who decided.
             'abstract_claims' => AuthorClaims::forMember($member)->sortBy('id')->map(fn ($claim) => [
                 'conference' => $claim->conferenceAbstract?->conference?->name,

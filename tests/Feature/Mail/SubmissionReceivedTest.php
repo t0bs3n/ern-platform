@@ -58,4 +58,23 @@ class SubmissionReceivedTest extends TestCase
             $this->assertStringNotContainsString('{!!', (string) file_get_contents(resource_path('views/mail/'.$view.'.blade.php')));
         }
     }
+
+    public function test_the_member_page_version_has_no_private_link_and_names_the_member_area(): void
+    {
+        $page = 'https://example.test/submissions/mine/12';
+        $mail = $this->mail($page)->forMemberPage();
+
+        $mail->assertHasSubject('EXNEXT: your abstract EXNEXT-007 is submitted');
+        foreach (['assertSeeInHtml', 'assertSeeInText'] as $assert) {
+            $mail->$assert('You find your submission in your member area. The link from your draft e-mail keeps working.');
+            $mail->$assert($page);
+            $mail->$assert('An abstract for EXNEXT was submitted with this e-mail address. Its reference number is EXNEXT-007.');
+            $mail->$assert('If you did not submit an abstract');
+        }
+        $mail->assertDontSeeInHtml('Anyone with this link can see your submission');
+        $mail->assertDontSeeInText('Anyone with this link can see your submission');
+        // The default version is unchanged, so the line above could fail.
+        $this->mail()->assertSeeInText('Anyone with this link can see your submission. Do not forward it.');
+        $this->assertNotInstanceOf(ShouldQueue::class, $mail);
+    }
 }

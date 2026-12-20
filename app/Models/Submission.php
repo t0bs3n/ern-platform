@@ -98,6 +98,7 @@ class Submission extends Model
             'submitted_at' => 'immutable_datetime',
             'draft_saved_at' => 'immutable_datetime',
             'revised_at' => 'immutable_datetime',
+            'abstract_made_at' => 'immutable_datetime',
         ];
     }
 

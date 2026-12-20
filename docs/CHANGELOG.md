@@ -190,3 +190,12 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-15 R5-39: an author deletes their own draft through its link, after a confirmation; a restore deletes it again.
 - 2026-12-15 R5-38: if a draft's or revision's link was renewed while the author was typing, the page shows their text to copy; nothing is stored.
 - 2026-12-15 R5-17: the admin overview shows what waits in the submissions: missing reviewers, open reviews, decisions to take or send; counts only.
+- 2026-12-20 R5-14: the conference team turns accepted submissions into abstract drafts with one button; each submission only once, nothing private copied.
+- 2026-12-20 R5-16: members see and work on their own submissions in the member area; "Download my data" holds their submissions and the reviews they wrote.
+- 2026-12-20 R5-18: old submissions are deleted every night by the keeping rules; abstracts made from them stay.
+- 2026-12-20 R5-19: a backup restore deletes again the submissions deleted since the backup, stops decisions from being sent without a new look, and never gives a reference number twice.
+- 2026-12-20 R5-20: privacy list for submissions and review for the board (docs/privacy-release-5.md), and the matching sections in the privacy policy draft.
+- 2026-12-20 R5-23: accessibility and phone pass of release 5; fixes for long buttons on phones, error messages tied to their fields; new task R5-40 for typed text after the sign-in ran out.
+- 2026-12-20 R5-40: if the sign-in ran out while someone typed a review, a decision or their abstract in the member area, the page shows the text to copy instead of losing it.
+- 2026-12-20 Security update: Symfony 7.4.27, Guzzle 8.8.1 and Laravel 13.48 for the advisories published on 16 December 2026 (composer audit was red).
+- 2026-12-20 Automatic tests: the time limit for the MySQL and MariaDB runs on GitHub is raised from 25 to 40 minutes; the suite (7,300 tests) no longer fit and the MySQL run was cut off.

@@ -1,4 +1,4 @@
-@extends('layouts.site', ['formerr' => ($revision ?? false) ? 'sent' : 'saved', 'nav' => 'conferences', 'title' => 'My submission', 'description' => 'My submission to '.$conference->name.'.'])
+@extends('layouts.site', ['formerr' => (($revision ?? false) || in_array(request()->input('do'), ['preview', 'submit'], true)) ? 'sent' : 'saved', 'nav' => 'conferences', 'title' => 'My submission', 'description' => 'My submission to '.$conference->name.'.'])
 
 {{-- "My submission" (R5-04, R5-05, R5-12): the page behind a private link. $state: form, preview, closed, submitted or done; for a revision
      (R5-12): revise, revise-preview, revise-closed and revise-done. Everything typed is
