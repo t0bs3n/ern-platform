@@ -48,10 +48,16 @@
 
         @guest
             <div class="x-card x-row x-between">
-                <div><h2 class="x-card-h" style="margin-bottom:.25rem;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem">More for members <span class="x-tag x-grey"><x-icon name="lock" />Members only</span></h2><p class="x-small x-muted" style="margin:0">Members get the member directory, notices for members and their own saved library.</p></div>
+                <div><h2 class="x-card-h" style="margin-bottom:.25rem;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem">More for members <span class="x-tag x-grey"><x-icon name="lock" />Members only</span></h2><p class="x-small x-muted" style="margin:0">Members also get new journal articles and the esports press, picked up every day.</p></div>
                 <div class="x-row"><a href="{{ url('/join') }}" class="btn btn-primary x-btn-sm">Become a member</a><a href="{{ route('login') }}" class="btn btn-outline x-btn-sm">Sign in</a></div>
             </div>
         @endguest
+        @can('use-member-area')
+            <div class="x-card x-row x-between">
+                <div><h2 class="x-card-h" style="margin-bottom:.25rem">More in your member area</h2><p class="x-small x-muted" style="margin:0">New journal articles and the esports press, picked up every day.</p></div>
+                <div class="x-row"><a href="{{ route('members.articles') }}" class="btn btn-primary x-btn-sm">New articles</a><a href="{{ route('members.press') }}" class="btn btn-outline x-btn-sm">Esports press</a></div>
+            </div>
+        @endcan
         <p class="x-small x-muted" style="margin:0"><a href="{{ route('feed.news') }}">Subscribe to the news feed (RSS)</a></p>
     </div>
 @endsection

@@ -2927,7 +2927,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - After the commit of a take-down: one line in `press-YYYY-MM.txt` through `WithdrawalRecord::appendPressSafely()` (`<unix seconds> press <id> <found_at> hidden`), so that a restore takes it down again (R6-10 reads it). Add the file name to `prune()` and `BackupCopy`.
 - Test: show, leave out, take down and show again, each with its log line; "Show all on this page" shows only waiting items of the page and skips forged ids; a take-down writes one record line and a refused one none; the record line holds no title or name; titles with `<script>` show as text; the page holds no outside HTML, no `<img>` and no outside script; access as stated for the release.
 
-### [ ] R6-05 Press in the member area, and the news page box
+### [x] R6-05 Press in the member area, and the news page box (2026-12-20)
 - Model: sonnet
 - Needs: R6-04, R6-01
 - Can: A member reads the approved headlines of the esports press, by source, and opens each at its source; members and guests find both member lists from the news page.

@@ -6,6 +6,7 @@ use App\Calendar\EventCalendar;
 use App\Conference\MemberAgenda;
 use App\Conference\MemberSubmissions;
 use App\Members\NewArticles;
+use App\Members\PressHeadlines;
 use App\Models\Assembly;
 use App\Models\News;
 use App\Models\Notice;
@@ -28,6 +29,7 @@ class MemberAreaController extends Controller
         return view('members.index', [
             'me' => $me,
             'newArticlesCount' => NewArticles::count(),
+            'pressCount' => PressHeadlines::count(),
             'agendaConference' => $agendaConference,
             // The member's own submissions and drafts (R5-16), by the account only.
             'mySubmissions' => MemberSubmissions::overview($me),
