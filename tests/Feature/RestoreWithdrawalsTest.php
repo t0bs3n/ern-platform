@@ -177,7 +177,8 @@ class RestoreWithdrawalsTest extends TestCase
         $this->assertTrue($unit->permission_slides_share);
         $this->assertFalse($w['proposal']->fresh()->perm_recording);
         $this->assertNotNull($unit->permission_withdrawn_at);
-        $this->assertSame($withdrawnAt->getTimestamp(), $unit->permission_withdrawn_at->getTimestamp());
+        // The record line is written just after the save, so its time can be one second later.
+        $this->assertEqualsWithDelta($withdrawnAt->getTimestamp(), $unit->permission_withdrawn_at->getTimestamp(), 1);
         $this->assertNotNull($w['proposal']->fresh()->permission_withdrawn_at);
         $this->assertStringContainsString('Permissions withdrawn again: 1 units, 1 proposals.', $output);
         $line = TeachingLog::query()->where('action', TeachingLog::PERMISSIONS_AGAIN)->get();

@@ -51,7 +51,7 @@ class SavedSearchesTest extends TestCase
         $this->from('/database?q=stress&type=article')->actingAs($this->member)
             ->post('/saved/searches', ['q' => 'stress', 'type' => 'article'])
             ->assertRedirect(url('/database?q=stress&type=article').'#save-search')
-            ->assertSessionHas('status', 'Search saved in your library.')
+            ->assertSessionHas('status', 'Search saved in your library. You get an e-mail when new entries match.')
             ->assertSessionHas('search_status', true);
 
         $row = SavedSearch::firstOrFail();
@@ -145,7 +145,7 @@ class SavedSearchesTest extends TestCase
             ->assertSee('Saved searches (1)')
             ->assertSee('Search in the database')
             ->assertSee('“stress” · Journal articles')
-            ->assertSee('E-mails for new matches come later.')
+            ->assertSee('You get an e-mail when new entries match.')
             ->assertSee('href="'.url('/database?q=stress&amp;type=article').'"', false)
             ->assertSee('href="'.url('/feed/database.xml?q=stress&amp;type=article').'"', false)
             ->assertSee('Follow with a feed')

@@ -200,3 +200,14 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-20 Security update: Symfony 7.4.27, Guzzle 8.8.1 and Laravel 13.48 for the advisories published on 16 December 2026 (composer audit was red).
 - 2026-12-20 Automatic tests: the time limit for the MySQL and MariaDB runs on GitHub is raised from 25 to 40 minutes; the suite (7,300 tests) no longer fit and the MySQL run was cut off.
 - 2026-12-20 Release 6 planned: 21 tasks (16 to build, 5 for Tobi); Tobi answered the five questions and allowed the one-click stop address without CSRF token.
+- 2026-12-20 R6-01: members see the new articles of the last 60 days in a "New articles" tab.
+- 2026-12-20 R6-02: editors keep the list of press sources whose public feeds the platform may read; addresses are checked strictly, nothing is fetched yet.
+- 2026-12-20 R6-06: members choose per saved search how often they get an e-mail (every week, every month, no e-mail); nothing is sent yet.
+- 2026-12-20 Test fix: a restore test allowed no second between the save and its record line; it now allows one.
+- 2026-12-20 R6-07: a one-click link (also the mail program's "Unsubscribe") stops all saved-search e-mails of a member without signing in.
+- 2026-12-20 R6-08: members get their saved-search e-mail weekly or monthly with new matching entries, sent in small batches with a one-click stop link.
+- 2026-12-20 R6-03: the platform collects headlines from the listed press feeds once a day, with strict checks against reaching internal addresses and against harmful feed files; new headlines wait for an editor.
+- 2026-12-20 Test fix: a link e-mail test searched the random link tokens for forbidden words; the tokens are now taken out first.
+- 2026-12-20 R6-12: the events page groups dates under month headings and adds each visitor's own time next to the event's time.
+- 2026-12-20 R6-04: editors check each collected press headline: show it to members, leave it out, or take it down later; a restore keeps taken-down headlines down.
+- 2026-12-20 Automatic tests: the MySQL run on GitHub gets 60 minutes; it is about two and a half times slower than MariaDB (about 42 minutes for 7,800 tests). A faster reset for the full-text tests was tried and does not work with the in-memory test database.

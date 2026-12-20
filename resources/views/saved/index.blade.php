@@ -60,7 +60,7 @@
                             <div class="x-item-main">
                                 <span class="x-item-meta">Search in the database</span>
                                 <span class="x-item-title"></span>
-                                <span class="x-item-by">E-mails for new matches come later.</span>
+                                <span class="x-item-by">Sign in to get an e-mail when new entries match.</span>
                             </div>
                             <div class="x-row">
                                 <a class="btn btn-outline x-btn-sm" href="#" data-run>Run it</a>

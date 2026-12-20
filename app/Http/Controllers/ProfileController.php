@@ -263,7 +263,11 @@ class ProfileController extends Controller
             'saved_publications' => $member->savedPublications()->orderByPivot('created_at')->get()
                 ->map(fn ($p) => ['slug' => $p->slug, 'title' => $p->title, 'saved_at' => $time($p->pivot->created_at ? Carbon::parse($p->pivot->created_at) : null)])->values()->all(),
             'saved_searches' => $member->savedSearches()->orderBy('created_at')->orderBy('id')->get()
-                ->map(fn ($s) => ['label' => $s->toQuery()->label(), 'params' => $s->toQuery()->toParams(), 'saved_at' => $time($s->created_at)])->values()->all(),
+                ->map(fn ($s) => ['label' => $s->toQuery()->label(), 'params' => $s->toQuery()->toParams(), 'saved_at' => $time($s->created_at), 'emails' => $s->frequencyLabel(), 'emails_checked_at' => $time($s->digest_checked_at)])->values()->all(),
+            // R6-07 (decided by Tobi, 20 December 2026): the days on which a saved-search e-mail was sent to the member, from the stop links
+            // (kept up to 180 days). Dates only, in UTC, each day once. Never a link, a token, a number or a search.
+            'saved_search_emails_sent_on' => DB::table('digest_stop_links')->where('user_id', $member->id)->orderBy('created_at')->pluck('created_at')
+                ->map(fn ($at) => Carbon::parse($at, 'UTC')->format('Y-m-d'))->unique()->values()->all(),
             // R4-14: the talks in the member's conference agenda. Never an id, never the room.
             'conference_agenda' => MemberAgenda::forDownload($member),
             'lecture_proposals' => $this->proposalsForDownload($member, $time),

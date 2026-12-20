@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Hostile (example)</title>
+  <item>
+    <title>&lt;script&gt;alert(1)&lt;/script&gt;Final</title>
+    <link>https://{HOST}/news/script-title</link>
+    <guid>h-1</guid>
+    <pubDate>Tue, 19 Jan 2027 10:00:00 +0000</pubDate>
+  </item>
+  <item>
+    <title>&amp;lt;b&amp;gt;Bold</title>
+    <link>https://{HOST}/news/double-encoded</link>
+    <guid>h-2</guid>
+    <pubDate>Tue, 19 Jan 2027 10:00:00 +0000</pubDate>
+  </item>
+  <item>
+    <title>Plain http link</title>
+    <link>http://{HOST}/news/http</link>
+    <guid>h-3</guid>
+  </item>
+  <item>
+    <title>JavaScript link</title>
+    <link>javascript:alert(1)</link>
+    <guid>h-4</guid>
+  </item>
+  <item>
+    <title>Other host link</title>
+    <link>https://elsewhere.example.net/news/other</link>
+    <guid>h-5</guid>
+  </item>
+  <item>
+    <title>Data link</title>
+    <link>data:text/html,hello</link>
+    <guid>h-6</guid>
+  </item>
+  <item>
+    <title>Relative link</title>
+    <link>/news/relative</link>
+    <guid>h-7</guid>
+  </item>
+  <item>
+    <title>Host with a tail</title>
+    <link>https://{HOST}.elsewhere.example.net/news/tail</link>
+    <guid>h-8</guid>
+  </item>
+  <item>
+    <title>Good one</title>
+    <link>https://{HOST}/news/good</link>
+    <guid>h-9</guid>
+    <pubDate>Tue, 19 Jan 2027 11:00:00 +0000</pubDate>
+  </item>
+</channel></rss>

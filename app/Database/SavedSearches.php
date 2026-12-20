@@ -2,8 +2,10 @@
 
 namespace App\Database;
 
+use App\Models\SavedSearch;
 use App\Models\User;
 use App\Search\PublicationQuery;
+use App\Teaching\WithdrawalRecord;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,7 +53,7 @@ final class SavedSearches
             if ((clone $rows)->count() >= self::LIMIT) {
                 return 'full';
             }
-            DB::table('saved_searches')->insertOrIgnore($this->row($user, $params, $hash, now()));
+            DB::table('saved_searches')->insertOrIgnore($this->row($user, $params, $hash, now(), SavedSearch::WEEK, now()));
 
             return 'added';
         });
@@ -96,20 +98,127 @@ final class SavedSearches
             // The browser lists the newest first: insert the oldest first, so the newest gets the highest id.
             $now = now();
             foreach (array_reverse($take) as [$params, $hash]) {
-                DB::table('saved_searches')->insertOrIgnore($this->row($user, $params, $hash, $now));
+                DB::table('saved_searches')->insertOrIgnore($this->row($user, $params, $hash, $now, SavedSearch::NONE, null));
             }
 
             return ['added' => count($take), 'already' => $already, 'full' => count($refused), 'refused' => $refused];
         });
     }
 
+    /**
+     * Sets how often a member's own search is e-mailed (R6-06). Null when the row is not the member's (or was removed meanwhile).
+     * The member row is locked first, the same order as add() and the stop link and the job of release 6. Switching on from "No e-mail"
+     * starts the "last looked" time at now; week and month keep it; "No e-mail" empties it. Switching off from on writes one record
+     * line after the commit, so that a restore can switch it off again (R6-10).
+     *
+     * @return array{was_on: bool, now_on: bool}|null
+     */
+    public function setFrequency(User $user, int $id, string $frequency): ?array
+    {
+        $done = DB::transaction(function () use ($user, $id, $frequency) {
+            User::whereKey($user->id)->lockForUpdate()->first();
+            $search = $user->savedSearches()->whereKey($id)->lockForUpdate()->first();
+            if ($search === null) {
+                return null;
+            }
+            $wasOn = $search->emailsOn();
+            if ($search->email_frequency !== $frequency) {
+                $checked = match ($frequency) {
+                    SavedSearch::NONE => null,
+                    default => $wasOn ? ($search->digest_checked_at ?? now()) : now(),
+                };
+                DB::table('saved_searches')->where('id', $search->id)->update([
+                    'email_frequency' => $frequency,
+                    'digest_checked_at' => $checked,
+                ]);
+            }
+
+            return ['was_on' => $wasOn, 'now_on' => $frequency !== SavedSearch::NONE, 'created' => $search->created_at?->getTimestamp()];
+        });
+        if ($done === null) {
+            return null;
+        }
+        if ($done['was_on'] && ! $done['now_on']) {
+            self::recordOff($id, $done['created']);
+        }
+
+        return ['was_on' => $done['was_on'], 'now_on' => $done['now_on']];
+    }
+
+    /**
+     * Removes a member's own search (R2-12). When its e-mails were on, one record line follows the commit (decided by Tobi, 20 December
+     * 2026), so that a search a restore brings back comes back silent. False when the row is not the member's.
+     */
+    public function remove(User $user, int $id): bool
+    {
+        $gone = DB::transaction(function () use ($user, $id) {
+            User::whereKey($user->id)->lockForUpdate()->first();
+            $search = $user->savedSearches()->whereKey($id)->lockForUpdate()->first();
+            if ($search === null) {
+                return null;
+            }
+            $search->delete();
+
+            return $search->emailsOn() ? ['created' => $search->created_at?->getTimestamp()] : [];
+        });
+        if ($gone === null) {
+            return false;
+        }
+        if ($gone !== []) {
+            self::recordOff($id, $gone['created']);
+        }
+
+        return true;
+    }
+
+    /**
+     * Switches the e-mails of every saved search of one member off (R6-07, the one-click stop link). The member row is locked first,
+     * the same order as setFrequency(), add() and the job of release 6. Only searches whose e-mails are on are changed (so the count is
+     * the same on SQLite, MySQL and MariaDB); "No e-mail" has no checked time. Null when the member is gone or the membership ended. After
+     * the commit, and only when something was on, one `member` record line follows (a restore switches them off again, R6-10).
+     *
+     * @return int|null how many searches were switched off
+     */
+    public function stopAll(User $user): ?int
+    {
+        $done = DB::transaction(function () use ($user) {
+            $member = User::whereKey($user->id)->lockForUpdate()->first();
+            if ($member === null || $member->membership_ended_at !== null) {
+                return null;
+            }
+            $count = DB::table('saved_searches')->where('user_id', $member->id)
+                ->whereIn('email_frequency', [SavedSearch::WEEK, SavedSearch::MONTH])
+                ->update(['email_frequency' => SavedSearch::NONE, 'digest_checked_at' => null]);
+
+            return ['count' => $count, 'user' => $member->id, 'created' => $member->created_at?->getTimestamp()];
+        });
+        if ($done === null) {
+            return null;
+        }
+        if ($done['count'] > 0 && $done['created'] !== null) {
+            WithdrawalRecord::appendSearchMemberSafely([[$done['user'], $done['created']]]);
+        }
+
+        return $done['count'];
+    }
+
+    /** One record line "e-mails off" after a commit, so that a restore does not bring the e-mails back. No search words. */
+    public static function recordOff(int $id, ?int $created): void
+    {
+        if ($created !== null) {
+            WithdrawalRecord::appendSearchSafely([[$id, $created]]);
+        }
+    }
+
     /** @return array<string, mixed> */
-    private function row(User $user, array $params, string $hash, $now): array
+    private function row(User $user, array $params, string $hash, $now, string $frequency, $checked): array
     {
         return [
             'user_id' => $user->id,
             'params' => json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'params_hash' => $hash,
+            'email_frequency' => $frequency,
+            'digest_checked_at' => $checked,
             'created_at' => $now,
             'updated_at' => $now,
         ];

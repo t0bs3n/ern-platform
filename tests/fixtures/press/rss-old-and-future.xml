@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Dates (example)</title>
+  <item><title>Far in the future</title><link>https://{HOST}/news/future</link><guid>d-1</guid><pubDate>Fri, 01 Jan 2027 10:00:00 +0000</pubDate></item>
+  <item><title>Unreadable date</title><link>https://{HOST}/news/unreadable</link><guid>d-2</guid><pubDate>not a date at all</pubDate></item>
+  <item><title>No date</title><link>https://{HOST}/news/nodate</link><guid>d-3</guid></item>
+  <item><title>Thirteen days old</title><link>https://{HOST}/news/thirteen</link><guid>d-4</guid><pubDate>Thu, 07 Jan 2027 10:00:00 +0000</pubDate></item>
+  <item><title>Fifteen days old</title><link>https://{HOST}/news/fifteen</link><guid>d-5</guid><pubDate>Tue, 05 Jan 2027 10:00:00 +0000</pubDate></item>
+</channel></rss>

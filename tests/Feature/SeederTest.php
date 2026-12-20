@@ -15,6 +15,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\EventSeeder;
 use Database\Seeders\MemberSeeder;
 use Database\Seeders\NoticeSeeder;
+use Database\Seeders\PressSourceSeeder;
 use Database\Seeders\SubmissionSeeder;
 use Database\Seeders\TeachingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -145,7 +146,7 @@ class SeederTest extends TestCase
     /** @return array<string, array{class-string}> */
     public static function inventedDataSeeders(): array
     {
-        return ['applications' => [ApplicationSeeder::class], 'events' => [EventSeeder::class], 'notices' => [NoticeSeeder::class], 'teaching' => [TeachingSeeder::class], 'conference abstracts' => [ConferenceSeeder::class], 'conference sponsors' => [ConferenceSponsorSeeder::class], 'submissions' => [SubmissionSeeder::class]];
+        return ['applications' => [ApplicationSeeder::class], 'events' => [EventSeeder::class], 'notices' => [NoticeSeeder::class], 'teaching' => [TeachingSeeder::class], 'conference abstracts' => [ConferenceSeeder::class], 'conference sponsors' => [ConferenceSponsorSeeder::class], 'submissions' => [SubmissionSeeder::class], 'press sources' => [PressSourceSeeder::class]];
     }
 
     #[DataProvider('inventedDataSeeders')]
@@ -161,7 +162,7 @@ class SeederTest extends TestCase
             }
         }
 
-        foreach (['membership_applications', 'events', 'notices', 'teaching_units', 'conference_abstracts', 'conference_sponsors', 'submissions'] as $table) {
+        foreach (['membership_applications', 'events', 'notices', 'teaching_units', 'conference_abstracts', 'conference_sponsors', 'submissions', 'press_sources'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
     }

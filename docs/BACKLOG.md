@@ -2874,7 +2874,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 5. **Press: what is kept, and for how long?** Headlines often name real people (players, managers). Recommended: the platform keeps only the headline, the link, the date, the source and the first category of each article, never a summary, an image or the author; shown headlines are deleted 12 months after their date, headlines left out or never checked 30 days after. The board chooses the sources and checks that their terms allow showing headlines with a link (R6-16). (Needed by R6-02, R6-03, R6-09, R6-14.)
    Answered 2026-12-20: headline, link, date, source and one category only; shown 12 months, waiting or left out 30 days (as recommended).
 
-### [ ] R6-01 New articles in the member area
+### [x] R6-01 New articles in the member area (2026-12-20)
 - Model: sonnet
 - Needs: R2-17, R1-14
 - Can: A member sees the articles the database took in from Crossref, OpenAlex and PubMed in the last 60 days, newest first, and opens each in the database.
@@ -2885,7 +2885,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - One h1 "New articles". The member area tab row becomes one partial for every member page: "Overview", "New articles <n>", "Directory", "Assemblies", "My profile" (R6-05 adds "Press <n>" after "New articles"); `aria-current="page"` on the open tab.
 - Test: a hidden or merged entry, one added by hand or by the first import, and one older than 60 days are absent; the order; the count in the lead line and on the tab match; a title with `<script>` shows as text; exactly one h1; `User::uniqueSlug()` never gives `articles` or `press` (a member whose name folds to one of them gets `-2`); access as stated for the release.
 
-### [ ] R6-02 Press sources: the editor's list
+### [x] R6-02 Press sources: the editor's list (2026-12-20)
 - Model: opus
 - Needs: R1-38, question 1, question 5
 - Can: An editor adds the press sites whose public feed the platform reads, pauses or removes one, and so sets the only hosts the platform may fetch from.
@@ -2900,7 +2900,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Add the addresses to `docs/DECISIONS.md` section 2.
 - Test: each refused address (http, an IP address, `localhost`, `.internal`, a port, a user name, the platform's own host, too long) with its sentence; a valid source saves and writes one log line; pause, resume, remove (its headlines go by the key, after R6-03); the eleventh source is refused; a name with `<script>` shows as text; no request to the outside is made by saving (`Http::preventStrayRequests()`); access as stated for the release.
 
-### [ ] R6-03 Collecting the press feeds safely
+### [x] R6-03 Collecting the press feeds safely (2026-12-20)
 - Model: opus
 - Needs: R6-02, question 1, question 5
 - Can: Every day the platform reads the feeds of the active press sources and keeps their new headlines for the editor's check, without ever loading anything else from outside.
@@ -2915,7 +2915,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `composer.json`: `"ext-simplexml": "*"`, the same check with a plain message in `scripts/server.sh`, and its reason in `docs/DECISIONS.md` section 1 (PubMed already uses it). No Composer package.
 - Test: with `Http::fake`, a faked `HostResolver` and fixture feeds in `tests/fixtures/press/` (invented headlines): an RSS feed and an Atom feed give the right rows; a feed with a DOCTYPE and an entity (the "billion laughs"), and one with an external entity, are refused and nothing is expanded or loaded; a body of 3 MB is refused; a 301 is `moved` and no second request is sent; a timeout; a 500; a host that resolves to 127.0.0.1, 10.0.0.5, 169.254.169.254, ::1 or fd00::1 is refused before any request; an `http://` link and a link to another host are skipped; a title with `<script>` and `&amp;lt;b&amp;gt;` is stored as plain text; description, `content:encoded`, `media:content`, `enclosure` and the author are never stored; a second run stores nothing twice and never changes a stored row; 50 at most, nothing older than 14 days; a paused source is not fetched; one failing source leaves the others; the log holds no address; "Collect now" and its limit; no test reaches the internet (`Http::preventStrayRequests()`); access as stated for the release.
 
-### [ ] R6-04 Press headlines: the editor's check
+### [x] R6-04 Press headlines: the editor's check (2026-12-20)
 - Model: opus
 - Needs: R6-03, question 1
 - Can: An editor checks the new headlines, shows the right ones to members, leaves the others out, and takes a shown one down at any time.
@@ -2937,7 +2937,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - News page: for a signed-in member, the mockup's box "More in your member area" with the buttons "New articles" and "Esports press"; for a guest, the existing box "More for members" gets the mockup's sentence "Members also get new journal articles and the esports press, picked up every day." Mark the decision "News page for members (review of 4 December 2026)" in `docs/DECISIONS.md` as done by this task.
 - Test: only `shown` headlines appear, never `waiting` or `left_out`; the source filter; a forged `source` value shows all; every outside link has `rel="noopener noreferrer"` and an `https` address; no `<img>` with an outside address; a title with `<script>` shows as text; exactly one h1; the two news boxes for a member and a guest; access as stated for the release.
 
-### [ ] R6-06 Saved searches: how often to e-mail
+### [x] R6-06 Saved searches: how often to e-mail (2026-12-20)
 - Model: opus
 - Needs: R2-12, R2-11, question 2
 - Can: A member chooses for each saved search whether new matches come by e-mail every week, every month or not at all.
@@ -2951,7 +2951,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Change sentence 1 of "Changes to earlier sections" in `docs/DATA_MODEL.md` (the first half).
 - Test: each choice saves and shows its line and message; another member's search answers 404 and stays; switching on sets the time, week to month keeps it, off empties it and writes one record line, a second "No e-mail" writes none; a new save starts at "Every week" and a moved search at "No e-mail"; existing rows are `none` after the migration; the form works without scripts; the download holds both new values; a value other than the three is refused with a message under the field; access as stated for the release.
 
-### [ ] R6-07 The one-click stop link
+### [x] R6-07 The one-click stop link (2026-12-20)
 - Model: opus
 - Needs: R6-06, question 3
 - Can: A member stops all saved-search e-mails from the e-mail itself, with one click or with the mail program's "Unsubscribe" button, without signing in.
@@ -2965,7 +2965,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Record in `docs/DECISIONS.md` section 4: the one address without the CSRF check, and why (RFC 8058); add the addresses to section 2.
 - Test: a GET changes nothing; a POST without any token field or cookie stops every search of that member and none of another member; the same answer twice; an unknown token answers 404 with the same page for GET and POST; no `Set-Cookie`; the three headers, also on the 404 and 429; the token is not in the page, the log or the cache; the member's name, address and searches are not in any answer; the record line; the limit; the rows go when the membership ends.
 
-### [ ] R6-08 The saved-search e-mail and its sending
+### [x] R6-08 The saved-search e-mail and its sending (2026-12-20)
 - Model: opus
 - Needs: R6-06, R6-07, R8-06, R5-11, question 2, question 3
 - Can: A member who chose "Every week" or "Every month" gets one e-mail with the new database entries that match their saved searches, and nobody gets an e-mail with nothing new.
@@ -3006,7 +3006,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Lines in `App\Admin\Attention`: for `edit-content`, "<n> press headline(s) wait for a check" · Editor · "Check" (to `/admin/content/press`) and "The press source <name> has failed for <n> days" (3 or more) · Editor · "Open the sources"; for `administer`, "Saved-search e-mails could not be sent since <time> (Berlin time)" when `digests_paused_at` is more than 30 minutes old · Admin · "Open the System page". Singular and plural as in the other lines. No line names a member or a search.
 - Test: each line for its roles only, with the right count and singular or plural; nothing when there is nothing to do; a member, a Database Lead and a lecture team member see none.
 
-### [ ] R6-12 Events: months and the visitor's own time
+### [x] R6-12 Events: months and the visitor's own time (2026-12-20)
 - Model: sonnet
 - Needs: R1-08, R3-13, R4-33, question 4
 - Can: A visitor finds events and deadlines grouped by month and sees each time also in their own time zone.

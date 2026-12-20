@@ -1,6 +1,7 @@
 <?php
 
 use App\Conference\SubmissionLink;
+use App\Database\DigestStopLink;
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\AboutPhotoController;
 use App\Http\Controllers\AbstractClaimController;
@@ -39,6 +40,9 @@ use App\Http\Controllers\Admin\MyReviewsController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\PressCheckController;
+use App\Http\Controllers\Admin\PressFetchController;
+use App\Http\Controllers\Admin\PressSourceController;
 use App\Http\Controllers\Admin\ProposalContactController;
 use App\Http\Controllers\Admin\ProposalDeleteController;
 use App\Http\Controllers\Admin\ProposalSlidesController;
@@ -64,6 +68,7 @@ use App\Http\Controllers\ConferenceAgendaCalendarController;
 use App\Http\Controllers\ConferenceAgendaController;
 use App\Http\Controllers\ConferenceController;
 use App\Http\Controllers\DatabaseController;
+use App\Http\Controllers\DigestStopController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\HomeController;
@@ -72,6 +77,7 @@ use App\Http\Controllers\LectureProposalController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MemberAreaController;
+use App\Http\Controllers\MemberArticlesController;
 use App\Http\Controllers\MemberAssemblyController;
 use App\Http\Controllers\MemberBallotController;
 use App\Http\Controllers\MyLecturesController;
@@ -290,6 +296,9 @@ Route::prefix('members')->group(function () {
 
     Route::get('/', [MemberAreaController::class, 'index'])->middleware(['auth', 'can:use-member-area'])->name('members');
 
+    // New articles (R6-01). Before the researcher route: `articles` and `press` are reserved slugs.
+    Route::get('articles', [MemberArticlesController::class, 'index'])->middleware(['auth', 'can:use-member-area'])->name('members.articles');
+
     // The member's own profile (R1-12): never another member's id in these addresses.
     Route::middleware(['auth', 'can:use-member-area'])->prefix('profile')->name('members.profile')->group(function () {
         Route::get('/', [ProfileController::class, 'show']);
@@ -355,7 +364,18 @@ Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1,saved-library']
     Route::delete('saved/publications/{slug}', [SavedController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->name('saved.destroy');
     Route::post('saved/searches', [SavedSearchController::class, 'store'])->name('saved.searches.store');
     Route::delete('saved/searches/{search}', [SavedSearchController::class, 'destroy'])->whereNumber('search')->name('saved.searches.destroy');
+    Route::put('saved/searches/{search}/emails', [SavedSearchController::class, 'emails'])->whereNumber('search')->name('saved.searches.emails');
 });
+
+// The one-click stop link of the saved-search e-mail (R6-07). The token is the only key: no gate, no policy, no session, no cookie and no
+// forgery check, so that a mail program's one-click POST (RFC 8058) works. This is the one writing route of the site without the check
+// (docs/DECISIONS.md section 4); a test fails if any other one loses it. All it can do is switch e-mails off.
+Route::get('saved/stop-emails/{token}', [DigestStopController::class, 'show'])->where('token', DigestStopLink::TOKEN_PATTERN)
+    ->middleware('throttle:saved-stop')->name('saved.stop-emails')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+Route::post('saved/stop-emails/{token}', [DigestStopController::class, 'stop'])->where('token', DigestStopLink::TOKEN_PATTERN)
+    ->middleware('throttle:saved-stop')->name('saved.stop-emails.act')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 // The reading lists come before the entries, so that "lists" never counts as an entry (R2-07).
 Route::get('database/lists', [ReadingListController::class, 'index'])->name('database.lists');
 Route::get('database/lists/{slug}', [ReadingListController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.list');
@@ -612,6 +632,26 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('events/{event}', [EventAdminController::class, 'edit'])->name('events.edit');
         Route::put('events/{event}', [EventAdminController::class, 'update'])->name('events.update');
         Route::delete('events/{event}', [EventAdminController::class, 'destroy'])->name('events.destroy');
+        // R6-04: the editor's check of press headlines. `press/sources` and `press/show-page` never match the numeric `{item}`.
+        Route::get('press', [PressCheckController::class, 'index'])->name('press.index');
+        Route::post('press/show-page', [PressCheckController::class, 'showPage'])->name('press.show-page');
+        Route::post('press/{item}/show', [PressCheckController::class, 'show'])->where('item', '[0-9]{1,10}')->name('press.show');
+        Route::post('press/{item}/leave-out', [PressCheckController::class, 'leaveOut'])->where('item', '[0-9]{1,10}')->name('press.leave-out');
+        Route::post('press/{item}/take-down', [PressCheckController::class, 'takeDown'])->where('item', '[0-9]{1,10}')->name('press.take-down');
+        // R6-02: the press sources. The word `sources` never matches a numeric id.
+        Route::prefix('press/sources')->name('press.sources.')->group(function () {
+            Route::get('/', [PressSourceController::class, 'index'])->name('index');
+            Route::get('new', [PressSourceController::class, 'create'])->name('create');
+            Route::post('/', [PressSourceController::class, 'store'])->name('store');
+            Route::get('{source}', [PressSourceController::class, 'edit'])->whereNumber('source')->name('edit');
+            Route::put('{source}', [PressSourceController::class, 'update'])->whereNumber('source')->name('update');
+            Route::post('{source}/pause', [PressSourceController::class, 'pause'])->whereNumber('source')->name('pause');
+            Route::post('{source}/resume', [PressSourceController::class, 'resume'])->whereNumber('source')->name('resume');
+            Route::get('{source}/delete', [PressSourceController::class, 'delete'])->whereNumber('source')->name('delete');
+            Route::delete('{source}', [PressSourceController::class, 'destroy'])->whereNumber('source')->name('destroy');
+            // R6-03: "Collect now". Six an hour per account (the throttle ignores a wrong role, so that one always gets 403).
+            Route::post('{source}/fetch', PressFetchController::class)->whereNumber('source')->middleware('throttle:press-fetch')->name('fetch');
+        });
     });
 
     // Database tab (R2-08): the Database Lead and admins correct, hide and show entries.

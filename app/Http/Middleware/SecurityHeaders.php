@@ -100,11 +100,12 @@ class SecurityHeaders
 
     /**
      * The speaker's page and the private link behind it (R3-15), and the author's submission pages (R5-04). Set by path, so the 404,
-     * 419, 429 and redirect answers carry it too.
+     * 419, 429 and redirect answers carry it too. R6-07: also the one-click stop link of the saved-search e-mail (its address holds the
+     * token): the 200, 404, 405, 429 and 413 answers all pass on no address and are kept out of search engines, also on the live site.
      */
     private static function isPrivateLink(Request $request): bool
     {
-        return $request->is('teaching/my-lectures', 'teaching/my-lectures/*', 'submissions', 'submissions/*');
+        return $request->is('teaching/my-lectures', 'teaching/my-lectures/*', 'submissions', 'submissions/*', 'saved/stop-emails', 'saved/stop-emails/*');
     }
 
     private static function isSignedIn(Request $request): bool

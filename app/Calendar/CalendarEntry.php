@@ -40,6 +40,18 @@ final class CalendarEntry
         return $this->start->setTimezone($this->timezone);
     }
 
+    /** The month of the first day of the entry in its own zone, "2027-11": the group of the events list (R6-12). */
+    public function monthKey(): string
+    {
+        return ($this->allDay ? $this->start : $this->startLocal())->format('Y-m');
+    }
+
+    /** "November 2027". */
+    public function monthLabel(): string
+    {
+        return ($this->allDay ? $this->start : $this->startLocal())->format('F Y');
+    }
+
     /** "Monday 4 January 2027", "9 to 11 November 2027", "Wednesday 16 December 2026, 14:00 (Oslo time)". */
     public function whenText(): string
     {

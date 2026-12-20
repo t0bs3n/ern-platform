@@ -21,12 +21,7 @@
             </div>
         </div>
 
-        <nav class="x-tabs x-many" aria-label="Member area">
-            <a class="x-tab" href="{{ route('members') }}" aria-current="page">Overview</a>
-            <a class="x-tab" href="{{ route('members.directory') }}">Directory</a>
-            <a class="x-tab" href="{{ route('members.assemblies') }}">Assemblies</a>
-            <a class="x-tab" href="{{ route('members.profile') }}">My profile</a>
-        </nav>
+        @include('members._tabs', ['active' => 'overview', 'newArticlesCount' => $newArticlesCount])
 
         @if (session('status'))
             <div class="x-card" role="status"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>

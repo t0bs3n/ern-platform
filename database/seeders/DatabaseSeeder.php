@@ -32,6 +32,7 @@ class DatabaseSeeder extends Seeder
             ConferenceSeeder::class,
             ConferenceSponsorSeeder::class,
             SubmissionSeeder::class,
+            PressSourceSeeder::class,
         ]);
     }
 }

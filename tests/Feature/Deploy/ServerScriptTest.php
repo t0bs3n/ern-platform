@@ -29,7 +29,7 @@ class ServerScriptTest extends TestCase
         File::put($this->root.'/fake-php', <<<'SH'
             #!/usr/bin/env bash
             echo "$(basename "$PWD") $*" >> "$STUB_LOG"
-            if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ] || exit 1; [ -z "${STUB_NO_FILEINFO:-}" ] || exit 3; [ -z "${STUB_NO_ZIP:-}" ] || exit 4; [ -z "${STUB_NO_GD:-}" ] || exit 5; [ -z "${STUB_NO_EXIF:-}" ] || exit 6; exit 0; fi
+            if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ] || exit 1; [ -z "${STUB_NO_FILEINFO:-}" ] || exit 3; [ -z "${STUB_NO_ZIP:-}" ] || exit 4; [ -z "${STUB_NO_GD:-}" ] || exit 5; [ -z "${STUB_NO_EXIF:-}" ] || exit 6; [ -z "${STUB_NO_SIMPLEXML:-}" ] || exit 7; [ -z "${STUB_NO_CURL:-}" ] || exit 8; exit 0; fi
             if [ "$1" = "-r" ]; then [ -z "${STUB_PHP_OLD:-}" ]; exit $?; fi
             if [ "$2" = "up" ] && [ -n "${STUB_VIEWS:-}" ]; then echo "views-at-up $(ls "$STUB_VIEWS" 2>/dev/null | wc -l | tr -d ' ')" >> "$STUB_LOG"; fi
             if [[ ",${STUB_FAIL:-}," == *",$2,"* ]]; then echo "failed" >&2; exit 1; fi
@@ -208,6 +208,30 @@ class ServerScriptTest extends TestCase
         $this->assertCount(2, $this->calls());
     }
 
+    public function test_php_without_the_simplexml_extension_stops_before_anything_changes(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['STUB_NO_SIMPLEXML' => '1']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('has no simplexml extension. Switch it on in the customer area (PHP settings) and upload again.', $out);
+        $this->assertNull($this->current());
+        $this->assertCount(2, $this->calls());
+    }
+
+    public function test_php_without_the_curl_extension_stops_before_anything_changes(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['STUB_NO_CURL' => '1']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('has no curl extension. Switch it on in the customer area (PHP settings) and upload again.', $out);
+        $this->assertNull($this->current());
+        $this->assertCount(2, $this->calls());
+    }
+
     public function test_the_extension_stops_come_in_order_when_several_are_missing(): void
     {
         $this->release('20270101-100000-aaaaaaa');
@@ -220,6 +244,9 @@ class ServerScriptTest extends TestCase
 
         [, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['STUB_NO_EXIF' => '1', 'STUB_NO_GD' => '1']);
         $this->assertStringContainsString('has no gd extension', $out);
+
+        [, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['STUB_NO_CURL' => '1', 'STUB_NO_SIMPLEXML' => '1']);
+        $this->assertStringContainsString('has no simplexml extension', $out);
     }
 
     public function test_a_failed_migration_leaves_the_old_release_and_brings_the_site_back_up(): void

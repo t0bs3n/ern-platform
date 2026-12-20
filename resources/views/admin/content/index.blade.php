@@ -104,5 +104,25 @@
                 @endforelse
             </ul>
         </div>
+
+        <div class="x-card">
+            <div class="x-row x-between" style="margin-bottom:.75rem">
+                <h2 class="x-card-h" style="margin:0">Press sources</h2>
+                @if ($pressSources->count() < \App\Models\PressSource::MAX)
+                    <a class="btn btn-outline x-btn-sm" href="{{ route('admin.content.press.sources.create') }}">Add a source</a>
+                @endif
+            </div>
+            <ul class="x-admlist">
+                @forelse ($pressSources as $item)
+                    <li>
+                        <span>{{ $item->name }} <small class="x-muted">{{ $item->isPaused() ? 'Paused' : 'collected every day' }}</small></span>
+                        <a class="x-link" href="{{ route('admin.content.press.sources.edit', $item) }}">Edit<span class="x-vh"> {{ $item->name }}</span></a>
+                    </li>
+                @empty
+                    <li><span class="x-muted">No sources yet.</span></li>
+                @endforelse
+            </ul>
+            <p class="x-small" style="margin:.75rem 0 0"><a class="x-link" href="{{ route('admin.content.press.sources.index') }}">Open the press sources</a> · <a class="x-link" href="{{ route('admin.content.press.index') }}">Check the press headlines</a></p>
+        </div>
     </div>
 @endsection

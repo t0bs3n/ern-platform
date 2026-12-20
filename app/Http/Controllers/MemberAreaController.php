@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Calendar\EventCalendar;
 use App\Conference\MemberAgenda;
 use App\Conference\MemberSubmissions;
+use App\Members\NewArticles;
 use App\Models\Assembly;
 use App\Models\News;
 use App\Models\Notice;
@@ -26,6 +27,7 @@ class MemberAreaController extends Controller
 
         return view('members.index', [
             'me' => $me,
+            'newArticlesCount' => NewArticles::count(),
             'agendaConference' => $agendaConference,
             // The member's own submissions and drafts (R5-16), by the account only.
             'mySubmissions' => MemberSubmissions::overview($me),

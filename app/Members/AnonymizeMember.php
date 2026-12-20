@@ -49,6 +49,8 @@ final class AnonymizeMember
         'user_roles.user_id' => 'delete',
         'saved_publications.user_id' => 'delete',
         'saved_searches.user_id' => 'delete',
+        // R6-07: the stop links of the saved-search e-mails (that and when an e-mail went to the member) go at once; also after a restore.
+        'digest_stop_links.user_id' => 'delete',
         'member_admin_log.actor_id' => 'keep',
         'member_admin_log.member_id' => 'keep',
         'membership_decisions.decided_by' => 'keep',
@@ -67,6 +69,10 @@ final class AnonymizeMember
         'lecture_proposals.owner_id' => 'keep',
         'proposal_feedback.sent_by' => 'keep',
         'assemblies.created_by' => 'keep',
+        // R6-02: the editor who added a press source stays as an id (team work). The row is deleted when an editor removes the source.
+        'press_sources.created_by' => 'keep',
+        // R6-03: the editor who checked a press headline stays as an id (team work, like publication_candidates.decided_by). Set by R6-04.
+        'press_items.decided_by' => 'keep',
         // R8-05: the writer and the sender of an e-mail to all members stay (ids only); a member an e-mail could not
         // be sent to is deleted from the list of failures, with the member's other personal data.
         'member_mailings.created_by' => 'keep',
@@ -141,6 +147,7 @@ final class AnonymizeMember
             $member->roles()->delete();
             $member->savedPublications()->detach();
             $member->savedSearches()->delete();
+            DB::table('digest_stop_links')->where('user_id', $member->id)->delete();
             MemberMailingFailure::query()->where('user_id', $member->id)->delete();
             // The count belongs to this member: both go, the mailing and its cursor stay. toBase: updated_at is not touched.
             MemberMailing::query()->toBase()->where('refused_user_id', $member->id)->update(['refused_user_id' => null, 'refused_runs' => 0]);

@@ -11,10 +11,12 @@
     "license": "proprietary",
     "require": {
         "php": "^8.3",
+        "ext-curl": "*",
         "ext-exif": "*",
         "ext-fileinfo": "*",
         "ext-gd": "*",
         "ext-intl": "*",
+        "ext-simplexml": "*",
         "ext-zip": "*",
         "laravel/fortify": "^1.44",
         "laravel/framework": "^13.17",

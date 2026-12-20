@@ -132,6 +132,24 @@ final class LogLines
             };
         }
 
+        if ($row->kind === ContentLog::KIND_PRESS_SOURCE) {
+            return match ($row->action) {
+                ContentLog::CREATED => 'Added press source '.$row->item_id,
+                ContentLog::EDITED => 'Edited press source '.$row->item_id,
+                ContentLog::DELETED => 'Removed press source '.$row->item_id,
+                default => (string) $row->action.' press source '.$row->item_id,
+            };
+        }
+
+        if ($row->kind === ContentLog::KIND_PRESS) {
+            return match ($row->action) {
+                ContentLog::PUBLISHED => 'Showed press headline '.$row->item_id.' to members',
+                ContentLog::LEFT_OUT => 'Left out press headline '.$row->item_id,
+                ContentLog::HIDDEN => 'Took down press headline '.$row->item_id,
+                default => (string) $row->action.' press headline '.$row->item_id,
+            };
+        }
+
         if ($row->kind === ContentLog::KIND_SUBMISSION) {
             return match ($row->action) {
                 ContentLog::ASSIGNED => 'Asked a reviewer for submission '.$row->item_id,

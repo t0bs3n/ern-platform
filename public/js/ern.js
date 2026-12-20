@@ -58,6 +58,19 @@
     })();
     // End of the own time block.
 
+    // Events page (R6-12): the line above the list names the visitor's own zone. Without scripts it keeps its text.
+    (function () {
+        var line = document.querySelector('[data-events-note]');
+        if (!line) { return; }
+        try {
+            var zone = new Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+            line.textContent = 'Times are shown in your own time zone' + (zone ? ' (' + zone.replace(/_/g, ' ') + ')' : '') +
+                '. Dates without a time are deadlines that end with the day.';
+        } catch (error) {
+            // The text stays as the server wrote it.
+        }
+    })();
+
     // Mobile menu: without JavaScript the button is a link to #mobile-menu,
     // which CSS opens with :target. With JavaScript it becomes a toggle.
     var toggle = document.getElementById('mobile-menu-toggle');
@@ -126,6 +139,11 @@
         Array.prototype.forEach.call(form.querySelectorAll('[data-live-filter-hide]'), function (button) { button.hidden = true; });
         form.addEventListener('change', function () { form.submit(); });
     });
+    // After a change of "How often" in the saved library (R6-06) the page reloads: focus goes back to the same field.
+    if (/^#emails-\d+$/.test(location.hash)) {
+        var emailsField = document.getElementById(location.hash.slice(1));
+        if (emailsField && emailsField.tagName === 'SELECT') { emailsField.focus(); }
+    }
     // Copy buttons (database, R2-03): hidden without JavaScript, where the text can be selected.
     var toast = document.getElementById('toast');
     var toastTimer;
