@@ -3006,7 +3006,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Lines in `App\Admin\Attention`: for `edit-content`, "<n> press headline(s) wait for a check" · Editor · "Check" (to `/admin/content/press`) and "The press source <name> has failed for <n> days" (3 or more) · Editor · "Open the sources"; for `administer`, "Saved-search e-mails could not be sent since <time> (Berlin time)" when `digests_paused_at` is more than 30 minutes old · Admin · "Open the System page". Singular and plural as in the other lines. No line names a member or a search.
 - Test: each line for its roles only, with the right count and singular or plural; nothing when there is nothing to do; a member, a Database Lead and a lecture team member see none.
 
-### [ ] R6-12 Events: months and the visitor's own time
+### [x] R6-12 Events: months and the visitor's own time (2026-12-20)
 - Model: sonnet
 - Needs: R1-08, R3-13, R4-33, question 4
 - Can: A visitor finds events and deadlines grouped by month and sees each time also in their own time zone.

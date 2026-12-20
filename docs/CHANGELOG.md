@@ -208,3 +208,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-20 R6-08: members get their saved-search e-mail weekly or monthly with new matching entries, sent in small batches with a one-click stop link.
 - 2026-12-20 R6-03: the platform collects headlines from the listed press feeds once a day, with strict checks against reaching internal addresses and against harmful feed files; new headlines wait for an editor.
 - 2026-12-20 Test fix: a link e-mail test searched the random link tokens for forbidden words; the tokens are now taken out first.
+- 2026-12-20 R6-12: the events page groups dates under month headings and adds each visitor's own time next to the event's time.

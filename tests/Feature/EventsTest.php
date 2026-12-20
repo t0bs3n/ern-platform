@@ -253,4 +253,95 @@ class EventsTest extends TestCase
 
         $this->assertSame('Kept event', $event->fresh()->title);
     }
+
+    public function test_month_headings_come_in_order_and_an_entry_spanning_two_months_sits_under_its_first(): void
+    {
+        $this->travelTo('2026-12-01 12:00');
+        $this->event('Late January', '2027-01-20');
+        $this->event('February one', '2027-02-03', '10:00');
+        $this->event('Spanning', '2026-12-31', '22:00')->update(['ends_at' => CarbonImmutable::parse('2027-01-01 02:00', 'Europe/Oslo')->utc()]);
+        $this->event('December two', '2026-12-10');
+
+        $html = $this->get('/events')->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($html, '<h1'));
+        $this->assertSame(3, preg_match_all('/<h2 class="x-h2" id="month-[\d-]+">/', $html));
+        $this->assertTrue(
+            strpos($html, 'December 2026</h2>') < strpos($html, 'December two')
+            && strpos($html, 'December two') < strpos($html, 'Spanning')
+            && strpos($html, 'Spanning') < strpos($html, 'January 2027</h2>')
+            && strpos($html, 'January 2027</h2>') < strpos($html, 'Late January')
+            && strpos($html, 'Late January') < strpos($html, 'February 2027</h2>')
+            && strpos($html, 'February 2027</h2>') < strpos($html, 'February one')
+        );
+    }
+
+    public function test_the_month_is_taken_in_the_zone_of_the_event_not_in_utc(): void
+    {
+        $this->travelTo('2026-12-01 12:00');
+        // 31 January 23:30 in Oslo is 22:30 UTC: still January. 1 February 00:30 in Oslo is 31 January 23:30 UTC: February.
+        $this->event('Oslo late January', '2027-01-31', '23:30');
+        $this->event('Oslo early February', '2027-02-01', '00:30');
+        // 1 February 02:00 in Auckland (UTC+13) is 31 January 13:00 UTC: February.
+        $this->event('Auckland first day', '2027-02-01', '02:00', null, 'Pacific/Auckland');
+        // 31 January 22:00 in New York is 1 February 03:00 UTC: January.
+        $this->event('New York late January', '2027-01-31', '22:00', null, 'America/New_York');
+        // An all-day entry keeps its own date.
+        $this->event('All day first', '2027-02-01');
+
+        $html = $this->get('/events')->getContent();
+        $feb = strpos($html, 'February 2027</h2>');
+
+        $this->assertNotFalse($feb);
+        foreach (['Oslo late January', 'New York late January'] as $title) {
+            $this->assertLessThan($feb, strpos($html, $title), $title);
+        }
+        foreach (['Oslo early February', 'Auckland first day', 'All day first'] as $title) {
+            $this->assertGreaterThan($feb, strpos($html, $title), $title);
+        }
+    }
+
+    public function test_every_timed_entry_has_a_utc_time_element_and_all_day_entries_have_none(): void
+    {
+        $this->travelTo('2026-12-01 12:00');
+        $this->event('Timed one', '2027-01-20', '14:00', '15:00');
+        $this->event('Timed two', '2027-01-21', '09:30', null, 'America/New_York');
+        $this->event('Deadline', '2027-01-22');
+
+        $html = $this->get('/events')->getContent();
+
+        $this->assertStringContainsString('<time datetime="2027-01-20T13:00:00Z">', $html);
+        $this->assertStringContainsString('<time datetime="2027-01-21T14:30:00Z">', $html);
+        $this->assertSame(2, substr_count($html, '<time datetime='));
+        $this->assertStringContainsString('data-conference-zone="America/New_York"', $html);
+        $this->assertStringContainsString('Times are shown in the time zone of the event, which is named next to the time.', $html);
+        $this->assertStringContainsString('data-events-note', $html);
+    }
+
+    public function test_the_page_loads_no_external_script_and_the_chips_still_filter(): void
+    {
+        $this->travelTo('2026-12-01 12:00');
+        $this->event('A lecture talk', '2027-01-20', '14:00', null, 'Europe/Oslo', 'Association');
+        $this->event('A deadline', '2027-03-15', null, null, 'Europe/Oslo', 'Deadline');
+
+        $html = $this->get('/events?kind=Deadline')->getContent();
+
+        // Every script is loaded from the site itself: never from another host, never protocol-relative.
+        $own = preg_quote(rtrim((string) config('app.url'), '/').'/', '#');
+        $this->assertDoesNotMatchRegularExpression('#<script[^>]+src="(?!'.$own.'|/(?!/))#', $html);
+        $this->assertStringContainsString('March 2027</h2>', $html);
+        $this->assertStringContainsString('A deadline', $html);
+        $this->assertStringNotContainsString('A lecture talk', $html);
+        $this->assertStringNotContainsString('January 2027</h2>', $html);
+        $this->assertStringContainsString('aria-current="page">Deadlines</a>', $html);
+    }
+
+    public function test_the_script_names_the_visitors_zone_and_reuses_the_own_time_function(): void
+    {
+        $js = file_get_contents(public_path('js/ern.js'));
+
+        $this->assertStringContainsString('[data-events-note]', $js);
+        $this->assertStringContainsString('Times are shown in your own time zone', $js);
+        $this->assertStringContainsString('window.ernOwnTime = function', $js);
+    }
 }

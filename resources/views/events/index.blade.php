@@ -19,35 +19,40 @@
                 <a class="x-chip" href="{{ $value === '' ? route('events.index') : route('events.index', ['kind' => $value]) }}"{!! ($kind ?? '') === $value ? ' aria-current="page"' : '' !!}>{{ $label }}</a>
             @endforeach
         </nav>
-        <p class="x-small x-muted" style="margin:0">Times are shown in the time zone of the event, which is named next to the time. Dates without a time are deadlines that end with the day.</p>
+        <p class="x-small x-muted" style="margin:0" data-events-note>Times are shown in the time zone of the event, which is named next to the time. Dates without a time are deadlines that end with the day.</p>
 
         @if ($entries->isEmpty())
             <p class="x-muted">Nothing is planned here at the moment.</p>
         @else
-            <ul class="x-list">
-                @foreach ($entries as $entry)
-                    <li class="x-item">
-                        <div class="x-item-row x-admrow">
-                            @if ($entry->link)
-                                <a class="x-item-main x-plainlink" href="{{ $entry->link }}">
-                            @else
-                                <div class="x-item-main">
-                            @endif
-                                <span class="x-item-meta">{{ $entry->whenText() }}</span>
-                                <span class="x-item-title">{{ $entry->title }}</span>
-                                @if ($entry->place)
-                                    <span class="x-item-by">{{ $entry->place }}</span>
-                                @endif
-                            @if ($entry->link)
-                                </a>
-                            @else
+            @foreach ($entries->groupBy(fn ($entry) => $entry->monthKey())->sortKeys() as $month => $group)
+                <section aria-labelledby="month-{{ $month }}">
+                    <h2 class="x-h2" id="month-{{ $month }}">{{ $group->first()->monthLabel() }}</h2>
+                    <ul class="x-list">
+                        @foreach ($group as $entry)
+                            <li class="x-item"{!! $entry->allDay ? '' : ' data-conference-zone="'.e($entry->timezone).'"' !!}>
+                                <div class="x-item-row x-admrow">
+                                    @if ($entry->link)
+                                        <a class="x-item-main x-plainlink" href="{{ $entry->link }}">
+                                    @else
+                                        <div class="x-item-main">
+                                    @endif
+                                        <span class="x-item-meta">@if ($entry->allDay){{ $entry->whenText() }}@else<time datetime="{{ $entry->start->utc()->format('Y-m-d\TH:i:s\Z') }}">{{ $entry->whenText() }}</time>@endif</span>
+                                        <span class="x-item-title">{{ $entry->title }}</span>
+                                        @if ($entry->place)
+                                            <span class="x-item-by">{{ $entry->place }}</span>
+                                        @endif
+                                    @if ($entry->link)
+                                        </a>
+                                    @else
+                                        </div>
+                                    @endif
+                                    <span class="x-tag x-grey">{{ $entry->kind }}</span>
                                 </div>
-                            @endif
-                            <span class="x-tag x-grey">{{ $entry->kind }}</span>
-                        </div>
-                    </li>
-                @endforeach
-            </ul>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endforeach
         @endif
 
         <div class="x-card x-row x-between">
