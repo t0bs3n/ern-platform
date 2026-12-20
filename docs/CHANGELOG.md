@@ -198,3 +198,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-20 R5-23: accessibility and phone pass of release 5; fixes for long buttons on phones, error messages tied to their fields; new task R5-40 for typed text after the sign-in ran out.
 - 2026-12-20 R5-40: if the sign-in ran out while someone typed a review, a decision or their abstract in the member area, the page shows the text to copy instead of losing it.
 - 2026-12-20 Security update: Symfony 7.4.27, Guzzle 8.8.1 and Laravel 13.48 for the advisories published on 16 December 2026 (composer audit was red).
+- 2026-12-20 Automatic tests: the time limit for the MySQL and MariaDB runs on GitHub is raised from 25 to 40 minutes; the suite (7,300 tests) no longer fit and the MySQL run was cut off.
