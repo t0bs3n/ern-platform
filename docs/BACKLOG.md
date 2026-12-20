@@ -2683,7 +2683,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Log: `contact_changed`, `link_renewed`, `deleted` (ids only).
 - Test: a changed address ends the old link and sends to both addresses with no typed text; the own submission is refused; delete needs an admin and the password (the conference team gets 403 and never the password page); reviews and decisions go, the abstract stays; access as stated for the release.
 
-### [ ] R5-14 Accepted submissions become abstract drafts
+### [x] R5-14 Accepted submissions become abstract drafts (2026-12-20)
 - Model: opus
 - Needs: R5-11, R4-04, question 5
 - Can: The conference team turns every accepted submission into a draft abstract of the conference, checks it and publishes it as in release 4.
@@ -2699,6 +2699,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R5-14, R4-08
 - Can: Whoever lays out the Book of Abstracts downloads the accepted abstracts as one spreadsheet file.
 - Mockup: `js/65-admin.js` (the card "Book of Abstracts")
+- Note from R5-14: use `AbstractFromSubmission::attributes()` for the cell values, so that the CSV and the drafts agree; the download goes into the card `_abstracts-card` (Book of Abstracts) on the submissions list.
 - Do: `GET /admin/conference/{conference}/submissions/export.csv` (`manage-conference`, 10 an hour per account): UTF-8 with the byte order mark, the columns of the R4-08 import layout in `docs/DEPLOY.md` (so the same file could be imported), accepted and sent submissions only, in the order of their reference numbers. Never the e-mail address, a review, a decision text or the days. `Content-Disposition: attachment`, `no-store`, `nosniff`. Cells that start with `=`, `+`, `-` or `@` get a leading apostrophe (spreadsheet formulas). Log `submission` / `exported` (the conference id only).
 - Test: only accepted, sent rows; the header equals the import layout; no address in the file; a title starting with `=` is made harmless; the R4-08 import reads the file back in a test (dry run on SQLite); access as stated for the release.
 

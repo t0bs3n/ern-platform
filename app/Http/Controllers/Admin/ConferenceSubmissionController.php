@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\AbstractFromSubmission;
 use App\Conference\DecisionSender;
 use App\Conference\FinalDecision;
 use App\Conference\ReviewerAssignment;
@@ -82,6 +83,8 @@ class ConferenceSubmissionController extends Controller
             'deadline' => $conference->submissionWindow()->deadlineText(),
             // R5-11: the card "Send decisions" is for the people who may send (aggregate queries, no rows); the date is in the zone.
             'card' => $user->can('decide-submissions') ? DecisionSender::counts($conference, $user) : null,
+            // R5-14: the card "Book of Abstracts" is for the conference team and admins (one count, no rows).
+            'abstractsCard' => $user->can('manage-conference') ? AbstractFromSubmission::count($conference, $user) : null,
             'decisionsOn' => $conference->decisions_on?->format('j F Y'),
             'zone' => $conference->timezone,
         ]);

@@ -190,3 +190,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-15 R5-39: an author deletes their own draft through its link, after a confirmation; a restore deletes it again.
 - 2026-12-15 R5-38: if a draft's or revision's link was renewed while the author was typing, the page shows their text to copy; nothing is stored.
 - 2026-12-15 R5-17: the admin overview shows what waits in the submissions: missing reviewers, open reviews, decisions to take or send; counts only.
+- 2026-12-20 R5-14: the conference team turns accepted submissions into abstract drafts with one button; each submission only once, nothing private copied.

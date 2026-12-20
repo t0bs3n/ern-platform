@@ -336,6 +336,20 @@ final class SubmissionForm
         };
     }
 
+    /**
+     * "<name>, <institution>; <co-author line>; ...": the one byline of the preview, the team's page and the abstract made from a
+     * submission (R5-14), so that they cannot differ.
+     */
+    public static function byline(string $name, string $affiliation, string $coauthors): string
+    {
+        $byline = trim($name).', '.trim($affiliation);
+        foreach (self::lines($coauthors) as $line) {
+            $byline .= '; '.$line;
+        }
+
+        return $byline;
+    }
+
     /** The lines of a text, each trimmed, the empty ones dropped. @return list<string> */
     public static function lines(string $text): array
     {
@@ -461,10 +475,7 @@ final class SubmissionForm
         foreach (SubmissionWindow::HEADINGS as $n => $heading) {
             $sections[] = ['heading' => $heading, 'text' => trim((string) $typed['sub_s'.$n])];
         }
-        $byline = trim((string) $typed['sub_name']).', '.trim((string) $typed['sub_affiliation']);
-        foreach (self::lines((string) $typed['sub_coauthors']) as $line) {
-            $byline .= '; '.$line;
-        }
+        $byline = self::byline((string) $typed['sub_name'], (string) $typed['sub_affiliation'], (string) $typed['sub_coauthors']);
 
         return [
             'format' => SubmissionWindow::FORMATS[(string) $typed['sub_format']] ?? '',

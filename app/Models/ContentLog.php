@@ -93,6 +93,9 @@ class ContentLog extends Model
 
     public const LINK_RENEWED = 'link_renewed';
 
+    // An abstract draft was made from a submission (R5-14). Ids only.
+    public const COPIED = 'copied';
+
     public const LINKED = 'linked';
 
     public const UNLINKED = 'unlinked';

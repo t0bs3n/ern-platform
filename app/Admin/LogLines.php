@@ -145,6 +145,7 @@ final class LogLines
                 ContentLog::SENT => 'Sent the decision of submission '.$row->item_id.' to its author',
                 ContentLog::CONTACT_CHANGED => 'Changed the name or e-mail address of the corresponding author of submission '.$row->item_id,
                 ContentLog::LINK_RENEWED => 'Made a new private link for submission '.$row->item_id,
+                ContentLog::COPIED => 'Made an abstract draft from submission '.$row->item_id,
                 ContentLog::DELETED => 'Deleted submission '.$row->item_id,
                 default => (string) $row->action.' submission '.$row->item_id,
             };

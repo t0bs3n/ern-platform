@@ -68,6 +68,7 @@
             </div>
         @endif
         @include('admin.conference.submissions._send-card')
+        @include('admin.conference.submissions._abstracts-card')
         <p class="x-small x-muted" style="margin:0">Three separate things: the review status is internal, the final decision is saved by the editor, and "sent" shows what the author has received.</p>
     </div>
 @endsection
