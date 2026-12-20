@@ -67,6 +67,8 @@ final class AnonymizeMember
         'lecture_proposals.owner_id' => 'keep',
         'proposal_feedback.sent_by' => 'keep',
         'assemblies.created_by' => 'keep',
+        // R6-02: the editor who added a press source stays as an id (team work). The row is deleted when an editor removes the source.
+        'press_sources.created_by' => 'keep',
         // R8-05: the writer and the sender of an e-mail to all members stay (ids only); a member an e-mail could not
         // be sent to is deleted from the list of failures, with the member's other personal data.
         'member_mailings.created_by' => 'keep',

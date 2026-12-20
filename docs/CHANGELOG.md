@@ -201,3 +201,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-20 Automatic tests: the time limit for the MySQL and MariaDB runs on GitHub is raised from 25 to 40 minutes; the suite (7,300 tests) no longer fit and the MySQL run was cut off.
 - 2026-12-20 Release 6 planned: 21 tasks (16 to build, 5 for Tobi); Tobi answered the five questions and allowed the one-click stop address without CSRF token.
 - 2026-12-20 R6-01: members see the new articles of the last 60 days in a "New articles" tab.
+- 2026-12-20 R6-02: editors keep the list of press sources whose public feeds the platform may read; addresses are checked strictly, nothing is fetched yet.

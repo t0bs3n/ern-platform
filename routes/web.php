@@ -39,6 +39,7 @@ use App\Http\Controllers\Admin\MyReviewsController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\PressSourceController;
 use App\Http\Controllers\Admin\ProposalContactController;
 use App\Http\Controllers\Admin\ProposalDeleteController;
 use App\Http\Controllers\Admin\ProposalSlidesController;
@@ -616,6 +617,18 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('events/{event}', [EventAdminController::class, 'edit'])->name('events.edit');
         Route::put('events/{event}', [EventAdminController::class, 'update'])->name('events.update');
         Route::delete('events/{event}', [EventAdminController::class, 'destroy'])->name('events.destroy');
+        // R6-02: the press sources. R6-04 adds `press` and `press/{item}` beside them; the word `sources` never matches a numeric id.
+        Route::prefix('press/sources')->name('press.sources.')->group(function () {
+            Route::get('/', [PressSourceController::class, 'index'])->name('index');
+            Route::get('new', [PressSourceController::class, 'create'])->name('create');
+            Route::post('/', [PressSourceController::class, 'store'])->name('store');
+            Route::get('{source}', [PressSourceController::class, 'edit'])->whereNumber('source')->name('edit');
+            Route::put('{source}', [PressSourceController::class, 'update'])->whereNumber('source')->name('update');
+            Route::post('{source}/pause', [PressSourceController::class, 'pause'])->whereNumber('source')->name('pause');
+            Route::post('{source}/resume', [PressSourceController::class, 'resume'])->whereNumber('source')->name('resume');
+            Route::get('{source}/delete', [PressSourceController::class, 'delete'])->whereNumber('source')->name('delete');
+            Route::delete('{source}', [PressSourceController::class, 'destroy'])->whereNumber('source')->name('destroy');
+        });
     });
 
     // Database tab (R2-08): the Database Lead and admins correct, hide and show entries.

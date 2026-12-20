@@ -32,6 +32,9 @@ class ContentLog extends Model
     // A submission (R5-08 on): reviewers asked and removed. Ids only.
     public const KIND_SUBMISSION = 'submission';
 
+    // A press source (R6-02). Ids only: never a name or an address.
+    public const KIND_PRESS_SOURCE = 'press_source';
+
     public const CREATED = 'created';
 
     public const EDITED = 'edited';

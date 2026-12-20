@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\News;
 use App\Models\Notice;
 use App\Models\Page;
+use App\Models\PressSource;
 use Illuminate\View\View;
 
 /** The Content tab: news and pages (R1-01). Routes carry can:edit-content. */
@@ -20,6 +21,7 @@ class ContentController extends Controller
             'pages' => Page::select(['id', 'title', 'slug', 'updated_at'])->orderBy('title')->get(),
             'notices' => Notice::select(['id', 'kind', 'title', 'status', 'published_at'])->orderByDesc('id')->get(),
             'events' => Event::select(['id', 'title', 'kind', 'date'])->orderByDesc('date')->get(),
+            'pressSources' => PressSource::select(['id', 'name', 'status'])->orderBy('name')->orderBy('id')->get(),
         ]);
     }
 }

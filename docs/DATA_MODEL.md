@@ -76,7 +76,7 @@ Two new tables and one new action word. Ids, words, times and one coded value; n
 |---|---|---|
 | id | bigint | |
 | actor_id | foreign key to `users`, nullable, set to null if the user row is ever deleted | the editor |
-| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference`, `sponsor` (R4-18), `abstract` (R4-04), `program` (R4-11), `abstract_claim` (R4-35), `submission` (R5-08) |
+| kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference`, `sponsor` (R4-18), `abstract` (R4-04), `program` (R4-11), `abstract_claim` (R4-35), `submission` (R5-08), `press_source` (R6-02: `created`, `edited` for a change, a pause and a resume, and `deleted`) |
 | item_id | unsigned bigint | no foreign key: the item may be deleted, the line stays |
 | action | string(20) | `created`, `edited`, `deleted`, `published`, `hidden`, `agreement` (the last three added by R4-18; `abstract` uses `created`, `edited`, `published`, `hidden` and `deleted`, R4-04; `confirmed` and `refused` for `abstract_claim`, R4-35; `assigned` and `unassigned` for `submission`, R5-08; `reviewed` and `conflict`, R5-09; `decided`, `decision_removed`, `editor_conflict` and `editor_cleared`, R5-10; `sent`, R5-11; `deleted_by_rule` for `submission`, a count in `item_id` and no actor, R5-18; `linked`, `unlinked` and `imported` belong to other tasks) |
 | created_at | timestamp | rows are never changed; index for the listing and the deleting job (R1-39) |
@@ -1378,23 +1378,26 @@ Written only by `App\Database\DigestStopLink::issue()`, inside the transaction t
 
 ### press_sources (R6-02)
 
-A press site whose public feed the platform reads. The list is the allowed hosts: the platform never fetches from, and never links a headline to, a host that is not named on an active source.
+A press site whose public feed the platform reads. The list is the allowed hosts: the platform fetches only from hosts of active sources, and links a headline only to hosts of a source in the list (active or paused).
 
 | Field | Type | Notes |
 |---|---|---|
 | id | bigint | |
 | name | string(80) | "The Esports Radar". Shown to members on the Press tab and its source chips. |
-| feed_url | string(2048), unique | "Web address of the feed". `https` only, no user name or password, no port other than 443, a host name with a dot (never an IP address, `localhost` or a name ending in `.local`, `.localhost`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.invalid`), never the platform's own host. Checked by `App\Press\FeedAddress` when saved and again before every fetch. |
-| site_url | string(2048) | "Website of the source", the same rules. Headline links may point to the host of `site_url` or of `feed_url` (each also with or without a leading `www.`), nothing else. |
-| status | string(8), default `active` | `active` or `paused`. A paused source is not fetched; its shown headlines stay on the Press tab. |
-| etag, last_modified | string(255), string(64), nullable | From the last answer, sent back as `If-None-Match` and `If-Modified-Since` (a polite feed reader). Only these two header values of an answer are kept. |
+| feed_url | string(2048), not unique | "Web address of the feed", stored normalized (lower-case scheme and host, `:443` and the fragment removed, path and query as typed). `https` only, no user name or password, no port other than 443, a host name with a dot (never an IP address, `localhost` or a name ending in `.local`, `.localhost`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.invalid`), never the platform's own host. Checked by `App\Press\FeedAddress` when saved (by its letters only: no name lookup and no request) and again before every fetch. |
+| feed_hash | char(64), unique | sha256 of the normalized `feed_url`. This is the unique key, so the same feed cannot be listed twice (also in another case or with `:443`). A unique index on the 2,048-character address itself would pass on SQLite but be refused by MySQL and MariaDB (longer than the 3,072-byte key limit); the same way as `token_hash`. Index `press_sources_feed_hash_unique`. |
+| site_url | string(2048) | "Website of the source", the same rules, also stored normalized. Hosts may repeat across sources (two sections of one site are fine); only the feed address is unique. Headline links may point to the host of `site_url` or of `feed_url` (each also with or without a leading `www.`), nothing else. |
+| status | string(8), default `active` | `active` or `paused`. A paused source is not fetched and "Collect now" is not offered for it (R6-03); its waiting headlines stay in the check list and its shown ones stay on the Press tab. |
+| etag, last_modified | string(255), string(64), nullable | Emptied when an editor changes the feed address (with `last_problem`, and `failures` set to 0), so the old feed's validators are never sent to the new one. From the last answer, sent back as `If-None-Match` and `If-Modified-Since` (a polite feed reader). Only these two header values of an answer are kept. |
 | last_fetched_at, last_success_at | timestamps, explicitly nullable | |
 | last_problem | string(20), nullable | A fixed word, never a text from outside: `timeout`, `too-large`, `moved`, `answer-<code>`, `not-a-feed`, `address-refused`, `no-items`. |
 | failures | unsigned tinyint, default 0 | Days in a row with a failed fetch; 0 after a success. Three or more: an overview line (R6-11). |
 | created_by | foreignId → users, nullable, nullOnDelete | `keep`. |
 | created_at, updated_at | timestamps | |
 
-At most 10 sources (one constant). Read and written by editors and admins (gate `edit-content`) under `/admin/content/press/sources`. Members see only the name. "Remove the source" deletes the row and, by the key, all its headlines. A restore brings back a source removed after the backup; the steps in `docs/DEPLOY.md` say to check the list (as for sponsors, R4-18). Not personal data apart from `created_by`.
+At most 10 sources (`PressSource::MAX`, also checked under a row lock when saving). Read and written by editors and admins (gate `edit-content`) under `/admin/content/press/sources`. Members see only the name. "Remove the source" deletes the row and, by the key, all its headlines. A restore brings back a source removed after the backup; the steps in `docs/DEPLOY.md` say to check the list (as for sponsors, R4-18). Not personal data apart from `created_by`, which stays as an id when a membership ends and goes with the row when an editor removes the source. The source is not part of "Download my data" (team work).
+
+As built by R6-02: migration `2027_01_22_100000_create_press_sources_table`. `PressSource` has nothing fillable; the controller sets every value. `PressSource::problemSentence()` turns `last_problem` into the plain sentences of the list (R6-03 uses the same map). Log: `content_log` kind `press_source`, actions `created`, `edited` (also pause and resume) and `deleted`, ids only.
 
 ### press_items (R6-03, R6-04)
 
@@ -1469,8 +1472,8 @@ The restore applies the lines at or after the backup time minus 5 minutes, each 
 
 1. **"Release 2", `saved_searches`:** "Release 6 adds the e-mail frequency column." becomes "Release 6 adds `email_frequency` and `digest_checked_at` (see "Release 6")." The sentence "The search terms never go into a log line or an e-mail." becomes "The search terms never go into a log line. The saved-search e-mail of release 6 names a member's own search in its body, sent only to the member's account address, never in the subject (question 2 of release 6)." *By R6-06 (the first) and R6-08 (the second).*
 2. **"Release 2", "Overview":** add one line under the diagram: "Release 6 adds two columns to `saved_searches`, the table `digest_stop_links` (on `users`) and the press tables, see "Release 6"." *By R6-07.*
-3. **"Release 1: ending a membership (R1-31)", table "Other places":** add a row: `digest_stop_links` (R6-07): the member's rows are deleted. Add to the row of logs: `press_sources.created_by` and `press_items.decided_by` (R6-02, R6-04) stay as ids. *By R6-07 and R6-04.*
-4. **"Release 1: logs and the team sign-in record (R1-38)", `content_log`:** the `kind` row gets `press_source` and `press`; the `action` row gets `left_out` (new) and notes that `press` uses `published`, `hidden` and `deleted_by_rule`. *By R6-02 and R6-04, and R6-09 for `deleted_by_rule`.*
+3. **"Release 1: ending a membership (R1-31)", table "Other places":** add a row: `digest_stop_links` (R6-07): the member's rows are deleted. Add to the row of logs: `press_sources.created_by` and `press_items.decided_by` (R6-02, R6-04) stay as ids. *By R6-07 and R6-04. R6-02 already did the `press_sources.created_by` part in its own section and in `AnonymizeMember::REFERENCES`; R6-04 adds `press_items.decided_by` here.*
+4. **"Release 1: logs and the team sign-in record (R1-38)", `content_log`:** the `kind` row gets `press_source` and `press`; the `action` row gets `left_out` (new) and notes that `press` uses `published`, `hidden` and `deleted_by_rule`. *By R6-02 and R6-04, and R6-09 for `deleted_by_rule`.* *R6-02 added `press_source` to the `kind` row above; R6-04 adds `press` and `left_out`.*
 5. **"Release 1: keeping periods (R1-39)":** add after the table: "Press headlines (release 6) are deleted by their own daily job `ern:delete-old-press`, and the stop links of saved-search e-mails by `ern:delete-old-stop-links`; both also run after a restore." *By R6-09.*
 6. **"Release 3: withdrawn permissions after a restore (R3-32)", first sentence:** `WithdrawalRecord` also writes `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (release 6). And in "Release 4 ... (R4-37)" after the release 5 sentence: "Release 6 adds `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (see "Release 6: The records after a restore")." *By R6-04, R6-06 and R6-07 (writing) and R6-10 (reading).*
 7. **"Release 2", "Values in `system_values`":** add `digests_paused_at` (R6-08). *By R6-08.*

@@ -2885,7 +2885,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - One h1 "New articles". The member area tab row becomes one partial for every member page: "Overview", "New articles <n>", "Directory", "Assemblies", "My profile" (R6-05 adds "Press <n>" after "New articles"); `aria-current="page"` on the open tab.
 - Test: a hidden or merged entry, one added by hand or by the first import, and one older than 60 days are absent; the order; the count in the lead line and on the tab match; a title with `<script>` shows as text; exactly one h1; `User::uniqueSlug()` never gives `articles` or `press` (a member whose name folds to one of them gets `-2`); access as stated for the release.
 
-### [ ] R6-02 Press sources: the editor's list
+### [x] R6-02 Press sources: the editor's list (2026-12-20)
 - Model: opus
 - Needs: R1-38, question 1, question 5
 - Can: An editor adds the press sites whose public feed the platform reads, pauses or removes one, and so sets the only hosts the platform may fetch from.
