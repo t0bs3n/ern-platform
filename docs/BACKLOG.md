@@ -2745,7 +2745,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Note from R5-12: a revision sent after the backup is lost by a restore (the row goes back to `revising` and the author's text is gone), and the author got an e-mail that says it was received. Add this to the steps in `docs/DEPLOY.md` and to the line for the Call text ("If you submitted, saved a draft or sent a revision after <date>, please do it again."), and the final editor checks the `revised` submissions before deciding round 2.
 - Test: a deletion after the backup date is applied again and one before it changes nothing; a row with another creation time is left alone; waiting sends are unmarked; the record and the output hold no personal data; pinned dates.
 
-### [ ] R5-20 Privacy list for submissions and review
+### [x] R5-20 Privacy list for submissions and review (2026-12-20)
 - Model: sonnet
 - Needs: R5-16, R5-18, question 4
 - Note from R5-16: "Download my data" holds, for a member's own submissions, the full text as typed (name, address, institution, co-authors, the six sections, references, keywords, days, the two confirmations, the version before a revision), drafts included, and the sent decisions with their feedback; never reviews, reviewer names, unsent decisions or who decided. The reviewer's own reviews (recommendation, comments, times) are in it too, also the handed-back ones; the final editor's own decisions are not. The member's page of a submission is `/submissions/mine/{id}`.
