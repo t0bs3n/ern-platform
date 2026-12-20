@@ -55,10 +55,13 @@
                         </ul>
                     </div>
                 @endif
-                @if ($nextLecture || $newestProposal || $nextAssembly)
+                @if ($nextLecture || $newestProposal || $nextAssembly || $mySubmissions['rows'] !== [])
                     <div>
                         <h2 class="x-h2">For you</h2>
                         <ul class="x-list">
+                            @foreach ($mySubmissions['rows'] as $mine)
+                                <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ route('submissions.mine', $mine['id']) }}"><span class="x-item-meta">{{ $mine['meta'] }}</span><span class="x-item-title">{{ $mine['title'] }}</span><span class="x-item-by">@if ($mine['decision'] !== null)<strong>Decision: {{ $mine['decision'] }}.</strong> @endif{{ $mine['by'] }}</span></a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
+                            @endforeach
                             @if ($nextAssembly)
                                 <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ route('members.assemblies.show', $nextAssembly->id) }}"><span class="x-item-meta">General Assembly</span><span class="x-item-title">General Assembly on {{ $nextAssembly->dateText() }}</span><span class="x-item-by">See the agenda</span></a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
                             @endif
@@ -77,6 +80,9 @@
                         <a class="x-card x-thing" href="{{ route('saved') }}"><x-icon name="save" /><b>{{ $savedCount ?? 0 }}</b><span>Items in my saved library</span></a>
                         @if ($agendaConference)
                             <a class="x-card x-thing" href="{{ route('conferences.show', [$agendaConference, 'program']) }}?mine=1"><x-icon name="cal" /><b>{{ $agendaCount }}</b><span>Talks in my agenda</span></a>
+                        @endif
+                        @if ($mySubmissions['tile'])
+                            <a class="x-card x-thing" href="{{ route('conferences.show', [$mySubmissions['tile']['conference'], 'submit']) }}"><x-icon name="doc" /><b>{{ $mySubmissions['tile']['count'] }}</b><span>{{ $mySubmissions['tile']['conference']->name }} submissions</span></a>
                         @endif
                     </div>
                 </div>

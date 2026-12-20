@@ -14,7 +14,18 @@ use Illuminate\Mail\Mailables\Envelope;
  */
 class SubmissionReceived extends Mailable
 {
+    /** R5-16: sent from the member page. The link is then the address of that page, and the text says so. */
+    public bool $memberPage = false;
+
     public function __construct(public string $conference, public string $reference, public string $link) {}
+
+    /** The version for a submission sent from the member page: the address of that page instead of a private link. */
+    public function forMemberPage(): static
+    {
+        $this->memberPage = true;
+
+        return $this;
+    }
 
     public function envelope(): Envelope
     {
@@ -26,7 +37,7 @@ class SubmissionReceived extends Mailable
         return new Content(
             view: 'mail.submission-received',
             text: 'mail.submission-received-text',
-            with: ['team' => (string) config('ern.conference_email')],
+            with: ['team' => (string) config('ern.conference_email'), 'memberPage' => $this->memberPage],
         );
     }
 }

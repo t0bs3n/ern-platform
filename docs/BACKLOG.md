@@ -2703,7 +2703,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `GET /admin/conference/{conference}/submissions/export.csv` (`manage-conference`, 10 an hour per account): UTF-8 with the byte order mark, the columns of the R4-08 import layout in `docs/DEPLOY.md` (so the same file could be imported), accepted and sent submissions only, in the order of their reference numbers. Never the e-mail address, a review, a decision text or the days. `Content-Disposition: attachment`, `no-store`, `nosniff`. Cells that start with `=`, `+`, `-` or `@` get a leading apostrophe (spreadsheet formulas). Log `submission` / `exported` (the conference id only).
 - Test: only accepted, sent rows; the header equals the import layout; no address in the file; a title starting with `=` is made harmless; the R4-08 import reads the file back in a test (dry run on SQLite); access as stated for the release.
 
-### [ ] R5-16 Submissions in the member area and in "Download my data"
+### [x] R5-16 Submissions in the member area and in "Download my data" (2026-12-20)
 - Model: opus
 - Needs: R5-05, R5-09
 - Can: A member who submitted while signed in finds the submission and its draft on the overview; a member's submissions and reviews are in "Download my data".
@@ -2748,6 +2748,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 ### [ ] R5-20 Privacy list for submissions and review
 - Model: sonnet
 - Needs: R5-16, R5-18, question 4
+- Note from R5-16: "Download my data" holds, for a member's own submissions, the full text as typed (name, address, institution, co-authors, the six sections, references, keywords, days, the two confirmations, the version before a revision), drafts included, and the sent decisions with their feedback; never reviews, reviewer names, unsent decisions or who decided. The reviewer's own reviews (recommendation, comments, times) are in it too, also the handed-back ones; the final editor's own decisions are not. The member's page of a submission is `/submissions/mine/{id}`.
 - Can: The board has what it needs to write the privacy section for submissions and review.
 - Mockup: none: documents only
 - Do: Write `docs/privacy-release-5.md` in the form of `docs/privacy-release-4.md`, taken from `docs/DATA_MODEL.md`: what the form stores (corresponding author's name, address and institution, co-authors' names and institutions typed by the corresponding author, the abstract, the days, the two confirmations); drafts; the private link and that only its hash is stored; who sees what (reviewers with names, question 1; the conference team; the final editor; authors never see reviewers); reviewers' own data (their reviews, in "Download my data"); the e-mails and that they repeat nothing typed; the linked account of a signed-in member; the copy into the conference abstracts and what is published (question 5); the keeping periods (question 4) and deletion on request; backups (30 days) and the restore record. Update `docs/privacy-policy-draft.md` with the new sentences, each marked "[applies once release 5 is live]".
@@ -2764,6 +2765,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 ### [ ] R5-23 Accessibility and phone pass
 - Model: sonnet
 - Needs: R5-03, R5-04, R5-05, R5-06, R5-07, R5-08, R5-09, R5-10, R5-11, R5-12, R5-13, R5-14, R5-16, R5-17
+- Note from R5-16: new public-looking addresses behind sign-in: `/submissions/mine/{id}` (use an invented submission of an invented member; every state of the private link's page, with no "Lost the link?" card) and the new answer `submissions/signed-out` (419 after the session ran out: one h1 "My submission", the read-only text and the "Sign in" link). Add both to the checks of this pass.
 - Can: Every page of release 5 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
 - Mockup: all of the release
 - Do:
@@ -2778,7 +2780,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: all of the release
 - Do: Write `docs/checks/release-5.md` in the form of `docs/checks/release-4.md`, with about twenty-five tasks, each with the expected result and the mockup page to compare with:
   - an author without an account: the form with a mistake in each part, the word limit, the preview and back to edit, save a draft, open it from the e-mail, submit, the submission page, "Send me my link again" (the old link stops);
-  - a member: submit while signed in, the overview row, the member's submission page, "Download my data";
+  - a member: submit while signed in, the overview row, the member's submission page (also save a draft, delete it, revise), "Download my data" (the submissions and, for a reviewer, the reviews written), and the e-mail after "Submit now" on the member page (the member page address instead of a private link; no new link, the draft's link keeps working);
   - the conference team: the settings fieldset and the switch, the submissions table, assign two reviewers (try the author as reviewer: not offered), change a reviewer, correct an author's address, make a new link, create abstract drafts, the CSV export opened in a spreadsheet;
   - two reviewers: "My reviews", save and change a review, hand one back with a conflict;
   - the final editor: take over the comments, save, preview, change, send one, "Send all saved decisions" with three waiting (wait two minutes for the job), a revision and the second decision;

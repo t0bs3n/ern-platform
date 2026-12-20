@@ -85,6 +85,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 return SubmissionPageController::expired($request);
             }
 
+            // And for the member's page of a submission (R5-16): a signed-out member gets the text to copy.
+            if ($e->getStatusCode() === 419 && $request->routeIs('submissions.mine.act') && ConcernController::isSameSite($request)) {
+                return SubmissionPageController::expiredMine($request);
+            }
+
             // And for the review form (R5-09): a long review is never lost to a timeout, also only for a post from the site itself.
             if ($e->getStatusCode() === 419 && $request->routeIs('admin.conference.reviews.update') && ConcernController::isSameSite($request)) {
                 return MyReviewsController::expired($request);

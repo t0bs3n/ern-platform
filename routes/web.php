@@ -129,6 +129,11 @@ Route::post('conferences/{conference}/submit', [SubmitController::class, 'send']
 // "Send me my link again" (R5-06): no token, no gate. Declared before the token routes (the word `link` is no token anyway).
 Route::get('submissions/link', [SubmissionLinkController::class, 'show'])->name('submissions.link');
 Route::post('submissions/link', [SubmissionLinkController::class, 'store'])->middleware('throttle:submission-resend')->name('submissions.link.send');
+// R5-16: the same page for a signed-in member, found only through the account's own `user_id`. Never a token.
+Route::middleware(['auth', 'can:use-member-area', 'throttle:submission-mine'])->prefix('submissions/mine/{id}')->where(['id' => '[0-9]{1,18}'])->group(function () {
+    Route::get('/', [SubmissionPageController::class, 'showMine'])->name('submissions.mine');
+    Route::post('/', [SubmissionPageController::class, 'actMine'])->name('submissions.mine.act');
+});
 Route::get('submissions/{token}', [SubmissionPageController::class, 'show'])
     ->where('token', SubmissionLink::TOKEN_PATTERN)->middleware('throttle:submission-link')->name('submissions.private');
 Route::post('submissions/{token}', [SubmissionPageController::class, 'act'])

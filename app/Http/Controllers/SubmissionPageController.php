@@ -66,6 +66,57 @@ class SubmissionPageController extends Controller
         if ($submission === null) {
             return self::invalid();
         }
+
+        return $this->page($submission);
+    }
+
+    public function act(Request $request, #[\SensitiveParameter] string $token): Response
+    {
+        $submission = SubmissionLink::find($token);
+        if ($submission === null) {
+            return self::invalid($request);
+        }
+
+        return $this->perform($request, $submission, $token);
+    }
+
+    /**
+     * R5-16: the same page for a signed-in member, at `/submissions/mine/{id}`. The row is found only through the account's own
+     * `user_id` (never through the address): an unknown id, another member's row, a guest's row with the member's address and a row
+     * deleted meanwhile all answer the same 404. The gate `use-member-area` runs in the route.
+     */
+    public function showMine(Request $request, int $id): Response
+    {
+        return $this->page(self::ownedBy($request, $id) ?? abort(404));
+    }
+
+    public function actMine(Request $request, int $id): Response
+    {
+        return $this->perform($request, self::ownedBy($request, $id) ?? abort(404), null);
+    }
+
+    private static function ownedBy(Request $request, int $id): ?Submission
+    {
+        $user = $request->user();
+
+        // The 419 answer runs before the route's gate, so the gate is checked here as well.
+        return $user !== null && $user->can('use-member-area') ? $user->submissions()->whereKey($id)->first() : null;
+    }
+
+    /** Whether this answer is for the member page (by the route's name: the shared code needs no flag passed around). */
+    private static function mine(): bool
+    {
+        return request()->routeIs('submissions.mine', 'submissions.mine.act');
+    }
+
+    /** A row that was deleted under the lock: the 404 page of a dead link, or on the member page the plain 404. */
+    private static function gone(): Response
+    {
+        return self::mine() ? abort(404) : self::invalid();
+    }
+
+    private function page(Submission $submission): Response
+    {
         $conference = $submission->conference;
 
         if (! $submission->isDraft()) {
@@ -78,12 +129,9 @@ class SubmissionPageController extends Controller
         return self::render($submission, $conference, 'form', SubmissionForm::typedOf($submission), notice: 'Your draft is open again, as you left it.');
     }
 
-    public function act(Request $request, #[\SensitiveParameter] string $token): Response
+    /** $token is the private link's token, or null on the member page (no token exists there). */
+    private function perform(Request $request, Submission $submission, #[\SensitiveParameter] ?string $token): Response
     {
-        $submission = SubmissionLink::find($token);
-        if ($submission === null) {
-            return self::invalid($request);
-        }
         $conference = $submission->conference;
         // Only the word `do` and the `sub_` fields are read.
         $do = Input::text($request->input('do'));
@@ -169,7 +217,7 @@ class SubmissionPageController extends Controller
 
         $done = SubmissionRevision::submit($submission, $typed);
         if ($done['result'] === 'gone' || $done['submission'] === null) {
-            return self::invalid();
+            return self::gone();
         }
         $row = $done['submission'];
         if ($done['result'] === 'closed') {
@@ -292,7 +340,7 @@ class SubmissionPageController extends Controller
 
         $result = SubmissionDraft::save($submission, $typed);
         if ($result === 'gone') {
-            return self::invalid();
+            return self::gone();
         }
         if ($result === 'submitted') {
             return self::render($submission, $conference, 'submitted', [], notice: self::SUBMITTED_ALREADY);
@@ -311,7 +359,7 @@ class SubmissionPageController extends Controller
     {
         $done = SubmissionDraft::delete($submission);
         if ($done['result'] === 'gone') {
-            return self::invalid();
+            return self::gone();
         }
         if ($done['result'] === 'submitted') {
             $row = $submission->fresh() ?? $submission;
@@ -339,7 +387,7 @@ class SubmissionPageController extends Controller
      * link of the submission page. The confirmation goes to the stored address, at once, after the answer. The personal limits are
      * not counted again: the save of the draft was counted, and a draft can be submitted once.
      */
-    private function submit(Submission $submission, Conference $conference, array $typed, #[\SensitiveParameter] string $token): Response
+    private function submit(Submission $submission, Conference $conference, array $typed, #[\SensitiveParameter] ?string $token): Response
     {
         $validator = SubmissionForm::validator($conference, $typed, $submission->user_id !== null, withEmail: false);
         if ($validator->fails()) {
@@ -348,11 +396,11 @@ class SubmissionPageController extends Controller
 
         $done = SubmissionDraft::submit($submission, $typed);
         if ($done['result'] === 'gone') {
-            return self::invalid();
+            return self::gone();
         }
         $row = $done['submission'];
         if ($row === null) {
-            return self::invalid();
+            return self::gone();
         }
         // A second click, or another tab: the reference of the first submit, and no second e-mail.
         $answer = self::render($row, $conference, 'done', $typed, done: self::doneCard($row));
@@ -363,11 +411,17 @@ class SubmissionPageController extends Controller
         $name = (string) $conference->name;
         $reference = (string) $row->reference;
         $email = (string) $row->email;
-        $link = SubmissionLink::url($token);
         $id = $row->id;
-        defer(function () use ($email, $name, $reference, $link, $id) {
+        // R5-16 (decided by Tobi): from the member page no private link exists to put into the e-mail, and a new one would stop the
+        // draft's. The e-mail holds the address of the member page instead, and no new link is made.
+        $link = $token === null ? route('submissions.mine', $id) : SubmissionLink::url($token);
+        $mail = new SubmissionReceived($name, $reference, $link);
+        if ($token === null) {
+            $mail->forMemberPage();
+        }
+        defer(function () use ($email, $mail, $id) {
             try {
-                Mail::to($email)->send(new SubmissionReceived($name, $reference, $link));
+                Mail::to($email)->send($mail);
             } catch (Throwable $e) {
                 Log::warning('A submission confirmation could not be sent.', ['submission' => $id, 'kind' => 'received', 'error' => $e::class]);
             }
@@ -418,9 +472,33 @@ class SubmissionPageController extends Controller
         return self::render($submission, $conference, 'form', $typed, 419, new MessageBag(['notice' => ['The page was open for a long time. Your text is still here: please send it again.']]));
     }
 
+    /**
+     * The 419 of the member page (R5-16). A member who is still signed in and owns the row gets what expired() gives. Everyone else
+     * (the usual case: the session ran out, there is no "remember me" on this site) gets the page "signed out" with the posted text
+     * read-only, built from the post alone: nothing is looked up by the id, nothing stored is shown, nothing is kept.
+     */
+    public static function expiredMine(Request $request): ?Response
+    {
+        if (self::ofRoute($request) !== null) {
+            return self::expired($request);
+        }
+        $abstract = null;
+        $typed = SubmissionForm::typed($request, null);
+        if (trim($typed['sub_title']) !== '' || SubmissionForm::wordCount($typed) > 0) {
+            $abstract = SubmissionForm::shown($typed, null);
+        }
+
+        return response()->view('submissions.signed-out', ['abstract' => $abstract], 419)->header('Cache-Control', 'no-store, private');
+    }
+
     /** The submission of the route's token (the limiter and the 419 answer run before the controller). */
     private static function ofRoute(Request $request): ?Submission
     {
+        if (self::mine()) {
+            $id = $request->route('id');
+
+            return is_string($id) && ctype_digit($id) ? self::ownedBy($request, (int) $id) : null;
+        }
         $token = $request->route('token');
 
         return is_string($token) ? SubmissionLink::find($token) : null;
@@ -532,6 +610,7 @@ class SubmissionPageController extends Controller
             'state' => $state,
             'typed' => $typed,
             'member' => null,
+            'mine' => self::mine(),
             'revision' => $revision,
             'revisionDue' => $revisionDue,
             'revisionOpen' => $revisionOpen,

@@ -135,6 +135,26 @@ class User extends Authenticatable
     }
 
     /**
+     * The submissions sent or drafted while signed in (R5-16), found by `user_id` only, never by the address.
+     *
+     * @return HasMany<Submission, $this>
+     */
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class);
+    }
+
+    /**
+     * The reviews this member wrote or was asked to write (R5-16, for "Download my data").
+     *
+     * @return HasMany<SubmissionReview, $this>
+     */
+    public function reviewsWritten(): HasMany
+    {
+        return $this->hasMany(SubmissionReview::class, 'reviewer_id');
+    }
+
+    /**
      * @return HasMany<UserRole, $this>
      */
     public function roles(): HasMany
