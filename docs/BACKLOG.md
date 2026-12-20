@@ -2734,7 +2734,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Note from R5-13: delete each row through `App\Conference\SubmissionDeleter::remove()` (the row, its reviews and decisions go by the database cascade; the abstract stays). The rule writes no record line and no actor: only the log line `deleted_by_rule` with a count.
 - Test: each rule the day before and the day after its limit; an accepted submission stays until 90 days after the conference; the abstract made from it stays; the log line holds a count only; a restore runs it.
 
-### [ ] R5-19 A restore keeps deleted submissions deleted and stops repeated sending
+### [x] R5-19 A restore keeps deleted submissions deleted and stops repeated sending (2026-12-20)
 - Model: opus
 - Needs: R5-13, R5-11, R4-37
 - Can: After a backup is restored, a submission an admin deleted on request after the backup stays deleted, and no decision is sent twice by itself.

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A member whose admin, final editor or member-management roles differ between the state before the last
+ * A member whose admin, final editor, member-management, reviewer or conference team roles differ between the state before the last
  * restore and the restored database (R1-32). Ids and role words only. Each restore replaces all rows.
  */
 class RestoreRoleDifference extends Model

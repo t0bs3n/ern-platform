@@ -22,8 +22,9 @@ use Illuminate\Support\Facades\Log;
  *
  * R5-13: `submissions-YYYY-MM.txt`, one line per submission an admin deleted on request:
  *   <unix seconds> submission <id> <created_at of the row, unix seconds> deleted
- * No name, title, address, reference or member id. This class only WRITES them (and prunes them with their month); reading
- * them and applying them after a restore is R5-19. Never written for the daily rule.
+ * No name, title, address, reference or member id. This class writes them, reads them with submissionEntries() (R5-19, which applies
+ * them after a restore) and prunes them with their month. R5-39 writes the same line for a draft that its author deleted. Never
+ * written for the daily rule.
  */
 class WithdrawalRecord
 {
@@ -257,7 +258,7 @@ class WithdrawalRecord
     public function entries(): array
     {
         $entries = [];
-        foreach ($this->lines(self::FILE, self::RECORD, false) as $m) {
+        foreach ($this->lines(self::FILE, self::RECORD, 'withdrawal') as $m) {
             $entries[] = ['time' => (int) $m[1], 'kind' => $m[2], 'id' => (int) $m[3], 'created' => (int) $m[4], 'permission' => $m[5], 'by' => $m[6]];
         }
 
@@ -274,7 +275,7 @@ class WithdrawalRecord
     public function abstractEntries(): array
     {
         $entries = [];
-        foreach ($this->lines(self::ABSTRACT_FILE, self::ABSTRACT_RECORD, true) as $m) {
+        foreach ($this->lines(self::ABSTRACT_FILE, self::ABSTRACT_RECORD, 'abstract') as $m) {
             $entries[] = ['time' => (int) $m[1], 'id' => (int) $m[2], 'created' => (int) $m[3], 'word' => $m[4]];
         }
 
@@ -282,11 +283,30 @@ class WithdrawalRecord
     }
 
     /**
+     * All lines of the submission files (R5-19), in record order: month files oldest first, lines in file order. A draft that its
+     * author deleted (R5-39) has the same line as a submission an admin deleted (R5-13).
+     *
+     * @return list<array{time: int, id: int, created: int}>
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function submissionEntries(): array
+    {
+        $entries = [];
+        foreach ($this->lines(self::SUBMISSION_FILE, self::SUBMISSION_RECORD, 'submission') as $m) {
+            $entries[] = ['time' => (int) $m[1], 'id' => (int) $m[2], 'created' => (int) $m[3]];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * @param  'withdrawal'|'abstract'|'submission'  $shape
      * @return list<list<string>> the regex matches of every line
      *
      * @throws WithdrawalRecordException
      */
-    private function lines(string $filePattern, string $record, bool $abstract): array
+    private function lines(string $filePattern, string $record, string $shape): array
     {
         $out = [];
         foreach ($this->files($filePattern) as $path) {
@@ -304,14 +324,14 @@ class WithdrawalRecord
             if ($last !== '') {
                 if (preg_match($record, $last) === 1) {
                     $lines[] = $last;
-                } elseif (! $this->isCutOff($last, $abstract)) {
+                } elseif (! $this->isCutOff($last, $shape)) {
                     throw $this->damaged();
                 }
             }
             foreach ($lines as $line) {
                 if (preg_match($record, $line, $m) !== 1) {
                     // A cut-off line that a later write ended with a line break.
-                    if ($this->isCutOff($line, $abstract)) {
+                    if ($this->isCutOff($line, $shape)) {
                         continue;
                     }
                     throw $this->damaged();
@@ -324,11 +344,14 @@ class WithdrawalRecord
     }
 
     /** Whether the line is the beginning of a record, as a write that failed part-way leaves it. */
-    private function isCutOff(string $line, bool $abstract = false): bool
+    private function isCutOff(string $line, string $shape = 'withdrawal'): bool
     {
-        if ($abstract) {
+        if ($shape === 'abstract') {
             $whole = ['/^\d{1,12}$/', ['abstract'], '/^\d{1,10}$/', '/^\d{1,12}$/', self::ABSTRACT_WORDS];
             $start = ['/^\d{0,12}$/', ['abstract'], '/^\d{0,10}$/', '/^\d{0,12}$/', self::ABSTRACT_WORDS];
+        } elseif ($shape === 'submission') {
+            $whole = ['/^\d{1,12}$/', ['submission'], '/^\d{1,10}$/', '/^\d{1,12}$/', ['deleted']];
+            $start = ['/^\d{0,12}$/', ['submission'], '/^\d{0,10}$/', '/^\d{0,12}$/', ['deleted']];
         } else {
             $whole = ['/^\d{1,12}$/', ['unit', 'proposal'], '/^\d{1,10}$/', '/^\d{1,12}$/', self::PERMISSIONS, ['speaker', 'team']];
             $start = ['/^\d{0,12}$/', ['unit', 'proposal'], '/^\d{0,10}$/', '/^\d{0,12}$/', self::PERMISSIONS, ['speaker', 'team']];
