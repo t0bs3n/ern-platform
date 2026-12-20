@@ -213,3 +213,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-20 Automatic tests: the MySQL run on GitHub gets 60 minutes; it is about two and a half times slower than MariaDB (about 42 minutes for 7,800 tests). A faster reset for the full-text tests was tried and does not work with the in-memory test database.
 - 2026-12-20 R6-05: members see the headlines editors showed in a "Press" tab; the news page box for members is back.
 - 2026-12-20 R6-09: old press headlines and old stop links are deleted every night (shown headlines after 12 months, others after 30 days, stop links after 180 days).
+- 2026-12-20 R6-10: a backup restore stops again the saved-search e-mails members stopped and takes down again the headlines editors took down since the backup.

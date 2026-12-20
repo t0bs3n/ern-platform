@@ -7,6 +7,7 @@ use App\Conference\DecisionSender;
 use App\Conference\ReapplyAbstractTakeDowns;
 use App\Conference\ReapplySubmissionDeletions;
 use App\Conference\SubmissionNumberFloor;
+use App\Database\ReapplyStoppedDigests;
 use App\Enums\Role;
 use App\Members\ErasureList;
 use App\Members\ErasureListException;
@@ -17,6 +18,7 @@ use App\Models\MemberMailing;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
 use App\Models\User;
+use App\Press\ReapplyPressTakeDowns;
 use App\Teaching\ReapplyWithdrawals;
 use App\Teaching\WithdrawalRecord;
 use App\Teaching\WithdrawalRecordException;
@@ -33,7 +35,7 @@ use Illuminate\Support\Facades\Storage;
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
  * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
- * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). The output is public: it holds numbers, never a member's id or name.
+ * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. It switches saved-search e-mails off again that a member stopped after the backup and takes press headlines down again that an editor took down after it, and sets every running saved search to count "new" from now (R6-10). Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -81,6 +83,8 @@ class RestoreBackup extends Command
             app(WithdrawalRecord::class)->entries();
             app(WithdrawalRecord::class)->abstractEntries();
             app(WithdrawalRecord::class)->submissionEntries();
+            app(WithdrawalRecord::class)->searchEntries();
+            app(WithdrawalRecord::class)->pressEntries();
         } catch (\Throwable $e) {
             $this->error($this->listProblem($e, $stage));
             if (! str_contains($this->listProblem($e, $stage), 'Nothing was changed')) {
@@ -118,6 +122,8 @@ class RestoreBackup extends Command
             $withdrawals = app(WithdrawalRecord::class)->entries();
             $abstractLines = app(WithdrawalRecord::class)->abstractEntries();
             $submissionLines = app(WithdrawalRecord::class)->submissionEntries();
+            $searchLines = app(WithdrawalRecord::class)->searchEntries();
+            $pressLines = app(WithdrawalRecord::class)->pressEntries();
             $stage = 'counters';
             $numbersBefore = SubmissionNumberFloor::snapshot();
             $stage = 'roles';
@@ -149,6 +155,12 @@ class RestoreBackup extends Command
             $numbersRaised = SubmissionNumberFloor::apply($numbersBefore);
             $submissionsDeleted = app(ReapplySubmissionDeletions::class)($submissionLines, $backupTime);
             DecisionSender::unmarkAfterRestore();
+            // Saved-search e-mails stopped and press headlines taken down after the backup (R6-10), then every running saved search counts
+            // "new" from now. Before every clean-up (a restored take-down counts its 30 days from its line) and before the site comes back:
+            // while it is down, the scheduler starts no digest and no collection.
+            $digests = app(ReapplyStoppedDigests::class)($searchLines, $backupTime);
+            $press = app(ReapplyPressTakeDowns::class)($pressLines, $backupTime);
+            ReapplyStoppedDigests::restartAfterRestore();
             Artisan::call('ern:delete-declined-applications');
             Artisan::call('ern:clear-expired-email-changes');
             Artisan::call('ern:delete-closed-reports');
@@ -164,7 +176,7 @@ class RestoreBackup extends Command
             // Submissions that ran out of their keeping period since the backup do not come back (R5-18).
             Artisan::call('ern:delete-old-submissions');
             // Press headlines and stop links that ran out of their keeping period since the backup do not come back (R6-09).
-            // R6-10 puts its reapply steps for stopped e-mails and taken-down headlines BEFORE these two lines.
+            // The reapply steps for stopped e-mails and taken-down headlines (R6-10) run earlier, before every clean-up.
             Artisan::call('ern:delete-old-press');
             Artisan::call('ern:delete-old-stop-links');
             // Every saved decision that is not sent, as the final editor will find it (R5-19).
@@ -201,11 +213,14 @@ class RestoreBackup extends Command
             $this->warn('The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units.');
             $this->warn('The backup is older than the record of withdrawn agreements and hidden abstracts. Ask the conference team which presenters withdrew their agreement and which abstracts were hidden or deleted, and check those abstracts.');
             $this->warn('The backup is older than the record of deleted submissions. Ask the admins which submissions they deleted on request, and delete them again.');
+            $this->warn('The backup is older than the record of stopped saved-search e-mails and taken-down press headlines. Ask the editors which headlines they took down and take them down again. A member who gets an unwanted saved-search e-mail can stop it with the link in that e-mail.');
         }
         if ($noAdminLeft) {
             $this->warn('No admin is left. Run "Create the first admin".');
         }
         $this->info('Submissions deleted again: '.$submissionsDeleted.'. Decisions waiting to be sent: '.$unsent.' (press Send again after checking).');
+        $this->info('Saved-search e-mails stopped again: '.$digests['searches'].' searches, '.$digests['members'].' members. Press headlines taken down again: '.$press.'.');
+        $this->warn('Press and saved searches: changes made after the backup date are lost. Headlines shown, left out or collected after it, and press sources added, changed or removed after it, are back as they were: the editors check "Press headlines" and "Press sources" before the next collection at 05:30 UTC. Saved searches made or switched on after it are gone or off again. Links in saved-search e-mails sent after it no longer work. See docs/DEPLOY.md.');
         $this->info('Reference number counters kept from before the restore: '.$numbersRaised.'.');
         $this->warn('Submissions: changes made after the backup date are lost. Submissions, drafts and revisions sent after it are gone, and their authors must send them again. Decisions sent after it are unsent again, and the links in those e-mails no longer work. Renewed links, changed addresses, reviews, handed-back reviews and declared conflicts are back as they were. The final editor checks every saved decision before pressing Send again, see docs/DEPLOY.md.');
         $this->info('Members whose admin, final editor, member-management, reviewer or conference team roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');

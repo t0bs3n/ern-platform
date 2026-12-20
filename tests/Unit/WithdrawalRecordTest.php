@@ -501,4 +501,126 @@ class WithdrawalRecordTest extends TestCase
 
         Log::shouldHaveReceived('warning')->once()->with('A stopped saved-search e-mail could not be recorded.', \Mockery::on(fn ($c) => array_keys($c) === ['error']));
     }
+
+    private function searchFile(string $month = '2026-12'): string
+    {
+        return $this->folder().'/searches-'.$month.'.txt';
+    }
+
+    private function pressFile(string $month = '2026-12'): string
+    {
+        return $this->folder().'/press-'.$month.'.txt';
+    }
+
+    public function test_search_entries_read_both_shapes_in_record_order(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->searchFile('2026-12'), "1797160000 search 7 1797000000 emails-off\n1797160100 member 3 1797000500 emails-off\n");
+        File::put($this->searchFile('2026-11'), "1795000000 member 9 1794000000 emails-off\n");
+
+        $this->assertSame([
+            ['time' => 1795000000, 'kind' => 'member', 'id' => 9, 'created' => 1794000000],
+            ['time' => 1797160000, 'kind' => 'search', 'id' => 7, 'created' => 1797000000],
+            ['time' => 1797160100, 'kind' => 'member', 'id' => 3, 'created' => 1797000500],
+        ], (new WithdrawalRecord)->searchEntries());
+    }
+
+    public function test_press_entries_are_read(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->pressFile('2026-12'), "1797160000 press 7 1797000000 hidden\n1797160100 press 3 1797000500 hidden\n");
+        File::put($this->pressFile('2026-11'), "1795000000 press 9 1794000000 hidden\n");
+
+        $this->assertSame([
+            ['time' => 1795000000, 'id' => 9, 'found' => 1794000000],
+            ['time' => 1797160000, 'id' => 7, 'found' => 1797000000],
+            ['time' => 1797160100, 'id' => 3, 'found' => 1797000500],
+        ], (new WithdrawalRecord)->pressEntries());
+    }
+
+    /** @return array<string, array{string, string}> kind of file, the cut-off start */
+    public static function cutOffNewLines(): array
+    {
+        $out = [];
+        foreach (['1797160', '1797160100 ', '1797160100 sea', '1797160100 member 4', '1797160100 search 4 17970', '1797160100 member 4 1797000500 emails'] as $cut) {
+            $out['searches: '.$cut] = ['search', $cut];
+        }
+        foreach (['1797160', '1797160100 pre', '1797160100 press 4', '1797160100 press 4 17970', '1797160100 press 4 1797000500 hid'] as $cut) {
+            $out['press: '.$cut] = ['press', $cut];
+        }
+
+        return $out;
+    }
+
+    private function newFile(string $kind): string
+    {
+        return $kind === 'press' ? $this->pressFile() : $this->searchFile();
+    }
+
+    private function newLine(string $kind, int $id): string
+    {
+        return $kind === 'press' ? '1797160000 press '.$id.' 1797000000 hidden' : '1797160000 search '.$id.' 1797000000 emails-off';
+    }
+
+    private function newEntries(string $kind): array
+    {
+        return $kind === 'press' ? (new WithdrawalRecord)->pressEntries() : (new WithdrawalRecord)->searchEntries();
+    }
+
+    #[DataProvider('cutOffNewLines')]
+    public function test_a_cut_off_last_line_of_the_new_files_is_skipped(string $kind, string $cut): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->newFile($kind), $this->newLine($kind, 7)."\n".$cut);
+
+        $this->assertCount(1, $this->newEntries($kind));
+    }
+
+    #[DataProvider('cutOffNewLines')]
+    public function test_a_cut_off_line_ended_by_a_later_write_is_skipped(string $kind, string $cut): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->newFile($kind), $this->newLine($kind, 7)."\n".$cut."\n".$this->newLine($kind, 8)."\n");
+
+        $this->assertSame([7, 8], array_column($this->newEntries($kind), 'id'));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function foreignNewLines(): array
+    {
+        return [
+            'a press line in the searches file' => ['search', '1797160000 press 7 1797000000 hidden'],
+            'a search line in the press file' => ['press', '1797160000 search 7 1797000000 emails-off'],
+            'a submission line in the searches file' => ['search', '1797160000 submission 7 1797000000 deleted'],
+            'another word in the searches file' => ['search', '1797160000 search 7 1797000000 hidden'],
+            'a name in a press line' => ['press', '1797160000 press 7 1797000000 hidden Invented Person'],
+            'text in the searches file' => ['search', 'this is not a record'],
+            'text in the press file' => ['press', 'this is not a record'],
+        ];
+    }
+
+    #[DataProvider('foreignNewLines')]
+    public function test_a_foreign_or_unknown_line_in_the_new_files_is_damaged(string $kind, string $line): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->newFile($kind), $this->newLine($kind, 6)."\n".$line."\n");
+
+        $this->expectException(WithdrawalRecordException::class);
+        $this->expectExceptionMessage('is damaged. Nothing was changed.');
+
+        $this->newEntries($kind);
+    }
+
+    public function test_missing_folder_and_empty_files_give_no_entries(): void
+    {
+        $this->assertSame([], (new WithdrawalRecord)->searchEntries());
+        $this->assertSame([], (new WithdrawalRecord)->pressEntries());
+
+        File::ensureDirectoryExists($this->folder());
+        File::put($this->searchFile(), '');
+        File::put($this->pressFile(), '');
+
+        $this->assertSame([], (new WithdrawalRecord)->searchEntries());
+        $this->assertSame([], (new WithdrawalRecord)->pressEntries());
+    }
 }

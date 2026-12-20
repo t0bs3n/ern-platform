@@ -28,17 +28,17 @@ use Illuminate\Support\Facades\Log;
  *
  * R6-06: `searches-YYYY-MM.txt`, one line per saved search whose e-mails a member switched off (or removed while they were on):
  *   <unix seconds> search <id> <created_at of the row, unix seconds> emails-off
- * No search word, name, address or member id. This class writes and prunes them; R6-10 reads them after a restore (and R6-07 adds the
+ * No search word, name, address or member id. This class writes them, reads them with searchEntries() (R6-10, which applies them after a restore) and prunes them (and R6-07 adds the
  * `member` line of the stop link to the same file).
  *
  * R6-07: the stop link (one click from the saved-search e-mail) writes to the same file one line per member whose e-mails it switched off:
  *   <unix seconds> member <user id> <created_at of the account, unix seconds> emails-off
- * Nothing else: no search, name or address. Pruned with the month; R6-10 reads it.
+ * Nothing else: no search, name or address. Pruned with the month; searchEntries() reads both shapes.
  *
  * R6-04: `press-YYYY-MM.txt`, one line per shown press headline an editor took down:
  *   <unix seconds> press <id> <found_at of the row, unix seconds> hidden
- * No title, link, source, name or editor id. This class writes and prunes them; R6-10 reads them after a restore and takes the headline
- * down again. Never written for "Leave out" (a headline nobody could see) or for the daily deletion.
+ * No title, link, source, name or editor id. This class writes them, reads them with pressEntries() and prunes them; R6-10 takes the headline
+ * down again after a restore. Never written for "Leave out" (a headline nobody could see) or for the daily deletion.
  */
 class WithdrawalRecord
 {
@@ -72,6 +72,9 @@ class WithdrawalRecord
     private const SEARCH_FILE = '/^searches-(\d{4})-(\d{2})\.txt$/';
 
     private const SEARCH_RECORD = '/^(\d{1,12}) search (\d{1,10}) (\d{1,12}) emails-off$/';
+
+    /** The searches file holds both shapes (R6-10 reads it as one). */
+    private const SEARCH_READ = '/^(\d{1,12}) (search|member) (\d{1,10}) (\d{1,12}) emails-off$/';
 
     private const SEARCH_MEMBER_RECORD = '/^(\d{1,12}) member (\d{1,10}) (\d{1,12}) emails-off$/';
 
@@ -439,7 +442,42 @@ class WithdrawalRecord
     }
 
     /**
-     * @param  'withdrawal'|'abstract'|'submission'  $shape
+     * All lines of the saved-search files (R6-10), in record order: month files oldest first, lines in file order. One file holds the
+     * `search` line (one search) and the `member` line (the stop link, every search of the member).
+     *
+     * @return list<array{time: int, kind: 'search'|'member', id: int, created: int}>
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function searchEntries(): array
+    {
+        $entries = [];
+        foreach ($this->lines(self::SEARCH_FILE, self::SEARCH_READ, 'search') as $m) {
+            $entries[] = ['time' => (int) $m[1], 'kind' => $m[2] === 'member' ? 'member' : 'search', 'id' => (int) $m[3], 'created' => (int) $m[4]];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * All lines of the press files (R6-10), in record order. `created` is the `found_at` of the headline.
+     *
+     * @return list<array{time: int, id: int, found: int}>
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function pressEntries(): array
+    {
+        $entries = [];
+        foreach ($this->lines(self::PRESS_FILE, self::PRESS_RECORD, 'press') as $m) {
+            $entries[] = ['time' => (int) $m[1], 'id' => (int) $m[2], 'found' => (int) $m[3]];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * @param  'withdrawal'|'abstract'|'submission'|'search'|'press'  $shape
      * @return list<list<string>> the regex matches of every line
      *
      * @throws WithdrawalRecordException
@@ -487,6 +525,12 @@ class WithdrawalRecord
         if ($shape === 'abstract') {
             $whole = ['/^\d{1,12}$/', ['abstract'], '/^\d{1,10}$/', '/^\d{1,12}$/', self::ABSTRACT_WORDS];
             $start = ['/^\d{0,12}$/', ['abstract'], '/^\d{0,10}$/', '/^\d{0,12}$/', self::ABSTRACT_WORDS];
+        } elseif ($shape === 'search') {
+            $whole = ['/^\d{1,12}$/', ['search', 'member'], '/^\d{1,10}$/', '/^\d{1,12}$/', ['emails-off']];
+            $start = ['/^\d{0,12}$/', ['search', 'member'], '/^\d{0,10}$/', '/^\d{0,12}$/', ['emails-off']];
+        } elseif ($shape === 'press') {
+            $whole = ['/^\d{1,12}$/', ['press'], '/^\d{1,10}$/', '/^\d{1,12}$/', ['hidden']];
+            $start = ['/^\d{0,12}$/', ['press'], '/^\d{0,10}$/', '/^\d{0,12}$/', ['hidden']];
         } elseif ($shape === 'submission') {
             $whole = ['/^\d{1,12}$/', ['submission'], '/^\d{1,10}$/', '/^\d{1,12}$/', ['deleted']];
             $start = ['/^\d{0,12}$/', ['submission'], '/^\d{0,10}$/', '/^\d{0,12}$/', ['deleted']];

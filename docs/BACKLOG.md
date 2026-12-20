@@ -2990,7 +2990,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Add the sentence of "Changes to earlier sections" point 5 to `docs/DATA_MODEL.md`, and check that "Download my data" holds everything of this release that is about the member (the two values of R6-06) and nothing of another member: an editor's checks of headlines and added sources are team work and stay out, like the final editor's decisions (R5-16).
 - Test: each rule on the day before and the day after its limit; the log line holds a count only; a restore runs both; an editor's download has no press data.
 
-### [ ] R6-10 A restore keeps stopped e-mails stopped and taken-down headlines down
+### [x] R6-10 A restore keeps stopped e-mails stopped and taken-down headlines down (2026-12-20)
 - Model: opus
 - Needs: R6-04, R6-06, R6-07, R6-09, R5-19
 - Can: After a backup is restored, a member who stopped the saved-search e-mails after the backup gets none, a headline an editor took down stays down, and nobody gets the same entries twice.
