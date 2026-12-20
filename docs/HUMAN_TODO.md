@@ -327,3 +327,55 @@ The platform collects no date of birth, postal address or phone number, although
 ## Decisions the board still owes
 
 See section 7 of `docs/PRODUCTION_PLAN.md`.
+
+## Release 6: Feeds and calendar
+
+This release brings three things for members (the new journal articles, the esports press, and e-mails for saved searches) and a better events page for everyone. It needs the database on the live site first (R2-26), because new articles and the e-mails come from real entries.
+
+Before building, answer the five open questions at the top of release 6 in `docs/BACKLOG.md`; each has a recommended answer. Most tasks wait for them.
+
+The press part reads the public news feeds of press websites. No member data goes to those websites. Staging may read the real public feeds: they hold only public headlines.
+
+- **Questions 1 to 5 (about 20 minutes).** Read the five questions in `docs/BACKLOG.md`, release 6. For each, tell Claude "as recommended" or what you want instead. Claude writes the answers into the backlog and into `docs/DECISIONS.md`. In short:
+  1. An editor approves each press headline before members see it.
+  2. New saved searches start with "Every week" (as in the mockup); older ones start with "No e-mail". The e-mail names the member's own search in the text, never in the subject line.
+  3. The "Unsubscribe" link in the e-mail stops all saved-search e-mails of that member.
+  4. The events page stays a list (with months, the visitor's own time and "Add to calendar"), no month grid.
+  5. For the press, only headline, link, date, source and one category are kept: 12 months for shown headlines, 30 days for the others.
+- **R6-15 Privacy policy for release 6 (about 30 minutes for you, plus the board).**
+  1. When R6-14 is built, Claude gives you `docs/privacy-release-6.md`: a plain list of what this release stores, who sees it and when it is deleted.
+  2. The board adds to the privacy policy: that members can get e-mails about their saved searches, how often, that the e-mail goes only to their own address and names their own searches, and that one click stops them without signing in; that the platform reads the public news feeds of the chosen press websites once a day and keeps only headlines with their links, dates and sources for 12 months; that opening a headline takes the member to that website, which then sees the visit; that the events page works out the visitor's own time in the browser only.
+  3. The new sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 6 is live]".
+  4. Type `/done R6-15`. Must be done before release 6 goes live.
+- **R6-16 The press sources and their terms (about one hour for the board, spread over a week).**
+  1. The board chooses the press websites whose headlines members should see. The mockup names The Esports Radar and The Esports Advocate. At most ten.
+  2. For each, someone reads the website's terms of use, or asks the website by e-mail, whether showing its headlines with a link to the article is fine. Keep the answer in the ERN folder. If a website says no, leave it out.
+  3. Find the address of each website's news feed (often the website's address followed by `/feed`, or a link called "RSS"). Open it in a browser: it should show a page of text starting with `<?xml`. Send Claude the two public addresses of each source (the feed and the website). They are not secrets.
+  4. The board names the editors who check the headlines every day or two. They need the role "Editor".
+  5. Type `/done R6-16`.
+- **R6-17 The sending address and the mailbox limit (about 15 minutes in the all-inkl customer area).**
+  1. Large mail services (Gmail, Outlook, Yahoo) show their own "Unsubscribe" button only for e-mails whose sending domain is checked with SPF and DKIM, and they may treat other e-mails as spam.
+  2. In the all-inkl customer area, open the domain of the platform's sending address (for example `esportsresearch.net`) and check that DKIM is switched on and that an SPF entry exists. If you are unsure, ask all-inkl support: "Are SPF and DKIM set up for mail sent from <the mailbox> through your server?"
+  3. If R8-25 has not done it yet, also ask for the sending limit of ERN's mailbox (the forum figure is 1,000 e-mails per 10 minutes). The platform sends at most about 80 e-mails a minute in all, and the saved-search e-mails wait while e-mails to all members or decisions are going out.
+  4. Tell Claude what you found (these are not secrets). Type `/done R6-17`.
+- **R6-20 Release check (two sittings a week apart, about one and a half hours for the tester in all).**
+  1. Start the upload to staging with its button on GitHub.
+  2. In the admin area on staging, give the tester the roles "Editor" and "Database Lead". The tester also needs a second account as a plain member (their own second e-mail address, an invented name). Staging sends real e-mail.
+  3. An editor enters the press sources of R6-16 on staging and presses "Collect now" once.
+  4. The tester works through `docs/checks/release-6.md` next to the mockup, on a computer and then on a phone. The first sitting saves two searches with "Every week"; during the week the tester as Database Lead publishes a few found articles; the second sitting, one week later, checks the e-mail and the "Unsubscribe" button. The tester sends you the filled-in sheet. Pass it to Claude.
+  5. Read the e-mail text and the new wording that the hand-over notes list (in `docs/briefs/R6-*.md`) and tell Claude what to change, or that it is approved.
+  6. Type `/done R6-20`.
+- **R6-21 Going live (about 20 minutes, then a check a week later).** After the cutover (R1-23), the database on live (R2-26), the release check, the privacy policy, R6-16 and R6-17.
+  1. Upload to live with its button on GitHub (it ships the checked releases before it too).
+  2. In the admin area on live, give the editors of R6-16 the role "Editor" if they do not have it.
+  3. An editor opens Admin area, Content, Press, "Press sources", adds each source with its two addresses, and presses "Collect now". The next morning, the editor checks the first headlines ("Show to members" or "Leave out").
+  4. Save one search with your own member account and set it to "Every week". A week later, check that the e-mail arrived, then try its "Unsubscribe" button: the search shows "No e-mail" afterwards.
+  5. Type `/done R6-21`.
+
+### Release 6 after the launch
+
+- **Every day or two:** an editor checks the new headlines (Admin area, Content, Press). Headlines that nobody checks are deleted after 30 days and members never see them.
+- **When a press source fails for three days:** the admin overview says so. Usually the website moved its feed; the editor finds the new address and corrects it. If the website stopped its feed, pause or remove the source.
+- **When a website asks ERN to stop showing its headlines:** an editor removes the source. Its headlines leave the member area at once.
+- **When a member says they still get saved-search e-mails after unsubscribing:** ask them to sign in and choose "No e-mail" for each search in their saved library, and tell Claude the date (never the member's address).
+- **After a restore:** follow `docs/DEPLOY.md` (R6-10): before 05:30 UTC an editor checks the press sources and the list of headlines, because changes made after the backup date are lost.

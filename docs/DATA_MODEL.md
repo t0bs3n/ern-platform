@@ -1323,3 +1323,155 @@ As built by R5-18 (no migration, no route, no view, no e-mail): the daily comman
 8. **"Release 4", "Retention (release 4)", row "Abstracts ...":** add "An abstract made from a submission stays when the submission is deleted." *Done by R5-18.*
 9. **"Release 4", "Code that connects it", the import bullet:** add "The CSV export of R5-15 writes the same layout." *By R5-15.*
 10. **"Release 3: Teaching library", "Code that connects it" (and R3-32 section):** `App\Teaching\WithdrawalRecord` now also writes `submissions-YYYY-MM.txt`; name it in the R3-32 section's first sentence. *Done by R5-19.*
+
+## Release 6: Feeds and calendar
+
+Planned on 20 December 2026 by `/plan-release 6`. Three new tables (`press_sources`, `press_items`, `digest_stop_links`), two new columns on `saved_searches`, two new record files for a restore, one new key in `system_values`. No change to `publications`, `events` or `users`. All migrations run on SQLite, MySQL and MariaDB (timestamp columns other than the first are explicitly nullable, as in R5-08). Times in UTC. The parts marked "(question n)" follow the open questions at the top of release 6 in `docs/BACKLOG.md` and are built only after Tobi's answer.
+
+### Overview
+
+```
+users ─┬─< saved_searches (new: email_frequency, digest_checked_at)
+       ├─< digest_stop_links (user_id: one row per saved-search e-mail sent)
+       ├─(created_by)─< press_sources ──< press_items
+       └─(decided_by)───────────────────< press_items
+publications (unchanged) ── read by the saved-search e-mail and the "New articles" tab
+events, conferences, series_lectures (unchanged) ── read by the events page and the one-entry calendar file
+```
+
+Personal data in this release:
+
+- `saved_searches.email_frequency` and `digest_checked_at`: that a member wants e-mails about a search, and when the platform last looked for that member. The search itself was already personal data (release 2).
+- `digest_stop_links`: which member an e-mail went to, and when (only the hash of the link is stored).
+- `press_items.decided_by` and `press_sources.created_by`: which editor checked a headline or added a source (team work, ids only, like `publication_candidates.decided_by`).
+- Press headlines may name public people (players, managers). They are public headlines of the press, kept short (headline, link, date, one category) and deleted by the rules below. The author line of a press article is never read or stored.
+
+Not stored anywhere: the stop link's token (only its sha256), a press article's text, summary, author, image or any HTML from outside, the answer body of a feed, an error text from an outside server, which member opened which headline or which "New article" (the pages are read only), the visitor's own time zone (worked out in the browser only).
+
+Public: nothing new is public except the one-entry calendar files of `/events/{entry}.ics` (public data that `/events.ics` already holds). New articles and press are for members only (`docs/DECISIONS.md` section 3).
+
+### saved_searches: new columns (R6-06)
+
+| Field | Type | Notes |
+|---|---|---|
+| email_frequency | string(5), default `none` | `week` ("Every week"), `month` ("Every month") or `none` ("No e-mail"). Every row that exists before the migration gets `none` (question 2). A search saved with "Save this search" after release 6 starts with `week`, as in the mockup (question 2); a search moved from the browser (R2-11) starts with `none`. Set by the member on `/saved` (`PUT /saved/searches/{search}/emails`), set to `none` for all of a member's rows by the stop link (R6-07) and by a restore (R6-10). Not fillable. |
+| digest_checked_at | timestamp, explicitly nullable | Entries whose `publications.added_at` is after this time are "new" for the next e-mail. Set to now when the member switches e-mails on (from `none` to `week` or `month`; a change between `week` and `month` keeps it), and to the run's start time for every due row of a member when the job has looked at that member (e-mail sent or nothing new). Set to now for every row with e-mails on after a restore (R6-10), so no entry is mailed twice. Empty while `none`. |
+
+Index: `(email_frequency, digest_checked_at)`, so the job finds due rows without reading every search.
+
+Who reads and writes: the member (own rows only, through `$request->user()`, so another member's id answers 404), the job `ern:send-search-digests`, the stop link, a restore. No admin page shows them. "Download my data" adds to each entry of `saved_searches`: `emails` ("Every week", "Every month", "No e-mail") and `emails_checked_at` (ISO 8601 with `Z`, or empty). Deleted with the row (on "Remove", and when a membership ends: `saved_searches.user_id` is already `delete`).
+
+The search words go into an e-mail only as the label of the member's own search, only in the body of the saved-search e-mail, only to the member's account address, never in the subject, a log line or the `digest_stop_links` row (question 2; this changes one sentence of the release 2 section, see "Changes to earlier sections").
+
+### digest_stop_links (personal data, R6-07)
+
+One row per saved-search e-mail that was sent. Its token is the key of the one-click stop link in that e-mail (`List-Unsubscribe`). One row per e-mail and not one per member, because a token is stored only as its hash and so cannot be put into a second e-mail; this keeps the link of every older e-mail working until the row is deleted.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| user_id | foreignId → users, cascadeOnDelete | `AnonymizeMember::REFERENCES`: `delete`. |
+| token_hash | char(64), unique | sha256 of a 48-character token from a secure random generator (`Str::random`). The token exists only inside the e-mail. Never in a log, the session, a page, a flash message, the jobs table or the cache. |
+| created_at | timestamp | The time the e-mail was sent. Index for the deleting job. |
+
+Written only by `App\Database\DigestStopLink::issue()`, inside the transaction that sends the e-mail (a failed e-mail rolls the row back). Read only by `DigestStopLink::find()` on `/saved/stop-emails/{token}`. Pressing the button (or the one-click POST of a mail program) sets `email_frequency` to `none` for every saved search of that member (question 3); the row itself stays, so a second press gives the same answer. Deleted 180 days after `created_at` by `ern:delete-old-stop-links` (daily and after a restore); after that, the link of that e-mail shows "This link does not work anymore." with the way to stop the e-mails after signing in. Deleted at once when the membership ends.
+
+### press_sources (R6-02)
+
+A press site whose public feed the platform reads. The list is the allowed hosts: the platform never fetches from, and never links a headline to, a host that is not named on an active source.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| name | string(80) | "The Esports Radar". Shown to members on the Press tab and its source chips. |
+| feed_url | string(2048), unique | "Web address of the feed". `https` only, no user name or password, no port other than 443, a host name with a dot (never an IP address, `localhost` or a name ending in `.local`, `.localhost`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.invalid`), never the platform's own host. Checked by `App\Press\FeedAddress` when saved and again before every fetch. |
+| site_url | string(2048) | "Website of the source", the same rules. Headline links may point to the host of `site_url` or of `feed_url` (each also with or without a leading `www.`), nothing else. |
+| status | string(8), default `active` | `active` or `paused`. A paused source is not fetched; its shown headlines stay on the Press tab. |
+| etag, last_modified | string(255), string(64), nullable | From the last answer, sent back as `If-None-Match` and `If-Modified-Since` (a polite feed reader). Only these two header values of an answer are kept. |
+| last_fetched_at, last_success_at | timestamps, explicitly nullable | |
+| last_problem | string(20), nullable | A fixed word, never a text from outside: `timeout`, `too-large`, `moved`, `answer-<code>`, `not-a-feed`, `address-refused`, `no-items`. |
+| failures | unsigned tinyint, default 0 | Days in a row with a failed fetch; 0 after a success. Three or more: an overview line (R6-11). |
+| created_by | foreignId → users, nullable, nullOnDelete | `keep`. |
+| created_at, updated_at | timestamps | |
+
+At most 10 sources (one constant). Read and written by editors and admins (gate `edit-content`) under `/admin/content/press/sources`. Members see only the name. "Remove the source" deletes the row and, by the key, all its headlines. A restore brings back a source removed after the backup; the steps in `docs/DEPLOY.md` say to check the list (as for sponsors, R4-18). Not personal data apart from `created_by`.
+
+### press_items (R6-03, R6-04)
+
+One headline read from a source's feed.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| press_source_id | foreignId → press_sources, cascadeOnDelete | |
+| guid_hash | char(64) | sha256 of the item's `guid` (RSS) or `id` (Atom), or of its link when it has neither. Unique with `press_source_id`, so an item is stored once. |
+| title | string(300) | Plain text: tags removed, entities decoded once, control characters removed, white space folded, cut at 300 characters. Printed only with `{{ }}`. |
+| url | string(2048) | `https` only, host on the source's allowed hosts (see `press_sources`). An item with any other link is not stored. |
+| category | string(40), nullable | The first `category` of the item (RSS text, Atom `term`), cleaned like the title. Shown as the tag. |
+| published_at | timestamp | The item's own date (`pubDate`, `published` or `updated`); the fetch time when it has none or names a time more than one day ahead. |
+| found_at | timestamp, explicitly nullable | When the platform first read it. |
+| status | string(10), default `waiting` | `waiting` (not yet checked), `shown` (members see it), `left_out` (an editor left it out, or took it down after it was shown). Question 1: an item is shown only after an editor pressed "Show to members". |
+| decided_by | foreignId → users, nullable, nullOnDelete | `keep`. |
+| decided_at | timestamp, explicitly nullable | |
+
+Indexes: unique `(press_source_id, guid_hash)`, `(status, published_at)`, `(status, found_at)`.
+
+Never stored: the description, the content, an image, an enclosure, the author, any attribute of the XML beyond the five values above.
+
+Who reads: editors and admins (the check list), members (`shown` only, `/members/press`). Who writes: the fetch (insert only, never an update of an existing row), the editor's check (status, `decided_by`, `decided_at`), the deleting job, a restore (R6-10).
+
+Keeping (question 5): `waiting` rows are deleted 30 days after `found_at`; `left_out` rows 30 days after `decided_at`; `shown` rows 12 months after `published_at`. By `ern:delete-old-press`, daily and after a restore, with one `content_log` line `press` / `deleted_by_rule` with the count (no actor), only when something was deleted.
+
+### Log lines (no new table)
+
+`content_log` gets two kinds: `press_source` (actions `created`, `edited`, `deleted`) and `press` (actions `published` for "Show to members", `left_out` for "Leave out", `hidden` for "Take down", `deleted_by_rule` with a count). Ids only. The member's own actions (the e-mail setting, the stop link) and the job write no log line, as the saved library never did. The fetch writes a technical log line with the source id and the fixed word only, never an address, an answer or an error text from outside.
+
+### Values in `system_values` (no new table)
+
+`digests_paused_at`: the time the saved-search e-mails first failed with a mail server error and the run stopped (set only when empty, emptied by the next e-mail that goes out). An overview line for admins after 30 minutes (R6-11). Not kept across a restore.
+
+### The records after a restore (R6-10)
+
+The same folder, class (`App\Teaching\WithdrawalRecord`) and rules as R3-32, R4-37 and R5-19 (written only after the commit, added only, one write under a lock, mode 700 and 600, never served, no key, kept 45 days after their month ends, carried by the encrypted weekly copy), in own month files:
+
+- `searches-YYYY-MM.txt`: `<unix seconds> search <id> <created_at of the row, unix seconds> emails-off` (the member set one search to "No e-mail", written by R6-06) and `<unix seconds> member <user id> <users.created_at, unix seconds> emails-off` (the stop link, written by R6-07). No search words, no name, no address, no token.
+- `press-YYYY-MM.txt`: `<unix seconds> press <id> <found_at, unix seconds> hidden` (an editor took a shown headline down, written by R6-04).
+
+The restore applies the lines at or after the backup time minus 5 minutes, each only when id and creation time match: `email_frequency` to `none` (one search, or every search of the member) and the headline to `left_out` (`decided_by` empty, `decided_at` the time of the line). It never switches e-mails on and never shows a headline. Then it sets `digest_checked_at` to now for every row with e-mails on, and runs `ern:delete-old-press` and `ern:delete-old-stop-links`. Output: counts only. Lost by a restore and done again by hand (written in `docs/DEPLOY.md`): headlines shown, left out or found after the backup, sources added, changed or removed after the backup, e-mails switched on or between "Every week" and "Every month". The stop links of e-mails sent after the backup no longer work (their rows are gone); their page tells how to stop the e-mails after signing in.
+
+### Retention (release 6)
+
+| What | Deleted |
+|---|---|
+| `saved_searches` new columns | With the row: on "Remove", when the membership ends (as before) |
+| `digest_stop_links` | 180 days after `created_at`; at once when the membership ends |
+| Press headlines waiting for a check | 30 days after `found_at` (question 5) |
+| Press headlines left out or taken down | 30 days after `decided_at` |
+| Press headlines shown to members | 12 months after `published_at` (question 5) |
+| A press source | When an editor removes it; its headlines with it |
+| `content_log` lines | 2 years, ids only, as before |
+| Restore record files | 45 days after their month ends |
+| Nightly backups | 30 days, as before; the restore applies stopped e-mails and taken-down headlines again |
+
+### Code that connects it
+
+- `App\Press\FeedAddress` (the rules for a feed or site address, used when saving and before every fetch), `App\Press\HostResolver` (an interface: resolve a host and refuse any address that is private, loopback, link-local, reserved, multicast, shared (100.64.0.0/10) or unique local; faked in tests), `App\Press\FeedFetcher` (the framework's HTTP client with fixed limits, the resolved address pinned), `App\Press\FeedParser` (PHP's own SimpleXML, RSS 2.0 and Atom 1.0 only, no DOCTYPE), `App\Press\PressCheck` (show, leave out, take down, under a row lock), `App\Press\PressRetention`.
+- Commands: `ern:fetch-press` (daily 05:30 UTC, `withoutOverlapping(30)`), `ern:delete-old-press` and `ern:delete-old-stop-links` (daily, and after a restore), `ern:send-search-digests` (every minute, `withoutOverlapping(10)`).
+- `App\Database\SearchDigest` (who is due, what is new), `App\Database\DigestStopLink`, `App\Mail\SavedSearchDigest` (HTML and plain text, the two `List-Unsubscribe` headers), `App\Search\PublicationSearch::addedBetween()` (new method on the existing interface, both drivers).
+- `App\Members\AnonymizeMember::REFERENCES`: `digest_stop_links.user_id => delete`, `press_sources.created_by => keep`, `press_items.decided_by => keep`.
+- `App\Teaching\WithdrawalRecord`: `appendSearch()`, `appendSearchMember()`, `appendPress()` (with `...Safely()`), `searchEntries()`, `pressEntries()`; `prune()` and `BackupCopy` take the new file names. `App\Database\ReapplyStoppedDigests` and `App\Press\ReapplyPressTakeDowns` (R6-10).
+- Gates: `edit-content` (Editor, Admin) for everything under `/admin/content/press`; `use-member-area` for `/members/articles`, `/members/press` and every write under `/saved`. The stop link has no gate and no policy: its token is the only key.
+- `User::RESERVED_SLUGS` adds `articles` and `press` (R6-01).
+
+---
+
+### Changes to earlier sections (made by the release 6 task that builds each part)
+
+1. **"Release 2", `saved_searches`:** "Release 6 adds the e-mail frequency column." becomes "Release 6 adds `email_frequency` and `digest_checked_at` (see "Release 6")." The sentence "The search terms never go into a log line or an e-mail." becomes "The search terms never go into a log line. The saved-search e-mail of release 6 names a member's own search in its body, sent only to the member's account address, never in the subject (question 2 of release 6)." *By R6-06 (the first) and R6-08 (the second).*
+2. **"Release 2", "Overview":** add one line under the diagram: "Release 6 adds two columns to `saved_searches`, the table `digest_stop_links` (on `users`) and the press tables, see "Release 6"." *By R6-07.*
+3. **"Release 1: ending a membership (R1-31)", table "Other places":** add a row: `digest_stop_links` (R6-07): the member's rows are deleted. Add to the row of logs: `press_sources.created_by` and `press_items.decided_by` (R6-02, R6-04) stay as ids. *By R6-07 and R6-04.*
+4. **"Release 1: logs and the team sign-in record (R1-38)", `content_log`:** the `kind` row gets `press_source` and `press`; the `action` row gets `left_out` (new) and notes that `press` uses `published`, `hidden` and `deleted_by_rule`. *By R6-02 and R6-04, and R6-09 for `deleted_by_rule`.*
+5. **"Release 1: keeping periods (R1-39)":** add after the table: "Press headlines (release 6) are deleted by their own daily job `ern:delete-old-press`, and the stop links of saved-search e-mails by `ern:delete-old-stop-links`; both also run after a restore." *By R6-09.*
+6. **"Release 3: withdrawn permissions after a restore (R3-32)", first sentence:** `WithdrawalRecord` also writes `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (release 6). And in "Release 4 ... (R4-37)" after the release 5 sentence: "Release 6 adds `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (see "Release 6: The records after a restore")." *By R6-04, R6-06 and R6-07 (writing) and R6-10 (reading).*
+7. **"Release 2", "Values in `system_values`":** add `digests_paused_at` (R6-08). *By R6-08.*
+8. **"Release 2", "Code that connects it":** `PublicationSearch` gets `addedBetween()` (R6-08). *By R6-08.*
