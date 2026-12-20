@@ -19,8 +19,10 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Grammars\MariaDbGrammar;
+use Illuminate\Database\Query\Grammars\MySqlGrammar;
 use Illuminate\Database\Query\Grammars\SQLiteGrammar;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
@@ -40,7 +42,8 @@ use Tests\TestCase;
  */
 class SendSearchDigestsTest extends TestCase
 {
-    use RefreshDatabase;
+    // DatabaseMigrations, not RefreshDatabase: MySQL's full-text index only sees rows that are committed (as in SearchTest and AddedBetweenTest).
+    use DatabaseMigrations;
     use SendsDecisions;
 
     private const START = '2027-02-10 10:00:00';
@@ -825,7 +828,12 @@ class SendSearchDigestsTest extends TestCase
         });
         // A grammar that notes every table a query asks to lock "for update" (SQLite itself has no such clause, MySQL does).
         LockRecordingGrammar::$locked = [];
-        DB::connection()->setQueryGrammar(new LockRecordingGrammar(DB::connection()));
+        $grammar = match (DB::getDriverName()) {
+            'mariadb' => new LockRecordingMariaDbGrammar(DB::connection()),
+            'mysql' => new LockRecordingMySqlGrammar(DB::connection()),
+            default => new LockRecordingGrammar(DB::connection()),
+        };
+        DB::connection()->setQueryGrammar($grammar);
 
         app(SearchDigestSender::class)->sendTo($user->id, $this->utc(), SearchDigest::cutOff($this->utc()));
 
@@ -938,6 +946,31 @@ final class LockRecordingGrammar extends SQLiteGrammar
     {
         if ($value === true) {
             self::$locked[] = (string) $query->from;
+        }
+
+        return '';
+    }
+}
+
+/** The same for MySQL and MariaDB (the test runs there too). The tables are kept in the one list the test reads. */
+final class LockRecordingMySqlGrammar extends MySqlGrammar
+{
+    protected function compileLock(QueryBuilder $query, $value)
+    {
+        if ($value === true) {
+            LockRecordingGrammar::$locked[] = (string) $query->from;
+        }
+
+        return '';
+    }
+}
+
+final class LockRecordingMariaDbGrammar extends MariaDbGrammar
+{
+    protected function compileLock(QueryBuilder $query, $value)
+    {
+        if ($value === true) {
+            LockRecordingGrammar::$locked[] = (string) $query->from;
         }
 
         return '';

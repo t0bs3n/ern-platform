@@ -10,6 +10,8 @@ use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
 use App\Models\User;
+use App\Press\DnsHostResolver;
+use App\Press\HostResolver;
 use App\Search\FulltextPublicationSearch;
 use App\Search\LikePublicationSearch;
 use App\Search\PublicationSearch;
@@ -42,6 +44,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PublicationSearch::class, fn () => in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)
             ? new FulltextPublicationSearch
             : new LikePublicationSearch);
+
+        // The one place that looks a press feed's host up (R6-03). Tests bind a fake, so no test asks a real name server.
+        $this->app->bind(HostResolver::class, DnsHostResolver::class);
 
         // Leaked-password check (R1-36): at most 5 seconds, then the password is accepted (fails open).
         $this->app->extend(UncompromisedVerifier::class, fn ($verifier, $app) => new NotPwnedVerifier($app[HttpFactory::class], 5));
@@ -199,6 +204,14 @@ class AppServiceProvider extends ServiceProvider
             ? Limit::perHour(5)
                 ->by(LimitKey::for('mailing-test', (string) $request->user()->id))
                 ->response(fn (Request $request, array $headers) => back()->with('status', 'You sent five tests in the last hour. Please try again later.'))
+            : Limit::none());
+
+        // "Collect now" on a press source (R6-03): six an hour per editor or admin, to protect the sources' servers and ours. The throttle runs
+        // before the permission check, so a wrong role is not counted: it always gets 403.
+        RateLimiter::for('press-fetch', fn (Request $request) => $request->user()?->can('edit-content')
+            ? Limit::perHour(6)
+                ->by(LimitKey::for('press-fetch', (string) $request->user()->id))
+                ->response(fn (Request $request, array $headers) => redirect()->route('admin.content.press.sources.index')->with('status', 'You collected six times in the last hour. Please try again later.'))
             : Limit::none());
 
         // Messages between members (R1-13): per sender, and per sender and recipient.

@@ -78,6 +78,11 @@ Schedule::command('ern:send-decisions')->everyMinute()->withoutOverlapping(10);
 // Delete submissions, their reviews and decisions that ran out of their keeping period (R5-18, question 4 of release 5).
 Schedule::command('ern:delete-old-submissions')->daily();
 
+// Read the feeds of the active press sources and keep their new headlines for the editors' check (R6-03). 05:30 UTC, in its own minute (after
+// the new-article search at 04:00), so it does not share the 600-second budget of the web scheduler address. The run stops itself after
+// 2 minutes; the lock frees itself after 30 minutes.
+Schedule::command('ern:fetch-press')->dailyAt('05:30')->withoutOverlapping(30);
+
 // Send the saved-search e-mails that are due, in small batches (R6-08). A run takes 30 seconds at most. It waits while an e-mail to all
 // members or a decision is going out. Without the smtp mailer and a from address the command does nothing.
 Schedule::command('ern:send-search-digests')->everyMinute()->withoutOverlapping(10);

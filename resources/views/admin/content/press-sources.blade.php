@@ -26,6 +26,12 @@
                         <small>{{ $source->problemSentence() }}</small>
                     @endif
                     <div class="x-row">
+                        @unless ($source->isPaused())
+                            <form method="POST" action="{{ route('admin.content.press.sources.fetch', $source) }}">
+                                @csrf
+                                <button class="btn btn-outline x-btn-sm" type="submit">Collect now<span class="x-vh"> {{ $source->name }}</span></button>
+                            </form>
+                        @endunless
                         <a class="x-link" href="{{ route('admin.content.press.sources.edit', $source) }}">Edit<span class="x-vh"> {{ $source->name }}</span></a>
                         <form method="POST" action="{{ route('admin.content.press.sources.'.($source->isPaused() ? 'resume' : 'pause'), $source) }}">
                             @csrf

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Press one (example)</title>
+    <link>https://{HOST}/</link>
+    <description>Invented headlines for tests</description>
+    <item>
+      <title>Invented league announces a new season</title>
+      <link>https://{HOST}/news/new-season</link>
+      <guid isPermaLink="false">invented-guid-1</guid>
+      <pubDate>Tue, 19 Jan 2027 10:00:00 +0000</pubDate>
+      <category>Leagues</category>
+      <category>Second category</category>
+      <description>MARKER-DESCRIPTION text that must never be stored</description>
+      <content:encoded><![CDATA[<p>MARKER-CONTENT body that must never be stored</p>]]></content:encoded>
+      <media:content url="https://{HOST}/img/marker-media.jpg" medium="image"/>
+      <enclosure url="https://{HOST}/audio/marker-enclosure.mp3" length="1" type="audio/mpeg"/>
+      <author>marker-author@example.org (Invented Author)</author>
+      <dc:creator>MARKER-CREATOR</dc:creator>
+    </item>
+    <item>
+      <title>Invented study on training habits</title>
+      <link>https://www.{HOST}/news/training-study</link>
+      <guid>invented-guid-2</guid>
+      <pubDate>Mon, 18 Jan 2027 08:30:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>Invented team signs a new coach</title>
+      <link>https://{HOST}/news/new-coach</link>
+      <guid>invented-guid-3</guid>
+      <pubDate>Sun, 17 Jan 2027 08:30:00 +0000</pubDate>
+      <category>Teams</category>
+    </item>
+  </channel>
+</rss>

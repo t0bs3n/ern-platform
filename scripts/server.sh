@@ -35,9 +35,10 @@ check_php() {
     # One call for the extensions: 1 means no intl, 3 means no fileinfo (the slides of the teaching units are checked
     # by their content, R3-05), 4 means no zip (the teaching package is built with ZipArchive, R3-09), 5 means no gd
     # (profile photos and news images are made again with GD, R8-17), 6 means no exif (phone photos are turned upright
-    # from their orientation mark, R8-17).
+    # from their orientation mark, R8-17), 7 means no simplexml (press feeds are read with SimpleXML, R6-03), 8 means no curl
+    # (a press feed request is pinned to the checked address with curl's resolve list, R6-03).
     local extensions=0
-    "$PHP_BIN" -r 'exit(extension_loaded("intl") ? (extension_loaded("fileinfo") ? (extension_loaded("zip") ? (extension_loaded("gd") ? (extension_loaded("exif") ? 0 : 6) : 5) : 4) : 3) : 1);' || extensions=$?
+    "$PHP_BIN" -r 'exit(extension_loaded("intl") ? (extension_loaded("fileinfo") ? (extension_loaded("zip") ? (extension_loaded("gd") ? (extension_loaded("exif") ? (extension_loaded("simplexml") ? (extension_loaded("curl") ? 0 : 8) : 7) : 6) : 5) : 4) : 3) : 1);' || extensions=$?
     [ "$extensions" -ne 1 ] \
         || stop "PHP_BIN ($PHP_BIN) has no intl extension. Switch it on in the customer area (PHP settings) and upload again."
     [ "$extensions" -ne 3 ] \
@@ -48,6 +49,10 @@ check_php() {
         || stop "PHP_BIN ($PHP_BIN) has no gd extension. Switch it on in the customer area (PHP settings) and upload again."
     [ "$extensions" -ne 6 ] \
         || stop "PHP_BIN ($PHP_BIN) has no exif extension. Switch it on in the customer area (PHP settings) and upload again."
+    [ "$extensions" -ne 7 ] \
+        || stop "PHP_BIN ($PHP_BIN) has no simplexml extension. Switch it on in the customer area (PHP settings) and upload again."
+    [ "$extensions" -ne 8 ] \
+        || stop "PHP_BIN ($PHP_BIN) has no curl extension. Switch it on in the customer area (PHP settings) and upload again."
     [ "$extensions" -eq 0 ] \
         || stop "PHP_BIN ($PHP_BIN) could not check its extensions (exit code $extensions)."
 }

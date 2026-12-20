@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Press two (example)</title>
+  <id>urn:invented:feed</id>
+  <updated>2027-01-19T12:00:00Z</updated>
+  <entry>
+    <title>Invented tournament ends in a draw</title>
+    <link rel="self" href="https://{HOST}/atom/entry-1"/>
+    <link rel="alternate" href="https://{HOST}/news/tournament-draw"/>
+    <id>urn:invented:entry-1</id>
+    <published>2027-01-19T09:00:00Z</published>
+    <updated>2027-01-19T11:00:00Z</updated>
+    <category term="Tournaments" label="Marker label"/>
+    <summary>MARKER-SUMMARY never stored</summary>
+    <author><name>MARKER-ATOM-AUTHOR</name></author>
+  </entry>
+  <entry>
+    <title type="html">Invented rule change &amp;amp; its reasons</title>
+    <link href="https://{HOST}/news/rule-change"/>
+    <id>urn:invented:entry-2</id>
+    <updated>2027-01-18T12:00:00Z</updated>
+  </entry>
+</feed>

@@ -40,6 +40,7 @@ use App\Http\Controllers\Admin\MyReviewsController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\PressFetchController;
 use App\Http\Controllers\Admin\PressSourceController;
 use App\Http\Controllers\Admin\ProposalContactController;
 use App\Http\Controllers\Admin\ProposalDeleteController;
@@ -641,6 +642,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             Route::post('{source}/resume', [PressSourceController::class, 'resume'])->whereNumber('source')->name('resume');
             Route::get('{source}/delete', [PressSourceController::class, 'delete'])->whereNumber('source')->name('delete');
             Route::delete('{source}', [PressSourceController::class, 'destroy'])->whereNumber('source')->name('destroy');
+            // R6-03: "Collect now". Six an hour per account (the throttle ignores a wrong role, so that one always gets 403).
+            Route::post('{source}/fetch', PressFetchController::class)->whereNumber('source')->middleware('throttle:press-fetch')->name('fetch');
         });
     });
 

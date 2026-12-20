@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Press\FeedAddress;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A press site whose public feed the platform reads (R6-02). Nothing is fillable: the controller sets every value.
@@ -36,6 +37,28 @@ class PressSource extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function items(): HasMany
+    {
+        return $this->hasMany(PressItem::class, 'press_source_id');
+    }
+
+    /** The hosts a headline of this source may link to: the host of the feed and of the website, each with and without a leading "www.". */
+    /** @return list<string> */
+    public function allowedLinkHosts(): array
+    {
+        $hosts = [];
+        foreach ([$this->feedHost(), $this->siteHost()] as $host) {
+            if ($host === '') {
+                continue;
+            }
+            $bare = str_starts_with($host, 'www.') ? substr($host, 4) : $host;
+            $hosts[] = $bare;
+            $hosts[] = 'www.'.$bare;
+        }
+
+        return array_values(array_unique($hosts));
+    }
+
     /** The key of a feed address: sha256 of the normalized address (FeedAddress::normalize). */
     public static function hashOf(string $normalizedFeedUrl): string
     {
@@ -57,7 +80,7 @@ class PressSource extends Model
         return $this->status === self::PAUSED;
     }
 
-    /** The last problem in plain words (a fixed sentence; never a text from outside). R6-03 uses the same map. */
+    /** The last problem in plain words (a fixed sentence; never a text from outside). The list and "Collect now" (R6-03) use the same map. `failed` has the fallback sentence. */
     public function problemSentence(): ?string
     {
         $problem = $this->last_problem;
@@ -75,6 +98,7 @@ class PressSource extends Model
             'not-a-feed' => 'This is not an RSS or Atom feed.',
             'address-refused' => 'This address is not allowed.',
             'no-items' => 'The feed had no headlines.',
+            'links-refused' => 'The headlines link to another site. Check the website address.',
             default => 'The last collection did not work.',
         };
     }

@@ -2900,7 +2900,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Add the addresses to `docs/DECISIONS.md` section 2.
 - Test: each refused address (http, an IP address, `localhost`, `.internal`, a port, a user name, the platform's own host, too long) with its sentence; a valid source saves and writes one log line; pause, resume, remove (its headlines go by the key, after R6-03); the eleventh source is refused; a name with `<script>` shows as text; no request to the outside is made by saving (`Http::preventStrayRequests()`); access as stated for the release.
 
-### [ ] R6-03 Collecting the press feeds safely
+### [x] R6-03 Collecting the press feeds safely (2026-12-20)
 - Model: opus
 - Needs: R6-02, question 1, question 5
 - Can: Every day the platform reads the feeds of the active press sources and keeps their new headlines for the editor's check, without ever loading anything else from outside.

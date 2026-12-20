@@ -71,6 +71,8 @@ final class AnonymizeMember
         'assemblies.created_by' => 'keep',
         // R6-02: the editor who added a press source stays as an id (team work). The row is deleted when an editor removes the source.
         'press_sources.created_by' => 'keep',
+        // R6-03: the editor who checked a press headline stays as an id (team work, like publication_candidates.decided_by). Set by R6-04.
+        'press_items.decided_by' => 'keep',
         // R8-05: the writer and the sender of an e-mail to all members stay (ids only); a member an e-mail could not
         // be sent to is deleted from the list of failures, with the member's other personal data.
         'member_mailings.created_by' => 'keep',
