@@ -2762,7 +2762,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: question 1, question 2
 - Tobi: See `docs/HUMAN_TODO.md`, R5-22. The board confirms the review rules (questions 1 and 2) and gives one or two sentences of its conflict-of-interest rule for the reviewer's page and the decision form, and approves the wording of the box of question 5.
 
-### [ ] R5-23 Accessibility and phone pass
+### [x] R5-23 Accessibility and phone pass (2026-12-20)
 - Model: sonnet
 - Needs: R5-03, R5-04, R5-05, R5-06, R5-07, R5-08, R5-09, R5-10, R5-11, R5-12, R5-13, R5-14, R5-16, R5-17
 - Note from R5-16: new public-looking addresses behind sign-in: `/submissions/mine/{id}` (use an invented submission of an invented member; every state of the private link's page, with no "Lost the link?" card) and the new answer `submissions/signed-out` (419 after the session ran out: one h1 "My submission", the read-only text and the "Sign in" link). Add both to the checks of this pass.
@@ -2772,6 +2772,14 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Go through every template of this release as in R1-20, R3-28 and R4-28: one h1; labels on every field and checkbox; the fieldset "Days on which you cannot present" with its legend; required marks with `aria-hidden` and the word in the label; errors tied to their fields and the top notice of R1-52 ("Not sent." on the Submit tab and the revision, "Not saved." on the review, decision and settings forms); visible focus; `aria-live="polite"` on the word count; `role="status"` on the status notice; the timeline as an ordered list; the submissions table in `x-table`; long titles and names wrap; the six text areas usable at 360 pixels.
   - With scripts off: the whole Submit journey (draft, preview, back to edit, submit), the revision, the review, take-over of the reviewer comments, every Conference tab form. Extend the R1-20 test to the new public addresses (with an invented token). Write what could only be checked by reading the code into the hand-over note.
 - Test: every new public address answers 200 with exactly one h1 and a title; no external script, frame or image on the Submit tab and the submission page; no `{!!` in the new views; the word count of the script and of the server agree on the same text (Playwright, part of this pass).
+
+### [ ] R5-40 Keep the typed text when the sign-in ran out
+- Model: sonnet
+- Needs: R5-16, R5-09, R5-10
+- Can: A member who typed for longer than the session lasts and then presses Save does not lose the text.
+- Why: found in the R5-23 pass. A current browser sends `Sec-Fetch-Site: same-origin`, so the framework's CSRF check lets the post through, and `auth` then redirects a POST to sign-in. The 419 pages that keep typed text (R5-09, R5-10, R5-16) are reached only by old browsers. Decided by Tobi on 20 December 2026: keep the text.
+- Do: for a same-origin POST (`ConcernController::isSameSite`) from a guest to `submissions.mine.act`, `admin.conference.reviews.update` and the decision save, show the existing text-keeping page (the signed-out page for the member area; the expired pages for the review and the decision, adapted to say the sign-in ran out) with the posted text read-only and a "Sign in" link, built from the post alone, nothing looked up, nothing stored or logged. Every other guest request keeps the normal redirect to sign-in. Record the rule in docs/DECISIONS.md.
+- Test: for each of the three, an expired session with `Sec-Fetch-Site: same-origin` (CSRF on, not skipped) shows the text and stores nothing; a cross-site post and a GET get the normal sign-in redirect; the posted text is escaped; nothing about the row is shown.
 
 ### [ ] R5-24 Release notes and check sheet
 - Model: sonnet
@@ -2818,7 +2826,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: only a draft can be deleted; a submitted abstract answers as before and stays; the link of a deleted draft shows "This link does not work anymore."; the row is gone and nothing is sent; the log line holds the id only; a second post gives the plain 404 page; a wrong token and a missing CSRF token are refused; the page text is as written here.
 
 ### [H] R5-27 Release check on staging
-- Needs: R5-24, R5-19, R5-22, R5-38, R5-39
+- Needs: R5-24, R5-19, R5-22, R5-38, R5-39, R5-40
 - Tobi: See `docs/HUMAN_TODO.md`, R5-27. Start the upload to staging. Give the testers the roles (conference team, two reviewers, final editor, an admin). A person who did not build it works through `docs/checks/release-5.md` on a computer and a phone, and Tobi reads the new wording and the e-mail texts listed in the hand-over notes and approves them or names changes. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R5-28 Going live, and the ERNC28 Submit tab

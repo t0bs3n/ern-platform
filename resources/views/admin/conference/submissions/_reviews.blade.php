@@ -40,8 +40,9 @@
         @else
             <form method="post" action="{{ route('admin.conference.submissions.reviewers.store', [$conference, $submission]) }}" class="x-stack" style="gap:.5rem">
                 @csrf
-                <fieldset class="x-fieldset">
+                <fieldset class="x-fieldset" id="f-reviewers"@if ($errors->has('reviewers')) aria-describedby="r-reviewers-err"@endif>
                     <legend class="x-vh">Reviewers</legend>
+                    @if ($errors->has('reviewers'))<p class="x-err" id="r-reviewers-err" style="margin-top:0">{{ $errors->first('reviewers') }}</p>@endif
                     <p style="margin-top:0">{{ $freePlaces === 1 ? 'Choose one more member who holds the role "Reviewer".' : 'No review yet. Choose one or two members who hold the role "Reviewer".' }}</p>
                     @foreach ($reviewerPool as $person)
                         <label class="x-check" for="r-reviewer-{{ $person->id }}"><input type="checkbox" id="r-reviewer-{{ $person->id }}" name="reviewers[]" value="{{ $person->id }}"><span>{{ $person->full_name }}@if (filled($person->institution)) <small class="x-muted">{{ $person->institution }}</small>@endif</span></label>

@@ -195,3 +195,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-20 R5-18: old submissions are deleted every night by the keeping rules; abstracts made from them stay.
 - 2026-12-20 R5-19: a backup restore deletes again the submissions deleted since the backup, stops decisions from being sent without a new look, and never gives a reference number twice.
 - 2026-12-20 R5-20: privacy list for submissions and review for the board (docs/privacy-release-5.md), and the matching sections in the privacy policy draft.
+- 2026-12-20 R5-23: accessibility and phone pass of release 5; fixes for long buttons on phones, error messages tied to their fields; new task R5-40 for typed text after the sign-in ran out.

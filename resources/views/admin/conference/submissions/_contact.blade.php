@@ -17,14 +17,14 @@
         <input type="hidden" name="contact_hash" value="{{ $contactHash }}">
         <label class="x-field" for="f-name">
             <span>Corresponding author</span>
-            <input class="x-input" id="f-name" name="name" type="text" maxlength="{{ \App\Conference\SubmissionForm::NAME }}"@if ($errors->has('name')) aria-invalid="true" autofocus @endif value="{{ is_scalar(old('name')) ? old('name') : $submission->author_name }}">
-            @if ($errors->has('name'))<span class="x-err">{{ $errors->first('name') }}</span>@endif
+            <input class="x-input" id="f-name" name="name" type="text" maxlength="{{ \App\Conference\SubmissionForm::NAME }}"@if ($errors->has('name')) aria-invalid="true" aria-describedby="f-name-err" autofocus @endif value="{{ is_scalar(old('name')) ? old('name') : $submission->author_name }}">
+            @if ($errors->has('name'))<span class="x-err" id="f-name-err">{{ $errors->first('name') }}</span>@endif
         </label>
         <label class="x-field" for="f-email">
             <span>E-mail address</span>
-            <input class="x-input" id="f-email" name="email" type="email" maxlength="255"@if ($errors->has('email')) aria-invalid="true" autofocus @endif value="{{ is_scalar(old('email')) ? old('email') : $contactEmail }}">
+            <input class="x-input" id="f-email" name="email" type="email" maxlength="255"@if ($errors->has('email')) aria-invalid="true" autofocus @endif value="{{ is_scalar(old('email')) ? old('email') : $contactEmail }}" aria-describedby="f-email-help{{ $errors->has('email') ? ' f-email-err' : '' }}">
             <small id="f-email-help">A new address gets a new private link. The old address gets a notice.</small>
-            @if ($errors->has('email'))<span class="x-err">{{ $errors->first('email') }}</span>@endif
+            @if ($errors->has('email'))<span class="x-err" id="f-email-err">{{ $errors->first('email') }}</span>@endif
         </label>
         <div class="x-row"><button class="btn btn-outline x-btn-sm" type="submit">Change name or e-mail address</button></div>
     </form>

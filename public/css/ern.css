@@ -2680,3 +2680,11 @@ a.x-tr-seg { text-decoration: none; }
   form[data-ballot] .x-check input { margin-top: 0; }
   form[data-ballot] .btn { min-height: 2.75rem; }
 }
+
+/* Accessibility and phone pass (R5-23): a button with a long label (for example "Create abstract drafts from the accepted
+   submissions") wraps on a phone instead of widening the page. */
+@media (max-width: 639px) {
+  .btn { white-space: normal; text-align: center; max-width: 100%; }
+}
+/* The reference number in the first column of the submissions table stays in one piece. */
+.x-refcol td:first-child { white-space: nowrap; }
