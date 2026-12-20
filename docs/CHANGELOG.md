@@ -192,3 +192,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-15 R5-17: the admin overview shows what waits in the submissions: missing reviewers, open reviews, decisions to take or send; counts only.
 - 2026-12-20 R5-14: the conference team turns accepted submissions into abstract drafts with one button; each submission only once, nothing private copied.
 - 2026-12-20 R5-16: members see and work on their own submissions in the member area; "Download my data" holds their submissions and the reviews they wrote.
+- 2026-12-20 R5-18: old submissions are deleted every night by the keeping rules; abstracts made from them stay.

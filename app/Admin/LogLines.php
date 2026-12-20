@@ -147,6 +147,8 @@ final class LogLines
                 ContentLog::LINK_RENEWED => 'Made a new private link for submission '.$row->item_id,
                 ContentLog::COPIED => 'Made an abstract draft from submission '.$row->item_id,
                 ContentLog::DELETED => 'Deleted submission '.$row->item_id,
+                // The item is a count here, not an id.
+                ContentLog::DELETED_BY_RULE => 'Deleted '.$row->item_id.' old submission(s) by the keeping rules',
                 default => (string) $row->action.' submission '.$row->item_id,
             };
         }

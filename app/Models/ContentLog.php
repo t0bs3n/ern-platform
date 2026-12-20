@@ -100,6 +100,9 @@ class ContentLog extends Model
 
     public const UNLINKED = 'unlinked';
 
+    // A count of submissions the daily rule deleted, no actor (R5-18).
+    public const DELETED_BY_RULE = 'deleted_by_rule';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

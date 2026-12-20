@@ -149,6 +149,8 @@ class RestoreBackup extends Command
             Artisan::call('ern:delete-old-logs');
             // Proposals that ran out of their keeping period since the backup do not come back (R3-26).
             Artisan::call('ern:delete-old-proposals');
+            // Submissions that ran out of their keeping period since the backup do not come back (R5-18).
+            Artisan::call('ern:delete-old-submissions');
 
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
             // The cursor of a mailing that was going out is as old as the backup: going on would send to many members a

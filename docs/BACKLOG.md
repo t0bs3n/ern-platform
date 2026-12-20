@@ -2724,7 +2724,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Lines in `App\Admin\Attention` for an upcoming conference with the switch on: the two lines of the mockup; "<n> reviews wait for you" (the reviewer's own open rows) · Reviewer · "Review"; "<n> submissions have both reviews and wait for a decision" · Final editor · "Decide"; "<n> revisions wait for the final editor" · Final editor · "Decide"; "<n> places need a new reviewer" (conflict or a reviewer who left) · Conference team · "Assign reviewers". Each line only for the roles that can act, never naming a person or a title; own submissions are not counted for their author.
 - Test: each line for its roles only, with the right count and singular or plural; a reviewer's line counts only their own rows; nothing for a conference with the switch off.
 
-### [ ] R5-18 Deleting old submissions
+### [x] R5-18 Deleting old submissions (2026-12-20)
 - Model: opus
 - Needs: R5-12, R5-13, question 4
 - Can: Submissions, their reviews and decisions are deleted when the privacy policy says so, without anyone remembering to.
