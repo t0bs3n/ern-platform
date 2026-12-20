@@ -34,6 +34,11 @@ use Illuminate\Support\Facades\Log;
  * R6-07: the stop link (one click from the saved-search e-mail) writes to the same file one line per member whose e-mails it switched off:
  *   <unix seconds> member <user id> <created_at of the account, unix seconds> emails-off
  * Nothing else: no search, name or address. Pruned with the month; R6-10 reads it.
+ *
+ * R6-04: `press-YYYY-MM.txt`, one line per shown press headline an editor took down:
+ *   <unix seconds> press <id> <found_at of the row, unix seconds> hidden
+ * No title, link, source, name or editor id. This class writes and prunes them; R6-10 reads them after a restore and takes the headline
+ * down again. Never written for "Leave out" (a headline nobody could see) or for the daily deletion.
  */
 class WithdrawalRecord
 {
@@ -69,6 +74,10 @@ class WithdrawalRecord
     private const SEARCH_RECORD = '/^(\d{1,12}) search (\d{1,10}) (\d{1,12}) emails-off$/';
 
     private const SEARCH_MEMBER_RECORD = '/^(\d{1,12}) member (\d{1,10}) (\d{1,12}) emails-off$/';
+
+    private const PRESS_FILE = '/^press-(\d{4})-(\d{2})\.txt$/';
+
+    private const PRESS_RECORD = '/^(\d{1,12}) press (\d{1,10}) (\d{1,12}) hidden$/';
 
     public function folder(): string
     {
@@ -263,6 +272,44 @@ class WithdrawalRecord
             $lines[] = $line;
         }
         $this->write('searches-', $time, $lines, $failed);
+    }
+
+    /**
+     * Adds the lines of press headlines an editor took down, after the commit (R6-04). A failure never blocks the take-down: it is
+     * reported with the exception class only, and the caller goes on.
+     *
+     * @param  list<array{0: int, 1: int}>  $items  id, found_at (unix seconds)
+     */
+    public static function appendPressSafely(array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+        try {
+            (new self)->appendPress($items);
+        } catch (\Throwable $e) {
+            Log::warning('A taken-down press headline could not be recorded.', ['error' => $e::class]);
+        }
+    }
+
+    /**
+     * @param  list<array{0: int, 1: int}>  $items  id, found_at (unix seconds)
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function appendPress(array $items): void
+    {
+        $failed = new WithdrawalRecordException('The record of taken-down press headlines could not be written.');
+        $time = CarbonImmutable::now('UTC');
+        $lines = [];
+        foreach ($items as [$id, $found]) {
+            $line = $time->getTimestamp().' press '.$id.' '.$found.' hidden';
+            if (preg_match(self::PRESS_RECORD, $line) !== 1) {
+                throw $failed;
+            }
+            $lines[] = $line;
+        }
+        $this->write('press-', $time, $lines, $failed);
     }
 
     /**
@@ -490,7 +537,7 @@ class WithdrawalRecord
     {
         $limit = CarbonImmutable::now('UTC')->subDays(self::KEEP_DAYS);
         $deleted = 0;
-        foreach ([self::FILE, self::ABSTRACT_FILE, self::SUBMISSION_FILE, self::SEARCH_FILE] as $pattern) {
+        foreach ([self::FILE, self::ABSTRACT_FILE, self::SUBMISSION_FILE, self::SEARCH_FILE, self::PRESS_FILE] as $pattern) {
             foreach ($this->files($pattern) as $path) {
                 if (preg_match($pattern, basename($path), $m) !== 1) {
                     continue;

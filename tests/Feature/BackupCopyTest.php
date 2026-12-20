@@ -161,6 +161,23 @@ class BackupCopyTest extends TestCase
         $this->assertFalse($zip->getFromName('erasures/searches-2027-02.txt.bak'));
     }
 
+    public function test_the_copy_carries_press_files(): void
+    {
+        $this->useKeys();
+        $folder = config('ern.withdrawal_folder');
+        mkdir($folder, 0700, true);
+        $content = "1770000000 press 41 1767000000 hidden\n";
+        file_put_contents($folder.'/press-2027-02.txt', $content);
+        file_put_contents($folder.'/press-2027-02.txt.bak', 'not a list');
+
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        $zip = new \ZipArchive;
+        $zip->open($this->open());
+        $this->assertSame($content, $zip->getFromName('erasures/press-2027-02.txt'));
+        $this->assertFalse($zip->getFromName('erasures/press-2027-02.txt.bak'));
+    }
+
     public function test_a_missing_list_is_simply_left_out(): void
     {
         $this->useKeys();

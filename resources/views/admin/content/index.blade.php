@@ -122,7 +122,7 @@
                     <li><span class="x-muted">No sources yet.</span></li>
                 @endforelse
             </ul>
-            <p class="x-small" style="margin:.75rem 0 0"><a class="x-link" href="{{ route('admin.content.press.sources.index') }}">Open the press sources</a></p>
+            <p class="x-small" style="margin:.75rem 0 0"><a class="x-link" href="{{ route('admin.content.press.sources.index') }}">Open the press sources</a> · <a class="x-link" href="{{ route('admin.content.press.index') }}">Check the press headlines</a></p>
         </div>
     </div>
 @endsection

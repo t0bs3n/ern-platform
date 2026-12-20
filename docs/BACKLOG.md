@@ -2915,7 +2915,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `composer.json`: `"ext-simplexml": "*"`, the same check with a plain message in `scripts/server.sh`, and its reason in `docs/DECISIONS.md` section 1 (PubMed already uses it). No Composer package.
 - Test: with `Http::fake`, a faked `HostResolver` and fixture feeds in `tests/fixtures/press/` (invented headlines): an RSS feed and an Atom feed give the right rows; a feed with a DOCTYPE and an entity (the "billion laughs"), and one with an external entity, are refused and nothing is expanded or loaded; a body of 3 MB is refused; a 301 is `moved` and no second request is sent; a timeout; a 500; a host that resolves to 127.0.0.1, 10.0.0.5, 169.254.169.254, ::1 or fd00::1 is refused before any request; an `http://` link and a link to another host are skipped; a title with `<script>` and `&amp;lt;b&amp;gt;` is stored as plain text; description, `content:encoded`, `media:content`, `enclosure` and the author are never stored; a second run stores nothing twice and never changes a stored row; 50 at most, nothing older than 14 days; a paused source is not fetched; one failing source leaves the others; the log holds no address; "Collect now" and its limit; no test reaches the internet (`Http::preventStrayRequests()`); access as stated for the release.
 
-### [ ] R6-04 Press headlines: the editor's check
+### [x] R6-04 Press headlines: the editor's check (2026-12-20)
 - Model: opus
 - Needs: R6-03, question 1
 - Can: An editor checks the new headlines, shows the right ones to members, leaves the others out, and takes a shown one down at any time.

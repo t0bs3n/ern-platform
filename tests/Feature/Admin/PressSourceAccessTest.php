@@ -103,5 +103,9 @@ class PressSourceAccessTest extends TestCase
             $this->actingAs($editor)->{$method}('/admin/content/press/sources/999999'.$tail)->assertNotFound();
         }
         $this->actingAs($editor)->get('/admin/content/press/sources/abc')->assertNotFound();
+        // A number too long for an integer column: 404 as well (R6-04 check).
+        foreach ([['get', ''], ['put', ''], ['post', '/pause'], ['post', '/resume'], ['get', '/delete'], ['delete', ''], ['post', '/fetch']] as [$method, $tail]) {
+            $this->actingAs($editor)->{$method}('/admin/content/press/sources/99999999999999999999'.$tail)->assertNotFound();
+        }
     }
 }

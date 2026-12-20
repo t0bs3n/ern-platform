@@ -10,6 +10,7 @@
                 @endunless
             </div>
             <a class="x-link" href="{{ route('admin.tab', 'content') }}">Back to the content</a>
+            <a class="x-link" href="{{ route('admin.content.press.index') }}">Check the press headlines</a>
             <p class="x-small x-muted" style="margin:0">The platform reads the public feed of each active source once a day. Headlines may link only to these sites.</p>
             @if ($full)
                 <p style="margin:0">There are 10 sources already. Remove one first.</p>

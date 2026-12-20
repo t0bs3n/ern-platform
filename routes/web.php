@@ -40,6 +40,7 @@ use App\Http\Controllers\Admin\MyReviewsController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NoticeAdminController;
 use App\Http\Controllers\Admin\PageController;
+use App\Http\Controllers\Admin\PressCheckController;
 use App\Http\Controllers\Admin\PressFetchController;
 use App\Http\Controllers\Admin\PressSourceController;
 use App\Http\Controllers\Admin\ProposalContactController;
@@ -631,7 +632,13 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('events/{event}', [EventAdminController::class, 'edit'])->name('events.edit');
         Route::put('events/{event}', [EventAdminController::class, 'update'])->name('events.update');
         Route::delete('events/{event}', [EventAdminController::class, 'destroy'])->name('events.destroy');
-        // R6-02: the press sources. R6-04 adds `press` and `press/{item}` beside them; the word `sources` never matches a numeric id.
+        // R6-04: the editor's check of press headlines. `press/sources` and `press/show-page` never match the numeric `{item}`.
+        Route::get('press', [PressCheckController::class, 'index'])->name('press.index');
+        Route::post('press/show-page', [PressCheckController::class, 'showPage'])->name('press.show-page');
+        Route::post('press/{item}/show', [PressCheckController::class, 'show'])->where('item', '[0-9]{1,10}')->name('press.show');
+        Route::post('press/{item}/leave-out', [PressCheckController::class, 'leaveOut'])->where('item', '[0-9]{1,10}')->name('press.leave-out');
+        Route::post('press/{item}/take-down', [PressCheckController::class, 'takeDown'])->where('item', '[0-9]{1,10}')->name('press.take-down');
+        // R6-02: the press sources. The word `sources` never matches a numeric id.
         Route::prefix('press/sources')->name('press.sources.')->group(function () {
             Route::get('/', [PressSourceController::class, 'index'])->name('index');
             Route::get('new', [PressSourceController::class, 'create'])->name('create');

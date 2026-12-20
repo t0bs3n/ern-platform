@@ -35,6 +35,9 @@ class ContentLog extends Model
     // A press source (R6-02). Ids only: never a name or an address.
     public const KIND_PRESS_SOURCE = 'press_source';
 
+    // A press headline (R6-04): shown, left out or taken down by an editor. Ids only: never a title or a link.
+    public const KIND_PRESS = 'press';
+
     public const CREATED = 'created';
 
     public const EDITED = 'edited';
@@ -44,6 +47,9 @@ class ContentLog extends Model
     public const PUBLISHED = 'published';
 
     public const HIDDEN = 'hidden';
+
+    // An editor left a press headline out (R6-04).
+    public const LEFT_OUT = 'left_out';
 
     public const AGREEMENT = 'agreement';
 
