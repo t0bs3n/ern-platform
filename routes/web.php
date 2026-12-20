@@ -72,6 +72,7 @@ use App\Http\Controllers\LectureProposalController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MemberAreaController;
+use App\Http\Controllers\MemberArticlesController;
 use App\Http\Controllers\MemberAssemblyController;
 use App\Http\Controllers\MemberBallotController;
 use App\Http\Controllers\MyLecturesController;
@@ -289,6 +290,9 @@ Route::prefix('members')->group(function () {
     });
 
     Route::get('/', [MemberAreaController::class, 'index'])->middleware(['auth', 'can:use-member-area'])->name('members');
+
+    // New articles (R6-01). Before the researcher route: `articles` and `press` are reserved slugs.
+    Route::get('articles', [MemberArticlesController::class, 'index'])->middleware(['auth', 'can:use-member-area'])->name('members.articles');
 
     // The member's own profile (R1-12): never another member's id in these addresses.
     Route::middleware(['auth', 'can:use-member-area'])->prefix('profile')->name('members.profile')->group(function () {

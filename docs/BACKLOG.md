@@ -2874,7 +2874,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 5. **Press: what is kept, and for how long?** Headlines often name real people (players, managers). Recommended: the platform keeps only the headline, the link, the date, the source and the first category of each article, never a summary, an image or the author; shown headlines are deleted 12 months after their date, headlines left out or never checked 30 days after. The board chooses the sources and checks that their terms allow showing headlines with a link (R6-16). (Needed by R6-02, R6-03, R6-09, R6-14.)
    Answered 2026-12-20: headline, link, date, source and one category only; shown 12 months, waiting or left out 30 days (as recommended).
 
-### [ ] R6-01 New articles in the member area
+### [x] R6-01 New articles in the member area (2026-12-20)
 - Model: sonnet
 - Needs: R2-17, R1-14
 - Can: A member sees the articles the database took in from Crossref, OpenAlex and PubMed in the last 60 days, newest first, and opens each in the database.

@@ -267,7 +267,7 @@ class MemberOverviewTest extends TestCase
     public function test_the_overview_has_the_assemblies_tab(): void
     {
         $this->actingAs(User::factory()->create())->get('/members')->assertOk()
-            ->assertSeeInOrder(['>Overview</a>', '>Directory</a>', '>Assemblies</a>', '>My profile</a>'], false)
+            ->assertSeeInOrder(['>Overview</a>', 'New articles', '>Directory</a>', '>Assemblies</a>', '>My profile</a>'], false)
             ->assertSee('href="'.url('/members/assemblies').'"', false);
     }
 }
