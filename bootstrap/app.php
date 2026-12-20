@@ -10,6 +10,7 @@ use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\StartSessionWithoutPrivateLinks;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -98,6 +99,29 @@ return Application::configure(basePath: dirname(__DIR__))
             // And for the decision form (R5-10): the feedback is never lost to a timeout, also only for a post from the site itself.
             if ($e->getStatusCode() === 419 && $request->routeIs('admin.conference.submissions.decision.update') && ConcernController::isSameSite($request)) {
                 return SubmissionDecisionController::expired($request);
+            }
+
+            return null;
+        });
+
+        // The sign-in ran out while a long text was typed (R5-40). A current browser sends Sec-Fetch-Site: same-origin, so the
+        // framework's CSRF check lets the post through and `auth` then refuses the guest. For exactly these three saves, from the
+        // site itself, the typed text is shown read-only (the same pages as the 419 above, built from the post alone). Every other
+        // request of a guest, and a post from another site, keeps the normal way to the sign-in page.
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            // Only the browser's own word counts here: this answer exists for the post that the request check let through on that
+            // header alone. A request without it is not guessed to be from the site.
+            if ($request->expectsJson() || $request->headers->get('Sec-Fetch-Site') !== 'same-origin' || ! ConcernController::isSameSite($request)) {
+                return null;
+            }
+            if ($request->routeIs('submissions.mine.act')) {
+                return SubmissionPageController::expiredMine($request);
+            }
+            if ($request->routeIs('admin.conference.reviews.update')) {
+                return MyReviewsController::signedOut($request);
+            }
+            if ($request->routeIs('admin.conference.submissions.decision.update')) {
+                return SubmissionDecisionController::signedOut($request);
             }
 
             return null;

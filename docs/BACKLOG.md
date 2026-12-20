@@ -2773,7 +2773,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - With scripts off: the whole Submit journey (draft, preview, back to edit, submit), the revision, the review, take-over of the reviewer comments, every Conference tab form. Extend the R1-20 test to the new public addresses (with an invented token). Write what could only be checked by reading the code into the hand-over note.
 - Test: every new public address answers 200 with exactly one h1 and a title; no external script, frame or image on the Submit tab and the submission page; no `{!!` in the new views; the word count of the script and of the server agree on the same text (Playwright, part of this pass).
 
-### [ ] R5-40 Keep the typed text when the sign-in ran out
+### [x] R5-40 Keep the typed text when the sign-in ran out (2026-12-20)
 - Model: sonnet
 - Needs: R5-16, R5-09, R5-10
 - Can: A member who typed for longer than the session lasts and then presses Save does not lose the text.
