@@ -2937,7 +2937,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - News page: for a signed-in member, the mockup's box "More in your member area" with the buttons "New articles" and "Esports press"; for a guest, the existing box "More for members" gets the mockup's sentence "Members also get new journal articles and the esports press, picked up every day." Mark the decision "News page for members (review of 4 December 2026)" in `docs/DECISIONS.md` as done by this task.
 - Test: only `shown` headlines appear, never `waiting` or `left_out`; the source filter; a forged `source` value shows all; every outside link has `rel="noopener noreferrer"` and an `https` address; no `<img>` with an outside address; a title with `<script>` shows as text; exactly one h1; the two news boxes for a member and a guest; access as stated for the release.
 
-### [ ] R6-06 Saved searches: how often to e-mail
+### [x] R6-06 Saved searches: how often to e-mail (2026-12-20)
 - Model: opus
 - Needs: R2-12, R2-11, question 2
 - Can: A member chooses for each saved search whether new matches come by e-mail every week, every month or not at all.

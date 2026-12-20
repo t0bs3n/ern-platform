@@ -360,6 +360,7 @@ Route::middleware(['auth', 'can:use-member-area', 'throttle:60,1,saved-library']
     Route::delete('saved/publications/{slug}', [SavedController::class, 'destroy'])->where('slug', '[a-z0-9-]+')->name('saved.destroy');
     Route::post('saved/searches', [SavedSearchController::class, 'store'])->name('saved.searches.store');
     Route::delete('saved/searches/{search}', [SavedSearchController::class, 'destroy'])->whereNumber('search')->name('saved.searches.destroy');
+    Route::put('saved/searches/{search}/emails', [SavedSearchController::class, 'emails'])->whereNumber('search')->name('saved.searches.emails');
 });
 // The reading lists come before the entries, so that "lists" never counts as an entry (R2-07).
 Route::get('database/lists', [ReadingListController::class, 'index'])->name('database.lists');

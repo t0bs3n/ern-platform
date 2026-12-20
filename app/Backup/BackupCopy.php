@@ -162,7 +162,7 @@ class BackupCopy
         }
         $folder = (string) config('ern.withdrawal_folder');
         foreach (is_dir($folder) ? (scandir($folder) ?: []) : [] as $file) {
-            if (preg_match('/^(withdrawals|abstracts|submissions)-\d{4}-\d{2}\.txt$/', $file) && is_file($folder.'/'.$file)) {
+            if (preg_match('/^(withdrawals|abstracts|submissions|searches)-\d{4}-\d{2}\.txt$/', $file) && is_file($folder.'/'.$file)) {
                 $lists['erasures/'.$file] = $folder.'/'.$file;
             }
         }

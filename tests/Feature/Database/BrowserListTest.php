@@ -417,7 +417,7 @@ class BrowserListTest extends TestCase
         $html = $this->get('/saved')->assertOk()
             ->assertSee('Saved searches (<span data-browser-search-count>0</span>)', false)
             ->assertSee('No saved search yet.')
-            ->assertSee('E-mails for new matches come later.')
+            ->assertSee('Sign in to get an e-mail when new entries match.')
             ->assertSee('data-run-base="'.route('database.index').'"', false)
             ->assertSee('data-feed-base="'.route('feed.database').'"', false)
             ->assertSee('data-aria="Remove the search :label from my library"', false)

@@ -126,6 +126,11 @@
         Array.prototype.forEach.call(form.querySelectorAll('[data-live-filter-hide]'), function (button) { button.hidden = true; });
         form.addEventListener('change', function () { form.submit(); });
     });
+    // After a change of "How often" in the saved library (R6-06) the page reloads: focus goes back to the same field.
+    if (/^#emails-\d+$/.test(location.hash)) {
+        var emailsField = document.getElementById(location.hash.slice(1));
+        if (emailsField && emailsField.tagName === 'SELECT') { emailsField.focus(); }
+    }
     // Copy buttons (database, R2-03): hidden without JavaScript, where the text can be selected.
     var toast = document.getElementById('toast');
     var toastTimer;
