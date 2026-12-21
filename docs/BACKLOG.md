@@ -706,6 +706,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Model: opus
 - Needs: R2-01, R2-05
 - Decided by Tobi on 21 December 2026: the import does not repair the Omeka export. It reads one clean table in the form of the database (APA authors, bare DOI, fixed kinds); Tobi brings the Omeka data into that form outside the platform. Two new kinds, "Thesis" (dissertations, master and bachelor theses) and "Working paper". The topic stays empty ("Not sorted yet"); the database team sorts later. Omeka's "Description" is not imported. A new field holds the publication's abstract, shown to signed-in members only.
+- Decided by Tobi on 21 December 2026 (points of the plan): (1) an author cell may also hold a single organization name instead of APA persons; (2) theses carry their venue as "Doctoral dissertation, Institution", "Master's thesis, Institution" or "Bachelor's thesis, Institution"; (3) `venue` is required in the import, as in the editor; (4) the 17 language codes of `Publication::LANGUAGES`, more added when Tobi names them; (5) a new chip "Theses" on `/database`, and "Working paper" under "Reports and papers"; (6) "et al." is accepted. The search matches words of the abstract for everyone and never shows it to guests.
 - Can: The entries of papers.esportsresearch.net are in the platform without anyone typing them in.
 - Mockup: `js/30-db.js` ("About this entry": "With the first import")
 - Do:
