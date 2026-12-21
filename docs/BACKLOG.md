@@ -2402,9 +2402,9 @@ More answers from Tobi on 12 December 2026:
 - Needs: R4-02
 - Tobi: See `docs/HUMAN_TODO.md`, R4-26. Ask NC State University for the address of their registration page, the opening day, the fees line and the presenters' deadline. The conference team types them into the Registration fieldset on live (and, if release 1 is live before release 4, this tab should go live with the first upload that carries R4-02).
 
-### [H] R4-27 Books of Abstracts as files, and the upload limit
+### [x] R4-27 Books of Abstracts as files, and the upload limit (2026-12-21, confirmed by Tobi)
 - Needs: R4-19
-- Answered 2026-12-21: books of ERNC21, ERNC22, ERNC24, ERNC25 and ERNC26, all under 3 MB, in the ERN folder; ERNC21 and ERNC22 print the authors' e-mail addresses (shown as printed); ERNC23 did not take place (no conference page, no book). The upload limit moved to R4-38. Waits only for `/done R4-27`.
+- Answered 2026-12-21: books of ERNC21, ERNC22, ERNC24, ERNC25 and ERNC26, all under 3 MB, in the ERN folder; ERNC21 and ERNC22 print the authors' e-mail addresses (shown as printed); ERNC23 did not take place (no conference page, no book). The upload limit moved to R4-38.
 - Tobi: See `docs/HUMAN_TODO.md`, R4-27. Collect the published PDFs of the past Books of Abstracts (they are public), check that each is under 40 MB, and set the PHP upload limits of staging and live so that they fit. Keep the originals in the ERN folder: the files are not part of the nightly backup.
 
 ### [ ] R4-28 Accessibility and phone pass

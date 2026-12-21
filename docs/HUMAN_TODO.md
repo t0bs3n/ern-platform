@@ -16,7 +16,6 @@ The details of each point are further down under its task number. Merge the open
 - **Second keeper of the backup key** (R1-33): name the board member who keeps the private key with you.
 - **R4-25:** collect each ERNC27 sponsor's logo (PNG or JPEG) and agreement (an e-mail is enough).
 - **R4-26:** the registration details of the ERNC27 host.
-- **R4-27:** done on 21 December 2026 except the confirmation: the books of ERNC21, 22, 24, 25 and 26 are in the ERN folder, all under 3 MB; ERNC21 and ERNC22 print authors' e-mail addresses; there was no ERNC23. The upload limit comes with R4-38. Type `/done R4-27` (this also unblocks R4-36, the old Book of Abstracts addresses).
 - **R8-26:** the board's list of ordinary and extraordinary members.
 - **Before the first assembly:** on About Us, link every board entry to the member's account (R8-36 leaves the board out of the discharge vote only for linked entries).
 - **R4-17:** show Claude one "Session details" entry with invented values once the ERNC27 program exists.

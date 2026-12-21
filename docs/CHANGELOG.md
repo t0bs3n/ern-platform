@@ -231,3 +231,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 R4-38: every upload sets the PHP limits the platform needs (.user.ini), and the System page shows whether they are in effect.
 - 2026-12-21 R8-37: the board is elected in two steps (the whole board, then 1st and 2nd Chair among those elected; the others are deputies by their votes), and "Update the board list" follows exactly that.
 - 2026-12-21 R8-38: the result card of a dissolution vote shows the members present and the members of ERN (all and ordinary), so the chair can check the three-quarter attendance of the statutes.
+- 2026-12-21 R4-27: confirmed by Tobi (five Books of Abstracts, ERNC21, 22, 24, 25, 26, all under 3 MB; ERNC23 did not take place).
