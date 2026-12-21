@@ -7,6 +7,7 @@ use App\Models\ContentLog;
 use App\Models\DatabaseLog;
 use App\Models\MemberAdminLog;
 use App\Models\Publication;
+use App\Models\Submission;
 use App\Models\TeamSignIn;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -250,5 +251,32 @@ class LogsListTest extends TestCase
     {
         $this->actingAs($this->admin)->get('/admin/system/logs/members')->assertOk()->assertDontSee('<form', false);
         $this->actingAs($this->admin)->post('/admin/system/logs/members')->assertStatus(405);
+    }
+
+    public function test_an_admin_sees_no_line_about_their_own_submission_but_another_admin_does(): void
+    {
+        $linked = Submission::factory()->create(['user_id' => $this->admin->id, 'email' => 'other@example.test']);
+        $byAddress = Submission::factory()->create(['user_id' => null, 'email' => strtoupper($this->admin->email)]);
+        $foreign = Submission::factory()->create(['user_id' => null, 'email' => 'someone@example.test']);
+        $reviewer = User::factory()->create(['first_name' => 'Rita', 'last_name' => 'Reviewer']);
+        foreach ([$linked, $byAddress, $foreign] as $submission) {
+            $this->line(ContentLog::class, ['kind' => 'submission', 'item_id' => $submission->id, 'action' => ContentLog::REVIEWED, 'actor_id' => $reviewer->id], '2026-01-01 10:00:00');
+            // The same number of another kind stays.
+            $this->line(ContentLog::class, ['kind' => 'news', 'item_id' => $submission->id, 'action' => 'deleted', 'actor_id' => $reviewer->id], '2026-01-01 10:00:00');
+        }
+        // This line holds a count, which can equal the number of the own submission.
+        $this->line(ContentLog::class, ['kind' => 'submission', 'item_id' => $linked->id, 'action' => ContentLog::DELETED_BY_RULE, 'actor_id' => null], '2026-01-01 10:00:00');
+
+        $page = $this->actingAs($this->admin)->get('/admin/system/logs/content')->assertOk()
+            ->assertSee('Saved a review of submission '.$foreign->id)
+            ->assertDontSee('Saved a review of submission '.$linked->id)
+            ->assertDontSee('Saved a review of submission '.$byAddress->id)
+            ->assertSee('Deleted '.$linked->id.' old submission(s) by the keeping rules');
+        foreach ([$linked, $byAddress, $foreign] as $submission) {
+            $page->assertSee('Deleted news post '.$submission->id);
+        }
+
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/system/logs/content')->assertOk()
+            ->assertSee('Saved a review of submission '.$linked->id)->assertSee('Saved a review of submission '.$byAddress->id);
     }
 }
