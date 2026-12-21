@@ -3119,8 +3119,9 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Answered 2026-12-21, changed the same day: start with The Esports Advocate only (`https://esportsadvocate.net/feed`, website `https://esportsadvocate.net`), to test the feature. Its terms allow quoting and linking but not compiling into a database without written permission; Tobi asks them by e-mail. The Esports Radar and Esports Pulse stay out until they give written permission. The editors are still to be named.
 - Tobi: See `docs/HUMAN_TODO.md`, R6-16. The board chooses the press sources (the mockup names The Esports Radar and The Esports Advocate), checks that each site's terms allow showing its headlines with a link, finds the web address of each feed and of the site (public addresses, not secrets), and names the editors who check the headlines. An editor enters the sources on staging for the release check and on live when going live.
 
-### [H] R6-17 The sending address and the mailbox limit
+### [x] R6-17 The sending address and the mailbox limit (2026-12-21, confirmed by Tobi)
 - Needs: R6-08
+- Checked by Tobi on 21 December 2026 (MXToolbox): SPF valid with `include:spf.kasserver.com`, DKIM selector `kas202612130251` valid, the test e-mail is signed. DMARC exists with policy "none"; whether it is made stricter is decided after going live. The mailbox limit is still asked of all-inkl support (R1-45).
 - Tobi: See `docs/HUMAN_TODO.md`, R6-17. In the all-inkl customer area, check that the domain of the sending address has SPF and DKIM switched on (large mail services show the "Unsubscribe" button only then, and they treat mail without them as spam), and confirm the mailbox limit for ERN's package if R8-25 has not done it yet. Tell Claude what you found (not secrets).
 
 ### [x] R6-18 Accessibility and phone pass (2026-12-21)
