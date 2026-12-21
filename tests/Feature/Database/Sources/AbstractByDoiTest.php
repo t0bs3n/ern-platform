@@ -97,7 +97,7 @@ class AbstractByDoiTest extends SourceTestCase
     /** @return array<string, array{class-string, string}> */
     public static function sources(): array
     {
-        return ['Crossref' => [Crossref::class, 'x'], 'OpenAlex' => [OpenAlex::class, 'x']];
+        return ['Crossref' => [Crossref::class], 'OpenAlex' => [OpenAlex::class]];
     }
 
     /** @param  class-string<Crossref|OpenAlex>  $class */
