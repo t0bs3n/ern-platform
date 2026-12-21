@@ -126,12 +126,31 @@ class NewsPagesTest extends TestCase
         $this->assertCount(0, $xml->channel->item);
     }
 
-    public function test_signed_in_members_see_no_box_that_promises_features_not_built_yet(): void
+    public function test_signed_in_members_see_the_member_area_box_and_guests_the_members_box(): void
     {
         $this->actingAs(User::factory()->create())->get('/news')->assertOk()
-            ->assertDontSee('More in your member area')
-            ->assertDontSee('esports press')
+            ->assertSee('More in your member area')
+            ->assertSee('href="'.route('members.articles').'"', false)
+            ->assertSee('href="'.route('members.press').'"', false)
+            ->assertSee('Esports press')
+            ->assertDontSee('More for members')
             ->assertDontSee('Become a member');
+    }
+
+    public function test_guests_see_the_members_box_with_the_new_sentence_and_no_member_links(): void
+    {
+        $this->get('/news')->assertOk()
+            ->assertSee('More for members')
+            ->assertSee('Members also get new journal articles and the esports press, picked up every day.')
+            ->assertDontSee('More in your member area')
+            ->assertDontSee(route('members.press'), false);
+    }
+
+    public function test_an_unapproved_account_sees_neither_box(): void
+    {
+        $this->actingAs(User::factory()->unapproved()->create())->get('/news')->assertOk()
+            ->assertDontSee('More in your member area')
+            ->assertDontSee(route('members.press'), false);
     }
 
     public function test_special_characters_are_escaped_in_the_feed(): void

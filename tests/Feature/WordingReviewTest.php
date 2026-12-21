@@ -25,11 +25,12 @@ class WordingReviewTest extends TestCase
             ->assertSee('placeholder="Search research"', false);
     }
 
-    public function test_the_news_page_promises_guests_only_what_exists(): void
+    public function test_the_news_page_tells_guests_what_members_get(): void
     {
+        // R6-05: the press and the new articles exist now, so the mockup's sentence is back.
         $this->get('/news')->assertOk()
-            ->assertSee('Members get the member directory, notices for members and their own saved library.')
-            ->assertDontSee('esports press');
+            ->assertSee('Members also get new journal articles and the esports press, picked up every day.')
+            ->assertDontSee('Members get the member directory');
     }
 
     public function test_seeded_texts_are_fixed_and_the_ernc26_heading_appears_once(): void

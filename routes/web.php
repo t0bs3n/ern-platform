@@ -80,6 +80,7 @@ use App\Http\Controllers\MemberAreaController;
 use App\Http\Controllers\MemberArticlesController;
 use App\Http\Controllers\MemberAssemblyController;
 use App\Http\Controllers\MemberBallotController;
+use App\Http\Controllers\MemberPressController;
 use App\Http\Controllers\MyLecturesController;
 use App\Http\Controllers\MyLecturesLinkController;
 use App\Http\Controllers\MyLecturesResendController;
@@ -175,6 +176,10 @@ Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'sho
 // Events and deadlines (R1-08).
 Route::get('events', [EventController::class, 'index'])->name('events.index');
 Route::get('events.ics', [EventController::class, 'feed'])->name('events.feed')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+// "Add to calendar" for one entry (R6-13): public, no session and no cookie, like events.ics. 60 a minute per network.
+Route::get('events/{entry}.ics', [EventController::class, 'entry'])->where('entry', '[a-z0-9-]{1,120}')->name('events.entry')
+    ->middleware('throttle:events-ics')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
 // Podcast and ERN Live (R1-07).
@@ -298,6 +303,7 @@ Route::prefix('members')->group(function () {
 
     // New articles (R6-01). Before the researcher route: `articles` and `press` are reserved slugs.
     Route::get('articles', [MemberArticlesController::class, 'index'])->middleware(['auth', 'can:use-member-area'])->name('members.articles');
+    Route::get('press', [MemberPressController::class, 'index'])->middleware(['auth', 'can:use-member-area'])->name('members.press');
 
     // The member's own profile (R1-12): never another member's id in these addresses.
     Route::middleware(['auth', 'can:use-member-area'])->prefix('profile')->name('members.profile')->group(function () {

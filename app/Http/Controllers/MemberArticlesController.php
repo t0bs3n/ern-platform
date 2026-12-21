@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Members\NewArticles;
+use App\Members\PressHeadlines;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -14,6 +15,7 @@ class MemberArticlesController extends Controller
         return view('members.articles', [
             'since' => NewArticles::since(),
             'newArticlesCount' => NewArticles::count(),
+            'pressCount' => PressHeadlines::count(),
             'articles' => NewArticles::query()->simplePaginate(NewArticles::PER_PAGE)->withQueryString(),
         ]);
     }

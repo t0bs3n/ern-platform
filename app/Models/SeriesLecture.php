@@ -96,6 +96,7 @@ class SeriesLecture extends Model
             timezone: $this->series->timezone,
             place: 'Live on ERN Live',
             link: route('teaching.series.lecture', [$this->series->year, $this->number]),
+            file: route('teaching.series.calendar', [$this->series->year, $this->number]),
         );
     }
 

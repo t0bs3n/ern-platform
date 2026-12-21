@@ -21,7 +21,7 @@
             </div>
         </div>
 
-        @include('members._tabs', ['active' => 'overview', 'newArticlesCount' => $newArticlesCount])
+        @include('members._tabs', ['active' => 'overview', 'newArticlesCount' => $newArticlesCount, 'pressCount' => $pressCount])
 
         @if (session('status'))
             <div class="x-card" role="status"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>

@@ -211,3 +211,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-20 R6-12: the events page groups dates under month headings and adds each visitor's own time next to the event's time.
 - 2026-12-20 R6-04: editors check each collected press headline: show it to members, leave it out, or take it down later; a restore keeps taken-down headlines down.
 - 2026-12-20 Automatic tests: the MySQL run on GitHub gets 60 minutes; it is about two and a half times slower than MariaDB (about 42 minutes for 7,800 tests). A faster reset for the full-text tests was tried and does not work with the in-memory test database.
+- 2026-12-20 R6-05: members see the headlines editors showed in a "Press" tab; the news page box for members is back.
+- 2026-12-20 R6-09: old press headlines and old stop links are deleted every night (shown headlines after 12 months, others after 30 days, stop links after 180 days).
+- 2026-12-20 R6-10: a backup restore stops again the saved-search e-mails members stopped and takes down again the headlines editors took down since the backup.
+- 2026-12-21 R6-11: the admin overview tells editors when press headlines wait for a check or a press source keeps failing, and tells admins when saved-search e-mails are stuck.
+- 2026-12-21 R6-13: every entry on the events page has an "Add to calendar" button that downloads that one event as a calendar file.
+- 2026-12-21 R6-14: the board has a list of what release 6 stores (saved-search e-mails, press headlines, the events page) and new sentences for the privacy policy draft.
+- 2026-12-21 R6-18: release 6 checked on a phone, with the keyboard and without scripts; the saved-search e-mail no longer runs off a phone screen.
+- 2026-12-21 R6-19: the check sheet for release 6 (docs/checks/release-6.md) leads a tester in two sittings a week apart through the events page, the member tabs, the press check, saved-search e-mails and stopping them. The release notes of release 6 are the change log lines R6-01 to R6-19.
