@@ -629,6 +629,13 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 
 ---
 
+### [ ] R1-55 The sign-in lock counts by account, not by the typed address
+- Model: sonnet
+- Needs: none (agreed by Tobi on 21 December 2026, after the Fortify advisory GHSA-j2hx-42rj-gx4f)
+- Can: Typing a member's address with characters the database ignores (for example invisible Unicode characters) no longer gives a fresh counter of the sign-in lock; five wrong passwords a minute per account and network stay five.
+- Do: In `App\Auth\HashedLoginRateLimiter::throttleKey()`, find the account the typed address belongs to (as Fortify 1.45 does in `LoginRateLimiter::resolveUser()`, through the guard's provider; a database error counts as "no account") and key by `account:<id>` plus the network, still through `LimitKey`; an address without an account keeps the key of the cleaned address. Cache the key for the request, as Fortify does. Nothing else changes: no lock by address alone (decision of 4 December 2026), the network limit of 30 wrong passwords in 10 minutes stays. No account and no address ever appears readable in a key. Update `docs/DECISIONS.md` ("Sign-in limits").
+- Test: wrong passwords with the plain address and with variants the database matches to the same account (capitals, an invisible character, if the test database ignores it; on SQLite at least capitals) count on one counter and lock after five; another account on the same network is not locked; an unknown address still locks after five on its own key; no key holds an address or an id in plain text; access to the sign-in form unchanged.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.
