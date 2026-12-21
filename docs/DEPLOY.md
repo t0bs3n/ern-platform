@@ -320,7 +320,7 @@ The export of the current site, saved as **CSV UTF-8**, named `abstracts.csv`. C
 | Status | no | `Accepted` on every row | checked only |
 | Title | yes | Up to 400 characters | title |
 | Format | yes | `Talk`, `Online Talk`, `Poster`, `Panel` or `Workshop` (capitals do not count) | `talk`, `online`, `poster`, `panel`, `workshop` |
-| Authors (byline) | yes | The printed author line, each author as "Name, Institution, Country", for example `Alex Example, Sample Institute, Germany and Sam Sample, Example University, Norway`. Up to 1,000 characters. | The printed line exactly as it is (`byline`). For the list of names behind "More by", the line is cut at every comma and at every ` and ` (between authors, `and` stands only before the last one: `A, Inst, Country, B, Inst, Country and C, Inst, Country`). When that gives a multiple of three pieces, every third piece from the first is a name. When it does not (an institution with a comma or an "and" in its name), the printed line is still imported as it is, the list of names stays empty, and the log says `Row N: author names not found, add them in the editor`. That is a note, not a refusal. |
+| Authors (byline) | yes | Each author as "Name, Institution, Country". **Best:** authors separated by a semicolon, for example `Alex Example, Sample Institute, Germany; Sam Sample, Example University, Norway; Kim Instance, Test College, Spain`. Without semicolons, the book style also works: `A, Inst, Country, B, Inst, Country and C, Inst, Country` (`and` only before the last author). Up to 1,000 characters. | **With semicolons:** each author is cut at the `;`, the name is the part before that author's first comma (commas or "and" inside an institution do not matter), and the printed line (`byline`) is written in the book style: authors joined by ", " with "and" before the last. **Without semicolons:** the printed line is kept exactly as it is; for the list of names behind "More by" it is cut at every comma and every ` and `, and when that gives a multiple of three pieces, every third piece from the first is a name. When it does not (an institution with a comma or an "and" in its name), the list of names stays empty and the log says `Row N: author names not found, add them in the editor`. That is a note, not a refusal. |
 | Abstract | yes | The text. A paragraph that starts with a short heading and a colon, like `Introduction: ...`, starts a new section with that heading (bold marks such as `**` or `<b>` are removed). Text before the first heading is a section without a heading. At most 10 sections, each up to 6,000 characters. | sections (heading and text) |
 | Keywords | no | Separated by commas, at most 10 of up to 60 characters | keywords |
 | References | no | One reference per line inside the cell, at most 80 | references |
@@ -329,7 +329,9 @@ The export of the current site, saved as **CSV UTF-8**, named `abstracts.csv`. C
 
 The order of the rows is the order in the book (previous and next on the abstract pages). Every imported abstract starts as a **draft**: the conference team checks it and publishes it. The file holds at most 2 MB and 500 rows. The log names rows and short reasons, never a title, a name or a cell.
 
-**Still to confirm with Tobi before R4-08 is built:** what the column "Type" holds (it is in the delete list until then). Answered on 21 December 2026: with three or more authors, `and` stands only before the last one.
+Answers of Tobi on 21 December 2026: with three or more authors, `and` stands only before the last one; the export can separate the authors with semicolons, which is the safer way; "Type" holds Abstract, Panel Proposal or Workshop and adds nothing to "Format", so it is deleted.
+
+**A semicolon inside a cell** is safe when the file is saved with Excel's "CSV UTF-8": Excel puts quotation marks around such a cell. The import recognizes the separator of the file from the first row only.
 
 ## Article check (switched off)
 
