@@ -37,4 +37,15 @@ class AbstractTextTest extends TestCase
     {
         $this->assertSame(FoundWork::ABSTRACT_MAX, mb_strlen((string) AbstractText::fromJats('<p>'.str_repeat('é', 12000).'</p>')));
     }
+
+    public function test_a_less_than_sign_does_not_cut_the_text(): void
+    {
+        $this->assertSame('Players were faster (p<0.05). Training helps.', AbstractText::fromJats('<jats:p>Players were faster (p&lt;0.05). Training helps.</jats:p>'));
+        $this->assertSame('It held ( p <.001) for all.', AbstractText::fromJats('<jats:p>It held (<jats:italic> p</jats:italic>&lt;.001) for all.</jats:p>'));
+        $this->assertSame('Players (n<30) were fast', AbstractText::fromInvertedIndex(['Players' => [0], '(n<30)' => [1], 'were' => [2], 'fast' => [3]]));
+        $this->assertSame('For n<N we found M=3.2 and SD=1.1. And r>0.5 held.', AbstractText::fromJats('<jats:p>For n&lt;N we found M=3.2 and SD=1.1. And r&gt;0.5 held.</jats:p>'));
+        $this->assertSame('Line break', AbstractText::fromJats('<jats:p>Line <br/><a href="https://example.org">break</a></jats:p>'));
+        $this->assertSame('Before after', AbstractText::fromJats('<jats:p>Before <!-- a > b -->after</jats:p>'));
+        $this->assertSame('No alert(1) here', AbstractText::fromJats('<jats:p>No &lt;script src="x"&gt;alert(1)&lt;/script&gt; here</jats:p>'));
+    }
 }
