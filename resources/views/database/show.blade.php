@@ -30,6 +30,9 @@
                     @endif
                     <span class="x-tag x-grey">{{ Publication::LANGUAGES[$publication->language] ?? strtoupper($publication->language) }}</span>
                 </div>
+                @if ($publication->keywordList() !== [])
+                    <p class="x-small"><strong>Keywords:</strong> {{ implode(', ', $publication->keywordList()) }}</p>
+                @endif
                 @if ($publication->summary)
                     <p>{{ $publication->summary }}</p>
                 @endif
@@ -41,6 +44,9 @@
                         @foreach (preg_split('/\R\s*\R/u', trim($publication->abstract), -1, PREG_SPLIT_NO_EMPTY) as $part)
                             <p>{{ trim($part) }}</p>
                         @endforeach
+                        @if (in_array($publication->abstract_source, ['crossref', 'openalex'], true))
+                            <p class="x-small x-muted">Abstract from the publication, via {{ $publication->abstract_source === 'crossref' ? 'Crossref' : 'OpenAlex' }}</p>
+                        @endif
                     @endif
                 @endcan
 

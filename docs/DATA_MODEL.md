@@ -185,6 +185,9 @@ One entry of the database. Never deleted by the application: hidden or merged in
 | open_access | boolean, default false | |
 | summary | text, nullable | Written by the ERN database team. Plain text, never the publisher's abstract. |
 | abstract | text, nullable | From the publication. Plain text. Shown to signed-in members only; never in feeds, citations, meta description, JSON or e-mails. Added by R2-06. Hidden from `toArray()` and JSON on the model. The search matches its words for everyone (DECISIONS, R2-06), but a hit never shows it. |
+| keywords | string(1000), nullable | The authors' own keywords, one text in the form `a; b; c` (R2-27): at most 12, each at most 60 characters, no comma inside a keyword. Normalized by `App\Database\Keywords` in the import and in the editor (spaces folded, empty parts and repeats dropped, order kept). Shown to everyone; found by the search. Not in feeds, BibTeX, digests or search rows. |
+| abstract_source | string(16), nullable | Where the abstract came from (R2-27): `table` (the import), `crossref`, `openalex`, `editor` (written or changed by the team), or null. Shown to members as "via Crossref" or "via OpenAlex" under the abstract. Hidden from `toArray()` and JSON. |
+| abstract_loaded_at | timestamp, nullable | When the abstract was set or asked for (R2-27). When it is set, `ern:load-abstracts` leaves the entry alone. Asked and nothing found: abstract and source null, the date set. Emptied by the team: abstract null, source `editor`, the date set; neither the loader nor the import fills it again. A saved abstract that differs only in CRLF line breaks counts as unchanged. Cleared when the DOI of an entry without an abstract is changed. Hidden from `toArray()` and JSON. |
 | status | string(12), default `published` | `published`, `hidden`, `merged`. Only `published` is public. |
 | merged_into_id | foreignId, nullable, → publications, nullOnDelete | Set when merged. `/database/{slug}` of a merged entry redirects (301) to the kept one. |
 | source | string(16) | `import`, `crossref`, `openalex`, `pubmed`, `manual`. Feeds "Details from" in "About this entry". |
@@ -193,7 +196,7 @@ One entry of the database. Never deleted by the application: hidden or merged in
 | checked_at | timestamp, nullable | "Last checked": set by import, by every edit and by a publish from the queue. |
 | created_at, updated_at | timestamps | |
 
-Indexes: `slug` unique, `doi` unique, `legacy_id` unique, `(status, added_at)`, `(status, year)`, `(status, topic)`, `(source, source_id)`. On MySQL only, a FULLTEXT index `publications_search` on `(title, authors, venue, summary, abstract)` (five columns since R2-06; four before); the migration checks the driver and skips it on SQLite.
+Indexes: `slug` unique, `doi` unique, `legacy_id` unique, `(status, added_at)`, `(status, year)`, `(status, topic)`, `(source, source_id)`. On MySQL only, a FULLTEXT index `publications_search` on `(title, authors, venue, summary, abstract, keywords)` (six columns since R2-27; five since R2-06; four before); the migration checks the driver and skips it on SQLite.
 
 ### reading_lists and reading_list_publication
 
@@ -285,7 +288,7 @@ Who did what in the Database tab. Ids and an action word only, like `member_admi
 |---|---|---|
 | id | bigint | |
 | actor_id | foreignId → users, nullable, nullOnDelete | Null for the scheduler. |
-| action | string(24) | `published`, `rejected`, `undone`, `edited`, `hidden`, `shown`, `added`, `merged`, `imported` (R2-06: no actor, no entry, the detail is the number of entries created), `report_closed`, `list_changed`, `duplicate` (a found article that the database had already, R2-17) |
+| action | string(24) | `published`, `rejected`, `undone`, `edited`, `hidden`, `shown`, `added`, `merged`, `imported` (R2-06: no actor, no entry, the detail is the number of entries created), `completed` (R2-27: the import filled an empty abstract or empty keywords of entries that were there already; no actor, no entry, the detail is the number of entries), `abstracts_loaded` (R2-27: `ern:load-abstracts` found abstracts; no actor, no entry, the detail is the number found), `report_closed`, `list_changed`, `duplicate` (a found article that the database had already, R2-17) |
 | publication_id | foreignId, nullable, nullOnDelete | |
 | candidate_id | unsigned bigint, nullable | No foreign key, the candidate may be pruned. |
 | detail | string(60), nullable | For example the kept id of a merge, or a count. Never free text from a person. |

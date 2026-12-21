@@ -133,7 +133,7 @@ Going back only switches to a version that really was live. Uploads that stopped
 
 What going back does **not** undo:
 
-- changes to the database by the newer version (new tables or columns stay; data entered since stays)
+- changes to the database by the newer version (new tables or columns stay; data entered since stays). One case matters: R2-27 gives the database search index a sixth column (the keywords). Going back to a version from before R2-27 leaves that index in place, and the old search code then fails on words until the next upload brings R2-27 again.
 - a first-time content load
 - changes you made to `.env`
 
@@ -370,23 +370,44 @@ Saved as **CSV UTF-8**, named `publications.csv`. Comma or semicolon both work. 
 | language | no | One of the 20 codes: `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `no`, `da`, `fi`, `pl`, `tr`, `ru`, `zh`, `ja`, `ko`, `id`, `hr`, `el`. Empty means `en`. More codes are added when Tobi names them. | `de` |
 | topic | no | **Leave it empty.** The database team sorts the topics later under Database, Entries ("Not sorted yet"). If filled, it must be exactly one of the six topics. | |
 | open_access | no | `yes`, `no` or empty (capitals do not count) | `yes` |
-| abstract | no | The abstract of the publication as plain text. Separate paragraphs with an empty line. At most 10,000 characters. Shown to signed-in members only, under "Abstract from the publication". | `First paragraph.` then an empty line, then `Second paragraph.` |
+| abstract | no | The abstract of the publication as plain text. Separate paragraphs with an empty line. At most 10,000 characters. Shown to signed-in members only, under "Abstract from the publication". The Omeka export has none: leave the column out, and see "Loading abstracts by DOI" below. | `First paragraph.` then an empty line, then `Second paragraph.` |
+| keywords | no | The authors' own keywords, **separated by semicolons, never by commas** (a comma stops the file). At most 12, each at most 60 characters, with letters or digits. Take them from the Omeka tags and change the commas between them to semicolons. A tag that is on nearly every entry, like `esports`, adds nothing: leave it out. Spaces are folded, empty parts and repeats (capitals do not count) are dropped. Shown to everyone on the entry's page, and found by the search. | `motivation; team play; sleep` |
 
 No cell may hold a control character, and no cell except `abstract` may hold a line break. A complete HTML tag (such as `<b>` or `</i>`), an HTML comment `<!--` or an escaped tag (`&lt;b`) in any cell stops the file; comparisons such as `p < .05` are fine. A cell without commas counts as one organization name, so two persons written without commas and without initials (`Alex Example and Sam Sample`) are not caught: check such rows by eye.
 
-**Leave out:** Omeka's Description (the team writes its own summary later), tags, collection, ISBNs, and any HTML. They are not columns of this file.
+**Leave out:** Omeka's Description (the team writes its own summary later), collection, ISBNs, and any HTML. They are not columns of this file. The Omeka tags are not a column of their own: they become `keywords` (see above).
 
 ### Steps
 
 1. Put `publications.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place the import reads.
 2. **Actions**, then **Import the old database**, then **Run workflow**. Branch `main`, site **staging**, step **trial run**.
-3. Read the numbers: rows read, ready to import, rows skipped, the count by type, how many have an abstract, and the problems. The log names rows and short reasons, never a title, a name, a DOI or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already in the database" (the same DOI, or the same title and year as an entry of any status) and "Twice in the file" are not problems: those rows are skipped and the first row wins. A trial run with problems turns red: fix the rows in the spreadsheet, place the file again, and repeat. The file stays after a trial run and after a refused import.
-4. Step **import**. All rows or none. The file is deleted from the server. The entries are public at once, with no date ("With the first import"), so they are in no feed, no "New" filter and no saved-search e-mail.
+3. Read the numbers: rows read, ready to import, "Already there, to complete" (entries that are in the database already and get an empty abstract or empty keywords filled from the file, with how many of each), rows skipped, the count by type, how many have an abstract and keywords, and the problems. The log names rows and short reasons, never a title, a name, a DOI or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already in the database" (the same DOI, or the same title and year as an entry of any status) and "Twice in the file" are not problems: the first row wins, and a row that matches an entry is skipped, except that it may complete that entry (see below). "Matches more than one entry" (the same title and year as two entries) is skipped and listed by row. A trial run with problems turns red: fix the rows in the spreadsheet, place the file again, and repeat. The file stays after a trial run and after a refused import.
+4. Step **import**. All rows or none. It prints "Imported N entries. Completed C. Skipped S." The file is deleted from the server. The entries are public at once, with no date ("With the first import"), so they are in no feed, no "New" filter and no saved-search e-mail.
 5. Check staging (R2-25): the search, a thesis, a working paper, an entry with an abstract (signed in as a member and as a guest).
 6. After the live upload, do the same on live: **Run workflow**, branch `main`, site **live**, step **trial run**, type the word `live`; then **import** (R2-26).
 7. Delete your own copy of the file.
 
-A second run skips existing entries and never changes them. A restore to a backup made before the import removes the imported entries, so import the file again afterwards.
+**Completing.** An entry that is in the database already is matched by its DOI (of any status) or else by its title and year, when exactly one entry fits. If the DOI and the title point to different entries, the DOI wins. If title and year fit but both have a DOI and the DOIs differ, they are two works: the row is skipped, completes nothing and is listed under "Same title and year as an entry or an earlier row, but another DOI". Check these by hand; a work that is really missing can be added in the editor. The import fills only an **empty abstract** (source `table`) and **empty keywords** of that entry, and changes nothing else: a filled field is never overwritten, and an entry that was merged is not touched. So the file can be placed again on staging, where the entries are in already, and brings the keywords in. Running it a second time changes nothing more. A restore to a backup made before the import removes the imported entries, so import the file again afterwards.
+
+## Loading abstracts by DOI (staging, then live)
+
+The Omeka export has no abstracts. For published entries with a DOI and no abstract, the platform asks **Crossref** and, when Crossref has none, **OpenAlex**, once, and stores the abstract with its source. Members see it under "Abstract from the publication", with the line "via Crossref" or "via OpenAlex". Only the DOI and the platform's contact address go to those sources. The command `ern:load-abstracts` and the workflow **Load abstracts by DOI** are built in R2-27.
+
+**It needs** the contact address of R2-21 (`ERN_API_CONTACT_EMAIL` in `shared/.env`). Without it nothing is asked and the run fails with a message that says so. Set the free OpenAlex key (`OPENALEX_API_KEY`) as well: since February 2026 OpenAlex seems to require one. The trial run says whether it is set. Without it, entries Crossref has no abstract for may end as errors and the run stops; nothing is lost, they are asked again.
+
+**What it does.** It never overwrites an abstract and never touches an entry that has one. It asks each entry once: the time it was asked is stored, also when nothing was found, so a DOI without an abstract is not asked again. An error of a source marks nothing, so the entry is tried on the next run; after five errors in a row the run stops and turns red. An abstract is stored only when the title of the source fits the entry's title (a DOI from the old database can be wrong); the check is strict, because many titles share words like "esports", so a right DOI with a very short title can be listed too; entries where it did not fit are listed by number (`Title did not match, entries: ...`) and get no abstract. A text under 50 characters counts as none. A run stops after 15 minutes ("Stopped after 15 minutes. Start the workflow again to go on."); start it again until it says `Still to ask: 0`, or until `Still to ask` has not gone down over three runs in a row (the order is random, so one run can stop early by chance). The output holds counts and entry numbers only. The times "checked" and "changed" of an entry do not change.
+
+**Steps.**
+
+1. **Actions**, then **Load abstracts by DOI**, then **Run workflow**. Branch `main`, site, step **trial run**. For live, type the word `live`. The trial run asks nothing and writes nothing: it counts the entries to ask, the ones with an abstract, the ones asked before, the ones without a DOI, and says about how long it takes.
+2. Step **load 20**: asks 20 entries. Open five of them as a member and read the abstract and the "via" line.
+3. Step **load all**. Repeat it until the output says `Still to ask: 0`, or until `Still to ask` has not gone down over three runs in a row (then tell Claude).
+
+**Order on live (R2-26):** upload, import the table (with the `keywords` column), trial run of the loader, **load 20**, look at five entries as a member, **load all** (repeat). **On staging**, where the entries are in already: place the file with the `keywords` column again, run **Import the old database** (it completes the entries), then load abstracts.
+
+**Entries where the title did not match** are at `/admin/database/entries/<number>` in the admin area: check the DOI there. A corrected DOI on an entry without an abstract lets the next run ask again. An abstract the team writes or changes counts as theirs and is never loaded over.
+
+Going back to a version from before R2-27 is described under "Going back": word searches fail until the next upload.
 
 ## Article check (switched off)
 

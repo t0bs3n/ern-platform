@@ -107,6 +107,8 @@ final class LogLines
             DatabaseLog::DUPLICATE => 'Marked a found article as already in the database: {entry}',
             DatabaseLog::MERGED => 'Merged {entry} into another entry',
             DatabaseLog::IMPORTED => 'Imported entries',
+            DatabaseLog::COMPLETED => 'Completed entries with abstracts and keywords from the table',
+            DatabaseLog::ABSTRACTS_LOADED => 'Loaded abstracts by DOI',
             default => (string) $row->action,
         };
     }

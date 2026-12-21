@@ -162,8 +162,9 @@ The five open questions at the top of release 2 in `docs/BACKLOG.md` were answer
   1. Start the upload to staging.
   2. With the hosting's file manager, create the folder `imports` in `ern-next/shared/storage/app/private/` if it is not there, and place the export from R2-05 in it.
   3. On GitHub, open "Actions", choose "Import publications", environment `staging`, leave "Trial run" ticked, press "Run workflow". Read the counts. If they look right, run it again without "Trial run". The workflow deletes the file afterwards.
-  4. Someone who did not build it works through `docs/checks/release-2.md`.
-- **R2-26 Database on live.** After the cutover (R1-23) and the release check. Follow the steps Claude writes into `docs/DEPLOY.md`: put the settings of R2-21 into the live `.env` (with the live key), then upload to live, then run "Import publications" on live (trial run first). If your answer to question 1 is yes, set up a forwarding in the customer area from `papers.esportsresearch.net` to `https://esportsresearch.net/database`.
+  4. Keywords and abstracts (R2-27): the file may have a column `keywords` (from the Omeka tags, semicolons between them, see `docs/DEPLOY.md`). Place the file again and run "Import the old database" (trial run first): entries that are in already get their keywords filled. Then run "Load abstracts by DOI" on staging: trial run, "load 20", look at five entries as a member, "load all" (repeat until it says `Still to ask: 0`; if the number has not gone down over three runs, tell Claude). It needs the contact address of R2-21.
+  5. Someone who did not build it works through `docs/checks/release-2.md`.
+- **R2-26 Database on live.** After the cutover (R1-23) and the release check. Follow the steps Claude writes into `docs/DEPLOY.md`: put the settings of R2-21 into the live `.env` (with the live key), then upload to live, then run "Import the old database" on live (trial run first, the file with the `keywords` column), then "Load abstracts by DOI" on live (trial run, "load 20", look at five entries as a member, "load all" until `Still to ask: 0`, and if the number has not gone down over three runs, tell Claude; type the word `live` each time). If your answer to question 1 is yes, set up a forwarding in the customer area from `papers.esportsresearch.net` to `https://esportsresearch.net/database`.
 
 ## Release 3
 

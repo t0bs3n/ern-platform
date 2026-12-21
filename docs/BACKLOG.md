@@ -863,7 +863,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A person who did not build the release can check it.
 - Do: Write `docs/checks/release-2.md` in the form of `docs/checks/release-1.md`: about twenty tasks for a visitor (search, filters, entry page, citation, reading list, feed, report, saving in the browser if question 2 is yes), a member (save, saved library on a second device, move from the browser, saved search, feed of a search, data download) and the Database Lead (queue with publish, not esports, undo, edit, hide, add by DOI, reading list, reports, merge), each with the expected result and the mockup page to compare with. List what is not part of this release (ERNC abstracts in the search, suggestions, saved-search e-mails). Plain words.
 
-### [ ] R2-27 Keywords, and abstracts loaded by DOI
+### [x] R2-27 Keywords, and abstracts loaded by DOI (2026-12-21)
 - Model: opus
 - Needs: R2-06
 - Asked by Tobi on 21 December 2026, after the import on staging: the database should also show keywords and abstracts. For the import on live (R2-26), Tobi adds a column `keywords` to the clean table, taken from the Omeka tags. The Omeka export has no abstracts: for entries with a DOI, the platform loads the abstract once from Crossref or OpenAlex and records where it came from.
@@ -880,7 +880,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: keywords are stored, shown to a guest and found by the search; the import reads them; completing fills only empty fields; loading abstracts with faked Crossref and OpenAlex answers: Crossref first, OpenAlex second, none found, an error from a source, a filled abstract is never touched, the trial run writes nothing, the source is shown on the page to a member and nothing to a guest; a wrong role cannot change keywords in the editor.
 
 ### [H] R2-25 Release check on staging
-- Needs: R2-24, R2-21, R2-06
+- Needs: R2-24, R2-21, R2-06, R2-27
 - Tobi: Start the upload to staging first, because the import command only exists on the server after it. Then place the export on the server and run the import workflow with it (first the trial run). Then a person who did not build it works through `docs/checks/release-2.md`, including one night in which the article search runs. Findings go back to Claude as new tasks at the end of this release.
 
 ### [H] R2-26 Database on live

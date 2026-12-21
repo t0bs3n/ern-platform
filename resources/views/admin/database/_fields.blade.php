@@ -14,5 +14,9 @@
     <label class="x-check" for="f-open_access"><input type="checkbox" id="f-open_access" name="open_access" value="1" @checked(old('open_access', $entry?->open_access))><span>Open access</span></label>
     @unless ($noSummary ?? false)
     <x-textarea name="summary" label="Summary" :value="old('summary', $entry?->summary)" rows="4" help="Written by the ERN database team, at most 1,500 characters. Plain text." />
-    <x-textarea name="abstract" label="Abstract from the publication" :value="old('abstract', $entry?->abstract)" rows="6" help="From the publication. Shown to signed-in members only. Plain text, at most 10,000 characters." />
+    @php
+        $abstractVia = ['crossref' => 'Crossref', 'openalex' => 'OpenAlex'][$entry?->abstract_source ?? ''] ?? null;
+    @endphp
+    <x-textarea name="abstract" label="Abstract from the publication" :value="old('abstract', $entry?->abstract)" rows="6" :help="'From the publication. Shown to signed-in members only. Plain text, at most 10,000 characters.'.($abstractVia && filled($entry?->abstract) ? ' Loaded from '.$abstractVia.'. If you change it, it counts as written by the team.' : '')" />
+    <x-field name="keywords" label="Keywords" :value="old('keywords', $entry?->keywords)" help="Separated by semicolons: esports; motivation; team play. At most 12, each at most 60 characters. Shown to everyone." />
     @endunless

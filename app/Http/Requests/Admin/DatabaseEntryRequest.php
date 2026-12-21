@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Database\Keywords;
 use App\Models\Publication;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -21,6 +22,13 @@ class DatabaseEntryRequest extends FormRequest
         if (is_string($this->input('doi'))) {
             $doi = Str::lower(trim((string) preg_replace('#^\s*(https?://((dx|www)\.)?doi\.org/|doi:\s*)#i', '', $this->input('doi'))));
             $this->merge(['doi' => $doi === '' ? null : $doi]);
+        }
+        // The keywords are stored in one form (R2-27): single spaces, no empty parts, no repeats. A text that is
+        // far too long is left as it is, so that the length rule refuses it.
+        $keywords = $this->input('keywords');
+        if (is_string($keywords) && mb_strlen($keywords) <= 2000) {
+            $words = Keywords::split($keywords);
+            $this->merge(['keywords' => $words === [] ? null : implode('; ', $words)]);
         }
         $this->merge(['open_access' => $this->boolean('open_access')]);
     }
@@ -55,6 +63,13 @@ class DatabaseEntryRequest extends FormRequest
             $rules['summary'] = ['nullable', 'string', 'max:1500'];
             // The abstract of the publication itself (R2-06). Not in the queue: a found article has none.
             $rules['abstract'] = ['nullable', 'string', 'max:10000'];
+            // The authors' own words (R2-27), separated by semicolons.
+            $rules['keywords'] = ['nullable', 'string', 'max:1000', function (string $attribute, mixed $value, \Closure $fail) {
+                $problem = is_string($value) ? Keywords::parse($value)[1] : null;
+                if ($problem !== null) {
+                    $fail(Keywords::MESSAGES[$problem]);
+                }
+            }];
         }
 
         return $rules;
@@ -82,6 +97,7 @@ class DatabaseEntryRequest extends FormRequest
             'url.url' => 'Enter an address that starts with https://.',
             'summary.max' => 'Keep the summary to 1,500 characters.',
             'abstract.max' => 'Keep the abstract to 10,000 characters.',
+            'keywords.max' => 'Keep the keywords to 1,000 characters.',
             'type.*' => 'Please choose one.',
             'language.*' => 'Please choose one.',
             'topic.required' => 'Choose a topic.',

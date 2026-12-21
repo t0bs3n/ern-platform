@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class WorkflowFilesTest extends TestCase
 {
-    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'set-membership-kinds', 'import-abstracts', 'import-publications', 'restore'];
+    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'set-membership-kinds', 'import-abstracts', 'import-publications', 'load-abstracts', 'restore'];
 
     private const PINNED = '/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(\/[A-Za-z0-9._\/-]+)?@[0-9a-f]{40}$/';
 
@@ -371,6 +371,48 @@ class WorkflowFilesTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/run:[^\n]*\$\{\{/', File::get(base_path('.github/workflows/import-publications.yml')));
     }
 
+    public function test_the_abstract_loading_offers_staging_and_live(): void
+    {
+        $load = $this->workflow('load-abstracts');
+
+        $this->assertSame(['staging', 'live'], $load['on']['workflow_dispatch']['inputs']['target']['options']);
+        $this->assertSame('${{ inputs.target }}', $load['jobs']['run']['environment']);
+        $this->assertSame('guard', $load['jobs']['run']['needs']);
+        $this->assertStringContainsString('load-abstracts "$TARGET" "$WORD"', end($load['jobs']['run']['steps'])['run']);
+        $this->assertSame(['workflow_dispatch'], array_keys($load['on']));
+        $this->assertSame('deploy-${{ inputs.target }}', $load['concurrency']['group']);
+        $this->assertFalse($load['concurrency']['cancel-in-progress']);
+        $this->assertSame(['contents' => 'read'], $load['permissions']);
+        $this->assertSame(25, $load['jobs']['run']['timeout-minutes']);
+    }
+
+    public function test_the_abstract_loading_needs_main_and_the_word_live_for_live(): void
+    {
+        $load = $this->workflow('load-abstracts');
+        $guard = $load['jobs']['guard']['steps'][0]['run'];
+
+        $this->assertFalse($load['on']['workflow_dispatch']['inputs']['confirm']['required']);
+        $this->assertStringContainsString('[ "$REF" = "refs/heads/main" ]', $guard);
+        $this->assertStringContainsString('case "$TARGET" in staging|live)', $guard);
+        $this->assertStringContainsString('if [ "$TARGET" = "live" ]', $guard);
+        $this->assertStringContainsString('[ "$CONFIRM" = "live" ]', $guard);
+        $this->assertStringContainsString('case "$STEP" in "trial run"|"load 20"|"load all")', $guard);
+        $this->assertSame('main', $load['jobs']['run']['steps'][0]['with']['ref']);
+    }
+
+    public function test_the_abstract_loading_starts_with_a_trial_run_and_types_in_nothing_but_the_word_live(): void
+    {
+        $inputs = $this->workflow('load-abstracts')['on']['workflow_dispatch']['inputs'];
+
+        $this->assertSame(['target', 'step', 'confirm'], array_keys($inputs));
+        $this->assertSame('choice', $inputs['step']['type']);
+        $this->assertSame('choice', $inputs['target']['type']);
+        $this->assertSame('trial run', $inputs['step']['default']);
+        $this->assertSame(['trial run', 'load 20', 'load all'], $inputs['step']['options']);
+        $this->assertSame('string', $inputs['confirm']['type']);
+        $this->assertDoesNotMatchRegularExpression('/run:[^\n]*\$\{\{/', File::get(base_path('.github/workflows/load-abstracts.yml')));
+    }
+
     public function test_an_upload_never_runs_twice_at_once(): void
     {
         foreach (self::MANUAL as $name) {
@@ -507,7 +549,7 @@ class WorkflowFilesTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(17, $count);
+        $this->assertSame(18, $count);
     }
 
     public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
@@ -528,7 +570,7 @@ class WorkflowFilesTest extends TestCase
             }
         }
         sort($found);
-        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'import-abstracts/run', 'import-members/run', 'import-publications/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback', 'set-membership-kinds/run'], $found);
+        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'import-abstracts/run', 'import-members/run', 'import-publications/run', 'load-abstracts/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback', 'set-membership-kinds/run'], $found);
     }
 
     public function test_every_job_names_its_runner_image(): void

@@ -35,6 +35,12 @@ class DatabaseLog extends Model
     // The import of the earlier database (R2-06): the detail holds the number of entries created.
     public const IMPORTED = 'imported';
 
+    // Completing entries that were there already (R2-27, the import): the detail holds the number of entries.
+    public const COMPLETED = 'completed';
+
+    // Abstracts loaded by DOI (R2-27): the detail holds the number of abstracts found.
+    public const ABSTRACTS_LOADED = 'abstracts_loaded';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

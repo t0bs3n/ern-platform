@@ -1,0 +1,91 @@
+name: Load abstracts by DOI
+
+# Started by hand only, on staging or on live (docs/DEPLOY.md, "Loading abstracts by DOI"). Asks Crossref and, when
+# Crossref has none, OpenAlex for the abstract of every published entry with a DOI and no abstract. Only the DOI goes
+# to those sources. A run stops after 15 minutes; start it again to go on. The output is public: counts and entry
+# numbers only.
+# Typed here: only the word live, and only for the live site. Nothing else is typed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which site. Staging first.'
+        required: true
+        type: choice
+        options:
+          - staging
+          - live
+      step:
+        description: 'What to do. Always start with the trial run.'
+        required: true
+        default: 'trial run'
+        type: choice
+        options:
+          - 'trial run'
+          - 'load 20'
+          - 'load all'
+      confirm:
+        description: 'For the live site, type the word live'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: confirmation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: The right choices, the word live for the live site, the branch main
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          STEP: ${{ inputs.step }}
+          TARGET: ${{ inputs.target }}
+          REF: ${{ github.ref }}
+        run: |
+          # GitHub runs the copy of this file on the chosen branch, so only main may reach the server.
+          [ "$REF" = "refs/heads/main" ] || { echo "Choose the branch main when you press Run workflow."; exit 1; }
+          case "$TARGET" in staging|live) ;; *) echo "Choose staging or live."; exit 1 ;; esac
+          if [ "$TARGET" = "live" ]; then
+            [ "$CONFIRM" = "live" ] || { echo "To load abstracts on the live site, type the word live."; exit 1; }
+          fi
+          case "$STEP" in "trial run"|"load 20"|"load all") ;; *) echo "Choose one of the steps in the list."; exit 1 ;; esac
+
+  run:
+    name: load abstracts by DOI
+    needs: guard
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.target }}
+    timeout-minutes: 25
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+
+      - name: Run the step on the server
+        env:
+          STEP: ${{ inputs.step }}
+          TARGET: ${{ inputs.target }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          PHP_BIN: ${{ vars.PHP_BIN }}
+        run: |
+          case "$STEP" in
+            "trial run") WORD=trial ;;
+            "load 20") WORD=first20 ;;
+            "load all") WORD=all ;;
+            *) echo "Choose one of the steps in the list."; exit 1 ;;
+          esac
+          bash scripts/deploy.sh load-abstracts "$TARGET" "$WORD"

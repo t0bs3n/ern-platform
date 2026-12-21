@@ -19,10 +19,11 @@ use Illuminate\Support\Str;
  */
 #[Fillable([
     'type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'topic', 'open_access',
-    'summary', 'abstract', 'source', 'source_id', 'legacy_id', 'added_at', 'checked_at',
+    'summary', 'abstract', 'keywords', 'source', 'source_id', 'legacy_id', 'added_at', 'checked_at',
 ])]
 // The abstract of the publication is for signed-in members only (R2-06): it never leaves through toArray or JSON.
-#[Hidden(['abstract'])]
+// Where it came from and when it was asked for (R2-27) stay inside with it.
+#[Hidden(['abstract', 'abstract_source', 'abstract_loaded_at'])]
 class Publication extends Model
 {
     /** @use HasFactory<PublicationFactory> */
@@ -63,6 +64,9 @@ class Publication extends Model
         'ja' => 'Japanese', 'ko' => 'Korean', 'id' => 'Indonesian', 'hr' => 'Croatian', 'el' => 'Greek',
     ];
 
+    /** Where the abstract of an entry came from (R2-27): the import table, a source, or the team. */
+    public const ABSTRACT_SOURCES = ['table', 'crossref', 'openalex', 'editor'];
+
     /** Where the details of an entry came from (shown in "About this entry"). */
     public const SOURCES = ['import', 'crossref', 'openalex', 'pubmed', 'manual'];
 
@@ -76,6 +80,7 @@ class Publication extends Model
             'open_access' => 'boolean',
             'added_at' => 'datetime',
             'checked_at' => 'datetime',
+            'abstract_loaded_at' => 'datetime',
         ];
     }
 
@@ -107,6 +112,27 @@ class Publication extends Model
     {
         $url = trim((string) $value);
         $this->attributes['url'] = preg_match('#^https://[^\s<>"]+$#i', $url) && filter_var($url, FILTER_VALIDATE_URL) ? $url : null;
+    }
+
+    /**
+     * The keywords as a list ("a; b; c" becomes a, b, c). The text was normalized when it was saved.
+     *
+     * @return list<string>
+     */
+    public function keywordList(): array
+    {
+        return array_values(array_filter(array_map('trim', explode(';', (string) $this->keywords)), fn (string $word) => $word !== ''));
+    }
+
+    /**
+     * The team changed the abstract (R2-27): written text counts as the team's own and is never loaded over;
+     * an emptied abstract is not asked for again either. The caller saves.
+     */
+    public function markAbstractEdited(): void
+    {
+        // An abstract the team emptied keeps the source `editor`: neither the loader nor the import fills it again.
+        $this->abstract_source = 'editor';
+        $this->abstract_loaded_at = now();
     }
 
     /** Where "Open at the publisher" leads: the DOI, or else an https address, or nowhere. */

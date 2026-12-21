@@ -553,6 +553,35 @@ class DeployScriptTest extends TestCase
         }
     }
 
+    public function test_deploy_script_maps_the_abstract_loading_steps(): void
+    {
+        foreach (['staging', 'live'] as $target) {
+            [$code, $out] = $this->deploy('--dry-run load-abstracts '.$target.' trial');
+            $this->assertSame(0, $code, $out);
+            $this->assertStringContainsString('artisan ern:load-abstracts --dry-run --no-interaction', $out);
+
+            [$code, $out] = $this->deploy('--dry-run load-abstracts '.$target.' first20');
+            $this->assertSame(0, $code, $out);
+            $this->assertStringContainsString('artisan ern:load-abstracts --limit=20 --no-interaction', $out);
+
+            [$code, $out] = $this->deploy('--dry-run load-abstracts '.$target.' all');
+            $this->assertSame(0, $code, $out);
+            $this->assertStringContainsString('artisan ern:load-abstracts --no-interaction', $out);
+            $this->assertStringNotContainsString('--dry-run --no-interaction', $out);
+            $this->assertStringNotContainsString('--limit', $out);
+        }
+    }
+
+    public function test_deploy_script_refuses_a_bad_abstract_loading_step(): void
+    {
+        foreach (['trial;id', 'ALL', 'import', ''] as $bad) {
+            [$code, $out] = $this->deploy(trim('--dry-run load-abstracts staging '.$bad));
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString('Name the step: trial, first20 or all.', $out);
+            $this->assertStringNotContainsString('artisan', $out);
+        }
+    }
+
     public function test_reset_two_factor_stops_without_an_address(): void
     {
         [$code, $out] = $this->deploy('--dry-run reset-two-factor staging');

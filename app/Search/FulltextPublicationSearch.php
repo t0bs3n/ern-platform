@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The search on the server: MySQL's full-text index over title, authors, venue, summary and abstract,
+ * The search on the server: MySQL's full-text index over title, authors, venue, summary, abstract and keywords,
  * every word required, best match first. Words the index cannot hold (shorter than three
  * letters, or what the server sets, or on MySQL's list of stop words) are searched with LIKE
  * instead. Only the start of a word matches ("sport" does not find "esports"); the LIKE search
