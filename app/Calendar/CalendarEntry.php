@@ -22,7 +22,15 @@ final class CalendarEntry
         public readonly string $timezone,
         public readonly ?string $place,
         public readonly ?string $link,
+        /** The address of a calendar file of its own (a lecture's, R3-13). Null: the entry's file is `/events/{uid}.ics` (R6-13). */
+        public readonly ?string $file = null,
     ) {}
+
+    /** The "Add to calendar" address of this entry (R6-13). */
+    public function fileUrl(): string
+    {
+        return $this->file ?? route('events.entry', $this->uid);
+    }
 
     /** The moment after which the entry is over. */
     public function endsAt(): CarbonImmutable

@@ -2927,7 +2927,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - After the commit of a take-down: one line in `press-YYYY-MM.txt` through `WithdrawalRecord::appendPressSafely()` (`<unix seconds> press <id> <found_at> hidden`), so that a restore takes it down again (R6-10 reads it). Add the file name to `prune()` and `BackupCopy`.
 - Test: show, leave out, take down and show again, each with its log line; "Show all on this page" shows only waiting items of the page and skips forged ids; a take-down writes one record line and a refused one none; the record line holds no title or name; titles with `<script>` show as text; the page holds no outside HTML, no `<img>` and no outside script; access as stated for the release.
 
-### [ ] R6-05 Press in the member area, and the news page box
+### [x] R6-05 Press in the member area, and the news page box (2026-12-20)
 - Model: sonnet
 - Needs: R6-04, R6-01
 - Can: A member reads the approved headlines of the esports press, by source, and opens each at its source; members and guests find both member lists from the news page.
@@ -2978,7 +2978,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Change the second half of sentence 1, and sentences 7 and 8, of "Changes to earlier sections" in `docs/DATA_MODEL.md`.
 - Test: due after 7 days and not before, monthly the same; nothing new means no e-mail but the time moves; an entry added before the time is never sent again; a hidden or merged entry never; at most 10 per search and "and <k> more"; the subject holds no search word and the body escapes a label with `<script>`; both headers are present and their link stops the e-mails through R6-07; one recipient, the bare address, a plain-text version; a member who sent "End my membership", an ended member and one whose searches are all "No e-mail" get nothing; the job waits while an e-mail to all members or decisions are going out; the batch limit; a mail server error rolls back and stops; an unusable address moves on; two runs at once send once; nothing in the jobs table or the log holds an address, a token or a search word.
 
-### [ ] R6-09 Keeping periods for release 6
+### [x] R6-09 Keeping periods for release 6 (2026-12-20)
 - Model: opus
 - Needs: R6-04, R6-07, R6-08, question 5
 - Can: Old press headlines and the stop links of old e-mails are deleted when the privacy policy says so, without anyone remembering to.
@@ -2990,7 +2990,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Add the sentence of "Changes to earlier sections" point 5 to `docs/DATA_MODEL.md`, and check that "Download my data" holds everything of this release that is about the member (the two values of R6-06) and nothing of another member: an editor's checks of headlines and added sources are team work and stay out, like the final editor's decisions (R5-16).
 - Test: each rule on the day before and the day after its limit; the log line holds a count only; a restore runs both; an editor's download has no press data.
 
-### [ ] R6-10 A restore keeps stopped e-mails stopped and taken-down headlines down
+### [x] R6-10 A restore keeps stopped e-mails stopped and taken-down headlines down (2026-12-20)
 - Model: opus
 - Needs: R6-04, R6-06, R6-07, R6-09, R5-19
 - Can: After a backup is restored, a member who stopped the saved-search e-mails after the backup gets none, a headline an editor took down stays down, and nobody gets the same entries twice.
@@ -2998,7 +2998,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Like R5-19. `WithdrawalRecord::searchEntries()` and `pressEntries()` read `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (the writing exists from R6-04, R6-06 and R6-07), with the same rules for damaged files and cut-off lines. In `ern:restore-backup`, after the migration and the existing reapply steps: `App\Database\ReapplyStoppedDigests` sets `email_frequency` to `none` for each `search` line (id and creation time match) and for all searches of each `member` line (user id and the account's creation time match), lines at or after the backup time minus 5 minutes; `App\Press\ReapplyPressTakeDowns` sets each matching `shown` headline to `left_out` with `decided_by` empty and `decided_at` the line's time, and one `content_log` line `press` / `hidden` without actor; then every saved search with e-mails on gets `digest_checked_at` now (nothing is mailed twice); then R6-09's two commands. It never switches e-mails on and never shows a headline. Output: "Saved-search e-mails stopped again: <n> searches, <m> members. Press headlines taken down again: <k>." and, when the backup is older than the record, a fixed sentence. Write the steps into `docs/DEPLOY.md`: headlines shown, left out or found after the backup and the press sources changed since are lost or back (the editors check the list and the sources before 05:30 UTC); stop links of e-mails sent after the backup no longer work, and their page tells how to stop the e-mails after signing in. No migration.
 - Test: a stop after the backup date is applied again and one before it changes nothing; a member line stops all of that member's searches and none of another; a take-down after the backup date is applied again; a row with another creation time is left alone; `digest_checked_at` is now for every search with e-mails on; the record and the output hold no search word, title, name or address; a damaged file stops the restore before anything changes; pinned dates.
 
-### [ ] R6-11 Overview lines for press and saved-search e-mails
+### [x] R6-11 Overview lines for press and saved-search e-mails (2026-12-21)
 - Model: sonnet
 - Needs: R6-03, R6-04, R6-08
 - Can: Editors see on the admin overview when headlines wait or a source keeps failing; admins see when saved-search e-mails are stuck.
@@ -3017,7 +3017,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Nothing else on the page changes; the lecture rows still never name the speaker (R3-13).
 - Test: the headings in order, an entry spanning two months under its first month, an all-day entry in a zone ahead of UTC under the right month; each timed entry has a `<time>` with a UTC value; exactly one h1; no external script; the chips keep working without scripts.
 
-### [ ] R6-13 "Add to calendar" for one event
+### [x] R6-13 "Add to calendar" for one event (2026-12-21)
 - Model: sonnet
 - Needs: R6-12, question 4
 - Can: A visitor adds one event or deadline to their own calendar with one button, in their own time zone.
@@ -3028,7 +3028,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Add the address to `docs/DECISIONS.md` section 2 (`#events`: `/events`, feed `/events.ics`, one entry `/events/{entry}.ics`).
 - Test: the file is valid with the event's `TZID`, the same `UID` as in `/events.ics`, and a title with a control character, a comma and a semicolon; an unknown, a past and a draft-conference entry answer 404; no `Set-Cookie`; the button on every row with its label; the lecture row links to the lecture's file; the limit.
 
-### [ ] R6-14 Privacy list for release 6
+### [x] R6-14 Privacy list for release 6 (2026-12-21)
 - Model: sonnet
 - Needs: R6-09, R6-08, question 2, question 5
 - Can: The board has what it needs to write the privacy sections for the press, the new articles and the saved-search e-mails.
@@ -3048,7 +3048,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R6-08
 - Tobi: See `docs/HUMAN_TODO.md`, R6-17. In the all-inkl customer area, check that the domain of the sending address has SPF and DKIM switched on (large mail services show the "Unsubscribe" button only then, and they treat mail without them as spam), and confirm the mailbox limit for ERN's package if R8-25 has not done it yet. Tell Claude what you found (not secrets).
 
-### [ ] R6-18 Accessibility and phone pass
+### [x] R6-18 Accessibility and phone pass (2026-12-21)
 - Model: sonnet
 - Needs: R6-01, R6-02, R6-03, R6-04, R6-05, R6-06, R6-07, R6-08, R6-11, R6-12, R6-13
 - Can: Every page of release 6 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
@@ -3058,7 +3058,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - With scripts off: the two member tabs, the source chips, "How often" with its "Save" button, the stop page (GET and the button), every Content tab form of the press, the events page and its calendar files. Read the saved-search e-mail in HTML and plain text at phone width. Extend the R1-20 test to the new public addresses (`/events/{entry}.ics` and the stop page with an invented token). Write what could only be checked by reading the code into the hand-over note.
 - Test: every new public address answers with exactly one h1 and a title (the calendar file answers 200 with `text/calendar`); no outside script, frame or image on the two member tabs, the stop page and `/events`; no `{!!` in the new views and mails.
 
-### [ ] R6-19 Release notes and check sheet
+### [x] R6-19 Release notes and check sheet (2026-12-21)
 - Model: sonnet
 - Needs: R6-18, R6-10, R6-14
 - Can: A person who did not build the release can check it.

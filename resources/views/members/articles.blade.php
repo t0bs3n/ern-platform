@@ -4,7 +4,7 @@
     <div class="container-ern content-wrap x-stack">
         <h1 style="font-size:1.75rem">New articles</h1>
 
-        @include('members._tabs', ['active' => 'articles', 'newArticlesCount' => $newArticlesCount])
+        @include('members._tabs', ['active' => 'articles', 'newArticlesCount' => $newArticlesCount, 'pressCount' => $pressCount])
 
         <div class="x-stack" style="gap:1rem">
             <p class="x-small x-muted x-lead" style="margin:0">{{ $newArticlesCount }} {{ $newArticlesCount === 1 ? 'article' : 'articles' }} since {{ $since->format('j F Y') }}, picked up automatically from Crossref, OpenAlex and PubMed. A click opens the entry in the database.</p>

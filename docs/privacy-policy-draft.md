@@ -2,12 +2,12 @@
 
 ## Note to the board (not part of the policy)
 
-This is a draft, written on 9 December 2026 from the platform's technical documents (`docs/STATUTES.md`, `docs/DECISIONS.md`, `docs/DATA_MODEL.md`, `docs/HUMAN_TODO.md`, `docs/BACKLOG.md`, `docs/privacy-release-3.md`, `docs/privacy-release-8.md`, `docs/privacy-release-4.md`, `docs/privacy-release-5.md`) and checked against the platform's code where possible. It is not legal advice. Please check every section, and if possible have someone with data protection knowledge read it before it is published. The German statutes are binding; the summary used here is a working summary.
+This is a draft, written on 9 December 2026 from the platform's technical documents (`docs/STATUTES.md`, `docs/DECISIONS.md`, `docs/DATA_MODEL.md`, `docs/HUMAN_TODO.md`, `docs/BACKLOG.md`, `docs/privacy-release-3.md`, `docs/privacy-release-8.md`, `docs/privacy-release-4.md`, `docs/privacy-release-5.md`, `docs/privacy-release-6.md`) and checked against the platform's code where possible. It is not legal advice. Please check every section, and if possible have someone with data protection knowledge read it before it is published. The German statutes are binding; the summary used here is a working summary.
 
 How to read it:
 
 - Text in square brackets, like `[postal address of the association]`, is a fact only the board knows. Fill it in or delete the sentence.
-- Sections marked `[applies once ... is live]` describe parts that are planned but not yet built. Leave them out of the published text until that part goes live, or keep them with the marker.
+- Sections marked `[applies once ... is live]` describe parts that are planned but not yet built. Leave them out of the published text until that part goes live, or keep them with the marker. Text marked `[until ... is live]` is true only until then: delete it when that part goes live.
 - The policy goes into the admin area as the page "Privacy Policy". The live upload stays blocked until the placeholder text there is replaced.
 
 ### Placeholders to fill in
@@ -45,6 +45,7 @@ How to read it:
 31. [where the board keeps the signed original of the minutes of each General Assembly]
 32. [e-mail address of the conference team for corrections and removal of abstracts] (the platform's conference address is `ernc@esportsresearch.net`; the board confirms)
 33. [where the board keeps the presenters' agreements, the sponsors' agreements and the host's registration terms, and for how long]
+34. [names of the press sources] (the board chooses them in R6-16; release 6)
 
 ### Points where the statutes and the platform differ, or where the board must decide
 
@@ -97,6 +98,7 @@ This policy covers:
 
 - the public website esportsresearch.net, including the research database, the teaching library, the events list and the feeds;
 - the member area and the member platform (applying, your profile, the member directory, messages between members, the General Assembly pages);
+- the esports press headlines and the e-mails about new matches of your saved searches [applies once release 6 is live];
 - the conference pages (abstracts, program, sponsors, the Book of Abstracts, your agenda) [applies once release 4 is live];
 - sending an abstract to a conference, and the review of it (authors, reviewers, the final editor and the conference team) [applies once release 5 is live];
 - the admin area, as far as it holds data about you;
@@ -132,6 +134,10 @@ If you press "Save" on a publication or "Save this search" without an account, y
 
 The site offers RSS feeds (news, new database entries, saved searches) and calendar files for events. They contain public content only. The feed address of a saved search contains its words. Anyone who has the address can read the feed, which lists only public entries.
 
+**One event in your calendar** [applies once release 6 is live]. On the events page, "Add to calendar" gives you a file with that one event or deadline: title, kind, time, place and link, as in the calendar subscription. It holds the same public text as the page and adds no name (a lecture's file never names the speaker). It is made on request; nothing is stored, and no cookie is set. To stop misuse, these requests are counted per network in coded form, like the other limits.
+
+**Times in your own time zone** [applies once release 6 is live]. The events page can show each time also in your own time zone. Your browser works this out itself; your time zone is never sent to ERN.
+
 **Your agenda as a calendar file** [applies once release 4 is live]. "Add my agenda to my calendar" gives you a file to download. For a member it is made from the account's agenda, for a visitor from the talk numbers the browser sends with the button. It holds titles, times, rooms and links of public program entries, and no name, no author and no speaker. It is made on request. It is not stored, logged or kept, and there is no address to subscribe to.
 
 ### Embedded videos
@@ -147,6 +153,7 @@ Buttons such as "Watch on YouTube", the podcast episodes, ORCID iDs and the soci
 The server itself contacts a few outside services. None of these requests contain data about visitors or members:
 
 - **Crossref, OpenAlex and PubMed:** once a day the server asks these research databases for new articles with fixed search words ("esports", "e-sports", "electronic sports", "competitive gaming"). When a team member adds an entry by its DOI, the server asks Crossref for that DOI. The requests carry ERN's shared contact address, as these services ask automated programs to do.
+- **Esports press sites chosen by the board** [applies once release 6 is live]: once a day, and when an editor asks for it, the server reads the public news feeds of a few esports news sites ([names of the press sources]). The request carries only the server's own address and the program name "ERN-Platform/1.0", never anything about members or visitors.
 - **Have I Been Pwned:** when someone sets a password, the server checks whether it is a known leaked password (section 10). Only the first five characters of a code made from the password leave the server. Nothing about the person is sent.
 - **Article check with Anthropic's Claude Haiku [applies once the article check is switched on]:** the titles and abstracts of public articles found by the daily search are sent to Anthropic, so that a language model can suggest whether an article is about esports and which topic fits. Never member data, never anything about visitors. The check is switched off at present.
 
@@ -268,7 +275,15 @@ A member can be expelled by the General Assembly on the board's request; the mem
 
 ## 6. The research database
 
-**Saved library and saved searches.** Signed-in members can save publications (up to 500) and searches (up to 50). Only you see them. They are deleted when you remove them, and when your membership ends. They are part of "Download my data". The search words of a saved search are never written to a log or an e-mail. For saving without an account, see section 3.
+**Saved library and saved searches.** Signed-in members can save publications (up to 500) and searches (up to 50). Only you see them. They are deleted when you remove them, and when your membership ends. They are part of "Download my data". The search words of a saved search are never written to a log. They are never written to an e-mail. [until release 6 is live] For saving without an account, see section 3.
+
+**E-mails about new matches** [applies once release 6 is live]. For each saved search you choose "Every week", "Every month" or "No e-mail". A search you save from now on starts with "Every week", and the page tells you so; searches saved earlier, or moved from your browser, start with "No e-mail". We store your choice and when we last looked for new entries. The e-mail goes only to your account's e-mail address. Its subject gives only the number of new entries; its text names your own searches by their words, with the new public entries. The search words are never written to a log. [the board's advisor confirms the legal basis, section 12]
+
+**Stopping the e-mails** [applies once release 6 is live]. Every e-mail has a link (and the "Unsubscribe" button of many mail programs) that stops all your saved-search e-mails at once, without signing in. Your searches stay. For each e-mail we keep only a coded form of its link with the time it was sent, for 180 days, so the link works; the link itself is never stored. When your membership ends, these are deleted at once. "Download my data" lists the days on which such an e-mail was sent to you.
+
+**New articles** [applies once release 6 is live]. The member area lists the newest public database entries. Nothing is recorded about what you open.
+
+**Esports press** [applies once release 6 is live]. The member area shows headlines from the esports news sites in section 3. We keep only the headline, its link, its date, the site and one category, never the article's text, an image or its author. An editor checks each headline before members see it. Headlines can name people in esports; an editor takes a headline down on request. When you open a headline, the article opens on the news site in a new tab: that site then sees your visit (your internet address and browser details, and its own cookies) under its own privacy policy, but it is not told the address of the member area. We do not record which headline you open. Editors' checks are recorded with their account number and an action word, as other team actions.
 
 **Problem reports.** Anyone can report a problem with a database entry. The report is stored without a name, e-mail address or internet address: only the text you write (up to 1,000 characters) and the entry it belongs to. Please do not write personal data into it. Database team members see reports. A report is deleted 30 days after it was dealt with.
 
@@ -430,7 +445,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Records of team accounts.** For accounts with a role beyond member, each sign-in is recorded with the time and a coded value of the network (no address), for 90 days. Role changes, exports and content changes are recorded for 2 years, with numbers and action words only.
 - **Backups.** The database is backed up every night. Backups are kept for 30 days, so deleted data stays in them for up to 30 more days. Backups lie in a private folder on the server that cannot be opened from the web. [applies once release 8 is live] The record of who has voted and the ballots are never in a backup. The list of members left out of a vote is in the backups like other data.
 - **Encrypted copy outside the hosting** [applies once this is live; built in R1-34]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address], in the EU [confirm with Koofr]). It also holds the coded list of ended memberships and the record of withdrawn permissions. It is kept 30 days [Koofr trash period, if any: files the platform deleted may stay in Koofr's trash until it is emptied] and can be read only with a key that is kept offline by [roles of the people who keep the backup key].
-- **Restores** apply again every ended membership and every withdrawn speaker permission in the teaching library made after the backup, before the site comes back. [applies once release 8 is live] A restore also cancels votes that were open in the backup and confirms votes that were closed, with the counts stored at closing. A restore also applies again a presenters' agreement that was withdrawn, an abstract that was hidden on request and an abstract that was deleted after the backup. [applies once release 4 is live] A restore also deletes again a submission that an admin deleted on request, and a draft that its author deleted, after the backup, and sends no decision by itself. Submissions, drafts and revisions made after the backup are lost and must be sent again. [applies once release 5 is live]
+- **Restores** apply again every ended membership and every withdrawn speaker permission in the teaching library made after the backup, before the site comes back. [applies once release 8 is live] A restore also cancels votes that were open in the backup and confirms votes that were closed, with the counts stored at closing. A restore also applies again a presenters' agreement that was withdrawn, an abstract that was hidden on request and an abstract that was deleted after the backup. [applies once release 4 is live] A restore also deletes again a submission that an admin deleted on request, and a draft that its author deleted, after the backup, and sends no decision by itself. Submissions, drafts and revisions made after the backup are lost and must be sent again. [applies once release 5 is live] A restore also stops again the saved-search e-mails that a member stopped after the backup, takes down again the press headlines that an editor took down after it, and never switches e-mails on or shows a headline by itself. The links in saved-search e-mails sent after the backup no longer work; you can stop the e-mails after signing in. [applies once release 6 is live]
 - **The hosting provider** keeps its own backups for [all-inkl backup period]. Profile photos and the signed minutes of assemblies are files and not in our backups (only their file names in the database are), but the hosting's own file backups may keep a deleted photo for that period.
 
 ## 11. How long we keep data
@@ -468,6 +483,11 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 | E-mails to all members (subject, text, counts) | 2 years after sending [proposed: the board confirms]; an invitation as long as its assembly |
 | List of members an e-mail could not reach | 90 days after sending (an invitation: 90 days after the assembly), or when the membership ends |
 | Former board members on About Us (name and years) | No end date: part of the association's history [the board confirms] |
+| Choice of e-mails for a saved search, and when we last looked | With the search: until you remove it, or your membership ends [applies once release 6 is live] |
+| Coded link of a saved-search e-mail, with the time it was sent | 180 days, or until your membership ends [applies once release 6 is live] |
+| Press headlines waiting for a check, left out or taken down | 30 days after they were found or decided [proposed: the board confirms] [applies once release 6 is live] |
+| Press headlines shown to members | 12 months after the article's date [proposed: the board confirms] [applies once release 6 is live] |
+| Record of stopped e-mails and taken-down headlines (numbers only) | About 45 days after the end of its month [applies once release 6 is live] |
 | Your conference agenda (account) | Until you remove a talk, your membership ends, or 90 days after the conference's last day. [applies once release 4 is live] |
 | Your conference agenda without an account | On your device, until you clear this site's data. [applies once release 4 is live] |
 | Author claim on an abstract | Until you withdraw it or your membership ends; refused: 90 days after the decision. [applies once release 4 is live] |
@@ -494,6 +514,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Consent** (Art. 6 (1) (a) GDPR): listing yourself in the member directory and showing your Discord name; your profile photo and showing it on About Us; the speaker permissions for recordings, transcripts and slides; publishing a speaker's name in the program; loading a YouTube or Twitch player; saving in your browser without an account. You can withdraw consent at any time, with effect for the future.
 - **The conference archive and pages** (authors' names and institutions, the program, sponsors) [applies once release 4 is live]: Art. 6 (1) (f) GDPR, the interest of ERN and of research in a public record of its conferences. Recordings and transcripts: your agreement (Art. 6 (1) (a)). Your agenda and your claims: Art. 6 (1) (b) and (a) [the board's advisor confirms]. Sponsors: the sponsor's agreement. You can object (section 14). [marked for the board]
 - **Sending an abstract and its review** [applies once release 5 is live]: for authors, taking part in the call for abstracts, Art. 6 (1) (b) GDPR; for reviewers and the final editor, and the review process itself, the legitimate interest of ERN in a fair review, Art. 6 (1) (f). The co-authors named by the corresponding author: the same interest and the corresponding author's confirmation that they agree; they can ask the conference team for correction or removal. [the board's advisor confirms]
+- **Saved-search e-mails** [applies once release 6 is live]: the service you chose in your saved library, Art. 6 (1) (b) GDPR, or your consent, Art. 6 (1) (a), which you withdraw with "No e-mail" or the link in each e-mail. [the board's advisor chooses one] **Press headlines** [applies once release 6 is live]: the legitimate interest of ERN in showing members current esports news, Art. 6 (1) (f). You can object (section 14). [the board's advisor confirms]
 - **Necessary storage on your device** (§ 25 (2) no. 2 TDDDG): the session cookie and the browser list are strictly necessary for features you use.
 
 ## 13. Who receives data
@@ -532,7 +553,7 @@ You have the right to:
 - **withdraw consent** at any time, with effect for the future (Art. 7 (3)), for example by switching off your directory listing or withdrawing a speaker permission;
 - **complain** to a supervisory authority (Art. 77). The authority for ERN is the Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen (LDI NRW). You can also complain to the authority where you live or work.
 
-**"Download my data."** Members can download a file with the data the platform stores about them, under "My details". It contains your account details, your directory settings, saved publications and searches, your lecture proposals with permissions, materials and feedback, your roles, your kind of membership and honorary mark, your choice of invitations by post and its date, your photo and the switch for your photo on About Us, the assemblies you attended with the times you came and left and whether an admin added you to an attendance list, and the dates of your membership, application and agreement. [applies once release 4 is live] It also has the talks in your conference agenda (conference, title, start time and when you added it) and your claims on abstracts (section 8). It also has your own submissions in full as you typed them (also drafts, with your e-mail address, the co-authors, the version before a revision, and the decisions that were sent to you with their feedback) and, if you are a reviewer, the reviews you wrote (recommendation, comments and times, also reviews you handed back). [applies once release 5 is live]
+**"Download my data."** Members can download a file with the data the platform stores about them, under "My details". It contains your account details, your directory settings, saved publications and searches, your lecture proposals with permissions, materials and feedback, your roles, your kind of membership and honorary mark, your choice of invitations by post and its date, your photo and the switch for your photo on About Us, the assemblies you attended with the times you came and left and whether an admin added you to an attendance list, and the dates of your membership, application and agreement. [applies once release 4 is live] It also has the talks in your conference agenda (conference, title, start time and when you added it) and your claims on abstracts (section 8). It also has your own submissions in full as you typed them (also drafts, with your e-mail address, the co-authors, the version before a revision, and the decisions that were sent to you with their feedback) and, if you are a reviewer, the reviews you wrote (recommendation, comments and times, also reviews you handed back). [applies once release 5 is live] For each saved search it also has your choice of e-mails and when we last looked for new entries, and it lists the days on which a saved-search e-mail was sent to you. [applies once release 6 is live]
 
 It does not contain:
 

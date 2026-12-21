@@ -1,8 +1,8 @@
-{{-- Everything is escaped with {{ }}: a title or a search word can hold any characters. No {!! here. --}}
+{{-- Everything is escaped with {{ }}: a title or a search word can hold any characters. No unescaped echo here. --}}
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>New entries in the ERN database</title></head>
-<body style="font-family: system-ui, sans-serif; line-height: 1.6; color: #1f2329;">
+<body style="font-family: system-ui, sans-serif; line-height: 1.6; color: #1f2329; overflow-wrap: anywhere; word-wrap: break-word; word-break: break-word;">
     <p>New entries in the ERN database match your saved searches.</p>
     @foreach ($sections as $section)
         <h2 style="font-size: 1.1em; margin: 1.5em 0 0.5em;">{{ $section['label'] }}</h2>

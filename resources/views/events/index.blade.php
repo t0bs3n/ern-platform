@@ -16,7 +16,7 @@
     <div class="container-ern content-wrap x-stack">
         <nav class="x-chips" aria-label="Kind of event">
             @foreach (['' => 'Everything', 'Conference' => 'Conferences', 'Lecture' => 'Lectures', 'Deadline' => 'Deadlines', 'Association' => 'Association'] as $value => $label)
-                <a class="x-chip" href="{{ $value === '' ? route('events.index') : route('events.index', ['kind' => $value]) }}"{!! ($kind ?? '') === $value ? ' aria-current="page"' : '' !!}>{{ $label }}</a>
+                <a class="x-chip" href="{{ $value === '' ? route('events.index') : route('events.index', ['kind' => $value]) }}"@if (($kind ?? '') === $value) aria-current="page"@endif>{{ $label }}</a>
             @endforeach
         </nav>
         <p class="x-small x-muted" style="margin:0" data-events-note>Times are shown in the time zone of the event, which is named next to the time. Dates without a time are deadlines that end with the day.</p>
@@ -29,7 +29,7 @@
                     <h2 class="x-h2" id="month-{{ $month }}">{{ $group->first()->monthLabel() }}</h2>
                     <ul class="x-list">
                         @foreach ($group as $entry)
-                            <li class="x-item"{!! $entry->allDay ? '' : ' data-conference-zone="'.e($entry->timezone).'"' !!}>
+                            <li class="x-item"@unless ($entry->allDay) data-conference-zone="{{ $entry->timezone }}"@endunless>
                                 <div class="x-item-row x-admrow">
                                     @if ($entry->link)
                                         <a class="x-item-main x-plainlink" href="{{ $entry->link }}">
@@ -46,7 +46,10 @@
                                     @else
                                         </div>
                                     @endif
-                                    <span class="x-tag x-grey">{{ $entry->kind }}</span>
+                                    <span class="x-row">
+                                        <span class="x-tag x-grey">{{ $entry->kind }}</span>
+                                        <a class="btn btn-outline x-btn-sm" href="{{ $entry->fileUrl() }}" aria-label="Add {{ $entry->title }} to my calendar">Add to calendar</a>
+                                    </span>
                                 </div>
                             </li>
                         @endforeach

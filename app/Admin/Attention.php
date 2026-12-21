@@ -4,13 +4,17 @@ namespace App\Admin;
 
 use App\Assembly\AssemblyAttention;
 use App\Backup\BackupCopy;
+use App\Calendar\CalendarEntry;
 use App\Conference\SubmissionAttention;
 use App\Database\CandidateQueue;
 use App\Database\SearchStatus;
 use App\Models\MembershipApplication;
 use App\Models\News;
 use App\Models\Notice;
+use App\Models\PressItem;
+use App\Models\PressSource;
 use App\Models\PublicationReport;
+use App\Models\SystemValue;
 use App\Models\User;
 use App\Teaching\ProposalQueue;
 use App\Teaching\TeachingAttention;
@@ -85,6 +89,11 @@ final class Attention
             if ($noticeDrafts > 0) {
                 $items[] = ['text' => $noticeDrafts.' '.($noticeDrafts > 1 ? 'notices are' : 'notice is').' still a draft', 'owner' => 'Editor', 'action' => 'Open the content', 'url' => route('admin.tab', 'content')];
             }
+            array_push($items, ...$this->pressLines());
+        }
+
+        if (Gate::allows('administer') && ($digests = $this->digestLine()) !== null) {
+            $items[] = $digests;
         }
 
         if (Gate::allows('administer') && ($overdue = BackupCopy::overdueSentence()) !== null) {
@@ -92,6 +101,49 @@ final class Attention
         }
 
         return $items;
+    }
+
+    /** A source is warned about after this many days in a row with a failed collection (R6-11). */
+    public const PRESS_WARN_AFTER_DAYS = 3;
+
+    /** Saved-search e-mails are warned about when they have been paused for longer than this (R6-11). */
+    public const DIGESTS_WARN_AFTER_MINUTES = 30;
+
+    /**
+     * R6-11: headlines waiting for the editor's check, and active sources that failed for days. Names a source, never a member.
+     *
+     * @return list<array{text: string, owner: string, action: string, url: string}>
+     */
+    private function pressLines(): array
+    {
+        $lines = [];
+        $waiting = PressItem::where('status', PressItem::WAITING)->count();
+        if ($waiting > 0) {
+            $lines[] = ['text' => $waiting.' press '.($waiting > 1 ? 'headlines wait' : 'headline waits').' for a check', 'owner' => 'Editor', 'action' => 'Check', 'url' => route('admin.content.press.index')];
+        }
+        $failing = PressSource::where('status', PressSource::ACTIVE)->where('failures', '>=', self::PRESS_WARN_AFTER_DAYS)
+            ->orderByDesc('failures')->orderBy('name')->orderBy('id')->get(['id', 'name', 'failures']);
+        foreach ($failing as $source) {
+            $lines[] = ['text' => 'The press source '.$source->name.' has failed for '.$source->failures.' days', 'owner' => 'Editor', 'action' => 'Open the sources', 'url' => route('admin.content.press.sources.index')];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * R6-11: the saved-search e-mails are paused (R6-08) for more than 30 minutes. Names no member and no search.
+     *
+     * @return array{text: string, owner: string, action: string, url: string}|null
+     */
+    private function digestLine(): ?array
+    {
+        $since = SystemValue::time(SystemValue::DIGESTS_PAUSED_AT);
+        if ($since === null || $since->gte(now()->subMinutes(self::DIGESTS_WARN_AFTER_MINUTES))) {
+            return null;
+        }
+        $zone = 'Europe/Berlin';
+
+        return ['text' => 'Saved-search e-mails could not be sent since '.$since->setTimezone($zone)->format('j F Y, H:i').' ('.CalendarEntry::zoneName($zone).')', 'owner' => 'Admin', 'action' => 'Open the System page', 'url' => route('admin.tab', 'system')];
     }
 
     /**

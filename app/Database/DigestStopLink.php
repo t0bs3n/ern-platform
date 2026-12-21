@@ -3,6 +3,7 @@
 namespace App\Database;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -56,6 +57,15 @@ final class DigestStopLink
         $user = User::find($row->user_id);
 
         return $user === null || $user->membership_ended_at !== null ? null : $user;
+    }
+
+    /**
+     * Deletes the rows whose link no longer works: the exact complement of find() (created_at on or before now minus KEEP_DAYS), so
+     * no row goes while its link still works and none stays that does not. Returns the number (R6-09).
+     */
+    public static function deleteOld(CarbonImmutable $now): int
+    {
+        return DB::table('digest_stop_links')->where('created_at', '<=', $now->subDays(self::KEEP_DAYS))->delete();
     }
 
     /** The address in the e-mail: built from the configured site address, never from the request. */
