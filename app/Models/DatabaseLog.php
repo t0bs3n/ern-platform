@@ -32,6 +32,9 @@ class DatabaseLog extends Model
     // Merging duplicates (R2-20): the detail holds "into entry <id>".
     public const MERGED = 'merged';
 
+    // The import of the earlier database (R2-06): the detail holds the number of entries created.
+    public const IMPORTED = 'imported';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

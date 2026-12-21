@@ -127,7 +127,7 @@
                     <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('admin.members.by-post') }}">Invite in writing</a></p>
                 @endcan
                 @if ($assembly->invitationLate())
-                    <p class="x-small" role="alert" style="margin:0">Some invitations went out fewer than 14 days before the assembly. Ask the board whether it is properly called (statutes § 13 (4)).</p>
+                    <p class="x-small" role="alert" style="margin:0">Some invitations went out fewer than 14 days before the assembly, so it is not properly called (statutes § 13 (4)). Move the date, or cancel the assembly and invite again.</p>
                 @endif
                 @if ($assembly->invitationStopped())
                     <p class="x-small" role="alert" style="margin:0">Sending the invitation was stopped after {{ (int) $mailing->sent_count }} of {{ (int) $mailing->recipients_count }} members. The others were not invited by e-mail. Cancel this assembly and prepare it again, or ask the board how to invite the others.</p>

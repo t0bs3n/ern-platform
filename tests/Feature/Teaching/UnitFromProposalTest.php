@@ -113,7 +113,7 @@ class UnitFromProposalTest extends TestCase
         $this->assertTrue($unit->permission_slides_adapt);
         $this->assertSame(TeachingUnit::SOURCE_ONLINE, $unit->permissions_source);
         $this->assertSame(Carbon::parse('2026-12-01 09:00:00', 'UTC')->getTimestamp(), $unit->permissions_at->getTimestamp());
-        $this->assertSame('q2-2026-12-07', $unit->permissions_text_version);
+        $this->assertSame('b-2026-12-21', $unit->permissions_text_version);
         $this->assertNull($unit->permission_withdrawn_at);
         $this->assertSame(1, TeachingLog::where('action', TeachingLog::PERMISSIONS)->count());
     }

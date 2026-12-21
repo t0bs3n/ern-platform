@@ -107,9 +107,17 @@ class ReviewFormTest extends TestCase
         }
     }
 
+    public function test_the_board_conflict_rule_is_shown_by_default(): void
+    {
+        // Approved by the board in R5-22 (21 December 2026).
+        $this->assertStringContainsString('Do not review an abstract if an author works at your institution', $this->page());
+    }
+
     public function test_conflict_rule_sentence_shows_only_when_configured(): void
     {
+        config(['ern.review.conflict_rule' => '']);
         $this->assertStringNotContainsString('Invented board rule', $this->page());
+        $this->assertStringNotContainsString('Do not review an abstract', $this->page());
 
         config(['ern.review.conflict_rule' => 'Invented board rule: say so if you know the authors.']);
         $html = $this->page();
@@ -230,6 +238,8 @@ class ReviewFormTest extends TestCase
             $this->assertStringContainsString('Acceptance', $html);
             $this->assertStringNotContainsString('Save the review', $html);
             $this->assertStringNotContainsString('I cannot review this', $html);
+            // The board's rule names that button, so it goes with it (R5-22).
+            $this->assertStringNotContainsString('Do not review an abstract', $html);
         }
     }
 

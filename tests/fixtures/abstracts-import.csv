@@ -1,0 +1,10 @@
+ID,Conference,Status,Title,Format,Authors (byline),Abstract,Keywords,References,Page,Session details
+ERNC27-001,ERNC27,Accepted,A study of invented players,Talk,"Alex Example, Sample Institute (example), Germany; Sam Sample, Example University (example), Norway","Introduction: This invented abstract opens the first section.
+Method: We looked at an invented sample of players.
+Results: Nothing real was found.","fictional play, sample data, test cases","Example, A. (2020). An invented paper. Journal of Nothing, 1(1), 1-2.
+Sample, S. (2021). Another invented paper. Journal of Nothing, 2(1), 3-4.",12,
+ERNC27-002,ERNC27,Accepted,A poster about invented teams,Poster,"Kim Instance, Test College (example), Spain","This invented poster has no heading at all. It only has text.",,,,
+ERNC27-003,ERNC27,Accepted,An invented online talk,Online Talk,"Alex Example, Sample Institute (example), Germany, Sam Sample, Example University (example), Norway and Kim Instance, Test College (example), Spain","Background: An invented background.",invented,,,Room 1 on Monday
+ERNC27-004,ERNC27,Accepted,A panel on invented topics,Panel,"Pat Placeholder, Demo Institute (example), Austria; Robin Specimen, Mock University (example), Italy; Jo Dummy, Sandbox College (example), Sweden","Question: Who invents the invented topics?
+The panel will talk about it.",,,,
+ERNC27-005,ERNC27,Accepted,A workshop in an invented place,Workshop,"Lee Fictional, Pretend Lab (example), Finland","Aims: To practice with invented material.",workshop,,,

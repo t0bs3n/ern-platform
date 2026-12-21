@@ -5,6 +5,7 @@ namespace App\Assembly;
 use App\Members\MailingRecipients;
 use App\Members\MembershipKind;
 use App\Models\Assembly;
+use App\Models\TeamMember;
 
 /**
  * The topics of a vote (R8-12, statutes § 13 (5), § 15 (5)). The majority follows the topic and is never typed: three quarters of
@@ -14,6 +15,7 @@ use App\Models\Assembly;
 enum VoteTopic: string
 {
     case General = 'general';
+    case Discharge = 'discharge';
     case Statutes = 'statutes';
     case Dissolution = 'dissolution';
     case Merger = 'merger';
@@ -37,6 +39,7 @@ enum VoteTopic: string
     {
         return match ($this) {
             self::General => 'General',
+            self::Discharge => 'Discharge of the board',
             self::Statutes => 'Change of the statutes',
             self::Dissolution => 'Dissolution',
             self::Merger => 'Merger or split',
@@ -57,6 +60,23 @@ enum VoteTopic: string
     public function needsSubject(): bool
     {
         return in_array($this, [self::Expulsion, self::Honorary, self::MakeOrdinary], true);
+    }
+
+    /** The topic whose vote leaves out the board in office when it opens (R8-36, statutes § 13 (3)). */
+    public function leavesOutBoard(): bool
+    {
+        return $this === self::Discharge;
+    }
+
+    /**
+     * The accounts linked to a board entry in office today. Board entries without an account are not here.
+     *
+     * @return list<int>
+     */
+    public static function boardAccountIds(): array
+    {
+        return TeamMember::query()->currentBoard(TeamMember::today())->whereNotNull('user_id')->pluck('user_id')
+            ->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /** The box "The agenda names" that must be ticked before this topic can be decided, or null. */

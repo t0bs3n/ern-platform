@@ -11,6 +11,9 @@ use Illuminate\Support\Collection;
 /** The filters and the order that both searches share. Only the word search differs. */
 abstract class BasePublicationSearch implements PublicationSearch
 {
+    /** The columns the words are searched in. The abstract is searched for everyone but never shown (DECISIONS, R2-06). */
+    public const SEARCHED = ['title', 'authors', 'venue', 'summary', 'abstract'];
+
     /**
      * Adds the search words to the query. Returns true when the order by relevance was added.
      *
@@ -110,7 +113,7 @@ abstract class BasePublicationSearch implements PublicationSearch
     }
 
     /**
-     * Every word in title, authors, venue or summary, through LIKE.
+     * Every word in title, authors, venue, summary or abstract, through LIKE.
      *
      * @param  Builder<Publication>  $builder
      * @param  list<string>  $words
@@ -120,7 +123,7 @@ abstract class BasePublicationSearch implements PublicationSearch
         foreach ($words as $word) {
             $pattern = Like::contains($word);
             $builder->where(function (Builder $where) use ($pattern) {
-                foreach (['title', 'authors', 'venue', 'summary'] as $column) {
+                foreach (self::SEARCHED as $column) {
                     $where->orWhereRaw($column." LIKE ? ESCAPE '!'", [$pattern]);
                 }
             });

@@ -22,4 +22,12 @@ return [
     'ernc22-summary' => '/conferences/ernc22',
     'ernc24-summary' => '/conferences/ernc24',
     'ernc25-summary' => '/conferences/ernc25',
+
+    // R4-36: the old Book of Abstracts files (book_pdf_url in database/seeders/content/conferences.json) lead to the
+    // book on its conference page. Every book is uploaded before going live (Tobi, 12 December 2026; R4-27, R4-31).
+    'wp-content/uploads/2026/02/ERNC21-Book-of-Abstracts.pdf' => '/conferences/ernc21/book.pdf',
+    'wp-content/uploads/2026/02/ERNC22-Book-of-Abstracts.pdf' => '/conferences/ernc22/book.pdf',
+    'wp-content/uploads/2026/02/ERNC24-Book-of-Abstracts.pdf' => '/conferences/ernc24/book.pdf',
+    'wp-content/uploads/2026/02/Book-of-Abstracts_ERNC25_FINAL.pdf' => '/conferences/ernc25/book.pdf',
+    'wp-content/uploads/2026/09/ERNC26-Book-of-Abstracts.pdf' => '/conferences/ernc26/book.pdf',
 ];

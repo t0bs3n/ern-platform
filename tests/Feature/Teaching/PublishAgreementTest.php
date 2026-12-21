@@ -265,9 +265,9 @@ class PublishAgreementTest extends TestCase
         $this->assertSame(0, LectureProposal::count());
     }
 
-    public function test_the_four_sentences_are_in_the_draft_and_the_version_is_unchanged(): void
+    public function test_the_four_sentences_are_in_the_draft_and_the_approved_version_is_set(): void
     {
-        $this->assertSame('q2-2026-12-07', PermissionTexts::VERSION);
+        $this->assertSame('b-2026-12-21', PermissionTexts::VERSION); // set when the board approved the texts in R3-27
         $this->assertSame([
             'Your name and the title of your lecture appear in the public program.',
             'If you withdraw the permission for the recording, the teaching unit goes offline at once.',

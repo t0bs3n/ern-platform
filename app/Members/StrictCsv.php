@@ -25,6 +25,10 @@ final class StrictCsv
      * @param  array<string, string>  $aliases
      * @param  string  $knownWords  how an unknown column is described: "the columns this import knows"
      * @param  string  $nothing  the closing words of a refusal: "Nothing was imported."
+     * @param  int  $maxRows  records after the column-name row (the abstract import allows fewer than the member files)
+     * @param  bool  $bracketsInNames  brackets in a column name count as spaces ("Authors (byline)" is authors_byline)
+     * @param  ?string  $unknownMessage  a sprintf format with %d for the column number; replaces the default words
+     * @param  int  $maxBytes  the largest file; the refusal names this size
      */
     public function __construct(
         private readonly string $path,
@@ -35,14 +39,19 @@ final class StrictCsv
         private readonly string $headerMessage,
         private readonly string $knownWords,
         private readonly string $nothing,
+        private readonly int $maxRows = self::MAX_ROWS,
+        private readonly bool $bracketsInNames = false,
+        private readonly ?string $unknownMessage = null,
+        private readonly int $maxBytes = self::MAX_BYTES,
     ) {}
 
     /**
      * Rows are numbered as a spreadsheet shows them: the column-name row is 1. $check gets the cells by column name
-     * (trimmed, empty as null) and returns the clean values or the reason word.
+     * (trimmed, empty as null) and returns the clean values or the reason word. The check is called once for each
+     * non-empty row that fits the header, in order.
      *
      * @param  callable(array<string, ?string>): (array<string, ?string>|string)  $check
-     * @return array{rows: array<int, array<string, ?string>>, problems: array<int, string>, empty: int, records: int}
+     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, empty: int, records: int}
      *
      * @throws MemberImportException when the file cannot be used at all
      */
@@ -62,9 +71,9 @@ final class StrictCsv
         $row = 1;
         while (($cells = fgetcsv($stream, null, $delimiter, '"', '')) !== false) {
             $row++;
-            if ($row - 1 > self::MAX_ROWS) {
+            if ($row - 1 > $this->maxRows) {
                 fclose($stream);
-                throw new MemberImportException('The file has more than '.self::MAX_ROWS.' rows. '.$this->nothing);
+                throw new MemberImportException('The file has more than '.$this->maxRows.' rows. '.$this->nothing);
             }
             if (count(array_filter($cells, fn ($c) => trim((string) $c) !== '')) === 0) {
                 $empty++;
@@ -119,8 +128,8 @@ final class StrictCsv
         if (! is_file($path)) {
             throw new MemberImportException('There is no file at '.$this->shownPath.'. Place it there with the file manager.');
         }
-        if (filesize($path) > self::MAX_BYTES) {
-            throw new MemberImportException('The file is larger than 2 MB. '.$this->nothing);
+        if (filesize($path) > $this->maxBytes) {
+            throw new MemberImportException('The file is larger than '.intdiv($this->maxBytes, 1024 * 1024).' MB. '.$this->nothing);
         }
 
         $content = (string) file_get_contents($path);
@@ -162,12 +171,19 @@ final class StrictCsv
         }
 
         throw new MemberImportException($unknown !== null
-            ? 'Column '.$unknown.' is not one of '.$this->knownWords.'. Remove it from the file. '.$this->nothing
+            ? ($this->unknownMessage !== null
+                ? sprintf($this->unknownMessage, $unknown)
+                : 'Column '.$unknown.' is not one of '.$this->knownWords.'. Remove it from the file. '.$this->nothing)
             : $this->headerMessage);
     }
 
     private function columnName(string $cell): string
     {
+        if ($this->bracketsInNames) {
+            $name = trim(preg_replace('/[\s\-()]+/u', '_', trim(Str::lower($cell))) ?? '', '_');
+
+            return $this->aliases[$name] ?? $name;
+        }
         $name = preg_replace('/[\s\-]+/u', '_', trim(Str::lower($cell))) ?? '';
 
         return $this->aliases[$name] ?? $name;

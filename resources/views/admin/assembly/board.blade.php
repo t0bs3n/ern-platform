@@ -25,7 +25,7 @@
             <div class="x-card"><p style="margin:0">{{ \App\Assembly\BoardUpdate::NO_ELECTION }}</p></div>
         @else
             <form class="x-card x-stack" style="gap:1rem" method="GET" action="{{ route('admin.assembly.board', $assembly) }}">
-                <p style="margin:0">Choose the elections that form the board. The order comes from the result.</p>
+                <p style="margin:0">Choose the elections that form the board: the election of the whole board, then the elections of the 1st and the 2nd Chair from those elected. The others become deputies in the order of their votes in the first election.</p>
                 @foreach ($elections as $election)
                     <label class="x-field" for="use-{{ $election->id }}">
                         <span>{{ $election->title }} (Places to fill: {{ (int) $election->places }})</span>

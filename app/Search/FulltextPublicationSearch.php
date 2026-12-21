@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The search on the server: MySQL's full-text index over title, authors, venue and summary,
+ * The search on the server: MySQL's full-text index over title, authors, venue, summary and abstract,
  * every word required, best match first. Words the index cannot hold (shorter than three
  * letters, or what the server sets, or on MySQL's list of stop words) are searched with LIKE
  * instead. Only the start of a word matches ("sport" does not find "esports"); the LIKE search
@@ -45,8 +45,9 @@ final class FulltextPublicationSearch extends BasePublicationSearch
 
         // Words are letters and digits only (PublicationQuery::words), so no operator can slip in.
         $against = implode(' ', array_map(fn ($w) => '+'.$w.'*', $indexed));
-        $builder->whereRaw('MATCH(title, authors, venue, summary) AGAINST(? IN BOOLEAN MODE)', [$against])
-            ->selectRaw('MATCH(title, authors, venue, summary) AGAINST(? IN BOOLEAN MODE) AS relevance', [$against]);
+        $columns = implode(', ', self::SEARCHED);
+        $builder->whereRaw('MATCH('.$columns.') AGAINST(? IN BOOLEAN MODE)', [$against])
+            ->selectRaw('MATCH('.$columns.') AGAINST(? IN BOOLEAN MODE) AS relevance', [$against]);
 
         return true;
     }

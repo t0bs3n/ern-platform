@@ -106,7 +106,7 @@ final class LogLines
             DatabaseLog::UNDONE => 'Undid a decision',
             DatabaseLog::DUPLICATE => 'Marked a found article as already in the database: {entry}',
             DatabaseLog::MERGED => 'Merged {entry} into another entry',
-            'imported' => 'Imported entries',
+            DatabaseLog::IMPORTED => 'Imported entries',
             default => (string) $row->action,
         };
     }
@@ -205,6 +205,10 @@ final class LogLines
         }
         if ($row->kind === ContentLog::KIND_ABSTRACT && $row->action === ContentLog::HIDDEN_AGAIN) {
             return 'Hid abstract '.$row->item_id.' again after a restore';
+        }
+
+        if ($row->kind === ContentLog::KIND_CONFERENCE && $row->action === ContentLog::IMPORTED) {
+            return 'Imported abstracts into conference '.$row->item_id.' from a file';
         }
 
         $verb = match ($row->action) {

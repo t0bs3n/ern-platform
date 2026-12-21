@@ -257,7 +257,7 @@ class AssemblyAttentionTest extends TestCase
         $this->assertFalse($fine->fresh()->invitationLate());
 
         $this->overview($this->admin)->assertOk()
-            ->assertSee('Some invitations to Late Assembly went out fewer than 14 days ahead')
+            ->assertSee('Some invitations to Late Assembly went out fewer than 14 days ahead, so it is not properly called')
             ->assertDontSee('Fine Assembly');
 
         $late->forceFill(['status' => Assembly::OPEN])->save();
@@ -268,7 +268,7 @@ class AssemblyAttentionTest extends TestCase
     {
         $late = $this->ahead(10, Assembly::INVITED, 'Late Assembly');
         $this->invitation($late);
-        $this->overview($this->admin)->assertSee('Some invitations to Late Assembly went out fewer than 14 days ahead');
+        $this->overview($this->admin)->assertSee('Some invitations to Late Assembly went out fewer than 14 days ahead, so it is not properly called');
 
         $late->forceFill(['status' => Assembly::CANCELED])->save();
         $this->overview($this->admin)->assertOk()->assertDontSee('went out fewer than');

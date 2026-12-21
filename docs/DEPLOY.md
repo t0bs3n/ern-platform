@@ -81,6 +81,12 @@ If one of these is different, do not upload. Tell Claude what you saw.
 
 The workflow files themselves are guarded by tests: every outside action is pinned to an exact version (a commit hash), and the jobs that hold the server key use only GitHub's own actions and the PHP of a named runner image (R1-24).
 
+## PHP limits (R4-38)
+
+all-inkl has no PHP setting in the customer area. It reads the file `public/.user.ini`, which every upload ships (it is in the package with the rest of `public/`). It holds the upload limit 41M, the post limit 42M, the input time 300 seconds and the memory limit 256M, which Books of Abstracts, profile photos and signed minutes need. The `.htaccess` next to it refuses every file whose name starts with a dot, so the file cannot be downloaded.
+
+all-inkl reads `.user.ini` with a delay of up to 5 minutes after an upload. After an upload, wait 5 minutes, then open the admin area, tab System, block "PHP limits". Each setting says "enough" or "too low". If one says "too low" after 10 minutes, tell Claude.
+
 ## Uploading to staging
 
 1. On github.com, open the repository and choose **Actions** at the top.
@@ -302,6 +308,86 @@ No other column is allowed. A member counts only when they are approved and thei
 
 The kind and the honorary mark on the member, one line per changed kind or mark in the members log ("Set the kind of membership of ...", "Marked ... as an honorary member", "Removed the honorary mark of ...", no actor) and one line "Set kinds of membership from the board's list" with the number of rows. Nothing from the file is kept, printed or logged.
 
+## Importing the abstracts (live only)
+
+The accepted abstracts of a conference come from the export of the current submission site, one file per conference (release 4, question 1). Real abstracts go to the live site only, never to staging and never into GitHub or the chat. Staging is checked with invented abstracts. The layout below was agreed with Tobi in R4-07 (21 December 2026); the command `ern:import-abstracts` and the workflow **Import abstracts** are built in R4-08, the program places in R4-17.
+
+### The file
+
+The export of the current site, saved as **CSV UTF-8**, named `abstracts.csv`. Comma or semicolon both work. The first row names the columns. The import reads the export's **own column names**, so nothing has to be renamed: the order is free, capitals do not count, and brackets, spaces and hyphens are ignored ("Authors (byline)" is `authors_byline`). Before uploading:
+
+1. **Keep only the accepted rows, and keep the column "Status".** Every row must say `Accepted` in it; one other row, or a file without the column, stops the whole file.
+2. **Delete these columns:** Open to other format, Strand, Topics, Cannot present, Affiliations, Presenting, Corresponding, Corresponding e-mail, All e-mails, Countries, Words, Submitted, Notes, Type. They hold e-mail addresses and other details that are not printed in a Book of Abstracts. A column the import does not know (also one of these, left in by mistake) stops the whole file before a row is read: "The file has a column the import does not know (column N). Remove it and try again."
+
+| Column | Needed | What it holds | Stored as |
+|---|---|---|---|
+| ID | yes | The reference number, like `ERNC27-012`: the conference's short name, a hyphen, digits. The short name must be the conference you import into. | `ref`. A number that is already on the platform is skipped, so a second file adds only new abstracts and never overwrites the conference team's corrections. |
+| Conference | no | The conference's short name (`ERNC27`), the same on every row | checked only |
+| Status | yes | `Accepted` on every row (required: decided by Tobi on 21 December 2026, so a rejected abstract can never come in unchecked) | checked only |
+| Title | yes | Up to 400 characters | title |
+| Format | yes | `Talk`, `Online Talk`, `Poster`, `Panel` or `Workshop` (capitals do not count) | `talk`, `online`, `poster`, `panel`, `workshop` |
+| Authors (byline) | yes | Each author as "Name, Institution, Country". **Best:** authors separated by a semicolon, for example `Alex Example, Sample Institute, Germany; Sam Sample, Example University, Norway; Kim Instance, Test College, Spain`. Without semicolons, the book style also works: `A, Inst, Country, B, Inst, Country and C, Inst, Country` (`and` only before the last author). Up to 1,000 characters. | **With semicolons:** each author is cut at the `;`, the name is the part before that author's first comma (commas or "and" inside an institution do not matter), and the printed line (`byline`) is written in the book style: authors joined by ", " with "and" before the last. **Without semicolons:** the printed line is kept exactly as it is; for the list of names behind "More by" it is cut at every comma and every ` and `, and when that gives a multiple of three pieces, every third piece from the first is a name. When it does not (an institution with a comma or an "and" in its name), the list of names stays empty and the log says `Row N: author names not found, add them in the editor`. That is a note, not a refusal. |
+| Abstract | yes | The text. A paragraph that starts with a short heading and a colon, like `Introduction: ...`, starts a new section with that heading (bold marks such as `**` or `<b>` are removed). Text before the first heading is a section without a heading. At most 10 sections, each up to 6,000 characters. | sections (heading and text) |
+| Keywords | no | Separated by commas, at most 10 of up to 60 characters | keywords |
+| References | no | One reference per line inside the cell, at most 80 | references |
+| Page | no | A whole number, if you add the page of the printed book | "page N" in the citation |
+| Session details | no | Empty until the program is made. Read by R4-17 once its form is known. | the talk's place in the program |
+
+The order of the rows is the order in the book (previous and next on the abstract pages). Every imported abstract starts as a **draft**: the conference team checks it and publishes it. The file holds at most 2 MB and 500 rows. The log names rows and short reasons, never a title, a name or a cell.
+
+Answers of Tobi on 21 December 2026: with three or more authors, `and` stands only before the last one; the export can separate the authors with semicolons, which is the safer way; "Type" holds Abstract, Panel Proposal or Workshop and adds nothing to "Format", so it is deleted.
+
+**A semicolon inside a cell** is safe when the file is saved with Excel's "CSV UTF-8": Excel puts quotation marks around such a cell. The import recognizes the separator of the file from the first row only.
+
+### Steps
+
+1. Put `abstracts.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place the import reads. One conference per file.
+2. **Actions**, then **Import abstracts**, then **Run workflow**. Branch `main`, step **trial run**, type the conference's short name in small letters (`ernc27`), type `live`, approve.
+3. Read the numbers. The log names rows and short reasons, never a title, a name or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already imported (skipped)" is not a problem. "author names not found" is a note: the team adds the names in the editor. A trial run with problems turns red: fix the rows, place the file again, repeat. The file stays after a trial run and after a refused import. If you stop here, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
+4. Step **import**. All rows or none. The file is deleted from the server; delete your own copy as well. Every abstract starts as a draft.
+5. The conference team opens **Conference**, then the conference, then **Abstracts**, checks each draft (sections, author names for "More by", format, order) and publishes it ("Publish all drafts" publishes the rest at once).
+6. A later file adds only new IDs. Export the whole accepted list again, so the new abstracts take their place in the book order. Abstracts already on the platform are never changed.
+
+A restore to a backup made before the import removes the imported abstracts, so import the file again afterwards.
+
+## Importing the old database (staging first, then live)
+
+The entries of papers.esportsresearch.net come into the platform from **one clean table** that you prepare outside the platform, not from the Omeka export itself. The command `ern:import-publications` and the workflow **Import the old database** are built in R2-06. Staging first (R2-25), then live (R2-26). The file never passes through GitHub or the chat.
+
+### The file
+
+Saved as **CSV UTF-8**, named `publications.csv`. Comma or semicolon both work. The first row names the columns **in small letters**, in any order. A column the import does not know stops the whole file before a row is read: "The file has a column the import does not know (column N). Remove it and try again." The file holds at most 10 MB and 5,000 rows. One wrong row stops the whole file; nothing is repaired. Before a check, the import only trims each cell and folds runs of spaces.
+
+| Column | Needed | Form | Example (invented) |
+|---|---|---|---|
+| title | yes | Up to 1,000 characters, one line, with letters or digits | `An invented study of players` |
+| authors | yes | APA form: `Surname, A., Surname, B. C., & Surname, D.` (initials only, a comma and `&` before the last author, at most 200 authors). Also accepted: `Example, A., et al.`, a suffix as in `Sample, J., Jr., & Test, C.`, a surname with a prefix or hyphen (`van der Example, J.`, `Example-Sample, A.-M.`), accented letters, and **one organization name** instead of persons (no comma, no semicolon, no `&`, up to 200 characters): `Example Esports Federation (example)`. Refused: `Example, A. and Sample, B.`, `Example, A.; Sample, B.`, `Example, A., Sample, B.` (no `&`), `Example, A. & Sample, B.`, `Example A., Sample, B., & Test, C.`, `Example, Alex` (a first name), a trailing comma, a digit. | `Example, A., Sample, S. B., & Test, C.` |
+| year | yes | Four digits, from 1950 to next year | `2023` |
+| type | yes | One of seven keys (capitals do not count): `article`, `book`, `chapter`, `proceedings`, `report`, `thesis`, `working_paper`. Help for the Omeka kinds: Journal Paper is `article`, Conference Paper is `proceedings`, Book Chapter is `chapter`, Book is `book`, Dissertation, Doctoral Dissertation, Master Thesis and Bachelor Thesis are `thesis`, Working Paper is `working_paper`. **Paper** has no clear kind: decide per row. | `article` |
+| venue | yes | Up to 500 characters: journal with volume and issue, publisher, or book. For a **thesis** it must read `Doctoral dissertation, Institution`, `Master's thesis, Institution` or `Bachelor's thesis, Institution`. | `Journal of Invented Studies (example), 3(1)` and `Doctoral dissertation, University of Example (example)` |
+| doi | no | **Bare**: starts with `10.`, no `https://doi.org/` in front. Stored in lower case. | `10.1234/invented.one` |
+| url | no | `https://` only, and **only when there is no DOI** (both given stops the file). Up to 2,048 characters. | `https://example.org/papers/one` |
+| language | no | One of the 17 codes: `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `no`, `da`, `fi`, `pl`, `tr`, `ru`, `zh`, `ja`, `ko`. Empty means `en`. More codes are added when Tobi names them. | `de` |
+| topic | no | **Leave it empty.** The database team sorts the topics later under Database, Entries ("Not sorted yet"). If filled, it must be exactly one of the six topics. | |
+| open_access | no | `yes`, `no` or empty (capitals do not count) | `yes` |
+| abstract | no | The abstract of the publication as plain text. Separate paragraphs with an empty line. At most 10,000 characters. Shown to signed-in members only, under "Abstract from the publication". | `First paragraph.` then an empty line, then `Second paragraph.` |
+
+No cell may hold a control character, and no cell except `abstract` may hold a line break. A complete HTML tag (such as `<b>` or `</i>`), an HTML comment `<!--` or an escaped tag (`&lt;b`) in any cell stops the file; comparisons such as `p < .05` are fine. A cell without commas counts as one organization name, so two persons written without commas and without initials (`Alex Example and Sam Sample`) are not caught: check such rows by eye.
+
+**Leave out:** Omeka's Description (the team writes its own summary later), tags, collection, ISBNs, and any HTML. They are not columns of this file.
+
+### Steps
+
+1. Put `publications.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place the import reads.
+2. **Actions**, then **Import the old database**, then **Run workflow**. Branch `main`, site **staging**, step **trial run**.
+3. Read the numbers: rows read, ready to import, rows skipped, the count by type, how many have an abstract, and the problems. The log names rows and short reasons, never a title, a name, a DOI or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already in the database" (the same DOI, or the same title and year as an entry of any status) and "Twice in the file" are not problems: those rows are skipped and the first row wins. A trial run with problems turns red: fix the rows in the spreadsheet, place the file again, and repeat. The file stays after a trial run and after a refused import.
+4. Step **import**. All rows or none. The file is deleted from the server. The entries are public at once, with no date ("With the first import"), so they are in no feed, no "New" filter and no saved-search e-mail.
+5. Check staging (R2-25): the search, a thesis, a working paper, an entry with an abstract (signed in as a member and as a guest).
+6. After the live upload, do the same on live: **Run workflow**, branch `main`, site **live**, step **trial run**, type the word `live`; then **import** (R2-26).
+7. Delete your own copy of the file.
+
+A second run skips existing entries and never changes them. A restore to a backup made before the import removes the imported entries, so import the file again afterwards.
+
 ## Article check (switched off)
 
 What it does: every full hour, up to 20 found articles without a suggestion are sent to Claude Haiku (Anthropic) for a suggestion: esports or not, and a topic. Only the title and the abstract of the article are sent, never anything about members. The Database Lead still decides; nothing is published or discarded by it. Without `ANTHROPIC_API_KEY` it does nothing and sends nothing. Question 5 was answered "not yet", so it stays off.
@@ -478,7 +564,7 @@ If something is wrong, the System page says what in one sentence: the sign-in wa
 
 ### 5. If live stops sending for good
 
-If the live site moves or closes, the old copies in Koofr are no longer cleaned up by the server. Delete them by hand, and empty Koofr's trash (see `docs/HUMAN_TODO.md`, R1-33).
+If the live site moves or closes, the old copies in Koofr are no longer cleaned up by the server. Delete them by hand. Koofr keeps deleted files in its trash for 7 days, then they are gone.
 
 ### 6. Restore from the off-site copy (live only, SEC-04)
 

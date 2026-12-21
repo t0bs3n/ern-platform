@@ -53,6 +53,8 @@ class DatabaseEntryRequest extends FormRequest
         ];
         if ($withSummary) {
             $rules['summary'] = ['nullable', 'string', 'max:1500'];
+            // The abstract of the publication itself (R2-06). Not in the queue: a found article has none.
+            $rules['abstract'] = ['nullable', 'string', 'max:10000'];
         }
 
         return $rules;
@@ -79,6 +81,7 @@ class DatabaseEntryRequest extends FormRequest
             'url.regex' => 'Enter an address that starts with https://.',
             'url.url' => 'Enter an address that starts with https://.',
             'summary.max' => 'Keep the summary to 1,500 characters.',
+            'abstract.max' => 'Keep the abstract to 10,000 characters.',
             'type.*' => 'Please choose one.',
             'language.*' => 'Please choose one.',
             'topic.required' => 'Choose a topic.',

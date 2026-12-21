@@ -4,6 +4,39 @@ Everything in the build that only you can do. Each point belongs to a task in `d
 
 Never type a password, a key or anything from the real member list into Claude Code. Passwords and keys go only into the server's `.env` file, GitHub's secrets, and the hosting's own customer area (mailbox, directory protection, cron job). Never into Claude Code, a chat or an e-mail. Claude reads none of them.
 
+## Overview: what still waits for you (as of 21 December 2026)
+
+The details of each point are further down under its task number. Merge the open pull request first.
+
+**Can be done now, no other step needed**
+- **Answers for all-inkl support, one ticket** (see "Questions for all-inkl support"): sent-mail copies, database logs (R8-25), SSH and dropped connections (R1-46), the Return-Path of the concern address (R1-17), the mailbox limit (R1-45, R6-17).
+- **R6-17:** send the test e-mail from the System page and check its headers for `dkim=pass` and `spf=pass`.
+- **R6-16:** ask The Esports Advocate by e-mail for written permission to keep its headlines in the platform; name the editors who check the headlines. The Esports Radar and Esports Pulse only if they give written permission.
+- **R1-35:** a separate SSH key for live, stored only in the `live` environment on GitHub; keep the WordPress of `alsob.de` updated.
+- **Second keeper of the backup key** (R1-33): name the board member who keeps the private key with you.
+- **R4-25:** collect each ERNC27 sponsor's logo (PNG or JPEG) and agreement (an e-mail is enough).
+- **R4-26:** the registration details of the ERNC27 host.
+- **R8-26:** the board's list of ordinary and extraordinary members.
+- **Before the first assembly:** on About Us, link every board entry to the member's account (R8-36 leaves the board out of the discharge vote only for linked entries).
+- **R4-17:** show Claude one "Session details" entry with invented values once the ERNC27 program exists.
+- **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
+- **R0-13:** the architecture review with the strongest model (Fable), switched on by you.
+
+**Waiting for answers from others**
+- **R5-25:** the ERNC28 dates, strands and the approved call text (until then the ERNC27 call text stands in).
+- **R5-26:** the reviewers of ERNC28 (the final editor is you for now).
+- **R2-21:** the contact address and the OpenAlex key in the `.env` of staging and live (yourself, never through Claude).
+
+**Privacy policies (the board, with the lists Claude wrote)**
+- R2-22 (database), R3-27 step 3 (teaching library), R4-24 (conference pages), R5-21 (submissions and review), R6-15 (release 6), R8-23 (General Assembly and photos). Most placeholders are filled; still open: 7 and 30 (all-inkl), 20 (Discord), 22 (date). Before going live, someone with data protection experience reads the whole policy once and checks on purpose that Koofr's free account without a processing agreement is acceptable (placeholder 8).
+
+**Release checks on staging (a person who did not build it)**
+- R1-22, R2-25, R3-30, R4-30, R5-27, R6-20 (two sittings a week apart), R8-29 (with a trial vote of the board).
+
+**The cutover and going live, in this order**
+- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). Afterwards delete the column with dates of birth from the old member list.
+- Then going live per release: R2-26, R3-31, R4-31 (the abstracts import on live), R5-28, R6-21, R8-30.
+
 ## Every run: merge the pull request
 
 When a run ends, Claude gives you a link to a pull request on GitHub. Wait for the green tick of the automatic test run, read the summary, press "Merge". If the tick is red, tell Claude: it repairs it.
@@ -70,6 +103,7 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 - **R1-19 Member import.** Real member data goes to the live site only, never to staging (security decision of 7 December 2026). On the day of the cutover, once live is set up: export the current member list, place the file on the live server yourself with the hosting's file manager, and start the import with its button on GitHub (environment `live`), first as a trial run. The import refuses to run anywhere else. The file never touches the repository or the chat. `docs/CUTOVER.md` lists it as a step.
   Steps on the day (details in `docs/DEPLOY.md`, "Importing the members"):
   1. Export the member list, open it in the spreadsheet, rename the columns to the names in `docs/DEPLOY.md`, delete every other column, save as "CSV UTF-8" named `members.csv`.
+     After the cutover, also delete the column with the dates of birth from the old member list itself: the association does not keep dates of birth (decided 21 December 2026, privacy policy section 4).
   2. With the file manager on the live hosting, put it into `ern-next/shared/storage/app/private/imports/` (create `imports` if needed).
   3. GitHub, Actions, "Import members", branch main, step "trial run", type `live`, approve. Read the numbers. Fix the rows it names, place the file again and repeat until it is green.
   4. Step "import". The import deletes the file from the server. Delete your own copy too.
@@ -78,17 +112,22 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
   1. Proxy check (SEC-10, about 15 minutes, with Claude). After R1-26 is on staging, sign in as admin and open the System page. It says which internet address the platform sees for you. Compare it with your own address (Claude tells you where to look it up). If they differ, the hosting puts a proxy in front of the site: tell Claude, who adds a task before the cutover.
   2. You, or better someone who did not build it, click through staging next to the mockup, on a computer and on a phone.
 - **R1-32 Copy the erasure key (about 5 minutes, after the first live upload with R1-32).** The first upload makes `ERN_ERASURE_KEY` in `ern-next/shared/.env` on live. Open that file in the file manager and copy the value once to the offline place the key holders use (R1-33), next to the backup private key. Do it in the file manager only: never paste it into GitHub, a chat or an e-mail. Without it, a restore of the live site cannot apply ended memberships and stops. This is not a `/done` task.
-- **R1-33 Place for the encrypted backup copy.** Decided on 9 December 2026: Koofr (Slovenia, free plan), on an account registered to an ERN e-mail address, not a personal one. The private key is kept offline by Tobi and one board member (Tobi names who). When R1-34 is built: create the Koofr account, make a folder for the copies and an app password in Koofr's settings, and put the WebDAV address, the user and the app password into `ERN_BACKUP_DAV_URL=`, `ERN_BACKUP_DAV_USER=` and `ERN_BACKUP_DAV_PASSWORD=` in `ern-next/shared/.env` on live. Never paste them here. Koofr says on its own site that the first 10 GB are free (Tobi, 9 December 2026); the copies need far less.
+- **Questions for all-inkl support (collected 21 December 2026).** Still open; ask in one ticket and tell Claude the answers (not secrets):
+  1. Whether and for how long copies of sent e-mail are kept at the hosting (privacy policy placeholder 7).
+  2. Whether the database server keeps a binary log or a general query log, and for how long (placeholder 30, R8-25).
+  3. Whether an SSH command keeps running when the connection drops, for example during `artisan migrate` (R1-46).
+  4. The Return-Path of e-mails sent to the concern address (R1-17).
+  5. The sending limit of the mailbox (R1-45, R6-17).
+- **R1-33 Place for the encrypted backup copy.** Decided on 9 December 2026: Koofr (Slovenia, free plan), on an account registered to an ERN e-mail address, not a personal one. The private key is kept offline by Tobi and one board member (Tobi names who; still open on 21 December 2026). When R1-34 is built: create the Koofr account, make a folder for the copies and an app password in Koofr's settings, and put the WebDAV address, the user and the app password into `ERN_BACKUP_DAV_URL=`, `ERN_BACKUP_DAV_USER=` and `ERN_BACKUP_DAV_PASSWORD=` in `ern-next/shared/.env` on live. Never paste them here. Koofr says on its own site that the first 10 GB are free (Tobi, 9 December 2026); the copies need far less.
   - **How to do it (R1-34 is built):** `docs/DEPLOY.md`, section "Encrypted copy off-site", has every step in plain words: make the key pair on your own computer (type it yourself, never through Claude), put the public line and the three Koofr values into the live `.env`, and hand the private key to its keepers.
   - **Test on staging first (decided 9 December 2026).** You may fill the four lines on staging with a throwaway key pair and a separate Koofr test folder (staging has invented members only). Throw both away before the cutover: delete the four lines in staging's `.env`, the test folder and the throwaway private key file.
-  - **Koofr's trash (open).** Look in Koofr whether deleted files go to a trash and for how long. Tell Claude the answer; the privacy policy draft has a placeholder, `[Koofr trash period, if any]`, for it.
-  - **Every month: look at Koofr's trash and empty it**, so that copies the server deleted after 30 days are really gone. Not a `/done` task.
+  - **Koofr's trash (answered 21 December 2026).** Deleted files stay in Koofr's trash for 7 days, then Koofr deletes them for good. No monthly step is needed.
 - **R1-35 Live on the hosting (before live is set up).**
-  1. Look again at moving `alsob.de` into its own folder, or ERN into its own hosting package, so that the old WordPress shares less with the live site (SEC-03; the shared SSH user is accepted for now as a known risk). Tell Claude what you decide.
+  1. Look again at moving `alsob.de` into its own folder, or ERN into its own hosting package, so that the old WordPress shares less with the live site (SEC-03; the shared SSH user is accepted for now as a known risk). Tell Claude what you decide. **Answered 21 December 2026:** `alsob.de` stays in the same package; the risk stays accepted.
   2. Make a separate SSH key pair for live, as for staging in R0-09, and store it only in the `live` environment on GitHub. Then it can be revoked alone.
   3. Keep the WordPress of `alsob.de` updated.
   4. Type `/done R1-35`.
-- **R1-41 Two GitHub settings (5 minutes, after R1-41 is built).** In the repository's settings under "Code security", switch on "Dependabot security updates", and in secret scanning switch on "non-provider patterns". Also check that GitHub notifications for failed workflows are on (your profile, Settings, Notifications, Actions), and look at Actions, "Check", after the first Monday to see that the weekly audit ran.
+- **R1-41 Two GitHub settings (5 minutes, after R1-41 is built).** **Answered 21 December 2026:** Dependabot, secret scanning, push protection and the notifications for failed workflows are on; "non-provider patterns" is not offered on Tobi's GitHub and stays off. Still to do: look at Actions, "Check", after the first Monday. In the repository's settings under "Code security", switch on "Dependabot security updates", and in secret scanning switch on "non-provider patterns". Also check that GitHub notifications for failed workflows are on (your profile, Settings, Notifications, Actions), and look at Actions, "Check", after the first Monday to see that the weekly audit ran.
 - **R1-42 Required check (2 minutes, after R1-42 is built).** Add the check "tests on MariaDB" to the required checks of the ruleset on `main`. Claude also suggests "composer check on PHP 8.5", because the server runs PHP 8.5; add it too if you agree.
 - **R1-23 Cutover.** After the ERNC27 decisions are out. Claude gives you the checklist. From the security review, it also has you:
   1. tick the "GitHub settings" list in `docs/DEPLOY.md` again;
@@ -135,7 +174,7 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
 
 - **R3-27 Privacy policy and the permission text (about 30 minutes for you, plus the board).**
   1. Claude gives you two short texts. The first is the three permissions a speaker gives (showing the recording, sharing the slides, letting teachers adapt the slides), with the sentence that packages teachers have already downloaded cannot be called back. The second is a plain list of what the teaching library stores.
-  2. The board reads the permission text, changes it if needed and approves it. Give Claude the approved text. Claude puts it into the platform with a version number, which is stored with every permission a speaker gives.
+  2. The board reads the permission text, changes it if needed and approves it. Give Claude the approved text. Claude puts it into the platform with a version number, which is stored with every permission a speaker gives. **Done 21 December 2026:** approved, the adapt permission reads "Teachers may adapt the slides for their teaching, with credit to me", version `b-2026-12-21`. Step 3 is still open.
   3. The board adds to the privacy policy:
      - proposals for lectures: name, e-mail address and what the speaker writes, seen by the speaker and the lecture team only, and deleted as decided in question 4;
      - that a speaker's name becomes public when their lecture is listed;
@@ -156,7 +195,7 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
   7. Type `/done R3-30`.
 - **R3-31 Teaching on live.** After the cutover (R1-23), the release check and the privacy policy.
   1. Upload to live with its button on GitHub.
-  2. In the admin area on live, give the lecture team members the role "Lecture team" in the rights editor.
+  2. In the admin area on live, give the lecture team members the role "Lecture team" in the rights editor. **For now: Tobi (21 December 2026).**
   3. The lecture team opens Admin area, Teaching, "Autumn program", creates the 2027 series with the real dates and topics, and publishes it.
      Tell the lecture team: link recordings on YouTube, or as a Twitch upload or highlight, not as a past broadcast. Twitch deletes past broadcasts after some weeks, and the link then stops working.
   4. If your answer to question 5 is yes, the lecture team adds each selected 2027 speaker with "Add a proposal by hand". Each speaker gets a link to give permissions and send materials.
@@ -188,14 +227,15 @@ Real submissions never go to Claude, staging or GitHub. Staging and the tests us
   1. The committee confirms the review rules of questions 1 and 2: two reviewers per abstract, what reviewers see, who sees the reviews.
   2. The committee writes one or two plain sentences of its conflict-of-interest rule, for example what counts as a conflict (the same institution, a co-author in the last years, a supervisor). They appear on the reviewer's page and the decision form. Send them to Claude (they are not secret).
   3. The committee approves the wording of the co-authors' box (question 5), or changes it.
+  **Answered 21 December 2026:** the co-authors' box is approved; the conflict-of-interest rule is in the platform (`docs/DECISIONS.md`), on the reviewer's page. If the review rules of step 1 are confirmed too, type `/done R5-22`.
   4. Type `/done R5-22`.
 - **R5-25 The first call on the platform (about 20 minutes, when the ERNC28 dates are known).**
   1. Tell Claude: the day and time the ERNC28 call closes (and in which time zone), the decision day, the date for revised abstracts, the date by which one author registers, and the strands (up to eight). Claude puts them into the release notes; the conference team types them on live.
-  2. The board approves the ERNC28 Call for Abstracts text. The conference team (or an editor) enters it on live as the page `ernc28-call-for-abstracts`, as for ERNC27.
+  2. The board approves the ERNC28 Call for Abstracts text. The conference team (or an editor) enters it on live as the page `ernc28-call-for-abstracts`, as for ERNC27. **21 December 2026:** until the ERNC28 call is ready, the ERNC27 call text stands in as a placeholder.
   3. Tell Claude the day the call should open on the platform. The form is switched on by hand on that day (R5-28).
   4. Type `/done R5-25`.
 - **R5-26 Reviewers and the final editor (spread over the weeks before the call closes).**
-  1. The board names the final editor: one person. If that person submits an abstract too, an admin decides on it.
+  1. The board names the final editor: one person. If that person submits an abstract too, an admin decides on it. **For now: Tobi (21 December 2026).** The reviewers are still to be named.
   2. The board names the reviewers of the Scientific Committee. Each needs a member account on the platform (an application through "Become a Member" if they have none).
   3. You give the roles on live when going live (R5-28): "Final editor" to one person (giving it to someone new takes it from the old holder by itself), "Reviewer" to each reviewer.
   4. Type `/done R5-26`.
@@ -238,7 +278,7 @@ Three things in this release are about real people, so they follow the same rule
   3. The new sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 4 is live]".
   4. Type `/done R4-24`. Must be done before release 4 goes live.
 - **R4-25 Sponsors: logos, levels and their agreement (spread over the weeks before the conference).**
-  1. Confirm the five sponsor levels, or tell Claude other names: Host, Partner, Main sponsor, Sponsors, Supporters.
+  1. Confirm the five sponsor levels, or tell Claude other names: Host, Partner, Main sponsor, Sponsors, Supporters. **Confirmed 21 December 2026.**
   2. For each sponsor, get a logo as PNG or JPEG (not SVG, not a PDF), at least 400 pixels wide, ideally with a transparent background.
   3. Get each sponsor's agreement to be shown on the site with a link to their website. An e-mail that says so is enough. Keep it in the ERN folder; the platform stores only its date.
   4. On live, the conference team adds each sponsor and ticks "Show on the site" with that date. Without the date the platform does not let them tick it.
@@ -250,9 +290,9 @@ Three things in this release are about real people, so they follow the same rule
   4. Type `/done R4-26`.
 - **R4-27 Books of Abstracts as files, and the upload limit (about 20 minutes).**
   1. Download the published PDFs of the past Books of Abstracts from the current site (they are public). Do this for every past conference, not only ERNC26: the older ones will be shown in the viewer, since they exist only as PDFs. Keep them in the ERN folder: the platform's nightly backup holds the database, not these files, so after a restore they are uploaded again.
-  2. Check the size of each file. Each must be under 40 MB. If one is larger, tell Claude.
-  3. In the all-inkl customer area, set the PHP settings of staging and live so that a 40 MB file fits: upload limit (`upload_max_filesize`) at least 41 MB, post limit (`post_max_size`) at least 42 MB, and the input time (`max_input_time`) at least 300 seconds. Tell Claude the values you set (they are not secrets).
-  4. Check whether the books print e-mail addresses of authors and tell Claude; the privacy list (R4-23) then says the books are shown exactly as printed.
+  2. Check the size of each file. Each must be under 40 MB. If one is larger, tell Claude. **21 December 2026:** ERNC21, ERNC22, ERNC24, ERNC25 and ERNC26, all under 3 MB. ERNC23 did not take place: no conference page, no book.
+  3. **Changed 21 December 2026:** all-inkl has no PHP setting in the customer area; it reads a `.user.ini` file in the site's folder. Task R4-38 ships that file with every upload and shows the values on the System page. After R4-38 is uploaded, wait 5 minutes and check there. (Earlier text: in the all-inkl customer area, set the PHP settings of staging and live so that a 40 MB file fits: upload limit (`upload_max_filesize`) at least 41 MB, post limit (`post_max_size`) at least 42 MB, and the input time (`max_input_time`) at least 300 seconds. Tell Claude the values you set (they are not secrets).)
+  4. Check whether the books print e-mail addresses of authors and tell Claude; the privacy list (R4-23) then says the books are shown exactly as printed. **21 December 2026:** ERNC21 and ERNC22 print them, the others do not; the privacy texts say so.
   5. Type `/done R4-27`.
 - **Conference team (when going live, R4-31).** Give the role "Conference team" to each member of the ERN conference committee on live, and only to them.
 - **R4-30 Release check (about two hours for the tester).**
@@ -297,6 +337,7 @@ The platform collects no date of birth, postal address or phone number, although
   4. **How the board is elected (§ 9 (1)).** One election for the whole board, or separate elections for 1st chair, 2nd chair and deputies (question 4)?
   5. **The limit of secrecy.** Nobody using the platform, admins included, can see who voted what. Someone with access to the hosting's database itself while a vote is open could, with effort, match the moment a member voted with the moment a ballot appeared. Admin rights in the platform do not give this access; the hosting account does. The board accepts this, or tells Claude. The same access could also read the hidden transaction number InnoDB (the database engine) writes on every row: the voter row and the ballot row of one cast get the same number, so the two rows could be matched until they are deleted when the result is confirmed and the space is reused. No page, query or export of the platform shows this number. The nightly backup and the weekly copy leave out the voter and ballot rows, so the record of who voted never sits in a backup.
   6. **Quorum for dissolution (§ 14).** The statutes say dissolution needs three quarters of the members present. That is a minimum number present, separate from the three-quarter majority of the votes cast. The platform does not check it: it counts only the votes cast. Please look at it and decide how the chair makes sure of it (the result card shows "Ordinary members present and entitled").
+  **Answered 21 December 2026** (recorded in `docs/DECISIONS.md`): 1 strict, 2 as built, 3 the board does not vote on its own discharge, 4 whole board first, then 1st and 2nd chair among the elected, the others deputies by votes, 5 accepted, 6 the chair checks the attendance from the result card and records it in the minutes. Claude added the tasks R8-35 to R8-38 for the differences.
   7. Type `/done R8-24`.
 - **R8-25 Mailbox limit and database logs (about 15 minutes, an e-mail to all-inkl).**
   1. Confirm the sending limit of ERN's mailbox for ERN's own package (the forum figure is 1,000 e-mails per 10 minutes, then 10 minutes pause; see R1-45 above). The platform sends at most about 40 a minute.
@@ -310,7 +351,7 @@ The platform collects no date of birth, postal address or phone number, although
   5. Step "import". The file is deleted from the server. Delete your own copy too.
   6. If the board's list is ready before the cutover, it can instead go into the member import file of R1-19 as the two extra columns `kind` and `honorary`.
   7. Never paste the list into Claude Code, a chat, an e-mail or GitHub. Type `/done R8-26`.
-- **R8-17 PHP settings for profile photos (about 15 minutes, before R8-29).** In the all-inkl customer area, look up the PHP settings of the staging and the live package and tell Claude the three values (or raise them): the upload limit (`upload_max_filesize`) at least 11 MB, the post limit (`post_max_size`) at least 12 MB (the signed minutes of an assembly may be 10 MB, R8-15) and the memory limit (`memory_limit`) at least 256 MB. A photo of 4,000 by 4,000 pixels needs about 150 MB while it is made small (the picture is held in memory three times: as decoded, as turned upright, and as the small copy), and a lower upload limit would show members a plain "too large" message for photos under 5 MB. Also check that the extensions `gd` and `exif` are switched on there (the upload tells you if one is missing).
+- **R8-17 PHP settings for profile photos (about 15 minutes, before R8-29).** **Changed 21 December 2026:** the values come from the `.user.ini` that R4-38 ships (memory limit 256 MB, the most the Premium package allows); check them on the System page after that upload. After the R4-38 upload, wait 5 minutes and check the values on the System page, block "PHP limits" (all-inkl has no PHP setting in the customer area; the values come from `.user.ini`). For reference, what the platform needs: the upload limit (`upload_max_filesize`) at least 11 MB, the post limit (`post_max_size`) at least 12 MB (the signed minutes of an assembly may be 10 MB, R8-15) and the memory limit (`memory_limit`) at least 256 MB. A photo of 4,000 by 4,000 pixels needs about 150 MB while it is made small (the picture is held in memory three times: as decoded, as turned upright, and as the small copy), and a lower upload limit would show members a plain "too large" message for photos under 5 MB. Also check that the extensions `gd` and `exif` are switched on there (the upload tells you if one is missing).
 - **R8-29 Release check with a trial vote (about two hours for the tester, 30 minutes for the board).**
   1. Start the upload to staging.
   2. Give the tester the admin role on staging, and set up two more staging accounts for them (an ordinary and an extraordinary member). Staging sends real e-mail: the tester uses e-mail addresses of their own and invented names.
@@ -348,12 +389,12 @@ The press part reads the public news feeds of press websites. No member data goe
   3. The new sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 6 is live]".
   4. Type `/done R6-15`. Must be done before release 6 goes live.
 - **R6-16 The press sources and their terms (about one hour for the board, spread over a week).**
-  1. The board chooses the press websites whose headlines members should see. The mockup names The Esports Radar and The Esports Advocate. At most ten.
+  1. The board chooses the press websites whose headlines members should see. The mockup names The Esports Radar and The Esports Advocate. At most ten. **Chosen 21 December 2026:** The Esports Advocate, to start (see step 3).
   2. For each, someone reads the website's terms of use, or asks the website by e-mail, whether showing its headlines with a link to the article is fine. Keep the answer in the ERN folder. If a website says no, leave it out.
-  3. Find the address of each website's news feed (often the website's address followed by `/feed`, or a link called "RSS"). Open it in a browser: it should show a page of text starting with `<?xml`. Send Claude the two public addresses of each source (the feed and the website). They are not secrets.
+  3. Find the address of each website's news feed (often the website's address followed by `/feed`, or a link called "RSS"). Open it in a browser: it should show a page of text starting with `<?xml`. Send Claude the two public addresses of each source (the feed and the website). They are not secrets. **Changed 21 December 2026:** start with The Esports Advocate only (`https://esportsadvocate.net/feed`, website `https://esportsadvocate.net`). Its terms allow quoting and linking; for keeping headlines in the platform, Tobi asks them by e-mail for written permission. The Esports Radar and Esports Pulse stay out until they give written permission. Step 4 (the editors) is still open.
   4. The board names the editors who check the headlines every day or two. They need the role "Editor".
   5. Type `/done R6-16`.
-- **R6-17 The sending address and the mailbox limit (about 15 minutes in the all-inkl customer area).**
+- **R6-17 The sending address and the mailbox limit (about 15 minutes in the all-inkl customer area).** **21 December 2026:** all-inkl signs mail sent from its mailboxes itself. Tobi sends the test e-mail from the System page and checks its headers for `dkim=pass` and `spf=pass`. The mailbox limit is still asked of all-inkl support (see "Questions for all-inkl support").
   1. Large mail services (Gmail, Outlook, Yahoo) show their own "Unsubscribe" button only for e-mails whose sending domain is checked with SPF and DKIM, and they may treat other e-mails as spam.
   2. In the all-inkl customer area, open the domain of the platform's sending address (for example `esportsresearch.net`) and check that DKIM is switched on and that an SPF entry exists. If you are unsure, ask all-inkl support: "Are SPF and DKIM set up for mail sent from <the mailbox> through your server?"
   3. If R8-25 has not done it yet, also ask for the sending limit of ERN's mailbox (the forum figure is 1,000 e-mails per 10 minutes). The platform sends at most about 80 e-mails a minute in all, and the saved-search e-mails wait while e-mails to all members or decisions are going out.

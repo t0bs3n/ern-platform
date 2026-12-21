@@ -2,6 +2,9 @@
 
 namespace App\Assembly;
 
+use App\Members\MailingRecipients;
+use App\Members\MembershipKind;
+use App\Models\AssemblyAttendance;
 use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
 use App\Models\AssemblyVoter;
@@ -54,9 +57,34 @@ class VoteResult
                 }
             }
         }
+        if ($vote->topic === VoteTopic::Dissolution->value) {
+            $values += $this->memberCounts($vote);
+        }
         $vote->forceFill($values);
 
         return null;
+    }
+
+    /**
+     * R8-38, dissolution only: the members present and the members of ERN at the moment of closing, all and ordinary (statutes § 14).
+     * Present: on the attendance list now (not left, not removed) and a current member. Members of ERN: `MailingRecipients::query()`, the
+     * rule of the e-mail to all members (approved, membership not ended, no request to end it). The kind is read from the account.
+     * Ids and numbers only. Nothing recounts them later.
+     *
+     * @return array<string, int>
+     */
+    private function memberCounts(AssemblyVote $vote): array
+    {
+        $members = (new MailingRecipients)->query();
+        $present = (clone $members)->whereIn('id', AssemblyAttendance::query()->present()->where('assembly_id', $vote->assembly_id)->select('user_id'));
+        $ordinary = MembershipKind::Ordinary->value;
+
+        return [
+            'present_all_count' => $present->count(),
+            'present_ordinary_count' => (clone $present)->where('membership_kind', $ordinary)->count(),
+            'members_count' => $members->count(),
+            'ordinary_members_count' => (clone $members)->where('membership_kind', $ordinary)->count(),
+        ];
     }
 
     /**

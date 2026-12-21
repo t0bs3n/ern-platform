@@ -1,0 +1,88 @@
+name: Import the old database
+
+# Started by hand only, on staging first and then on live (docs/DEPLOY.md, "Importing the old database"). Imports the
+# entries of the earlier database from the file on the server. The file is placed there by Tobi himself and never
+# passes through GitHub. The output is public: counts and row numbers only.
+# Typed here: only the word live, and only for the live site. No file name, no path, no value of the file.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Which site. Staging first.'
+        required: true
+        type: choice
+        options:
+          - staging
+          - live
+      step:
+        description: 'What to do. Always start with the trial run.'
+        required: true
+        default: 'trial run'
+        type: choice
+        options:
+          - 'trial run'
+          - import
+      confirm:
+        description: 'For the live site, type the word live'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: confirmation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: The right choices, the word live for the live site, the branch main
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          STEP: ${{ inputs.step }}
+          TARGET: ${{ inputs.target }}
+          REF: ${{ github.ref }}
+        run: |
+          # GitHub runs the copy of this file on the chosen branch, so only main may reach the server.
+          [ "$REF" = "refs/heads/main" ] || { echo "Choose the branch main when you press Run workflow."; exit 1; }
+          case "$TARGET" in staging|live) ;; *) echo "Choose staging or live."; exit 1 ;; esac
+          if [ "$TARGET" = "live" ]; then
+            [ "$CONFIRM" = "live" ] || { echo "To import on the live site, type the word live."; exit 1; }
+          fi
+          case "$STEP" in "trial run"|import) ;; *) echo "Choose one of the steps in the list."; exit 1 ;; esac
+
+  run:
+    name: import the old database
+    needs: guard
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.target }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: main
+
+      - name: Run the step on the server
+        env:
+          STEP: ${{ inputs.step }}
+          TARGET: ${{ inputs.target }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          PHP_BIN: ${{ vars.PHP_BIN }}
+        run: |
+          case "$STEP" in
+            "trial run") WORD=trial ;;
+            import) WORD=import ;;
+            *) echo "Choose one of the steps in the list."; exit 1 ;;
+          esac
+          bash scripts/deploy.sh import-publications "$TARGET" "$WORD"

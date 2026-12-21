@@ -104,12 +104,13 @@
                 @if ($election)
                     <x-field name="title" label="Office" :value="old('title', $vote?->title)" mark="required" help="For example Board or Auditor." />
                     <x-field name="places" type="number" label="Places to fill" :value="old('places', $vote?->places ?? 1)" mark="required" min="1" max="9" help="Each voter has this many votes, at most one per candidate, and may give fewer." />
+                    <x-select name="board_part" label="For the board" placeholder="Not for the board" :options="['whole' => 'The whole board', 'chair1' => '1st Chair', 'chair2' => '2nd Chair']" :value="old('board_part', $vote?->board_part)" help='Used by "Update the board list" after the assembly.' />
                 @else
                     <x-field name="title" label="Wording" :value="old('title', $vote?->title)" mark="required" />
                     <fieldset class="x-fieldset">
                         <legend>Topic <span class="x-req" aria-hidden="true">*</span></legend>
                         @foreach ($topics as $option)
-                            <label class="x-check" for="f-topic-{{ $option->value }}"><input type="radio" id="f-topic-{{ $option->value }}" name="topic" value="{{ $option->value }}" @checked($chosenTopic === $option) @if ($errors->has('topic')) aria-invalid="true" aria-describedby="f-topic-err" @endif><span>{{ $option->label() }}@if ($option->majority() === \App\Assembly\VoteTopic::THREE_QUARTERS)<br><small class="x-muted">Needs three quarters of the votes cast (statutes § 15).</small>@endif</span></label>
+                            <label class="x-check" for="f-topic-{{ $option->value }}"><input type="radio" id="f-topic-{{ $option->value }}" name="topic" value="{{ $option->value }}" @checked($chosenTopic === $option) @if ($errors->has('topic')) aria-invalid="true" aria-describedby="f-topic-err" @endif><span>{{ $option->label() }}@if ($option->majority() === \App\Assembly\VoteTopic::THREE_QUARTERS)<br><small class="x-muted">Needs three quarters of the votes cast (statutes § 15).</small>@endif @if ($option->leavesOutBoard())<br><small class="x-muted">Board members linked to an account are left out by themselves when the vote opens.</small>@endif</span></label>
                         @endforeach
                         @if ($errors->has('topic'))
                             @php \App\Support\FormErrorTargets::mark('f-topic-general'); @endphp
@@ -122,6 +123,12 @@
                     <button class="btn btn-primary" type="submit">Save the vote</button>
                 </div>
             </form>
+        @endif
+
+        @if ($noWholeBoard)
+            <div class="x-card" role="status"><p class="x-small" style="margin:0">No election of the whole board of this assembly is confirmed yet. The 1st and the 2nd Chair are elected from those elected to the board.</p></div>
+        @elseif (count($notOnBoard) > 0)
+            <div class="x-card" role="status"><p class="x-small" style="margin:0">Not elected to the board in this assembly: {{ implode(', ', $notOnBoard) }}. A chair must be one of those elected to the board, or "Update the board list" refuses the result.</p></div>
         @endif
 
         @if (! $isNew && $draft && ! $election && $topic?->needsSubject())
@@ -142,6 +149,26 @@
                     <p class="x-small" style="margin:0">Choose the member this vote is about.@if ($topic === \App\Assembly\VoteTopic::MakeOrdinary) Only an extraordinary member can be made ordinary.@endif</p>
                 @endif
                 @include('admin.assembly._vote-search', ['box' => 'subject', 'label' => 'Search for a member', 'button' => 'Choose', 'route' => route('admin.assembly.votes.subject', [$assembly, $vote]), 'method' => 'PUT'])
+            </section>
+        @endif
+
+        {{-- Confirming and canceling delete the board rows, so the card shows only on a draft and while the vote is open or closed. --}}
+        @if (! $isNew && ! $election && $topic?->leavesOutBoard() && ($draft || $vote->isOpen() || $vote->isClosed()))
+            <section class="x-card x-stack" style="gap:.5rem" aria-labelledby="board-h">
+                <h3 class="x-card-h" id="board-h" style="margin:0">Board members</h3>
+                @if ($draft)
+                    @if (count($boardOut) === 0 && count($boardUnlinked) === 0)
+                        <p class="x-small" style="margin:0">No board member is listed on About Us.</p>
+                    @endif
+                    @if (count($boardOut) > 0)
+                        <p class="x-small" style="margin:0">Left out by themselves when the vote opens: {{ implode(', ', $boardOut) }}.</p>
+                    @endif
+                    @if (count($boardUnlinked) > 0)
+                        <p class="x-small" style="margin:0">Not linked to an account: {{ implode(', ', $boardUnlinked) }}. If one of them is a member, leave them out by hand below.</p>
+                    @endif
+                @else
+                    <p class="x-small" style="margin:0">Left out as board members when the vote opened: {{ count($boardOut) > 0 ? implode(', ', $boardOut) : 'nobody' }}.</p>
+                @endif
             </section>
         @endif
 

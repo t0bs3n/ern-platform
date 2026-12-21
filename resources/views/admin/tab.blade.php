@@ -65,6 +65,25 @@
                 <p class="x-small x-muted" style="margin:.5rem 0 0">It goes to your own address and shows whether the platform can send e-mail.</p>
             </form>
         </div>
+        <div class="x-card" style="margin-top:1rem">
+            <h2 class="x-card-h">PHP limits</h2>
+            <div class="x-table" style="margin-bottom:0">
+            <table class="x-plaintable" style="min-width:0">
+                <thead><tr><th scope="col">Setting</th><th scope="col">In effect</th><th scope="col">Needed</th><th scope="col">Result</th></tr></thead>
+                <tbody>
+                    @foreach ($phpLimits as $limit)
+                        <tr>
+                            <td>{{ $limit['name'] }}</td>
+                            <td>{{ $limit['actual'] }}</td>
+                            <td>{{ $limit['needed'] }}</td>
+                            <td>@if ($limit['enough']) enough @else <span class="x-err">too low</span> @endif</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            </div>
+            <p class="x-small x-muted" style="margin:.75rem 0 0">all-inkl reads <code>.user.ini</code> with a delay of up to 5 minutes after an upload.</p>
+        </div>
         @if ($lastRestoreAt)
             <div class="x-card" style="margin-top:1rem">
                 <h2 class="x-card-h">Last restore</h2>

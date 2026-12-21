@@ -374,7 +374,7 @@ class AssemblyInvitationTest extends TestCase
         return $assembly;
     }
 
-    private const LATE = 'Some invitations went out fewer than 14 days before the assembly. Ask the board whether it is properly called (statutes § 13 (4)).';
+    private const LATE = 'Some invitations went out fewer than 14 days before the assembly, so it is not properly called (statutes § 13 (4)). Move the date, or cancel the assembly and invite again.';
 
     public function test_a_late_warning_shows_when_sending_finished_fewer_than_15_days_before(): void
     {
@@ -401,7 +401,7 @@ class AssemblyInvitationTest extends TestCase
         CarbonImmutable::setTestNow('2026-12-20 12:00:00');
 
         $this->assertFalse($assembly->fresh()->invitationLate());
-        $this->fresh()->get('/admin/assembly/'.$assembly->id)->assertDontSee(self::LATE);
+        $this->fresh()->get('/admin/assembly/'.$assembly->id)->assertDontSee(self::LATE)->assertDontSee('not properly called');
     }
 
     public function test_the_late_check_counts_in_the_assembly_zone(): void

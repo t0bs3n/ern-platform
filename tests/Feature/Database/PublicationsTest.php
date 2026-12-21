@@ -173,7 +173,7 @@ class PublicationsTest extends TestCase
     public function test_each_type_has_its_mockup_label(): void
     {
         // js/00-core.js, TYPE
-        $this->assertSame(['article' => 'Journal article', 'book' => 'Book', 'chapter' => 'Book chapter', 'report' => 'Report', 'proceedings' => 'Conference paper'], Publication::TYPES);
+        $this->assertSame(['article' => 'Journal article', 'book' => 'Book', 'chapter' => 'Book chapter', 'report' => 'Report', 'proceedings' => 'Conference paper', 'thesis' => 'Thesis', 'working_paper' => 'Working paper'], Publication::TYPES);
         $this->assertSame('Conference paper', Publication::factory()->make(['type' => 'proceedings'])->typeLabel());
     }
 }

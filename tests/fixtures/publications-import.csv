@@ -1,0 +1,23 @@
+title,authors,year,type,venue,doi,url,language,topic,open_access,abstract
+A study of invented players,"Example, A., Sample, S. B., & Test, C.",2023,article,"Journal of Invented Studies (example), 3(1)",10.1234/Invented.One,,en,,yes,"This invented abstract opens the first paragraph.
+
+This second paragraph says more about the invented sample."
+A second invented article,"Example, A., & Sample, S. B.",2022,article,"Journal of Invented Studies (example), 4(2)",,https://example.org/papers/second,en,,no,
+An invented book about games,"Test, C.",2019,book,Example Press (example),10.1234/book.two,,en,,,
+An invented chapter on teams,"Sample, S. B.",2020,chapter,"In B. Editor (Ed.), Invented teams (example) (pp. 1-20). Example Press (example)",10.1234/chapter.three,,en,,,
+An invented conference paper,"Example, A., & Test, C.",2021,proceedings,Proceedings of the Invented Conference (example),10.1234/proc.four,,en,,,
+An invented report on leagues,"Sample, S. B.",2018,report,Example Institute (example),,https://example.org/reports/five,en,,,
+An invented doctoral thesis,"Example, A.",2017,thesis,"Doctoral dissertation, University of Example (example)",,https://example.org/theses/six,en,,,A short invented abstract of the thesis.
+An invented master's thesis,"Sample, S. B.",2016,thesis,"Master's thesis, Sample College (example)",,https://example.org/theses/seven,en,,,
+An invented working paper,"Test, C.",2024,working_paper,Example Institute (example),10.1234/wp.eight,,en,,,
+An invented single author study,"Example, A.",2015,article,"Journal of Invented Studies (example), 1(1)",,,en,,,
+An invented study with a prefix name,"van der Example, J.",2014,article,"Journal of Invented Studies (example), 2(1)",,,en,,,
+An invented study with a double name,"Example-Sample, A.-M.",2013,article,"Journal of Invented Studies (example), 3(3)",,,en,,,
+An invented study with accents,"Ñúñez, Á., & Øster, B.",2012,article,"Journal of Invented Studies (example), 4(1)",,,en,,,
+An invented study with many authors,"Example, A., et al.",2011,article,"Journal of Invented Studies (example), 5(2)",,,en,,,
+An invented study by an organization,Example Esports Federation (example),2010,report,Example Esports Federation (example),,,en,,,
+Eine erfundene Studie,"Test, C.",2009,article,"Zeitschrift für erfundene Studien (example), 1(1)",,,de,,,
+An invented study of the mind,"Sample, S. B.",2008,article,"Journal of Invented Studies (example), 6(1)",,,en,Psychology,,
+A copy of the first article,"Example, A.",2023,article,"Journal of Invented Studies (example), 3(1)",10.1234/INVENTED.ONE,,en,,,
+AN INVENTED BOOK: ABOUT GAMES!,"Test, C.",2019,book,Example Press (example),,,en,,,
+An invented study with a junior author,"Sample, J., Jr., & Test, C.",2007,article,"Journal of Invented Studies (example), 7(1)",,,en,,,

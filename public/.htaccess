@@ -1,3 +1,8 @@
+# R4-38: no file whose name starts with a dot (such as .user.ini) is ever served.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

@@ -27,6 +27,11 @@ class AssemblyBoardController extends Controller
             ? $assembly->votes()->electsPeople()->where('status', AssemblyVote::CONFIRMED)->get()
             : collect();
         $use = $this->use($request);
+        if ($use === null) {
+            // Without a choice in the address, the election form preselects what each election was made for.
+            $set = $elections->filter(fn (AssemblyVote $e) => in_array($e->board_part, [BoardUpdate::WHOLE, BoardUpdate::CHAIR1, BoardUpdate::CHAIR2], true));
+            $preset = $set->mapWithKeys(fn (AssemblyVote $e) => [$e->id => $e->board_part])->all();
+        }
         $refusal = null;
         $plan = null;
         if (is_string($use)) {
@@ -40,7 +45,7 @@ class AssemblyBoardController extends Controller
         return view('admin.assembly.board', [
             'assembly' => $assembly,
             'elections' => $elections,
-            'use' => $use ?? [],
+            'use' => $use ?? $preset ?? [],
             'plan' => $plan instanceof BoardPlan ? $plan : null,
             'refusal' => $refusal,
             'notEnded' => $assembly->status !== Assembly::ENDED,

@@ -419,6 +419,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 
 ### [H] R1-35 Live on the hosting: its own key, and the folder question
 - Needs: none
+- Answered 2026-12-21 (point 1): `alsob.de` stays in the same package, the risk stays accepted. The live SSH key and the WordPress updates are still open.
 - Tobi: See `docs/HUMAN_TODO.md`, R1-35. Before live is set up: look again at moving `alsob.de` into its own folder, or ERN into its own hosting package (SEC-03, accepted for now as a known risk). Make a separate SSH key for live, stored only in the `live` environment, so that it can be revoked alone. Keep the WordPress of `alsob.de` updated. Confirm with `/done R1-35`; Claude records the outcome in `docs/DECISIONS.md`.
 
 ### [x] R1-36 Passwords: at least 12 characters, and the leaked-password check (2026-12-08)
@@ -628,6 +629,14 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 
 ---
 
+### [!] R1-55 The sign-in lock counts by account, not by the typed address
+- Blocked 2026-12-21 after two review rounds with an open finding under point 1. Keying known addresses by account works, but an unknown address must then be counted exactly as the database compares addresses; otherwise the lock tells a stranger whether an address belongs to a member (5 wrong tries, then a variant). Copying MySQL's collation in PHP failed twice: round 1 merged too little (invisible characters), round 2 too much (ordinary spaces, which MySQL does not ignore). The changes were undone. Next try, with a stronger model as CLAUDE.md says: let the database itself normalize the typed address (on MySQL and MariaDB for example `WEIGHT_STRING(? COLLATE <the column's collation>)`, so known and unknown addresses are folded by the same rule; SQLite keeps the plain lowercase key), and test it on MariaDB with an inner space, a zero-width space, a control character, accents and capitals, for a member and for an unknown address. Until then the platform keeps its current lock (lowercased address and network), and the network limit of 30 wrong passwords in 10 minutes caps any bypass.
+- Model: opus
+- Needs: none (agreed by Tobi on 21 December 2026, after the Fortify advisory GHSA-j2hx-42rj-gx4f)
+- Can: Typing a member's address with characters the database ignores (for example invisible Unicode characters) no longer gives a fresh counter of the sign-in lock; five wrong passwords a minute per account and network stay five.
+- Do: In `App\Auth\HashedLoginRateLimiter::throttleKey()`, find the account the typed address belongs to (as Fortify 1.45 does in `LoginRateLimiter::resolveUser()`, through the guard's provider; a database error counts as "no account") and key by `account:<id>` plus the network, still through `LimitKey`; an address without an account keeps the key of the cleaned address. Cache the key for the request, as Fortify does. Nothing else changes: no lock by address alone (decision of 4 December 2026), the network limit of 30 wrong passwords in 10 minutes stays. No account and no address ever appears readable in a key. Update `docs/DECISIONS.md` ("Sign-in limits").
+- Test: wrong passwords with the plain address and with variants the database matches to the same account (capitals, an invisible character, if the test database ignores it; on SQLite at least capitals) count on one counter and lock after five; another account on the same network is not locked; an unknown address still locks after five on its own key; no key holds an address or an id in plain text; access to the sign-in form unchanged.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.
@@ -651,7 +660,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 3. **Saved searches without e-mail until release 6?** The mockup shows "Every week / Every month" e-mails for saved searches. The production plan puts those e-mails in release 6. Recommended: release 2 saves searches and gives each one a feed address; the e-mail line reads "E-mails for new matches come later." until release 6. (Needed by R2-12.)
    Answered 2026-12-07: yes, as recommended.
 4. **What does the daily search look for, and who checks the queue?** Recommended: the words "esports", "e-sports", "electronic sports" and "competitive gaming" in title or abstract, all publication types, all languages. The board names a Database Lead and one stand-in, and an admin gives both the role in the rights editor. Nobody gets an e-mail per article: the admin overview shows "N new articles wait for a check". (Needed by R2-16.)
-   Answered 2026-12-07: yes, as recommended.
+   Answered 2026-12-07: yes, as recommended. **21 December 2026:** for now Tobi is the Database Lead; the stand-in is still to be named.
 5. **Switch on the Haiku check of new articles?** Recommended: yes, first on staging, then on live, with a monthly spending limit of 10 US dollars set in the Anthropic console. It only suggests "esports or not" and a topic; a person always decides. It sends only the title and abstract of a public article, never member data. Without a key it stays off and the queue works by hand. (Needed by R2-18.)
    Answered 2026-12-07: not yet. The queue works by hand; R2-18 is built so that it stays off without a key, and R2-21 asks only for the contact address for now.
 
@@ -687,17 +696,34 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `GET /database/{slug}`. Published: the page as in the mockup (breadcrumbs, meta line, h1, authors, tags with the language name, summary, "Cite this publication", "Copy citation", BibTeX in a `<details>`, "Open at the publisher"). Aside: "Keep and share" (space for R2-10; "Copy the link to this page" with scripts only), "More like this" (surnames as links; "In the reading list" comes with R2-07), "About this entry" with Type, Details from (by `source`: "The publisher, through Crossref", "OpenAlex", "PubMed", "Entered by hand", "The earlier ERN database" for the import), Summary ("Written by the ERN database team" or "None"), Added (date or "With the first import"), Last checked (month and year). Leave a place for "Report a problem with this entry" (R2-14). Hidden: 404. Merged: 301 to the kept entry. Page title is the publication's title. Add `<link rel="canonical">`.
 - Test: 200 for a published entry with its citation, 404 for hidden and unknown, 301 from a merged entry to the kept one, "About this entry" for each source, one h1, no external script or frame in the response.
 
-### [H] R2-05 Export from papers.esportsresearch.net
+### [x] R2-05 Export from papers.esportsresearch.net (2026-12-21, confirmed by Tobi)
 - Needs: none. Can be done while R2-01 to R2-04 are built.
+- Reported by Tobi on 21 December 2026 (header only, no data): CSV from Omeka Classic, 1,790 entries, no columns with personal data. Columns: `Dublin Core:Title`, `Dublin Core:Description`, `Dublin Core:Creator`, `Dublin Core:Date`, `Dublin Core:Publisher`, `Dublin Core:Language`, `Dublin Core:Type`, `Dublin Core:Identifier`, `Dublin Core:Subject`, `Dublin Core:Source`, `Dublin Core:Contributor`, `Dublin Core:Rights`, `Dublin Core:Relation`, `Dublin Core:Format`, `Dublin Core:Coverage`, `Item Type Metadata:Text`, `Item Type Metadata:URL`, `tags`, `file`, `itemType`, `collection`, `public`, `featured`. How the values look (Tobi, 21 December 2026, from his own analysis, no rows shared):
+  - **Authors** (`Dublin Core:Creator`): APA style in one cell, "Last, Initials", authors separated by commas, the last after `, &`: `Example, A., Sample, S. B., & Test, C.`. About 10 rows use `and` instead of `&`, 3 use `;`, 4 have line breaks; often a trailing space.
+  - **Date** (`Dublin Core:Date`): almost always the year only (1,773 rows); 6 empty; about 11 others (`12 May 2019`, `05-2019`, text).
+  - **DOI** (`Dublin Core:Identifier`): mostly an HTML link (`<a href="https://doi.org/10.1234/abc">...</a>`, about 990 rows); also `https://doi.org/...`, `http://dx.doi.org/...`, 8 times `doi:10....`. The same column holds other links (eSports Yearbook, Springer, arXiv, Handle, ResearchGate, Google Books) and about 90 ISBNs; 580 empty; 6 with several links.
+  - **Journal** (`Dublin Core:Publisher`): journals mixed with publishers (for example a journal next to a book publisher). `Dublin Core:Source` is always empty.
+  - **Kind** (`Dublin Core:Type`, the better source; `itemType` is empty in 646 rows and has plurals only): Journal Paper (809), Conference Paper (316), Book Chapter (258), Book (116), Dissertation (66), Working Paper (40), Master Thesis, Bachelor Thesis, Doctoral Dissertation, Paper, with plural and trailing-space variants (`Journal Papers`, `Book `).
+  - **Topics** (`tags`): comma separated, mixed spelling (`esports`, `Esport`, `Streaming` and `live streaming`). `Dublin Core:Subject` is always empty. `collection` is set for 267 entries (for example `Legal`, `eSports Yearbook`).
+  - **public**: `1` in all 1,790 rows; a `0` row would not be imported.
+  - **Old id**: the export has none. The import works without it; duplicates are found by DOI and by folded title plus year.
+  - Also: `Dublin Core:Language` has typos and mixed names (`Portoguise`, `Deutsch` next to `German`, twice a year); `Dublin Core:Description` is short (about 180 characters on average).
 - Tobi: See `docs/HUMAN_TODO.md`, R2-05. Tobi tells Claude the file type and the column names of the export (the first line only). He keeps the file itself. When he reaches this task, explain the steps in plain words and wait.
 
-### [ ] R2-06 Import from the earlier database
+### [x] R2-06 Import from the earlier database (2026-12-21)
 - Model: opus
 - Needs: R2-01, R2-05
+- Decided by Tobi on 21 December 2026: the import does not repair the Omeka export. It reads one clean table in the form of the database (APA authors, bare DOI, fixed kinds); Tobi brings the Omeka data into that form outside the platform. Two new kinds, "Thesis" (dissertations, master and bachelor theses) and "Working paper". The topic stays empty ("Not sorted yet"); the database team sorts later. Omeka's "Description" is not imported. A new field holds the publication's abstract, shown to signed-in members only.
+- Decided by Tobi on 21 December 2026 (points of the plan): (1) an author cell may also hold a single organization name instead of APA persons; (2) theses carry their venue as "Doctoral dissertation, Institution", "Master's thesis, Institution" or "Bachelor's thesis, Institution"; (3) `venue` is required in the import, as in the editor; (4) the 17 language codes of `Publication::LANGUAGES`, more added when Tobi names them; (5) a new chip "Theses" on `/database`, and "Working paper" under "Reports and papers"; (6) "et al." is accepted. The search matches words of the abstract for everyone and never shows it to guests.
 - Can: The entries of papers.esportsresearch.net are in the platform without anyone typing them in.
 - Mockup: `js/30-db.js` ("About this entry": "With the first import")
-- Do: Command `ern:import-publications {file} {--dry-run}` for the format Tobi reported in R2-05 (CSV, BibTeX or RIS: build only that one), with the column layout written into `docs/DEPLOY.md`. Maps to the publication fields; `source` = `import`, `legacy_id` from the old id, `added_at` empty, `checked_at` now. Topics: map the old categories to `Publication::TOPICS` through a table in the command; unknown ones stay empty. Skips and reports by row number only: rows without title, authors or year, a DOI already in the database, a second row with the same DOI, the same folded title and year as an existing entry. Prints counts, never titles. Refuses columns that look like e-mail addresses or person notes and stops (the export should hold none). Runs inside one transaction; a dry run writes nothing. Workflow `import-publications.yml`, started by hand, environment `staging` or `live`, first with dry run: it runs the command on the server against `shared/storage/app/private/imports/` where Tobi put the file, and deletes the file after a successful import. Log one `imported` line in `database_log` with the count. Build and test with an invented export of 20 rows in the same layout, kept in `tests/fixtures/`.
-- Test: The invented file imports with the right fields. Duplicates by DOI and by title and year, broken rows, unknown topics, a dry run that writes nothing, a file with an e-mail column refused, output without titles. The workflow file is valid and starts with a dry run.
+- Do:
+  - Migration: `publications.abstract` (text, nullable; plain text, never written into `summary`). `Publication::TYPES` gains `thesis` ("Thesis") and `working_paper` ("Working paper"); the type filter of `/database`, the publication page, the citation and the admin editor offer them. Update `docs/DATA_MODEL.md` (`type`, `abstract`) and `docs/DECISIONS.md`.
+  - The publication page shows the abstract under the heading "Abstract from the publication" to signed-in members (`use-member-area`) only; guests see nothing of it (not in the page, the feeds, the JSON-LD or the citation). The admin editor of the database team can edit it. Whether the search also matches words of the abstract for everyone (a hit never shows the abstract) is decided in the plan and written into DECISIONS.
+  - Command `ern:import-publications {--dry-run}`, built like the member import (`RunsOnLiveOnly` is not needed: release 2 imports on staging first, R2-25; the file is read only from `storage/app/private/imports/publications.csv`). The table, CSV UTF-8, comma or semicolon, column names as below, any other column refuses the whole file (column number only): `title` (required), `authors` (required, APA: `Example, A., Sample, S. B., & Test, C.`), `year` (required, four digits), `type` (required, one of the seven keys), `venue`, `doi` (bare `10.` form, stored in lower case), `url` (https, only without a DOI), `language` (ISO 639-1 code, default `en`), `topic` (one of `Publication::TOPICS` or empty), `open_access` (`yes`, `no` or empty), `abstract`. Every row is checked; a wrong value refuses the file with the row number and a fixed word; nothing is repaired. `source` = `import`, `legacy_id` empty (the export has no id), `added_at` empty, `checked_at` now. Skipped and reported by row number only: a DOI already in the database, a second row with the same DOI, the same folded title and year as an existing entry or an earlier row. Prints counts, never titles. One transaction; a dry run writes nothing. One `imported` line in `database_log` with the count. The layout goes into `docs/DEPLOY.md` ("Importing the old database").
+  - Workflow `import-publications.yml`, started by hand, environment `staging` or `live`, trial run first; it runs the command on the server against the file Tobi placed and deletes the file after a successful import.
+  - Build and test with an invented table of 20 rows in `tests/fixtures/`.
+- Test: the invented file imports with the right fields, both new kinds and the abstract; the abstract is shown to a member and not to a guest (page, feed, JSON-LD, citation); duplicates by DOI and by title and year; each wrong value refused by row number (authors not in APA form, a year of two digits, an unknown kind, a DOI as a link, an unknown language, an unknown topic); an unknown column refused by number; a dry run writes nothing; output without titles. The workflow file is valid and starts with a dry run. Per-task MariaDB run (migration).
 
 ### [x] R2-07 Reading lists for readers (2026-11-30)
 - Model: sonnet
@@ -1543,6 +1569,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R3-27 Privacy policy and the permission text
 - Needs: R3-22, R3-26
+- Answered 2026-12-21: the permission texts are approved; the adapt permission reads "Teachers may adapt the slides for their teaching, with credit to me", version `b-2026-12-21` (put into `App\Teaching\PermissionTexts`). The privacy policy part is still open.
 - Tobi: See `docs/HUMAN_TODO.md`, R3-27. The board approves the wording of the three speaker permissions (including that packages already downloaded cannot be called back; the approved text gets a version number, stored with every permission) and adds the teaching library to the privacy policy (including that, once a proposal is deleted, a speaker changes or withdraws a permission by writing to the lecture team, and that the slides file is deleted when both slide permissions are withdrawn). Claude gives Tobi a plain list taken from `docs/DATA_MODEL.md`, and afterwards replaces the draft permission text with the approved one in a small follow-up commit. Must be done before the live upload of this release.
 
 ### [x] R3-28 Accessibility and phone pass (2026-12-09)
@@ -1955,8 +1982,9 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R8-22
 - Tobi: See `docs/HUMAN_TODO.md`, R8-23. The board adds section 5 of the privacy policy and the lines on photos, linked board entries and the export, from Claude's list, and confirms the keeping periods proposed for e-mails to all members. Must be done before release 8 goes live.
 
-### [H] R8-24 The statutes check
+### [x] R8-24 The statutes check (2026-12-21, confirmed by Tobi)
 - Needs: R8-14
+- Answered 2026-12-21, recorded in `docs/DECISIONS.md`. The differences became R8-35 to R8-38.
 - Tobi: See `docs/HUMAN_TODO.md`, R8-24. The board compares `docs/STATUTES.md` and the voting rules as built with the German text: the 14 days, the majorities, who is left out of a vote, how the board is elected, and the limit of secrecy (someone with access to the hosting's database during an open vote). Confirm with `/done R8-24`; Claude records the answers in `docs/DECISIONS.md` and adds a task for every difference.
 
 ### [H] R8-25 Mailbox limit and database logs at the hosting
@@ -2008,6 +2036,35 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: none
 - Do: The erasure list (R1-32) keeps only the UTC day of an ending, and the re-apply after a restore uses the start of that UTC day. Near midnight in Berlin this can set `term_until` one day off. Keep the ending's day in the conference time zone (`ern.event_timezone`) in the list, or pass the stored day straight through as the last day, without changing what else the list holds (no new personal data). Found by the R4-20 review on 12 December 2026.
 - Test: an ending at 23:30 UTC (the next day in Berlin), backup before it, restore: `term_until` is the Berlin day; the list holds no more than before.
+
+### [x] R8-35 The late-invitation warning follows the strict 14-day rule (2026-12-21)
+- Model: sonnet
+- Needs: R8-24 (answered 2026-12-21: the rule stays strict)
+- Can: An admin whose invitation finished sending fewer than 14 days before the assembly is told plainly that the assembly is not properly called.
+- Do: Reword the warning of `Assembly::invitationLate()` on the assembly page (`resources/views/admin/assembly/edit.blade.php`) and, if it repeats it, the overview line of `App\Assembly\AssemblyAttention`: instead of "Ask the board whether it is properly called", say that it is not properly called and that the assembly must be moved or canceled and invited again. No change to the logic. List the new wording in the hand-over note.
+- Test: the new sentence for a late invitation, none for one on time; access as before.
+
+### [x] R8-36 Discharge of the board: board members are left out by themselves (2026-12-21)
+- Model: opus
+- Needs: R8-24 (answered 2026-12-21: the board does not vote on its own discharge)
+- Answered 2026-12-21: the assembly discharges the board as a whole, in one vote; all board members in office when the vote opens are left out of it.
+- Can: When the assembly votes on the discharge of the board (§ 13 (3)), the members of the board in office when the vote opens cannot vote on it, without the admin leaving each one out by hand.
+- Do: A new vote topic "Discharge of the board" (simple majority) in `App\Assembly\VoteTopic`. For it, `Eligibility` leaves out every member linked to a current board entry on the assembly day (`TeamMember::currentBoard`), like the subject of an expulsion: they are not counted in "M", get a plain reason line ("Board members do not vote on the discharge of the board."), and the draft page names them. Board entries without a linked account are listed on the draft page so the admin can leave the person out by hand. Update `docs/DATA_MODEL.md` (topic list), `docs/STATUTES.md` and `docs/DECISIONS.md`.
+- Test: a board member is refused on a discharge vote and counted out of M; a non-board member votes; an unlinked board entry is listed; other topics unchanged; access as for votes.
+
+### [x] R8-37 Board election in two steps (2026-12-21)
+- Model: opus
+- Needs: R8-24 (answered 2026-12-21, point 4)
+- Can: The assembly elects the whole board first, then the 1st and the 2nd chair among those elected; the others become deputies by their votes in the first election, and "Update the board list" writes exactly that.
+- Do: In `App\Assembly\BoardUpdate` add the shape "whole board + 1st chair + 2nd chair": every chair must be among those elected to the whole board, the two chairs differ, and the deputies are the others elected to the whole board, in the order of their votes there, numbered Deputy 1, 2, ... without gaps (the chairs are skipped, not counted). Allow the same person in the whole-board election and a chair election. On the draft page of a chair election, warn when a candidate was not elected to the board in a confirmed whole-board election of the same assembly. Decide in the plan whether the old shapes stay; update the board form and preview, `docs/STATUTES.md`, `docs/DECISIONS.md` and `docs/DATA_MODEL.md`.
+- Test: chairs ranked 1st and 3rd in the whole-board election give deputies numbered 1, 2, ... from ranks 2, 4, 5; a chair not elected to the board is refused; the same person as both chairs is refused; ties among deputies refused as before; About Us shows the result; access as before.
+
+### [x] R8-38 Dissolution: the result card shows the number of members (2026-12-21)
+- Model: sonnet
+- Needs: R8-24 (answered 2026-12-21, point 6)
+- Can: For a dissolution vote, the chair of the meeting sees on the result card how many members are present and how many members ERN has, so they can check that three quarters of the ordinary members are present (§ 14, as the board reads it on 21 December 2026) and record it in the minutes.
+- Do: When a vote with the topic dissolution is closed, store the number of members at that moment (all current members and the ordinary members, two nullable columns on `assembly_votes`, one migration) and show on its result card and on the result sheet the members present (all, and ordinary) next to the members of ERN (all, and ordinary): "Members present: P (ordinary: Q). Members of ERN: M (ordinary: O). Three quarters of the ordinary members: T. The chair checks the attendance (statutes § 14) and records it in the minutes." No automatic block. Update `docs/DATA_MODEL.md` and `docs/DECISIONS.md`. Per-task MariaDB run (migration).
+- Test: the numbers on the card and the sheet for a dissolution vote, none for other topics; counted at closing, not later; access as before.
 
 ### [H] R8-30 General Assembly on live
 - Needs: R8-29, R8-23, R8-26, R1-23
@@ -2145,17 +2202,18 @@ More answers from Tobi on 12 December 2026:
   - Leave the place for the recording and the transcript (R4-10) and the teaching unit link (R4-21).
 - Test: 200 for a public abstract; 404 for a draft, a hidden one, one of another conference and a draft conference; the citation with and without a page; the DOI match links only to a published entry and never matches on text; previous and next; related talks never include the abstract itself; exactly one h1; text with `<script>` in a section shows as text. A hidden abstract answers 404 / is absent (R4-04 could only test the scope).
 
-### [H] R4-07 The layout of the abstracts file
+### [x] R4-07 The layout of the abstracts file (2026-12-21, confirmed by Tobi)
 - Needs: question 1
+- Column names given by Tobi on 21 December 2026 (no data). The layout is written in `docs/DEPLOY.md`, "Importing the abstracts". Answers of Tobi on 21 December 2026: with three or more authors, "and" stands only before the last one; the export can separate the authors with semicolons (preferred, the import also reads the book style); "Type" (Abstract, Panel Proposal, Workshop) is deleted, "Format" is read. The column "Status" is required (Tobi, 21 December 2026, asked during R4-08).
 - Tobi: See `docs/HUMAN_TODO.md`, R4-07. Look at the export of the current site (on your own computer, never in Claude Code) and tell Claude only the names of its columns, no row of data, so that the layout of R4-08 fits what you can produce with the fewest steps. Confirm with `/done R4-07`.
 
-### [ ] R4-08 Import of accepted abstracts from a file
+### [x] R4-08 Import of accepted abstracts from a file (2026-12-21)
 - Model: opus
 - Needs: R4-03, R4-07, R1-25, question 1
 - Can: The accepted abstracts of a conference arrive on the live site without anyone typing them in, as drafts for the conference team to check.
 - Mockup: none: a command and a GitHub workflow, no screen
 - Do:
-  - `ern:import-abstracts {conference} {--dry-run}` with `RunsOnLiveOnly` (refuses outside production, also as a dry run). It reads `storage/app/private/imports/abstracts.csv` (UTF-8, with or without the byte order mark), with the column layout written into `docs/DEPLOY.md` ("Importing the abstracts"): `ref`, `title`, `format`, `authors_printed`, `author_names` (separated by semicolons), `section_1_heading` and `section_1_text` up to `section_10_*`, `keywords`, `references` (one per line inside the cell), `page`, `position`, and the optional program columns of R4-17.
+  - `ern:import-abstracts {conference} {--dry-run}` with `RunsOnLiveOnly` (refuses outside production, also as a dry run). It reads `storage/app/private/imports/abstracts.csv` (UTF-8, with or without the byte order mark) in the layout agreed in R4-07 and written in `docs/DEPLOY.md` ("Importing the abstracts"): the export's own column names (ID, Conference, Status, Title, Format, Authors (byline), Abstract, Keywords, References, Page, Session details), the section headings found in the Abstract cell, the author names taken from the byline, the row order as the position. (Changed on 21 December 2026 from the earlier plan of own column names, so Tobi only deletes columns and never renames them.)
   - The header must hold only known column names; any other column (for example an e-mail address) refuses the whole file before a row is read: "The file has a column the import does not know (column N). Remove it and try again." Column numbers only, never the header text.
   - All rows or none, in one transaction. Each row is checked with the limits of R4-03; refused rows are reported by row number and a fixed reason word only. A `ref` that already exists for this conference is skipped and counted ("already imported"), so a second file adds only new abstracts and never overwrites the conference team's corrections. A withheld title is imported as an abstract (it stays, as printed) and the count line says "N withheld talks: no recording can be added".
   - New abstracts are drafts. One content log line `conference` with the new action word `imported` (no actor, the conference id). The output holds counts and row numbers only, never a title, a name or a cell; database errors show the class name only. After a successful import the file is deleted; the dry run never deletes it.
@@ -2271,7 +2329,7 @@ More answers from Tobi on 12 December 2026:
 - Needs: R4-08, R4-12
 - Can: When the abstracts file also holds day, time and room, the import places the talks into the program, so the conference team does not type a hundred slots.
 - Mockup: none: part of the import, no screen
-- Do: Optional columns `session`, `date`, `start`, `end`, `room` in the import of R4-08 (all five or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
+- Do: The optional column "Session details" of the export (R4-07; empty until the program is made, its form still to be shown by Tobi with an invented example) in the import of R4-08, giving session, date, start, end and room (all or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
 - Test: with an invented file: placing, rooms and sessions reused by name, half-filled program columns refused by row number, times across a daylight saving change, the program stays unpublished, a second run does not place a talk twice.
 
 ### [x] R4-18 Sponsors in the Conference tab: levels, logos and links (2026-12-12)
@@ -2345,14 +2403,16 @@ More answers from Tobi on 12 December 2026:
 
 ### [H] R4-25 Sponsors: logos, levels and their agreement
 - Needs: R4-18
+- Answered 2026-12-21: the five levels as proposed. Logos and agreements still to come.
 - Tobi: See `docs/HUMAN_TODO.md`, R4-25. Confirm the sponsor levels (Host, Partner, Main sponsor, Sponsors, Supporters). Collect from each ERNC27 sponsor a logo as PNG or JPEG and their agreement (an e-mail is enough) to be shown on the site with a link. The conference team enters them on live and ticks "Show on the site" only with the date of that agreement.
 
 ### [H] R4-26 The registration details of the host
 - Needs: R4-02
 - Tobi: See `docs/HUMAN_TODO.md`, R4-26. Ask NC State University for the address of their registration page, the opening day, the fees line and the presenters' deadline. The conference team types them into the Registration fieldset on live (and, if release 1 is live before release 4, this tab should go live with the first upload that carries R4-02).
 
-### [H] R4-27 Books of Abstracts as files, and the upload limit
+### [x] R4-27 Books of Abstracts as files, and the upload limit (2026-12-21, confirmed by Tobi)
 - Needs: R4-19
+- Answered 2026-12-21: books of ERNC21, ERNC22, ERNC24, ERNC25 and ERNC26, all under 3 MB, in the ERN folder; ERNC21 and ERNC22 print the authors' e-mail addresses (shown as printed); ERNC23 did not take place (no conference page, no book). The upload limit moved to R4-38.
 - Tobi: See `docs/HUMAN_TODO.md`, R4-27. Collect the published PDFs of the past Books of Abstracts (they are public), check that each is under 40 MB, and set the PHP upload limits of staging and live so that they fit. Keep the originals in the ERN folder: the files are not part of the nightly backup.
 
 ### [ ] R4-28 Accessibility and phone pass
@@ -2429,7 +2489,7 @@ More answers from Tobi on 12 December 2026:
   - Ending the membership deletes the claims and the links (`AnonymizeMember::REFERENCES`, `delete`); "Download my data" lists the member's claims. New table in `docs/DATA_MODEL.md` with its keeping period.
 - Test: a guest sees no claim button; a member can claim only an author of that abstract and only once; another member cannot see or withdraw it; confirm and refuse as conference team; 403 for every other role; the link shows only with a public profile; ending the membership removes claims and links; log lines hold ids only.
 
-### [ ] R4-36 Redirect the old Book of Abstracts addresses
+### [x] R4-36 Redirect the old Book of Abstracts addresses (2026-12-21)
 - Model: sonnet
 - Needs: R4-19, R4-27
 - Can: Someone who follows an old link to a Book of Abstracts on the current website lands on the book on the new site.
@@ -2444,6 +2504,17 @@ More answers from Tobi on 12 December 2026:
 - Mockup: none
 - Do: Like R3-32 for the teaching library (decided by Tobi on 13 December 2026). Record each withdrawal of a presenters' agreement and each hide of an abstract in the existing record of withdrawn permissions (abstract id, what changed, the time; no name, no title). `ern:restore-backup` applies the ones made after the backup again, after `migrate`, and prints only counts. The encrypted weekly copy carries the record. Sponsors whose "Show on the site" was unticked stay a manual check in `docs/DEPLOY.md` (decided by Tobi). Update `docs/DEPLOY.md` and `docs/privacy-release-4.md` point 9.
 - Test: a withdrawal or hide after the backup date is applied again after a restore; one before it changes nothing; a ticked agreement after the withdrawal is not undone; the record and the output hold no personal data; pinned dates.
+
+### [x] R4-38 PHP limits shipped with the upload, and shown on the System page (2026-12-21)
+- Model: sonnet
+- Needs: none (Tobi, 21 December 2026: all-inkl reads PHP settings from a `.user.ini` in the site's folder; the Premium package allows a memory limit up to 256 MB)
+- Can: The upload sets the PHP limits the platform needs (Books of Abstracts up to 40 MB, R4-27; profile photos and signed minutes, R8-17), and an admin sees on the System page whether they are in effect.
+- Do:
+  - `public/.user.ini` with `upload_max_filesize = 41M`, `post_max_size = 42M`, `max_input_time = 300` and `memory_limit = 256M`, shipped by every upload (the release package already holds `public/` with its hidden files; check `scripts/deploy.sh` and say so in the hand-over note).
+  - `public/.htaccess`: answer 403 or 404 for `.user.ini` (and any other file starting with a dot), so the file cannot be downloaded.
+  - System page: a block "PHP limits" with the four values as PHP reports them for web requests (`ini_get`) next to what the platform needs, each "enough" or "too low", and the note "all-inkl reads `.user.ini` with a delay of up to 5 minutes after an upload." No secret is shown.
+  - `docs/DEPLOY.md` and `docs/HUMAN_TODO.md` (R4-27 step 3 and R8-17 become: after the upload, wait 5 minutes and look at the System page).
+- Test: the file holds the four values; the System page shows them with "enough" and "too low" (values set in the test); only admins see the block; a request for `/.user.ini` is refused by the rule in `.htaccess` (read the rule in a test, as the existing `.htaccess` tests do, if any).
 
 ### [H] R4-30 Release check on staging
 - Needs: R4-29, R4-37
@@ -2758,8 +2829,9 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R5-20
 - Tobi: See `docs/HUMAN_TODO.md`, R5-21. The board adds submissions and review to the privacy policy from Claude's list (`docs/privacy-release-5.md`). Must be done before release 5 goes live.
 
-### [H] R5-22 The review rules and the conflict-of-interest sentence
+### [x] R5-22 The review rules and the conflict-of-interest sentence (2026-12-21, confirmed by Tobi)
 - Needs: question 1, question 2
+- Answered 2026-12-21: the co-authors' box is approved; the conflict-of-interest rule is in `config/ern.php` (`review.conflict_rule`) and shows above the review form on the reviewer's page while the review can be changed (the decision form has its own "I cannot decide this" line and does not show it). The review rules of questions 1 and 2 are confirmed with `/done R5-22`.
 - Tobi: See `docs/HUMAN_TODO.md`, R5-22. The board confirms the review rules (questions 1 and 2) and gives one or two sentences of its conflict-of-interest rule for the reviewer's page and the decision form, and approves the wording of the box of question 5.
 
 ### [x] R5-23 Accessibility and phone pass (2026-12-20)
@@ -2802,6 +2874,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R5-25 The first call on the platform: dates, strands and the call text
 - Needs: R5-01
+- Answered 2026-12-21: until the ERNC28 call is ready, the ERNC27 call text stands in as a placeholder. Dates and strands still to come.
 - Tobi: See `docs/HUMAN_TODO.md`, R5-25. Tell Claude when the ERNC28 call opens and closes, the decision day, the revision date and the registration date, and the strands; and the board approves the ERNC28 Call for Abstracts text. The conference team enters them on live after going live (R5-28).
 
 ### [H] R5-26 Reviewers and the final editor
@@ -3042,6 +3115,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R6-16 The press sources and their terms
 - Needs: question 1, question 5
+- Answered 2026-12-21, changed the same day: start with The Esports Advocate only (`https://esportsadvocate.net/feed`, website `https://esportsadvocate.net`), to test the feature. Its terms allow quoting and linking but not compiling into a database without written permission; Tobi asks them by e-mail. The Esports Radar and Esports Pulse stay out until they give written permission. The editors are still to be named.
 - Tobi: See `docs/HUMAN_TODO.md`, R6-16. The board chooses the press sources (the mockup names The Esports Radar and The Esports Advocate), checks that each site's terms allow showing its headlines with a link, finds the web address of each feed and of the site (public addresses, not secrets), and names the editors who check the headlines. An editor enters the sources on staging for the release check and on live when going live.
 
 ### [H] R6-17 The sending address and the mailbox limit

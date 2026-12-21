@@ -25,7 +25,8 @@ final class PublicationQuery
     public const TYPE_GROUPS = [
         'article' => [['article'], 'Journal articles'],
         'book' => [['book', 'chapter'], 'Books and chapters'],
-        'other' => [['report', 'proceedings'], 'Reports and papers'],
+        'other' => [['report', 'proceedings', 'working_paper'], 'Reports and papers'],
+        'thesis' => [['thesis'], 'Theses'],
     ];
 
     /** "New" means added within this many days. */
