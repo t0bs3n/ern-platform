@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\PublicationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,8 +19,10 @@ use Illuminate\Support\Str;
  */
 #[Fillable([
     'type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'topic', 'open_access',
-    'summary', 'source', 'source_id', 'legacy_id', 'added_at', 'checked_at',
+    'summary', 'abstract', 'source', 'source_id', 'legacy_id', 'added_at', 'checked_at',
 ])]
+// The abstract of the publication is for signed-in members only (R2-06): it never leaves through toArray or JSON.
+#[Hidden(['abstract'])]
 class Publication extends Model
 {
     /** @use HasFactory<PublicationFactory> */
@@ -38,6 +41,8 @@ class Publication extends Model
         'chapter' => 'Book chapter',
         'report' => 'Report',
         'proceedings' => 'Conference paper',
+        'thesis' => 'Thesis',
+        'working_paper' => 'Working paper',
     ];
 
     /** The six topics of the mockup's database (data.json, pubs.field). */

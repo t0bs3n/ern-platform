@@ -106,7 +106,7 @@ final class LogLines
             DatabaseLog::UNDONE => 'Undid a decision',
             DatabaseLog::DUPLICATE => 'Marked a found article as already in the database: {entry}',
             DatabaseLog::MERGED => 'Merged {entry} into another entry',
-            'imported' => 'Imported entries',
+            DatabaseLog::IMPORTED => 'Imported entries',
             default => (string) $row->action,
         };
     }

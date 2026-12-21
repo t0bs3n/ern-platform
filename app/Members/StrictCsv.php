@@ -28,6 +28,7 @@ final class StrictCsv
      * @param  int  $maxRows  records after the column-name row (the abstract import allows fewer than the member files)
      * @param  bool  $bracketsInNames  brackets in a column name count as spaces ("Authors (byline)" is authors_byline)
      * @param  ?string  $unknownMessage  a sprintf format with %d for the column number; replaces the default words
+     * @param  int  $maxBytes  the largest file; the refusal names this size
      */
     public function __construct(
         private readonly string $path,
@@ -41,6 +42,7 @@ final class StrictCsv
         private readonly int $maxRows = self::MAX_ROWS,
         private readonly bool $bracketsInNames = false,
         private readonly ?string $unknownMessage = null,
+        private readonly int $maxBytes = self::MAX_BYTES,
     ) {}
 
     /**
@@ -126,8 +128,8 @@ final class StrictCsv
         if (! is_file($path)) {
             throw new MemberImportException('There is no file at '.$this->shownPath.'. Place it there with the file manager.');
         }
-        if (filesize($path) > self::MAX_BYTES) {
-            throw new MemberImportException('The file is larger than 2 MB. '.$this->nothing);
+        if (filesize($path) > $this->maxBytes) {
+            throw new MemberImportException('The file is larger than '.intdiv($this->maxBytes, 1024 * 1024).' MB. '.$this->nothing);
         }
 
         $content = (string) file_get_contents($path);

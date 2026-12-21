@@ -702,7 +702,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Also: `Dublin Core:Language` has typos and mixed names (`Portoguise`, `Deutsch` next to `German`, twice a year); `Dublin Core:Description` is short (about 180 characters on average).
 - Tobi: See `docs/HUMAN_TODO.md`, R2-05. Tobi tells Claude the file type and the column names of the export (the first line only). He keeps the file itself. When he reaches this task, explain the steps in plain words and wait.
 
-### [ ] R2-06 Import from the earlier database
+### [x] R2-06 Import from the earlier database (2026-12-21)
 - Model: opus
 - Needs: R2-01, R2-05
 - Decided by Tobi on 21 December 2026: the import does not repair the Omeka export. It reads one clean table in the form of the database (APA authors, bare DOI, fixed kinds); Tobi brings the Omeka data into that form outside the platform. Two new kinds, "Thesis" (dissertations, master and bachelor theses) and "Working paper". The topic stays empty ("Not sorted yet"); the database team sorts later. Omeka's "Description" is not imported. A new field holds the publication's abstract, shown to signed-in members only.
@@ -2039,6 +2039,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 ### [ ] R8-36 Discharge of the board: board members are left out by themselves
 - Model: opus
 - Needs: R8-24 (answered 2026-12-21: the board does not vote on its own discharge)
+- Answered 2026-12-21: the assembly discharges the board as a whole, in one vote; all board members in office when the vote opens are left out of it.
 - Can: When the assembly votes on the discharge of the board (§ 13 (3)), the members of the board in office when the vote opens cannot vote on it, without the admin leaving each one out by hand.
 - Do: A new vote topic "Discharge of the board" (simple majority) in `App\Assembly\VoteTopic`. For it, `Eligibility` leaves out every member linked to a current board entry on the assembly day (`TeamMember::currentBoard`), like the subject of an expulsion: they are not counted in "M", get a plain reason line ("Board members do not vote on the discharge of the board."), and the draft page names them. Board entries without a linked account are listed on the draft page so the admin can leave the person out by hand. Update `docs/DATA_MODEL.md` (topic list), `docs/STATUTES.md` and `docs/DECISIONS.md`.
 - Test: a board member is refused on a discharge vote and counted out of M; a non-board member votes; an unlinked board entry is listed; other topics unchanged; access as for votes.
@@ -2403,6 +2404,7 @@ More answers from Tobi on 12 December 2026:
 
 ### [H] R4-27 Books of Abstracts as files, and the upload limit
 - Needs: R4-19
+- Answered 2026-12-21: books of ERNC21, ERNC22, ERNC24, ERNC25 and ERNC26, all under 3 MB, in the ERN folder; ERNC21 and ERNC22 print the authors' e-mail addresses (shown as printed); ERNC23 did not take place (no conference page, no book). The upload limit moved to R4-38. Waits only for `/done R4-27`.
 - Tobi: See `docs/HUMAN_TODO.md`, R4-27. Collect the published PDFs of the past Books of Abstracts (they are public), check that each is under 40 MB, and set the PHP upload limits of staging and live so that they fit. Keep the originals in the ERN folder: the files are not part of the nightly backup.
 
 ### [ ] R4-28 Accessibility and phone pass
@@ -2494,6 +2496,17 @@ More answers from Tobi on 12 December 2026:
 - Mockup: none
 - Do: Like R3-32 for the teaching library (decided by Tobi on 13 December 2026). Record each withdrawal of a presenters' agreement and each hide of an abstract in the existing record of withdrawn permissions (abstract id, what changed, the time; no name, no title). `ern:restore-backup` applies the ones made after the backup again, after `migrate`, and prints only counts. The encrypted weekly copy carries the record. Sponsors whose "Show on the site" was unticked stay a manual check in `docs/DEPLOY.md` (decided by Tobi). Update `docs/DEPLOY.md` and `docs/privacy-release-4.md` point 9.
 - Test: a withdrawal or hide after the backup date is applied again after a restore; one before it changes nothing; a ticked agreement after the withdrawal is not undone; the record and the output hold no personal data; pinned dates.
+
+### [ ] R4-38 PHP limits shipped with the upload, and shown on the System page
+- Model: sonnet
+- Needs: none (Tobi, 21 December 2026: all-inkl reads PHP settings from a `.user.ini` in the site's folder; the Premium package allows a memory limit up to 256 MB)
+- Can: The upload sets the PHP limits the platform needs (Books of Abstracts up to 40 MB, R4-27; profile photos and signed minutes, R8-17), and an admin sees on the System page whether they are in effect.
+- Do:
+  - `public/.user.ini` with `upload_max_filesize = 41M`, `post_max_size = 42M`, `max_input_time = 300` and `memory_limit = 256M`, shipped by every upload (the release package already holds `public/` with its hidden files; check `scripts/deploy.sh` and say so in the hand-over note).
+  - `public/.htaccess`: answer 403 or 404 for `.user.ini` (and any other file starting with a dot), so the file cannot be downloaded.
+  - System page: a block "PHP limits" with the four values as PHP reports them for web requests (`ini_get`) next to what the platform needs, each "enough" or "too low", and the note "all-inkl reads `.user.ini` with a delay of up to 5 minutes after an upload." No secret is shown.
+  - `docs/DEPLOY.md` and `docs/HUMAN_TODO.md` (R4-27 step 3 and R8-17 become: after the upload, wait 5 minutes and look at the System page).
+- Test: the file holds the four values; the System page shows them with "enough" and "too low" (values set in the test); only admins see the block; a request for `/.user.ini` is refused by the rule in `.htaccess` (read the rule in a test, as the existing `.htaccess` tests do, if any).
 
 ### [H] R4-30 Release check on staging
 - Needs: R4-29, R4-37
@@ -3094,7 +3107,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R6-16 The press sources and their terms
 - Needs: question 1, question 5
-- Answered 2026-12-21: The Esports Radar (`https://esportsradar.gg/feed`), The Esports Advocate (`https://esportsadvocate.net/feed`), Esports Pulse (`https://esportspulse.com/feed`), each with its home page as the website. Terms of use not yet checked; the editors are still to be named.
+- Answered 2026-12-21, changed the same day: start with The Esports Advocate only (`https://esportsadvocate.net/feed`, website `https://esportsadvocate.net`), to test the feature. Its terms allow quoting and linking but not compiling into a database without written permission; Tobi asks them by e-mail. The Esports Radar and Esports Pulse stay out until they give written permission. The editors are still to be named.
 - Tobi: See `docs/HUMAN_TODO.md`, R6-16. The board chooses the press sources (the mockup names The Esports Radar and The Esports Advocate), checks that each site's terms allow showing its headlines with a link, finds the web address of each feed and of the site (public addresses, not secrets), and names the editors who check the headlines. An editor enters the sources on staging for the release check and on live when going live.
 
 ### [H] R6-17 The sending address and the mailbox limit

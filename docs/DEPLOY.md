@@ -344,6 +344,44 @@ Answers of Tobi on 21 December 2026: with three or more authors, `and` stands on
 
 A restore to a backup made before the import removes the imported abstracts, so import the file again afterwards.
 
+## Importing the old database (staging first, then live)
+
+The entries of papers.esportsresearch.net come into the platform from **one clean table** that you prepare outside the platform, not from the Omeka export itself. The command `ern:import-publications` and the workflow **Import the old database** are built in R2-06. Staging first (R2-25), then live (R2-26). The file never passes through GitHub or the chat.
+
+### The file
+
+Saved as **CSV UTF-8**, named `publications.csv`. Comma or semicolon both work. The first row names the columns **in small letters**, in any order. A column the import does not know stops the whole file before a row is read: "The file has a column the import does not know (column N). Remove it and try again." The file holds at most 10 MB and 5,000 rows. One wrong row stops the whole file; nothing is repaired. Before a check, the import only trims each cell and folds runs of spaces.
+
+| Column | Needed | Form | Example (invented) |
+|---|---|---|---|
+| title | yes | Up to 1,000 characters, one line, with letters or digits | `An invented study of players` |
+| authors | yes | APA form: `Surname, A., Surname, B. C., & Surname, D.` (initials only, a comma and `&` before the last author, at most 200 authors). Also accepted: `Example, A., et al.`, a suffix as in `Sample, J., Jr., & Test, C.`, a surname with a prefix or hyphen (`van der Example, J.`, `Example-Sample, A.-M.`), accented letters, and **one organization name** instead of persons (no comma, no semicolon, no `&`, up to 200 characters): `Example Esports Federation (example)`. Refused: `Example, A. and Sample, B.`, `Example, A.; Sample, B.`, `Example, A., Sample, B.` (no `&`), `Example, A. & Sample, B.`, `Example A., Sample, B., & Test, C.`, `Example, Alex` (a first name), a trailing comma, a digit. | `Example, A., Sample, S. B., & Test, C.` |
+| year | yes | Four digits, from 1950 to next year | `2023` |
+| type | yes | One of seven keys (capitals do not count): `article`, `book`, `chapter`, `proceedings`, `report`, `thesis`, `working_paper`. Help for the Omeka kinds: Journal Paper is `article`, Conference Paper is `proceedings`, Book Chapter is `chapter`, Book is `book`, Dissertation, Doctoral Dissertation, Master Thesis and Bachelor Thesis are `thesis`, Working Paper is `working_paper`. **Paper** has no clear kind: decide per row. | `article` |
+| venue | yes | Up to 500 characters: journal with volume and issue, publisher, or book. For a **thesis** it must read `Doctoral dissertation, Institution`, `Master's thesis, Institution` or `Bachelor's thesis, Institution`. | `Journal of Invented Studies (example), 3(1)` and `Doctoral dissertation, University of Example (example)` |
+| doi | no | **Bare**: starts with `10.`, no `https://doi.org/` in front. Stored in lower case. | `10.1234/invented.one` |
+| url | no | `https://` only, and **only when there is no DOI** (both given stops the file). Up to 2,048 characters. | `https://example.org/papers/one` |
+| language | no | One of the 17 codes: `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `no`, `da`, `fi`, `pl`, `tr`, `ru`, `zh`, `ja`, `ko`. Empty means `en`. More codes are added when Tobi names them. | `de` |
+| topic | no | **Leave it empty.** The database team sorts the topics later under Database, Entries ("Not sorted yet"). If filled, it must be exactly one of the six topics. | |
+| open_access | no | `yes`, `no` or empty (capitals do not count) | `yes` |
+| abstract | no | The abstract of the publication as plain text. Separate paragraphs with an empty line. At most 10,000 characters. Shown to signed-in members only, under "Abstract from the publication". | `First paragraph.` then an empty line, then `Second paragraph.` |
+
+No cell may hold a control character, and no cell except `abstract` may hold a line break. A complete HTML tag (such as `<b>` or `</i>`), an HTML comment `<!--` or an escaped tag (`&lt;b`) in any cell stops the file; comparisons such as `p < .05` are fine. A cell without commas counts as one organization name, so two persons written without commas and without initials (`Alex Example and Sam Sample`) are not caught: check such rows by eye.
+
+**Leave out:** Omeka's Description (the team writes its own summary later), tags, collection, ISBNs, and any HTML. They are not columns of this file.
+
+### Steps
+
+1. Put `publications.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place the import reads.
+2. **Actions**, then **Import the old database**, then **Run workflow**. Branch `main`, site **staging**, step **trial run**.
+3. Read the numbers: rows read, ready to import, rows skipped, the count by type, how many have an abstract, and the problems. The log names rows and short reasons, never a title, a name, a DOI or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already in the database" (the same DOI, or the same title and year as an entry of any status) and "Twice in the file" are not problems: those rows are skipped and the first row wins. A trial run with problems turns red: fix the rows in the spreadsheet, place the file again, and repeat. The file stays after a trial run and after a refused import.
+4. Step **import**. All rows or none. The file is deleted from the server. The entries are public at once, with no date ("With the first import"), so they are in no feed, no "New" filter and no saved-search e-mail.
+5. Check staging (R2-25): the search, a thesis, a working paper, an entry with an abstract (signed in as a member and as a guest).
+6. After the live upload, do the same on live: **Run workflow**, branch `main`, site **live**, step **trial run**, type the word `live`; then **import** (R2-26).
+7. Delete your own copy of the file.
+
+A second run skips existing entries and never changes them. A restore to a backup made before the import removes the imported entries, so import the file again afterwards.
+
 ## Article check (switched off)
 
 What it does: every full hour, up to 20 found articles without a suggestion are sent to Claude Haiku (Anthropic) for a suggestion: esports or not, and a topic. Only the title and the abstract of the article are sent, never anything about members. The Database Lead still decides; nothing is published or discarded by it. Without `ANTHROPIC_API_KEY` it does nothing and sends nothing. Question 5 was answered "not yet", so it stays off.

@@ -42,7 +42,7 @@ How an author asks for a correction or removal. The platform has no form for it.
 - **Correction:** the conference team edits the abstract in the Conference tab. The change shows at once.
 - **Removal from the site:** the conference team presses "Hide". The page, its place in the program and the keyword and author links disappear from the conference pages at once. Nothing is deleted (decided 12 December 2026).
 - **Deleting the record:** an admin can delete the abstract, after the fresh password check. Its page, its place in the program, its recording link, its agreement history and the agenda rows and author claims that point to it are removed with it.
-- **The published PDF stays.** The Book of Abstracts as a file is the record of what was published (decided 12 December 2026). It is a public document, served from our server. A hidden or deleted abstract is not removed from it. **[not confirmed: how an author whose name is in a PDF asks for more than that, and who decides. Part 8 point 2]**
+- **The published PDF stays.** The Book of Abstracts as a file is the record of what was published (decided 12 December 2026). It is a public document, served from our server. A hidden or deleted abstract is not removed from it. **[not confirmed: how an author whose name is in a PDF asks for more than that, and who decides. Part 8 point 2]** The books of ERNC21 and ERNC22 print the authors' e-mail addresses; they are shown exactly as printed (Tobi, 21 December 2026). The books of ERNC24, ERNC25 and ERNC26 print none. There was no ERNC23.
 
 ### 1.2 Presenters: recording, transcript and the record of their agreement
 

@@ -21,6 +21,7 @@ Summary of the statutes of the Esports Research Network e.V. (Satzung, in force 
 - 1st chair, 2nd chair and up to seven further deputies: **at most 9 people**. Deputies are numbered by their election result (§ 9 (1)).
 - Only ordinary members can be on the board; the office ends with the ordinary membership (§ 9 (2)).
 - Elected by the annual assembly for one year (§ 9 (3), § 13 (2)).
+- The 1st and the 2nd chair each represent the association alone, in and out of court (§ 9 (5): "Beide Vorsitzenden sind einzeln zur Vertretung befugt."; checked by Tobi on 21 December 2026).
 
 ## General Assembly (§ 13 to § 15)
 

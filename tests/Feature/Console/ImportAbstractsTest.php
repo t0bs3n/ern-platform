@@ -675,7 +675,7 @@ class ImportAbstractsTest extends TestCase
         $this->place($this->many([['Title' => 'Secret invented title one'], ['Title' => 'Secret invented title two'], ['Title' => 'Secret invented title three']]));
         $inserts = 0;
         DB::listen(function ($query) use (&$inserts) {
-            if (str_contains($query->sql, 'insert into "conference_abstracts"') && ++$inserts === 2) {
+            if (preg_match('/insert into [`"]conference_abstracts[`"]/', $query->sql) === 1 && ++$inserts === 2) {
                 throw new QueryException('testing', $query->sql, $query->bindings, new \RuntimeException('failed for '.implode(',', $query->bindings)));
             }
         });

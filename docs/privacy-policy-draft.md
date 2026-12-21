@@ -17,9 +17,9 @@ How to read it:
 3. Answered 21 December 2026: board@esportsresearch.net.
 4. Answered 21 December 2026: the board (a role, no name).
 5. Answered 21 December 2026: none appointed, not required.
-6. [all-inkl backup period] (open: ask all-inkl)
+6. Answered 21 December 2026: database copies up to about 12 days, file copies up to about 4 weeks (all-inkl's backup page; depends on the package).
 7. [whether and how long the hosting keeps copies of sent e-mail] (open: ask all-inkl)
-8. (decided on 9 December 2026: Koofr, Slovenia; check where Koofr stores data and sign its data processing terms) (still open on 21 December 2026)
+8. Answered 21 December 2026: Koofr's free account, without a processing agreement. Reason: the copy is encrypted before it is uploaded, the key is kept offline by ERN only, and Koofr stores on ISO 27001 certified servers in Germany. The data protection review before going live checks this point on purpose. Storage location in the policy: Germany.
 9. Answered 21 December 2026: two members of the board (the second one is still to be named).
 10. Answered 21 December 2026: until the case is closed, at most 3 years.
 11. Answered 21 December 2026: 3 years after the membership ends.
@@ -34,7 +34,7 @@ How to read it:
 20. [how the Discord member role is given] (open: Discord is being tidied up in a separate project)
 21. Answered 21 December 2026: a short standard paragraph (section 3, "Social media").
 22. [date of this version] (set when the policy is published)
-23. Answered 21 December 2026: the 1st and the 2nd chair; whether alone or jointly is still to be checked in the statutes.
+23. Answered 21 December 2026: the 1st and the 2nd chair, each alone, in and out of court (statutes § 9 (5)).
 24. Answered 21 December 2026: ALL-INKL.COM - Neue Medien Münnich, Hauptstraße 68, 02742 Friedersdorf, Germany.
 25. Answered 21 December 2026: the board asks that member first and passes the details on only with their agreement (the easier way is "Send through ERN").
 26. Answered 21 December 2026: no, only what members make public themselves (directory, board on About Us).
@@ -45,7 +45,7 @@ How to read it:
 31. Answered 21 December 2026: in the board's ERN folder, as long as the association exists.
 32. Answered 21 December 2026: ernc@esportsresearch.net (confirmed).
 33. Answered 21 December 2026: in the ERN folder, as long as the content is online, then 3 years.
-34. Answered 21 December 2026: The Esports Radar, The Esports Advocate and Esports Pulse. Their terms of use are still to be checked (R6-16).
+34. Answered 21 December 2026 (changed the same day): The Esports Advocate only, to test the feature. The Esports Radar and Esports Pulse stay out until they give written permission.
 
 ### Points where the statutes and the platform differ, or where the board must decide
 
@@ -73,7 +73,7 @@ How to read it:
 
 ---
 
-Still open on 21 December 2026: 6, 7 and 30 (ask all-inkl), 8 (sign Koofr's data processing terms), 20 (Discord, a separate project), 22 (set when published), 23 (alone or jointly), and the safeguard for Anthropic in 19. Before going live, someone with data protection experience reads the whole policy once.
+Still open on 21 December 2026: 7 and 30 (ask all-inkl), 20 (Discord, a separate project), 22 (set when published), and the safeguard for Anthropic in 19. The data protection review checks point 8 (Koofr without a processing agreement) on purpose. Before going live, someone with data protection experience reads the whole policy once.
 
 # Privacy Policy
 
@@ -86,7 +86,7 @@ The controller under the General Data Protection Regulation (GDPR) is:
 Esports Research Network e.V. (ERN e.V.)
 Unteres Schloß 3, 57072 Siegen, Germany
 Registered association, VR 6678, Amtsgericht Siegen (register court)
-Represented by the 1st and the 2nd chair [alone or jointly: check the statutes].
+Represented by the 1st chair and the 2nd chair, each alone (statutes § 9 (5)).
 
 E-mail for data protection questions: board@esportsresearch.net
 Contact for data protection: the board
@@ -155,7 +155,7 @@ Buttons such as "Watch on YouTube", the podcast episodes, ORCID iDs and the soci
 The server itself contacts a few outside services. None of these requests contain data about visitors or members:
 
 - **Crossref, OpenAlex and PubMed:** once a day the server asks these research databases for new articles with fixed search words ("esports", "e-sports", "electronic sports", "competitive gaming"). When a team member adds an entry by its DOI, the server asks Crossref for that DOI. The requests carry ERN's shared contact address, as these services ask automated programs to do.
-- **Esports press sites chosen by the board** [applies once release 6 is live]: once a day, and when an editor asks for it, the server reads the public news feeds of a few esports news sites (The Esports Radar, The Esports Advocate and Esports Pulse). The request carries only the server's own address and the program name "ERN-Platform/1.0", never anything about members or visitors.
+- **Esports press sites chosen by the board** [applies once release 6 is live]: once a day, and when an editor asks for it, the server reads the public news feeds of the esports news sites the board chose (at present The Esports Advocate). The request carries only the server's own address and the program name "ERN-Platform/1.0", never anything about members or visitors.
 - **Have I Been Pwned:** when someone sets a password, the server checks whether it is a known leaked password (section 10). Only the first five characters of a code made from the password leave the server. Nothing about the person is sent.
 - **Article check with Anthropic's Claude Haiku [applies once the article check is switched on]:** the titles and abstracts of public articles found by the daily search are sent to Anthropic, so that a language model can suggest whether an article is about esports and which topic fits. Never member data, never anything about visitors. The check is switched off at present.
 
@@ -209,7 +209,7 @@ If you are listed, other members see: your name, institution, country, career st
 
 [applies once release 8 is live]
 
-You can add one photo under "My details". It is optional. The platform makes it small (400 by 400 pixels) and writes it as a new picture, which removes the place where it was taken, the camera details and any other hidden data. It is stored in a private folder on the server under a random name. You see it on your own pages. Signed-in members see it next to your name in the member directory and on your researcher page, only if you are listed. It appears on "About Us" only as described below. You can replace or remove it at any time; the old file is deleted at once. It is deleted when your membership ends, and it is part of "Download my data". Photos are not in our nightly backups; the hosting provider's own file backups may keep a deleted photo for [all-inkl backup period] (section 10).
+You can add one photo under "My details". It is optional. The platform makes it small (400 by 400 pixels) and writes it as a new picture, which removes the place where it was taken, the camera details and any other hidden data. It is stored in a private folder on the server under a random name. You see it on your own pages. Signed-in members see it next to your name in the member directory and on your researcher page, only if you are listed. It appears on "About Us" only as described below. You can replace or remove it at any time; the old file is deleted at once. It is deleted when your membership ends, and it is part of "Download my data". Photos are not in our nightly backups; the hosting provider's own file backups may keep a deleted photo for up to about 4 weeks (section 10).
 
 ### "Send through ERN": messages between members
 
@@ -368,7 +368,7 @@ ERN's conferences have pages on the site: the call, registration, the program, t
 
 ### Authors of abstracts
 
-An abstract page shows what a Book of Abstracts prints: the title, the authors' names and institutions, the text, keywords and references. These pages are public once the conference team has published them. The data comes from the accepted abstracts of the conference, entered by the conference team or imported once from the earlier site. We do not store or receive your e-mail address, the reviews, or abstracts that were not accepted, and we send you no e-mail through this part of the site. [marked for the board: Tobi checks in R4-27 whether a book prints e-mail addresses. If it does, the book is shown exactly as printed.]
+An abstract page shows what a Book of Abstracts prints: the title, the authors' names and institutions, the text, keywords and references. These pages are public once the conference team has published them. The data comes from the accepted abstracts of the conference, entered by the conference team or imported once from the earlier site. We do not store or receive your e-mail address, the reviews, or abstracts that were not accepted, and we send you no e-mail through this part of the site. The Books of Abstracts of ERNC21 and ERNC22 print the authors' e-mail addresses; they are shown exactly as they were printed.
 
 The Book of Abstracts as a PDF is a public document on our server. It stays as the record of what was published, also when an abstract page is hidden.
 
@@ -446,9 +446,9 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Encryption in transit.** The site is reached over HTTPS.
 - **Records of team accounts.** For accounts with a role beyond member, each sign-in is recorded with the time and a coded value of the network (no address), for 90 days. Role changes, exports and content changes are recorded for 2 years, with numbers and action words only.
 - **Backups.** The database is backed up every night. Backups are kept for 30 days, so deleted data stays in them for up to 30 more days. Backups lie in a private folder on the server that cannot be opened from the web. [applies once release 8 is live] The record of who has voted and the ballots are never in a backup. The list of members left out of a vote is in the backups like other data.
-- **Encrypted copy outside the hosting** [applies once this is live; built in R1-34]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address], in the EU [confirm with Koofr]). It also holds the coded list of ended memberships and the record of withdrawn permissions. It is kept 30 days, and a deleted copy stays in Koofr's trash for 7 more days before Koofr deletes it for good. The copy can be read only with a key that is kept offline by two members of the board.
+- **Encrypted copy outside the hosting** [applies once this is live; built in R1-34]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr, on ISO 27001 certified servers in Germany [check the exact company name and address]). It also holds the coded list of ended memberships and the record of withdrawn permissions. It is kept 30 days, and a deleted copy stays in Koofr's trash for 7 more days before Koofr deletes it for good. The copy can be read only with a key that is kept offline by two members of the board.
 - **Restores** apply again every ended membership and every withdrawn speaker permission in the teaching library made after the backup, before the site comes back. [applies once release 8 is live] A restore also cancels votes that were open in the backup and confirms votes that were closed, with the counts stored at closing. A restore also applies again a presenters' agreement that was withdrawn, an abstract that was hidden on request and an abstract that was deleted after the backup. [applies once release 4 is live] A restore also deletes again a submission that an admin deleted on request, and a draft that its author deleted, after the backup, and sends no decision by itself. Submissions, drafts and revisions made after the backup are lost and must be sent again. [applies once release 5 is live] A restore also stops again the saved-search e-mails that a member stopped after the backup, takes down again the press headlines that an editor took down after it, and never switches e-mails on or shows a headline by itself. The links in saved-search e-mails sent after the backup no longer work; you can stop the e-mails after signing in. [applies once release 6 is live]
-- **The hosting provider** keeps its own backups for [all-inkl backup period]. Profile photos and the signed minutes of assemblies are files and not in our backups (only their file names in the database are), but the hosting's own file backups may keep a deleted photo for that period.
+- **The hosting provider** keeps its own backups: database copies for up to about 12 days, file copies for up to about 4 weeks. Profile photos and the signed minutes of assemblies are files and not in our backups (only their file names in the database are), but the hosting's own file backups may keep a deleted photo for that period.
 
 ## 11. How long we keep data
 
@@ -502,7 +502,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 | Restore record of deleted submissions (numbers only) | About 45 days after the end of its month [applies once release 5 is live] |
 | Nightly backups | 30 days |
 | Weekly encrypted copy | 30 days |
-| Hosting provider's backups | [all-inkl backup period] |
+| Hosting provider's backups | Database copies up to about 12 days, file copies up to about 4 weeks |
 | Sent e-mails at the hosting provider | [whether and how long the hosting keeps copies of sent e-mail] |
 
 ## 12. Legal bases
@@ -524,7 +524,8 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 **Processors.** We use service providers that process data on our behalf, under a processing agreement:
 
 - **all-inkl.com (ALL-INKL.COM - Neue Medien Münnich, Hauptstraße 68, 02742 Friedersdorf), Germany:** hosting of the website, the database, the files and backups, and ERN's mailbox that sends all e-mails from the platform.
-- **Koofr d.o.o., Ljubljana, Slovenia [check the exact company name and address]** for the weekly encrypted backup copy [applies once this is live]. It cannot read the copy.
+
+**Storage of the encrypted backup copy.** Koofr [check the exact company name and address] stores the weekly encrypted backup copy on ISO 27001 certified servers in Germany [applies once this is live]. Koofr cannot read the copy: it is encrypted before it leaves our hosting, and the key is kept offline by ERN only. We use Koofr's free account, without a processing agreement, because Koofr never has access to readable data. [the data protection review before going live checks this point]
 
 **Within ERN.** Admins (board members), and team members as far as their role needs it: the database team for problem reports, the lecture team for proposals, the Ombudsperson for concern reports.
 

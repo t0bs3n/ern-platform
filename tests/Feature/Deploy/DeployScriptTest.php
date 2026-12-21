@@ -527,6 +527,30 @@ class DeployScriptTest extends TestCase
         $this->assertStringContainsString('short name in small letters', $out);
     }
 
+    public function test_deploy_script_imports_publications_on_staging_and_live(): void
+    {
+        foreach (['staging', 'live'] as $target) {
+            [$code, $out] = $this->deploy('--dry-run import-publications '.$target.' trial');
+            $this->assertSame(0, $code, $out);
+            $this->assertStringContainsString('artisan ern:import-publications --dry-run --no-interaction', $out);
+
+            [$code, $out] = $this->deploy('--dry-run import-publications '.$target.' import');
+            $this->assertSame(0, $code, $out);
+            $this->assertStringContainsString('artisan ern:import-publications --no-interaction', $out);
+            $this->assertStringNotContainsString('--dry-run --no-interaction', $out);
+        }
+    }
+
+    public function test_deploy_script_refuses_a_bad_publication_import_step(): void
+    {
+        foreach (['trial;id', 'IMPORT', 'invite-50', ''] as $bad) {
+            [$code, $out] = $this->deploy(trim('--dry-run import-publications staging '.$bad));
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString('Name the step: trial or import.', $out);
+            $this->assertStringNotContainsString('artisan', $out);
+        }
+    }
+
     public function test_reset_two_factor_stops_without_an_address(): void
     {
         [$code, $out] = $this->deploy('--dry-run reset-two-factor staging');

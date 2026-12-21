@@ -14,4 +14,5 @@
     <label class="x-check" for="f-open_access"><input type="checkbox" id="f-open_access" name="open_access" value="1" @checked(old('open_access', $entry?->open_access))><span>Open access</span></label>
     @unless ($noSummary ?? false)
     <x-textarea name="summary" label="Summary" :value="old('summary', $entry?->summary)" rows="4" help="Written by the ERN database team, at most 1,500 characters. Plain text." />
+    <x-textarea name="abstract" label="Abstract from the publication" :value="old('abstract', $entry?->abstract)" rows="6" help="From the publication. Shown to signed-in members only. Plain text, at most 10,000 characters." />
     @endunless
