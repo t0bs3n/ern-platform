@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\ProgramTimeMissing;
+use App\Conference\ProgramTimes;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceSessionRequest;
 use App\Models\Conference;
@@ -10,6 +12,7 @@ use App\Models\ContentLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -66,7 +69,11 @@ class ConferenceProgramSessionController extends Controller
         $data = $request->validated();
         $isNew = ! $session->exists;
 
-        $row = DB::transaction(function () use ($request, $session, $data, $isNew) {
+        $moved = 0;
+        $row = DB::transaction(function () use ($request, $conference, $session, $data, $isNew, &$moved) {
+            if (! ProgramTimes::lock($conference)) {
+                throw ValidationException::withMessages(['starts' => ProgramTimes::ZONE_CHANGED]);
+            }
             $row = $isNew ? $session : ConferenceSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
             $row->fill([
                 'title' => trim($data['title']),
@@ -78,12 +85,21 @@ class ConferenceProgramSessionController extends Controller
                 'ends_at' => $request->endsAt(),
                 'stream_url' => $request->streamUrl(),
             ])->save();
+            // The talks stay with their session: a new day takes them along (R4-39).
+            try {
+                $moved = ProgramTimes::followDay($row, $conference->timezone);
+            } catch (ProgramTimeMissing $e) {
+                throw ValidationException::withMessages(['day' => 'A talk of this session starts or ends at '.$e->getMessage().', and this time does not exist on this day because the clocks change. Change the talk first.']);
+            }
             ContentLog::write(ContentLog::KIND_PROGRAM, $isNew ? ContentLog::CREATED : ContentLog::EDITED, $request->user()->id, $row->id);
 
             return $row;
         });
 
         $message = ($isNew ? 'Added the session: ' : 'Saved the session: ').$row->title.'.';
+        if ($moved > 0) {
+            $message .= $moved === 1 ? ' Its talk moved to the new day.' : ' Its '.$moved.' talks moved to the new day.';
+        }
         if ($row->isOutsideDays($conference)) {
             $message .= ' Note: this day is outside the days of the conference ('.$conference->datesText().').';
         }

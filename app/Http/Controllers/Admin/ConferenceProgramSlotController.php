@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\ProgramTimes;
 use App\Conference\ProgramWarnings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceSlotRequest;
@@ -14,6 +15,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -80,7 +82,8 @@ class ConferenceProgramSlotController extends Controller
     public function update(ConferenceSlotRequest $request, Conference $conference, ConferenceSession $session, ConferenceSlot $slot): RedirectResponse
     {
         $data = $request->validated();
-        $row = DB::transaction(function () use ($request, $slot, $data) {
+        $row = DB::transaction(function () use ($request, $conference, $session, $slot, $data) {
+            $this->sameDay($conference, $session);
             $row = ConferenceSlot::query()->whereKey($slot->id)->lockForUpdate()->firstOrFail();
             if (! $row->isTalk()) {
                 $row->fill([
@@ -124,7 +127,8 @@ class ConferenceProgramSlotController extends Controller
     private function create(ConferenceSlotRequest $request, Conference $conference, ConferenceSession $session, array $attributes, string $mode): RedirectResponse
     {
         try {
-            $slot = DB::transaction(function () use ($request, $session, $attributes) {
+            $slot = DB::transaction(function () use ($request, $conference, $session, $attributes, $mode) {
+                $this->sameDay($conference, $session, $mode);
                 $slot = new ConferenceSlot;
                 $slot->forceFill($attributes + [
                     'conference_session_id' => $session->id,
@@ -153,5 +157,17 @@ class ConferenceProgramSlotController extends Controller
         }
 
         return redirect()->route('admin.conference.program.talks.index', [$conference, $session])->with('status', $message);
+    }
+
+    /** The times were read for the session's day in the conference's zone: refuse when one of the two changed meanwhile (R4-39). */
+    private function sameDay(Conference $conference, ConferenceSession $session, string $bag = 'default'): void
+    {
+        if (! ProgramTimes::lock($conference)) {
+            throw ValidationException::withMessages(['starts' => ProgramTimes::ZONE_CHANGED])->errorBag($bag);
+        }
+        $now = ConferenceSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+        if ($now->startsIn($conference->timezone)->toDateString() !== $session->startsIn($conference->timezone)->toDateString()) {
+            throw ValidationException::withMessages(['starts' => 'The session moved to another day meanwhile. Please check the times again.'])->errorBag($bag);
+        }
     }
 }

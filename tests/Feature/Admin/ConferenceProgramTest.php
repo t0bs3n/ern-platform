@@ -10,6 +10,7 @@ use App\Models\ConferenceSession;
 use App\Models\ContentLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\MakesProgram;
 use Tests\TestCase;
 
@@ -308,5 +309,106 @@ class ConferenceProgramTest extends TestCase
             ->assertDontSee('<i>y</i>', false)->assertSee('Removed the room: &lt;i&gt;y&lt;/i&gt;.', false);
         // The session pages show no room name; they must still render.
         $this->actingAs($this->team)->get("{$this->base}/sessions/{$session->id}")->assertOk();
+    }
+
+    public function test_talks_move_with_their_session_to_another_day_and_keep_their_times(): void
+    {
+        // 6 November is before the clocks go back, 9 November after: the same local time is another time in UTC.
+        $session = $this->addSession();
+        $other = $this->addSession(['title' => 'Stays', 'starts' => '15:00', 'ends' => '16:00']);
+        $slot = $this->makeSlot($session, null, null, '2027-11-09 18:25:00', '2027-11-09 18:45:00');
+        $stays = $this->makeSlot($other, null, null, '2027-11-09 20:00:00', '2027-11-09 20:20:00');
+
+        $this->actingAs($this->team)->put("{$this->base}/sessions/{$session->id}", $this->sessionBody(['day' => '2027-11-06']))
+            ->assertRedirect($this->base)->assertSessionHas('status', fn (string $text) => str_contains($text, 'Its talk moved to the new day.'));
+
+        $this->assertSame(['2027-11-06 13:25', '2027-11-06 13:45'], [$slot->fresh()->startsIn('America/New_York')->format('Y-m-d H:i'), $slot->fresh()->endsIn('America/New_York')->format('Y-m-d H:i')]);
+        $this->assertSame('2027-11-06 17:25', $slot->fresh()->starts_at->format('Y-m-d H:i'));
+        $this->assertSame('2027-11-09 20:00', $stays->fresh()->starts_at->format('Y-m-d H:i'));
+
+        $this->actingAs($this->team)->put("{$this->base}/sessions/{$session->id}", $this->sessionBody(['day' => '2027-11-06', 'title' => 'New title']))
+            ->assertSessionHas('status', fn (string $text) => ! str_contains($text, 'moved'));
+    }
+
+    public function test_a_move_to_a_day_without_that_hour_is_refused_and_changes_nothing(): void
+    {
+        $session = $this->addSession(['starts' => '02:00', 'ends' => '04:00']);
+        $slot = $this->makeSlot($session, null, null, '2027-11-09 07:30:00', '2027-11-09 08:30:00');
+
+        // On 14 March 2027 New York skips 02:00 to 02:59. The session itself starts at 01:00, the talk at 02:30.
+        $this->actingAs($this->team)->put("{$this->base}/sessions/{$session->id}", $this->sessionBody(['day' => '2027-03-14', 'starts' => '01:00', 'ends' => '04:00']))
+            ->assertSessionHasErrors('day');
+
+        $this->assertSame('2027-11-09 07:30:00', $slot->fresh()->starts_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2027-11-09 07:00:00', $session->fresh()->starts_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_a_corrected_time_zone_keeps_the_typed_times_of_the_program(): void
+    {
+        $session = $this->addSession();
+        $slot = $this->makeSlot($session, null, null, '2027-11-09 18:25:00', '2027-11-09 18:45:00');
+        $foreign = $this->makeSession(Conference::factory()->upcoming()->create(['slug' => 'ernc28', 'timezone' => 'America/New_York']));
+        $body = ['theme' => 'T', 'place' => 'P', 'mode' => 'In person', 'start_date' => '2027-11-09', 'end_date' => '2027-11-11', 'status' => 'upcoming'];
+
+        $this->actingAs($this->team)->put('/admin/conference/ernc27', $body + ['timezone' => 'Europe/Berlin', 'time_label' => 'Berlin time'])
+            ->assertSessionHasNoErrors()->assertSessionHas('status', fn (string $text) => str_contains($text, 'stay as they were typed'));
+
+        $this->assertSame('13:25', $session->fresh()->startsIn('Europe/Berlin')->format('H:i'));
+        $this->assertSame('14:40', $session->fresh()->endsIn('Europe/Berlin')->format('H:i'));
+        $this->assertSame('2027-11-09 12:25', $slot->fresh()->starts_at->format('Y-m-d H:i'));
+        $this->assertSame('2027-11-09 14:00', $foreign->fresh()->starts_at->format('Y-m-d H:i'));
+
+        $this->actingAs($this->team)->put('/admin/conference/ernc27', $body + ['timezone' => 'Europe/Berlin', 'time_label' => 'Berlin time'])
+            ->assertSessionHas('status', 'Saved: ERNC27');
+        $this->assertSame('2027-11-09 12:25', $slot->fresh()->starts_at->format('Y-m-d H:i'));
+    }
+
+    public function test_a_new_time_zone_without_one_of_the_times_is_refused_and_saves_nothing(): void
+    {
+        // Berlin skips 02:00 to 02:59 on 28 March 2027, New York does not.
+        $session = $this->makeSession($this->conference, 'Early', '2027-03-28 06:30:00', '2027-03-28 08:00:00');
+        $body = ['theme' => 'T', 'place' => 'P', 'mode' => 'In person', 'start_date' => '2027-11-09', 'end_date' => '2027-11-11', 'status' => 'upcoming'];
+
+        $this->actingAs($this->team)->put('/admin/conference/ernc27', $body + ['timezone' => 'Europe/Berlin', 'time_label' => 'Berlin time'])->assertSessionHasErrors('timezone');
+
+        $this->assertSame('America/New_York', $this->conference->fresh()->timezone);
+        $this->assertSame('2027-03-28 06:30', $session->fresh()->starts_at->format('Y-m-d H:i'));
+    }
+
+    public function test_a_save_with_times_read_in_a_zone_that_changed_meanwhile_is_refused(): void
+    {
+        $session = $this->addSession();
+        $body = ['theme' => 'T', 'place' => 'P', 'mode' => 'In person', 'start_date' => '2027-11-09', 'end_date' => '2027-11-11', 'status' => 'upcoming'];
+        // Somebody else changes the zone right after this request has read the conference.
+        $change = true;
+        Conference::retrieved(function () use (&$change) {
+            if ($change) {
+                $change = false;
+                DB::table('conferences')->where('slug', 'ernc27')->update(['timezone' => 'Europe/Berlin']);
+            }
+        });
+
+        $this->actingAs($this->team)->put("{$this->base}/sessions/{$session->id}", $this->sessionBody(['starts' => '10:00', 'ends' => '11:00']))->assertSessionHasErrors('starts');
+
+        DB::table('conferences')->where('slug', 'ernc27')->update(['timezone' => 'America/New_York']);
+        $change = true;
+        $this->actingAs($this->team)->put('/admin/conference/ernc27', $body + ['timezone' => 'America/New_York', 'time_label' => 'Raleigh time'])->assertSessionHasErrors('timezone');
+        $this->assertSame('2027-11-09 18:25', $session->fresh()->starts_at->format('Y-m-d H:i'));
+    }
+
+    public function test_a_talk_saved_while_its_session_moves_is_refused(): void
+    {
+        $session = $this->addSession();
+        $change = true;
+        ConferenceSession::retrieved(function (ConferenceSession $read) use (&$change) {
+            if ($change) {
+                $change = false;
+                DB::table('conference_sessions')->where('id', $read->id)->update(['starts_at' => '2027-11-10 18:25:00', 'ends_at' => '2027-11-10 19:40:00']);
+            }
+        });
+
+        $this->actingAs($this->team)->post("{$this->base}/sessions/{$session->id}/items", ['title' => 'Welcome', 'starts' => '13:30', 'ends' => '13:40'])
+            ->assertSessionHasErrors('starts', null, 'item');
+        $this->assertSame(0, $session->slots()->count());
     }
 }
