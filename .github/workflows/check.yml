@@ -85,7 +85,8 @@ jobs:
     name: tests on MySQL
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 90 minutes (was 60): the job took 33 to 51 minutes on 21 December 2026 and passed 60 in one staging upload.
+    timeout-minutes: 90
     services:
       mysql:
         image: mysql:8.0
