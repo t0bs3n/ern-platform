@@ -207,6 +207,10 @@ final class LogLines
             return 'Hid abstract '.$row->item_id.' again after a restore';
         }
 
+        if ($row->kind === ContentLog::KIND_CONFERENCE && $row->action === ContentLog::IMPORTED) {
+            return 'Imported abstracts into conference '.$row->item_id.' from a file';
+        }
+
         $verb = match ($row->action) {
             ContentLog::CREATED => 'Created',
             ContentLog::EDITED => 'Edited',

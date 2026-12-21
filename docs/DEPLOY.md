@@ -304,20 +304,20 @@ The kind and the honorary mark on the member, one line per changed kind or mark 
 
 ## Importing the abstracts (live only)
 
-The accepted abstracts of a conference come from the export of the current submission site, one file per conference (release 4, question 1). Real abstracts go to the live site only, never to staging and never into GitHub or the chat. Staging is checked with invented abstracts. The layout below was agreed with Tobi in R4-07 (21 December 2026); the command and its steps are built in R4-08, the program places in R4-17.
+The accepted abstracts of a conference come from the export of the current submission site, one file per conference (release 4, question 1). Real abstracts go to the live site only, never to staging and never into GitHub or the chat. Staging is checked with invented abstracts. The layout below was agreed with Tobi in R4-07 (21 December 2026); the command `ern:import-abstracts` and the workflow **Import abstracts** are built in R4-08, the program places in R4-17.
 
 ### The file
 
 The export of the current site, saved as **CSV UTF-8**, named `abstracts.csv`. Comma or semicolon both work. The first row names the columns. The import reads the export's **own column names**, so nothing has to be renamed: the order is free, capitals do not count, and brackets, spaces and hyphens are ignored ("Authors (byline)" is `authors_byline`). Before uploading:
 
-1. **Keep only the accepted rows.** Every row must say `Accepted` in "Status"; one other row stops the whole file.
+1. **Keep only the accepted rows, and keep the column "Status".** Every row must say `Accepted` in it; one other row, or a file without the column, stops the whole file.
 2. **Delete these columns:** Open to other format, Strand, Topics, Cannot present, Affiliations, Presenting, Corresponding, Corresponding e-mail, All e-mails, Countries, Words, Submitted, Notes, Type. They hold e-mail addresses and other details that are not printed in a Book of Abstracts. A column the import does not know (also one of these, left in by mistake) stops the whole file before a row is read: "The file has a column the import does not know (column N). Remove it and try again."
 
 | Column | Needed | What it holds | Stored as |
 |---|---|---|---|
 | ID | yes | The reference number, like `ERNC27-012`: the conference's short name, a hyphen, digits. The short name must be the conference you import into. | `ref`. A number that is already on the platform is skipped, so a second file adds only new abstracts and never overwrites the conference team's corrections. |
 | Conference | no | The conference's short name (`ERNC27`), the same on every row | checked only |
-| Status | no | `Accepted` on every row | checked only |
+| Status | yes | `Accepted` on every row (required: decided by Tobi on 21 December 2026, so a rejected abstract can never come in unchecked) | checked only |
 | Title | yes | Up to 400 characters | title |
 | Format | yes | `Talk`, `Online Talk`, `Poster`, `Panel` or `Workshop` (capitals do not count) | `talk`, `online`, `poster`, `panel`, `workshop` |
 | Authors (byline) | yes | Each author as "Name, Institution, Country". **Best:** authors separated by a semicolon, for example `Alex Example, Sample Institute, Germany; Sam Sample, Example University, Norway; Kim Instance, Test College, Spain`. Without semicolons, the book style also works: `A, Inst, Country, B, Inst, Country and C, Inst, Country` (`and` only before the last author). Up to 1,000 characters. | **With semicolons:** each author is cut at the `;`, the name is the part before that author's first comma (commas or "and" inside an institution do not matter), and the printed line (`byline`) is written in the book style: authors joined by ", " with "and" before the last. **Without semicolons:** the printed line is kept exactly as it is; for the list of names behind "More by" it is cut at every comma and every ` and `, and when that gives a multiple of three pieces, every third piece from the first is a name. When it does not (an institution with a comma or an "and" in its name), the list of names stays empty and the log says `Row N: author names not found, add them in the editor`. That is a note, not a refusal. |
@@ -332,6 +332,17 @@ The order of the rows is the order in the book (previous and next on the abstrac
 Answers of Tobi on 21 December 2026: with three or more authors, `and` stands only before the last one; the export can separate the authors with semicolons, which is the safer way; "Type" holds Abstract, Panel Proposal or Workshop and adds nothing to "Format", so it is deleted.
 
 **A semicolon inside a cell** is safe when the file is saved with Excel's "CSV UTF-8": Excel puts quotation marks around such a cell. The import recognizes the separator of the file from the first row only.
+
+### Steps
+
+1. Put `abstracts.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place the import reads. One conference per file.
+2. **Actions**, then **Import abstracts**, then **Run workflow**. Branch `main`, step **trial run**, type the conference's short name in small letters (`ernc27`), type `live`, approve.
+3. Read the numbers. The log names rows and short reasons, never a title, a name or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already imported (skipped)" is not a problem. "author names not found" is a note: the team adds the names in the editor. A trial run with problems turns red: fix the rows, place the file again, repeat. The file stays after a trial run and after a refused import. If you stop here, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
+4. Step **import**. All rows or none. The file is deleted from the server; delete your own copy as well. Every abstract starts as a draft.
+5. The conference team opens **Conference**, then the conference, then **Abstracts**, checks each draft (sections, author names for "More by", format, order) and publishes it ("Publish all drafts" publishes the rest at once).
+6. A later file adds only new IDs. Export the whole accepted list again, so the new abstracts take their place in the book order. Abstracts already on the platform are never changed.
+
+A restore to a backup made before the import removes the imported abstracts, so import the file again afterwards.
 
 ## Article check (switched off)
 

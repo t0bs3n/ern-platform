@@ -2151,7 +2151,7 @@ More answers from Tobi on 12 December 2026:
 - Column names given by Tobi on 21 December 2026 (no data). The layout is written in `docs/DEPLOY.md`, "Importing the abstracts". Answers of Tobi on 21 December 2026: with three or more authors, "and" stands only before the last one; the export can separate the authors with semicolons (preferred, the import also reads the book style); "Type" (Abstract, Panel Proposal, Workshop) is deleted, "Format" is read. The column "Status" is required (Tobi, 21 December 2026, asked during R4-08).
 - Tobi: See `docs/HUMAN_TODO.md`, R4-07. Look at the export of the current site (on your own computer, never in Claude Code) and tell Claude only the names of its columns, no row of data, so that the layout of R4-08 fits what you can produce with the fewest steps. Confirm with `/done R4-07`.
 
-### [ ] R4-08 Import of accepted abstracts from a file
+### [x] R4-08 Import of accepted abstracts from a file (2026-12-21)
 - Model: opus
 - Needs: R4-03, R4-07, R1-25, question 1
 - Can: The accepted abstracts of a conference arrive on the live site without anyone typing them in, as drafts for the conference team to check.
