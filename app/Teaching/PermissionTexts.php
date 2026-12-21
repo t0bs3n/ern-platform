@@ -18,14 +18,17 @@ namespace App\Teaching;
  */
 final class PermissionTexts
 {
-    /** At most 16 characters (the column `permissions_text_version`). */
-    public const VERSION = 'q2-2026-12-07';
+    /**
+     * At most 16 characters (the column `permissions_text_version`). The texts were approved by the board in R3-27
+     * (Tobi, 21 December 2026), with the longer adapt permission; earlier permissions keep their version `q2-2026-12-07`.
+     */
+    public const VERSION = 'b-2026-12-21';
 
     public const RECORDING = 'The recording and its transcript may be shown and linked';
 
     public const SLIDES_SHARE = 'The slides may be shared in the teaching package';
 
-    public const SLIDES_ADAPT = 'Teachers may adapt the slides';
+    public const SLIDES_ADAPT = 'Teachers may adapt the slides for their teaching, with credit to me';
 
     /** The line above the boxes on the speaker's page (R3-22, new wording). */
     public const NOT_CALLED_BACK = 'Packages that teachers have already downloaded cannot be called back.';

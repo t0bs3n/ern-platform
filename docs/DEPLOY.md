@@ -520,7 +520,7 @@ If something is wrong, the System page says what in one sentence: the sign-in wa
 
 ### 5. If live stops sending for good
 
-If the live site moves or closes, the old copies in Koofr are no longer cleaned up by the server. Delete them by hand, and empty Koofr's trash (see `docs/HUMAN_TODO.md`, R1-33).
+If the live site moves or closes, the old copies in Koofr are no longer cleaned up by the server. Delete them by hand. Koofr keeps deleted files in its trash for 7 days, then they are gone.
 
 ### 6. Restore from the off-site copy (live only, SEC-04)
 

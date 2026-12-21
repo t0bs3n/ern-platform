@@ -419,6 +419,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 
 ### [H] R1-35 Live on the hosting: its own key, and the folder question
 - Needs: none
+- Answered 2026-12-21 (point 1): `alsob.de` stays in the same package, the risk stays accepted. The live SSH key and the WordPress updates are still open.
 - Tobi: See `docs/HUMAN_TODO.md`, R1-35. Before live is set up: look again at moving `alsob.de` into its own folder, or ERN into its own hosting package (SEC-03, accepted for now as a known risk). Make a separate SSH key for live, stored only in the `live` environment, so that it can be revoked alone. Keep the WordPress of `alsob.de` updated. Confirm with `/done R1-35`; Claude records the outcome in `docs/DECISIONS.md`.
 
 ### [x] R1-36 Passwords: at least 12 characters, and the leaked-password check (2026-12-08)
@@ -651,7 +652,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 3. **Saved searches without e-mail until release 6?** The mockup shows "Every week / Every month" e-mails for saved searches. The production plan puts those e-mails in release 6. Recommended: release 2 saves searches and gives each one a feed address; the e-mail line reads "E-mails for new matches come later." until release 6. (Needed by R2-12.)
    Answered 2026-12-07: yes, as recommended.
 4. **What does the daily search look for, and who checks the queue?** Recommended: the words "esports", "e-sports", "electronic sports" and "competitive gaming" in title or abstract, all publication types, all languages. The board names a Database Lead and one stand-in, and an admin gives both the role in the rights editor. Nobody gets an e-mail per article: the admin overview shows "N new articles wait for a check". (Needed by R2-16.)
-   Answered 2026-12-07: yes, as recommended.
+   Answered 2026-12-07: yes, as recommended. **21 December 2026:** for now Tobi is the Database Lead; the stand-in is still to be named.
 5. **Switch on the Haiku check of new articles?** Recommended: yes, first on staging, then on live, with a monthly spending limit of 10 US dollars set in the Anthropic console. It only suggests "esports or not" and a topic; a person always decides. It sends only the title and abstract of a public article, never member data. Without a key it stays off and the queue works by hand. (Needed by R2-18.)
    Answered 2026-12-07: not yet. The queue works by hand; R2-18 is built so that it stays off without a key, and R2-21 asks only for the contact address for now.
 
@@ -689,7 +690,16 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [x] R2-05 Export from papers.esportsresearch.net (2026-12-21, confirmed by Tobi)
 - Needs: none. Can be done while R2-01 to R2-04 are built.
-- Reported by Tobi on 21 December 2026 (header only, no data): CSV from Omeka Classic, 1,790 entries, no columns with personal data. Columns: `Dublin Core:Title`, `Dublin Core:Description`, `Dublin Core:Creator`, `Dublin Core:Date`, `Dublin Core:Publisher`, `Dublin Core:Language`, `Dublin Core:Type`, `Dublin Core:Identifier`, `Dublin Core:Subject`, `Dublin Core:Source`, `Dublin Core:Contributor`, `Dublin Core:Rights`, `Dublin Core:Relation`, `Dublin Core:Format`, `Dublin Core:Coverage`, `Item Type Metadata:Text`, `Item Type Metadata:URL`, `tags`, `file`, `itemType`, `collection`, `public`, `featured`. For R2-06: build the CSV reader for this layout; how the values look (several authors in one cell, the date form, where the DOI is, what `public` means for an entry) is asked of Tobi with invented examples before the plan.
+- Reported by Tobi on 21 December 2026 (header only, no data): CSV from Omeka Classic, 1,790 entries, no columns with personal data. Columns: `Dublin Core:Title`, `Dublin Core:Description`, `Dublin Core:Creator`, `Dublin Core:Date`, `Dublin Core:Publisher`, `Dublin Core:Language`, `Dublin Core:Type`, `Dublin Core:Identifier`, `Dublin Core:Subject`, `Dublin Core:Source`, `Dublin Core:Contributor`, `Dublin Core:Rights`, `Dublin Core:Relation`, `Dublin Core:Format`, `Dublin Core:Coverage`, `Item Type Metadata:Text`, `Item Type Metadata:URL`, `tags`, `file`, `itemType`, `collection`, `public`, `featured`. How the values look (Tobi, 21 December 2026, from his own analysis, no rows shared):
+  - **Authors** (`Dublin Core:Creator`): APA style in one cell, "Last, Initials", authors separated by commas, the last after `, &`: `Example, A., Sample, S. B., & Test, C.`. About 10 rows use `and` instead of `&`, 3 use `;`, 4 have line breaks; often a trailing space.
+  - **Date** (`Dublin Core:Date`): almost always the year only (1,773 rows); 6 empty; about 11 others (`12 May 2019`, `05-2019`, text).
+  - **DOI** (`Dublin Core:Identifier`): mostly an HTML link (`<a href="https://doi.org/10.1234/abc">...</a>`, about 990 rows); also `https://doi.org/...`, `http://dx.doi.org/...`, 8 times `doi:10....`. The same column holds other links (eSports Yearbook, Springer, arXiv, Handle, ResearchGate, Google Books) and about 90 ISBNs; 580 empty; 6 with several links.
+  - **Journal** (`Dublin Core:Publisher`): journals mixed with publishers (for example a journal next to a book publisher). `Dublin Core:Source` is always empty.
+  - **Kind** (`Dublin Core:Type`, the better source; `itemType` is empty in 646 rows and has plurals only): Journal Paper (809), Conference Paper (316), Book Chapter (258), Book (116), Dissertation (66), Working Paper (40), Master Thesis, Bachelor Thesis, Doctoral Dissertation, Paper, with plural and trailing-space variants (`Journal Papers`, `Book `).
+  - **Topics** (`tags`): comma separated, mixed spelling (`esports`, `Esport`, `Streaming` and `live streaming`). `Dublin Core:Subject` is always empty. `collection` is set for 267 entries (for example `Legal`, `eSports Yearbook`).
+  - **public**: `1` in all 1,790 rows; a `0` row would not be imported.
+  - **Old id**: the export has none. The import works without it; duplicates are found by DOI and by folded title plus year.
+  - Also: `Dublin Core:Language` has typos and mixed names (`Portoguise`, `Deutsch` next to `German`, twice a year); `Dublin Core:Description` is short (about 180 characters on average).
 - Tobi: See `docs/HUMAN_TODO.md`, R2-05. Tobi tells Claude the file type and the column names of the export (the first line only). He keeps the file itself. When he reaches this task, explain the steps in plain words and wait.
 
 ### [ ] R2-06 Import from the earlier database
@@ -1544,6 +1554,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R3-27 Privacy policy and the permission text
 - Needs: R3-22, R3-26
+- Answered 2026-12-21: the permission texts are approved; the adapt permission reads "Teachers may adapt the slides for their teaching, with credit to me", version `b-2026-12-21` (put into `App\Teaching\PermissionTexts`). The privacy policy part is still open.
 - Tobi: See `docs/HUMAN_TODO.md`, R3-27. The board approves the wording of the three speaker permissions (including that packages already downloaded cannot be called back; the approved text gets a version number, stored with every permission) and adds the teaching library to the privacy policy (including that, once a proposal is deleted, a speaker changes or withdraws a permission by writing to the lecture team, and that the slides file is deleted when both slide permissions are withdrawn). Claude gives Tobi a plain list taken from `docs/DATA_MODEL.md`, and afterwards replaces the draft permission text with the approved one in a small follow-up commit. Must be done before the live upload of this release.
 
 ### [x] R3-28 Accessibility and phone pass (2026-12-09)
@@ -1958,6 +1969,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R8-24 The statutes check
 - Needs: R8-14
+- Answered 2026-12-21, recorded in `docs/DECISIONS.md`. The differences became R8-35 to R8-38. Waits only for `/done R8-24`.
 - Tobi: See `docs/HUMAN_TODO.md`, R8-24. The board compares `docs/STATUTES.md` and the voting rules as built with the German text: the 14 days, the majorities, who is left out of a vote, how the board is elected, and the limit of secrecy (someone with access to the hosting's database during an open vote). Confirm with `/done R8-24`; Claude records the answers in `docs/DECISIONS.md` and adds a task for every difference.
 
 ### [H] R8-25 Mailbox limit and database logs at the hosting
@@ -2009,6 +2021,34 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: none
 - Do: The erasure list (R1-32) keeps only the UTC day of an ending, and the re-apply after a restore uses the start of that UTC day. Near midnight in Berlin this can set `term_until` one day off. Keep the ending's day in the conference time zone (`ern.event_timezone`) in the list, or pass the stored day straight through as the last day, without changing what else the list holds (no new personal data). Found by the R4-20 review on 12 December 2026.
 - Test: an ending at 23:30 UTC (the next day in Berlin), backup before it, restore: `term_until` is the Berlin day; the list holds no more than before.
+
+### [ ] R8-35 The late-invitation warning follows the strict 14-day rule
+- Model: sonnet
+- Needs: R8-24 (answered 2026-12-21: the rule stays strict)
+- Can: An admin whose invitation finished sending fewer than 14 days before the assembly is told plainly that the assembly is not properly called.
+- Do: Reword the warning of `Assembly::invitationLate()` on the assembly page (`resources/views/admin/assembly/edit.blade.php`) and, if it repeats it, the overview line of `App\Assembly\AssemblyAttention`: instead of "Ask the board whether it is properly called", say that it is not properly called and that the assembly must be moved or canceled and invited again. No change to the logic. List the new wording in the hand-over note.
+- Test: the new sentence for a late invitation, none for one on time; access as before.
+
+### [ ] R8-36 Discharge of the board: board members are left out by themselves
+- Model: opus
+- Needs: R8-24 (answered 2026-12-21: the board does not vote on its own discharge)
+- Can: When the assembly votes on the discharge of the board (§ 13 (3)), the members of the board in office when the vote opens cannot vote on it, without the admin leaving each one out by hand.
+- Do: A new vote topic "Discharge of the board" (simple majority) in `App\Assembly\VoteTopic`. For it, `Eligibility` leaves out every member linked to a current board entry on the assembly day (`TeamMember::currentBoard`), like the subject of an expulsion: they are not counted in "M", get a plain reason line ("Board members do not vote on the discharge of the board."), and the draft page names them. Board entries without a linked account are listed on the draft page so the admin can leave the person out by hand. Update `docs/DATA_MODEL.md` (topic list), `docs/STATUTES.md` and `docs/DECISIONS.md`.
+- Test: a board member is refused on a discharge vote and counted out of M; a non-board member votes; an unlinked board entry is listed; other topics unchanged; access as for votes.
+
+### [ ] R8-37 Board election in two steps
+- Model: opus
+- Needs: R8-24 (answered 2026-12-21, point 4)
+- Can: The assembly elects the whole board first, then the 1st and the 2nd chair among those elected; the others become deputies by their votes in the first election, and "Update the board list" writes exactly that.
+- Do: In `App\Assembly\BoardUpdate` add the shape "whole board + 1st chair + 2nd chair": every chair must be among those elected to the whole board, the two chairs differ, and the deputies are the others elected to the whole board, in the order of their votes there, numbered Deputy 1, 2, ... without gaps (the chairs are skipped, not counted). Allow the same person in the whole-board election and a chair election. On the draft page of a chair election, warn when a candidate was not elected to the board in a confirmed whole-board election of the same assembly. Decide in the plan whether the old shapes stay; update the board form and preview, `docs/STATUTES.md`, `docs/DECISIONS.md` and `docs/DATA_MODEL.md`.
+- Test: chairs ranked 1st and 3rd in the whole-board election give deputies numbered 1, 2, ... from ranks 2, 4, 5; a chair not elected to the board is refused; the same person as both chairs is refused; ties among deputies refused as before; About Us shows the result; access as before.
+
+### [ ] R8-38 Dissolution: the result card shows the number of members
+- Model: sonnet
+- Needs: R8-24 (answered 2026-12-21, point 6)
+- Can: For a dissolution vote, the chair of the meeting sees on the result card how many members are present and how many members ERN has, so they can check that three quarters of the ordinary members are present (§ 14, as the board reads it on 21 December 2026) and record it in the minutes.
+- Do: When a vote with the topic dissolution is closed, store the number of members at that moment (all current members and the ordinary members, two nullable columns on `assembly_votes`, one migration) and show on its result card and on the result sheet the members present (all, and ordinary) next to the members of ERN (all, and ordinary): "Members present: P (ordinary: Q). Members of ERN: M (ordinary: O). Three quarters of M: T. The chair checks the attendance (statutes § 14) and records it in the minutes." No automatic block. Update `docs/DATA_MODEL.md` and `docs/DECISIONS.md`. Per-task MariaDB run (migration).
+- Test: the numbers on the card and the sheet for a dissolution vote, none for other topics; counted at closing, not later; access as before.
 
 ### [H] R8-30 General Assembly on live
 - Needs: R8-29, R8-23, R8-26, R1-23
@@ -2347,6 +2387,7 @@ More answers from Tobi on 12 December 2026:
 
 ### [H] R4-25 Sponsors: logos, levels and their agreement
 - Needs: R4-18
+- Answered 2026-12-21: the five levels as proposed. Logos and agreements still to come.
 - Tobi: See `docs/HUMAN_TODO.md`, R4-25. Confirm the sponsor levels (Host, Partner, Main sponsor, Sponsors, Supporters). Collect from each ERNC27 sponsor a logo as PNG or JPEG and their agreement (an e-mail is enough) to be shown on the site with a link. The conference team enters them on live and ticks "Show on the site" only with the date of that agreement.
 
 ### [H] R4-26 The registration details of the host
@@ -2762,6 +2803,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R5-22 The review rules and the conflict-of-interest sentence
 - Needs: question 1, question 2
+- Answered 2026-12-21: the co-authors' box is approved; the conflict-of-interest rule is in `config/ern.php` (`review.conflict_rule`) and shows above the review form on the reviewer's page while the review can be changed (the decision form has its own "I cannot decide this" line and does not show it). Waits for the confirmation of the review rules (questions 1 and 2) and `/done R5-22`.
 - Tobi: See `docs/HUMAN_TODO.md`, R5-22. The board confirms the review rules (questions 1 and 2) and gives one or two sentences of its conflict-of-interest rule for the reviewer's page and the decision form, and approves the wording of the box of question 5.
 
 ### [x] R5-23 Accessibility and phone pass (2026-12-20)
@@ -2804,6 +2846,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R5-25 The first call on the platform: dates, strands and the call text
 - Needs: R5-01
+- Answered 2026-12-21: until the ERNC28 call is ready, the ERNC27 call text stands in as a placeholder. Dates and strands still to come.
 - Tobi: See `docs/HUMAN_TODO.md`, R5-25. Tell Claude when the ERNC28 call opens and closes, the decision day, the revision date and the registration date, and the strands; and the board approves the ERNC28 Call for Abstracts text. The conference team enters them on live after going live (R5-28).
 
 ### [H] R5-26 Reviewers and the final editor
@@ -3044,6 +3087,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ### [H] R6-16 The press sources and their terms
 - Needs: question 1, question 5
+- Answered 2026-12-21: The Esports Radar (`https://esportsradar.gg/feed`), The Esports Advocate (`https://esportsadvocate.net/feed`), Esports Pulse (`https://esportspulse.com/feed`), each with its home page as the website. Terms of use not yet checked; the editors are still to be named.
 - Tobi: See `docs/HUMAN_TODO.md`, R6-16. The board chooses the press sources (the mockup names The Esports Radar and The Esports Advocate), checks that each site's terms allow showing its headlines with a link, finds the web address of each feed and of the site (public addresses, not secrets), and names the editors who check the headlines. An editor enters the sources on staging for the release check and on live when going live.
 
 ### [H] R6-17 The sending address and the mailbox limit

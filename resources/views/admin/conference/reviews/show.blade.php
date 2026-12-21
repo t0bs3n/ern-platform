@@ -18,7 +18,7 @@
 
     <div class="x-card x-stack" style="gap:1rem" id="review">
         <h2 class="x-card-h" style="margin:0">Your review</h2>
-        @if ($conflictRule !== '')
+        @if ($canChange && $conflictRule !== '')
             <p style="margin:0">{{ $conflictRule }}</p>
         @endif
 

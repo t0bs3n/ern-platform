@@ -103,7 +103,7 @@ class TeachingPermissionsTest extends TestCase
         $this->assertSame('permissions', $log->action);
         $this->assertSame($this->team->id, $log->actor_id);
         $this->assertSame($unit->id, $log->teaching_unit_id);
-        $this->assertSame('rec=1 share=1 adapt=0 paper 2026-11-02 q2-2026-12-07', $log->detail);
+        $this->assertSame('rec=1 share=1 adapt=0 paper 2026-11-02 b-2026-12-21', $log->detail);
         $this->assertLessThanOrEqual(60, strlen($log->detail));
     }
 
@@ -305,7 +305,7 @@ class TeachingPermissionsTest extends TestCase
         $this->assertNotNull($unit->permission_withdrawn_at);
         $log = TeachingLog::sole();
         $this->assertSame($this->admin->id, $log->actor_id);
-        $this->assertSame('rec=1 share=0 adapt=0 paper 2026-12-02 q2-2026-12-07', $log->detail);
+        $this->assertSame('rec=1 share=0 adapt=0 paper 2026-12-02 b-2026-12-21', $log->detail);
 
         $this->save($this->team, $unit, ['permission_recording', 'permission_slides_share'], '2026-12-05')->assertSessionHasErrors('permissions');
     }
