@@ -30,6 +30,8 @@ class Eligibility
 
     public const SUBJECT = 'You are the subject of this vote and do not vote on it (statutes § 7, § 4).';
 
+    public const BOARD = 'Board members do not vote on the discharge of the board.';
+
     public const EXCLUDED = 'You are left out of this vote.';
 
     public function check(User $member, AssemblyVote $vote): ?string
@@ -51,8 +53,9 @@ class Eligibility
         if ($vote->subject_user_id !== null && (int) $vote->subject_user_id === (int) $member->id) {
             return self::SUBJECT;
         }
-        if (AssemblyVoteExclusion::query()->where('vote_id', $vote->id)->where('user_id', $member->id)->exists()) {
-            return self::EXCLUDED;
+        $left = AssemblyVoteExclusion::query()->where('vote_id', $vote->id)->where('user_id', $member->id)->first();
+        if ($left !== null) {
+            return $left->board ? self::BOARD : self::EXCLUDED;
         }
 
         return null;
@@ -66,6 +69,9 @@ class Eligibility
      */
     public function entitled(AssemblyVote $vote): Builder
     {
+        // A discharge draft: the board in office now is left out; once open, only the stored rows count (the board is fixed at opening).
+        $board = $vote->status === AssemblyVote::DRAFT && VoteTopic::fromVote($vote->topic)?->leavesOutBoard() ? VoteTopic::boardAccountIds() : [];
+
         return User::query()
             ->whereNotNull('approved_at')
             ->whereNull('membership_ended_at')
@@ -73,6 +79,7 @@ class Eligibility
             ->where('membership_kind', MembershipKind::Ordinary->value)
             ->whereIn('id', AssemblyAttendance::query()->present()->where('assembly_id', $vote->assembly_id)->select('user_id'))
             ->when($vote->subject_user_id !== null, fn (Builder $query) => $query->where('id', '!=', $vote->subject_user_id))
-            ->whereNotIn('id', AssemblyVoteExclusion::query()->where('vote_id', $vote->id)->select('user_id'));
+            ->whereNotIn('id', AssemblyVoteExclusion::query()->where('vote_id', $vote->id)->select('user_id'))
+            ->when($board !== [], fn (Builder $query) => $query->whereNotIn('id', $board));
     }
 }

@@ -57,6 +57,12 @@ class VoteControl
                 $values['kind'] = AssemblyVote::QUESTION;
             }
             $row->forceFill($values)->save();
+            // The board in office now is fixed as left out; a later change of the board changes nothing (R8-36).
+            if (VoteTopic::fromVote($row->topic)?->leavesOutBoard() && $row->kind === AssemblyVote::QUESTION) {
+                foreach (VoteTopic::boardAccountIds() as $id) {
+                    DB::table('assembly_vote_exclusions')->updateOrInsert(['vote_id' => $row->id, 'user_id' => $id], ['board' => true]);
+                }
+            }
             MemberAdminLog::write(MemberAdminLog::VOTE_OPENED, $admin->id, null, null, 'vote:'.$row->id);
 
             return null;

@@ -26,7 +26,7 @@ Summary of the statutes of the Esports Research Network e.V. (Satzung, in force 
 ## General Assembly (§ 13 to § 15)
 
 - Called at least once a year, if possible in the first three months; also when more than 30% of members ask, and within 3 months when a board member leaves (§ 13 (1)).
-- The annual assembly elects the board and an auditor who is not on the board (§ 13 (2)), and decides on the discharge of the board (§ 13 (3)).
+- The annual assembly elects the board and an auditor who is not on the board (§ 13 (2)), and decides on the discharge of the board (§ 13 (3)); the board does not vote on its own discharge (board, 21 December 2026). The platform leaves out the board in office when that vote opens.
 - **Invitation:** by the board, in writing, at least 14 calendar days ahead, counted from the day it is sent. **An unsigned e-mail is enough unless the member has expressly excluded e-mail** (§ 13 (4)). The invitation names the agenda, the time and the place (§ 13 (5)). Statute changes, dissolution, merger or change of legal form must be named on the agenda, or no decision on them is possible.
 - The assembly can be held **digitally**, fully or as support; the board decides (§ 13 (6)).
 - Quorum: any properly called assembly; dissolution needs three quarters of the members present (§ 14).

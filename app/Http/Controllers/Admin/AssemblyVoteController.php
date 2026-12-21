@@ -15,6 +15,7 @@ use App\Models\Assembly;
 use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
 use App\Models\AssemblyVoteExclusion;
+use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -192,8 +193,12 @@ class AssemblyVoteController extends Controller
             'subject' => $vote?->subject,
             'candidates' => $vote === null ? collect() : $vote->candidates()->get(),
             'leftOut' => $vote === null ? collect() : User::query()
-                ->whereIn('id', AssemblyVoteExclusion::query()->where('vote_id', $vote->id)->select('user_id'))
+                ->whereIn('id', AssemblyVoteExclusion::query()->where('vote_id', $vote->id)->where('board', false)->select('user_id'))
                 ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->get(),
+            'boardOut' => $this->boardOut($vote),
+            'boardUnlinked' => $vote !== null && $vote->isDraft() && VoteTopic::fromVote($vote->topic)?->leavesOutBoard()
+                ? TeamMember::query()->currentBoard(TeamMember::today())->whereNull('user_id')->get()->map(fn (TeamMember $entry) => $entry->name)->all()
+                : [],
             'progress' => null,
             'entitledNow' => null,
             'apply' => null,
@@ -201,6 +206,25 @@ class AssemblyVoteController extends Controller
             'for' => '',
             'hits' => collect(),
         ];
+    }
+
+    /**
+     * The names of the board members left out of a discharge vote: a draft shows the board in office now, a vote that was opened
+     * shows who was fixed at opening. Linked entries show the account's name.
+     *
+     * @return list<string>
+     */
+    private function boardOut(?AssemblyVote $vote): array
+    {
+        if ($vote === null || ! VoteTopic::fromVote($vote->topic)?->leavesOutBoard()) {
+            return [];
+        }
+        $ids = $vote->isDraft()
+            ? VoteTopic::boardAccountIds()
+            : AssemblyVoteExclusion::query()->where('vote_id', $vote->id)->where('board', true)->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+
+        return User::query()->whereIn('id', $ids)->orderBy('last_name')->orderBy('first_name')->orderBy('id')->get()
+            ->map(fn (User $user) => $user->full_name)->all();
     }
 
     /** @return array{q: string, for: string, hits: Collection<int, User>} */
@@ -235,6 +259,9 @@ class AssemblyVoteController extends Controller
                 ->whereNotIn('id', $vote->candidates()->whereNotNull('user_id')->select('user_id'));
         } else {
             $query->whereNotIn('id', AssemblyVoteExclusion::query()->where('vote_id', $vote->id)->select('user_id'));
+            if (VoteTopic::fromVote($vote->topic)?->leavesOutBoard()) {
+                $query->whereNotIn('id', VoteTopic::boardAccountIds());
+            }
             if ($vote->subject_user_id !== null) {
                 $query->where('id', '!=', $vote->subject_user_id);
             }

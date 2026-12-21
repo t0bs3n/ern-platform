@@ -118,7 +118,8 @@ class VoteSetup
                 return VoteTopic::NOT_A_MEMBER;
             }
             $already = AssemblyVoteExclusion::query()->where('vote_id', $draft->id)->where('user_id', $memberId)->exists();
-            if ($already || (int) $draft->subject_user_id === $memberId) {
+            $board = VoteTopic::fromVote($draft->topic)?->leavesOutBoard() && in_array($memberId, VoteTopic::boardAccountIds(), true);
+            if ($already || $board || (int) $draft->subject_user_id === $memberId) {
                 return self::LEFT_OUT_TWICE;
             }
             (new AssemblyVoteExclusion)->forceFill(['vote_id' => $draft->id, 'user_id' => $memberId])->save();

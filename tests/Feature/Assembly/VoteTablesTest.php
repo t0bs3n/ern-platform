@@ -4,8 +4,10 @@ namespace Tests\Feature\Assembly;
 
 use App\Models\AssemblyBallot;
 use App\Models\AssemblyVoter;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -37,7 +39,21 @@ class VoteTablesTest extends TestCase
         $candidates = ['id', 'vote_id', 'user_id', 'name', 'position', 'votes', 'rank', 'outcome', 'accepted_at'];
         sort($candidates);
         $this->assertSame($candidates, $this->columns('assembly_candidates'));
-        $this->assertSame(['user_id', 'vote_id'], $this->columns('assembly_vote_exclusions'));
+        $this->assertSame(['board', 'user_id', 'vote_id'], $this->columns('assembly_vote_exclusions'));
+    }
+
+    public function test_the_board_column_defaults_to_false_and_its_migration_rolls_back(): void
+    {
+        $vote = DB::table('assembly_votes')->insertGetId(['assembly_id' => DB::table('assemblies')->insertGetId(['title' => 'Invented', 'format' => 'in_person', 'timezone' => 'Europe/Berlin', 'starts_at' => now(), 'place' => 'x', 'agenda' => 'x', 'status' => 'open']), 'position' => 1, 'kind' => 'question', 'topic' => 'general', 'title' => 'x', 'majority' => 'simple', 'status' => 'draft']);
+        $user = User::factory()->create();
+        DB::table('assembly_vote_exclusions')->insert(['vote_id' => $vote, 'user_id' => $user->id]);
+        $this->assertSame(0, (int) DB::table('assembly_vote_exclusions')->value('board'));
+
+        $migration = require base_path('database/migrations/2027_01_27_110000_add_board_to_assembly_vote_exclusions.php');
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('assembly_vote_exclusions', 'board'));
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('assembly_vote_exclusions', 'board'));
     }
 
     public function test_assembly_ballots_has_only_id_vote_id_answer_and_choices(): void

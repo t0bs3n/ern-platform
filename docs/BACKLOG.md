@@ -2036,7 +2036,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Reword the warning of `Assembly::invitationLate()` on the assembly page (`resources/views/admin/assembly/edit.blade.php`) and, if it repeats it, the overview line of `App\Assembly\AssemblyAttention`: instead of "Ask the board whether it is properly called", say that it is not properly called and that the assembly must be moved or canceled and invited again. No change to the logic. List the new wording in the hand-over note.
 - Test: the new sentence for a late invitation, none for one on time; access as before.
 
-### [ ] R8-36 Discharge of the board: board members are left out by themselves
+### [x] R8-36 Discharge of the board: board members are left out by themselves (2026-12-21)
 - Model: opus
 - Needs: R8-24 (answered 2026-12-21: the board does not vote on its own discharge)
 - Answered 2026-12-21: the assembly discharges the board as a whole, in one vote; all board members in office when the vote opens are left out of it.

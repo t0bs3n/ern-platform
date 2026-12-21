@@ -82,7 +82,7 @@ class AssemblyVoteSetupTest extends TestCase
     public function test_the_majority_follows_the_topic_and_cannot_be_posted(): void
     {
         $assembly = $this->assembly(Assembly::INVITED, attributes: ['names_statutes' => true, 'names_dissolution' => true, 'names_merger' => true, 'names_legal_form' => true]);
-        $expected = ['general' => 'simple', 'statutes' => 'three_quarters', 'dissolution' => 'three_quarters', 'merger' => 'three_quarters', 'legal_form' => 'three_quarters',
+        $expected = ['general' => 'simple', 'discharge' => 'simple', 'statutes' => 'three_quarters', 'dissolution' => 'three_quarters', 'merger' => 'three_quarters', 'legal_form' => 'three_quarters',
             'expulsion' => 'simple', 'honorary' => 'simple', 'make_ordinary' => 'simple'];
         foreach ($expected as $topic => $majority) {
             $vote = $this->addQuestion($assembly, ['topic' => $topic, 'majority' => $topic === 'general' ? 'three_quarters' : 'simple']);
@@ -107,7 +107,7 @@ class AssemblyVoteSetupTest extends TestCase
         $page = $this->actingAs($this->admin)->get($this->base($with).'/new?kind=question')->assertOk();
         $page->assertSee('value="statutes"', false)->assertSee('value="merger"', false)->assertSee('Needs three quarters of the votes cast (statutes § 15).');
         $page->assertDontSee('value="dissolution"', false)->assertDontSee('value="legal_form"', false);
-        $this->assertSame(['General', 'Change of the statutes', 'Merger or split', 'Expulsion of a member', 'Honorary membership', 'Making an extraordinary member ordinary'],
+        $this->assertSame(['General', 'Discharge of the board', 'Change of the statutes', 'Merger or split', 'Expulsion of a member', 'Honorary membership', 'Making an extraordinary member ordinary'],
             array_map(fn (VoteTopic $topic) => $topic->label(), VoteTopic::offeredFor($with)));
     }
 
