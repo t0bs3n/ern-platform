@@ -123,7 +123,7 @@ fi
 [ "$DRY" = 1 ] && printf '+ trusted server keys: %s\n' "$(wc -l < "$WORK/known_hosts" | tr -d ' ')"
 
 SSH_OPTS=(-p "$PORT" -i "$WORK/key" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$WORK/known_hosts"
-          -o IdentitiesOnly=yes -o BatchMode=yes)
+          -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30)
 Q_PATH="$(printf '%q' "$DEPLOY_PATH")"
 Q_PHP="$(printf '%q' "$PHP_BIN")"
 

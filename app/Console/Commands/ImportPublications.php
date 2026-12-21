@@ -61,7 +61,7 @@ class ImportPublications extends Command
         return $this->import($file);
     }
 
-    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, twice: list<int>, empty: int, records: int}  $file */
+    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, empty: int, records: int}  $file */
     private function report(array $file, bool $dry): void
     {
         $this->line('Rows read: '.$file['records']);
@@ -76,6 +76,9 @@ class ImportPublications extends Command
         }
         if ($file['ambiguous'] !== []) {
             $this->line('Matches more than one entry (skipped): rows '.$this->numbers($file['ambiguous']));
+        }
+        if ($file['other_doi'] !== []) {
+            $this->line('Same title and year as an entry or an earlier row, but another DOI (skipped, check by hand): rows '.$this->numbers($file['other_doi']));
         }
         if ($file['twice'] !== []) {
             $this->line('Twice in the file (skipped): rows '.$this->numbers($file['twice']));
@@ -109,19 +112,19 @@ class ImportPublications extends Command
         return count($rows) > self::LIST_CAP ? $text.' and '.(count($rows) - self::LIST_CAP).' more' : $text;
     }
 
-    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, twice: list<int>, empty: int, records: int}  $file */
+    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, empty: int, records: int}  $file */
     private function import(array $file): int
     {
         $current = 0;
         $created = 0;
         $completed = 0;
-        $skipped = count($file['existing']) + count($file['ambiguous']) + count($file['twice']);
+        $skipped = count($file['existing']) + count($file['ambiguous']) + count($file['other_doi']) + count($file['twice']);
 
         try {
             DB::transaction(function () use ($file, &$current, &$created, &$completed, &$skipped) {
                 $created = 0;
                 $completed = 0;
-                $skipped = count($file['existing']) + count($file['ambiguous']) + count($file['twice']);
+                $skipped = count($file['existing']) + count($file['ambiguous']) + count($file['other_doi']) + count($file['twice']);
 
                 // The same checks again, now inside the transaction: an entry added since the trial run is skipped.
                 $have = PublicationImportFile::existingKeys();

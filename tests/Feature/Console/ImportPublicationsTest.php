@@ -626,6 +626,48 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame('by title', $byTitle->refresh()->keywords);
     }
 
+    public function test_the_same_title_and_year_with_another_doi_completes_nothing(): void
+    {
+        $entry = $this->there(['title' => 'Introduction', 'doi' => '10.1234/book-one']);
+        $this->place($this->csv([$this->row(['title' => 'Introduction', 'doi' => '10.1234/book-two', 'abstract' => 'Of another work.', 'keywords' => 'other'])]));
+
+        [, $out] = $this->importRun();
+
+        $this->assertStringContainsString('Same title and year as an entry or an earlier row, but another DOI (skipped, check by hand): rows 2', $out);
+        $this->assertStringNotContainsString('Already in the database', $out);
+        $this->assertStringContainsString('Imported 0 entries. Completed 0. Skipped 1.', $out);
+        $this->assertNull($entry->refresh()->abstract);
+        $this->assertNull($entry->keywords);
+    }
+
+    public function test_two_rows_with_one_title_and_two_dois_are_listed_for_a_check_by_hand(): void
+    {
+        $this->place($this->csv([
+            $this->row(['title' => 'Introduction', 'doi' => '10.1234/book-one']),
+            $this->row(['title' => 'Introduction', 'doi' => '10.1234/book-two']),
+        ]));
+
+        [, $out] = $this->importRun();
+
+        $this->assertStringContainsString('but another DOI (skipped, check by hand): rows 3', $out);
+        $this->assertStringNotContainsString('Twice in the file', $out);
+        $this->assertStringContainsString('Imported 1 entry. Completed 0. Skipped 1.', $out);
+    }
+
+    public function test_titles_in_a_script_that_folding_drops_are_not_mixed_up(): void
+    {
+        $entry = $this->there(['title' => '電子競技 esports']);
+        $this->place($this->csv([
+            $this->row(['title' => '日本語の研究 esports', 'doi' => '', 'keywords' => 'another work']),
+            $this->row(['title' => '電子競技  Esports', 'doi' => '', 'keywords' => 'the same work']),
+        ]));
+
+        [, $out] = $this->importRun();
+
+        $this->assertStringContainsString('Imported 1 entry. Completed 1. Skipped 0.', $out);
+        $this->assertSame('the same work', $entry->refresh()->keywords);
+    }
+
     public function test_the_doi_wins_when_doi_and_title_point_to_different_entries(): void
     {
         $viaDoi = $this->there(['title' => 'Entry one', 'doi' => '10.1234/one']);

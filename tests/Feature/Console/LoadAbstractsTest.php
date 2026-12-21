@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Console;
 
+use App\Console\Commands\LoadAbstracts;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\User;
@@ -10,6 +11,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -171,6 +173,43 @@ class LoadAbstractsTest extends TestCase
         $this->assertSame(5, $this->sentTo('api.crossref.org'));
     }
 
+    public function test_entries_that_always_fail_do_not_keep_later_entries_from_being_asked(): void
+    {
+        foreach (range(1, 6) as $n) {
+            $this->entry('10.5555/bad'.$n);
+            $this->answers['api.crossref.org/works/10.5555/bad'.$n] = Http::response('', 400);
+        }
+        $good = [$this->entry('10.5555/good1'), $this->entry('10.5555/good2')];
+        $this->crossref('10.5555/good1');
+        $this->crossref('10.5555/good2');
+
+        // The order is random, so one run may stop early; over some runs every good entry has its turn.
+        $left = fn () => collect($good)->filter(fn (Publication $entry) => $entry->refresh()->abstract === null)->count();
+        for ($run = 0; $run < 100 && $left() > 0; $run++) {
+            $this->load();
+        }
+
+        $this->assertSame(0, $left());
+        $this->assertSame(6, Publication::query()->whereNull('abstract_loaded_at')->count());
+    }
+
+    public function test_a_doi_corrected_meanwhile_gets_no_abstract_of_the_old_doi(): void
+    {
+        $entry = $this->entry();
+        $this->answers['api.crossref.org/works/10.5555/a'] = function () use ($entry) {
+            Publication::query()->whereKey($entry->id)->toBase()->update(['doi' => '10.5555/corrected']);
+
+            return Http::response(['message' => ['DOI' => '10.5555/a', 'title' => [self::TITLE], 'abstract' => self::TEXT]]);
+        };
+
+        [, $out] = $this->load();
+
+        $entry->refresh();
+        $this->assertNull($entry->abstract);
+        $this->assertNull($entry->abstract_loaded_at);
+        $this->assertStringContainsString('Still to ask: 1', $out);
+    }
+
     public function test_a_filled_abstract_is_never_asked_or_touched(): void
     {
         $entry = $this->entry('10.5555/a', ['abstract' => 'Written by the team, long enough to count as an abstract text.', 'abstract_source' => 'editor']);
@@ -216,6 +255,46 @@ class LoadAbstractsTest extends TestCase
         $this->assertStringContainsString('Asked: 0', $out);
         Http::assertNothingSent();
         $this->assertSame(0, Publication::whereNotNull('abstract_loaded_at')->count());
+    }
+
+    public function test_the_trial_run_says_whether_the_openalex_key_is_set_and_never_shows_it(): void
+    {
+        config(['services.sources.openalex_key' => null]);
+        $this->artisan('ern:load-abstracts', ['--dry-run' => true])->expectsOutputToContain('OpenAlex key: not set.')->assertSuccessful();
+
+        config(['services.sources.openalex_key' => 'invented-key']);
+        $this->artisan('ern:load-abstracts', ['--dry-run' => true])->expectsOutputToContain('OpenAlex key: set')
+            ->doesntExpectOutputToContain('invented-key')->assertSuccessful();
+    }
+
+    #[DataProvider('titles')]
+    public function test_which_titles_fit(string $mine, string $theirs, bool $fits): void
+    {
+        $this->assertSame($fits, LoadAbstracts::titlesFit($mine, $theirs));
+        $this->assertSame($fits, LoadAbstracts::titlesFit($theirs, $mine));
+    }
+
+    /** @return array<string, array{string, string, bool}> */
+    public static function titles(): array
+    {
+        return [
+            'the same' => ['Esports', 'ESPORTS', true],
+            'e-sports and esports' => ['Stress in e-sports', 'Stress in esports', true],
+            'a subtitle left out' => ['Stress and coping: a study of invented players', 'Stress and coping', true],
+            'a small difference' => ['Stress and coping among invented players', 'Stress and coping of invented player', true],
+            'only common words shared' => ['The rise and fall of esports', 'The impact and future of esports', false],
+            'one telling word' => ['Esports management', 'Strategic management of esports teams', false],
+            'a generic title' => ['Introduction', 'Introduction to tax law', false],
+            'two telling words in a longer title' => ['Motivation of esports players', 'Motivation and burnout of professional esports players', false],
+            'two telling words, another topic' => ['Player performance in esports', 'Sleep, diet and performance of the esports player', false],
+            'another field' => ['Mental health in esports', 'Mental health of nurses', false],
+            'only a year left after folding' => ['電子競技 2020', '日本語の研究 2020', false],
+            'the same in another script' => ['電子競技 2020', '電子競技 2020', true],
+            'two scripts, one shared word' => ['電子競技 esports', '日本語の研究 esports', false],
+            'another year' => ['Global esports market report 2019', 'Global esports market report 2020', false],
+            'another part' => ['Player motivation in esports: Part 1', 'Player motivation in esports: Part 2', false],
+            'the field alone' => ['Esports', 'Esports in education', false],
+        ];
     }
 
     public function test_a_mismatched_title_is_not_stored_and_its_id_is_listed(): void

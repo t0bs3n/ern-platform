@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Database\PublicationImportFile;
 use App\Database\Sources\Crossref;
 use App\Database\Sources\DoiAbstract;
 use App\Database\Sources\OpenAlex;
@@ -41,6 +42,14 @@ class LoadAbstracts extends Command
     private const MIN_LENGTH = 50;
 
     private const LIST_CAP = 50;
+
+    /** Words that say nothing about which work a title belongs to (see titlesFit), folded. */
+    private const COMMON_WORDS = [
+        'the', 'and', 'for', 'from', 'with', 'into', 'how', 'why', 'what', 'its', 'are', 'between', 'towards', 'toward',
+        'der', 'die', 'das', 'und', 'von', 'den', 'dem', 'des', 'ein', 'eine', 'zur', 'zum', 'mit', 'fur', 'fuer', 'auf',
+        'los', 'las', 'del', 'por', 'para', 'les', 'une', 'sur',
+        'esport', 'esports', 'sports', 'electronic', 'gaming', 'games', 'game', 'study', 'analysis', 'research',
+    ];
 
     /** What one entry costs in a real run, in seconds, for the estimate of the trial run. */
     private const SECONDS_PER_ENTRY = 2;
@@ -94,6 +103,10 @@ class LoadAbstracts extends Command
         $this->line('Asked before, nothing found: '.Publication::query()->published()->whereNotNull('doi')->where('doi', '!=', '')->whereNull('abstract')->whereNotNull('abstract_loaded_at')->whereNull('abstract_source')->count());
         $this->line('Published without a DOI: '.Publication::query()->published()->where(fn (Builder $q) => $q->whereNull('doi')->orWhere('doi', ''))->count());
 
+        // Only whether there is a key, never the key.
+        $this->line(filled(config('services.sources.openalex_key')) ? 'OpenAlex key: set'
+            : 'OpenAlex key: not set. Set it first (R2-21): without it OpenAlex may refuse, and the run then stops after a few errors.');
+
         $asked = $limit === null ? $toAsk : min($toAsk, $limit);
         $this->line('About '.max(1, (int) ceil($asked * self::SECONDS_PER_ENTRY / 60)).' minutes; each run stops after '.self::RUN_MINUTES.' minutes.');
 
@@ -109,13 +122,20 @@ class LoadAbstracts extends Command
         $lastError = null;
         $stopped = null;
 
-        foreach ($this->toAsk()->select(['id', 'title', 'doi'])->lazyById(100) as $entry) {
+        // In random order: entries that fail every time would otherwise gather at the front, and the stop after five
+        // errors in a row would then keep every later run from the entries behind them.
+        foreach ($this->toAsk()->pluck('id')->shuffle() as $id) {
             if ($limit !== null && $count['asked'] >= $limit) {
                 break;
             }
             if (CarbonImmutable::now()->greaterThanOrEqualTo($stopAt)) {
                 $stopped = 'Stopped after '.self::RUN_MINUTES.' minutes. Start the workflow again to go on.';
                 break;
+            }
+            // Read just before asking: the team may have changed it since the run began.
+            $entry = $this->toAsk()->select(['id', 'title', 'doi'])->find($id);
+            if ($entry === null) {
+                continue;
             }
             $count['asked']++;
 
@@ -141,7 +161,7 @@ class LoadAbstracts extends Command
             if ($result['status'] === 'none') {
                 $count['none']++;
             }
-            $this->mark($count, (int) $entry->id, $result);
+            $this->mark($count, (int) $entry->id, (string) $entry->getRawOriginal('doi'), $result);
         }
 
         $this->report($count, $mismatched, $lastError, $stopped);
@@ -195,47 +215,61 @@ class LoadAbstracts extends Command
     }
 
     /**
-     * The title of the source fits the entry when, after folding, at least 60 % of the words (three letters or
-     * more) of the shorter title are in the other, or one title starts with the other (a subtitle is left out).
+     * The title of the source fits the entry when both are the same after folding, when one starts with the other
+     * (a subtitle is left out) and the shorter one says something, or when at least three telling words and 60 % of those of
+     * the longer title are in the other. Words that nearly every title here has ("the", "and", "esports") tell
+     * nothing: with them, two different works about esports would fit. In doubt it does not fit, and a person looks.
      */
     public static function titlesFit(string $mine, string $theirs): bool
     {
         $a = WithheldTalks::fold($mine);
         $b = WithheldTalks::fold($theirs);
-        if ($a === '' || $b === '') {
+        // Folding drops scripts such as Chinese: then, or without a letter left, only the very same title fits.
+        if (PublicationImportFile::losesLetters($mine) || PublicationImportFile::losesLetters($theirs)
+            || preg_match('/[a-z]/', $a) !== 1 || preg_match('/[a-z]/', $b) !== 1) {
+            return trim($mine) !== '' && trim($mine) === trim($theirs);
+        }
+        // "Market report 2019" and "Market report 2020", "Part 1" and "Part 2" are different works.
+        $numbers = fn (string $text) => collect(explode(' ', $text))->filter(fn (string $w) => ctype_digit($w))->unique()->sort()->values()->all();
+        if ($numbers($a) !== [] && $numbers($b) !== [] && $numbers($a) !== $numbers($b)) {
+            return false;
+        }
+        if ($a === $b) {
+            return true;
+        }
+
+        $words = fn (string $text) => array_values(array_unique(array_filter(explode(' ', $text),
+            fn (string $w) => strlen($w) >= 3 && ! in_array($w, self::COMMON_WORDS, true))));
+        $wa = $words($a);
+        $wb = $words($b);
+        if (min(count($wa), count($wb)) < 2) {
             return false;
         }
         if (str_starts_with($a.' ', $b.' ') || str_starts_with($b.' ', $a.' ')) {
             return true;
         }
 
-        $words = fn (string $text) => array_values(array_unique(array_filter(explode(' ', $text), fn (string $w) => strlen($w) >= 3)));
-        $wa = $words($a);
-        $wb = $words($b);
-        $smaller = min(count($wa), count($wb));
-        if ($smaller === 0) {
-            return false;
-        }
+        $shared = count(array_intersect($wa, $wb));
 
-        return count(array_intersect($wa, $wb)) / $smaller >= 0.6;
+        return $shared >= 3 && $shared / max(count($wa), count($wb)) >= 0.6;
     }
 
     /**
      * Writes what the entry was asked: the abstract and its source when found, only the time when not. The guard is
-     * in the query: an abstract written meanwhile, or an entry asked meanwhile, is left alone. Neither checked_at
-     * nor updated_at changes: loading is no edit by a person.
+     * in the query: an abstract written meanwhile, an entry asked meanwhile, or one whose DOI was corrected
+     * meanwhile is left alone. Neither checked_at nor updated_at changes: loading is no edit by a person.
      *
      * @param  array<string, int>  $count
      * @param  array{status: string, source?: string, abstract?: string}  $result
      */
-    private function mark(array &$count, int $id, array $result): void
+    private function mark(array &$count, int $id, string $doi, array $result): void
     {
         $values = ['abstract_loaded_at' => now()];
         if ($result['status'] === 'found') {
             $values += ['abstract' => $result['abstract'], 'abstract_source' => $result['source']];
         }
 
-        $written = Publication::query()->whereKey($id)->whereNull('abstract')->whereNull('abstract_loaded_at')->toBase()->update($values);
+        $written = Publication::query()->whereKey($id)->where('doi', $doi)->whereNull('abstract')->whereNull('abstract_loaded_at')->toBase()->update($values);
         if ($written > 0 && $result['status'] === 'found') {
             $count[$result['source']]++;
         }

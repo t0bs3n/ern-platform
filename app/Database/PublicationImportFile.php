@@ -45,9 +45,10 @@ final class PublicationImportFile
      * Rows that match an entry already in the database are sorted (R2-27): `complete` fills an empty abstract or
      * empty keywords of that entry (the values to fill, by row), `existing` has nothing to fill or points to a
      * merged entry (skipped, not a problem), `ambiguous` matches more than one entry by title and year (skipped),
-     * `twice` repeats an earlier row of the file (skipped, not a problem).
+     * `other_doi` has the title and year of an entry or an earlier row but another DOI, so it is another work
+     * (skipped, for a check by hand), `twice` repeats an earlier row of the file (skipped, not a problem).
      *
-     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, twice: list<int>, empty: int, records: int}
+     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, empty: int, records: int}
      *
      * @throws MemberImportException when the file cannot be used at all
      */
@@ -62,6 +63,7 @@ final class PublicationImportFile
         $complete = [];
         $existing = [];
         $ambiguous = [];
+        $otherDoi = [];
         $twice = [];
         foreach ($rows as $number => $values) {
             $match = self::match($values, $have);
@@ -71,7 +73,11 @@ final class PublicationImportFile
             } elseif ($match !== null) {
                 unset($rows[$number]);
                 $info = $have['entries'][$match];
-                if ($info['status'] === Publication::MERGED) {
+                // Two different DOIs are two different works, also when title and year agree ("Introduction").
+                $otherWork = $values['doi'] !== null && $info['doi'] !== null && $values['doi'] !== $info['doi'];
+                if ($otherWork) {
+                    $otherDoi[] = $number;
+                } elseif ($info['status'] === Publication::MERGED) {
                     $existing[] = $number;
                 } elseif (isset($claimed[$match])) {
                     $twice[] = $number;
@@ -84,8 +90,16 @@ final class PublicationImportFile
                         $existing[] = $number;
                     }
                 }
-            } elseif (($values['doi'] !== null && isset($seen['doi'][$values['doi']])) || (($title = self::titleKey($values)) !== null && isset($seen['title'][$title]))) {
+            } elseif ($values['doi'] !== null && isset($seen['doi'][$values['doi']])) {
                 $twice[] = $number;
+                unset($rows[$number]);
+            } elseif (($title = self::titleKey($values)) !== null && isset($seen['title'][$title])) {
+                $first = $seen['title'][$title];
+                if ($values['doi'] !== null && $first !== '' && $first !== $values['doi']) {
+                    $otherDoi[] = $number;
+                } else {
+                    $twice[] = $number;
+                }
                 unset($rows[$number]);
             } else {
                 if ($values['doi'] !== null) {
@@ -93,13 +107,13 @@ final class PublicationImportFile
                 }
                 $title = self::titleKey($values);
                 if ($title !== null) {
-                    $seen['title'][$title] = true;
+                    $seen['title'][$title] = (string) $values['doi'];
                 }
             }
         }
 
         return ['rows' => $rows, 'problems' => $parsed['problems'], 'complete' => $complete, 'existing' => $existing,
-            'ambiguous' => $ambiguous, 'twice' => $twice, 'empty' => $parsed['empty'], 'records' => $parsed['records']];
+            'ambiguous' => $ambiguous, 'other_doi' => $otherDoi, 'twice' => $twice, 'empty' => $parsed['empty'], 'records' => $parsed['records']];
     }
 
     /**
@@ -108,7 +122,7 @@ final class PublicationImportFile
      * entry is the one.
      *
      * @param  array<string, mixed>  $values
-     * @param  array{doi: array<string, int>, title: array<string, list<int>>, entries: array<int, array{status: string, abstract: bool, keywords: bool}>}  $have
+     * @param  array{doi: array<string, int>, title: array<string, list<int>>, entries: array<int, array{status: string, doi: ?string, abstract: bool, keywords: bool}>}  $have
      */
     public static function match(array $values, array $have): int|string|null
     {
@@ -125,7 +139,7 @@ final class PublicationImportFile
      * What the row may put into an entry: only what is empty there, only what the row has.
      *
      * @param  array<string, mixed>  $values
-     * @param  array{status: string, abstract: bool, keywords: bool}  $info
+     * @param  array{status: string, doi: ?string, abstract: bool, keywords: bool}  $info
      * @return array{abstract: ?string, keywords: ?string}
      */
     public static function fill(array $values, array $info): array
@@ -138,9 +152,9 @@ final class PublicationImportFile
 
     /**
      * The DOIs (lower case) and the folded title and year of every entry of any status, with the ids, and what
-     * each entry has already. The same folding as the duplicate finder of the Database tab.
+     * each entry has already. The same folding as the duplicate finder of the Database tab, except for Chinese, Japanese and Korean titles.
      *
-     * @return array{doi: array<string, int>, title: array<string, list<int>>, entries: array<int, array{status: string, abstract: bool, keywords: bool}>}
+     * @return array{doi: array<string, int>, title: array<string, list<int>>, entries: array<int, array{status: string, doi: ?string, abstract: bool, keywords: bool}>}
      */
     public static function existingKeys(): array
     {
@@ -150,9 +164,10 @@ final class PublicationImportFile
             ->lazyById(1000);
         foreach ($rows as $row) {
             $id = (int) $row->id;
-            $keys['entries'][$id] = ['status' => (string) $row->status, 'abstract' => (bool) $row->has_abstract, 'keywords' => (bool) $row->has_keywords];
-            if ($row->doi !== null && $row->doi !== '') {
-                $keys['doi'][mb_strtolower((string) $row->doi)] = $id;
+            $doi = $row->doi !== null && $row->doi !== '' ? mb_strtolower((string) $row->doi) : null;
+            $keys['entries'][$id] = ['status' => (string) $row->status, 'doi' => $doi, 'abstract' => (bool) $row->has_abstract, 'keywords' => (bool) $row->has_keywords];
+            if ($doi !== null) {
+                $keys['doi'][$doi] = $id;
             }
             $title = self::titleKey(['title' => (string) $row->title, 'year' => (int) $row->year]);
             if ($title !== null) {
@@ -170,9 +185,19 @@ final class PublicationImportFile
      */
     public static function titleKey(array $values): ?string
     {
-        $fold = WithheldTalks::fold((string) $values['title']);
+        $title = (string) $values['title'];
+        // Two different titles in Chinese would fold to the same rest, so those are compared as they are.
+        $fold = self::losesLetters($title)
+            ? mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $title)))
+            : WithheldTalks::fold($title);
 
         return $fold === '' ? null : $fold.'|'.$values['year'];
+    }
+
+    /** Whether the title has letters of a script that folding drops (Chinese, Japanese, Korean). */
+    public static function losesLetters(string $title): bool
+    {
+        return preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u', $title) === 1;
     }
 
     public static function delete(): bool
