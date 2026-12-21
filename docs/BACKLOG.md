@@ -2028,7 +2028,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: The erasure list (R1-32) keeps only the UTC day of an ending, and the re-apply after a restore uses the start of that UTC day. Near midnight in Berlin this can set `term_until` one day off. Keep the ending's day in the conference time zone (`ern.event_timezone`) in the list, or pass the stored day straight through as the last day, without changing what else the list holds (no new personal data). Found by the R4-20 review on 12 December 2026.
 - Test: an ending at 23:30 UTC (the next day in Berlin), backup before it, restore: `term_until` is the Berlin day; the list holds no more than before.
 
-### [ ] R8-35 The late-invitation warning follows the strict 14-day rule
+### [x] R8-35 The late-invitation warning follows the strict 14-day rule (2026-12-21)
 - Model: sonnet
 - Needs: R8-24 (answered 2026-12-21: the rule stays strict)
 - Can: An admin whose invitation finished sending fewer than 14 days before the assembly is told plainly that the assembly is not properly called.

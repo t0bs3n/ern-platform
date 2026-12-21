@@ -135,7 +135,7 @@ final class AssemblyAttention
         $lines = [];
         foreach ($this->assemblies(Assembly::INVITED, ['invitationMailing']) as $assembly) {
             if ($assembly->invitationLate()) {
-                $lines[] = $this->line('Some invitations to '.$assembly->title.' went out fewer than '.Assembly::INVITATION_DAYS.' days ahead', 'Open the assembly', $this->assemblyUrl($assembly));
+                $lines[] = $this->line('Some invitations to '.$assembly->title.' went out fewer than '.Assembly::INVITATION_DAYS.' days ahead, so it is not properly called', 'Open the assembly', $this->assemblyUrl($assembly));
             }
         }
 
