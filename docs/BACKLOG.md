@@ -687,8 +687,9 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `GET /database/{slug}`. Published: the page as in the mockup (breadcrumbs, meta line, h1, authors, tags with the language name, summary, "Cite this publication", "Copy citation", BibTeX in a `<details>`, "Open at the publisher"). Aside: "Keep and share" (space for R2-10; "Copy the link to this page" with scripts only), "More like this" (surnames as links; "In the reading list" comes with R2-07), "About this entry" with Type, Details from (by `source`: "The publisher, through Crossref", "OpenAlex", "PubMed", "Entered by hand", "The earlier ERN database" for the import), Summary ("Written by the ERN database team" or "None"), Added (date or "With the first import"), Last checked (month and year). Leave a place for "Report a problem with this entry" (R2-14). Hidden: 404. Merged: 301 to the kept entry. Page title is the publication's title. Add `<link rel="canonical">`.
 - Test: 200 for a published entry with its citation, 404 for hidden and unknown, 301 from a merged entry to the kept one, "About this entry" for each source, one h1, no external script or frame in the response.
 
-### [H] R2-05 Export from papers.esportsresearch.net
+### [x] R2-05 Export from papers.esportsresearch.net (2026-12-21, confirmed by Tobi)
 - Needs: none. Can be done while R2-01 to R2-04 are built.
+- Reported by Tobi on 21 December 2026 (header only, no data): CSV from Omeka Classic, 1,790 entries, no columns with personal data. Columns: `Dublin Core:Title`, `Dublin Core:Description`, `Dublin Core:Creator`, `Dublin Core:Date`, `Dublin Core:Publisher`, `Dublin Core:Language`, `Dublin Core:Type`, `Dublin Core:Identifier`, `Dublin Core:Subject`, `Dublin Core:Source`, `Dublin Core:Contributor`, `Dublin Core:Rights`, `Dublin Core:Relation`, `Dublin Core:Format`, `Dublin Core:Coverage`, `Item Type Metadata:Text`, `Item Type Metadata:URL`, `tags`, `file`, `itemType`, `collection`, `public`, `featured`. For R2-06: build the CSV reader for this layout; how the values look (several authors in one cell, the date form, where the DOI is, what `public` means for an entry) is asked of Tobi with invented examples before the plan.
 - Tobi: See `docs/HUMAN_TODO.md`, R2-05. Tobi tells Claude the file type and the column names of the export (the first line only). He keeps the file itself. When he reaches this task, explain the steps in plain words and wait.
 
 ### [ ] R2-06 Import from the earlier database
@@ -2147,7 +2148,7 @@ More answers from Tobi on 12 December 2026:
 
 ### [x] R4-07 The layout of the abstracts file (2026-12-21, confirmed by Tobi)
 - Needs: question 1
-- Column names given by Tobi on 21 December 2026 (no data). The layout is written in `docs/DEPLOY.md`, "Importing the abstracts". Answers of Tobi on 21 December 2026: with three or more authors, "and" stands only before the last one; the export can separate the authors with semicolons (preferred, the import also reads the book style); "Type" (Abstract, Panel Proposal, Workshop) is deleted, "Format" is read. Nothing open; Tobi confirms with `/done R4-07`.
+- Column names given by Tobi on 21 December 2026 (no data). The layout is written in `docs/DEPLOY.md`, "Importing the abstracts". Answers of Tobi on 21 December 2026: with three or more authors, "and" stands only before the last one; the export can separate the authors with semicolons (preferred, the import also reads the book style); "Type" (Abstract, Panel Proposal, Workshop) is deleted, "Format" is read. The column "Status" is required (Tobi, 21 December 2026, asked during R4-08).
 - Tobi: See `docs/HUMAN_TODO.md`, R4-07. Look at the export of the current site (on your own computer, never in Claude Code) and tell Claude only the names of its columns, no row of data, so that the layout of R4-08 fits what you can produce with the fewest steps. Confirm with `/done R4-07`.
 
 ### [ ] R4-08 Import of accepted abstracts from a file

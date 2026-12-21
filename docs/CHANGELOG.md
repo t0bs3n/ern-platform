@@ -220,3 +220,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 R6-18: release 6 checked on a phone, with the keyboard and without scripts; the saved-search e-mail no longer runs off a phone screen.
 - 2026-12-21 R6-19: the check sheet for release 6 (docs/checks/release-6.md) leads a tester in two sittings a week apart through the events page, the member tabs, the press check, saved-search e-mails and stopping them. The release notes of release 6 are the change log lines R6-01 to R6-19.
 - 2026-12-21 R4-07: the layout of the abstracts file is agreed with Tobi: the import reads the export of the current site by its own column names; Tobi keeps the accepted rows and deletes 14 columns (docs/DEPLOY.md, "Importing the abstracts").
+- 2026-12-21 R2-05: the export of papers.esportsresearch.net is a CSV from Omeka Classic with 1,790 entries; its column names are recorded for the import (R2-06). Confirmed by Tobi.
