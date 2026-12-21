@@ -3058,7 +3058,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - With scripts off: the two member tabs, the source chips, "How often" with its "Save" button, the stop page (GET and the button), every Content tab form of the press, the events page and its calendar files. Read the saved-search e-mail in HTML and plain text at phone width. Extend the R1-20 test to the new public addresses (`/events/{entry}.ics` and the stop page with an invented token). Write what could only be checked by reading the code into the hand-over note.
 - Test: every new public address answers with exactly one h1 and a title (the calendar file answers 200 with `text/calendar`); no outside script, frame or image on the two member tabs, the stop page and `/events`; no `{!!` in the new views and mails.
 
-### [ ] R6-19 Release notes and check sheet
+### [x] R6-19 Release notes and check sheet (2026-12-21)
 - Model: sonnet
 - Needs: R6-18, R6-10, R6-14
 - Can: A person who did not build the release can check it.
