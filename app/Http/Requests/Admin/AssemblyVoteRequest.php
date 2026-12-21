@@ -49,7 +49,7 @@ class AssemblyVoteRequest extends FormRequest
         $title = ['required', 'string', 'max:300', 'not_regex:/[\r\n]/', LectureSeriesRequest::plainText()];
 
         if ($this->kind() === AssemblyVote::ELECTION) {
-            return ['title' => $title, 'places' => ['required', 'integer', 'between:1,9']];
+            return ['title' => $title, 'places' => ['required', 'integer', 'between:1,9'], 'board_part' => ['nullable', 'string', Rule::in(['whole', 'chair1', 'chair2'])]];
         }
 
         return ['title' => $title, 'topic' => ['required', 'string', Rule::in(VoteTopic::questionValues())]];
@@ -67,6 +67,8 @@ class AssemblyVoteRequest extends FormRequest
             'places.required' => 'Enter the places to fill, from 1 to 9.',
             'places.integer' => 'Enter the places to fill, from 1 to 9.',
             'places.between' => 'Enter the places to fill, from 1 to 9.',
+            'board_part.in' => 'Choose one of the offered answers.',
+            'board_part.string' => 'Choose one of the offered answers.',
             'topic.required' => 'Choose a topic.',
             'topic.in' => 'Choose a topic from the list.',
             '*.string' => 'Use plain text.',
@@ -79,6 +81,8 @@ class AssemblyVoteRequest extends FormRequest
         $values = ['title' => trim((string) $this->input('title'))];
         if ($this->kind() === AssemblyVote::ELECTION) {
             $values['places'] = (int) $this->input('places');
+            $part = $this->input('board_part');
+            $values['board_part'] = is_string($part) && $part !== '' ? $part : null;
         } else {
             $values['topic'] = (string) $this->input('topic');
         }

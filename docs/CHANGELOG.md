@@ -229,3 +229,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 More answers of Tobi recorded: The Esports Advocate as the only press source for now, sole representation by each chair, all-inkl backup periods, PHP limits through .user.ini (new task R4-38), Koofr without a processing agreement (storage in Germany), the Books of Abstracts, GitHub security settings, the board discharged as a whole; an overview at the top of HUMAN_TODO.
 - 2026-12-21 R8-36: in a vote on the discharge of the board, the board members in office are left out by themselves when the vote opens; the result names nobody.
 - 2026-12-21 R4-38: every upload sets the PHP limits the platform needs (.user.ini), and the System page shows whether they are in effect.
+- 2026-12-21 R8-37: the board is elected in two steps (the whole board, then 1st and 2nd Chair among those elected; the others are deputies by their votes), and "Update the board list" follows exactly that.

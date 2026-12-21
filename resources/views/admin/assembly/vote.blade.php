@@ -104,6 +104,7 @@
                 @if ($election)
                     <x-field name="title" label="Office" :value="old('title', $vote?->title)" mark="required" help="For example Board or Auditor." />
                     <x-field name="places" type="number" label="Places to fill" :value="old('places', $vote?->places ?? 1)" mark="required" min="1" max="9" help="Each voter has this many votes, at most one per candidate, and may give fewer." />
+                    <x-select name="board_part" label="For the board" placeholder="Not for the board" :options="['whole' => 'The whole board', 'chair1' => '1st Chair', 'chair2' => '2nd Chair']" :value="old('board_part', $vote?->board_part)" help='Used by "Update the board list" after the assembly.' />
                 @else
                     <x-field name="title" label="Wording" :value="old('title', $vote?->title)" mark="required" />
                     <fieldset class="x-fieldset">
@@ -122,6 +123,12 @@
                     <button class="btn btn-primary" type="submit">Save the vote</button>
                 </div>
             </form>
+        @endif
+
+        @if ($noWholeBoard)
+            <div class="x-card" role="status"><p class="x-small" style="margin:0">No election of the whole board of this assembly is confirmed yet. The 1st and the 2nd Chair are elected from those elected to the board.</p></div>
+        @elseif (count($notOnBoard) > 0)
+            <div class="x-card" role="status"><p class="x-small" style="margin:0">Not elected to the board in this assembly: {{ implode(', ', $notOnBoard) }}. A chair must be one of those elected to the board, or "Update the board list" refuses the result.</p></div>
         @endif
 
         @if (! $isNew && $draft && ! $election && $topic?->needsSubject())

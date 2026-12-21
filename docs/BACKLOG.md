@@ -2044,7 +2044,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: A new vote topic "Discharge of the board" (simple majority) in `App\Assembly\VoteTopic`. For it, `Eligibility` leaves out every member linked to a current board entry on the assembly day (`TeamMember::currentBoard`), like the subject of an expulsion: they are not counted in "M", get a plain reason line ("Board members do not vote on the discharge of the board."), and the draft page names them. Board entries without a linked account are listed on the draft page so the admin can leave the person out by hand. Update `docs/DATA_MODEL.md` (topic list), `docs/STATUTES.md` and `docs/DECISIONS.md`.
 - Test: a board member is refused on a discharge vote and counted out of M; a non-board member votes; an unlinked board entry is listed; other topics unchanged; access as for votes.
 
-### [ ] R8-37 Board election in two steps
+### [x] R8-37 Board election in two steps (2026-12-21)
 - Model: opus
 - Needs: R8-24 (answered 2026-12-21, point 4)
 - Can: The assembly elects the whole board first, then the 1st and the 2nd chair among those elected; the others become deputies by their votes in the first election, and "Update the board list" writes exactly that.

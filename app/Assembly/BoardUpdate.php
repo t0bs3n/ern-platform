@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * "Update the board list" after a General Assembly (R8-20). An admin picks the confirmed elections that form the board; the platform
- * orders the elected by the result, makes them the current board on About Us and ends the terms of the other current board entries.
+ * "Update the board list" after a General Assembly (R8-20, two steps since R8-37). An admin picks three confirmed elections: the whole
+ * board, the 1st Chair and the 2nd Chair (both elected from those elected to the board). The platform orders them, makes them the current board on About Us and ends the terms of the other current board entries.
  * The one writer of this change.
  *
  * Never changes admin rights (`user_roles`) and never matches a person by name: only account links decide who is re-elected. Volunteers
@@ -35,18 +35,13 @@ final class BoardUpdate
 
     public const CHAIR2 = 'chair2';
 
-    public const DEPUTIES = 'deputies';
-
     /** @var array<string, string> value => label of the answers in the form */
     public const CHOICES = [
         self::NONE => 'Not for the board',
         self::WHOLE => 'The whole board',
         self::CHAIR1 => '1st Chair',
         self::CHAIR2 => '2nd Chair',
-        self::DEPUTIES => 'Deputies',
     ];
-
-    public const MAX_DEPUTIES = 7;
 
     public const NOT_ENDED = 'The board list can be updated after the assembly has ended.';
 
@@ -54,11 +49,9 @@ final class BoardUpdate
 
     public const NOT_CONFIRMED = 'Choose confirmed elections of this assembly.';
 
-    public const SHAPE = 'Choose one election for the whole board, or one each for 1st Chair and 2nd Chair, with at most one for the deputies.';
+    public const SHAPE = 'Choose one election for the whole board, one for 1st Chair and one for 2nd Chair.';
 
     public const CHAIR_PLACES = 'An election for 1st Chair or 2nd Chair fills one place.';
-
-    public const TOO_MANY_DEPUTIES = 'At most seven deputies (statutes § 9 (1)).';
 
     public const NEEDS_TWO = 'The board needs a 1st and a 2nd Chair.';
 
@@ -122,36 +115,26 @@ final class BoardUpdate
     }
 
     /**
-     * The order of the new board, with no database: the elected of the chosen elections as lists of items that carry `rank` and `id`.
-     * One election for the whole board: by rank, 1st Chair, 2nd Chair, then Deputy 1 and on. Separate elections: the 1st Chair election,
-     * the 2nd Chair election, then the deputies by rank. Equal ranks are refused before this is called.
+     * The order of the new board, with no database. The three lists hold items with `rank`, `id` and `user`. Position 1 is the 1st Chair
+     * (the row of the 1st Chair election), position 2 the 2nd Chair, then the others elected to the whole board by rank (then id) as
+     * Deputy 1 and on, without gaps: the two chairs are skipped, not counted. Equal ranks among the deputies are refused before this is called.
      *
-     * @param  array<string, list<array<string, mixed>>>  $groups  keys `whole`, `chair1`, `chair2`, `deputies`
+     * @param  list<array<string, mixed>>  $whole
+     * @param  list<array<string, mixed>>  $chair1
+     * @param  list<array<string, mixed>>  $chair2
      * @return list<array{position: int, role: string, item: array<string, mixed>}>
      */
-    public static function order(array $groups): array
+    public static function order(array $whole, array $chair1, array $chair2): array
     {
-        $sorted = function (array $items): array {
-            usort($items, fn (array $a, array $b) => [$a['rank'], $a['id']] <=> [$b['rank'], $b['id']]);
-
-            return $items;
-        };
-
         $roles = [];
-        if (($groups['whole'] ?? []) !== []) {
-            foreach ($sorted($groups['whole']) as $i => $item) {
-                $roles[] = [$i === 0 ? '1st Chair' : ($i === 1 ? '2nd Chair' : 'Deputy '.($i - 1)), $item];
-            }
-        } else {
-            foreach ($sorted($groups['chair1'] ?? []) as $item) {
-                $roles[] = ['1st Chair', $item];
-            }
-            foreach ($sorted($groups['chair2'] ?? []) as $item) {
-                $roles[] = ['2nd Chair', $item];
-            }
-            foreach ($sorted($groups['deputies'] ?? []) as $i => $item) {
-                $roles[] = ['Deputy '.($i + 1), $item];
-            }
+        foreach (array_slice($chair1, 0, 1) as $item) {
+            $roles[] = ['1st Chair', $item];
+        }
+        foreach (array_slice($chair2, 0, 1) as $item) {
+            $roles[] = ['2nd Chair', $item];
+        }
+        foreach (self::deputies($whole, $chair1, $chair2) as $i => $item) {
+            $roles[] = ['Deputy '.($i + 1), $item];
         }
 
         $result = [];
@@ -160,6 +143,23 @@ final class BoardUpdate
         }
 
         return $result;
+    }
+
+    /**
+     * Those elected to the whole board who are not a chair (matched by account), by rank and then id.
+     *
+     * @param  list<array<string, mixed>>  $whole
+     * @param  list<array<string, mixed>>  $chair1
+     * @param  list<array<string, mixed>>  $chair2
+     * @return list<array<string, mixed>>
+     */
+    public static function deputies(array $whole, array $chair1, array $chair2): array
+    {
+        $chairs = array_filter(array_map(fn (array $item) => $item['user'] ?? null, [...$chair1, ...$chair2]));
+        $rest = array_values(array_filter($whole, fn (array $item) => ! in_array($item['user'] ?? null, $chairs, true)));
+        usort($rest, fn (array $a, array $b) => [$a['rank'], $a['id']] <=> [$b['rank'], $b['id']]);
+
+        return $rest;
     }
 
     /** "A", "A and B", "A, B and C". */
@@ -200,9 +200,7 @@ final class BoardUpdate
         }
 
         $counts = array_count_values($choice);
-        $whole = ($counts[self::WHOLE] ?? 0) === 1 && count($choice) === 1;
-        $separate = ($counts[self::WHOLE] ?? 0) === 0 && ($counts[self::CHAIR1] ?? 0) === 1 && ($counts[self::CHAIR2] ?? 0) === 1 && ($counts[self::DEPUTIES] ?? 0) <= 1;
-        if (! $whole && ! $separate) {
+        if (count($choice) !== 3 || ($counts[self::WHOLE] ?? 0) !== 1 || ($counts[self::CHAIR1] ?? 0) !== 1 || ($counts[self::CHAIR2] ?? 0) !== 1) {
             return self::SHAPE;
         }
 
@@ -211,16 +209,11 @@ final class BoardUpdate
             $byChoice[$value] = $votes[$id];
         }
         // The order in which the elections are read: it is also the order of the refusals.
-        $reading = array_values(array_filter(
-            array_map(fn (string $c) => isset($byChoice[$c]) ? [$c, $byChoice[$c]] : null, [self::WHOLE, self::CHAIR1, self::CHAIR2, self::DEPUTIES]),
-        ));
+        $reading = array_map(fn (string $c) => [$c, $byChoice[$c]], [self::WHOLE, self::CHAIR1, self::CHAIR2]);
 
         foreach ($reading as [$c, $vote]) {
-            if (in_array($c, [self::CHAIR1, self::CHAIR2], true) && (int) $vote->places !== 1) {
+            if ($c !== self::WHOLE && (int) $vote->places !== 1) {
                 return self::CHAIR_PLACES;
-            }
-            if ($c === self::DEPUTIES && (int) $vote->places > self::MAX_DEPUTIES) {
-                return self::TOO_MANY_DEPUTIES;
             }
         }
         foreach ($reading as [, $vote]) {
@@ -264,35 +257,53 @@ final class BoardUpdate
             if ($c === self::WHOLE && $list->count() < 2) {
                 return self::NEEDS_TWO;
             }
-            foreach ($list->groupBy('rank') as $group) {
-                if ($group->count() > 1) {
-                    return 'Equal votes decide no order between '.self::names($group->pluck('name')->all()).'. The assembly votes again first.';
-                }
+            if ($c !== self::WHOLE && $list->count() > 1) {
+                return self::CHAIR_PLACES;
             }
             $elected[$c] = $list->all();
         }
 
         $all = collect($elected)->flatten();
-        $seen = [];
         foreach ($all as $row) {
-            if ($row->user_id === null) {
-                continue;
-            }
-            if (isset($seen[$row->user_id])) {
-                return $row->name.' is elected in more than one of these elections.';
-            }
-            $seen[$row->user_id] = true;
-        }
-        foreach ($all as $row) {
-            if ($row->accepted_at === null) {
-                return $row->name.' has not accepted the election yet. Tick "Accepted the election" on the vote first.';
-            }
             if ($row->user_id === null) {
                 return 'The account of '.$row->name.' no longer exists. Update the board by hand under Content.';
             }
         }
 
-        $users = $lockIf(User::query()->whereIn('id', $all->pluck('user_id')->all())->orderBy('id'))->get()->keyBy('id');
+        // Both chairs are elected from those elected to the board; matched by account only, never by name.
+        $wholeUsers = array_map(fn (AssemblyCandidate $row) => (int) $row->user_id, $elected[self::WHOLE]);
+        foreach ([self::CHAIR1, self::CHAIR2] as $c) {
+            $row = $elected[$c][0];
+            if (! in_array((int) $row->user_id, $wholeUsers, true)) {
+                return $row->name.' was not elected in '.$byChoice[self::WHOLE]->title.'. The 1st and the 2nd Chair are elected from those elected to the board.';
+            }
+        }
+        if ((int) $elected[self::CHAIR1][0]->user_id === (int) $elected[self::CHAIR2][0]->user_id) {
+            return $elected[self::CHAIR1][0]->name.' cannot be 1st Chair and 2nd Chair at once.';
+        }
+
+        $items = fn (array $list) => array_map(fn (AssemblyCandidate $row) => ['rank' => (int) $row->rank, 'id' => $row->id, 'user' => (int) $row->user_id, 'row' => $row], $list);
+        $groups = ['whole' => $items($elected[self::WHOLE]), 'chair1' => $items($elected[self::CHAIR1]), 'chair2' => $items($elected[self::CHAIR2])];
+
+        // Equal votes decide no order between deputies. A shared rank that involves a chair, or between the two chairs, does not matter.
+        $deputies = self::deputies($groups['whole'], $groups['chair1'], $groups['chair2']);
+        $byRank = [];
+        foreach ($deputies as $item) {
+            $byRank[$item['rank']][] = $item['row']->name;
+        }
+        foreach ($byRank as $names) {
+            if (count($names) > 1) {
+                return 'Equal votes decide no order between '.self::names($names).'. The assembly votes again first.';
+            }
+        }
+
+        foreach ($all as $row) {
+            if ($row->accepted_at === null) {
+                return $row->name.' has not accepted the election yet. Tick "Accepted the election" on the vote first.';
+            }
+        }
+
+        $users = $lockIf(User::query()->whereIn('id', $all->pluck('user_id')->unique()->all())->orderBy('id'))->get()->keyBy('id');
         foreach ($all as $row) {
             $user = $users->get($row->user_id);
             if ($user === null) {
@@ -309,11 +320,7 @@ final class BoardUpdate
         $entries = $lockIf(TeamMember::query()->where('group', 'board')->orderBy('id'))->get();
         $current = $entries->filter(fn (TeamMember $e) => $e->term_until === null || $e->term_until->toDateString() >= $start)->values();
 
-        $groups = [];
-        foreach ($elected as $c => $list) {
-            $groups[$c] = array_map(fn (AssemblyCandidate $row) => ['rank' => (int) $row->rank, 'id' => $row->id, 'row' => $row], $list);
-        }
-        $ordered = self::order($groups);
+        $ordered = self::order($groups['whole'], $groups['chair1'], $groups['chair2']);
 
         $board = [];
         $kept = [];

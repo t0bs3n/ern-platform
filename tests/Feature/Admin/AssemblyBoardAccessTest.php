@@ -24,19 +24,27 @@ class AssemblyBoardAccessTest extends TestCase
 
     private Assembly $assembly;
 
-    private AssemblyVote $vote;
+    /** @var array<int, string> vote id => part: the three elections of the board in two steps */
+    private array $use = [];
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->assembly = $this->assembly(Assembly::ENDED);
-        $this->vote = $this->vote($this->assembly, AssemblyVote::CONFIRMED, [
-            'kind' => AssemblyVote::ELECTION, 'topic' => 'election', 'places' => 2, 'present_count' => 4, 'ballots_count' => 4, 'empty_count' => 0,
-        ]);
-        foreach ([['Anna', 'Alder', 1], ['Ben', 'Birke', 2]] as $i => [$first, $last, $rank]) {
-            $member = $this->named($first, $last);
-            $this->candidate($this->vote, $member, $member->full_name, $i + 1)
-                ->forceFill(['votes' => 3, 'rank' => $rank, 'outcome' => AssemblyCandidate::ELECTED, 'accepted_at' => now()])->save();
+        $anna = $this->named('Anna', 'Alder');
+        $ben = $this->named('Ben', 'Birke');
+        foreach ([
+            ['whole', 2, [[$anna, 1], [$ben, 2]]], ['chair1', 1, [[$anna, 1]]], ['chair2', 1, [[$ben, 1]]],
+        ] as $i => [$part, $places, $rows]) {
+            $vote = $this->vote($this->assembly, AssemblyVote::CONFIRMED, [
+                'kind' => AssemblyVote::ELECTION, 'topic' => 'election', 'places' => $places, 'board_part' => $part, 'position' => $i + 1,
+                'present_count' => 4, 'ballots_count' => 4, 'empty_count' => 0,
+            ]);
+            foreach ($rows as $j => [$member, $rank]) {
+                $this->candidate($vote, $member, $member->full_name, $j + 1)
+                    ->forceFill(['votes' => 3, 'rank' => $rank, 'outcome' => AssemblyCandidate::ELECTED, 'accepted_at' => now()])->save();
+            }
+            $this->use[$vote->id] = $part;
         }
     }
 
@@ -58,7 +66,7 @@ class AssemblyBoardAccessTest extends TestCase
         if ($fresh && $user !== null) {
             $client = $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs($user);
         }
-        $use = [$this->vote->id => 'whole'];
+        $use = $this->use;
         if ($method === 'get') {
             return $client->get(($address ?? $this->address()).'?'.http_build_query(['use' => $use]));
         }
@@ -68,7 +76,7 @@ class AssemblyBoardAccessTest extends TestCase
 
     private function fingerprint(): string
     {
-        $plan = app(BoardUpdate::class)->plan($this->assembly, [$this->vote->id => 'whole']);
+        $plan = app(BoardUpdate::class)->plan($this->assembly, $this->use);
         $this->assertIsNotString($plan);
 
         return $plan->fingerprint();
@@ -179,13 +187,14 @@ class AssemblyBoardAccessTest extends TestCase
         $solo = $this->vote($this->assembly, AssemblyVote::CONFIRMED, ['topic' => 'election', 'places' => 1, 'position' => 5, 'present_count' => 4, 'ballots_count' => 4, 'yes_count' => 4, 'no_count' => 0, 'abstain_count' => 0, 'passed' => true]);
         $member = $this->named('Una', 'Solo');
         $this->candidate($solo, $member, $member->full_name)->forceFill(['votes' => 4, 'rank' => 1, 'outcome' => AssemblyCandidate::ELECTED, 'accepted_at' => now()])->save();
+        $use = [array_search('whole', $this->use, true) => 'whole', $solo->id => 'chair1', array_search('chair2', $this->use, true) => 'chair2'];
         $before = $this->snapshot();
 
         foreach ([[], [Role::Editor], [Role::LectureTeam], [Role::DatabaseLead], [Role::ConferenceTeam], [Role::Reviewer], [Role::FinalEditor]] as $roles) {
             $client = $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs(User::factory()->withRoles(...$roles)->create());
             $response = $method === 'get'
-                ? $client->get($this->address().'?'.http_build_query(['use' => [$solo->id => 'chair1']]))
-                : $client->post($this->address(), ['use' => [$solo->id => 'chair1'], 'fingerprint' => str_repeat('a', 64)]);
+                ? $client->get($this->address().'?'.http_build_query(['use' => $use]))
+                : $client->post($this->address(), ['use' => $use, 'fingerprint' => str_repeat('a', 64)]);
             $response->assertForbidden();
         }
 

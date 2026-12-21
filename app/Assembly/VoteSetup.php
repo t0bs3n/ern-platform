@@ -37,6 +37,10 @@ class VoteSetup
 
     public const LEFT_OUT_TWICE = 'This member is left out already.';
 
+    public const CHAIR_PLACES = 'An election for 1st Chair or 2nd Chair fills one place.';
+
+    public const WHOLE_PLACES = 'An election of the whole board fills at least two places.';
+
     public const MAX_CANDIDATES = 30;
 
     public const TOO_MANY_CANDIDATES = 'An election can have at most 30 candidates.';
@@ -207,8 +211,18 @@ class VoteSetup
     {
         $title = mb_substr(trim((string) ($values['title'] ?? '')), 0, 300);
         if ($kind === AssemblyVote::ELECTION) {
+            $places = max(1, min(9, (int) ($values['places'] ?? 1)));
+            $part = $values['board_part'] ?? null;
+            $part = is_string($part) && in_array($part, [BoardUpdate::WHOLE, BoardUpdate::CHAIR1, BoardUpdate::CHAIR2], true) ? $part : null;
+            if (in_array($part, [BoardUpdate::CHAIR1, BoardUpdate::CHAIR2], true) && $places !== 1) {
+                return self::CHAIR_PLACES;
+            }
+            if ($part === BoardUpdate::WHOLE && $places < 2) {
+                return self::WHOLE_PLACES;
+            }
+
             return [
-                'topic' => VoteTopic::Election->value, 'title' => $title, 'places' => max(1, min(9, (int) ($values['places'] ?? 1))),
+                'topic' => VoteTopic::Election->value, 'title' => $title, 'places' => $places, 'board_part' => $part,
                 'majority' => VoteTopic::SIMPLE,
             ];
         }
@@ -220,7 +234,7 @@ class VoteSetup
             return VoteTopic::NOT_NAMED;
         }
 
-        return ['topic' => $topic->value, 'title' => $title, 'places' => null, 'majority' => $topic->majority()];
+        return ['topic' => $topic->value, 'title' => $title, 'places' => null, 'board_part' => null, 'majority' => $topic->majority()];
     }
 
     private function lockAssembly(Assembly $assembly): Assembly|string

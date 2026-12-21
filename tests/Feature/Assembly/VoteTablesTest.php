@@ -27,7 +27,7 @@ class VoteTablesTest extends TestCase
 
     public function test_assembly_votes_has_exactly_the_columns_of_the_data_model(): void
     {
-        $expected = ['id', 'assembly_id', 'position', 'kind', 'topic', 'title', 'places', 'majority', 'subject_user_id', 'status', 'opened_at', 'closed_at',
+        $expected = ['id', 'assembly_id', 'position', 'kind', 'topic', 'title', 'places', 'board_part', 'majority', 'subject_user_id', 'status', 'opened_at', 'closed_at',
             'confirmed_at', 'opened_by', 'closed_by', 'confirmed_by', 'present_count', 'ballots_count', 'yes_count', 'no_count', 'abstain_count',
             'empty_count', 'passed', 'applied_at', 'applied_by', 'created_at', 'updated_at'];
         sort($expected);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Assembly\ApplyMakeOrdinary;
+use App\Assembly\BoardUpdate;
 use App\Assembly\Confirm;
 use App\Assembly\VoteControl;
 use App\Assembly\VoteSetup;
@@ -201,11 +202,38 @@ class AssemblyVoteController extends Controller
                 : [],
             'progress' => null,
             'entitledNow' => null,
+            ...$this->boardWarning($assembly, $vote),
             'apply' => null,
             'q' => '',
             'for' => '',
             'hits' => collect(),
         ];
+    }
+
+    /**
+     * The warning on the draft of a 1st Chair or 2nd Chair election (R8-37): no confirmed election of the whole board yet, or candidates
+     * who were not elected to the board in one. A warning only, never a block. Accounts decide, never names.
+     *
+     * @return array{noWholeBoard: bool, notOnBoard: list<string>}
+     */
+    private function boardWarning(Assembly $assembly, ?AssemblyVote $vote): array
+    {
+        $none = ['noWholeBoard' => false, 'notOnBoard' => []];
+        if ($vote === null || ! $vote->isDraft() || ! $vote->isElection() || ! in_array($vote->board_part, [BoardUpdate::CHAIR1, BoardUpdate::CHAIR2], true)) {
+            return $none;
+        }
+        $wholeIds = AssemblyVote::query()->where('assembly_id', $assembly->id)->where('board_part', BoardUpdate::WHOLE)
+            ->where('status', AssemblyVote::CONFIRMED)->electsPeople()->pluck('id')->all();
+        if ($wholeIds === []) {
+            return ['noWholeBoard' => true, 'notOnBoard' => []];
+        }
+        $elected = AssemblyCandidate::query()->whereIn('vote_id', $wholeIds)->where('outcome', AssemblyCandidate::ELECTED)
+            ->whereNotNull('user_id')->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+        $names = $vote->candidates()->get()
+            ->filter(fn (AssemblyCandidate $candidate) => $candidate->user_id === null || ! in_array((int) $candidate->user_id, $elected, true))
+            ->map(fn (AssemblyCandidate $candidate) => $candidate->name)->values()->all();
+
+        return ['noWholeBoard' => false, 'notOnBoard' => $names];
     }
 
     /**
