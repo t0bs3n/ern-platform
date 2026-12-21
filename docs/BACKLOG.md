@@ -2497,7 +2497,7 @@ More answers from Tobi on 12 December 2026:
 - Do: Like R3-32 for the teaching library (decided by Tobi on 13 December 2026). Record each withdrawal of a presenters' agreement and each hide of an abstract in the existing record of withdrawn permissions (abstract id, what changed, the time; no name, no title). `ern:restore-backup` applies the ones made after the backup again, after `migrate`, and prints only counts. The encrypted weekly copy carries the record. Sponsors whose "Show on the site" was unticked stay a manual check in `docs/DEPLOY.md` (decided by Tobi). Update `docs/DEPLOY.md` and `docs/privacy-release-4.md` point 9.
 - Test: a withdrawal or hide after the backup date is applied again after a restore; one before it changes nothing; a ticked agreement after the withdrawal is not undone; the record and the output hold no personal data; pinned dates.
 
-### [ ] R4-38 PHP limits shipped with the upload, and shown on the System page
+### [x] R4-38 PHP limits shipped with the upload, and shown on the System page (2026-12-21)
 - Model: sonnet
 - Needs: none (Tobi, 21 December 2026: all-inkl reads PHP settings from a `.user.ini` in the site's folder; the Premium package allows a memory limit up to 256 MB)
 - Can: The upload sets the PHP limits the platform needs (Books of Abstracts up to 40 MB, R4-27; profile photos and signed minutes, R8-17), and an admin sees on the System page whether they are in effect.

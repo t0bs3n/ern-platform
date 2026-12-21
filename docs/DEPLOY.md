@@ -81,6 +81,12 @@ If one of these is different, do not upload. Tell Claude what you saw.
 
 The workflow files themselves are guarded by tests: every outside action is pinned to an exact version (a commit hash), and the jobs that hold the server key use only GitHub's own actions and the PHP of a named runner image (R1-24).
 
+## PHP limits (R4-38)
+
+all-inkl has no PHP setting in the customer area. It reads the file `public/.user.ini`, which every upload ships (it is in the package with the rest of `public/`). It holds the upload limit 41M, the post limit 42M, the input time 300 seconds and the memory limit 256M, which Books of Abstracts, profile photos and signed minutes need. The `.htaccess` next to it refuses every file whose name starts with a dot, so the file cannot be downloaded.
+
+all-inkl reads `.user.ini` with a delay of up to 5 minutes after an upload. After an upload, wait 5 minutes, then open the admin area, tab System, block "PHP limits". Each setting says "enough" or "too low". If one says "too low" after 10 minutes, tell Claude.
+
 ## Uploading to staging
 
 1. On github.com, open the repository and choose **Actions** at the top.

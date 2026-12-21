@@ -9,6 +9,7 @@ use App\Calendar\EventCalendar;
 use App\Http\Controllers\Controller;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
+use App\Support\PhpLimits;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -86,6 +87,8 @@ class AdminAreaController extends Controller
             $data['backupOverdue'] = $backups->isOverdue($data['newestBackup'], true);
             // The encrypted copy and its transfer (R1-34): times, the key's fingerprint and fixed problem sentences. Never the address.
             $data['backupCopy'] = BackupCopy::status();
+            // The PHP limits in effect for this web request (R4-38). Bind another PhpLimits in a test to set the values.
+            $data['phpLimits'] = app(PhpLimits::class)->rows();
             $data['roleDifferences'] = RestoreRoleDifference::with('member')->orderBy('member_id')->get();
         }
 

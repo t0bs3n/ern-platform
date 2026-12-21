@@ -248,6 +248,7 @@ class DeployScriptTest extends TestCase
         foreach (['artisan', 'composer.json', 'composer.lock', '.htaccess'] as $file) {
             File::put($tree.'/'.$file, 'x');
         }
+        File::put($tree.'/public/.user.ini', 'x'); // R4-38: hidden files in public/ ship with the package
         $out = $this->emptyOutDir();
 
         [$code, $text] = $this->deploy('build '.$out, ['SSH_PRIVATE_KEY' => null], '', $tree);
@@ -257,6 +258,7 @@ class DeployScriptTest extends TestCase
         $this->assertMatchesRegularExpression('/^\d{8}-\d{6}-abcdef1$/', trim(File::get($out.'/release')));
         $this->assertSame(trim(File::get($out.'/release')), trim(File::get($tree.'/VERSION')));
         $this->assertGreaterThan(0, filesize($out.'/release.tar.gz'));
+        $this->assertContains('public/.user.ini', array_map('trim', explode("\n", (string) shell_exec('tar tzf '.escapeshellarg($out.'/release.tar.gz')))));
         $this->assertStringContainsString('composer: install --no-dev', File::get($this->bin.'/log'));
     }
 
