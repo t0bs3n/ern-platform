@@ -92,6 +92,10 @@ class AppServiceProvider extends ServiceProvider
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
                 ->withErrors(['photo' => 'You changed your photo ten times in the last hour. Please try again later.'])));
 
+        // "Add to calendar" for one entry of /events (R6-13): 60 a minute per network.
+        RateLimiter::for('events-ics', fn (Request $request) => Limit::perMinute(60)
+            ->by(LimitKey::for('events-ics-net', LimitKey::network($request))));
+
         // The one-click stop link of the saved-search e-mail (R6-07): GET and POST together, 30 a minute per network. Never keyed by the token.
         RateLimiter::for('saved-stop', fn (Request $request) => Limit::perMinute(30)
             ->by(LimitKey::for('saved-stop-net', LimitKey::network($request))));

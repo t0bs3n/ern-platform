@@ -177,6 +177,10 @@ Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'sho
 Route::get('events', [EventController::class, 'index'])->name('events.index');
 Route::get('events.ics', [EventController::class, 'feed'])->name('events.feed')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
+// "Add to calendar" for one entry (R6-13): public, no session and no cookie, like events.ics. 60 a minute per network.
+Route::get('events/{entry}.ics', [EventController::class, 'entry'])->where('entry', '[a-z0-9-]{1,120}')->name('events.entry')
+    ->middleware('throttle:events-ics')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
 // Podcast and ERN Live (R1-07).
 Route::get('podcast', [MediaController::class, 'podcast'])->name('podcast');

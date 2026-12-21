@@ -46,7 +46,10 @@
                                     @else
                                         </div>
                                     @endif
-                                    <span class="x-tag x-grey">{{ $entry->kind }}</span>
+                                    <span class="x-row">
+                                        <span class="x-tag x-grey">{{ $entry->kind }}</span>
+                                        <a class="btn btn-outline x-btn-sm" href="{{ $entry->fileUrl() }}" aria-label="Add {{ $entry->title }} to my calendar">Add to calendar</a>
+                                    </span>
                                 </div>
                             </li>
                         @endforeach

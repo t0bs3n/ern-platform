@@ -3017,7 +3017,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Nothing else on the page changes; the lecture rows still never name the speaker (R3-13).
 - Test: the headings in order, an entry spanning two months under its first month, an all-day entry in a zone ahead of UTC under the right month; each timed entry has a `<time>` with a UTC value; exactly one h1; no external script; the chips keep working without scripts.
 
-### [ ] R6-13 "Add to calendar" for one event
+### [x] R6-13 "Add to calendar" for one event (2026-12-21)
 - Model: sonnet
 - Needs: R6-12, question 4
 - Can: A visitor adds one event or deadline to their own calendar with one button, in their own time zone.
