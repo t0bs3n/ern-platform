@@ -152,6 +152,9 @@ class RestoreBackup extends Command
             } finally {
                 gzclose($in);
             }
+            // The rows were written in UTC just now. A backup from before R1-60 still has the old columns: without this line the
+            // migration would read them in the server's own zone, and every time would move by an hour or two.
+            config(['database.stored_times_zone' => '+00:00']);
             Artisan::call('migrate', ['--force' => true]);
             // Before the clean-ups, so that a proposal deleted by rule leaves a unit that is already offline (R3-32).
             $backupTime = CarbonImmutable::createFromFormat('Y-m-d-His', substr($file, 3, 17), 'UTC');

@@ -9,6 +9,7 @@ use App\Calendar\EventCalendar;
 use App\Http\Controllers\Controller;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
+use App\Support\DatabaseClock;
 use App\Support\PhpLimits;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -87,6 +88,8 @@ class AdminAreaController extends Controller
             $data['backupOverdue'] = $backups->isOverdue($data['newestBackup'], true);
             // The encrypted copy and its transfer (R1-34): times, the key's fingerprint and fixed problem sentences. Never the address.
             $data['backupCopy'] = BackupCopy::status();
+            // Whether the database connection runs in UTC (R1-60). Bind another DatabaseClock in a test to set the clocks.
+            $data['databaseClock'] = app(DatabaseClock::class)->status();
             // The PHP limits in effect for this web request (R4-38). Bind another PhpLimits in a test to set the values.
             $data['phpLimits'] = app(PhpLimits::class)->rows();
             $data['roleDifferences'] = RestoreRoleDifference::with('member')->orderBy('member_id')->get();

@@ -22,6 +22,7 @@
                         None yet.
                     @endif
                 </dd></div>
+                <div><dt>Database clock</dt><dd>{{ $databaseClock['text'] }}</dd></div>
                 <div><dt>Encrypted copy</dt><dd>
                     @if ($backupCopy['sealedAt'])
                         {{ $backupCopy['sealedAt']->utc()->format('j F Y, H:i') }} UTC
@@ -44,6 +45,9 @@
                     <div><dt>Backup public key</dt><dd>{{ $backupCopy['fingerprint'] }}</dd></div>
                 @endif
             </dl>
+            @if (! $databaseClock['right'])
+                <p class="x-err x-small" style="margin:.75rem 0 0">The database clock is not set to UTC, so times can be stored wrongly. Tell the person who maintains the platform.</p>
+            @endif
             @if ($backupOverdue)
                 <p class="x-err x-small" style="margin:.75rem 0 0">{{ $newestBackup ? 'The newest backup is older than a day. Check the scheduled job.' : 'There is no backup yet. Check the scheduled job.' }}</p>
             @endif
