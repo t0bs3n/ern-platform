@@ -111,6 +111,15 @@ class NoAddressesStoredTest extends TestCase
         return LimitKey::network(Request::create('/', 'GET', server: ['REMOTE_ADDR' => $ip]));
     }
 
+    /** The key of the sign-in lock for a typed address (R1-55: built from how the database compares addresses). */
+    private function loginKey(string $email, string $ip): string
+    {
+        $key = app(LoginRateLimiter::class)->throttleKeyFor(Request::create('/members/sign-in', 'POST', ['email' => $email], server: ['REMOTE_ADDR' => $ip]));
+        $this->assertMatchesRegularExpression('/\Alogin\|[0-9a-f]{64}\z/', $key);
+
+        return $key;
+    }
+
     private function fromAddress(string $ip): static
     {
         return $this->withServerVariables(['REMOTE_ADDR' => $ip]);
@@ -125,8 +134,8 @@ class NoAddressesStoredTest extends TestCase
         $this->post('/members/sign-in', ['email' => 'nobody@example.test', 'password' => 'wrong-password']);
 
         $this->assertNoReadableKeys($ip, [
-            LimitKey::for('login', self::EMAIL, $ip),
-            LimitKey::for('login', 'nobody@example.test', $ip),
+            $this->loginKey(self::EMAIL, $ip),
+            $this->loginKey('nobody@example.test', $ip),
             LimitKey::for('sign-in-wrong', $this->network($ip)),
         ], [self::EMAIL.'|'.$ip, 'nobody@example.test|'.$ip]);
     }

@@ -93,7 +93,8 @@ class FortifyServiceProvider extends ServiceProvider
                 ]);
             }
 
-            $user = User::where('email', Str::lower(Input::text($request->input('email'))))->first();
+            // The same form of the typed address as the lock counts by (R1-55).
+            $user = User::where('email', HashedLoginRateLimiter::address($request))->first();
 
             if ($user === null || $user->password === null || ! $user->isApproved()) {
                 // Check the password against a stand-in, so that the answer takes as long as for a

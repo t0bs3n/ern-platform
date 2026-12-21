@@ -234,3 +234,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 R4-27: confirmed by Tobi (five Books of Abstracts, ERNC21, 22, 24, 25, 26, all under 3 MB; ERNC23 did not take place).
 - 2026-12-21 R4-36: the old addresses of the Books of Abstracts (ERNC21 to ERNC26) lead to the books on the new conference pages.
 - 2026-12-21 R1-55 blocked: counting the sign-in lock by account needs the database to fold unknown addresses the same way; two tries to copy MySQL's rules in PHP could reveal who is a member. Undone; the current lock stays. Next try with a stronger model.
+- 2026-12-21 R1-55 (second try, on Fable): the sign-in lock counts by what the database treats as the same address, so invisible characters give no fresh counter and the lock reveals nothing about who is a member.
