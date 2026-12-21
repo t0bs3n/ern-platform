@@ -629,8 +629,9 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 
 ---
 
-### [ ] R1-55 The sign-in lock counts by account, not by the typed address
-- Model: sonnet
+### [!] R1-55 The sign-in lock counts by account, not by the typed address
+- Blocked 2026-12-21 after two review rounds with an open finding under point 1. Keying known addresses by account works, but an unknown address must then be counted exactly as the database compares addresses; otherwise the lock tells a stranger whether an address belongs to a member (5 wrong tries, then a variant). Copying MySQL's collation in PHP failed twice: round 1 merged too little (invisible characters), round 2 too much (ordinary spaces, which MySQL does not ignore). The changes were undone. Next try, with a stronger model as CLAUDE.md says: let the database itself normalize the typed address (on MySQL and MariaDB for example `WEIGHT_STRING(? COLLATE <the column's collation>)`, so known and unknown addresses are folded by the same rule; SQLite keeps the plain lowercase key), and test it on MariaDB with an inner space, a zero-width space, a control character, accents and capitals, for a member and for an unknown address. Until then the platform keeps its current lock (lowercased address and network), and the network limit of 30 wrong passwords in 10 minutes caps any bypass.
+- Model: opus
 - Needs: none (agreed by Tobi on 21 December 2026, after the Fortify advisory GHSA-j2hx-42rj-gx4f)
 - Can: Typing a member's address with characters the database ignores (for example invisible Unicode characters) no longer gives a fresh counter of the sign-in lock; five wrong passwords a minute per account and network stay five.
 - Do: In `App\Auth\HashedLoginRateLimiter::throttleKey()`, find the account the typed address belongs to (as Fortify 1.45 does in `LoginRateLimiter::resolveUser()`, through the guard's provider; a database error counts as "no account") and key by `account:<id>` plus the network, still through `LimitKey`; an address without an account keeps the key of the cleaned address. Cache the key for the request, as Fortify does. Nothing else changes: no lock by address alone (decision of 4 December 2026), the network limit of 30 wrong passwords in 10 minutes stays. No account and no address ever appears readable in a key. Update `docs/DECISIONS.md` ("Sign-in limits").
