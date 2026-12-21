@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\Conference;
 use App\Models\News;
 use Database\Seeders\ContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\MakesBooks;
 use Tests\TestCase;
 
 class OldAddressesTest extends TestCase
 {
+    use MakesBooks;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -16,6 +20,43 @@ class OldAddressesTest extends TestCase
         parent::setUp();
         $this->seed(ContentSeeder::class);
         config(['ern.concern.address' => 'ombudsperson@example.test']);
+        // R4-36: the old book addresses lead to the uploaded books; on live every book is uploaded before going live.
+        Storage::fake('local');
+        foreach (['ernc21', 'ernc22', 'ernc24', 'ernc25', 'ernc26'] as $slug) {
+            $this->makeBook(Conference::where('slug', $slug)->firstOrFail());
+        }
+    }
+
+    public function test_an_old_book_address_without_an_uploaded_book_ends_at_not_found(): void
+    {
+        // The state on live until the team uploads the book (R4-31): one redirect, then a plain "not found".
+        Conference::where('slug', 'ernc21')->firstOrFail()->forceFill(['book_pdf_path' => null])->save();
+
+        $this->get('/wp-content/uploads/2026/02/ERNC21-Book-of-Abstracts.pdf')->assertStatus(301)->assertRedirect('/conferences/ernc21/book.pdf');
+        $this->get('/conferences/ernc21/book.pdf')->assertNotFound();
+    }
+
+    public function test_each_old_book_address_leads_to_the_book_of_its_conference(): void
+    {
+        $seeded = json_decode((string) file_get_contents(database_path('seeders/content/conferences.json')), true);
+        $conferences = $seeded['conferences'] ?? $seeded;
+        $withBook = 0;
+
+        foreach ($conferences as $conference) {
+            if (empty($conference['book_pdf_url'])) {
+                // A conference without an old book file has no line (ERNC27).
+                $this->assertNotContains('/conferences/'.$conference['slug'].'/book.pdf', config('redirects'));
+
+                continue;
+            }
+            $withBook++;
+            $old = (string) parse_url($conference['book_pdf_url'], PHP_URL_PATH);
+            $new = '/conferences/'.$conference['slug'].'/book.pdf';
+            $this->assertSame($new, config('redirects')[ltrim($old, '/')] ?? null, $old);
+            $this->get($old)->assertStatus(301)->assertRedirect($new);
+            $this->get($new)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        }
+        $this->assertSame(5, $withBook);
     }
 
     public function test_each_listed_address_redirects_once_permanently_to_a_page_that_answers(): void

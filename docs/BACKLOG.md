@@ -2488,7 +2488,7 @@ More answers from Tobi on 12 December 2026:
   - Ending the membership deletes the claims and the links (`AnonymizeMember::REFERENCES`, `delete`); "Download my data" lists the member's claims. New table in `docs/DATA_MODEL.md` with its keeping period.
 - Test: a guest sees no claim button; a member can claim only an author of that abstract and only once; another member cannot see or withdraw it; confirm and refuse as conference team; 403 for every other role; the link shows only with a public profile; ending the membership removes claims and links; log lines hold ids only.
 
-### [ ] R4-36 Redirect the old Book of Abstracts addresses
+### [x] R4-36 Redirect the old Book of Abstracts addresses (2026-12-21)
 - Model: sonnet
 - Needs: R4-19, R4-27
 - Can: Someone who follows an old link to a Book of Abstracts on the current website lands on the book on the new site.
