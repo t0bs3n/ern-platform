@@ -423,8 +423,9 @@ class DeployScriptTest extends TestCase
         $this->assertStringNotContainsString('first.admin', $out);
 
         [$code, $out] = $this->deploy('--dry-run create-admin live', [], "first.admin@example.test\n");
-        $this->assertSame(1, $code);
-        $this->assertStringContainsString('on staging only', $out);
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('ern:create-admin  (address on stdin)', $out);
+        $this->assertStringNotContainsString('first.admin', $out);
 
         [$code, $out] = $this->deploy('--dry-run create-admin staging');
         $this->assertSame(1, $code);

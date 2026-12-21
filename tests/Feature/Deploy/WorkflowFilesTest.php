@@ -143,7 +143,6 @@ class WorkflowFilesTest extends TestCase
         $workflow = $this->workflow('create-admin');
         $step = end($workflow['jobs']['create']['steps']);
 
-        $this->assertSame('staging', $workflow['jobs']['create']['environment']);
         $this->assertArrayNotHasKey('EMAIL', $step['env']);
         $this->assertStringContainsString('jq -r', $step['run']);
         $this->assertStringContainsString('*$\'\n\'*|*$\'\r\'*) echo "Type the address on one line."; exit 1', $step['run']);
@@ -152,8 +151,18 @@ class WorkflowFilesTest extends TestCase
         $this->assertStringContainsString('::add-mask::$email', $step['run']);
         // Masked in the form the platform stores, so an error that repeats it is hidden too.
         $this->assertLessThan(strpos($step['run'], '::add-mask::$email'), strpos($step['run'], "tr '[:upper:]' '[:lower:]'"));
-        $this->assertStringContainsString('| bash scripts/deploy.sh create-admin staging', $step['run']);
-        $this->assertSame('deploy-staging', $workflow['concurrency']['group']);
+        $this->assertStringContainsString('| bash scripts/deploy.sh create-admin "$TARGET"', $step['run']);
+        $this->assertSame('deploy-${{ inputs.target }}', $workflow['concurrency']['group']);
+    }
+
+    public function test_the_first_admin_on_live_needs_the_word_live(): void
+    {
+        $create = $this->workflow('create-admin');
+
+        $this->assertSame(['staging', 'live'], $create['on']['workflow_dispatch']['inputs']['target']['options']);
+        $this->assertStringContainsString('[ "$CONFIRM" != "live" ]', $create['jobs']['guard']['steps'][0]['run']);
+        $this->assertSame('guard', $create['jobs']['create']['needs']);
+        $this->assertSame('${{ inputs.target }}', $create['jobs']['create']['environment']);
     }
 
     public function test_the_two_factor_reset_address_is_masked_and_only_piped_to_the_script(): void

@@ -1,41 +1,58 @@
 name: Create the first admin
 
-# Started by hand only, once, after the first upload to staging (docs/DEPLOY.md, R0-11).
+# Started by hand only, once per site, after the first upload to staging and after the first upload to live
+# (docs/DEPLOY.md, R0-11 and R1-57). It refuses when an admin exists.
 # Creates an approved admin without a password; the password is then set with
 # "Forgot your password?". The address is masked and travels only on standard input.
 
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: 'Which site'
+        required: true
+        type: choice
+        options:
+          - staging
+          - live
       email:
         description: 'E-mail address of the first admin (it receives the password e-mail)'
         required: true
+        type: string
+      confirm:
+        description: 'For the live site, type the word live'
+        required: false
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-staging
+  group: deploy-${{ inputs.target }}
   cancel-in-progress: false
 
 jobs:
   guard:
-    name: only main
+    name: confirmation
     runs-on: ubuntu-24.04
     steps:
-      - name: Only from main
+      - name: The word live for the live site
         env:
+          TARGET: ${{ inputs.target }}
+          CONFIRM: ${{ inputs.confirm }}
           REF: ${{ github.ref }}
         run: |
           # GitHub runs the copy of this file on the chosen branch, so only main may reach the server.
           [ "$REF" = "refs/heads/main" ] || { echo "Choose the branch main when you press Run workflow."; exit 1; }
+          if [ "$TARGET" = "live" ] && [ "$CONFIRM" != "live" ]; then
+            echo "To create the first admin on the live site, type the word live."; exit 1
+          fi
 
   create:
-    name: create the admin on staging
+    name: create the first admin
     needs: guard
     runs-on: ubuntu-24.04
-    environment: staging
+    environment: ${{ inputs.target }}
     timeout-minutes: 10
     steps:
       - name: Check out the scripts
@@ -46,6 +63,7 @@ jobs:
 
       - name: Create the admin
         env:
+          TARGET: ${{ inputs.target }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -62,4 +80,4 @@ jobs:
           # that repeats the address is masked too.
           email="$(printf '%s' "$raw" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
           echo "::add-mask::$email"
-          printf '%s\n' "$email" | bash scripts/deploy.sh create-admin staging
+          printf '%s\n' "$email" | bash scripts/deploy.sh create-admin "$TARGET"
