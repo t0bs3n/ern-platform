@@ -863,19 +863,21 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A person who did not build the release can check it.
 - Do: Write `docs/checks/release-2.md` in the form of `docs/checks/release-1.md`: about twenty tasks for a visitor (search, filters, entry page, citation, reading list, feed, report, saving in the browser if question 2 is yes), a member (save, saved library on a second device, move from the browser, saved search, feed of a search, data download) and the Database Lead (queue with publish, not esports, undo, edit, hide, add by DOI, reading list, reports, merge), each with the expected result and the mockup page to compare with. List what is not part of this release (ERNC abstracts in the search, suggestions, saved-search e-mails). Plain words.
 
-### [ ] R2-27 Keywords, and filling in abstracts and keywords for entries already there
+### [ ] R2-27 Keywords, and abstracts loaded by DOI
 - Model: opus
 - Needs: R2-06
-- Asked by Tobi on 21 December 2026, after the import on staging: the database should also show keywords, and abstracts should be added for the imported entries.
-- Can: A publication shows its keywords, the search finds them, and a second file adds abstracts and keywords to entries that are already in the database.
+- Asked by Tobi on 21 December 2026, after the import on staging: the database should also show keywords and abstracts. For the import on live (R2-26), Tobi adds a column `keywords` to the clean table, taken from the Omeka tags. The Omeka export has no abstracts: for entries with a DOI, the platform loads the abstract once from Crossref or OpenAlex and records where it came from.
+- Can: A publication shows its keywords, the search finds them, and entries with a DOI get the abstract the publisher deposited, with its source named.
 - Do:
-  - Migration: keywords for a publication (plain words or short phrases, as the authors gave them). The plan decides the form (one text field or a table of their own) and the limits (number, length).
-  - The publication page shows the keywords to everyone, guests included (they are the authors' own words, unlike the publisher's abstract). The editor can enter and change them.
-  - The database search finds words from the keywords.
-  - The import (`ern:import-publications`) reads an optional column `keywords`, separated by semicolons.
-  - The import gains a way to complete entries that are already there, matched by DOI or by title plus year as today: it fills an empty abstract and empty keywords and changes nothing else. A filled field is never overwritten. The trial run counts how many entries would be completed. The plan decides whether this is a separate step of the workflow or part of the normal import.
-  - DEPLOY.md: the column and the completing step in the description of the clean table.
-- Test: keywords are stored, shown to a guest and found by the search; the import reads them; completing fills only empty fields and leaves filled ones alone, also in the trial run; a wrong role cannot change keywords in the editor.
+  - Migration: keywords for a publication (plain words or short phrases). The plan decides the form (one text field or a table of their own) and the limits (number, length). Migration: `publications.abstract_source` (string, nullable: `table`, `crossref`, `openalex` or `editor`) and `abstract_loaded_at` (timestamp, nullable).
+  - The publication page shows the keywords to everyone, guests included (they are the authors' own words, unlike the publisher's abstract). The editor can enter and change them. The database search finds words from the keywords.
+  - The import (`ern:import-publications`) reads an optional column `keywords`, separated by semicolons. An abstract from the table gets the source `table`.
+  - The import can complete entries that are already there (matched by DOI or by title plus year as today): it fills an empty abstract and empty keywords and changes nothing else. A filled field is never overwritten. The trial run counts how many entries would be completed. Needed for staging, where the entries are in already.
+  - Command `ern:load-abstracts {--dry-run}` and a workflow `load-abstracts.yml` (started by hand, staging or live, trial run first, like the import). For every published entry with a DOI and no abstract it asks Crossref (`Crossref::byDoi`, exists) and, when Crossref has none, OpenAlex (a new `OpenAlex::byDoi`). It reuses `AbstractText` for the clean plain text, the sources' pace and contact address, and stores the source and the date. It overwrites nothing. It may be stopped and started again: it skips entries that have an abstract or were asked already (the plan decides how that is recorded, so that a DOI without an abstract is not asked again on every run). The output gives counts only (asked, found at Crossref, found at OpenAlex, none, errors), no titles.
+  - The publication page names the source under the abstract: "Abstract from the publication, via Crossref" or "via OpenAlex". Still shown to signed-in members only (decided 21 December 2026, the abstract is the publisher's text).
+  - DEPLOY.md: the `keywords` column in the description of the clean table, and the order on live: import, then load abstracts.
+  - Privacy: the requests send only DOIs and the platform's contact address. Note in `docs/privacy-release-6.md` or the policy draft only if the plan finds something to add (Crossref and OpenAlex are already named for the article search, R2-15).
+- Test: keywords are stored, shown to a guest and found by the search; the import reads them; completing fills only empty fields; loading abstracts with faked Crossref and OpenAlex answers: Crossref first, OpenAlex second, none found, an error from a source, a filled abstract is never touched, the trial run writes nothing, the source is shown on the page to a member and nothing to a guest; a wrong role cannot change keywords in the editor.
 
 ### [H] R2-25 Release check on staging
 - Needs: R2-24, R2-21, R2-06
