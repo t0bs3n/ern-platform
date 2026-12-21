@@ -60,7 +60,7 @@ class Publication extends Model
         'en' => 'English', 'de' => 'German', 'fr' => 'French', 'es' => 'Spanish', 'it' => 'Italian',
         'pt' => 'Portuguese', 'nl' => 'Dutch', 'sv' => 'Swedish', 'no' => 'Norwegian', 'da' => 'Danish',
         'fi' => 'Finnish', 'pl' => 'Polish', 'tr' => 'Turkish', 'ru' => 'Russian', 'zh' => 'Chinese',
-        'ja' => 'Japanese', 'ko' => 'Korean',
+        'ja' => 'Japanese', 'ko' => 'Korean', 'id' => 'Indonesian', 'hr' => 'Croatian', 'el' => 'Greek',
     ];
 
     /** Where the details of an entry came from (shown in "About this entry"). */
