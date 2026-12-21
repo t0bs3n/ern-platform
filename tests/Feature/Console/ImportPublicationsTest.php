@@ -749,12 +749,15 @@ class ImportPublicationsTest extends TestCase
         $this->assertStringContainsString('With keywords: 1', $trial);
     }
 
-    public function test_the_keywords_are_searched_but_not_listed(): void
+    // That the search finds keywords is tested in PublicationKeywordsTest, which commits its rows: MySQL's
+    // full-text index does not see rows of the open transaction this class runs in.
+    public function test_imported_keywords_are_stored_but_not_listed(): void
     {
         $this->place($this->csv([$this->row(['keywords' => 'zebrafishword; other'])]));
         $this->importRun();
 
-        $this->get('/database?q=zebrafishword')->assertOk()->assertSee('An invented title');
+        $this->assertSame('zebrafishword; other', Publication::query()->value('keywords'));
+        $this->get('/database')->assertOk()->assertSee('An invented title')->assertDontSee('zebrafishword');
     }
 
     public function test_a_file_over_ten_megabytes_is_refused(): void
