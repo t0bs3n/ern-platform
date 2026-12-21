@@ -217,3 +217,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 R6-11: the admin overview tells editors when press headlines wait for a check or a press source keeps failing, and tells admins when saved-search e-mails are stuck.
 - 2026-12-21 R6-13: every entry on the events page has an "Add to calendar" button that downloads that one event as a calendar file.
 - 2026-12-21 R6-14: the board has a list of what release 6 stores (saved-search e-mails, press headlines, the events page) and new sentences for the privacy policy draft.
+- 2026-12-21 R6-18: release 6 checked on a phone, with the keyboard and without scripts; the saved-search e-mail no longer runs off a phone screen.

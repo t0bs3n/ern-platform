@@ -3048,7 +3048,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R6-08
 - Tobi: See `docs/HUMAN_TODO.md`, R6-17. In the all-inkl customer area, check that the domain of the sending address has SPF and DKIM switched on (large mail services show the "Unsubscribe" button only then, and they treat mail without them as spam), and confirm the mailbox limit for ERN's package if R8-25 has not done it yet. Tell Claude what you found (not secrets).
 
-### [ ] R6-18 Accessibility and phone pass
+### [x] R6-18 Accessibility and phone pass (2026-12-21)
 - Model: sonnet
 - Needs: R6-01, R6-02, R6-03, R6-04, R6-05, R6-06, R6-07, R6-08, R6-11, R6-12, R6-13
 - Can: Every page of release 6 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.

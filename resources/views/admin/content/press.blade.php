@@ -7,9 +7,9 @@
         <p class="x-small" style="margin:0 0 1rem"><a class="x-link" href="{{ route('admin.content.press.sources.index') }}">Open the press sources</a></p>
 
         <nav class="x-chips" aria-label="Source" style="margin-bottom:1.5rem">
-            <a class="x-chip" href="{{ route('admin.content.press.index') }}"{!! $sourceId === null ? ' aria-current="page"' : '' !!}>All sources</a>
+            <a class="x-chip" href="{{ route('admin.content.press.index') }}"@if ($sourceId === null) aria-current="page"@endif>All sources</a>
             @foreach ($sources as $source)
-                <a class="x-chip" href="{{ route('admin.content.press.index', ['source' => $source->id]) }}"{!! $sourceId === $source->id ? ' aria-current="page"' : '' !!}>{{ $source->name }}</a>
+                <a class="x-chip" href="{{ route('admin.content.press.index', ['source' => $source->id]) }}"@if ($sourceId === $source->id) aria-current="page"@endif>{{ $source->name }}</a>
             @endforeach
         </nav>
 
