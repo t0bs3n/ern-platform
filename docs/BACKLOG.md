@@ -2145,7 +2145,7 @@ More answers from Tobi on 12 December 2026:
   - Leave the place for the recording and the transcript (R4-10) and the teaching unit link (R4-21).
 - Test: 200 for a public abstract; 404 for a draft, a hidden one, one of another conference and a draft conference; the citation with and without a page; the DOI match links only to a published entry and never matches on text; previous and next; related talks never include the abstract itself; exactly one h1; text with `<script>` in a section shows as text. A hidden abstract answers 404 / is absent (R4-04 could only test the scope).
 
-### [H] R4-07 The layout of the abstracts file
+### [x] R4-07 The layout of the abstracts file (2026-12-21, confirmed by Tobi)
 - Needs: question 1
 - Column names given by Tobi on 21 December 2026 (no data). The layout is written in `docs/DEPLOY.md`, "Importing the abstracts". Answers of Tobi on 21 December 2026: with three or more authors, "and" stands only before the last one; the export can separate the authors with semicolons (preferred, the import also reads the book style); "Type" (Abstract, Panel Proposal, Workshop) is deleted, "Format" is read. Nothing open; Tobi confirms with `/done R4-07`.
 - Tobi: See `docs/HUMAN_TODO.md`, R4-07. Look at the export of the current site (on your own computer, never in Claude Code) and tell Claude only the names of its columns, no row of data, so that the layout of R4-08 fits what you can produce with the fewest steps. Confirm with `/done R4-07`.
