@@ -240,3 +240,10 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 R6-17: confirmed by Tobi: SPF and DKIM of the sending domain are valid and the test e-mail is signed; DMARC stays at "none" until after going live.
 - 2026-12-21 Database: three more languages, Indonesian, Croatian and Greek (for the import of the old database; the daily PubMed search maps them too).
 - 2026-12-21 R2-27: Database entries show keywords to everyone and the search finds them; the import fills empty abstracts and keywords of entries that are there already; a new workflow loads abstracts by DOI from Crossref and OpenAlex and members see the source under the abstract.
+- 2026-12-21 R2-28: Abstracts from Crossref and OpenAlex are no longer cut off at "p<0.05".
+- 2026-12-21 R1-56: Setting up two-factor sign-in signs the account out everywhere else, so a stolen password alone opens nothing.
+- 2026-12-21 R1-57: The first admin can be created on the live site too, after typing the word live.
+- 2026-12-21 R1-58: A second restore that stops early leaves the site on the maintenance page; the guide for a new hosting names APP_KEY.
+- 2026-12-21 R4-39: Talks move with their session to another day, and a corrected time zone keeps the typed times of the program.
+- 2026-12-21 R5-41: The Logs page shows an admin no line about their own submission.
+- 2026-12-21 R8-39: A member who stays after asking to leave is listed to be invited by letter, and one refused address no longer holds up an e-mail to all members.

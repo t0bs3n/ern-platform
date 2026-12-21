@@ -205,12 +205,12 @@ After setting up the cron job, wait a few minutes. The page **System** in the ad
 
 ## Creating the first admin
 
-The invented test users never exist on the server. The first admin is created once, after the first upload to staging:
+The invented test users never exist on the server. The first admin is created once per site: after the first upload to staging, and again after the first upload to live. After a restore on live that leaves no admin, the same button helps.
 
 1. **Actions**, then **Create the first admin**, then **Run workflow**.
-2. Type the e-mail address of the first admin. It must be an address you can read. Press **Run workflow**.
+2. Choose the site. Type the e-mail address of the first admin. It must be an address you can read. For the live site type `live` in the last field and approve as with an upload. Press **Run workflow**.
 3. Green means the admin exists. The address does not appear in the log. The button works only once: when an admin exists already, it stops with "An admin exists already. Give further admin roles in the rights editor." Further admins get the role in the admin area under Members, "Edit rights". An address with a line break is refused.
-4. Open the staging site, choose **Sign in**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
+4. Open the site, choose **Sign in**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
 
 5. Sign in. The platform asks you to set up two-factor sign-in at once: install an authenticator app on your phone, press "Set up two-factor sign-in", scan the code, type the six-digit code and press "Confirm". Until this is done, the setup page is the only page the admin can open.
 6. Keep the eight recovery codes somewhere safe, not on the same phone (on paper, or in a password manager). Each one works once.
@@ -527,11 +527,11 @@ After a restore, ask members who changed their password after the backup date to
 - **A proposal deleted by hand (spam) is back.** Delete it again.
 - **A slides path may point to a file that was deleted since.** The download then answers "not found", and the speaker uploads the file again.
 
-**The erasure key.** The list is protected by its own key, `ERN_ERASURE_KEY` in `ern-next/shared/.env`. It is not the application key. The first upload makes it (when the line is empty and no list exists yet) and never prints it. After the first live upload, copy it once from `shared/.env` in the file manager to the offline place of the key holders (R1-33), next to the backup private key. Never put it into GitHub, a chat or an e-mail. If a restore stops with "The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.", put the key from the key holders' copy back into `shared/.env`, upload once more (so the site reads the setting), then restore. Never make a new key while the list exists: the upload refuses that. On staging the list holds only invented members; if staging's key is lost, ask Claude.
+**The erasure key.** The list is protected by its own key, `ERN_ERASURE_KEY` in `ern-next/shared/.env`. It is not the application key. The first upload makes it (when the line is empty and no list exists yet) and never prints it. After the first live upload, copy it once from `shared/.env` in the file manager to the offline place of the key holders (R1-33), next to the backup private key. Copy the line `APP_KEY` as well: the two-factor keys of the members are encrypted with it. Never put it into GitHub, a chat or an e-mail. If a restore stops with "The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.", put the key from the key holders' copy back into `shared/.env`, upload once more (so the site reads the setting), then restore. Never make a new key while the list exists: the upload refuses that. On staging the list holds only invented members; if staging's key is lost, ask Claude.
 
 Before it changes anything, a restore reads the whole backup once. A backup that was cut off, for example because the disk was full, is refused with "incomplete or damaged", and nothing changes. Every backup made since December 2026 ends with a fixed last line, and the nightly backup checks its own file before it keeps it.
 
-If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude. Do not upload or go back before that restore has worked: an upload would open the site on the half-filled database. While the site is on that page, the nightly backup does not run either.
+If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude. If that second restore stops early too, the site stays on the same page. Always type the name of the safety copy from the **first** red step: `latest` is refused while the site is on that page, because the newest copy can hold the half-filled database. Do not upload or go back before that restore has worked: an upload would open the site on the half-filled database. While the site is on that page, the nightly backup does not run either.
 
 **Once a month**, restore the latest backup on staging, to prove that backups work (CLAUDE.md, "Upkeep"). Staging has its own backups. The live site's backups stay on the live site.
 
@@ -594,7 +594,7 @@ Never on staging. You need one key holder with the private key file and a comput
 1. Download the newest `ern-backup-<date>.sealed` from the Koofr folder to your computer.
 2. In Terminal, in the folder with the tool: `php tools/backup-key.php open <the .sealed file> <the private key file>`. It writes a `.zip` next to the copy. If it says "This copy does not open with this key", the wrong private key is used. If it says "damaged or cut off", download the copy again, or use the next older one.
 3. Unzip it. It holds `db-<date>.sql.gz` and a folder `erasures` with the lists.
-4. **On a new hosting:** before the first upload, put `ERN_ERASURE_KEY` from the key holders into the new `shared/.env`, and the files from the zip's `erasures` folder into `shared/storage/app/erasures/`. Without both, a restore stops (see "The erasure key").
+4. **On a new hosting:** before the first upload, put `ERN_ERASURE_KEY` and `APP_KEY` from the key holders into the new `shared/.env`, and the files from the zip's `erasures` folder into `shared/storage/app/erasures/`. Without the erasure key and the lists, a restore stops (see "The erasure key"). Without the old `APP_KEY`, nobody with two-factor sign-in can sign in after the restore. If it is lost: set two-factor back for one admin ("When an admin cannot sign in with two-factor", way 2). That admin then removes two-factor sign-in for every other member who uses it.
 5. **On the existing hosting:** never replace the folder `erasures`. It is newer than the copy.
 6. Put `db-<date>.sql.gz` into `shared/storage/app/backups/` with the file manager.
 7. Start **Restore a backup** with that file name, as in "Restoring a backup", for live.

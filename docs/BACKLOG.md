@@ -522,7 +522,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 
 ### [H] R1-23 Cutover
 - Model: opus
-- Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35
+- Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35, R1-60 (the database in UTC, before real data is in it)
 - Tobi: After the ERNC27 decisions are out. Claude writes `docs/CUTOVER.md` with the steps for the day, the test of every redirect, the way back, and the archive of the old site. Tobi carries it out.
 - Also (security decisions, 7 December 2026): `docs/CUTOVER.md` sets live up first and runs the member import (R1-19) on live as a step of the day; real member data never goes to staging. Tobi ticks the "GitHub settings" checklist in `docs/DEPLOY.md` again, stores live's own SSH key (R1-35), gives live its own scheduler token of 64 characters, puts the backup public key into the live `.env` (R1-34), and does the hosting steps in `docs/HUMAN_TODO.md`, R1-23.
 - Also (full review, 2026-11-26): `public/.htaccess` strips a trailing slash before Laravel redirects, so an old address like `/conference/` takes two redirects. Test every redirect on staging and, if needed, answer the old addresses in one step.
@@ -637,6 +637,51 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Can: Typing a member's address with characters the database ignores (for example invisible Unicode characters) no longer gives a fresh counter of the sign-in lock; five wrong passwords a minute per account and network stay five.
 - Do: In `App\Auth\HashedLoginRateLimiter::throttleKey()`, find the account the typed address belongs to (as Fortify 1.45 does in `LoginRateLimiter::resolveUser()`, through the guard's provider; a database error counts as "no account") and key by `account:<id>` plus the network, still through `LimitKey`; an address without an account keeps the key of the cleaned address. Cache the key for the request, as Fortify does. Nothing else changes: no lock by address alone (decision of 4 December 2026), the network limit of 30 wrong passwords in 10 minutes stays. No account and no address ever appears readable in a key. Update `docs/DECISIONS.md` ("Sign-in limits").
 - Test: wrong passwords with the plain address and with variants the database matches to the same account (capitals, an invisible character, if the test database ignores it; on SQLite at least capitals) count on one counter and lock after five; another account on the same network is not locked; an unknown address still locks after five on its own key; no key holds an address or an id in plain text; access to the sign-in form unchanged.
+
+### [x] R1-56 Setting up two-factor sign-in ends the other sessions (2026-12-21)
+- Model: opus
+- Needs: none
+- Found in the second look at the whole platform, 21 December 2026: a session opened with an admin's password alone, before two-factor was set up, got the admin area without a code as soon as two-factor was confirmed in another browser.
+- Can: After an admin has set up two-factor sign-in, nobody goes on who only knew the password.
+- Do: On the first right code, give this session a new id and end every other session and the remember token (`App\Members\EndSessions`).
+- Test: two browsers with real session rows; the other one is signed out, this one goes on; a wrong code ends nothing.
+
+### [x] R1-57 The first admin on the live site (2026-12-21)
+- Model: opus
+- Needs: none
+- Found in the second look at the whole platform, 21 December 2026 (and asked in `docs/briefs/R1-40.md`): `docs/DEPLOY.md` tells Tobi to create the first admin after the first live upload, but the workflow and the script allowed staging only.
+- Can: Tobi creates the first admin on live with the same button, after typing `live`.
+- Do: `create-admin.yml` gets the site and the word `live` like "Reset two-factor sign-in"; `scripts/deploy.sh` allows live. The command still refuses when an admin exists.
+- Test: workflow choices and guard; the dry run for both sites never prints the address.
+
+### [x] R1-58 A second restore never opens a half-filled site; APP_KEY for a new hosting (2026-12-21)
+- Model: opus
+- Needs: none
+- Found in the second look at the whole platform, 21 December 2026: after a failed restore the site stays on the maintenance page. Starting the restore again and failing at the safety copy opened it over the half-filled database. And the guide for a new hosting left out `APP_KEY`, without which nobody with two-factor sign-in can sign in.
+- Do: `ern:restore-backup` ends the maintenance page after an early stop only when the site was up before. DEPLOY.md and HUMAN_TODO.md: the key holders keep `APP_KEY` too.
+- Test: a failed safety copy with the site down leaves it down; with the site up it comes back (existing test).
+
+### [ ] R1-59 Smaller points of the second look: accounts, restore, upload
+- Model: opus
+- Needs: R1-56
+- Found in the second look at the whole platform, 21 December 2026.
+- Do:
+  - Rights form (`ChangeRoles`, `admin/members/show`): post the roles the page showed, compare inside the lock, and refuse with "The rights changed meanwhile. Please check again.", so that an old page cannot give a removed role back. Build together with R1-44.
+  - `ProfileController::update`, `requestEmailChange`, `confirmEmailChange` and `ChangeRoles`: read the member again under a row lock and refuse unless `isApproved()`, so that a save at the moment a membership ends writes no personal data back.
+  - `config/auth.php`: `timebox_duration` of one second, so that the time of "Forgot your password?" does not tell a known address.
+  - "Download my data": add the linked About Us entries and the sign-in dates of team accounts, or correct the sentence (with R1-49).
+  - `ern:restore-backup`: at the end of a successful restore delete photo files that no account names (counts only). Proposal folders without a row: ask Tobi first.
+  - `scripts/deploy.sh` `smoke_checks`: stop before an upload when `SITE_URL` is empty, so that "Checks passed." is never printed for nothing. DEPLOY.md: after a staging upload, open the site once, because the check there sees only the directory password.
+- Test: one per point, each refused case included.
+
+### [ ] R1-60 The database connection in UTC
+- Model: opus
+- Needs: none. Must be done before the cutover (R1-23): later it would have to change real data.
+- Found in the second look at the whole platform, 21 December 2026. Measured by Tobi on staging on 21 December 2026: `@@session.time_zone` is `SYSTEM`, `@@system_time_zone` is `CET`, `NOW()` is one hour ahead of `UTC_TIMESTAMP()`. The platform writes UTC into `TIMESTAMP` columns, and the database reads them as German time.
+- Why: on 28 March 2027 the times 02:00 to 02:59 do not exist for the database, so for one hour every save fails, and an e-mail to all members going out in that hour would reach the same member again and again. In the hour that the clocks go back, times are ambiguous.
+- Can: Every time is stored and read in UTC, whatever the hosting's clock says, and no stored time on staging shifts.
+- Do: `'timezone' => '+00:00'` on the connections `mysql` and `mariadb`, together with a one-time way to keep the times already stored (the same clock text must come out before and after; columns filled by the database's own default clock hold German time and need their own look). The plan decides between a migration and a backup made before and restored after the change. The erasure list is keyed by `users.created_at`, so no such value may move. A line on the System page shows the database's time zone and whether it is right.
+- Test: on MariaDB with the server zone Europe/Berlin: a save at 2027-03-28 02:30 UTC works, times written before the change read the same after it, summer and winter; a restore of an old backup.
 
 ## Release 2: Database
 
@@ -878,6 +923,26 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - DEPLOY.md: the `keywords` column in the description of the clean table, and the order on live: import, then load abstracts.
   - Privacy: the requests send only DOIs and the platform's contact address. Note in `docs/privacy-release-6.md` or the policy draft only if the plan finds something to add (Crossref and OpenAlex are already named for the article search, R2-15).
 - Test: keywords are stored, shown to a guest and found by the search; the import reads them; completing fills only empty fields; loading abstracts with faked Crossref and OpenAlex answers: Crossref first, OpenAlex second, none found, an error from a source, a filled abstract is never touched, the trial run writes nothing, the source is shown on the page to a member and nothing to a guest; a wrong role cannot change keywords in the editor.
+
+### [x] R2-28 Abstracts are not cut at "p<0.05" (2026-12-21)
+- Model: opus
+- Needs: R2-27
+- Found in the second look at the whole platform, 21 December 2026: `strip_tags()` took "<0.05" for a tag and dropped the rest of the abstract, from Crossref and OpenAlex. A loaded abstract is never overwritten, so this had to be fixed before "Load abstracts by DOI" is used.
+- Do: `App\Support\PlainText::withoutTags()` takes out real tags and comments only; `AbstractText` uses it.
+- Test: "p&lt;0.05", "<.001" after a closing tag, "(n<30)" from OpenAlex, comments, an escaped script tag.
+
+### [ ] R2-29 Smaller points of the second look: database, teaching, press
+- Model: opus
+- Needs: R2-28
+- Found in the second look at the whole platform, 21 December 2026.
+- Do:
+  - Use `PlainText::withoutTags()` instead of `strip_tags()` in `Teaching\Package`, `Teaching\Transcript` and `Press\FeedParser`: texts are cut after "n<30" in the teaching package.
+  - `PublicationQuery::words()`: take accents off Latin and Greek letters only. Russian words with "й" find nothing today. `Citation::fold()` stays as it is.
+  - `CandidateQueue`: an entry published, undone and published again gets a new `added_at`, so that saved searches and feeds see it.
+  - `PublicationMerger`: fill empty keywords, and an empty abstract with its source and date, from the other entry; an abstract the team emptied (source `editor`) stays empty. Show both on the comparison page.
+  - `Teaching\Package`: load `publications.url`, so that theses and working papers without a DOI keep their address.
+  - `PressCollector`: when more than 50 new headlines are left over, do not store the ETag and date, so that the next run collects the rest.
+- Test: one per point.
 
 ### [H] R2-25 Release check on staging
 - Needs: R2-24, R2-21, R2-06, R2-27
@@ -2083,6 +2148,22 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: When a vote with the topic dissolution is closed, store the number of members at that moment (all current members and the ordinary members, two nullable columns on `assembly_votes`, one migration) and show on its result card and on the result sheet the members present (all, and ordinary) next to the members of ERN (all, and ordinary): "Members present: P (ordinary: Q). Members of ERN: M (ordinary: O). Three quarters of the ordinary members: T. The chair checks the attendance (statutes § 14) and records it in the minutes." No automatic block. Update `docs/DATA_MODEL.md` and `docs/DECISIONS.md`. Per-task MariaDB run (migration).
 - Test: the numbers on the card and the sheet for a dissolution vote, none for other topics; counted at closing, not later; access as before.
 
+### [x] R8-39 Nobody is left out of an invitation without a word (2026-12-21)
+- Model: opus
+- Needs: none
+- Found in the second look at the whole platform, 21 December 2026. Two gaps: (1) a member whose "End my membership" request was open when the invitation went out and was withdrawn later got no e-mail and stood on no list; the same for members imported after it. (2) one address that the mail server refuses without a clear code held up the e-mail for everyone after it, although Tobi decided on 9 December 2026 that sending goes on after three refusals.
+- Do: `App\Members\MissedInvitations` lists the member in "Invite in writing" when the request is marked as handled (reason `missed`); `joinedAfter()` looks at `imported_at` too. `MailingSender`: three refusals for good (550 to 554) in a row list the member and sending goes on. When the answer does not name the address, never two members in a row, because then our own e-mails may be blocked: sending waits.
+- Test: both lists and the overview; each class of answer for one refused member and for a block of all e-mails.
+
+### [ ] R8-40 Smaller points of the second look: General Assembly
+- Model: sonnet
+- Needs: R8-39
+- Found in the second look at the whole platform, 21 December 2026.
+- Do:
+  - "Invite in writing" says "at least 14 days before", but 14 whole days must lie between (R8-24). Print the last posting date of each assembly (`localStart()->subDays(15)`) and word the refusal of the invitation page the same way: "14 whole days must lie between today and the assembly."
+  - The overview line "The board list waits for the election result" and the link "Update the board list" only for a whole-board election (`board_part`), not for an auditor alone.
+- Test: the date at the limit; an assembly that elected only an auditor shows no line.
+
 ### [H] R8-30 General Assembly on live
 - Needs: R8-29, R8-23, R8-26, R1-23
 - Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (prepare the first assembly as a draft, then check on the overview that the line "members have no kind of membership set" is gone, or use the filter "Kind not set" on the member list), and that the first invitation goes out at least 14 days before the assembly.
@@ -2533,6 +2614,14 @@ More answers from Tobi on 12 December 2026:
   - `docs/DEPLOY.md` and `docs/HUMAN_TODO.md` (R4-27 step 3 and R8-17 become: after the upload, wait 5 minutes and look at the System page).
 - Test: the file holds the four values; the System page shows them with "enough" and "too low" (values set in the test); only admins see the block; a request for `/.user.ini` is refused by the rule in `.htaccess` (read the rule in a test, as the existing `.htaccess` tests do, if any).
 
+### [x] R4-39 The program keeps its times (2026-12-21)
+- Model: opus
+- Needs: none
+- Found in the second look at the whole platform, 21 December 2026: moving a session to another day left its talks on the old day (abstract page, calendar file), and correcting the conference's time zone moved every time of the program.
+- Can: Talks go along with their session. A corrected time zone keeps the times as typed, as the submission deadline does.
+- Do: `App\Conference\ProgramTimes`, in the same transaction as the save; a time that does not exist on the new day or in the new zone refuses the save. The status line says what moved.
+- Test: a move across the change of the clocks; a missing hour changes nothing; the new zone keeps 13:25, and another conference is not touched.
+
 ### [H] R4-30 Release check on staging
 - Needs: R4-29, R4-37
 - Tobi: See `docs/HUMAN_TODO.md`, R4-30. Start the upload to staging. Give the tester the conference team role. A person who did not build it works through `docs/checks/release-4.md` on a computer and a phone, and Tobi reads the new wording listed in the hand-over notes and approves it or names changes. Findings go back to Claude as new tasks at the end of this release.
@@ -2922,6 +3011,23 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 ### [H] R5-28 Going live, and the ERNC28 Submit tab
 - Needs: R5-27, R5-21, R5-25, R5-26, R1-23, question 3, question 4, question 5
 - Tobi: See `docs/HUMAN_TODO.md`, R5-28. Upload to live with its button on GitHub. Give the roles. The conference team enters the ERNC28 dates and strands, publishes the call text, and switches "Take submissions on this site" on for ERNC28 on the day the call opens. ERNC27 stays off. Send one test submission with your own address and delete it afterwards as an admin.
+
+### [x] R5-41 The Logs page shows an admin nothing about their own submission (2026-12-21)
+- Model: opus
+- Needs: none
+- Found in the second look at the whole platform, 21 December 2026: the content log names who reviewed and decided "submission 12", also to an admin who wrote it. Release 5: nobody handles their own submission, admins included.
+- Do: leave out the submission lines whose number is one of the admin's own (`SubmissionConflicts::ownedBy`).
+- Test: by account and by address; another admin still sees them; the line that holds a count stays.
+
+### [ ] R5-42 Smaller points of the second look: submissions
+- Model: opus
+- Needs: R5-41
+- Found in the second look at the whole platform, 21 December 2026.
+- Do:
+  - `ProfileController::confirmEmailChange`: refuse, with a sentence that points to the conference team, when the member holds a role of the review team and a submission without an account carries the old address. Otherwise they could open their own reviews afterwards. Never set `user_id` by address.
+  - "Send to the author" and "Change the decision" carry the id of the decision the page showed and refuse under the lock when it is another one now.
+  - Logs page (R5-41): once a submission is deleted, nothing says any more whose it was, so its old lines show to the admin who wrote it. Decide: leave out the lines of deleted submissions for admins who were authors, or accept it.
+- Test: one per point, with the unchanged case.
 
 ## Release 6: Feeds and calendar
 
