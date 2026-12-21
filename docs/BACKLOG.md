@@ -863,6 +863,20 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A person who did not build the release can check it.
 - Do: Write `docs/checks/release-2.md` in the form of `docs/checks/release-1.md`: about twenty tasks for a visitor (search, filters, entry page, citation, reading list, feed, report, saving in the browser if question 2 is yes), a member (save, saved library on a second device, move from the browser, saved search, feed of a search, data download) and the Database Lead (queue with publish, not esports, undo, edit, hide, add by DOI, reading list, reports, merge), each with the expected result and the mockup page to compare with. List what is not part of this release (ERNC abstracts in the search, suggestions, saved-search e-mails). Plain words.
 
+### [ ] R2-27 Keywords, and filling in abstracts and keywords for entries already there
+- Model: opus
+- Needs: R2-06
+- Asked by Tobi on 21 December 2026, after the import on staging: the database should also show keywords, and abstracts should be added for the imported entries.
+- Can: A publication shows its keywords, the search finds them, and a second file adds abstracts and keywords to entries that are already in the database.
+- Do:
+  - Migration: keywords for a publication (plain words or short phrases, as the authors gave them). The plan decides the form (one text field or a table of their own) and the limits (number, length).
+  - The publication page shows the keywords to everyone, guests included (they are the authors' own words, unlike the publisher's abstract). The editor can enter and change them.
+  - The database search finds words from the keywords.
+  - The import (`ern:import-publications`) reads an optional column `keywords`, separated by semicolons.
+  - The import gains a way to complete entries that are already there, matched by DOI or by title plus year as today: it fills an empty abstract and empty keywords and changes nothing else. A filled field is never overwritten. The trial run counts how many entries would be completed. The plan decides whether this is a separate step of the workflow or part of the normal import.
+  - DEPLOY.md: the column and the completing step in the description of the clean table.
+- Test: keywords are stored, shown to a guest and found by the search; the import reads them; completing fills only empty fields and leaves filled ones alone, also in the trial run; a wrong role cannot change keywords in the editor.
+
 ### [H] R2-25 Release check on staging
 - Needs: R2-24, R2-21, R2-06
 - Tobi: Start the upload to staging first, because the import command only exists on the server after it. Then place the export on the server and run the import workflow with it (first the trial run). Then a person who did not build it works through `docs/checks/release-2.md`, including one night in which the article search runs. Findings go back to Claude as new tasks at the end of this release.
