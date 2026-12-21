@@ -629,7 +629,8 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 
 ---
 
-### [!] R1-55 The sign-in lock counts by account, not by the typed address
+### [x] R1-55 The sign-in lock counts by account, not by the typed address (2026-12-21, second try on Fable)
+- Built 2026-12-21 on Fable by the approach of the "Blocked" line below, which replaces the "Do": no account lookup; every typed address is keyed by the database's own sort weights of its column's collation (MySQL, MariaDB) or by its lowercased bytes (SQLite), so known and unknown addresses follow one rule.
 - Blocked 2026-12-21 after two review rounds with an open finding under point 1. Keying known addresses by account works, but an unknown address must then be counted exactly as the database compares addresses; otherwise the lock tells a stranger whether an address belongs to a member (5 wrong tries, then a variant). Copying MySQL's collation in PHP failed twice: round 1 merged too little (invisible characters), round 2 too much (ordinary spaces, which MySQL does not ignore). The changes were undone. Next try, with a stronger model as CLAUDE.md says: let the database itself normalize the typed address (on MySQL and MariaDB for example `WEIGHT_STRING(? COLLATE <the column's collation>)`, so known and unknown addresses are folded by the same rule; SQLite keeps the plain lowercase key), and test it on MariaDB with an inner space, a zero-width space, a control character, accents and capitals, for a member and for an unknown address. Until then the platform keeps its current lock (lowercased address and network), and the network limit of 30 wrong passwords in 10 minutes caps any bypass.
 - Model: opus
 - Needs: none (agreed by Tobi on 21 December 2026, after the Fortify advisory GHSA-j2hx-42rj-gx4f)
