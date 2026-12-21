@@ -32,7 +32,7 @@ final class PublicationImportFile
     public const REQUIRED = ['title', 'authors', 'year', 'type', 'venue'];
 
     /** Every column the file may have. Any other column refuses the file. */
-    public const COLUMNS = ['title', 'authors', 'year', 'type', 'venue', 'doi', 'url', 'language', 'topic', 'open_access', 'abstract'];
+    public const COLUMNS = ['title', 'authors', 'year', 'type', 'venue', 'doi', 'url', 'language', 'topic', 'open_access', 'abstract', 'keywords'];
 
     private const HEADER_MESSAGE = 'The first row must name the columns title, authors, year, type and venue (docs/DEPLOY.md). Nothing was imported.';
 
@@ -41,11 +41,13 @@ final class PublicationImportFile
     private const THESIS_VENUE = '/^(?:Doctoral dissertation|Master[\'’]s thesis|Bachelor[\'’]s thesis), \S/u';
 
     /**
-     * Rows are numbered as a spreadsheet shows them: the column-name row is 1. `rows` are the rows to import,
-     * `existing` the rows already in the database (skipped, not a problem), `twice` the rows that repeat an
-     * earlier row of the file (skipped, not a problem).
+     * Rows are numbered as a spreadsheet shows them: the column-name row is 1. `rows` are the rows to import.
+     * Rows that match an entry already in the database are sorted (R2-27): `complete` fills an empty abstract or
+     * empty keywords of that entry (the values to fill, by row), `existing` has nothing to fill or points to a
+     * merged entry (skipped, not a problem), `ambiguous` matches more than one entry by title and year (skipped),
+     * `twice` repeats an earlier row of the file (skipped, not a problem).
      *
-     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, existing: list<int>, twice: list<int>, empty: int, records: int}
+     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, twice: list<int>, empty: int, records: int}
      *
      * @throws MemberImportException when the file cannot be used at all
      */
@@ -56,47 +58,105 @@ final class PublicationImportFile
 
         $have = self::existingKeys();
         $seen = ['doi' => [], 'title' => []];
+        $claimed = [];
+        $complete = [];
         $existing = [];
+        $ambiguous = [];
         $twice = [];
         foreach ($rows as $number => $values) {
-            $doi = $values['doi'];
-            $title = self::titleKey($values);
-            if (($doi !== null && isset($have['doi'][$doi])) || ($title !== null && isset($have['title'][$title]))) {
-                $existing[] = $number;
+            $match = self::match($values, $have);
+            if ($match === 'ambiguous') {
+                $ambiguous[] = $number;
                 unset($rows[$number]);
-            } elseif (($doi !== null && isset($seen['doi'][$doi])) || ($title !== null && isset($seen['title'][$title]))) {
+            } elseif ($match !== null) {
+                unset($rows[$number]);
+                $info = $have['entries'][$match];
+                if ($info['status'] === Publication::MERGED) {
+                    $existing[] = $number;
+                } elseif (isset($claimed[$match])) {
+                    $twice[] = $number;
+                } else {
+                    $claimed[$match] = true;
+                    $fill = self::fill($values, $info);
+                    if ($fill['abstract'] !== null || $fill['keywords'] !== null) {
+                        $complete[$number] = ['id' => $match] + $fill;
+                    } else {
+                        $existing[] = $number;
+                    }
+                }
+            } elseif (($values['doi'] !== null && isset($seen['doi'][$values['doi']])) || (($title = self::titleKey($values)) !== null && isset($seen['title'][$title]))) {
                 $twice[] = $number;
                 unset($rows[$number]);
             } else {
-                if ($doi !== null) {
-                    $seen['doi'][$doi] = true;
+                if ($values['doi'] !== null) {
+                    $seen['doi'][$values['doi']] = true;
                 }
+                $title = self::titleKey($values);
                 if ($title !== null) {
                     $seen['title'][$title] = true;
                 }
             }
         }
 
-        return ['rows' => $rows, 'problems' => $parsed['problems'], 'existing' => $existing, 'twice' => $twice,
-            'empty' => $parsed['empty'], 'records' => $parsed['records']];
+        return ['rows' => $rows, 'problems' => $parsed['problems'], 'complete' => $complete, 'existing' => $existing,
+            'ambiguous' => $ambiguous, 'twice' => $twice, 'empty' => $parsed['empty'], 'records' => $parsed['records']];
     }
 
     /**
-     * The DOIs (lower case) and the folded title and year of every entry of any status, as sets.
-     * The same folding as the duplicate finder of the Database tab.
+     * The entry a row of the file stands for: the id, 'ambiguous' when the title and year fit more than one entry,
+     * or null when there is none. The DOI wins: when it points to one entry and the title to another, the DOI's
+     * entry is the one.
      *
-     * @return array{doi: array<string, true>, title: array<string, true>}
+     * @param  array<string, mixed>  $values
+     * @param  array{doi: array<string, int>, title: array<string, list<int>>, entries: array<int, array{status: string, abstract: bool, keywords: bool}>}  $have
+     */
+    public static function match(array $values, array $have): int|string|null
+    {
+        if ($values['doi'] !== null && isset($have['doi'][$values['doi']])) {
+            return $have['doi'][$values['doi']];
+        }
+        $title = self::titleKey($values);
+        $ids = $title === null ? [] : ($have['title'][$title] ?? []);
+
+        return count($ids) > 1 ? 'ambiguous' : ($ids[0] ?? null);
+    }
+
+    /**
+     * What the row may put into an entry: only what is empty there, only what the row has.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  array{status: string, abstract: bool, keywords: bool}  $info
+     * @return array{abstract: ?string, keywords: ?string}
+     */
+    public static function fill(array $values, array $info): array
+    {
+        return [
+            'abstract' => $info['abstract'] ? null : $values['abstract'],
+            'keywords' => $info['keywords'] ? null : $values['keywords'],
+        ];
+    }
+
+    /**
+     * The DOIs (lower case) and the folded title and year of every entry of any status, with the ids, and what
+     * each entry has already. The same folding as the duplicate finder of the Database tab.
+     *
+     * @return array{doi: array<string, int>, title: array<string, list<int>>, entries: array<int, array{status: string, abstract: bool, keywords: bool}>}
      */
     public static function existingKeys(): array
     {
-        $keys = ['doi' => [], 'title' => []];
-        foreach (Publication::query()->select(['id', 'title', 'year', 'doi'])->lazyById(1000) as $row) {
+        $keys = ['doi' => [], 'title' => [], 'entries' => []];
+        $rows = Publication::query()
+            ->selectRaw("id, title, year, doi, status, (abstract IS NOT NULL OR abstract_source = 'editor') AS has_abstract, (keywords IS NOT NULL) AS has_keywords")
+            ->lazyById(1000);
+        foreach ($rows as $row) {
+            $id = (int) $row->id;
+            $keys['entries'][$id] = ['status' => (string) $row->status, 'abstract' => (bool) $row->has_abstract, 'keywords' => (bool) $row->has_keywords];
             if ($row->doi !== null && $row->doi !== '') {
-                $keys['doi'][mb_strtolower((string) $row->doi)] = true;
+                $keys['doi'][mb_strtolower((string) $row->doi)] = $id;
             }
             $title = self::titleKey(['title' => (string) $row->title, 'year' => (int) $row->year]);
             if ($title !== null) {
-                $keys['title'][$title] = true;
+                $keys['title'][$title][] = $id;
             }
         }
 
@@ -258,6 +318,14 @@ final class PublicationImportFile
             return 'abstract too long';
         }
 
+        $keywords = null;
+        if (($cells['keywords'] ?? null) !== null) {
+            [$keywords, $problem] = Keywords::parse($cells['keywords']);
+            if ($problem !== null) {
+                return Keywords::IMPORT_WORDS[$problem];
+            }
+        }
+
         return [
             'title' => $title,
             'authors' => $authors,
@@ -270,6 +338,7 @@ final class PublicationImportFile
             'topic' => $topic,
             'open_access' => $access === 'yes',
             'abstract' => $abstract,
+            'keywords' => $keywords,
         ];
     }
 }

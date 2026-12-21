@@ -103,6 +103,40 @@ class Crossref extends Source
         return is_array($item) ? $this->map($item) : throw SourceError::unreadable($this->name());
     }
 
+    /**
+     * The title and the abstract of one DOI, for loading abstracts (R2-27). Unlike byDoi it takes any type of
+     * work, retries when Crossref is busy and keeps the pause between requests, because it runs in a long job
+     * and no person waits. Null when the DOI is malformed (nothing is asked) or Crossref does not know it.
+     *
+     * @throws SourceError
+     */
+    public function abstractByDoi(string $doi): ?DoiAbstract
+    {
+        $this->ensureConfigured();
+        $doi = Publication::normalizeDoi($doi);
+        if ($doi === null || ! preg_match('#^10\.\d{4,9}/\S+$#', $doi)) {
+            return null;
+        }
+
+        $path = implode('/', array_map('rawurlencode', explode('/', $doi)));
+        $response = $this->get(self::WORKS.'/'.$path, ['mailto' => $this->contact()], retry: true, timeout: 30, pace: true, acceptStatus: [404]);
+        if ($response->status() === 404) {
+            return null;
+        }
+        $item = $this->json($response)['message'] ?? null;
+        if (! is_array($item)) {
+            throw SourceError::unreadable($this->name());
+        }
+
+        $title = AbstractText::fromJats(self::first($item['title'] ?? null)) ?? '';
+        $subtitle = AbstractText::fromJats(self::first($item['subtitle'] ?? null));
+        if ($title !== '' && $subtitle !== null && ! str_contains(mb_strtolower($title), mb_strtolower($subtitle))) {
+            $title .= ': '.$subtitle;
+        }
+
+        return new DoiAbstract($title, AbstractText::fromJats(self::str($item['abstract'] ?? null)));
+    }
+
     /** @param  array<mixed>  $item */
     private function map(array $item): ?FoundWork
     {

@@ -25,7 +25,7 @@ class ImportPublicationsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const HEADER = ['title', 'authors', 'year', 'type', 'venue', 'doi', 'url', 'language', 'topic', 'open_access', 'abstract'];
+    private const HEADER = ['title', 'authors', 'year', 'type', 'venue', 'doi', 'url', 'language', 'topic', 'open_access', 'abstract', 'keywords'];
 
     protected function setUp(): void
     {
@@ -60,7 +60,7 @@ class ImportPublicationsTest extends TestCase
         return array_merge([
             'title' => 'An invented title', 'authors' => 'Example, A., & Sample, S. B.', 'year' => '2022', 'type' => 'article',
             'venue' => 'Journal of Invented Studies (example), 1(1)', 'doi' => '', 'url' => '', 'language' => '', 'topic' => '',
-            'open_access' => '', 'abstract' => '',
+            'open_access' => '', 'abstract' => '', 'keywords' => '',
         ], $change);
     }
 
@@ -111,7 +111,7 @@ class ImportPublicationsTest extends TestCase
         $this->assertStringContainsString('Rows read: 20', $out);
         $this->assertStringContainsString('Ready to import: 18', $out);
         $this->assertStringContainsString('Twice in the file (skipped): rows 19, 20', $out);
-        $this->assertStringContainsString('Imported 18 entries. Skipped 2. The file was deleted from the server. Next: the database team sorts the topics under Database, Entries.', $out);
+        $this->assertStringContainsString('Imported 18 entries. Completed 0. Skipped 2. The file was deleted from the server. Next: the database team sorts the topics under Database, Entries.', $out);
         $this->assertSame(18, Publication::count());
 
         $first = Publication::where('title', 'A study of invented players')->firstOrFail();
@@ -211,7 +211,7 @@ class ImportPublicationsTest extends TestCase
         [$code, $out] = $this->importRun();
 
         $this->assertSame(0, $code, $out);
-        $this->assertStringContainsString('Imported 0 entries. Skipped 20.', $out);
+        $this->assertStringContainsString('Imported 0 entries. Completed 0. Skipped 20.', $out);
         $this->assertSame(18, Publication::count());
         $this->assertSame(18, Publication::where('summary', 'Edited by the team.')->count());
         $this->assertSame(1, DatabaseLog::where('action', DatabaseLog::IMPORTED)->count());
@@ -255,6 +255,12 @@ class ImportPublicationsTest extends TestCase
             'topic in other capitals' => [['topic' => 'psychology'], 'topic not one of the six'],
             'open access maybe' => [['open_access' => 'maybe'], 'open access not yes, no or empty'],
             'abstract too long' => [['abstract' => str_repeat('a', 10001)], 'abstract too long'],
+            'keywords with a comma' => [['keywords' => 'esports, motivation'], 'comma in keywords (use semicolons)'],
+            'thirteen keywords' => [['keywords' => 'a1;a2;a3;a4;a5;a6;a7;a8;a9;b1;b2;b3;b4'], 'more than 12 keywords'],
+            'a long keyword' => [['keywords' => 'fine; '.str_repeat('a', 61)], 'keyword longer than 60 characters'],
+            'a keyword without letters' => [['keywords' => 'fine; ---'], 'keyword without letters or digits'],
+            'html in keywords' => [['keywords' => 'fine; <b>bold</b>'], 'HTML in keywords'],
+            'line break in keywords' => [['keywords' => "fine;\nsecond"], 'line break in keywords'],
         ];
     }
 
@@ -334,7 +340,7 @@ class ImportPublicationsTest extends TestCase
     public function test_an_unknown_column_refuses_the_file_by_its_number(): void
     {
         $header = [...self::HEADER, 'description'];
-        $this->refused($this->csv([$this->row(['description' => 'Text'])], $header), 'The file has a column the import does not know (column 12). Remove it and try again. Nothing was imported.');
+        $this->refused($this->csv([$this->row(['description' => 'Text'])], $header), 'The file has a column the import does not know (column 13). Remove it and try again. Nothing was imported.');
     }
 
     public function test_missing_required_columns_refuse_the_file(): void
@@ -380,7 +386,7 @@ class ImportPublicationsTest extends TestCase
 
     public function test_the_output_never_holds_a_title_a_name_a_doi_or_an_abstract(): void
     {
-        $this->place($this->fixture().$this->csv([$this->row(['title' => 'Secretive invented title', 'authors' => 'Hidden, Q.', 'year' => '22', 'doi' => '10.9999/secret', 'abstract' => 'Secret abstract words'])], null, ','));
+        $this->place($this->fixture().$this->csv([$this->row(['title' => 'Secretive invented title', 'authors' => 'Hidden, Q.', 'year' => '22', 'doi' => '10.9999/secret', 'abstract' => 'Secret abstract words', 'keywords' => 'secretkeyword; another one'])], null, ','));
         // The second header row is a row of its own: it has no valid year, so the file is refused and the output is the report.
         [, $trial] = $this->importRun(['--dry-run' => true]);
         [, $real] = $this->importRun();
@@ -388,7 +394,7 @@ class ImportPublicationsTest extends TestCase
         [, $good] = $this->importRun();
 
         foreach ([$trial, $real, $good] as $out) {
-            foreach (['Secretive', 'Hidden', 'secret', 'invented', 'Example', 'Sample', 'Doctoral', 'Federation', 'example.org', '10.1234'] as $cell) {
+            foreach (['Secretive', 'Hidden', 'secret', 'secretkeyword', 'another one', 'invented', 'Example', 'Sample', 'Doctoral', 'Federation', 'example.org', '10.1234'] as $cell) {
                 $this->assertStringNotContainsString($cell, $out, $cell);
             }
         }
@@ -468,6 +474,289 @@ class ImportPublicationsTest extends TestCase
         $this->assertNull(Publication::where('added_at', '!=', null)->first());
     }
 
+    /** An entry as the database has it, for the completing tests. */
+    private function there(array $more = []): Publication
+    {
+        return Publication::factory()->create($more + ['title' => 'An invented title', 'year' => 2022, 'doi' => null, 'abstract' => null, 'keywords' => null, 'summary' => 'Team text.']);
+    }
+
+    public function test_the_keywords_column_is_read_and_stored(): void
+    {
+        $this->place($this->csv([
+            $this->row(['keywords' => '  esports;  team   play ;; Esports ; Motivation ', 'abstract' => 'Some invented abstract text.']),
+            $this->row(['title' => 'A second title', 'keywords' => '']),
+        ]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $first = Publication::where('title', 'An invented title')->firstOrFail();
+        $this->assertSame('esports; team play; Motivation', $first->keywords);
+        $this->assertSame(['esports', 'team play', 'Motivation'], $first->keywordList());
+        $this->assertNull(Publication::where('title', 'A second title')->value('keywords'));
+    }
+
+    public function test_the_keywords_column_may_be_left_out(): void
+    {
+        $header = array_values(array_diff(self::HEADER, ['keywords']));
+        $this->place($this->csv([$this->row()], $header));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertNull(Publication::firstOrFail()->keywords);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function wrongKeywords(): array
+    {
+        return [
+            'comma' => ['esports, motivation', 'Row 3: comma in keywords (use semicolons)'],
+            'more than twelve' => ['a1;a2;a3;a4;a5;a6;a7;a8;a9;b1;b2;b3;b4', 'Row 3: more than 12 keywords'],
+            'too long' => [str_repeat('a', 61), 'Row 3: keyword longer than 60 characters'],
+            'no letters' => ['fine; ...', 'Row 3: keyword without letters or digits'],
+        ];
+    }
+
+    #[DataProvider('wrongKeywords')]
+    public function test_each_wrong_keyword_refuses_the_file(string $keywords, string $expected): void
+    {
+        $this->refused($this->csv([$this->row(['title' => 'A fine first row']), $this->row(['keywords' => $keywords])]), $expected);
+        $this->assertSame(0, DatabaseLog::count());
+    }
+
+    public function test_an_abstract_from_the_table_gets_source_table_and_a_date(): void
+    {
+        $this->place($this->csv([$this->row(['abstract' => 'An invented abstract.']), $this->row(['title' => 'Without one'])]));
+
+        $this->importRun();
+
+        $with = Publication::where('title', 'An invented title')->firstOrFail();
+        $this->assertSame('table', $with->abstract_source);
+        $this->assertTrue($with->abstract_loaded_at->equalTo(now()));
+        $without = Publication::where('title', 'Without one')->firstOrFail();
+        $this->assertNull($without->abstract_source);
+        $this->assertNull($without->abstract_loaded_at);
+    }
+
+    public function test_an_existing_entry_gets_empty_abstract_and_keywords_filled(): void
+    {
+        $entry = $this->there(['doi' => '10.1234/there']);
+        $this->place($this->csv([$this->row(['doi' => '10.1234/THERE', 'abstract' => 'A completed abstract.', 'keywords' => 'one; two'])]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Imported 0 entries. Completed 1. Skipped 0.', $out);
+        $entry->refresh();
+        $this->assertSame('A completed abstract.', $entry->abstract);
+        $this->assertSame('table', $entry->abstract_source);
+        $this->assertNotNull($entry->abstract_loaded_at);
+        $this->assertSame('one; two', $entry->keywords);
+        $this->assertSame(1, Publication::count());
+    }
+
+    public function test_an_abstract_the_team_emptied_is_not_filled_again(): void
+    {
+        $entry = $this->there(['doi' => '10.1234/emptied', 'abstract' => null, 'abstract_source' => 'editor', 'abstract_loaded_at' => '2026-12-01 10:00:00']);
+        $this->place($this->csv([$this->row(['doi' => '10.1234/emptied', 'abstract' => 'From the table.', 'keywords' => 'one'])]));
+
+        [$trialCode, $trial] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $trialCode, $trial);
+        $this->assertStringContainsString('(abstract 0, keywords 1)', $trial);
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $entry->refresh();
+        $this->assertNull($entry->abstract);
+        $this->assertSame('editor', $entry->abstract_source);
+        $this->assertSame('one', $entry->keywords);
+    }
+
+    public function test_a_filled_abstract_or_filled_keywords_are_never_overwritten(): void
+    {
+        $filled = $this->there(['doi' => '10.1234/one', 'abstract' => 'The team wrote this.', 'abstract_source' => 'editor', 'keywords' => 'mine']);
+        $half = $this->there(['title' => 'Another title', 'doi' => '10.1234/two', 'abstract' => 'Kept as well.', 'abstract_source' => 'crossref']);
+        $this->place($this->csv([
+            $this->row(['doi' => '10.1234/one', 'abstract' => 'From the table.', 'keywords' => 'theirs']),
+            $this->row(['title' => 'Third', 'doi' => '10.1234/two', 'abstract' => 'From the table.', 'keywords' => 'added']),
+        ]));
+
+        [, $out] = $this->importRun();
+
+        $this->assertStringContainsString('Imported 0 entries. Completed 1. Skipped 1.', $out);
+        $filled->refresh();
+        $this->assertSame('The team wrote this.', $filled->abstract);
+        $this->assertSame('editor', $filled->abstract_source);
+        $this->assertSame('mine', $filled->keywords);
+        $half->refresh();
+        $this->assertSame('Kept as well.', $half->abstract);
+        $this->assertSame('crossref', $half->abstract_source);
+        $this->assertSame('added', $half->keywords);
+    }
+
+    public function test_completing_changes_no_other_field(): void
+    {
+        $entry = $this->there(['doi' => '10.1234/x', 'status' => Publication::HIDDEN, 'checked_at' => '2026-01-05 10:00:00']);
+        Publication::query()->whereKey($entry->id)->toBase()->update(['updated_at' => '2026-01-06 10:00:00']);
+        $before = $entry->fresh()->getAttributes();
+        $this->place($this->csv([$this->row(['doi' => '10.1234/x', 'title' => 'Another title in the file', 'authors' => 'Other, O.', 'year' => '2001', 'type' => 'book', 'venue' => 'Other Press', 'topic' => 'Psychology', 'language' => 'de', 'open_access' => 'yes', 'abstract' => 'Filled.', 'keywords' => 'filled'])]));
+
+        $this->importRun();
+
+        $after = $entry->fresh()->getAttributes();
+        $changed = array_keys(array_diff_assoc($after, $before));
+        sort($changed);
+        $this->assertSame(['abstract', 'abstract_loaded_at', 'abstract_source', 'keywords'], $changed);
+    }
+
+    public function test_completing_matches_by_doi_and_by_title_and_year(): void
+    {
+        $byDoi = $this->there(['title' => 'Quite another title', 'year' => 1999, 'doi' => '10.1234/doi']);
+        $byTitle = $this->there(['title' => 'Matched by title', 'year' => 2022]);
+        $this->place($this->csv([
+            $this->row(['doi' => '10.1234/doi', 'keywords' => 'by doi']),
+            $this->row(['title' => 'MATCHED by title!', 'keywords' => 'by title']),
+        ]));
+
+        $this->importRun();
+
+        $this->assertSame('by doi', $byDoi->refresh()->keywords);
+        $this->assertSame('by title', $byTitle->refresh()->keywords);
+    }
+
+    public function test_the_doi_wins_when_doi_and_title_point_to_different_entries(): void
+    {
+        $viaDoi = $this->there(['title' => 'Entry one', 'doi' => '10.1234/one']);
+        $viaTitle = $this->there(['title' => 'Entry two', 'doi' => null]);
+        $this->place($this->csv([$this->row(['title' => 'Entry two', 'doi' => '10.1234/one', 'keywords' => 'who gets it'])]));
+
+        $this->importRun();
+
+        $this->assertSame('who gets it', $viaDoi->refresh()->keywords);
+        $this->assertNull($viaTitle->refresh()->keywords);
+    }
+
+    public function test_a_row_matching_two_entries_or_a_merged_entry_completes_nothing(): void
+    {
+        $a = $this->there(['title' => 'Same folded title']);
+        $b = $this->there(['title' => 'same folded TITLE!']);
+        $merged = $this->there(['title' => 'A merged one', 'doi' => '10.1234/merged', 'status' => Publication::MERGED]);
+        $this->place($this->csv([
+            $this->row(['title' => 'Same folded title', 'keywords' => 'x']),
+            $this->row(['title' => 'Another', 'doi' => '10.1234/merged', 'keywords' => 'y']),
+        ]));
+
+        [, $dry] = $this->importRun(['--dry-run' => true]);
+        [, $out] = $this->importRun();
+
+        $this->assertStringContainsString('Matches more than one entry (skipped): rows 2', $dry);
+        $this->assertStringContainsString('Already in the database (skipped): rows 3', $dry);
+        $this->assertStringContainsString('Imported 0 entries. Completed 0. Skipped 2.', $out);
+        $this->assertNull($a->refresh()->keywords);
+        $this->assertNull($b->refresh()->keywords);
+        $this->assertNull($merged->refresh()->keywords);
+    }
+
+    public function test_two_rows_for_one_entry_complete_it_once(): void
+    {
+        $entry = $this->there(['doi' => '10.1234/x']);
+        $this->place($this->csv([
+            $this->row(['doi' => '10.1234/x', 'keywords' => 'first']),
+            $this->row(['title' => 'Other title', 'doi' => '10.1234/x', 'keywords' => 'second']),
+        ]));
+
+        [, $dry] = $this->importRun(['--dry-run' => true]);
+        [, $out] = $this->importRun();
+
+        $this->assertStringContainsString('Twice in the file (skipped): rows 3', $dry);
+        $this->assertStringContainsString('Imported 0 entries. Completed 1. Skipped 1.', $out);
+        $this->assertSame('first', $entry->refresh()->keywords);
+    }
+
+    public function test_the_trial_run_counts_what_would_be_completed_and_writes_nothing(): void
+    {
+        $one = $this->there(['doi' => '10.1234/one']);
+        $two = $this->there(['title' => 'Second there', 'doi' => '10.1234/two']);
+        $this->place($this->csv([
+            $this->row(['doi' => '10.1234/one', 'abstract' => 'Text one.', 'keywords' => 'k1']),
+            $this->row(['title' => 'Second there', 'doi' => '10.1234/two', 'keywords' => 'k2']),
+            $this->row(['title' => 'Brand new']),
+        ]));
+
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Already there, to complete: 2 (abstract 1, keywords 2)', $out);
+        $this->assertStringContainsString('Ready to import: 1', $out);
+        $this->assertNull($one->refresh()->abstract);
+        $this->assertNull($two->refresh()->keywords);
+        $this->assertSame(0, DatabaseLog::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_completing_writes_one_completed_line_with_the_count(): void
+    {
+        $this->there(['doi' => '10.1234/one']);
+        $this->there(['title' => 'Second there', 'doi' => '10.1234/two']);
+        $this->place($this->csv([
+            $this->row(['doi' => '10.1234/one', 'keywords' => 'k1']),
+            $this->row(['title' => 'Second there', 'doi' => '10.1234/two', 'abstract' => 'Two.']),
+        ]));
+
+        [, $out] = $this->importRun();
+
+        $this->assertStringContainsString('Completed 2.', $out);
+        $lines = DatabaseLog::where('action', DatabaseLog::COMPLETED)->get();
+        $this->assertCount(1, $lines);
+        $this->assertSame('2', $lines[0]->detail);
+        $this->assertNull($lines[0]->actor_id);
+        $this->assertSame(0, DatabaseLog::where('action', DatabaseLog::IMPORTED)->count());
+
+        $this->place($this->csv([$this->row(['doi' => '10.1234/one', 'keywords' => 'k1'])]));
+        $this->importRun();
+        $this->assertSame(1, DatabaseLog::where('action', DatabaseLog::COMPLETED)->count());
+    }
+
+    public function test_an_entry_filled_since_the_trial_run_is_left_as_it_is(): void
+    {
+        $entry = $this->there(['doi' => '10.1234/x']);
+        $this->place($this->csv([$this->row(['doi' => '10.1234/x', 'keywords' => 'from the table'])]));
+        $file = PublicationImportFile::read();
+        Publication::query()->whereKey($entry->id)->toBase()->update(['keywords' => 'typed meanwhile']);
+
+        [, $out] = $this->importRun();
+
+        $this->assertSame(1, count($file['complete']));
+        $this->assertSame('typed meanwhile', $entry->refresh()->keywords);
+        $this->assertStringContainsString('Completed 0.', $out);
+    }
+
+    public function test_the_output_never_holds_a_keyword_either(): void
+    {
+        $this->there(['title' => 'Pre-existing entry', 'doi' => '10.1234/x']);
+        $file = $this->csv([$this->row(['keywords' => 'zebrafishword; another phrase']), $this->row(['title' => 'Other', 'doi' => '10.1234/x', 'keywords' => 'quokkaword'])]);
+        $this->place($file);
+        [, $trial] = $this->importRun(['--dry-run' => true]);
+        [, $real] = $this->importRun();
+
+        foreach ([$trial, $real] as $out) {
+            foreach (['zebrafishword', 'another phrase', 'quokkaword'] as $word) {
+                $this->assertStringNotContainsString($word, $out);
+            }
+        }
+        $this->assertStringContainsString('With keywords: 1', $trial);
+    }
+
+    public function test_the_keywords_are_searched_but_not_listed(): void
+    {
+        $this->place($this->csv([$this->row(['keywords' => 'zebrafishword; other'])]));
+        $this->importRun();
+
+        $this->get('/database?q=zebrafishword')->assertOk()->assertSee('An invented title');
+    }
+
     public function test_a_file_over_ten_megabytes_is_refused(): void
     {
         $this->place(str_repeat('a', 10 * 1024 * 1024 + 1));
@@ -506,7 +795,7 @@ class ImportPublicationsTest extends TestCase
 
     public function test_a_row_with_too_many_cells_cannot_be_read(): void
     {
-        $this->place($this->csv([$this->row()])."a,b,c,d,e,f,g,h,i,j,k,l\n");
+        $this->place($this->csv([$this->row()])."a,b,c,d,e,f,g,h,i,j,k,l,m\n");
 
         [, $out] = $this->importRun();
 

@@ -109,6 +109,11 @@ class DatabaseAdminController extends Controller
             'added_at' => now(),
             'checked_at' => now(),
         ]);
+        // An abstract typed or pasted by the team counts as theirs (R2-27).
+        if (filled($publication->abstract)) {
+            $publication->markAbstractEdited();
+            $publication->save();
+        }
         DatabaseLog::write(DatabaseLog::ADDED, $request->user()->id, $publication->id);
         $request->session()->forget(self::FETCHED);
 
@@ -125,6 +130,15 @@ class DatabaseAdminController extends Controller
         abort_if($publication->status === Publication::MERGED, 404);
 
         $publication->fill($request->validated());
+        // R2-27: a changed abstract counts as the team's own and is never loaded over. A new DOI on an entry
+        // without an abstract lets the loader ask again.
+        // Browsers send line breaks as CRLF: that alone is no change of the abstract.
+        $lf = fn (mixed $text): string => str_replace(["\r\n", "\r"], "\n", (string) $text);
+        if ($lf($publication->abstract) !== $lf($publication->getOriginal('abstract'))) {
+            $publication->markAbstractEdited();
+        } elseif ($publication->isDirty('doi') && blank($publication->abstract)) {
+            $publication->abstract_loaded_at = null;
+        }
         $publication->checked_at = now();
         $publication->save();
         DatabaseLog::write(DatabaseLog::EDITED, $request->user()->id, $publication->id);

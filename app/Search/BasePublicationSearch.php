@@ -11,8 +11,8 @@ use Illuminate\Support\Collection;
 /** The filters and the order that both searches share. Only the word search differs. */
 abstract class BasePublicationSearch implements PublicationSearch
 {
-    /** The columns the words are searched in. The abstract is searched for everyone but never shown (DECISIONS, R2-06). */
-    public const SEARCHED = ['title', 'authors', 'venue', 'summary', 'abstract'];
+    /** The columns the words are searched in. The abstract is searched for everyone but never shown (DECISIONS, R2-06). The keywords are shown to everyone (R2-27). */
+    public const SEARCHED = ['title', 'authors', 'venue', 'summary', 'abstract', 'keywords'];
 
     /**
      * Adds the search words to the query. Returns true when the order by relevance was added.
@@ -113,7 +113,7 @@ abstract class BasePublicationSearch implements PublicationSearch
     }
 
     /**
-     * Every word in title, authors, venue, summary or abstract, through LIKE.
+     * Every word in title, authors, venue, summary, abstract or keywords, through LIKE.
      *
      * @param  Builder<Publication>  $builder
      * @param  list<string>  $words

@@ -2,6 +2,7 @@
 
 namespace App\Database\Sources;
 
+use App\Models\Publication;
 use Carbon\CarbonImmutable;
 use Generator;
 
@@ -73,6 +74,42 @@ class OpenAlex extends Source
             }
             $cursor = $next;
         }
+    }
+
+    /**
+     * The title and the abstract of one DOI, for loading abstracts (R2-27): one work, asked by its DOI. The
+     * answer holds only the id, the title and the abstract. A free key goes along when it is set. Null when the
+     * DOI is malformed (nothing is asked) or OpenAlex does not know it. The address and the fields follow the
+     * single-work request of OpenAlex's documentation as remembered; they were not checked again (R2-27 brief).
+     *
+     * @throws SourceError
+     */
+    public function abstractByDoi(string $doi): ?DoiAbstract
+    {
+        $this->ensureConfigured();
+        $doi = Publication::normalizeDoi($doi);
+        if ($doi === null || ! preg_match('#^10\.\d{4,9}/\S+$#', $doi)) {
+            return null;
+        }
+
+        $query = ['select' => 'id,display_name,abstract_inverted_index'];
+        $key = config('services.sources.openalex_key');
+        if (is_string($key) && trim($key) !== '') {
+            $query['api_key'] = trim($key);
+        }
+
+        $path = implode('/', array_map('rawurlencode', explode('/', $doi)));
+        $response = $this->get(self::WORKS.'/doi:'.$path, $query, retry: true, timeout: 30, pace: true, acceptStatus: [404]);
+        if ($response->status() === 404) {
+            return null;
+        }
+        $item = $this->json($response);
+        $index = $item['abstract_inverted_index'] ?? null;
+
+        return new DoiAbstract(
+            AbstractText::fromJats(self::str($item['display_name'] ?? null)) ?? '',
+            AbstractText::fromInvertedIndex(is_array($index) ? $index : null),
+        );
     }
 
     /** @param  array<mixed>  $item */

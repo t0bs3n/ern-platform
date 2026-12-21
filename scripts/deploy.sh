@@ -10,6 +10,7 @@
 #   deploy.sh [--dry-run] membership-kinds live <trial|import>   (R8-02)
 #   deploy.sh [--dry-run] import-abstracts live <trial|import> <short-name>   (R4-08)
 #   deploy.sh [--dry-run] import-publications <staging|live> <trial|import>   (R2-06)
+#   deploy.sh [--dry-run] load-abstracts <staging|live> <trial|first20|all>   (R2-27)
 #   deploy.sh [--dry-run] restore <staging|live> <latest|db-YYYY-MM-DD-HHMMSS.sql.gz>   (R0-12)
 #
 # --dry-run prints what would run instead of running it (except the server fingerprint check).
@@ -245,6 +246,20 @@ import_publications() {
     remote "cd $Q_PATH/current && $Q_PHP artisan $cmd --no-interaction"
 }
 
+# The abstracts of published entries with a DOI, loaded from Crossref and OpenAlex (R2-27), on staging and on live.
+# The word is matched against a fixed list and becomes a fixed command: nothing typed by a person reaches the
+# server. The command prints counts and entry numbers only.
+load_abstracts() {
+    local word="${3:-}" flag
+    case "$word" in
+        trial) flag=" --dry-run" ;;
+        first20) flag=" --limit=20" ;;
+        all) flag="" ;;
+        *) stop "Name the step: trial, first20 or all." ;;
+    esac
+    remote "cd $Q_PATH/current && $Q_PHP artisan ern:load-abstracts$flag --no-interaction"
+}
+
 # Put a backup back (R0-12). On live the workflow has already asked for the word live and for
 # Tobi's approval, so the command gets --force there.
 restore() {
@@ -294,6 +309,7 @@ case "$ACTION" in
     membership-kinds) membership_kinds "$@" ;;
     import-abstracts) import_abstracts "$@" ;;
     import-publications) import_publications "$@" ;;
+    load-abstracts) load_abstracts "$@" ;;
     restore) restore "$@" ;;
-    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|import-members|membership-kinds|import-abstracts|import-publications|restore <staging|live>" ;;
+    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|import-members|membership-kinds|import-abstracts|import-publications|load-abstracts|restore <staging|live>" ;;
 esac
