@@ -2147,6 +2147,7 @@ More answers from Tobi on 12 December 2026:
 
 ### [H] R4-07 The layout of the abstracts file
 - Needs: question 1
+- Column names given by Tobi on 21 December 2026 (no data). The layout is written in `docs/DEPLOY.md`, "Importing the abstracts". Still open: how the byline joins three or more authors, and what the column "Type" holds.
 - Tobi: See `docs/HUMAN_TODO.md`, R4-07. Look at the export of the current site (on your own computer, never in Claude Code) and tell Claude only the names of its columns, no row of data, so that the layout of R4-08 fits what you can produce with the fewest steps. Confirm with `/done R4-07`.
 
 ### [ ] R4-08 Import of accepted abstracts from a file
@@ -2155,7 +2156,7 @@ More answers from Tobi on 12 December 2026:
 - Can: The accepted abstracts of a conference arrive on the live site without anyone typing them in, as drafts for the conference team to check.
 - Mockup: none: a command and a GitHub workflow, no screen
 - Do:
-  - `ern:import-abstracts {conference} {--dry-run}` with `RunsOnLiveOnly` (refuses outside production, also as a dry run). It reads `storage/app/private/imports/abstracts.csv` (UTF-8, with or without the byte order mark), with the column layout written into `docs/DEPLOY.md` ("Importing the abstracts"): `ref`, `title`, `format`, `authors_printed`, `author_names` (separated by semicolons), `section_1_heading` and `section_1_text` up to `section_10_*`, `keywords`, `references` (one per line inside the cell), `page`, `position`, and the optional program columns of R4-17.
+  - `ern:import-abstracts {conference} {--dry-run}` with `RunsOnLiveOnly` (refuses outside production, also as a dry run). It reads `storage/app/private/imports/abstracts.csv` (UTF-8, with or without the byte order mark) in the layout agreed in R4-07 and written in `docs/DEPLOY.md` ("Importing the abstracts"): the export's own column names (ID, Conference, Status, Title, Format, Authors (byline), Abstract, Keywords, References, Page, Session details), the section headings found in the Abstract cell, the author names taken from the byline, the row order as the position. (Changed on 21 December 2026 from the earlier plan of own column names, so Tobi only deletes columns and never renames them.)
   - The header must hold only known column names; any other column (for example an e-mail address) refuses the whole file before a row is read: "The file has a column the import does not know (column N). Remove it and try again." Column numbers only, never the header text.
   - All rows or none, in one transaction. Each row is checked with the limits of R4-03; refused rows are reported by row number and a fixed reason word only. A `ref` that already exists for this conference is skipped and counted ("already imported"), so a second file adds only new abstracts and never overwrites the conference team's corrections. A withheld title is imported as an abstract (it stays, as printed) and the count line says "N withheld talks: no recording can be added".
   - New abstracts are drafts. One content log line `conference` with the new action word `imported` (no actor, the conference id). The output holds counts and row numbers only, never a title, a name or a cell; database errors show the class name only. After a successful import the file is deleted; the dry run never deletes it.
@@ -2271,7 +2272,7 @@ More answers from Tobi on 12 December 2026:
 - Needs: R4-08, R4-12
 - Can: When the abstracts file also holds day, time and room, the import places the talks into the program, so the conference team does not type a hundred slots.
 - Mockup: none: part of the import, no screen
-- Do: Optional columns `session`, `date`, `start`, `end`, `room` in the import of R4-08 (all five or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
+- Do: The optional column "Session details" of the export (R4-07; empty until the program is made, its form still to be shown by Tobi with an invented example) in the import of R4-08, giving session, date, start, end and room (all or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
 - Test: with an invented file: placing, rooms and sessions reused by name, half-filled program columns refused by row number, times across a daylight saving change, the program stays unpublished, a second run does not place a talk twice.
 
 ### [x] R4-18 Sponsors in the Conference tab: levels, logos and links (2026-12-12)

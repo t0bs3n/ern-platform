@@ -302,6 +302,35 @@ No other column is allowed. A member counts only when they are approved and thei
 
 The kind and the honorary mark on the member, one line per changed kind or mark in the members log ("Set the kind of membership of ...", "Marked ... as an honorary member", "Removed the honorary mark of ...", no actor) and one line "Set kinds of membership from the board's list" with the number of rows. Nothing from the file is kept, printed or logged.
 
+## Importing the abstracts (live only)
+
+The accepted abstracts of a conference come from the export of the current submission site, one file per conference (release 4, question 1). Real abstracts go to the live site only, never to staging and never into GitHub or the chat. Staging is checked with invented abstracts. The layout below was agreed with Tobi in R4-07 (21 December 2026); the command and its steps are built in R4-08, the program places in R4-17.
+
+### The file
+
+The export of the current site, saved as **CSV UTF-8**, named `abstracts.csv`. Comma or semicolon both work. The first row names the columns. The import reads the export's **own column names**, so nothing has to be renamed: the order is free, capitals do not count, and brackets, spaces and hyphens are ignored ("Authors (byline)" is `authors_byline`). Before uploading:
+
+1. **Keep only the accepted rows.** Every row must say `Accepted` in "Status"; one other row stops the whole file.
+2. **Delete these columns:** Open to other format, Strand, Topics, Cannot present, Affiliations, Presenting, Corresponding, Corresponding e-mail, All e-mails, Countries, Words, Submitted, Notes, Type. They hold e-mail addresses and other details that are not printed in a Book of Abstracts. A column the import does not know (also one of these, left in by mistake) stops the whole file before a row is read: "The file has a column the import does not know (column N). Remove it and try again."
+
+| Column | Needed | What it holds | Stored as |
+|---|---|---|---|
+| ID | yes | The reference number, like `ERNC27-012`: the conference's short name, a hyphen, digits. The short name must be the conference you import into. | `ref`. A number that is already on the platform is skipped, so a second file adds only new abstracts and never overwrites the conference team's corrections. |
+| Conference | no | The conference's short name (`ERNC27`), the same on every row | checked only |
+| Status | no | `Accepted` on every row | checked only |
+| Title | yes | Up to 400 characters | title |
+| Format | yes | `Talk`, `Online Talk`, `Poster`, `Panel` or `Workshop` (capitals do not count) | `talk`, `online`, `poster`, `panel`, `workshop` |
+| Authors (byline) | yes | The printed author line, each author as "Name, Institution, Country", for example `Alex Example, Sample Institute, Germany and Sam Sample, Example University, Norway`. Up to 1,000 characters. | The printed line exactly as it is (`byline`). The list of names behind "More by" is the part before the first comma of each author. |
+| Abstract | yes | The text. A paragraph that starts with a short heading and a colon, like `Introduction: ...`, starts a new section with that heading (bold marks such as `**` or `<b>` are removed). Text before the first heading is a section without a heading. At most 10 sections, each up to 6,000 characters. | sections (heading and text) |
+| Keywords | no | Separated by commas, at most 10 of up to 60 characters | keywords |
+| References | no | One reference per line inside the cell, at most 80 | references |
+| Page | no | A whole number, if you add the page of the printed book | "page N" in the citation |
+| Session details | no | Empty until the program is made. Read by R4-17 once its form is known. | the talk's place in the program |
+
+The order of the rows is the order in the book (previous and next on the abstract pages). Every imported abstract starts as a **draft**: the conference team checks it and publishes it. The file holds at most 2 MB and 500 rows. The log names rows and short reasons, never a title, a name or a cell.
+
+**Still to confirm with Tobi before R4-08 is built:** how "Authors (byline)" joins three or more authors (with `and` only before the last, or between all of them), and what the column "Type" holds (it is in the delete list until then).
+
 ## Article check (switched off)
 
 What it does: every full hour, up to 20 found articles without a suggestion are sent to Claude Haiku (Anthropic) for a suggestion: esports or not, and a topic. Only the title and the abstract of the article are sent, never anything about members. The Database Lead still decides; nothing is published or discarded by it. Without `ANTHROPIC_API_KEY` it does nothing and sends nothing. Question 5 was answered "not yet", so it stays off.
