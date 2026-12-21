@@ -276,6 +276,25 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame('Effects were small (p < .05, n<30), and a < b held for x <y.', Publication::firstOrFail()->abstract);
     }
 
+    public function test_the_three_languages_added_on_21_december_are_accepted(): void
+    {
+        $this->place($this->csv([
+            $this->row(['title' => 'A first invented study (example)', 'language' => 'id']),
+            $this->row(['title' => 'A second invented study (example)', 'language' => 'hr']),
+            $this->row(['title' => 'A third invented study (example)', 'language' => 'el']),
+        ]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertEqualsCanonicalizing(['id', 'hr', 'el'], Publication::pluck('language')->all());
+        $this->get('/database')->assertOk()
+            ->assertSee('<option value="id"', false)->assertSee('Indonesian')
+            ->assertSee('<option value="hr"', false)->assertSee('Croatian')
+            ->assertSee('<option value="el"', false)->assertSee('Greek');
+        $this->get('/database?lang=el')->assertOk()->assertSee('A third invented study (example)')->assertDontSee('A first invented study (example)');
+    }
+
     public function test_capitals_in_type_and_open_access_are_accepted(): void
     {
         $this->place($this->csv([$this->row(['type' => 'ARTICLE', 'open_access' => 'YES'])]));

@@ -23,7 +23,7 @@ class PubMed extends Source
     private const LANGUAGES = [
         'eng' => 'en', 'ger' => 'de', 'fre' => 'fr', 'spa' => 'es', 'ita' => 'it', 'por' => 'pt', 'dut' => 'nl',
         'swe' => 'sv', 'nor' => 'no', 'dan' => 'da', 'fin' => 'fi', 'pol' => 'pl', 'tur' => 'tr', 'rus' => 'ru',
-        'chi' => 'zh', 'jpn' => 'ja', 'kor' => 'ko',
+        'chi' => 'zh', 'jpn' => 'ja', 'kor' => 'ko', 'ind' => 'id', 'gre' => 'el', 'hrv' => 'hr', 'scr' => 'hr',
     ];
 
     public function name(): string
