@@ -1967,9 +1967,9 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R8-22
 - Tobi: See `docs/HUMAN_TODO.md`, R8-23. The board adds section 5 of the privacy policy and the lines on photos, linked board entries and the export, from Claude's list, and confirms the keeping periods proposed for e-mails to all members. Must be done before release 8 goes live.
 
-### [H] R8-24 The statutes check
+### [x] R8-24 The statutes check (2026-12-21, confirmed by Tobi)
 - Needs: R8-14
-- Answered 2026-12-21, recorded in `docs/DECISIONS.md`. The differences became R8-35 to R8-38. Waits only for `/done R8-24`.
+- Answered 2026-12-21, recorded in `docs/DECISIONS.md`. The differences became R8-35 to R8-38.
 - Tobi: See `docs/HUMAN_TODO.md`, R8-24. The board compares `docs/STATUTES.md` and the voting rules as built with the German text: the 14 days, the majorities, who is left out of a vote, how the board is elected, and the limit of secrecy (someone with access to the hosting's database during an open vote). Confirm with `/done R8-24`; Claude records the answers in `docs/DECISIONS.md` and adds a task for every difference.
 
 ### [H] R8-25 Mailbox limit and database logs at the hosting
@@ -2801,9 +2801,9 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R5-20
 - Tobi: See `docs/HUMAN_TODO.md`, R5-21. The board adds submissions and review to the privacy policy from Claude's list (`docs/privacy-release-5.md`). Must be done before release 5 goes live.
 
-### [H] R5-22 The review rules and the conflict-of-interest sentence
+### [x] R5-22 The review rules and the conflict-of-interest sentence (2026-12-21, confirmed by Tobi)
 - Needs: question 1, question 2
-- Answered 2026-12-21: the co-authors' box is approved; the conflict-of-interest rule is in `config/ern.php` (`review.conflict_rule`) and shows above the review form on the reviewer's page while the review can be changed (the decision form has its own "I cannot decide this" line and does not show it). Waits for the confirmation of the review rules (questions 1 and 2) and `/done R5-22`.
+- Answered 2026-12-21: the co-authors' box is approved; the conflict-of-interest rule is in `config/ern.php` (`review.conflict_rule`) and shows above the review form on the reviewer's page while the review can be changed (the decision form has its own "I cannot decide this" line and does not show it). The review rules of questions 1 and 2 are confirmed with `/done R5-22`.
 - Tobi: See `docs/HUMAN_TODO.md`, R5-22. The board confirms the review rules (questions 1 and 2) and gives one or two sentences of its conflict-of-interest rule for the reviewer's page and the decision form, and approves the wording of the box of question 5.
 
 ### [x] R5-23 Accessibility and phone pass (2026-12-20)
