@@ -237,3 +237,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 R1-55 (second try, on Fable): the sign-in lock counts by what the database treats as the same address, so invisible characters give no fresh counter and the lock reveals nothing about who is a member.
 - 2026-12-21 Automatic tests: the MySQL run may take 90 minutes (was 60); it took 33 to 51 minutes today and passed 60 once during an upload to staging. The sign-in lock reads the collation of the address column once per process instead of on every sign-in.
 - 2026-12-21 Staging: the PHP limits of .user.ini are in effect (System page, all "enough") and /.user.ini is refused (checked by Tobi).
+- 2026-12-21 R6-17: confirmed by Tobi: SPF and DKIM of the sending domain are valid and the test e-mail is signed; DMARC stays at "none" until after going live.
