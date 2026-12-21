@@ -230,3 +230,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 R8-36: in a vote on the discharge of the board, the board members in office are left out by themselves when the vote opens; the result names nobody.
 - 2026-12-21 R4-38: every upload sets the PHP limits the platform needs (.user.ini), and the System page shows whether they are in effect.
 - 2026-12-21 R8-37: the board is elected in two steps (the whole board, then 1st and 2nd Chair among those elected; the others are deputies by their votes), and "Update the board list" follows exactly that.
+- 2026-12-21 R8-38: the result card of a dissolution vote shows the members present and the members of ERN (all and ordinary), so the chair can check the three-quarter attendance of the statutes.

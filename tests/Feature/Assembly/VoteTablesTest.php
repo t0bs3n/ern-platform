@@ -28,7 +28,7 @@ class VoteTablesTest extends TestCase
     public function test_assembly_votes_has_exactly_the_columns_of_the_data_model(): void
     {
         $expected = ['id', 'assembly_id', 'position', 'kind', 'topic', 'title', 'places', 'board_part', 'majority', 'subject_user_id', 'status', 'opened_at', 'closed_at',
-            'confirmed_at', 'opened_by', 'closed_by', 'confirmed_by', 'present_count', 'ballots_count', 'yes_count', 'no_count', 'abstain_count',
+            'confirmed_at', 'opened_by', 'closed_by', 'confirmed_by', 'present_count', 'present_all_count', 'present_ordinary_count', 'members_count', 'ordinary_members_count', 'ballots_count', 'yes_count', 'no_count', 'abstain_count',
             'empty_count', 'passed', 'applied_at', 'applied_by', 'created_at', 'updated_at'];
         sort($expected);
         $this->assertSame($expected, $this->columns('assembly_votes'));
@@ -54,6 +54,20 @@ class VoteTablesTest extends TestCase
         $this->assertFalse(Schema::hasColumn('assembly_vote_exclusions', 'board'));
         $migration->up();
         $this->assertTrue(Schema::hasColumn('assembly_vote_exclusions', 'board'));
+    }
+
+    public function test_the_member_count_columns_roll_back_and_come_again(): void
+    {
+        $columns = ['present_all_count', 'present_ordinary_count', 'members_count', 'ordinary_members_count'];
+        $migration = require base_path('database/migrations/2027_01_29_100000_add_member_counts_to_assembly_votes.php');
+        $migration->down();
+        foreach ($columns as $column) {
+            $this->assertFalse(Schema::hasColumn('assembly_votes', $column));
+        }
+        $migration->up();
+        foreach ($columns as $column) {
+            $this->assertTrue(Schema::hasColumn('assembly_votes', $column));
+        }
     }
 
     public function test_assembly_ballots_has_only_id_vote_id_answer_and_choices(): void

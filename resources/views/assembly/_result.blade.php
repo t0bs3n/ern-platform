@@ -41,6 +41,9 @@
         @if ($vote->topic === \App\Assembly\VoteTopic::Discharge->value)
             <p class="x-small" style="margin:0">Board members did not vote on the discharge of the board.</p>
         @endif
+        @if ($vote->topic === \App\Assembly\VoteTopic::Dissolution->value && $vote->members_count !== null)
+            <p class="x-small" style="margin:0" data-dissolution-count>Members present: {{ (int) $vote->present_all_count }} (ordinary: {{ (int) $vote->present_ordinary_count }}). Members of ERN: {{ (int) $vote->members_count }} (ordinary: {{ (int) $vote->ordinary_members_count }}). Three quarters of the ordinary members: {{ intdiv(3 * (int) $vote->ordinary_members_count + 3, 4) }}. The chair checks the attendance (statutes § 14) and records it in the minutes.</p>
+        @endif
         @if ($vote->majority === \App\Assembly\VoteTopic::THREE_QUARTERS)
             <p class="x-small" style="margin:0">Needs three quarters of the votes cast.</p>
         @endif
