@@ -214,3 +214,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-20 R6-05: members see the headlines editors showed in a "Press" tab; the news page box for members is back.
 - 2026-12-20 R6-09: old press headlines and old stop links are deleted every night (shown headlines after 12 months, others after 30 days, stop links after 180 days).
 - 2026-12-20 R6-10: a backup restore stops again the saved-search e-mails members stopped and takes down again the headlines editors took down since the backup.
+- 2026-12-21 R6-11: the admin overview tells editors when press headlines wait for a check or a press source keeps failing, and tells admins when saved-search e-mails are stuck.
