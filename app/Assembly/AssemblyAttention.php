@@ -101,8 +101,8 @@ final class AssemblyAttention
             if ($mailing === null) {
                 continue;
             }
-            // The count of the page "Invite in writing": the rows of both reasons, and the members approved after the invitation finished.
-            $n = MemberMailingFailure::query()->where('mailing_id', $mailing->id)->whereIn('reason', [MemberMailingFailure::BY_POST, MemberMailingFailure::UNUSABLE])->count()
+            // The count of the page "Invite in writing": the rows of all reasons, and the members approved after the invitation finished.
+            $n = MemberMailingFailure::query()->where('mailing_id', $mailing->id)->whereIn('reason', [MemberMailingFailure::BY_POST, MemberMailingFailure::UNUSABLE, MemberMailingFailure::MISSED])->count()
                 + (new MailingRecipients)->joinedAfter($mailing)->count();
             if ($n === 0) {
                 continue;

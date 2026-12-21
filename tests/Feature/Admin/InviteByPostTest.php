@@ -86,7 +86,7 @@ class InviteByPostTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertOk()
             ->assertSee('General Assembly')
             ->assertSee('Send assembly invitations by post, not by e-mail')
-            ->assertSee('Only for a member who excluded e-mail by letter or e-mail to the board.')
+            ->assertSee('Only for a member who excluded e-mail by letter or e-mail to the board, or whose address the mail server refuses.')
             ->assertSee('Save the invitation choice')
             ->assertSee('Off.');
 

@@ -17,6 +17,9 @@ class MemberMailingFailure extends Model
     /** An invitation only: the member was left out because of the switch "invitations by post" (R8-08). */
     public const BY_POST = 'by_post';
 
+    /** An invitation only: the member's request to end the membership was open when the e-mails went out, and was withdrawn later (R8-39). */
+    public const MISSED = 'missed';
+
     protected $table = 'member_mailing_failures';
 
     /** The key is two columns, so there is no single key: a model delete is not possible. Delete with a query only. */

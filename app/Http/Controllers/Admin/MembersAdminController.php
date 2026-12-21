@@ -18,6 +18,7 @@ use App\Members\InviteByPost;
 use App\Members\MailingRecipients;
 use App\Members\MemberListCsv;
 use App\Members\MembershipKind;
+use App\Members\MissedInvitations;
 use App\Members\SetMembershipKind;
 use App\Models\Assembly;
 use App\Models\MemberAdminLog;
@@ -100,6 +101,8 @@ class MembersAdminController extends Controller
                     'mailing' => $mailing,
                     'byPost' => $listed(MemberMailingFailure::BY_POST),
                     'unusable' => $listed(MemberMailingFailure::UNUSABLE),
+                    // Their request to end the membership was open when the e-mails went out, and was withdrawn (R8-39).
+                    'missed' => $listed(MemberMailingFailure::MISSED),
                     // Members approved after the last e-mail went out never got the invitation.
                     'joined' => $mailing->finished_at === null ? collect() : $named((new MailingRecipients)->joinedAfter($mailing)),
                 ];
@@ -265,18 +268,28 @@ class MembersAdminController extends Controller
 
         $back = redirect()->route('admin.members.show', $member);
 
-        $closed = DB::transaction(function () use ($member, $request) {
+        $missed = 0;
+        $closed = DB::transaction(function () use ($member, $request, &$missed) {
+            $missed = 0;
+            $invitations = MissedInvitations::lock();
             $locked = User::whereKey($member->id)->lockForUpdate()->first();
             if ($locked === null || ! $locked->isApproved() || $locked->membership_end_requested_at === null) {
                 return false;
             }
+            $requestedAt = $locked->membership_end_requested_at;
             $locked->forceFill(['membership_end_requested_at' => null])->save();
+            $missed = MissedInvitations::record($locked, $requestedAt, $invitations);
             MemberAdminLog::write(MemberAdminLog::END_REQUEST_CLOSED, $request->user()->id, $member->id);
 
             return true;
-        });
+        }, attempts: 3); // ending the same membership locks the two rows the other way round
 
-        return $back->with('status', $closed ? 'The request is marked as handled. The membership continues.' : 'There is no open request.');
+        if (! $closed) {
+            return $back->with('status', 'There is no open request.');
+        }
+
+        return $back->with('status', 'The request is marked as handled. The membership continues.'
+            .($missed > 0 ? ' An invitation to a General Assembly went out in the meantime without this member. Invite them by letter: Members, "Invite in writing".' : ''));
     }
 
     /** The member list as a CSV file. Logged. */
