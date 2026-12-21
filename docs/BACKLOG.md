@@ -3028,7 +3028,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Add the address to `docs/DECISIONS.md` section 2 (`#events`: `/events`, feed `/events.ics`, one entry `/events/{entry}.ics`).
 - Test: the file is valid with the event's `TZID`, the same `UID` as in `/events.ics`, and a title with a control character, a comma and a semicolon; an unknown, a past and a draft-conference entry answer 404; no `Set-Cookie`; the button on every row with its label; the lecture row links to the lecture's file; the limit.
 
-### [ ] R6-14 Privacy list for release 6
+### [x] R6-14 Privacy list for release 6 (2026-12-21)
 - Model: sonnet
 - Needs: R6-09, R6-08, question 2, question 5
 - Can: The board has what it needs to write the privacy sections for the press, the new articles and the saved-search e-mails.
