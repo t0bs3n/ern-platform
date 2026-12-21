@@ -379,12 +379,12 @@ class SpeakerPermissionsTest extends TestCase
         $this->assertNull($link->actor_id);
         $this->assertSame($p->id, $link->lecture_proposal_id);
         $this->assertSame($unit->id, $link->teaching_unit_id);
-        $this->assertSame('rec=1 share=1 adapt=0 online 2026-12-08 q2-2026-12-07', $link->detail);
+        $this->assertSame('rec=1 share=1 adapt=0 online 2026-12-08 b-2026-12-21', $link->detail);
 
         $this->submit($p, ['perm_recording'], null, [], null, $user);
         $member = TeachingLog::orderByDesc('id')->first();
         $this->assertSame($user->id, $member->actor_id);
-        $this->assertSame('rec=1 share=0 adapt=0 online 2026-12-08 q2-2026-12-07', $member->detail);
+        $this->assertSame('rec=1 share=0 adapt=0 online 2026-12-08 b-2026-12-21', $member->detail);
 
         $dump = json_encode(TeachingLog::all()->toArray());
         $this->assertStringNotContainsString('secret', $dump);
