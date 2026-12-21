@@ -1,0 +1,765 @@
+<?php
+
+namespace Tests\Feature\Console;
+
+use App\Conference\AbstractImportFile;
+use App\Models\Conference;
+use App\Models\ConferenceAbstract;
+use App\Models\ContentLog;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * R4-08: ern:import-abstracts. Built and tested with invented files only (tests/fixtures/abstracts-import.csv).
+ * The output holds counts, row numbers and fixed words: the tests check it against the cells of the file.
+ */
+class ImportAbstractsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const HEADER = ['ID', 'Conference', 'Status', 'Title', 'Format', 'Authors (byline)', 'Abstract', 'Keywords', 'References', 'Page', 'Session details'];
+
+    private const TWO = 'Alex Example, Sample Institute (example), Germany; Sam Sample, Example University (example), Norway';
+
+    private Conference $conference;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        $this->env('production');
+        $this->conference = Conference::factory()->create(['slug' => 'ernc27', 'name' => 'ERNC27']);
+    }
+
+    private function env(string $env): void
+    {
+        $this->app['env'] = $env;
+        config(['app.env' => $env]);
+    }
+
+    private function fixture(): string
+    {
+        return File::get(base_path('tests/fixtures/abstracts-import.csv'));
+    }
+
+    private function place(string $content): void
+    {
+        Storage::disk('local')->put(AbstractImportFile::PATH, $content);
+    }
+
+    private function fileIsThere(): bool
+    {
+        return Storage::disk('local')->exists(AbstractImportFile::PATH);
+    }
+
+    /**
+     * One valid row with changes, keyed by the export's column names.
+     *
+     * @param  array<string, string>  $change
+     * @return array<string, string>
+     */
+    private function row(array $change = []): array
+    {
+        return array_merge([
+            'ID' => 'ERNC27-001', 'Conference' => 'ERNC27', 'Status' => 'Accepted', 'Title' => 'An invented title', 'Format' => 'Talk',
+            'Authors (byline)' => self::TWO, 'Abstract' => 'Introduction: Invented text.', 'Keywords' => '', 'References' => '', 'Page' => '', 'Session details' => '',
+        ], $change);
+    }
+
+    /**
+     * @param  list<array<string, string>>  $rows
+     * @param  list<string>|null  $header
+     */
+    private function csv(array $rows, ?array $header = null, string $delimiter = ','): string
+    {
+        $header ??= self::HEADER;
+        $stream = fopen('php://temp', 'r+');
+        fputcsv($stream, $header, $delimiter, '"', '');
+        foreach ($rows as $row) {
+            fputcsv($stream, array_map(fn ($name) => $row[$name] ?? '', $header), $delimiter, '"', '');
+        }
+        rewind($stream);
+        $text = stream_get_contents($stream);
+        fclose($stream);
+
+        return $text;
+    }
+
+    /** @return array{int, string} */
+    private function importRun(array $options = [], string $short = 'ernc27'): array
+    {
+        $code = Artisan::call('ern:import-abstracts', ['conference' => $short] + $options);
+
+        return [$code, Artisan::output()];
+    }
+
+    /** Several rows with their own IDs. @param  list<array<string, string>>  $changes */
+    private function many(array $changes): string
+    {
+        $rows = [];
+        foreach ($changes as $i => $change) {
+            $rows[] = $this->row($change + ['ID' => 'ERNC27-'.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT)]);
+        }
+
+        return $this->csv($rows);
+    }
+
+    private function refused(string $content, string $expected): void
+    {
+        $this->place($content);
+        [$code, $out] = $this->importRun();
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString($expected, $out);
+        $this->assertStringContainsString('Nothing was imported.', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_the_import_refuses_outside_the_live_site_also_as_a_trial_run(): void
+    {
+        $this->place($this->fixture());
+        foreach (['local', 'testing', 'staging'] as $env) {
+            $this->env($env);
+            foreach ([[], ['--dry-run' => true]] as $options) {
+                [$code, $out] = $this->importRun($options);
+                $this->assertSame(1, $code, $env);
+                $this->assertStringContainsString('This command runs on the live site only. Real member data never goes to staging.', $out);
+            }
+        }
+        $this->assertSame(0, ConferenceAbstract::count());
+        $this->assertSame(0, ContentLog::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_env_production_on_the_command_line_does_not_get_past_the_settings_file(): void
+    {
+        $this->place($this->fixture());
+        $this->env('staging');
+
+        $this->artisan('ern:import-abstracts', ['conference' => 'ernc27', '--env' => 'production'])
+            ->expectsOutputToContain('This command runs on the live site only.')
+            ->assertExitCode(1);
+        $this->assertSame(0, ConferenceAbstract::count());
+    }
+
+    public function test_a_bad_short_name_and_an_unknown_conference_are_refused(): void
+    {
+        $this->place($this->fixture());
+        foreach (['ERNC27', 'x', 'a;b', 'ernc 27', str_repeat('a', 21)] as $bad) {
+            [$code, $out] = $this->importRun([], $bad);
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString("Type the conference's short name in small letters, like ernc27.", $out);
+        }
+
+        [$code, $out] = $this->importRun([], 'ernc99');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('There is no conference with this short name. Nothing was imported.', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_the_invented_file_imports_drafts_with_format_page_and_positions(): void
+    {
+        $this->place($this->fixture());
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Imported 5 abstracts as drafts. Skipped 0 already imported. The file was deleted from the server. Next: the conference team checks the drafts under Conference, Abstracts, and publishes them.', $out);
+        $all = ConferenceAbstract::query()->inBookOrder()->get();
+        $this->assertCount(5, $all);
+        $this->assertSame(['ERNC27-001', 'ERNC27-002', 'ERNC27-003', 'ERNC27-004', 'ERNC27-005'], $all->pluck('ref')->all());
+        $this->assertSame([1, 2, 3, 4, 5], $all->pluck('position')->all());
+        $this->assertSame(['talk', 'poster', 'online', 'panel', 'workshop'], $all->pluck('format')->all());
+        $this->assertSame([12, null, null, null, null], $all->pluck('book_page')->all());
+        $this->assertSame([ConferenceAbstract::DRAFT], $all->pluck('status')->unique()->values()->all());
+        $this->assertSame([$this->conference->id], $all->pluck('conference_id')->unique()->values()->all());
+
+        $first = $all[0];
+        $this->assertSame('A study of invented players', $first->title);
+        $this->assertSame('Alex Example, Sample Institute (example), Germany and Sam Sample, Example University (example), Norway', $first->byline);
+        $this->assertSame(['Alex Example', 'Sam Sample'], $first->authors);
+        $this->assertSame(['fictional play', 'sample data', 'test cases'], $first->keywords);
+        $this->assertCount(2, $first->references);
+        $this->assertSame(['Introduction', 'Method', 'Results'], array_column($first->sections, 'heading'));
+        $this->assertSame('Nothing real was found.', $first->sections[2]['text']);
+
+        $this->assertSame('', $all[1]->sections[0]['heading']);
+        $this->assertSame(['Alex Example', 'Sam Sample', 'Kim Instance'], $all[2]->authors);
+        $this->assertSame(['Pat Placeholder', 'Robin Specimen', 'Jo Dummy'], $all[3]->authors);
+        $this->assertSame("Who invents the invented topics?\n\nThe panel will talk about it.", $all[3]->sections[0]['text']);
+    }
+
+    public function test_imported_drafts_are_not_on_public_pages(): void
+    {
+        $this->place($this->fixture());
+        $this->importRun();
+
+        $this->assertSame(0, ConferenceAbstract::public()->count());
+        $first = ConferenceAbstract::query()->inBookOrder()->first();
+        $this->get(route('conferences.abstract', ['slug' => 'ernc27', 'id' => $first->id]))->assertNotFound();
+    }
+
+    public function test_a_trial_run_writes_nothing_and_keeps_the_file(): void
+    {
+        $this->place($this->fixture());
+
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString("Trial run: nothing was written.\nRows read: 5\nReady to import: 5\n", $out);
+        $this->assertStringContainsString('Session details are not read yet: 1 row', $out);
+        $this->assertStringContainsString('Notes: 0', $out);
+        $this->assertStringContainsString('Problems: 0', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+        $this->assertSame(0, ContentLog::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_draft_upcoming_and_past_conferences_are_all_allowed(): void
+    {
+        foreach ([Conference::DRAFT, Conference::UPCOMING, Conference::PAST] as $i => $status) {
+            $conference = Conference::factory()->create(['slug' => 'exc'.$i, 'status' => $status]);
+            $this->place($this->csv([$this->row(['ID' => 'EXC'.$i.'-001', 'Conference' => 'EXC'.$i])]));
+
+            [$code, $out] = $this->importRun([], 'exc'.$i);
+
+            $this->assertSame(0, $code, $out);
+            $this->assertSame(1, $conference->abstracts()->count());
+        }
+    }
+
+    public function test_the_file_is_deleted_after_an_import_also_when_every_row_was_skipped(): void
+    {
+        $this->place($this->fixture());
+        $this->importRun();
+        $this->place($this->fixture());
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Imported 0 abstracts as drafts. Skipped 5 already imported.', $out);
+        $this->assertFalse($this->fileIsThere());
+        $this->assertSame(1, ContentLog::where('kind', 'conference')->where('action', 'imported')->count(), 'no second line when nothing was made');
+    }
+
+    public function test_an_unknown_column_refuses_the_file_by_number_and_never_shows_its_text(): void
+    {
+        $header = [...self::HEADER, 'Secret Mail Column'];
+        $content = $this->csv([$this->row(['Secret Mail Column' => 'someone@example.test'])], $header);
+        $this->place($content);
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The file has a column the import does not know (column 12). Remove it and try again.', $out);
+        $this->assertStringNotContainsString('Secret', $out);
+        $this->assertStringNotContainsString('someone@example.test', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function deleteListColumns(): array
+    {
+        $names = ['Open to other format', 'Strand', 'Topics', 'Cannot present', 'Affiliations', 'Presenting', 'Corresponding',
+            'Corresponding e-mail', 'All e-mails', 'Countries', 'Words', 'Submitted', 'Notes', 'Type'];
+
+        return array_combine($names, array_map(fn ($n) => [$n], $names));
+    }
+
+    #[DataProvider('deleteListColumns')]
+    public function test_each_column_of_the_delete_list_refuses_the_whole_file(string $column): void
+    {
+        $this->place($this->csv([$this->row([$column => 'invented'])], [...self::HEADER, $column]));
+
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The file has a column the import does not know (column 12). Remove it and try again.', $out);
+        $this->assertStringNotContainsString('Rows read', $out);
+        $this->assertStringNotContainsString($column, $out);
+    }
+
+    public function test_the_header_may_use_capitals_brackets_and_hyphens(): void
+    {
+        $row = $this->row();
+        $this->place($this->csv([['id' => $row['ID'], 'STATUS' => 'Accepted', ' TITLE ' => $row['Title'], 'Format' => 'Talk', 'AUTHORS (BYLINE)' => $row['Authors (byline)'], 'Abstract' => $row['Abstract']]],
+            ['id', 'STATUS', ' TITLE ', 'Format', 'AUTHORS (BYLINE)', 'Abstract']));
+
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Ready to import: 1', $out);
+
+        $this->place($this->csv([['Authors-(byline)' => $row['Authors (byline)'], 'ID' => $row['ID'], 'status' => 'Accepted', 'Title' => $row['Title'], 'Format' => 'Talk', 'Abstract' => $row['Abstract']]],
+            ['Authors-(byline)', 'ID', 'status', 'Title', 'Format', 'Abstract']));
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $code, $out);
+    }
+
+    public function test_missing_required_columns_and_doubled_names_are_refused(): void
+    {
+        $expected = 'The first row must name the columns ID, Status, Title, Format, Authors (byline) and Abstract (docs/DEPLOY.md). Nothing was imported.';
+        foreach (['ID', 'Status', 'Title', 'Format', 'Authors (byline)', 'Abstract'] as $missing) {
+            $header = array_values(array_diff(self::HEADER, [$missing]));
+            $this->refused($this->csv([$this->row()], $header), $expected);
+        }
+        $this->refused($this->csv([$this->row()], [...self::HEADER, 'title']), $expected);
+    }
+
+    public function test_one_row_that_is_not_accepted_stops_the_whole_file(): void
+    {
+        $this->place($this->many([[], ['Status' => 'Rejected'], []]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Row 3: status not Accepted', $out);
+        $this->assertStringNotContainsString('Row 2', $out);
+        $this->assertStringContainsString('Problems: 1', $out);
+        $this->assertStringContainsString('Fix the rows above in the spreadsheet, place the file again and start with a trial run.', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_the_status_column_is_required_and_an_empty_status_cell_fails(): void
+    {
+        // Decided by Tobi on 21 December 2026: without the column a rejected abstract could come in unchecked.
+        $header = array_values(array_diff(self::HEADER, ['Status']));
+        $this->refused($this->csv([$this->row()], $header), 'The first row must name the columns ID, Status, Title, Format, Authors (byline) and Abstract (docs/DEPLOY.md). Nothing was imported.');
+
+        $this->place($this->many([['Status' => ''], ['Status' => ' accepted ']]));
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Row 2: status not Accepted', $out);
+        $this->assertStringNotContainsString('Row 3', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+    }
+
+    /** @return array<string, array{array<string, string>, string}> */
+    public static function brokenRows(): array
+    {
+        return [
+            'id missing' => [['ID' => ''], 'ID missing'],
+            'id shape' => [['ID' => 'ERNC27_12'], 'ID not in the form ERNC27-012'],
+            'id letters' => [['ID' => 'ERNC27-ab'], 'ID not in the form ERNC27-012'],
+            'id other conference' => [['ID' => 'ERNC26-012'], 'ID of another conference'],
+            'conference column' => [['Conference' => 'ERNC26'], 'conference not the one imported into'],
+            'conference empty' => [['Conference' => ''], 'conference not the one imported into'],
+            'title missing' => [['Title' => ''], 'title missing'],
+            'title long' => [['Title' => 'a title '.str_repeat('x', 400)], 'title too long'],
+            'format missing' => [['Format' => ''], 'format missing'],
+            'format unknown' => [['Format' => 'Lecture'], 'format not one of the five'],
+            'authors missing' => [['Authors (byline)' => ''], 'authors missing'],
+            'authors only separators' => [['Authors (byline)' => ' ; ; '], 'authors missing'],
+            'authors long' => [['Authors (byline)' => str_repeat('A, B, C; ', 130)], 'authors too long'],
+            'author name missing' => [['Authors (byline)' => 'Alex Example, Inst (example), Germany; , Inst (example), Norway'], 'author name missing'],
+            'author name long' => [['Authors (byline)' => str_repeat('n', 121).', Inst (example), Germany; Sam Sample, Inst (example), Norway'], 'author name too long'],
+            'more than 30 authors' => [['Authors (byline)' => implode('; ', array_map(fn ($i) => 'Name '.$i.', Inst (example), Spain', range(1, 31)))], 'more than 30 authors'],
+            'abstract missing' => [['Abstract' => ''], 'abstract missing'],
+            'abstract only a heading' => [['Abstract' => 'Introduction:'], 'abstract missing'],
+            'sections' => [['Abstract' => implode("\n", array_map(fn ($i) => 'Part '.$i.': text', range(1, 11)))], 'more than 10 sections'],
+            'section long' => [['Abstract' => 'Introduction: '.str_repeat('x', 6001)], 'section too long'],
+            'keywords' => [['Keywords' => implode(', ', array_map(fn ($i) => 'word'.$i, range(1, 11)))], 'more than 10 keywords'],
+            'keyword long' => [['Keywords' => str_repeat('k', 61)], 'keyword too long'],
+            'references' => [['References' => implode("\n", array_map(fn ($i) => 'Ref '.$i, range(1, 81)))], 'more than 80 references'],
+            'reference long' => [['References' => str_repeat('r', 1001)], 'reference too long'],
+            'page zero' => [['Page' => '0'], 'page not a whole number from 1 to 2000'],
+            'page high' => [['Page' => '2001'], 'page not a whole number from 1 to 2000'],
+            'page text' => [['Page' => '12a'], 'page not a whole number from 1 to 2000'],
+            'page decimal' => [['Page' => '1.5'], 'page not a whole number from 1 to 2000'],
+            'control character' => [['Title' => "Bad\x01title"], 'control character in a field'],
+        ];
+    }
+
+    /** @param  array<string, string>  $change */
+    #[DataProvider('brokenRows')]
+    public function test_a_broken_row_is_reported_by_number_and_word(array $change, string $word): void
+    {
+        $this->place($this->many([[], $change]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString("Row 3: $word\n", $out);
+        $this->assertStringContainsString('Problems: 1', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_the_same_id_twice_is_reported_for_both_rows_in_any_case(): void
+    {
+        $this->place($this->csv([$this->row(), $this->row(['ID' => 'ERNC27-002']), $this->row(['ID' => 'ernc27-001', 'Title' => 'Another invented title'])]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Row 2: same ID as row 4', $out);
+        $this->assertStringContainsString('Row 4: same ID as row 2', $out);
+        $this->assertStringNotContainsString('Row 3', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+    }
+
+    public function test_each_of_the_five_formats_is_mapped_in_any_case(): void
+    {
+        $this->place($this->many([['Format' => 'TALK'], ['Format' => 'online talk'], ['Format' => 'Poster'], ['Format' => ' Panel '], ['Format' => 'workshop']]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame(['talk', 'online', 'poster', 'panel', 'workshop'], ConferenceAbstract::query()->inBookOrder()->pluck('format')->all());
+    }
+
+    public function test_a_second_file_skips_existing_refs_keeps_team_edits_and_adds_new_ones(): void
+    {
+        $this->place($this->many([['Title' => 'First invented title'], ['Title' => 'Second invented title']]));
+        $this->importRun();
+        $edited = ConferenceAbstract::where('ref', 'ERNC27-001')->sole();
+        $edited->forceFill(['title' => 'Corrected by the team', 'status' => ConferenceAbstract::PUBLISHED])->save();
+
+        // The whole accepted list again: ids 1 and 2 are known (one in another case), 3 is new.
+        $this->place($this->csv([
+            $this->row(['ID' => 'ernc27-001', 'Title' => 'Changed in the file']),
+            $this->row(['ID' => 'ERNC27-002', 'Title' => 'Changed again']),
+            $this->row(['ID' => 'ERNC27-003', 'Title' => 'A new invented title']),
+        ]));
+        [$trial, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $trial);
+        $this->assertStringContainsString('Already imported (skipped): rows 2, 3', $out);
+        $this->assertStringContainsString('Ready to import: 1', $out);
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Imported 1 abstract as a draft. Skipped 2 already imported.', $out);
+        $this->assertSame(3, ConferenceAbstract::count());
+        $this->assertSame('Corrected by the team', $edited->fresh()->title);
+        $this->assertSame(ConferenceAbstract::PUBLISHED, $edited->fresh()->status);
+        $this->assertSame('Second invented title', ConferenceAbstract::where('ref', 'ERNC27-002')->value('title'));
+        $new = ConferenceAbstract::where('ref', 'ERNC27-003')->sole();
+        $this->assertSame(3, $new->position);
+        $this->assertSame(ConferenceAbstract::DRAFT, $new->status);
+    }
+
+    public function test_the_same_ref_in_another_conference_is_not_a_clash(): void
+    {
+        $other = Conference::factory()->create(['slug' => 'ernc26']);
+        $abstract = new ConferenceAbstract;
+        $abstract->conference()->associate($other);
+        $abstract->fill(['ref' => 'ERNC27-001', 'position' => 1, 'title' => 'Elsewhere', 'byline' => 'A', 'format' => 'talk'])->save();
+        $this->place($this->many([[]]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame(1, $this->conference->abstracts()->count());
+    }
+
+    /** @return array<string, array{string, string, list<string>}> */
+    public static function bylines(): array
+    {
+        return [
+            'one author' => ['Alex Example, Sample Institute (example), Germany;', 'Alex Example, Sample Institute (example), Germany', ['Alex Example']],
+            'two authors' => [self::TWO, 'Alex Example, Sample Institute (example), Germany and Sam Sample, Example University (example), Norway', ['Alex Example', 'Sam Sample']],
+            'three authors' => [
+                'A One, Inst One (example), Spain; B Two, Inst, Two and Three (example), Italy; C Three, Inst Three (example), Austria',
+                'A One, Inst One (example), Spain, B Two, Inst, Two and Three (example), Italy and C Three, Inst Three (example), Austria',
+                ['A One', 'B Two', 'C Three'],
+            ],
+        ];
+    }
+
+    /** @param  list<string>  $names */
+    #[DataProvider('bylines')]
+    public function test_a_byline_with_semicolons_is_rebuilt_and_gives_the_names(string $cell, string $printed, array $names): void
+    {
+        $this->place($this->many([['Authors (byline)' => $cell]]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Notes: 0', $out);
+        $abstract = ConferenceAbstract::sole();
+        $this->assertSame($printed, $abstract->byline);
+        $this->assertSame($names, $abstract->authors);
+    }
+
+    public function test_a_byline_without_semicolons_in_threes_gives_the_names(): void
+    {
+        $cell = 'Alex Example, Sample Institute (example), Germany, Sam Sample, Example University (example), Norway and Kim Instance, Test College (example), Spain';
+        $this->place($this->many([['Authors (byline)' => $cell]]));
+
+        $this->importRun();
+
+        $abstract = ConferenceAbstract::sole();
+        $this->assertSame($cell, $abstract->byline);
+        $this->assertSame(['Alex Example', 'Sam Sample', 'Kim Instance'], $abstract->authors);
+    }
+
+    public function test_a_byline_that_does_not_come_in_threes_keeps_the_line_and_makes_a_note(): void
+    {
+        $cell = 'Alex Example, Institute of Games, Sports and Play (example), Germany';
+        $this->place($this->many([[], ['Authors (byline)' => $cell]]));
+
+        [$trial, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $trial, $out);
+        $this->assertStringContainsString("Notes: 1\nRow 3: author names not found, add them in the editor\nProblems: 0", $out);
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $abstract = ConferenceAbstract::where('ref', 'ERNC27-002')->sole();
+        $this->assertSame($cell, $abstract->byline);
+        $this->assertSame([], $abstract->authors);
+        $this->assertFalse($this->fileIsThere());
+    }
+
+    public function test_sections_split_at_headings_and_keep_text_before_the_first_one(): void
+    {
+        $abstract = "Some words before any heading.\nIntroduction: First part.\nMore of the first part.\n\nMethod:\nOn its own line.\nAnd a second line.\nThis sentence has many words in front of it: not a heading.\nSee: the note";
+        $this->place($this->many([['Abstract' => $abstract]]));
+
+        $this->importRun();
+
+        $sections = ConferenceAbstract::sole()->sections;
+        $this->assertSame(['', 'Introduction', 'Method', 'See'], array_column($sections, 'heading'));
+        $this->assertSame('Some words before any heading.', $sections[0]['text']);
+        $this->assertSame("First part.\n\nMore of the first part.", $sections[1]['text']);
+        $this->assertSame("On its own line.\n\nAnd a second line.\n\nThis sentence has many words in front of it: not a heading.", $sections[2]['text']);
+    }
+
+    public function test_bold_marks_are_removed(): void
+    {
+        $this->place($this->many([['Abstract' => "**Introduction:** Bold <b>text</b> here.\n<STRONG>Method</STRONG>: More **bold**."]]));
+
+        $this->importRun();
+
+        $sections = ConferenceAbstract::sole()->sections;
+        $this->assertSame(['Introduction', 'Method'], array_column($sections, 'heading'));
+        $this->assertSame('Bold text here.', $sections[0]['text']);
+        $this->assertSame('More bold.', $sections[1]['text']);
+    }
+
+    public function test_exactly_the_limits_are_accepted(): void
+    {
+        $abstract = implode("\n", array_map(fn ($i) => 'Part '.$i.': text '.$i, range(1, 10)));
+        $this->place($this->many([[
+            'Abstract' => $abstract,
+            'Keywords' => implode(', ', array_map(fn ($i) => str_pad((string) $i, 60, 'k'), range(1, 10))),
+            'References' => implode("\n", array_map(fn ($i) => str_pad('Ref '.$i, 1000, 'r'), range(1, 80))),
+            'Page' => '2000',
+            'Title' => str_repeat('t', 400),
+        ]]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $row = ConferenceAbstract::sole();
+        $this->assertCount(10, $row->sections);
+        $this->assertCount(10, $row->keywords);
+        $this->assertCount(80, $row->references);
+        $this->assertSame(2000, $row->book_page);
+    }
+
+    public function test_tabs_become_spaces_and_line_breaks_in_short_cells_become_one_space(): void
+    {
+        $this->place($this->many([['Title' => "A\ttabbed\n invented   title", 'Keywords' => "one,\n two"]]));
+
+        $this->importRun();
+
+        $row = ConferenceAbstract::sole();
+        $this->assertSame('A tabbed invented title', $row->title);
+        $this->assertSame(['one', 'two'], $row->keywords);
+    }
+
+    public function test_session_details_are_accepted_ignored_and_counted(): void
+    {
+        $this->place($this->many([['Session details' => 'Room 1, Monday'], [], ['Session details' => 'Room 2']]));
+
+        [$trial, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertStringContainsString('Session details are not read yet: 2 rows', $out);
+        $this->assertStringNotContainsString('Room', $out);
+
+        [$code, $out] = $this->importRun();
+        $this->assertSame(0, $code, $out);
+        $this->assertSame(3, ConferenceAbstract::count());
+        $this->assertStringNotContainsString('Room', json_encode(ConferenceAbstract::all()->toArray()));
+    }
+
+    public function test_a_withheld_title_is_imported_without_a_recording_and_counted(): void
+    {
+        $this->place($this->many([['Title' => 'Being an Esports Fan Across Borders: an invented subtitle'], ['Title' => 'Equality Work in Esports'], []]));
+
+        [$trial, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertStringContainsString('2 withheld talks: no recording can be added', $out);
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Imported 3 abstracts as drafts. Skipped 0 already imported. 2 withheld talks: no recording can be added.', $out);
+        $rows = ConferenceAbstract::query()->inBookOrder()->get();
+        $this->assertTrue($rows[0]->isWithheld());
+        $this->assertFalse($rows[0]->showsRecording());
+        $this->assertNull($rows[0]->recording_id);
+        $this->assertFalse($rows[2]->isWithheld());
+    }
+
+    public function test_more_than_500_rows_are_refused_before_a_row_is_read(): void
+    {
+        $rows = [];
+        for ($i = 1; $i <= 501; $i++) {
+            $rows[] = $this->row(['ID' => 'ERNC27-'.$i]);
+        }
+        $this->refused($this->csv($rows), 'The file has more than 500 rows.');
+
+        $this->place($this->csv(array_slice($rows, 0, 500)));
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Ready to import: 500', $out);
+    }
+
+    public function test_empty_rows_are_skipped_and_counted(): void
+    {
+        $this->place($this->csv([$this->row(), [], $this->row(['ID' => 'ERNC27-002'])]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Empty rows skipped: 1', $out);
+        $this->assertSame([1, 2], ConferenceAbstract::query()->inBookOrder()->pluck('position')->all());
+    }
+
+    public function test_a_semicolon_file_with_bom_and_windows_line_ends_imports_the_same(): void
+    {
+        $this->place($this->fixture());
+        $this->importRun();
+        $expected = ConferenceAbstract::query()->inBookOrder()->get()->map(fn ($a) => [$a->ref, $a->title, $a->byline, $a->sections, $a->authors, $a->position])->all();
+        ConferenceAbstract::query()->each(fn ($a) => $a->delete());
+
+        $stream = fopen('php://temp', 'r+');
+        $in = fopen(base_path('tests/fixtures/abstracts-import.csv'), 'r');
+        while (($cells = fgetcsv($in, null, ',', '"', '')) !== false) {
+            fputcsv($stream, $cells, ';', '"', '');
+        }
+        rewind($stream);
+        $semicolon = str_replace("\n", "\r\n", stream_get_contents($stream));
+        $this->place("\xEF\xBB\xBF".$semicolon);
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $actual = ConferenceAbstract::query()->inBookOrder()->get()->map(fn ($a) => [$a->ref, $a->title, $a->byline, $a->sections, $a->authors, $a->position])->all();
+        $this->assertSame($expected, $actual);
+    }
+
+    public function test_a_file_that_is_not_utf8_is_refused(): void
+    {
+        $this->refused($this->csv([$this->row(['Title' => 'Caf'.chr(233)])]), 'The file is not saved as UTF-8.');
+    }
+
+    public function test_a_database_error_rolls_everything_back_and_shows_the_row_and_class_only(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $log) use (&$logged) {
+            $logged[] = $log->message.' '.json_encode($log->context);
+        });
+        $this->place($this->many([['Title' => 'Secret invented title one'], ['Title' => 'Secret invented title two'], ['Title' => 'Secret invented title three']]));
+        $inserts = 0;
+        DB::listen(function ($query) use (&$inserts) {
+            if (str_contains($query->sql, 'insert into "conference_abstracts"') && ++$inserts === 2) {
+                throw new QueryException('testing', $query->sql, $query->bindings, new \RuntimeException('failed for '.implode(',', $query->bindings)));
+            }
+        });
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('The database refused row 3 (QueryException). Nothing was imported.', $out);
+        $this->assertStringNotContainsString('Secret', $out.implode("\n", $logged));
+        $this->assertSame(0, ConferenceAbstract::count());
+        $this->assertSame(0, ContentLog::count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_the_output_and_the_log_hold_nothing_from_the_file(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $log) use (&$logged) {
+            $logged[] = $log->message.' '.json_encode($log->context);
+        });
+        $content = $this->fixture();
+        $words = ['invented players', 'Alex Example', 'Sam Sample', 'Kim Instance', 'Sample Institute', '(example)', 'Example University', 'sample data',
+            'fictional play', 'invented paper', 'Journal of Nothing', 'opens the first section', 'invented poster', 'Room 1', 'Pat Placeholder',
+            'invented topics', 'practice with invented', 'Authors (byline)', 'Introduction'];
+
+        $outputs = [];
+        $this->place($content);
+        $outputs[] = $this->importRun(['--dry-run' => true])[1];
+        $this->place(str_replace('ERNC27-003', 'ERNC27-oops', $content));
+        $outputs[] = $this->importRun()[1];
+        $this->place($content);
+        $outputs[] = $this->importRun()[1];
+        $this->place($content);
+        $outputs[] = $this->importRun()[1];
+
+        $text = implode("\n", $outputs).implode("\n", $logged);
+        $this->assertStringContainsString('Imported 5 abstracts as drafts.', $outputs[2]);
+        foreach ($words as $word) {
+            $this->assertStringNotContainsString($word, $text, 'Text of the file appeared in the output or the log.');
+        }
+        $this->assertStringNotContainsString('Subject', $text);
+    }
+
+    public function test_the_import_writes_one_log_line_without_an_actor(): void
+    {
+        $this->place($this->fixture());
+
+        $this->importRun();
+
+        $log = ContentLog::where('kind', 'conference')->where('action', 'imported')->sole();
+        $this->assertNull($log->actor_id);
+        $this->assertSame($this->conference->id, $log->item_id);
+        $this->assertSame(1, ContentLog::count());
+    }
+
+    public function test_no_log_line_is_written_by_a_trial_run_or_when_nothing_is_made(): void
+    {
+        $this->place($this->fixture());
+        $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, ContentLog::count());
+
+        $this->place($this->csv([]));
+        [$code, $out] = $this->importRun();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Imported 0 abstracts as drafts.', $out);
+        $this->assertSame(0, ContentLog::count());
+        $this->assertFalse($this->fileIsThere());
+    }
+
+    public function test_a_missing_file_says_where_to_place_it(): void
+    {
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('There is no file at shared/storage/app/private/imports/abstracts.csv. Place it there with the file manager.', $out);
+    }
+
+    public function test_a_row_with_more_cells_than_the_header_cannot_be_read(): void
+    {
+        $this->place($this->csv([$this->row()])."ERNC27-002,ERNC27,Accepted,T,Talk,A B,Intro: x,,,,,extra\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Row 3: cannot be read', $out);
+    }
+}

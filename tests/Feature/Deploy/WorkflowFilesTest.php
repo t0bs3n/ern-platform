@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class WorkflowFilesTest extends TestCase
 {
-    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'set-membership-kinds', 'restore'];
+    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'set-membership-kinds', 'import-abstracts', 'restore'];
 
     private const PINNED = '/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(\/[A-Za-z0-9._\/-]+)?@[0-9a-f]{40}$/';
 
@@ -274,6 +274,56 @@ class WorkflowFilesTest extends TestCase
         $this->assertSame('string', $inputs['confirm']['type']);
     }
 
+    public function test_the_abstract_import_workflow_offers_only_live(): void
+    {
+        $import = $this->workflow('import-abstracts');
+
+        $this->assertSame(['live'], $import['on']['workflow_dispatch']['inputs']['target']['options']);
+        $this->assertSame('live', $import['jobs']['run']['environment']);
+        $this->assertSame('guard', $import['jobs']['run']['needs']);
+        $this->assertSame('deploy-live', $import['concurrency']['group']);
+        $this->assertFalse($import['concurrency']['cancel-in-progress']);
+        $this->assertStringContainsString('[ "$TARGET" = "live" ]', $import['jobs']['guard']['steps'][0]['run']);
+        $this->assertStringContainsString('import-abstracts live "$WORD" "$CONFERENCE"', end($import['jobs']['run']['steps'])['run']);
+    }
+
+    public function test_the_abstract_import_needs_main_the_word_live_and_a_short_name(): void
+    {
+        $import = $this->workflow('import-abstracts');
+        $guard = $import['jobs']['guard']['steps'][0]['run'];
+
+        $this->assertTrue($import['on']['workflow_dispatch']['inputs']['confirm']['required']);
+        $this->assertTrue($import['on']['workflow_dispatch']['inputs']['conference']['required']);
+        $this->assertStringContainsString('[ "$CONFIRM" = "live" ]', $guard);
+        $this->assertStringContainsString('[ "$REF" = "refs/heads/main" ]', $guard);
+        $this->assertStringContainsString('case "$STEP" in "trial run"|import)', $guard);
+        $this->assertStringContainsString('[[ "$CONFERENCE" =~ ^[a-z0-9]{2,20}$ ]]', $guard);
+        $this->assertSame('main', $import['jobs']['run']['steps'][0]['with']['ref']);
+        $this->assertSame(['workflow_dispatch'], array_keys($import['on']));
+        $this->assertSame('${{ inputs.conference }}', $import['jobs']['guard']['steps'][0]['env']['CONFERENCE']);
+    }
+
+    public function test_the_abstract_import_types_in_only_a_short_name_and_the_word_live(): void
+    {
+        $inputs = $this->workflow('import-abstracts')['on']['workflow_dispatch']['inputs'];
+
+        $this->assertSame(['target', 'step', 'conference', 'confirm'], array_keys($inputs));
+        $this->assertSame('choice', $inputs['step']['type']);
+        $this->assertSame('choice', $inputs['target']['type']);
+        $this->assertSame('trial run', $inputs['step']['default']);
+        $this->assertSame(['trial run', 'import'], $inputs['step']['options']);
+        $this->assertSame('string', $inputs['conference']['type']);
+        $this->assertSame('string', $inputs['confirm']['type']);
+    }
+
+    public function test_the_abstract_import_never_puts_the_typed_name_inside_a_command(): void
+    {
+        $text = File::get(base_path('.github/workflows/import-abstracts.yml'));
+
+        $this->assertDoesNotMatchRegularExpression('/run:[^\n]*\$\{\{/', $text);
+        $this->assertSame(2, substr_count($text, 'CONFERENCE: ${{ inputs.conference }}'));
+    }
+
     public function test_an_upload_never_runs_twice_at_once(): void
     {
         foreach (self::MANUAL as $name) {
@@ -410,7 +460,7 @@ class WorkflowFilesTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(15, $count);
+        $this->assertSame(16, $count);
     }
 
     public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
@@ -431,7 +481,7 @@ class WorkflowFilesTest extends TestCase
             }
         }
         sort($found);
-        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'import-members/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback', 'set-membership-kinds/run'], $found);
+        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'import-abstracts/run', 'import-members/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback', 'set-membership-kinds/run'], $found);
     }
 
     public function test_every_job_names_its_runner_image(): void

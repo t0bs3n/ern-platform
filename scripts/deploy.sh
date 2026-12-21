@@ -8,6 +8,7 @@
 #   deploy.sh [--dry-run] reset-two-factor <staging|live>   reads the admin's e-mail address from stdin (R1-29)
 #   deploy.sh [--dry-run] import-members live <trial|import|invite-25|invite-50|invite-100>   (R1-19)
 #   deploy.sh [--dry-run] membership-kinds live <trial|import>   (R8-02)
+#   deploy.sh [--dry-run] import-abstracts live <trial|import> <short-name>   (R4-08)
 #   deploy.sh [--dry-run] restore <staging|live> <latest|db-YYYY-MM-DD-HHMMSS.sql.gz>   (R0-12)
 #
 # --dry-run prints what would run instead of running it (except the server fingerprint check).
@@ -214,6 +215,22 @@ membership_kinds() {
     remote "cd $Q_PATH/current && $Q_PHP artisan $cmd --no-interaction"
 }
 
+# The accepted abstracts of one conference from a file (R4-08), on the live site only. The word is matched against
+# a fixed list. The short name is the only typed value: it must be small letters and digits, so it can neither
+# end the command nor add one. The command refuses to run anywhere but live itself and prints counts and row
+# numbers only.
+import_abstracts() {
+    [ "$TARGET" = live ] || stop "Abstracts are imported on the live site only."
+    local word="${3:-}" conf="${4:-}" flag=""
+    case "$word" in
+        trial) flag=" --dry-run" ;;
+        import) ;;
+        *) stop "Name the step: trial or import." ;;
+    esac
+    [[ "$conf" =~ ^[a-z0-9]{2,20}$ ]] || stop "Type the conference's short name in small letters, like ernc27."
+    remote "cd $Q_PATH/current && $Q_PHP artisan ern:import-abstracts $conf$flag --no-interaction"
+}
+
 # Put a backup back (R0-12). On live the workflow has already asked for the word live and for
 # Tobi's approval, so the command gets --force there.
 restore() {
@@ -261,6 +278,7 @@ case "$ACTION" in
     reset-two-factor) reset_two_factor ;;
     import-members) import_members "$@" ;;
     membership-kinds) membership_kinds "$@" ;;
+    import-abstracts) import_abstracts "$@" ;;
     restore) restore "$@" ;;
-    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|import-members|membership-kinds|restore <staging|live>" ;;
+    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|import-members|membership-kinds|import-abstracts|restore <staging|live>" ;;
 esac

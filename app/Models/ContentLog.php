@@ -107,6 +107,9 @@ class ContentLog extends Model
 
     public const LINKED = 'linked';
 
+    // The abstracts of a conference were imported from a file (R4-08), no actor. The item is the conference.
+    public const IMPORTED = 'imported';
+
     public const UNLINKED = 'unlinked';
 
     // A count of submissions the daily rule deleted, no actor (R5-18).

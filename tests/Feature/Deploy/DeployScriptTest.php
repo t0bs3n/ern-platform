@@ -492,6 +492,41 @@ class DeployScriptTest extends TestCase
         }
     }
 
+    public function test_deploy_script_imports_abstracts_on_live_only(): void
+    {
+        [$code, $out] = $this->deploy('--dry-run import-abstracts staging trial ernc27');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Abstracts are imported on the live site only.', $out);
+        $this->assertStringNotContainsString('artisan', $out);
+
+        [$code, $out] = $this->deploy('--dry-run import-abstracts live trial ernc27');
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('artisan ern:import-abstracts ernc27 --dry-run --no-interaction', $out);
+
+        [$code, $out] = $this->deploy('--dry-run import-abstracts live import ernc27');
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('artisan ern:import-abstracts ernc27 --no-interaction', $out);
+        $this->assertStringNotContainsString('--dry-run --no-interaction', $out);
+    }
+
+    public function test_deploy_script_refuses_a_bad_abstract_import_step_or_short_name(): void
+    {
+        foreach (['trial;id', 'IMPORT', 'invite-50', ''] as $bad) {
+            [$code, $out] = $this->deploy(trim('--dry-run import-abstracts live '.$bad.' ernc27'));
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString('Name the step: trial or import.', $out);
+        }
+        foreach (['ERNC27', 'x', 'a;b', '', 'ernc27;id', str_repeat('a', 21)] as $bad) {
+            [$code, $out] = $this->deploy('--dry-run import-abstracts live trial '.$bad);
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString("Type the conference's short name in small letters, like ernc27.", $out);
+            $this->assertStringNotContainsString('artisan', $out);
+        }
+        [$code, $out] = $this->deploy('--dry-run import-abstracts live trial');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('short name in small letters', $out);
+    }
+
     public function test_reset_two_factor_stops_without_an_address(): void
     {
         [$code, $out] = $this->deploy('--dry-run reset-two-factor staging');
