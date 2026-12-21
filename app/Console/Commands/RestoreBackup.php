@@ -49,6 +49,13 @@ class RestoreBackup extends Command
     {
         $disk = Storage::disk('backups');
         $file = (string) $this->argument('file');
+        // After a failed restore the newest copy can be one of the half-filled database, made by a second try (R1-58).
+        $wasDown = app()->isDownForMaintenance();
+        if ($file === 'latest' && $wasDown) {
+            $this->error('The site is on the maintenance page, so an earlier restore may have failed. Type the name of the safety copy that its red step named, not "latest". Nothing was changed.');
+
+            return self::FAILURE;
+        }
         if ($file === 'latest') {
             $file = collect($disk->files())->filter(fn ($f) => preg_match(self::NAME, $f))->sort()->last() ?? '';
         }
@@ -101,13 +108,14 @@ class RestoreBackup extends Command
         }
 
         // The maintenance page first, so nothing is written between the safety copy and the restore.
+        // After a failed restore the site is down on purpose, over a half-filled database: then nothing here may open it (R1-58).
         Artisan::call('down', ['--retry' => 60]);
         $this->info('Saving the current state first.');
         // Without the clean-up: it could delete the old backup that is about to be restored.
         try {
             Artisan::call('ern:backup-database', ['--no-prune' => true]);
         } catch (\Throwable $e) {
-            Artisan::call('up');
+            $this->reopen($wasDown);
             $this->error('The safety copy could not be saved ('.class_basename($e).'). Nothing was changed.');
 
             return self::FAILURE;
@@ -129,9 +137,9 @@ class RestoreBackup extends Command
             $stage = 'roles';
             $rolesBefore = PrivilegedRoles::snapshot();
         } catch (\Throwable $e) {
-            Artisan::call('up');
+            $this->reopen($wasDown);
             $this->error($this->listProblem($e, $stage));
-            $this->error('The database was not changed. The safety copy '.$safety.' was saved before.');
+            $this->error('The database was not changed.'.($wasDown ? '' : ' The safety copy '.$safety.' was saved before.'));
 
             return self::FAILURE;
         }
@@ -195,7 +203,9 @@ class RestoreBackup extends Command
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');
-            $this->error('To go back to the state before, restore '.$safety.'.');
+            $this->error($wasDown
+                ? 'To go back to the state before, restore the safety copy that the first red step named. The newest copy, '.$safety.', holds the half-filled database.'
+                : 'To go back to the state before, restore '.$safety.'.');
 
             return self::FAILURE;
         }
@@ -227,6 +237,17 @@ class RestoreBackup extends Command
         $this->info('Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
 
         return self::SUCCESS;
+    }
+
+    /** Ends the maintenance page after a stop that changed nothing, unless the site was down before this run started. */
+    private function reopen(bool $wasDown): void
+    {
+        if ($wasDown) {
+            $this->warn('The site was on the maintenance page before and stays there: an earlier restore may have left it half filled.');
+
+            return;
+        }
+        Artisan::call('up');
     }
 
     /**

@@ -25,6 +25,7 @@ use App\Models\User;
 use Database\Seeders\ContentSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -720,5 +721,37 @@ class BackupTest extends TestCase
         $this->assertSame([AssemblyVote::CONFIRMED, 2, 1, true], [$vote->status, $vote->yes_count, $vote->no_count, $vote->passed]);
         $candidate = AssemblyCandidate::query()->where('vote_id', $solo->id)->firstOrFail();
         $this->assertSame([2, 1, AssemblyCandidate::ELECTED, 'Una Solo (example)'], [(int) $candidate->votes, (int) $candidate->rank, $candidate->outcome, $candidate->name]);
+    }
+
+    public function test_a_failed_safety_copy_leaves_a_site_that_was_down_on_the_maintenance_page(): void
+    {
+        $this->artisan('ern:backup-database');
+        $backup = $this->backups()[0];
+        Mail::fake();
+        $this->app->instance(SqlDumper::class, $this->failingDump());
+        Artisan::call('down');
+
+        try {
+            $this->artisan('ern:restore-backup', ['file' => $backup])
+                ->expectsOutputToContain('stays there: an earlier restore may have left it half filled')
+                ->assertFailed();
+            $this->assertTrue(app()->isDownForMaintenance());
+        } finally {
+            Artisan::call('up');
+        }
+    }
+
+    public function test_latest_is_refused_while_the_site_is_down(): void
+    {
+        $this->artisan('ern:backup-database');
+        Artisan::call('down');
+
+        try {
+            $this->artisan('ern:restore-backup')->expectsOutputToContain('not "latest". Nothing was changed.')->assertFailed();
+            $this->assertCount(1, $this->backups());
+            $this->assertTrue(app()->isDownForMaintenance());
+        } finally {
+            Artisan::call('up');
+        }
     }
 }
