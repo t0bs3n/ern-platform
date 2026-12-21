@@ -35,6 +35,9 @@ class HashedLoginRateLimiter extends LoginRateLimiter
     /** No address is longer than the column. A longer typed text counts as no address at all. */
     private const LONGEST = 255;
 
+    /** @var array<string, string> The checked collation of users.email per connection, asked once per process. */
+    private static array $collations = [];
+
     /**
      * The typed address in the one form in which the account is looked up (FortifyServiceProvider) and
      * the lock counts. A list, broken UTF-8 or an overlong text is the empty address, which no account has.
@@ -90,17 +93,34 @@ class HashedLoginRateLimiter extends LoginRateLimiter
     }
 
     /**
+     * The collation of users.email, read from the database's own description of the column once per process
+     * and connection (it does not change while the platform runs; a migration that changed it would come with
+     * a new upload and so a new process). Holds only letters, digits and underscores.
+     */
+    private function collation(Connection $connection): string
+    {
+        $name = (string) $connection->getName();
+        if (isset(self::$collations[$name])) {
+            return self::$collations[$name];
+        }
+
+        $column = collect($connection->getSchemaBuilder()->getColumns((new User)->getTable()))->firstWhere('name', 'email');
+        $collation = is_array($column) ? ($column['collation'] ?? null) : null;
+        if (! is_string($collation) || preg_match('/\A[A-Za-z0-9_]+\z/', $collation) !== 1) {
+            throw new RuntimeException('The collation of the e-mail column is not known.');
+        }
+
+        return self::$collations[$name] = $collation;
+    }
+
+    /**
      * The sort weights of the address under the collation of users.email, without the weights of spaces
      * at the end when the collation ignores those (PAD SPACE). Checked on MariaDB 10.11 with
      * utf8mb4_unicode_ci: two texts are equal for the database exactly when these weights are equal.
      */
     private function weights(Connection $connection, string $address): string
     {
-        $column = collect($connection->getSchemaBuilder()->getColumns((new User)->getTable()))->firstWhere('name', 'email');
-        $collation = is_array($column) ? ($column['collation'] ?? null) : null;
-        if (! is_string($collation) || preg_match('/\A[A-Za-z0-9_]+\z/', $collation) !== 1) {
-            throw new RuntimeException('The collation of the e-mail column is not known.');
-        }
+        $collation = $this->collation($connection);
 
         // The collation name comes from the database's own description of the column and holds only
         // letters, digits and underscores (checked above). The typed address is a bound value.
