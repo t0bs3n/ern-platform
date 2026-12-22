@@ -533,7 +533,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 
 The smaller points of the security review of 6 December 2026, approved by Tobi on 7 December 2026. They wait for the cutover (R1-23) and are then built as normal tasks. SEC-22 is closed: Tobi confirmed that the people named in `config/ern.php` and the team list agreed to be named.
 
-### [ ] R1-44 Role changes: check the admin again inside the lock
+### [x] R1-44 Role changes: check the admin again inside the lock (2026-12-22)
 - Model: opus
 - Needs: R1-23
 - Can: An admin who is being demoted at the same moment cannot still change roles (SEC-19).
@@ -579,7 +579,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: At most 120 directory and researcher pages a minute per member, with a keyed limiter key and a plain message after it. Write one sentence for the privacy policy, on what listed members show, into the hand-over note for Tobi.
 - Test: The 121st page in a minute answers 429 with the message. Another member is not affected. A guest is still sent to sign-in.
 
-### [ ] R1-49 Role history in "Download my data"
+### [x] R1-49 Role history in "Download my data" (2026-12-22)
 - Model: sonnet
 - Needs: R1-23, R1-39
 - Can: A member finds their own role history in "Download my data" (SEC-27).
@@ -661,7 +661,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: `ern:restore-backup` ends the maintenance page after an early stop only when the site was up before. DEPLOY.md and HUMAN_TODO.md: the key holders keep `APP_KEY` too.
 - Test: a failed safety copy with the site down leaves it down; with the site up it comes back (existing test).
 
-### [ ] R1-59 Smaller points of the second look: accounts, restore, upload
+### [x] R1-59 Smaller points of the second look: accounts, restore, upload (2026-12-22)
 - Model: opus
 - Needs: R1-56
 - Found in the second look at the whole platform, 21 December 2026.
@@ -670,7 +670,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - `ProfileController::update`, `requestEmailChange`, `confirmEmailChange` and `ChangeRoles`: read the member again under a row lock and refuse unless `isApproved()`, so that a save at the moment a membership ends writes no personal data back.
   - `config/auth.php`: `timebox_duration` of one second, so that the time of "Forgot your password?" does not tell a known address.
   - "Download my data": add the linked About Us entries and the sign-in dates of team accounts, or correct the sentence (with R1-49).
-  - `ern:restore-backup`: at the end of a successful restore delete photo files that no account names (counts only). Proposal folders without a row: ask Tobi first.
+  - `ern:restore-backup`: photo files that no account names are deleted (counts only; built as a daily job after 60 days, so that a wrong restore can be undone). Proposal folders without a row: ask Tobi first (question in the brief).
   - `scripts/deploy.sh` `smoke_checks`: stop before an upload when `SITE_URL` is empty, so that "Checks passed." is never printed for nothing. DEPLOY.md: after a staging upload, open the site once, because the check there sees only the directory password.
 - Test: one per point, each refused case included.
 
@@ -939,7 +939,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `App\Support\PlainText::withoutTags()` takes out real tags and comments only; `AbstractText` uses it.
 - Test: "p&lt;0.05", "<.001" after a closing tag, "(n<30)" from OpenAlex, comments, an escaped script tag.
 
-### [ ] R2-29 Smaller points of the second look: database, teaching, press
+### [x] R2-29 Smaller points of the second look: database, teaching, press (2026-12-22)
 - Model: opus
 - Needs: R2-28
 - Found in the second look at the whole platform, 21 December 2026.
@@ -2163,7 +2163,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `App\Members\MissedInvitations` lists the member in "Invite in writing" when the request is marked as handled (reason `missed`); `joinedAfter()` looks at `imported_at` too. `MailingSender`: three refusals for good (550 to 554) in a row list the member and sending goes on. When the answer does not name the address, never two members in a row, because then our own e-mails may be blocked: sending waits.
 - Test: both lists and the overview; each class of answer for one refused member and for a block of all e-mails.
 
-### [ ] R8-40 Smaller points of the second look: General Assembly
+### [x] R8-40 Smaller points of the second look: General Assembly (2026-12-22)
 - Model: sonnet
 - Needs: R8-39
 - Found in the second look at the whole platform, 21 December 2026.
@@ -3027,14 +3027,14 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: leave out the submission lines whose number is one of the admin's own (`SubmissionConflicts::ownedBy`).
 - Test: by account and by address; another admin still sees them; the line that holds a count stays.
 
-### [ ] R5-42 Smaller points of the second look: submissions
+### [x] R5-42 Smaller points of the second look: submissions (2026-12-22)
 - Model: opus
 - Needs: R5-41
 - Found in the second look at the whole platform, 21 December 2026.
 - Do:
   - `ProfileController::confirmEmailChange`: refuse, with a sentence that points to the conference team, when the member holds a role of the review team and a submission without an account carries the old address. Otherwise they could open their own reviews afterwards. Never set `user_id` by address.
   - "Send to the author" and "Change the decision" carry the id of the decision the page showed and refuse under the lock when it is another one now.
-  - Logs page (R5-41): once a submission is deleted, nothing says any more whose it was, so its old lines show to the admin who wrote it. Decide: leave out the lines of deleted submissions for admins who were authors, or accept it.
+  - Logs page (R5-41), accepted: once a submission is deleted, nothing says any more whose it was, so its old lines show to an admin who wrote it. Only a stored link to the author would change that, and the deletion is there to remove it.
 - Test: one per point, with the unchanged case.
 
 ## Release 6: Feeds and calendar

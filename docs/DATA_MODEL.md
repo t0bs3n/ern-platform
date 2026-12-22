@@ -592,7 +592,7 @@ Agenda rows (release 4, R4-14) are deleted by their own daily job `ern:delete-ol
 
 Submissions, their reviews and decisions (release 5) are deleted by their own daily job `ern:delete-old-submissions`, which also runs after a restore.
 
-Press headlines (release 6) are deleted by their own daily job `ern:delete-old-press`, and the stop links of saved-search e-mails by `ern:delete-old-stop-links`; both also run after a restore.
+Profile photo files that no account names (a restore can leave them) are deleted by the daily job `ern:delete-unnamed-photos` once they are 60 days old (R1-59). Press headlines (release 6) are deleted by their own daily job `ern:delete-old-press`, and the stop links of saved-search e-mails by `ern:delete-old-stop-links`; both also run after a restore.
 
 The framework's daily log driver keeps the newest 14 files, not 14 days, so with rare errors a file could stay for months. The job therefore also deletes files of that name that are older than the days, in the configured log folder only (never `laravel.log`, never another file). `teaching_log` joined the job in release 3 (R3-01). Never touched by the job: `membership_decisions`, `restore_role_differences`, `publication_reports`, the erasure list and the backups.
 

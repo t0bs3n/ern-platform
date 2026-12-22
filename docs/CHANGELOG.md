@@ -251,3 +251,7 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 Security update: league/commonmark 2.11.1 (a specially made text could use up the memory of a page that shows formatted text).
 - 2026-12-22 R1-61: The MySQL tests on GitHub run in four parts at the same time, so pull requests and uploads wait less.
 - 2026-12-22 R1-61: The MariaDB tests on GitHub use a database in memory too, because the disk there made them take up to 34 minutes.
+- 2026-12-22 R1-59, R1-44, R1-49: An old rights page cannot give a removed role back; a save while a membership ends writes nothing back; "Download my data" holds the About Us entry, the team sign-ins and the role history; photo files that no account has any more are deleted after 60 days; an upload without SITE_URL does not start.
+- 2026-12-22 R2-29: Texts with "n<30" are complete in the teaching package, transcripts and press headlines; Russian words with "й" are found; an article published again counts as new; a merge keeps keywords and abstract; leftover press headlines come the next day.
+- 2026-12-22 R5-42: A decision is sent or changed only as the page showed it; a member of the review team cannot lose the block on their own submission by a new e-mail address.
+- 2026-12-22 R8-40: The page for letters names the last day to post them; the reminder about the board list shows only after a board election.
