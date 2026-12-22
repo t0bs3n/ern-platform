@@ -120,7 +120,7 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 
 Start about 09:00. **No upload on this day.**
 
-- [ ] **26. A last look at `live.esportsresearch.net`.** The site opens and last night's backup is there. **Write down the full name of that backup** (System page, `db-….sql.gz`). You need it for the way back. **If anything is red, do not move today.**
+- [ ] **26. A last look at `live.esportsresearch.net`.** The site opens and last night's backup is there. **Write down the full name of that backup:** in the hosting's file manager, folder `ern-live/shared/storage/app/backups`, the newest file that begins with `db-`. You need it for the way back. **If anything is red, do not move today.**
 - [ ] **27. Old website:** close the application form with a sentence that it opens again tomorrow. Export the member list. If it is kept inside the old WordPress, do it now: its admin pages cannot be opened after step 29.
 - [ ] **28. Write down how the domain is set today:** folder, **PHP version**, HTTPS. Take a picture of the screen, also of the DNS page. You need this for the way back.
 - [ ] **29. Move the domain.** In the settings of `esportsresearch.net`: folder `ern-live/current/public` and PHP 8.5. HTTPS stays forced. **Change nothing else**, see "E-mail". Open the site in a private window.
