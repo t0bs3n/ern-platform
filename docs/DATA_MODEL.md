@@ -592,7 +592,7 @@ Agenda rows (release 4, R4-14) are deleted by their own daily job `ern:delete-ol
 
 Submissions, their reviews and decisions (release 5) are deleted by their own daily job `ern:delete-old-submissions`, which also runs after a restore.
 
-Profile photo files that no account names (a restore can leave them) are deleted by the daily job `ern:delete-unnamed-photos` once they are 60 days old (R1-59). Press headlines (release 6) are deleted by their own daily job `ern:delete-old-press`, and the stop links of saved-search e-mails by `ern:delete-old-stop-links`; both also run after a restore.
+Profile photo files that no account names (a restore can leave them) are deleted by the daily job `ern:delete-unnamed-photos` once they are 60 days old, and slides that no lecture proposal names by `ern:delete-leftover-slides`, also after 60 days (R1-59). Press headlines (release 6) are deleted by their own daily job `ern:delete-old-press`, and the stop links of saved-search e-mails by `ern:delete-old-stop-links`; both also run after a restore.
 
 The framework's daily log driver keeps the newest 14 files, not 14 days, so with rare errors a file could stay for months. The job therefore also deletes files of that name that are older than the days, in the configured log folder only (never `laravel.log`, never another file). `teaching_log` joined the job in release 3 (R3-01). Never touched by the job: `membership_decisions`, `restore_role_differences`, `publication_reports`, the erasure list and the backups.
 
@@ -1194,7 +1194,7 @@ One abstract submitted to a conference, or a draft of one. Seen by its author (t
 |---|---|---|
 | id | bigint | |
 | conference_id | foreignId → conferences, restrictOnDelete | Conferences are never deleted by the application. |
-| user_id | foreignId → users, nullable, nullOnDelete | Set when a signed-in member submits or saves the draft. Never set by matching an address. `AnonymizeMember::REFERENCES`: `unlink` (the submission keeps its own name and address and its private link until its normal deletion). |
+| user_id | foreignId → users, nullable, nullOnDelete | Set when a signed-in member submits or saves the draft. Never set by matching an address, with one exception: when a member of the review team confirms a new account address, unlinked submissions with the old one are linked (`SubmissionConflicts::linkByAddress`, R5-42). `AnonymizeMember::REFERENCES`: `unlink` (the submission keeps its own name and address and its private link until its normal deletion). |
 | token_hash | char(64), unique | sha256 of the private link's token. Hidden on the model. |
 | reference | string(40), nullable | "ERNC28-001": the conference's short name in capitals, a hyphen and three digits (four after 999). 40 because a short name may have 40 characters (R4-01) and R5-14 copies the number into `conference_abstracts.ref` (40); `SubmissionNumber` refuses a longer result. Given at "Submit now", from `conferences.submissions_next_number`. Unique with `conference_id`. Null for a draft. |
 | status | string(10), default `draft` | `draft`, `submitted`, `revising` (a "Revisions requested" decision was sent), `revised`, `accepted`, `rejected`. Changes only at submit, at revision and when a decision is SENT, never when it is saved. The review status the team sees is worked out from `submission_reviews`, not stored. |

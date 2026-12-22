@@ -670,7 +670,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - `ProfileController::update`, `requestEmailChange`, `confirmEmailChange` and `ChangeRoles`: read the member again under a row lock and refuse unless `isApproved()`, so that a save at the moment a membership ends writes no personal data back.
   - `config/auth.php`: `timebox_duration` of one second, so that the time of "Forgot your password?" does not tell a known address.
   - "Download my data": add the linked About Us entries and the sign-in dates of team accounts, or correct the sentence (with R1-49).
-  - `ern:restore-backup`: photo files that no account names are deleted (counts only; built as a daily job after 60 days, so that a wrong restore can be undone). Proposal folders without a row: ask Tobi first (question in the brief).
+  - `ern:restore-backup`: photo files that no account names are deleted (counts only; built as a daily job after 60 days, so that a wrong restore can be undone). Slides of proposals without a row: the same (Tobi said yes on 22 December 2026).
   - `scripts/deploy.sh` `smoke_checks`: stop before an upload when `SITE_URL` is empty, so that "Checks passed." is never printed for nothing. DEPLOY.md: after a staging upload, open the site once, because the check there sees only the directory password.
 - Test: one per point, each refused case included.
 
