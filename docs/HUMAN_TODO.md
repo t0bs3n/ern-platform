@@ -242,9 +242,9 @@ Real submissions never go to Claude, staging or GitHub. Staging and the tests us
   4. Type `/done R5-26`.
 - **R5-27 Release check (about three hours for the testers).**
   1. Start the upload to staging with its button on GitHub.
-  2. In the admin area on staging, prepare six accounts: one "Conference team", two "Reviewer", one "Final editor" (without the admin role), one admin (you) and one plain member with an invented name. One person can use several of them, but each needs its own e-mail address. The testers also need three addresses without an account.
+  2. In the admin area on staging, prepare six accounts: one "Conference team" that also has the role "Reviewer", two "Reviewer", one "Final editor" (without the admin role), one admin (you) and one plain member with an invented name. One person can use several of them, but each needs its own e-mail address. The testers also need three addresses without an account.
   3. The testers make an invented conference, TEST28, as the first step of the sheet. It stays on staging.
-  4. The testers work through `docs/checks/release-5.md` next to the mockup, on a computer and then on a phone, using only invented abstracts and their own e-mail addresses, and send you the filled-in sheet. Pass it to Claude.
+  4. The testers work through `docs/checks/release-5.md` next to the mockup, on a computer and in three tasks also on a phone, using only invented abstracts and their own e-mail addresses, and send you the filled-in sheet. Pass it to Claude.
   5. Read the e-mail texts and the new wording that the hand-over notes list (in `docs/briefs/R5-*.md`) and tell Claude what to change, or that it is approved.
   6. Type `/done R5-27`.
 - **R5-28 Going live, and the ERNC28 Submit tab (about 30 minutes, then on the day the call opens).** After the cutover (R1-23), the release check, the privacy policy and R5-25 and R5-26.
