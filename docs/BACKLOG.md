@@ -110,7 +110,7 @@ Releases 0 to 3 and 8 are detailed (release 8 is built after release 3 and befor
 - Do: A scheduled command that dumps the database into private storage with the date in the name and removes dumps older than 30 days. A restore command that refuses to run on live without an explicit confirmation. Describe both in `docs/DEPLOY.md`.
 - Test: The dump command writes a file and prunes old ones.
 
-### [H] R0-13 Architecture review
+### [x] R0-13 Architecture review (2026-12-22)
 - Needs: R0-08
 - Tobi: Optional. Switch to Fable 5.2 and run `/review-architecture`. It reads the decisions, the backlog and the mockup, proposes the data model for releases 1 to 6 as `docs/DATA_MODEL.md`, and lists risks. It changes no code. `docs/DATA_MODEL.md` already holds release 2, written by `/plan-release`: the review extends it with the later releases and never rewrites the section of a release that is built; disagreements go into the review instead. If Tobi skips this, mark it `[x] skipped` and let the `planner` write `docs/DATA_MODEL.md` as part of `/plan-release`.
 
