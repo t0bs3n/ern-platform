@@ -15,7 +15,7 @@ on:
           - staging
           - live
       file:
-        description: 'Which backup: latest (the newest, also one made by an upload), or a name like db-2027-01-31-030000.sql.gz'
+        description: 'Which backup: latest, or a name like db-2027-01-31-030000.sql.gz'
         required: true
         default: latest
         type: string

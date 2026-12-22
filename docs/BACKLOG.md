@@ -692,7 +692,8 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: four parts at the same time (`scripts/test-part.php`), the test database in memory. The check "tests on MySQL" that `main` requires keeps its name and is green only when every part is.
 - Test: every test file is in exactly one part; the required job is red after a failed, canceled or skipped part.
 
-### [x] R1-62 Uploads and "Going back" are safe for the database (2026-12-22)
+### [!] R1-62 Uploads and "Going back" are safe for the database
+- Blocked 2026-12-22 after two review rounds with open findings under point 2. The work was undone; it is complete in the history of the branch `build/2026-12-22-R1-62` (commits d88f970 and 5046b97). Round 1 found, among others, two restores that overlap; that is repaired. Round 2 left two points. (a) An upload whose connection was lost can open the site between the start of a restore and its mark. Repair: `ern:restore-backup` shows the maintenance page once more directly after it wrote the mark and checks it, and `scripts/server.sh` looks at the mark and at the lock before every `artisan up`. (b) One sentence in `docs/DEPLOY.md` told Tobi to start a restore with `latest` when the red step names no copy; if the site is open again, that would replace good data. Repair: wait ten minutes, look at the site, and start it only if the "back in a minute" page still shows. Smaller points: the message about a damaged list of switches names the one file; the errors of the content seeder are hidden like those of `migrate`; tests for both. Tobi decides whether a third round is allowed.
 - Model: opus
 - Needs: none. Must be done before the cutover (R1-23).
 - Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, findings 2 and 3), taken over by Tobi on 22 December 2026.
@@ -704,7 +705,8 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - `docs/DEPLOY.md`: what the new messages mean, that every upload makes a backup, and the way out when a database change stopped half way (restore the backup made by that upload, then upload again).
 - Test: the order backup, then database change; a failed backup changes nothing; the first upload without tables; with the mark, an upload, a failed upload and going back leave the site closed; a restore that succeeds removes the mark, one that fails keeps it.
 
-### [x] R1-63 A restore keeps the switches a member turned off (2026-12-22)
+### [!] R1-63 A restore keeps the switches a member turned off
+- Blocked 2026-12-22 together with R1-62, on which it is built (it uses the mark of an unfinished restore). Built, tested and reviewed without an open finding under points 1 and 2; undone with it (commits 39e6804 and c13ddcd).
 - Model: opus
 - Needs: none. Must be done before the cutover (R1-23).
 - Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, finding 1), taken over by Tobi on 22 December 2026.

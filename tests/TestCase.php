@@ -24,8 +24,6 @@ abstract class TestCase extends BaseTestCase
         // The list of ended memberships (R1-32) goes to a temporary folder, never into the checkout's storage/.
         $this->erasureFolder = sys_get_temp_dir().'/ern-erasures-'.bin2hex(random_bytes(6));
         config(['ern.erasure_list' => $this->erasureFolder.'/ended-memberships.txt', 'ern.withdrawal_folder' => $this->erasureFolder]);
-        // The mark of an unfinished restore (R1-62) and the switches (R1-63) too.
-        config(['ern.restore_mark' => $this->erasureFolder.'-restore-unfinished.txt', 'ern.restore_lock' => $this->erasureFolder.'-restore.lock', 'ern.restore_switches' => $this->erasureFolder.'-restore-switches.txt']);
 
         // No test reaches the network. The leaked-password check (R1-36) is answered here; a test sets
         // $leakedPasswords or $leakCheckFailure. Any other outside request fails the test.
@@ -59,9 +57,6 @@ abstract class TestCase extends BaseTestCase
         \Illuminate\Http\Request::setTrustedHosts([]);
         if ($this->erasureFolder !== null && is_dir($this->erasureFolder)) {
             File::deleteDirectory($this->erasureFolder);
-        }
-        if ($this->erasureFolder !== null) {
-            File::delete([$this->erasureFolder.'-restore.lock', $this->erasureFolder.'-restore-unfinished.txt', $this->erasureFolder.'-restore-switches.txt', $this->erasureFolder.'-restore-switches-kept.txt']);
         }
         parent::tearDown();
     }

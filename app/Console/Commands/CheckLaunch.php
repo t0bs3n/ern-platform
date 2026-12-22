@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Backup\UnfinishedRestore;
 use App\Enums\Role;
 use App\Models\Page;
 use App\Models\SystemValue;
@@ -19,8 +18,6 @@ use Throwable;
  * on the site changes and stops if it fails. It lists every point that is not ready, each in one fixed
  * sentence that names the setting. It never prints a value: no sentence is built from a setting.
  * One of the points is that every admin has confirmed two-factor sign-in (R1-29), except on the very first upload.
- * While a restore has not finished (R1-62), the database is half filled: then only the settings, the folders and the files count, so that a
- * repair of the restore can be uploaded. That upload ends on the maintenance page.
  */
 #[Signature('ern:check-launch {--shared= : The folder with .env and .htaccess (default: ../../shared next to the release)}')]
 #[Description('Refuse to go live while the privacy policy or the live settings are not ready')]
@@ -41,13 +38,11 @@ class CheckLaunch extends Command
 
         $first = $this->isFirstUpload();
 
-        $unfinished = app(UnfinishedRestore::class)->exists();
-
         $problems = [
-            ...($unfinished ? $this->connectionProblems() : $this->privacyProblems($first)),
+            ...$this->privacyProblems($first),
             ...$this->settingProblems(),
-            ...($unfinished ? [] : $this->accountProblems()),
-            ...($unfinished ? [] : $this->twoFactorProblems($first)),
+            ...$this->accountProblems(),
+            ...$this->twoFactorProblems($first),
             ...$this->folderProblems(),
             ...$this->fileProblems(),
         ];
@@ -63,12 +58,6 @@ class CheckLaunch extends Command
             return self::FAILURE;
         }
 
-        if ($unfinished) {
-            $this->warn('A restore has not finished, so the database was not checked. The site stays on the maintenance page.');
-
-            return self::SUCCESS;
-        }
-
         $this->info('Ready to go live: the privacy policy and the live settings are in place.');
         $this->printNotes($first);
 
@@ -79,18 +68,6 @@ class CheckLaunch extends Command
     private function isFirstUpload(): bool
     {
         return ! file_exists($this->shared.'/.content-seeded');
-    }
-
-    /** @return list<string> */
-    private function connectionProblems(): array
-    {
-        try {
-            Schema::hasTable('pages');
-        } catch (Throwable) {
-            return ['The database cannot be reached with the settings in shared/.env.'];
-        }
-
-        return [];
     }
 
     /** @return list<string> */
