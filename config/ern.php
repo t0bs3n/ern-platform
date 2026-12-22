@@ -33,8 +33,8 @@ return [
         ],
     ],
 
-    // Where "Submit an abstract" for the upcoming conference leads, until our own
-    // submission form exists (release 5): the form on the current website.
+    // Where the Submit tab of a conference leads that does not take submissions on this site, until its
+    // call is over (R1-64): the form on the current website. Never used once this address is our own.
     'submission_url' => env('ERN_SUBMISSION_URL', 'https://esportsresearch.net/submission/'),
 
     // The podcast (R1-07). Episodes are YouTube video ids; the page only links to them.
@@ -139,6 +139,13 @@ return [
     'erasure_list' => storage_path('app/erasures/ended-memberships.txt'),
     // The month files of withdrawn permissions (R3-32): same protected folder, no key.
     'withdrawal_folder' => storage_path('app/erasures'),
+
+    // The mark of a restore that has not finished (R1-62, App\Backup\UnfinishedRestore). scripts/server.sh looks for the same file.
+    'restore_mark' => storage_path('app/restore-unfinished.txt'),
+    // Held by a restore for its whole run, and by an upload and going back (scripts/server.sh). Only one of them works at a time.
+    'restore_lock' => storage_path('app/restore.lock'),
+    // The switches that members had turned off, while a restore runs (R1-63, App\Members\MemberSwitches). Ids only, deleted at its end.
+    'restore_switches' => storage_path('app/restore-switches.txt'),
 
     // The encrypted backup copy (R1-34, docs/DEPLOY.md, "Encrypted copy off-site"). Only on live (and on staging for a test
     // with a throwaway key). The public key is not secret; the address, user and app password of the storage are: they live

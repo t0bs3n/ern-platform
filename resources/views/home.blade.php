@@ -57,7 +57,9 @@
                         @include('conferences._info', ['conference' => $event])
                         <div class="conference-tags" style="margin-bottom:0">
                             <a href="{{ route('conferences.show', [$event, 'call']) }}" class="badge-circle">Call for Abstracts</a>
-                            <a href="{{ route('conferences.submit', $event) }}" class="badge-circle">Submit</a>
+                            @if ($event->submissionWindow()->invites())
+                                <a href="{{ route('conferences.submit', $event) }}" class="badge-circle">Submit</a>
+                            @endif
                             <a href="{{ url('/code-of-conduct') }}" class="badge-circle">Code of Conduct</a>
                         </div>
                     </div>

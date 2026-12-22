@@ -20,6 +20,8 @@ class OldAddressesTest extends TestCase
         parent::setUp();
         $this->seed(ContentSeeder::class);
         config(['ern.concern.address' => 'ombudsperson@example.test']);
+        // After the move the old website's address is our own (R1-64).
+        config(['ern.submission_url' => config('app.url').'/submission/']);
         // R4-36: the old book addresses lead to the uploaded books; on live every book is uploaded before going live.
         Storage::fake('local');
         foreach (['ernc21', 'ernc22', 'ernc24', 'ernc25', 'ernc26'] as $slug) {

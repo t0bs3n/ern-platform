@@ -259,3 +259,7 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R5-15: The conference team can download the accepted abstracts as a spreadsheet for the Book of Abstracts.
 - 2026-12-22 R4-28: The conference pages work on a phone, by keyboard and without scripts. An abstract page with a linked researcher no longer shows an error to members.
 - 2026-12-22 R4-29: The check sheet for release 4 (`docs/checks/release-4.md`), with 22 tasks.
+- 2026-12-22 R1-64: After its deadline the Submit tab of ERNC27 says "The call is closed", and the old address of the form leads there instead of to "not found".
+- 2026-12-22 R1-62: Every upload saves the database before it changes it, and while a restore has not finished, neither an upload nor "Going back" opens the site.
+- 2026-12-22 R1-63: After a restore, a photo, a directory entry or a Discord name that a member had switched off stays off.
+- 2026-12-22 R5-24: The check sheet for release 5 (submissions, reviews, decisions) is written: docs/checks/release-5.md.

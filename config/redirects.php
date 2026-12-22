@@ -6,9 +6,6 @@
 | of the old address. The old news addresses (/2026/08/10/post-name/) are handled in
 | routes/web.php and lead to the post of the same name.
 |
-| Not here yet, because their new page does not exist:
-|   submission/  stays on the old site until our own submission form exists (release 5)
-|
 | Old addresses that are the same on the new site (about, news, imprint, get-involved)
 | need no line: they answer directly.
 */
@@ -18,6 +15,8 @@ return [
     'lectures' => '/teaching',
     'conference' => '/conferences',
     'getinvolved' => '/get-involved',
+    // R1-64: the old form. The tab never leads back here once this address is our own (SubmissionWindow::leadsToOldForm).
+    'submission' => '/conferences/ernc27/submit',
     'ernc21-summary' => '/conferences/ernc21',
     'ernc22-summary' => '/conferences/ernc22',
     'ernc24-summary' => '/conferences/ernc24',

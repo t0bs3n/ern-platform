@@ -23,7 +23,11 @@
                         @endforeach
                         <div style="grid-template-columns:8.5rem minmax(0,1fr)"><dt>Conference</dt><dd>{{ $conference->datesText() }}</dd></div>
                     </dl>
-                    <a href="{{ route('conferences.submit', $conference) }}" class="btn btn-primary x-btn-sm">Submit an abstract</a>
+                    @if ($conference->submissionWindow()->invites())
+                        <a href="{{ route('conferences.submit', $conference) }}" class="btn btn-primary x-btn-sm">Submit an abstract</a>
+                    @elseif ($conference->submissionWindow()->callIsOver())
+                        <p class="x-small x-muted" style="margin:0">The call is closed.</p>
+                    @endif
                 </div>
             </aside>
         </div>

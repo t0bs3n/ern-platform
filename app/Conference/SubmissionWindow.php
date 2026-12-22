@@ -32,6 +32,35 @@ class SubmissionWindow
         return $this->takesSubmissions() && now()->lessThan($this->conference->submission_deadline_at);
     }
 
+    /** The deadline has passed, whether the abstracts came through this site or the form on the old website (R1-64). */
+    public function callIsOver(): bool
+    {
+        return $this->conference->submission_deadline_at !== null && now()->greaterThanOrEqualTo($this->conference->submission_deadline_at);
+    }
+
+    /**
+     * The Submit tab leads to the form on the old website: the switch is off, the call is not over, and that address is not on this
+     * site. After the move the old address belongs to the platform and leads back to the tab, so without the last check it would go in a circle.
+     */
+    public function leadsToOldForm(): bool
+    {
+        return ! $this->takesSubmissions() && ! $this->callIsOver() && ! self::oldFormIsHere();
+    }
+
+    /** "Submit an abstract" may be offered: the form of this site is open, or the old one is still the way. */
+    public function invites(): bool
+    {
+        return $this->isOpen() || $this->leadsToOldForm();
+    }
+
+    private static function oldFormIsHere(): bool
+    {
+        $host = static fn (string $url): string => (string) preg_replace('/^www\./', '', strtolower((string) parse_url($url, PHP_URL_HOST)));
+        $old = $host((string) config('ern.submission_url'));
+
+        return $old === '' || $old === $host((string) config('app.url'));
+    }
+
     /** "Monday 8 January 2029, 23:59 (Raleigh time)": the deadline in the conference's zone, with the zone's name. */
     public function deadlineText(): ?string
     {

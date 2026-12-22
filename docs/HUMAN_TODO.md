@@ -4,7 +4,7 @@ Everything in the build that only you can do. Each point belongs to a task in `d
 
 Never type a password, a key or anything from the real member list into Claude Code. Passwords and keys go only into the server's `.env` file, GitHub's secrets, and the hosting's own customer area (mailbox, directory protection, cron job). Never into Claude Code, a chat or an e-mail. Claude reads none of them.
 
-## Overview: what still waits for you (as of 21 December 2026)
+## Overview: what still waits for you (as of 22 December 2026)
 
 The details of each point are further down under its task number. Merge the open pull request first.
 
@@ -20,7 +20,8 @@ The details of each point are further down under its task number. Merge the open
 - **Before the first assembly:** on About Us, link every board entry to the member's account (R8-36 leaves the board out of the discharge vote only for linked entries).
 - **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` and import the list again (`docs/DEPLOY.md`, "Places in the program").
 - **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
-- **R0-13:** the architecture review with the strongest model (Fable), switched on by you.
+- **R1-64, two questions:** where do ERNC27 authors send revised abstracts if the move comes before 31 March 2027? Is the ERNC27 deadline 23:59 Raleigh time?
+- **R1-63, one question:** if a database is lost or the list of switches is damaged, nobody knows what members had switched off. Should the site then open as the backup has it (built so), or hide photo, directory entry and Discord name of all members until they switch them on again?
 
 **Waiting for answers from others**
 - **R5-25:** the ERNC28 dates, strands and the approved call text (until then the ERNC27 call text stands in).
@@ -242,16 +243,16 @@ Real submissions never go to Claude, staging or GitHub. Staging and the tests us
   4. Type `/done R5-26`.
 - **R5-27 Release check (about three hours for the testers).**
   1. Start the upload to staging with its button on GitHub.
-  2. In the admin area on staging, give the testers the roles: one "Conference team", two "Reviewer", one "Final editor", one admin. Each needs an account; a role can share a person, but one tester also needs a plain member account (a second e-mail address of their own, an invented name).
-  3. The conference team tester switches the submission form on for the invented conference ERNC99 with a deadline a few days ahead.
-  4. The testers work through `docs/checks/release-5.md` next to the mockup, on a computer and then on a phone, using only invented abstracts and their own e-mail addresses, and send you the filled-in sheet. Pass it to Claude.
+  2. In the admin area on staging, prepare six accounts: one "Conference team" that also has the role "Reviewer", two "Reviewer", one "Final editor" (without the admin role), one admin (you) and one plain member with an invented name. One person can use several of them, but each needs its own e-mail address. The testers also need three addresses without an account.
+  3. The testers make an invented conference, TEST28, as the first step of the sheet. It stays on staging.
+  4. The testers work through `docs/checks/release-5.md` next to the mockup, on a computer and in three tasks also on a phone, using only invented abstracts and their own e-mail addresses, and send you the filled-in sheet. Pass it to Claude.
   5. Read the e-mail texts and the new wording that the hand-over notes list (in `docs/briefs/R5-*.md`) and tell Claude what to change, or that it is approved.
   6. Type `/done R5-27`.
 - **R5-28 Going live, and the ERNC28 Submit tab (about 30 minutes, then on the day the call opens).** After the cutover (R1-23), the release check, the privacy policy and R5-25 and R5-26.
   1. Upload to live with its button on GitHub (it ships the checked releases before it too).
   2. In the admin area on live, give the roles of R5-26.
   3. The conference team opens Admin area, Conference, ERNC28, fieldset "Submissions", and types the deadline, the dates and the strands of R5-25. They publish the Call for Abstracts text.
-  4. On the day the call opens, the conference team ticks "Take submissions on this site" for ERNC28. Leave it off for ERNC27: its Submit tab keeps leading to the current website.
+  4. On the day the call opens, the conference team ticks "Take submissions on this site" for ERNC28. Leave it off for ERNC27: its Submit tab says that the call is closed (R1-64).
   5. Send one test submission with your own e-mail address and an invented title, check the e-mail, then delete it as an admin (Admin area, Conference, ERNC28, Submissions, the submission, "Delete").
   6. Type `/done R5-28`.
 

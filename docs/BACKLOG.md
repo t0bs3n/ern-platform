@@ -525,6 +525,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35, R1-60 (the database in UTC, before real data is in it), R1-62, R1-63, R1-64
 - Tobi: After the ERNC27 decisions are out. Claude writes `docs/CUTOVER.md` with the steps for the day, the test of every redirect, the way back, and the archive of the old site. Tobi carries it out.
 - Also (security decisions, 7 December 2026): `docs/CUTOVER.md` sets live up first and runs the member import (R1-19) on live as a step of the day; real member data never goes to staging. Tobi ticks the "GitHub settings" checklist in `docs/DEPLOY.md` again, stores live's own SSH key (R1-35), gives live its own scheduler token of 64 characters, puts the backup public key into the live `.env` (R1-34), and does the hosting steps in `docs/HUMAN_TODO.md`, R1-23.
+- Also (R1-64): on live, check that the ERNC27 call text (page `ernc27-call-for-abstracts`) holds no link to the old form or to files of the old website, and that `/submission/` leads to the ERNC27 Submit tab, which says "The call is closed". Before the day, settle where ERNC27 authors send revised abstracts if the move comes before 31 March 2027 (question for Tobi).
 - Also (full review, 2026-11-26): `public/.htaccess` strips a trailing slash before Laravel redirects, so an old address like `/conference/` takes two redirects. Test every redirect on staging and, if needed, answer the old addresses in one step.
 
 ---
@@ -691,7 +692,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: four parts at the same time (`scripts/test-part.php`), the test database in memory. The check "tests on MySQL" that `main` requires keeps its name and is green only when every part is.
 - Test: every test file is in exactly one part; the required job is red after a failed, canceled or skipped part.
 
-### [ ] R1-62 Uploads and "Going back" are safe for the database
+### [x] R1-62 Uploads and "Going back" are safe for the database (2026-12-22)
 - Model: opus
 - Needs: none. Must be done before the cutover (R1-23).
 - Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, findings 2 and 3), taken over by Tobi on 22 December 2026.
@@ -703,7 +704,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - `docs/DEPLOY.md`: what the new messages mean, that every upload makes a backup, and the way out when a database change stopped half way (restore the backup made by that upload, then upload again).
 - Test: the order backup, then database change; a failed backup changes nothing; the first upload without tables; with the mark, an upload, a failed upload and going back leave the site closed; a restore that succeeds removes the mark, one that fails keeps it.
 
-### [ ] R1-63 A restore keeps the switches a member turned off
+### [x] R1-63 A restore keeps the switches a member turned off (2026-12-22)
 - Model: opus
 - Needs: none. Must be done before the cutover (R1-23).
 - Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, finding 1), taken over by Tobi on 22 December 2026.
@@ -715,7 +716,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - `docs/DATA_MODEL.md`: a line in the section on what a restore repeats.
 - Test: each switch off after the backup stays off, one switched on after it is not switched on, a member made after the backup is ignored, the photo address answers 404 after the restore, no name or address in the output.
 
-### [ ] R1-64 The ERNC27 Submit tab after the move
+### [x] R1-64 The ERNC27 Submit tab after the move (2026-12-22)
 - Model: sonnet
 - Needs: none. Must be done before the cutover (R1-23).
 - Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, finding 4). Tobi on 22 December 2026: the tab says "The call is closed".
@@ -3005,7 +3006,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: for a same-origin POST (`ConcernController::isSameSite`) from a guest to `submissions.mine.act`, `admin.conference.reviews.update` and the decision save, show the existing text-keeping page (the signed-out page for the member area; the expired pages for the review and the decision, adapted to say the sign-in ran out) with the posted text read-only and a "Sign in" link, built from the post alone, nothing looked up, nothing stored or logged. Every other guest request keeps the normal redirect to sign-in. Record the rule in docs/DECISIONS.md.
 - Test: for each of the three, an expired session with `Sec-Fetch-Site: same-origin` (CSRF on, not skipped) shows the text and stores nothing; a cross-site post and a GET get the normal sign-in redirect; the posted text is escaped; nothing about the row is shown.
 
-### [ ] R5-24 Release notes and check sheet
+### [x] R5-24 Release notes and check sheet (2026-12-22)
 - Model: sonnet
 - Needs: R5-23, R5-20, R5-15
 - Can: A person who did not build the release can check it.
@@ -3019,7 +3020,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - an author: "Revisions requested", revise, "Revision received", "Accepted" with "How to register";
   - an admin: stand in for the final editor after "I cannot decide this", delete a submission after the password check;
   - one task with the tester's own submission while holding the conference team role: the row says "Your own submission" and opens nothing;
-  - ERNC27's Submit tab still leads to the current website;
+  - ERNC27's Submit tab leads to the current website until its deadline, and says after it that the call is closed (R1-64);
   - the e-mails: each one arrives, reads as listed, and repeats nothing typed.
   - List what is not part of this release. Plain words.
 - Test: none. The check sheet is a document; the person who checks it in R5-27 is the test.
