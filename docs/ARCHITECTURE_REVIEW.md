@@ -2,7 +2,7 @@
 
 22 December 2026, on the state of main at `f58f37a`. Releases 1 to 6 and 8 are built, so this review looks mainly at the finished code. The findings, with file and line, are in the appendix. No code was changed.
 
-**Later the same day:** R1-44, R1-49, R1-59, R2-29, R5-42 and R8-40 were finished and merged (`fbddcb9`). They repair none of findings 1 to 20; the test gaps in finding 21 were not checked again. That new code was not reviewed here. Line numbers are those of `f58f37a`. Tobi took over findings 1 to 4 as R1-62, R1-63 and R1-64.
+**Later the same day:** R1-44, R1-49, R1-59, R2-29, R5-42 and R8-40 were finished and merged (`fbddcb9`). They repair none of findings 1 to 20; the test gaps in finding 21 were not checked again. That new code was not reviewed here. Line numbers are those of `f58f37a`. Tobi took over findings 1 to 4 as R1-62, R1-63 and R1-64. Finding 4 is repaired (R1-64). Findings 1 to 3 were built and undone after two review rounds; the tasks say what is left.
 
 ## Summary
 

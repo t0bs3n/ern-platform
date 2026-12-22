@@ -3008,7 +3008,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: for a same-origin POST (`ConcernController::isSameSite`) from a guest to `submissions.mine.act`, `admin.conference.reviews.update` and the decision save, show the existing text-keeping page (the signed-out page for the member area; the expired pages for the review and the decision, adapted to say the sign-in ran out) with the posted text read-only and a "Sign in" link, built from the post alone, nothing looked up, nothing stored or logged. Every other guest request keeps the normal redirect to sign-in. Record the rule in docs/DECISIONS.md.
 - Test: for each of the three, an expired session with `Sec-Fetch-Site: same-origin` (CSRF on, not skipped) shows the text and stores nothing; a cross-site post and a GET get the normal sign-in redirect; the posted text is escaped; nothing about the row is shown.
 
-### [ ] R5-24 Release notes and check sheet
+### [x] R5-24 Release notes and check sheet (2026-12-22)
 - Model: sonnet
 - Needs: R5-23, R5-20, R5-15
 - Can: A person who did not build the release can check it.
@@ -3022,7 +3022,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - an author: "Revisions requested", revise, "Revision received", "Accepted" with "How to register";
   - an admin: stand in for the final editor after "I cannot decide this", delete a submission after the password check;
   - one task with the tester's own submission while holding the conference team role: the row says "Your own submission" and opens nothing;
-  - ERNC27's Submit tab still leads to the current website;
+  - ERNC27's Submit tab leads to the current website until its deadline, and says after it that the call is closed (R1-64);
   - the e-mails: each one arrives, reads as listed, and repeats nothing typed.
   - List what is not part of this release. Plain words.
 - Test: none. The check sheet is a document; the person who checks it in R5-27 is the test.
