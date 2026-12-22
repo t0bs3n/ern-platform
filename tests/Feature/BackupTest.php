@@ -6,6 +6,8 @@ use App\Assembly\Attendance;
 use App\Assembly\CastBallot;
 use App\Assembly\UnfinishedVotes;
 use App\Backup\SqlDumper;
+use App\Backup\UnfinishedRestore;
+use App\Console\Commands\BackupDatabase;
 use App\Enums\Role;
 use App\Mail\BackupFailed;
 use App\Models\Assembly;
@@ -23,7 +25,9 @@ use App\Models\News;
 use App\Models\TeamSignIn;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
+use Illuminate\Console\Command;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -753,5 +757,167 @@ class BackupTest extends TestCase
         } finally {
             Artisan::call('up');
         }
+    }
+
+    // R1-62: the mark of an unfinished restore, and the backup of every upload.
+
+    private function brokenBackup(string $name = 'db-2027-01-01-000000.sql.gz'): string
+    {
+        Storage::disk('backups')->put($name, gzencode("INSERT INTO table_that_does_not_exist VALUES (1);\n".SqlDumper::END."\n"));
+
+        return $name;
+    }
+
+    public function test_the_mark_is_there_before_the_database_is_emptied_and_goes_when_the_restore_is_complete(): void
+    {
+        $this->travelTo('2027-02-03 01:30:00');
+        $this->artisan('ern:backup-database');
+        $mark = app(UnfinishedRestore::class);
+        $seen = null;
+        $this->app->instance(SqlDumper::class, new class($seen, $mark) extends SqlDumper
+        {
+            public function __construct(private mixed &$seen, private UnfinishedRestore $mark)
+            {
+                parent::__construct();
+            }
+
+            public function restore($in): void
+            {
+                $this->seen = [$this->mark->exists(), $this->isEmpty()];
+                parent::restore($in);
+            }
+        });
+        $this->travel(1)->minutes();
+
+        $this->artisan('ern:restore-backup')->assertSuccessful();
+
+        $this->assertSame([true, true], $seen);
+        $this->assertFalse($mark->exists());
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_a_failed_restore_keeps_the_mark_with_the_first_safety_copy_also_after_a_second_failure(): void
+    {
+        $path = config('ern.restore_mark');
+        $mark = app(UnfinishedRestore::class);
+        User::factory()->create(['first_name' => 'Before']);
+        $broken = $this->brokenBackup();
+
+        try {
+            $this->travelTo('2027-02-03 10:15:00');
+            $this->artisan('ern:restore-backup', ['file' => $broken])->assertFailed();
+            $good = 'db-2027-02-03-101500.sql.gz';
+            $this->assertSame($good, $mark->safetyCopy());
+            $this->assertSame('0600', substr(sprintf('%o', fileperms($path)), -4));
+            $this->assertStringNotContainsString('Before', (string) file_get_contents($path));
+
+            // Something ended the maintenance page: "latest" is refused all the same, and names the right file.
+            Artisan::call('up');
+            $this->artisan('ern:restore-backup')->expectsOutputToContain($good.', not "latest"')->assertFailed();
+
+            $this->travel(1)->minutes();
+            $this->artisan('ern:restore-backup', ['file' => $broken])
+                ->expectsOutputToContain('restore '.$good.'.')
+                ->expectsOutputToContain('The newest copy, db-2027-02-03-101600.sql.gz, holds the half-filled database. Do not use it.')->assertFailed();
+            $this->assertSame($good, $mark->safetyCopy());
+            $this->assertTrue(app()->isDownForMaintenance());
+
+            $this->travel(1)->minutes();
+            $this->artisan('ern:restore-backup', ['file' => $good])->assertSuccessful();
+            $this->assertFalse($mark->exists());
+            $this->assertFalse(app()->isDownForMaintenance());
+            $this->assertSame(1, User::where('first_name', 'Before')->count());
+        } finally {
+            Artisan::call('up');
+        }
+    }
+
+    public function test_a_restore_from_a_site_that_was_down_without_a_mark_does_not_name_a_copy_as_good(): void
+    {
+        $broken = $this->brokenBackup();
+        Artisan::call('down');
+        try {
+            $this->artisan('ern:restore-backup', ['file' => $broken])->expectsOutputToContain('the safety copy that the first red step named')->assertFailed();
+            $this->assertTrue(app(UnfinishedRestore::class)->exists());
+            $this->assertNull(app(UnfinishedRestore::class)->safetyCopy());
+        } finally {
+            Artisan::call('up');
+            // The tables back, for the clean-up of this test class.
+            Artisan::call('migrate:fresh', ['--force' => true]);
+        }
+    }
+
+    public function test_a_stop_before_the_database_changes_leaves_no_mark(): void
+    {
+        $this->artisan('ern:backup-database');
+        $backup = $this->backups()[0];
+        Mail::fake();
+        $this->app->instance(SqlDumper::class, $this->failingDump());
+
+        $this->artisan('ern:restore-backup', ['file' => $backup])->assertFailed();
+        $this->assertFalse(app(UnfinishedRestore::class)->exists());
+    }
+
+    public function test_a_mark_that_cannot_be_written_stops_before_the_database_changes(): void
+    {
+        $this->artisan('ern:backup-database');
+        User::factory()->create(['first_name' => 'Stays']);
+        config(['ern.restore_mark' => sys_get_temp_dir().'/no-such-folder-'.bin2hex(random_bytes(4)).'/mark.txt']);
+        $this->travel(1)->minutes();
+
+        $this->artisan('ern:restore-backup')->expectsOutputToContain('The database was not changed.')->assertFailed();
+
+        $this->assertSame(1, User::where('first_name', 'Stays')->count());
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_a_step_that_ends_with_an_error_code_fails_the_restore(): void
+    {
+        $this->artisan('ern:backup-database');
+        $this->travel(1)->minutes();
+        app(Kernel::class)->registerCommand(new class extends Command
+        {
+            protected $signature = 'db:wipe {--force}';
+
+            public function handle(): int
+            {
+                return self::FAILURE;
+            }
+        });
+
+        try {
+            $this->artisan('ern:restore-backup')->expectsOutputToContain('The site stays on the maintenance page.')->assertFailed();
+            $this->assertTrue(app(UnfinishedRestore::class)->exists());
+        } finally {
+            Artisan::call('up');
+        }
+    }
+
+    public function test_the_backup_of_an_upload_saves_nothing_only_when_there_are_no_tables(): void
+    {
+        $this->artisan('ern:backup-database', ['--no-prune' => true, '--skip-empty' => true])->expectsOutputToContain('Saved db-')->assertSuccessful();
+        $this->assertCount(1, $this->backups());
+
+        Mail::fake();
+        $this->app->instance(SqlDumper::class, new class extends SqlDumper
+        {
+            public function isEmpty(): bool
+            {
+                throw new \RuntimeException('not reachable');
+            }
+        });
+        try {
+            Artisan::call('ern:backup-database', ['--skip-empty' => true]);
+            $this->fail('An unreachable database is never "empty".');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('not reachable', $e->getMessage());
+        }
+
+        $this->app->forgetInstance(SqlDumper::class);
+        Artisan::call('db:wipe', ['--force' => true]);
+        $this->travel(1)->minutes();
+        $this->artisan('ern:backup-database', ['--no-prune' => true, '--skip-empty' => true])->expectsOutput(BackupDatabase::NOTHING_TO_SAVE)->assertSuccessful();
+        $this->assertCount(1, $this->backups());
+        Artisan::call('migrate', ['--force' => true]);
     }
 }

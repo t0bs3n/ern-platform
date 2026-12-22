@@ -140,6 +140,9 @@ return [
     // The month files of withdrawn permissions (R3-32): same protected folder, no key.
     'withdrawal_folder' => storage_path('app/erasures'),
 
+    // The mark of a restore that has not finished (R1-62, App\Backup\UnfinishedRestore). scripts/server.sh looks for the same file.
+    'restore_mark' => storage_path('app/restore-unfinished.txt'),
+
     // The encrypted backup copy (R1-34, docs/DEPLOY.md, "Encrypted copy off-site"). Only on live (and on staging for a test
     // with a throwaway key). The public key is not secret; the address, user and app password of the storage are: they live
     // only in the server's .env and never appear in a log, an output or a page. Empty: no copy, nothing is sent.

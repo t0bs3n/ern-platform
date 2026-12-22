@@ -147,6 +147,12 @@ class SqlDumper
     }
 
     /** MySQL and MariaDB (either connection name) write and read the same backups. */
+    /** Whether the database has no table at all (the very first upload). An unreachable database throws, it is never "empty". */
+    public function isEmpty(): bool
+    {
+        return $this->tables() === [];
+    }
+
     private function isMysql(): bool
     {
         return in_array($this->db->getDriverName(), ['mysql', 'mariadb'], true);

@@ -7,13 +7,14 @@ This page explains how the platform gets from GitHub onto the server, how to go 
 You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, GitHub checks that its own PHP fits the platform (if not, the upload stops before anything is sent) and packs the platform in a separate step that never has the server key. The package stays for one day on the run page as "ern-package". It holds only the public program code, no settings and no passwords. A second step, the only one with the server key, sends that package over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
 
 - connects the new folder to the shared settings and files
+- saves the database as a backup, behind the "back in a minute" page (R1-62; not on the very first upload, when there is nothing to save)
 - updates the database
 - loads the site content (on the very first upload only)
 - switches the site over to the new folder
 
 The last five uploads stay on the server, so you can go back.
 
-During the switch the site shows a short "back in a minute" page. If anything goes wrong before the switch, the site stays on the version it had before. Database updates that the new version had already made stay, and the message says so. After the switch, GitHub checks the site once more (see "Protection test"). If that last check fails, the new version is already live, and the message says so.
+During the switch the site shows a short "back in a minute" page. If anything goes wrong before the switch, the site stays on the version it had before. Database updates that the new version had already made stay, and the message says so and names the backup from before (see "If an upload stops while it changes the database"). After the switch, GitHub checks the site once more (see "Protection test"). If that last check fails, the new version is already live, and the message says so.
 
 For up to two minutes after an upload, the server can still answer some requests with the old version. This sorts itself out.
 
@@ -99,6 +100,19 @@ all-inkl reads `.user.ini` with a delay of up to 5 minutes after an upload. Afte
   - Usually nothing changed on the site, or it went back to the previous version by itself.
   - If the message starts with "The new version is live, but", the new version is already on the site. Look at the site, tell Claude, and go back if needed (see "Going back").
 
+### If an upload stops while it changes the database
+
+Every upload saves the database first and prints the name: "Saved the database first: db-2027-01-31-101500.sql.gz." No upload changes the database without this backup. What the red messages mean:
+
+| Message | What to do |
+|---|---|
+| "the database could not be saved first. Nothing in the database was changed." | Nothing is broken. Often the disk is full. Every admin gets an e-mail that names the step. Tell Claude. |
+| "the database has no tables, although an earlier upload filled it" | The setting `DB_DATABASE` in `shared/.env` probably names the wrong database. Nothing was changed. Tell Claude. |
+| "the upload failed while it changed the database ... Do not upload again yet." | The site is back, but the database may be changed half way. **Restore the backup that this message names, at once:** start **Restore a backup** and type that name, not `latest`. What members enter in between is only in the safety copy that the restore makes. Then tell Claude, who repairs the version before you upload again. If you did upload a second time, still use the name from the **first** red upload: the second one saved the half-changed database. |
+| "the site stays on the maintenance page, because a restore has not finished" | See "If a restore fails" under "Backups". |
+
+**No upload while a vote of the general assembly is open.** A backup leaves out who voted and the ballots. If it had to be restored, the vote would be canceled and held again.
+
 ## Uploading to live
 
 The same as for staging, with **Deploy to live**. In the field "Type the word live" type `live`. GitHub then asks you to approve: open the run and press **Review deployments**, tick `live`, press **Approve and deploy**.
@@ -128,6 +142,8 @@ If a new version does not behave, go back to the one before:
 1. **Actions**, then **Go back to the previous version**, then **Run workflow**.
 2. Choose the site (`staging` or `live`). For live, type `live` in the second field.
 3. For live, GitHub asks for your approval as with an upload: open the run, press **Review deployments**, tick `live`, press **Approve and deploy**.
+
+Going back is refused while a restore has not finished: it would open the site over a half-filled database. The message names the backup to restore first (see "If a restore fails" under "Backups").
 
 Going back only switches to a version that really was live. Uploads that stopped half-way are skipped and removed. The version you went back from is not offered again: if the next upload also misbehaves, going back lands on the last good version.
 
@@ -455,26 +471,27 @@ In the admin area, page **System**, the button **Send me a test e-mail** sends a
 
 ## Backups
 
-Every night at 03:00 UTC (04:00 German time in winter, 05:00 in summer) the platform saves its whole database into a private folder on the server, `ern-next/shared/storage/app/backups`, as a file named like `db-2027-01-31-030000.sql.gz` (the time in the name is UTC too). Backups older than 30 days are deleted by themselves. They hold personal data, and the privacy policy says how long they are kept. The folder can never be opened through the web.
+Every night at 03:00 UTC (04:00 German time in winter, 05:00 in summer) the platform saves its whole database into a private folder on the server, `ern-next/shared/storage/app/backups`, as a file named like `db-2027-01-31-030000.sql.gz` (the time in the name is UTC too). Every upload makes one more, right before it changes the database. Backups older than 30 days are deleted by themselves. They hold personal data, and the privacy policy says how long they are kept. The folder can never be opened through the web.
 
 The backup needs the scheduled job (see "Scheduled jobs"). Whether it ran shows on the server as a new file every morning, and on the System page as "Newest backup".
 
 Beside each nightly backup the platform makes an encrypted copy that only the key holders can open. It goes to ERN's cloud storage once a week. See "Encrypted copy off-site" below.
 
-If a backup fails, every admin gets an e-mail that names the step that failed (never an error text). If no backup was made for more than 26 hours, for example because the scheduled job stopped, the System page shows "The newest backup is older than a day. Check the scheduled job." After a restore, the safety copy counts as the newest backup, so the warning stays away for a day even if the nightly backup is broken.
+If a backup fails, every admin gets an e-mail that names the step that failed (never an error text). If no backup was made for more than 26 hours, for example because the scheduled job stopped, the System page shows "The newest backup is older than a day. Check the scheduled job." After a restore or an upload, the copy they made counts as the newest backup, so the warning stays away for a day even if the nightly backup is broken.
 
 The technical log files are kept 14 days. At the cutover, the live `.env` gets `LOG_DAILY_DAYS=14` next to `LOG_STACK=daily` (the staging example has both).
 
 **Restoring a backup:**
 
 1. **Actions**, then **Restore a backup**, then **Run workflow**.
-2. Choose the site. In "Which backup", leave `latest` for last night's backup, or type the name of an older one.
+2. Choose the site. In "Which backup", leave `latest` for the newest backup, or type the name of another one. The newest one is last night's, or the one made by an upload since then.
 3. For live, type `live` in the last field, and approve as with an upload.
 
 What a restore does:
 
 - It shows the "back in a minute" page while it works.
 - It saves the current state first, as the newest backup. A wrong restore can therefore be undone by restoring that file. Right after a restore, `latest` means this safety copy, not last night's backup.
+- It leaves a mark on the server that keeps the site closed until the restore is complete (R1-62).
 - It replaces the whole database with the backup.
 - It updates the database to the current version.
 - It runs the automatic clean-ups again, such as deleting declined applications older than 30 days.
@@ -557,7 +574,9 @@ After a restore, ask members who changed their password after the backup date to
 
 Before it changes anything, a restore reads the whole backup once. A backup that was cut off, for example because the disk was full, is refused with "incomplete or damaged", and nothing changes. Every backup made since December 2026 ends with a fixed last line, and the nightly backup checks its own file before it keeps it.
 
-If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude. If that second restore stops early too, the site stays on the same page. Always type the name of the safety copy from the **first** red step: `latest` is refused while the site is on that page, because the newest copy can hold the half-filled database. Do not upload or go back before that restore has worked: an upload would open the site on the half-filled database. While the site is on that page, the nightly backup does not run either.
+If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude. If that second restore stops early too, the site stays on the same page. Always type the name of the safety copy from the **first** red step: `latest` is refused while the site is on that page, because the newest copy can hold the half-filled database. While the site is on that page, the nightly backup does not run either.
+
+**Nothing else opens the site in between (R1-62).** From the moment a restore empties the database until it is complete, the file `ern-next/shared/storage/app/restore-unfinished.txt` lies on the server. It names the first safety copy and holds no personal data. While it is there, "Going back" is refused, and an upload puts the new version in place but leaves the site closed and the database alone. Its run is red on purpose and names the backup to restore. This way a repair of the restore itself can be uploaded. Only a restore that works removes the file. Never delete it by hand. If the site stays closed although you think the database is good, restore any backup by its name, then restore the safety copy which that run made.
 
 A backup from before R1-60 (the time columns, December 2026) can be restored as usual: **Restore a backup** turns its times around by itself. Never load a backup with another tool.
 

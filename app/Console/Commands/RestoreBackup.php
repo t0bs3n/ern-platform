@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Backup\SqlDumper;
+use App\Backup\UnfinishedRestore;
 use App\Conference\DecisionSender;
 use App\Conference\ReapplyAbstractTakeDowns;
 use App\Conference\ReapplySubmissionDeletions;
@@ -35,7 +36,7 @@ use Illuminate\Support\Facades\Storage;
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
  * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
- * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. It switches saved-search e-mails off again that a member stopped after the backup and takes press headlines down again that an editor took down after it, and sets every running saved search to count "new" from now (R6-10). Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). The output is public: it holds numbers, never a member's id or name.
+ * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. It switches saved-search e-mails off again that a member stopped after the backup and takes press headlines down again that an editor took down after it, and sets every running saved search to count "new" from now (R6-10). Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). From the moment the database is emptied until the restore is complete, a mark outside the database keeps the site closed (R1-62, UnfinishedRestore). The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -50,9 +51,12 @@ class RestoreBackup extends Command
         $disk = Storage::disk('backups');
         $file = (string) $this->argument('file');
         // After a failed restore the newest copy can be one of the half-filled database, made by a second try (R1-58).
-        $wasDown = app()->isDownForMaintenance();
+        // The mark of an unfinished restore (R1-62) counts like the maintenance page, also if something ended that page.
+        $mark = app(UnfinishedRestore::class);
+        $marked = $mark->exists();
+        $wasDown = $marked || app()->isDownForMaintenance();
         if ($file === 'latest' && $wasDown) {
-            $this->error('The site is on the maintenance page, so an earlier restore may have failed. Type the name of the safety copy that its red step named, not "latest". Nothing was changed.');
+            $this->error('The site is on the maintenance page, so an earlier restore may have failed. Type the name of the safety copy that its red step named'.($mark->safetyCopy() !== null ? ', '.$mark->safetyCopy() : '').', not "latest". Nothing was changed.');
 
             return self::FAILURE;
         }
@@ -144,8 +148,19 @@ class RestoreBackup extends Command
             return self::FAILURE;
         }
 
+        // From here on the database is not whole until the end. The mark is written first, so that also a killed restore leaves it (R1-62).
+        // If the site was down before without a mark, nobody knows whether the state saved now is a good one.
         try {
-            Artisan::call('db:wipe', ['--force' => true]);
+            $mark->begin($wasDown ? null : $safety);
+        } catch (\Throwable $e) {
+            $this->reopen($wasDown);
+            $this->error('The restore could not be prepared ('.class_basename($e).'). The database was not changed.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            $this->mustRun('db:wipe');
             $in = gzopen($disk->path($file), 'rb');
             try {
                 app(SqlDumper::class)->restore($in);
@@ -155,7 +170,7 @@ class RestoreBackup extends Command
             // The rows were written in UTC just now. A backup from before R1-60 still has the old columns: without this line the
             // migration would read them in the server's own zone, and every time would move by an hour or two.
             config(['database.stored_times_zone' => '+00:00']);
-            Artisan::call('migrate', ['--force' => true]);
+            $this->mustRun('migrate');
             // Before the clean-ups, so that a proposal deleted by rule leaves a unit that is already offline (R3-32).
             $backupTime = CarbonImmutable::createFromFormat('Y-m-d-His', substr($file, 3, 17), 'UTC');
             $withdrawn = app(ReapplyWithdrawals::class)($withdrawals, $backupTime);
@@ -203,12 +218,18 @@ class RestoreBackup extends Command
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
             $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);
+            // Last: from here on the database is whole. If the mark cannot be deleted, the site stays closed.
+            $mark->finish();
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');
-            $this->error($wasDown
-                ? 'To go back to the state before, restore the safety copy that the first red step named. The newest copy, '.$safety.', holds the half-filled database.'
-                : 'To go back to the state before, restore '.$safety.'.');
+            $good = $mark->safetyCopy() ?? ($wasDown ? null : $safety);
+            $this->error($good !== null
+                ? 'To go back to the state before, restore '.$good.'.'
+                : 'To go back to the state before, restore the safety copy that the first red step named.');
+            if ($wasDown) {
+                $this->error('The newest copy, '.$safety.', holds the half-filled database. Do not use it.');
+            }
 
             return self::FAILURE;
         }
@@ -240,6 +261,14 @@ class RestoreBackup extends Command
         $this->info('Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
 
         return self::SUCCESS;
+    }
+
+    /** A step without which the database is not whole: its error code counts as a failure, not only an exception. */
+    private function mustRun(string $command): void
+    {
+        if (Artisan::call($command, ['--force' => true]) !== self::SUCCESS) {
+            throw new \RuntimeException('The step '.$command.' failed.');
+        }
     }
 
     /** Ends the maintenance page after a stop that changed nothing, unless the site was down before this run started. */

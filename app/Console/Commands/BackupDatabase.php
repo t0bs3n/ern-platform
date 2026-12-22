@@ -17,9 +17,10 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Saves the whole database into private storage (R0-12): storage/app/backups/db-<date>.sql.gz.
- * Runs every night. Backups older than 30 days are deleted, also because they hold personal data.
+ * Runs every night, and before every upload changes the database (R1-62, scripts/server.sh). Backups older than 30 days are deleted, also
+ * because they hold personal data.
  */
-#[Signature('ern:backup-database {--no-prune : Keep old backups (used by the restore for its safety copy)}')]
+#[Signature('ern:backup-database {--no-prune : Keep old backups (used by the restore and by every upload)} {--skip-empty : Save nothing when the database has no tables yet (the first upload)}')]
 #[Description('Save the database into private storage and delete backups older than 30 days')]
 class BackupDatabase extends Command
 {
@@ -30,6 +31,9 @@ class BackupDatabase extends Command
 
     /** The System page warns when the newest backup is older than this (R1-39). */
     public const WARN_AFTER_HOURS = 26;
+
+    /** The answer of --skip-empty. scripts/server.sh looks for exactly this sentence. */
+    public const NOTHING_TO_SAVE = 'The database has no tables yet. Nothing to save.';
 
     /**
      * Fixed words for the failure e-mail: the step that failed, never an error text (R1-39).
@@ -54,6 +58,11 @@ class BackupDatabase extends Command
         $umask = null;
 
         try {
+            if ($this->option('skip-empty') && app(SqlDumper::class)->isEmpty()) {
+                $this->info(self::NOTHING_TO_SAVE);
+
+                return self::SUCCESS;
+            }
             $disk->makeDirectory('');
             $path = $disk->path($name);
 

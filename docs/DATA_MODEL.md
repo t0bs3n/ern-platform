@@ -110,6 +110,10 @@ Keeping periods (built by R1-39, see "Release 1: keeping periods" below): `conte
 
 The admin role alert (a fixed e-mail to every approved admin and to the person) has no table. It is sent after the database change is final; a failing e-mail is logged with ids only and never undoes the change.
 
+## Release 1: the mark of an unfinished restore (R1-62)
+
+`shared/storage/app/restore-unfinished.txt` (`ern.restore_mark`, `App\Backup\UnfinishedRestore`): not a table, because the database is empty at that moment. Line 1 is the file name of the first safety copy, or `unknown` when the site was down before without a mark. Line 2 is a fixed sentence. No personal data, readable by the owner only. Written by `ern:restore-backup` right before the database is emptied, never overwritten, deleted as the last step of a restore that succeeded. Read by `ern:restore-backup`, `ern:check-launch` and `scripts/server.sh`: while it is there, nothing ends the maintenance page.
+
 ## Release 3: withdrawn permissions after a restore (R3-32)
 
 **The record.** Text files outside the database, so that a restore cannot remove them: `storage/app/erasures/withdrawals-YYYY-MM.txt` (one file per UTC month; on the server `ern-next/shared/storage/app/erasures/`). Same folder as the list of ended memberships: mode 700, files 600, never served. Only `App\Teaching\WithdrawalRecord` writes them (it also writes and reads `submissions-YYYY-MM.txt` since R5-13 and R5-19, and writes and reads `searches-YYYY-MM.txt` (R6-06, R6-07) and `press-YYYY-MM.txt` (both read by R6-10) (R6-04)), only by adding lines (`a+`, one write under an exclusive lock, never truncated; a cut-off last line is ended with a line break before the next write). No key and no check line: the lines hold numbers, not something to hide.

@@ -692,7 +692,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: four parts at the same time (`scripts/test-part.php`), the test database in memory. The check "tests on MySQL" that `main` requires keeps its name and is green only when every part is.
 - Test: every test file is in exactly one part; the required job is red after a failed, canceled or skipped part.
 
-### [ ] R1-62 Uploads and "Going back" are safe for the database
+### [x] R1-62 Uploads and "Going back" are safe for the database (2026-12-22)
 - Model: opus
 - Needs: none. Must be done before the cutover (R1-23).
 - Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, findings 2 and 3), taken over by Tobi on 22 December 2026.
