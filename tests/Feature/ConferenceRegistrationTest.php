@@ -113,7 +113,7 @@ class ConferenceRegistrationTest extends TestCase
         $this->fill();
 
         $html = $this->get('/conferences/ernc27/registration')->assertOk()->getContent();
-        $this->assertStringContainsString('href="https://register.example.test/ernc27?a=1" target="_blank" rel="noopener noreferrer">Register at Invented Host</a>', $html);
+        $this->assertStringContainsString('href="https://register.example.test/ernc27?a=1" target="_blank" rel="noopener noreferrer">Register at Invented Host<span class="x-vh"> (opens in a new tab)</span></a>', $html);
         $this->assertStringNotContainsString('disabled', $this->main($html));
         $this->assertStringNotContainsString('The button opens the registration page', $html);
     }
@@ -155,7 +155,7 @@ class ConferenceRegistrationTest extends TestCase
     {
         $this->travelTo('2027-09-01 10:00:00');
         $this->fill(['registration_button' => null]);
-        $this->get('/conferences/ernc27/registration')->assertSee('>Register at Invented Host University (example)</a>', false);
+        $this->get('/conferences/ernc27/registration')->assertSee('>Register at Invented Host University (example)<span class="x-vh"> (opens in a new tab)</span></a>', false);
     }
 
     public function test_text_from_the_form_is_escaped(): void

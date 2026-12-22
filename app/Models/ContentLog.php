@@ -105,6 +105,9 @@ class ContentLog extends Model
     // An abstract draft was made from a submission (R5-14). Ids only.
     public const COPIED = 'copied';
 
+    // The accepted submissions were downloaded as a file (R5-15). The item is the conference.
+    public const EXPORTED = 'exported';
+
     public const LINKED = 'linked';
 
     // The abstracts of a conference were imported from a file (R4-08), no actor. The item is the conference.

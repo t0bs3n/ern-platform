@@ -3,9 +3,14 @@
 namespace Tests\Feature\Console;
 
 use App\Conference\AbstractImportFile;
+use App\Conference\ImportPlaces;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
+use App\Models\ConferenceRoom;
+use App\Models\ConferenceSession;
+use App\Models\ConferenceSlot;
 use App\Models\ContentLog;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
@@ -36,7 +41,8 @@ class ImportAbstractsTest extends TestCase
         parent::setUp();
         Storage::fake('local');
         $this->env('production');
-        $this->conference = Conference::factory()->create(['slug' => 'ernc27', 'name' => 'ERNC27']);
+        $this->conference = Conference::factory()->create(['slug' => 'ernc27', 'name' => 'ERNC27',
+            'start_date' => '2027-10-29', 'end_date' => '2027-10-31', 'timezone' => 'Europe/Berlin']);
     }
 
     private function env(string $env): void
@@ -173,7 +179,7 @@ class ImportAbstractsTest extends TestCase
         [$code, $out] = $this->importRun();
 
         $this->assertSame(0, $code, $out);
-        $this->assertStringContainsString('Imported 5 abstracts as drafts. Skipped 0 already imported. The file was deleted from the server. Next: the conference team checks the drafts under Conference, Abstracts, and publishes them.', $out);
+        $this->assertStringContainsString('Imported 5 abstracts as drafts. Skipped 0 already imported. Placed in the program: 1 talk, 1 new room, 1 new session. The file was deleted from the server. Next: the conference team checks the drafts under Conference, Abstracts, and publishes them.', $out);
         $all = ConferenceAbstract::query()->inBookOrder()->get();
         $this->assertCount(5, $all);
         $this->assertSame(['ERNC27-001', 'ERNC27-002', 'ERNC27-003', 'ERNC27-004', 'ERNC27-005'], $all->pluck('ref')->all());
@@ -216,7 +222,8 @@ class ImportAbstractsTest extends TestCase
 
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString("Trial run: nothing was written.\nRows read: 5\nReady to import: 5\n", $out);
-        $this->assertStringContainsString('Session details are not read yet: 1 row', $out);
+        $this->assertStringContainsString('To place in the program: 1 talk, 1 new room, 1 new session', $out);
+        $this->assertSame([0, 0, 0], [ConferenceSession::count(), ConferenceRoom::count(), ConferenceSlot::count()]);
         $this->assertStringContainsString('Notes: 0', $out);
         $this->assertStringContainsString('Problems: 0', $out);
         $this->assertSame(0, ConferenceAbstract::count());
@@ -377,6 +384,22 @@ class ImportAbstractsTest extends TestCase
             'page high' => [['Page' => '2001'], 'page not a whole number from 1 to 2000'],
             'page text' => [['Page' => '12a'], 'page not a whole number from 1 to 2000'],
             'page decimal' => [['Page' => '1.5'], 'page not a whole number from 1 to 2000'],
+            'place free text' => [['Session details' => 'Room 1, Monday'], ImportPlaces::FORM],
+            'place without room' => [['Session details' => 'Session 1; 2027-10-29; 09:00-09:20'], ImportPlaces::FORM],
+            'place empty room' => [['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; '], ImportPlaces::FORM],
+            'place without session' => [['Session details' => '; 2027-10-29; 09:00-09:20; Room 1'], ImportPlaces::FORM],
+            'place without end' => [['Session details' => 'Session 1; 2027-10-29; 09:00; Room 1'], ImportPlaces::FORM],
+            'place German date' => [['Session details' => 'Session 1; 29.10.2027; 09:00-09:20; Room 1'], ImportPlaces::FORM],
+            'place no such day' => [['Session details' => 'Session 1; 2027-10-32; 09:00-09:20; Room 1'], 'session day does not exist'],
+            'place wrong year' => [['Session details' => 'Session 1; 2026-10-29; 09:00-09:20; Room 1'], 'session day not near the conference'],
+            'place eight days before' => [['Session details' => 'Session 1; 2027-10-21; 09:00-09:20; Room 1'], 'session day not near the conference'],
+            'place no such time' => [['Session details' => 'Session 1; 2027-10-29; 09:00-24:10; Room 1'], ImportPlaces::FORM],
+            'place no such minute' => [['Session details' => 'Session 1; 2027-10-29; 09:00-09:70; Room 1'], ImportPlaces::FORM],
+            'place other digits' => [['Session details' => "Session 1; 2027-10-29; 0\u{0669}:00-09:20; Room 1"], ImportPlaces::FORM],
+            'place eight days after' => [['Session details' => 'Session 1; 2027-11-08; 09:00-09:20; Room 1'], 'session day not near the conference'],
+            'place ends first' => [['Session details' => 'Session 1; 2027-10-29; 09:20-09:20; Room 1'], 'session end not after its start'],
+            'place long session' => [['Session details' => str_repeat('s', 121).'; 2027-10-29; 09:00-09:20; Room 1'], 'session name too long'],
+            'place long room' => [['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; '.str_repeat('r', 81)], 'room name too long'],
             'control character' => [['Title' => "Bad\x01title"], 'control character in a field'],
         ];
     }
@@ -581,18 +604,273 @@ class ImportAbstractsTest extends TestCase
         $this->assertSame(['one', 'two'], $row->keywords);
     }
 
-    public function test_session_details_are_accepted_ignored_and_counted(): void
+    /** The program as the page shows it: session, room, reference, times in the conference's zone. @return list<string> */
+    private function program(): array
     {
-        $this->place($this->many([['Session details' => 'Room 1, Monday'], [], ['Session details' => 'Room 2']]));
+        return ConferenceSlot::query()->with(['session', 'room', 'conferenceAbstract'])->orderBy('starts_at')->orderBy('id')->get()
+            ->map(fn (ConferenceSlot $slot) => $slot->session->title.' | '.$slot->room->name.' | '.$slot->conferenceAbstract->ref.' | '
+                .$slot->startsIn('Europe/Berlin')->format('d H:i').'-'.$slot->endsIn('Europe/Berlin')->format('H:i'))->all();
+    }
 
-        [$trial, $out] = $this->importRun(['--dry-run' => true]);
-        $this->assertStringContainsString('Session details are not read yet: 2 rows', $out);
-        $this->assertStringNotContainsString('Room', $out);
+    public function test_session_details_place_the_talks_in_new_sessions_and_rooms(): void
+    {
+        $this->place($this->many([
+            ['Session details' => 'Session 1: Esports; and health; 2027-10-29; 9:00-9:20; Main Hall'],
+            ['Session details' => "session 1: esports; and health ;2027-10-29;09:20\u{2013}09:40;main hall"],
+            ['Session details' => 'Session 1: Esports; and health; 2027-10-29; 09:00-09:45; Room B'],
+            [],
+            ['Format' => 'Poster', 'Session details' => 'Posters; 2027-10-30; 12:00-13:00; Main Hall'],
+            // The same name on another day is another session; the clocks went back in the night before.
+            ['Session details' => 'Session 1: Esports; and health; 2027-10-31; 09:00-09:20; Room B'],
+        ]));
 
+        $expected = '5 talks, 2 new rooms, 3 new sessions';
+        [, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertStringContainsString('To place in the program: '.$expected."\n", $out);
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Placed in the program: '.$expected.'.', $out);
+        $this->assertSame([
+            'Session 1: Esports; and health | Main Hall | ERNC27-001 | 29 09:00-09:20',
+            'Session 1: Esports; and health | Room B | ERNC27-003 | 29 09:00-09:45',
+            'Session 1: Esports; and health | Main Hall | ERNC27-002 | 29 09:20-09:40',
+            'Posters | Main Hall | ERNC27-005 | 30 12:00-13:00',
+            'Session 1: Esports; and health | Room B | ERNC27-006 | 31 09:00-09:20',
+        ], $this->program());
+        $sessions = ConferenceSession::query()->orderBy('starts_at')->get();
+        $this->assertSame(['parallel', 'poster', 'parallel'], $sessions->pluck('kind')->all());
+        // UTC: two hours behind before the change, one hour after it.
+        $this->assertSame(['2027-10-29 07:00', '2027-10-30 10:00', '2027-10-31 08:00'], $sessions->map(fn ($s) => $s->starts_at->format('Y-m-d H:i'))->all());
+        $this->assertSame('2027-10-29 07:45', $sessions[0]->ends_at->format('Y-m-d H:i'));
+        $this->assertSame(['Main Hall', 'Room B'], ConferenceRoom::query()->orderBy('position')->pluck('name')->all());
+        // Not public, and one log line for the whole file.
+        $this->assertNull($this->conference->fresh()->program_published_at);
+        $this->assertSame(1, ContentLog::count());
+    }
+
+    public function test_a_time_that_the_clocks_skip_is_refused(): void
+    {
+        $this->conference->forceFill(['start_date' => '2027-03-27', 'end_date' => '2027-03-28'])->save();
+
+        $this->refused($this->many([['Session details' => 'Session 1; 2027-03-28; 02:30-03:30; Room 1']]), 'Row 2: session time does not exist on this day');
+    }
+
+    public function test_sessions_and_rooms_of_the_program_are_used_again(): void
+    {
+        $room = (new ConferenceRoom)->forceFill(['conference_id' => $this->conference->id, 'name' => 'Main Hall', 'position' => 4]);
+        $room->save();
+        $session = (new ConferenceSession)->forceFill(['conference_id' => $this->conference->id, 'title' => 'Session 1', 'kind' => 'plenary',
+            'starts_at' => '2027-10-29 07:00', 'ends_at' => '2027-10-29 08:00']);
+        $session->save();
+        $file = fn (string $time) => $this->many([['Session details' => 'SESSION 1; 2027-10-29; '.$time.'; main hall']]);
+
+        // Outside its times: refused by row number, nothing is written.
+        $this->refused($file('08:59-09:20'), 'Row 2: time outside this session in the program');
+        $this->refused($file('09:40-10:01'), 'Row 2: time outside this session in the program');
+
+        $this->place($file('09:00-10:00'));
         [$code, $out] = $this->importRun();
         $this->assertSame(0, $code, $out);
-        $this->assertSame(3, ConferenceAbstract::count());
-        $this->assertStringNotContainsString('Room', json_encode(ConferenceAbstract::all()->toArray()));
+        $this->assertStringContainsString('Placed in the program: 1 talk, 0 new rooms, 0 new sessions.', $out);
+        $slot = ConferenceSlot::sole();
+        $this->assertSame([$session->id, $room->id], [$slot->conference_session_id, $slot->conference_room_id]);
+        $this->assertSame('plenary', $session->fresh()->kind);
+        $this->assertSame([1, 1], [ConferenceSession::count(), ConferenceRoom::count()]);
+    }
+
+    public function test_the_program_of_another_conference_is_not_used(): void
+    {
+        $other = Conference::factory()->create();
+        (new ConferenceRoom)->forceFill(['conference_id' => $other->id, 'name' => 'Room 1', 'position' => 1])->save();
+        (new ConferenceSession)->forceFill(['conference_id' => $other->id, 'title' => 'Session 1', 'kind' => 'parallel', 'starts_at' => '2027-10-29 07:00', 'ends_at' => '2027-10-29 08:00'])->save();
+        $this->place($this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1']]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('1 talk, 1 new room, 1 new session.', $out);
+        $this->assertSame($this->conference->id, ConferenceSlot::sole()->session->conference_id);
+        $this->assertSame($this->conference->id, ConferenceSlot::sole()->room->conference_id);
+    }
+
+    public function test_a_later_file_places_abstracts_that_are_here_already_and_never_twice(): void
+    {
+        $this->place($this->many([[], []]));
+        $this->importRun();
+        $first = ConferenceAbstract::where('ref', 'ERNC27-001')->sole();
+        $first->fill(['title' => 'Corrected by the team'])->save();
+
+        $file = $this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1'], ['Session details' => 'Session 1; 2027-10-29; 09:20-09:40; Room 1']]);
+        $this->place($file);
+        [$code, $out] = $this->importRun();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Imported 0 abstracts as drafts. Skipped 2 already imported. Placed in the program: 2 talks, 1 new room, 1 new session.', $out);
+        $this->assertSame('Corrected by the team', $first->fresh()->title);
+        $this->assertSame(2, ContentLog::where('action', 'imported')->count());
+
+        // The team moves a talk. The same file again changes nothing, and its old time is no problem.
+        $slot = ConferenceSlot::where('conference_abstract_id', $first->id)->sole();
+        $slot->forceFill(['starts_at' => '2027-10-29 12:00', 'ends_at' => '2027-10-29 12:20'])->save();
+        $this->place($file);
+        [$code, $out] = $this->importRun();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('In the program already (place not changed): 2', $out);
+        $this->assertStringNotContainsString('Placed in the program', $out);
+        $this->assertSame('2027-10-29 12:00', $slot->fresh()->starts_at->format('Y-m-d H:i'));
+        $this->assertSame([2, 1, 1], [ConferenceSlot::count(), ConferenceRoom::count(), ConferenceSession::count()]);
+        $this->assertSame(2, ContentLog::where('action', 'imported')->count());
+    }
+
+    public function test_names_that_differ_only_in_accents_are_one_room_as_the_database_has_it(): void
+    {
+        $this->place($this->many([
+            ['Session details' => 'Größe; 2027-10-22; 09:00-09:20; Hörsaal'], // seven days before is allowed
+            ['Session details' => 'GROSSE; 2027-10-22; 09:20-09:40; HORSAAL'],
+            ['Session details' => 'GROSSE; 2027-10-22; 09:40-10:00; Œuvre'],
+            ['Session details' => 'GROSSE; 2027-10-22; 10:00-10:20; OEUVRE'],
+            ['Session details' => 'Session 2; 2027-11-07; 09:00-09:20; 会議室'],
+            ['Session details' => 'Session 2; 2027-11-07; 09:00-09:20; 講堂'],
+        ]));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('Placed in the program: 6 talks, 4 new rooms, 2 new sessions.', $out);
+    }
+
+    public function test_two_sessions_of_one_name_use_the_one_that_fits(): void
+    {
+        $make = function (string $from, string $to): ConferenceSession {
+            $session = (new ConferenceSession)->forceFill(['conference_id' => $this->conference->id, 'title' => 'Posters', 'kind' => 'poster', 'starts_at' => $from, 'ends_at' => $to]);
+            $session->save();
+
+            return $session;
+        };
+        $make('2027-10-29 07:00', '2027-10-29 08:00');
+        $second = $make('2027-10-29 12:00', '2027-10-29 14:00');
+        $file = $this->many([['Session details' => 'Posters; 2027-10-29; 14:00-15:00; Room 1']]);
+
+        $third = $make('2027-10-29 12:00', '2027-10-29 13:00');
+        $this->refused($file, 'Row 2: more than one session of this name fits');
+
+        $third->delete();
+        $this->place($file);
+        $this->assertSame(0, $this->importRun()[0]);
+        $this->assertSame($second->id, ConferenceSlot::sole()->conference_session_id);
+    }
+
+    public function test_a_hidden_abstract_gets_no_place_and_a_removed_talk_is_named_before_it_comes_back(): void
+    {
+        $file = $this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1'], ['Session details' => 'Session 1; 2027-10-29; 09:20-09:40; Room 1']]);
+        $this->place($file);
+        $this->importRun();
+        ConferenceSlot::query()->delete();
+        ConferenceAbstract::where('ref', 'ERNC27-001')->sole()->forceFill(['status' => ConferenceAbstract::HIDDEN])->save();
+        $this->place($file);
+
+        [, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertStringContainsString("To place in the program: 1 talk, 0 new rooms, 0 new sessions\nHere already, placed now: rows 3\n", $out);
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame('ERNC27-002', ConferenceSlot::sole()->conferenceAbstract->ref);
+    }
+
+    public function test_a_database_error_while_placing_names_its_row_and_keeps_nothing(): void
+    {
+        $this->place($this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1'], ['Session details' => 'Session 1; 2027-10-29; 09:20-09:40; Room 1'], []]));
+        $count = 0;
+        ConferenceSlot::creating(function () use (&$count) {
+            if (++$count === 2) {
+                throw new \RuntimeException('Session 1 in Room 1');
+            }
+        });
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('The database refused row 3 (RuntimeException). Nothing was imported.', $out);
+        $this->assertStringNotContainsString('Room 1', $out);
+        $this->assertSame([0, 0, 0, 0], [ConferenceAbstract::count(), ConferenceSlot::count(), ConferenceRoom::count(), ConferenceSession::count()]);
+    }
+
+    public function test_a_public_program_stays_public_and_the_output_says_so(): void
+    {
+        $this->conference->forceFill(['program_published_at' => '2027-10-01 10:00:00'])->save();
+        $this->place($this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1']]));
+
+        [, $out] = $this->importRun();
+
+        $this->assertStringContainsString('The program of this conference is public: a placed talk shows at once if its abstract is published, otherwise as soon as it is.', $out);
+        $this->assertSame('2027-10-01 10:00:00', $this->conference->fresh()->program_published_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_a_session_or_zone_changed_after_the_check_stops_the_import(): void
+    {
+        $this->place($this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1']]));
+        $change = null;
+        // The first query of the import itself locks the conference; just before it, somebody else saves.
+        Event::listen(TransactionBeginning::class, function () use (&$change) {
+            if ($change !== null) {
+                [$run, $change] = [$change, null];
+                $run();
+            }
+        });
+
+        $change = fn () => DB::table('conference_sessions')->insert(['conference_id' => $this->conference->id, 'title' => 'Session 1', 'kind' => 'parallel',
+            'starts_at' => '2027-10-29 09:00', 'ends_at' => '2027-10-29 10:00', 'created_at' => now(), 'updated_at' => now()]);
+        [$code, $out] = $this->importRun();
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Row 2: time outside this session in the program. Nothing was imported.', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+
+        $change = fn () => DB::table('conferences')->where('id', $this->conference->id)->update(['timezone' => 'Asia/Tokyo']);
+        [$code, $out] = $this->importRun();
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('The time zone of the conference was changed at the same moment. Nothing was imported.', $out);
+        $this->assertSame([0, 0, 0], [ConferenceAbstract::count(), ConferenceSlot::count(), ConferenceRoom::count()]);
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_an_abstract_hidden_or_placed_after_the_check_is_left_alone(): void
+    {
+        $file = $this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1'], ['Session details' => 'Session 1; 2027-10-29; 09:20-09:40; Room 1'], ['Session details' => 'Session 1; 2027-10-29; 09:40-10:00; Room 1']]);
+        $this->place($file);
+        $this->importRun();
+        ConferenceSlot::query()->where('starts_at', '<', '2027-10-29 07:40')->delete();
+        $this->place($file);
+        $change = function () {
+            ConferenceAbstract::where('ref', 'ERNC27-001')->update(['status' => ConferenceAbstract::HIDDEN]);
+            $slot = ConferenceSlot::sole()->replicate();
+            $slot->forceFill(['conference_abstract_id' => ConferenceAbstract::where('ref', 'ERNC27-002')->sole()->id, 'starts_at' => '2027-10-29 07:30'])->save();
+        };
+        Event::listen(TransactionBeginning::class, function () use (&$change) {
+            if ($change !== null) {
+                [$run, $change] = [$change, null];
+                $run();
+            }
+        });
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame(['ERNC27-002', 'ERNC27-003'], ConferenceSlot::query()->orderBy('starts_at')->get()->map(fn ($slot) => $slot->conferenceAbstract->ref)->all());
+        $this->assertSame('07:30', ConferenceSlot::query()->orderBy('starts_at')->first()->starts_at->format('H:i'));
+    }
+
+    public function test_a_published_abstract_that_gets_its_place_later_shows_in_a_public_program(): void
+    {
+        $this->place($this->many([['Title' => 'An invented talk that is public']]));
+        $this->importRun();
+        ConferenceAbstract::sole()->forceFill(['status' => ConferenceAbstract::PUBLISHED])->save();
+        $this->conference->forceFill(['program_published_at' => '2027-10-01 10:00:00'])->save();
+        $this->place($this->many([['Title' => 'An invented talk that is public', 'Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1']]));
+
+        $this->assertSame(0, $this->importRun()[0]);
+
+        $this->assertSame(1, ConferenceSlot::count());
+        $this->get('/conferences/'.$this->conference->slug.'/program')->assertOk()->assertSee('An invented talk that is public');
     }
 
     public function test_a_withheld_title_is_imported_without_a_recording_and_counted(): void
@@ -698,7 +976,7 @@ class ImportAbstractsTest extends TestCase
         });
         $content = $this->fixture();
         $words = ['invented players', 'Alex Example', 'Sam Sample', 'Kim Instance', 'Sample Institute', '(example)', 'Example University', 'sample data',
-            'fictional play', 'invented paper', 'Journal of Nothing', 'opens the first section', 'invented poster', 'Room 1', 'Pat Placeholder',
+            'fictional play', 'invented paper', 'Journal of Nothing', 'opens the first section', 'invented poster', 'Room 1', 'Invented matters', '2027-10-29', 'Pat Placeholder',
             'invented topics', 'practice with invented', 'Authors (byline)', 'Introduction'];
 
         $outputs = [];

@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * One talk or item at a time and place (R4-12, docs/DATA_MODEL.md "Release 4"). A talk has an abstract; an item
- * (a keynote, a break) has a title and a speaker line. Times are UTC. The program editor is the only writer; the
+ * (a keynote, a break) has a title and a speaker line. Times are UTC. Written by the program editor and by the abstract import (R4-17); the
  * session, room, abstract and times are set with forceFill().
  */
 #[Fillable(['title', 'speaker_line'])]

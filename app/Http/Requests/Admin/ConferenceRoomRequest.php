@@ -6,7 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
-/** Adding and renaming a room of a conference (R4-11). Its errors go into the bag "room", shown above the list of rooms. */
+/** Adding and renaming a room of a conference (R4-11). Its errors go into the bag "room", shown at the field of the form that was sent. */
 class ConferenceRoomRequest extends FormRequest
 {
     protected $errorBag = 'room';

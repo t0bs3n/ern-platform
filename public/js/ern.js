@@ -736,11 +736,21 @@
             button.querySelector('[data-ag-on]').hidden = !pressed;
             button.querySelector('[data-ag-off]').hidden = pressed;
         };
+        // The page came back from the browser's history after the normal post: the buttons work again.
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                Array.prototype.forEach.call(forms, function (form) { form.querySelector('button').removeAttribute('aria-disabled'); });
+            }
+        });
         Array.prototype.forEach.call(forms, function (form) {
             form.addEventListener('submit', function (event) {
                 event.preventDefault();
                 var button = form.querySelector('button');
-                button.disabled = true;
+                // Not `disabled`: that would take the keyboard focus away from the button.
+                if (button.getAttribute('aria-disabled') === 'true') {
+                    return;
+                }
+                button.setAttribute('aria-disabled', 'true');
                 fetch(form.action, {
                     method: 'POST',
                     body: new FormData(form),
@@ -760,7 +770,7 @@
                     }
                     say(typeof data.message === 'string' ? data.message : '');
                     showClashes(data);
-                    button.disabled = false;
+                    button.removeAttribute('aria-disabled');
                 }, function () {
                     // Only a failed request or a status other than 200 falls back to the normal post.
                     form.submit();

@@ -196,7 +196,7 @@ class ConferenceAbstractRecordingTest extends TestCase
 
         $html = $this->actingAs($this->team)->get($this->url($abstract))->getContent();
 
-        $this->assertMatchesRegularExpression('#<a class="x-link" href="https://www\.youtube\.com/watch\?v='.self::ID.'" target="_blank" rel="noopener noreferrer">Open the recording</a>#', $html);
+        $this->assertMatchesRegularExpression('#<a class="x-link" href="https://www\.youtube\.com/watch\?v='.self::ID.'" target="_blank" rel="noopener noreferrer">Open the recording<span class="x-vh"> \(opens in a new tab\)</span></a>#', $html);
         $this->actingAs($this->team)->get($this->url($this->make()))->assertDontSee('Open the recording');
     }
 

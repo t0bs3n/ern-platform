@@ -55,7 +55,7 @@ class ConferenceAbstractPageTest extends TestCase
             ->assertSee('Conference abstract, as printed in the EXCONFPAGE Book of Abstracts')
             ->assertSee('Panel')
             ->assertSee('Invented title one')
-            ->assertSee('<h3>Methods</h3>', false)
+            ->assertSee('<h2>Methods</h2>', false)
             ->assertSee('<p>First paragraph.</p>', false)
             ->assertSee('<p>Second paragraph.</p>', false)
             ->assertSee('A keyword shows all EXCONFPAGE abstracts that carry it.')

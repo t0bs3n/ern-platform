@@ -2468,12 +2468,12 @@ More answers from Tobi on 12 December 2026:
   - Built with `App\Calendar\IcsWriter`: one event per talk with the title, the room, the link to the abstract, start and end with the conference's zone. No author or speaker name goes into the file (as decided for lectures). Not a feed: no address to subscribe to.
 - Test: the file is valid and carries the zone; only public slots of this conference; another member's agenda never appears; no name in the file; headers; guest limits; access as stated for the release.
 
-### [ ] R4-17 Program places from the import file
+### [x] R4-17 Program places from the import file (2026-12-22)
 - Model: opus
 - Needs: R4-08, R4-12
 - Can: When the abstracts file also holds day, time and room, the import places the talks into the program, so the conference team does not type a hundred slots.
 - Mockup: none: part of the import, no screen
-- Do: The optional column "Session details" of the export (R4-07; empty until the program is made, its form still to be shown by Tobi with an invented example) in the import of R4-08, giving session, date, start, end and room (all or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
+- Do: The optional column "Session details" of the export (R4-07; empty until the program is made; form agreed with Tobi on 22 December 2026: `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A`) in the import of R4-08, giving session, date, start, end and room (all or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
 - Test: with an invented file: placing, rooms and sessions reused by name, half-filled program columns refused by row number, times across a daylight saving change, the program stays unpublished, a second run does not place a talk twice.
 
 ### [x] R4-18 Sponsors in the Conference tab: levels, logos and links (2026-12-12)
@@ -2559,7 +2559,7 @@ More answers from Tobi on 12 December 2026:
 - Answered 2026-12-21: books of ERNC21, ERNC22, ERNC24, ERNC25 and ERNC26, all under 3 MB, in the ERN folder; ERNC21 and ERNC22 print the authors' e-mail addresses (shown as printed); ERNC23 did not take place (no conference page, no book). The upload limit moved to R4-38.
 - Tobi: See `docs/HUMAN_TODO.md`, R4-27. Collect the published PDFs of the past Books of Abstracts (they are public), check that each is under 40 MB, and set the PHP upload limits of staging and live so that they fit. Keep the originals in the ERN folder: the files are not part of the nightly backup.
 
-### [ ] R4-28 Accessibility and phone pass
+### [x] R4-28 Accessibility and phone pass (2026-12-22)
 - Model: sonnet
 - Needs: R4-10, R4-16, R4-17, R4-19, R4-21, R4-22, R4-32, R4-33, R4-34, R4-35
 - Can: Every page of release 4 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.
@@ -2569,7 +2569,7 @@ More answers from Tobi on 12 December 2026:
   - With scripts off, check: abstracts search and filters, the abstract page with its recording link, the program with day chips and "My agenda", adding and removing as a member, the calendar file, every Conference tab form. Extend the R1-20 test to the new public addresses. Write what could only be checked by reading the code into the hand-over note (the guest agenda needs scripts by design).
 - Test: every new public address answers 200 with exactly one h1 and a title; the abstract page and the program contain no external script, frame or image in their first response; no `{!!` in the new views. In a browser with a set time zone (R4-33): the second time, "next day", "previous day", the changed "All times" line, and the member clash notice built after pressing the plus.
 
-### [ ] R4-29 Release notes and check sheet
+### [x] R4-29 Release notes and check sheet (2026-12-22)
 - Model: sonnet
 - Needs: R4-28, R4-23
 - Can: A person who did not build the release can check it.
@@ -2917,7 +2917,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The limits of the form make every copy fit the limits of `conference_abstracts` (a test with every field at its limit).
 - Test: only accepted and sent ones are copied, once; a second press copies nothing new; the abstract holds no e-mail address; a field at its limit fits; the abstract is a draft and not public; access as stated for the release.
 
-### [ ] R5-15 Export of accepted abstracts for the Book of Abstracts
+### [x] R5-15 Export of accepted abstracts for the Book of Abstracts (2026-12-22)
 - Model: opus
 - Needs: R5-14, R4-08
 - Can: Whoever lays out the Book of Abstracts downloads the accepted abstracts as one spreadsheet file.

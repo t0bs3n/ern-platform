@@ -53,6 +53,7 @@ use App\Http\Controllers\Admin\SubmissionAbstractController;
 use App\Http\Controllers\Admin\SubmissionContactController;
 use App\Http\Controllers\Admin\SubmissionDecisionController;
 use App\Http\Controllers\Admin\SubmissionDeleteController;
+use App\Http\Controllers\Admin\SubmissionExportController;
 use App\Http\Controllers\Admin\SubmissionReviewerController;
 use App\Http\Controllers\Admin\SubmissionSendController;
 use App\Http\Controllers\Admin\SystemController;
@@ -607,6 +608,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::middleware('can:manage-conference')->prefix('conference/{conference}/submissions')->name('admin.conference.submissions.')->scopeBindings()->group(function () {
         Route::get('abstracts', [SubmissionAbstractController::class, 'confirm'])->name('abstracts');
         Route::post('abstracts', [SubmissionAbstractController::class, 'store'])->name('abstracts.store');
+        // The accepted abstracts as a file for the Book of Abstracts (R5-15).
+        Route::get('export.csv', SubmissionExportController::class)->middleware('throttle:submission-export')->name('export');
     });
 
     // Content tab (R1-01): news and pages, for editors.

@@ -78,13 +78,11 @@ final class AbstractImportText
             if ($line === '') {
                 continue;
             }
-            if (preg_match('/^(\p{Lu}[\p{L}\p{N} &,\-\/\'’]{0,59}):\s*(.*)$/su', $line, $m) === 1) {
-                $heading = trim($m[1]);
-                if ($heading !== '' && count(preg_split('/\s+/', $heading) ?: []) <= 4) {
-                    $rows[] = ['heading' => $heading, 'text' => trim($m[2])];
+            $start = self::headingOf($line);
+            if ($start !== null) {
+                $rows[] = $start;
 
-                    continue;
-                }
+                continue;
             }
             if ($rows === []) {
                 $rows[] = ['heading' => '', 'text' => $line];
@@ -95,6 +93,17 @@ final class AbstractImportText
         }
 
         return $rows;
+    }
+
+    /** The heading and the rest of a trimmed line that starts a section, or null for any other line. @return array{heading: string, text: string}|null */
+    public static function headingOf(string $line): ?array
+    {
+        if (preg_match('/^(\p{Lu}[\p{L}\p{N} &,\-\/\'’]{0,59}):\s*(.*)$/su', $line, $m) !== 1) {
+            return null;
+        }
+        $heading = trim($m[1]);
+
+        return $heading !== '' && count(preg_split('/\s+/', $heading) ?: []) <= 4 ? ['heading' => $heading, 'text' => trim($m[2])] : null;
     }
 
     /** Removes bold marks: ** and the tags b and strong, in any case. */

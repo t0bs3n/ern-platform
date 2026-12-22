@@ -2,7 +2,12 @@
 
 @section('panel')
     @include('admin.conference._nav', ['part' => 'program'])
-    @php($roomErrors = $errors->getBag('room')->all())
+    @php
+        // The error of a room stands at its field: the hidden field says which of the forms was sent. A refused removal has no field:
+        // the notice at the top of the page says it.
+        $sent = old('room_form');
+        $sent = is_string($sent) && $errors->getBag('room')->hasAny(['name', 'position']) ? $sent : null;
+    @endphp
     <div class="x-card x-stack" style="gap:1rem">
         <div class="x-row x-between">
             <h2 class="x-card-h" style="margin:0">Program of {{ $conference->name }}</h2>
@@ -33,20 +38,15 @@
 
     <div class="x-card x-stack" style="gap:1rem">
         <h2 class="x-card-h" style="margin:0">Rooms</h2>
-        @if ($roomErrors !== [])
-            <div role="alert" class="x-stack" style="gap:.25rem">
-                @foreach ($roomErrors as $message)
-                    <p class="x-small" style="margin:0;color:hsl(var(--destructive))">{{ $message }}</p>
-                @endforeach
-            </div>
-        @endif
         @forelse ($rooms as $room)
             <div class="x-row" style="align-items:flex-end;flex-wrap:wrap">
                 <form class="x-row" style="align-items:flex-end;flex-wrap:wrap" method="POST" action="{{ route('admin.conference.program.rooms.update', [$conference, $room]) }}">
                     @csrf
                     @method('PUT')
-                    <x-field name="name" :id="'room-name-'.$room->id" label="Room name" :value="$room->name" />
-                    <x-field name="position" :id="'room-position-'.$room->id" label="Order" type="number" min="0" max="65535" :value="$room->position" />
+                    @php($mine = $sent === (string) $room->id)
+                    <input type="hidden" name="room_form" value="{{ $room->id }}">
+                    <x-field name="name" :id="'room-name-'.$room->id" label="Room name" :value="$mine ? old('name') : $room->name" :bag="$mine ? 'room' : 'default'" />
+                    <x-field name="position" :id="'room-position-'.$room->id" label="Order" type="number" min="0" max="65535" :value="$mine ? old('position') : $room->position" :bag="$mine ? 'room' : 'default'" />
                     <button class="btn btn-outline x-btn-sm" type="submit">Rename<span class="x-vh"> {{ $room->name }}</span></button>
                 </form>
                 <form method="POST" action="{{ route('admin.conference.program.rooms.destroy', [$conference, $room]) }}">
@@ -61,8 +61,9 @@
 
         <form class="x-row" style="align-items:flex-end;flex-wrap:wrap" method="POST" action="{{ route('admin.conference.program.rooms.store', $conference) }}">
             @csrf
-            <x-field name="name" id="room-name-new" label="New room" placeholder="Main Hall" />
-            <x-field name="position" id="room-position-new" label="Order" type="number" min="0" max="65535" :value="$rooms->count() + 1" />
+            <input type="hidden" name="room_form" value="new">
+            <x-field name="name" id="room-name-new" label="New room" placeholder="Main Hall" :value="$sent === 'new' ? old('name') : null" :bag="$sent === 'new' ? 'room' : 'default'" />
+            <x-field name="position" id="room-position-new" label="Order" type="number" min="0" max="65535" :value="$sent === 'new' ? old('position') : $rooms->count() + 1" :bag="$sent === 'new' ? 'room' : 'default'" />
             <button class="btn btn-primary x-btn-sm" type="submit">Add a room</button>
         </form>
     </div>

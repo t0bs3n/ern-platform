@@ -120,4 +120,15 @@ class ConferenceOwnTimeTest extends TestCase
         // The clash lines the script builds ask the block for the same text.
         $this->assertSame(2, substr_count($script, 'window.ernOwnTime(line)'));
     }
+
+    public function test_the_agenda_button_keeps_the_keyboard_focus_and_sends_once(): void
+    {
+        // R4-28: `disabled` would take the focus away; the guard stands before the request.
+        $script = (string) file_get_contents(public_path('js/ern.js'));
+        $block = substr($script, (int) strpos($script, '// Personal agenda (R4-14)'), (int) strpos($script, '// End of the personal agenda block.') - (int) strpos($script, '// Personal agenda (R4-14)'));
+
+        $this->assertStringNotContainsString('button.disabled', $block);
+        $this->assertLessThan(strpos($block, 'fetch(form.action'), strpos($block, "button.getAttribute('aria-disabled') === 'true'"));
+        $this->assertStringContainsString("window.addEventListener('pageshow'", $block);
+    }
 }

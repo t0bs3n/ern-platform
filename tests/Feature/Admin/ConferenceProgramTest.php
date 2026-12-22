@@ -89,6 +89,31 @@ class ConferenceProgramTest extends TestCase
         $this->assertSame([$room->id], ContentLog::where('kind', 'program')->pluck('item_id')->unique()->values()->all());
     }
 
+    public function test_the_error_of_a_room_stands_at_the_field_of_the_form_that_was_sent(): void
+    {
+        $room = $this->makeRoom($this->conference, 'Hall A');
+        $this->makeRoom($this->conference, 'Hall B');
+
+        $html = $this->actingAs($this->team)->from($this->base)->followingRedirects()->put("{$this->base}/rooms/{$room->id}", ['name' => 'Hall B', 'position' => '1', 'room_form' => (string) $room->id])->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'aria-invalid="true"'));
+        $this->assertMatchesRegularExpression('/id="room-name-'.$room->id.'" name="name" type="text"\s+value="Hall B"\s+aria-describedby="room-name-'.$room->id.'-err"\s+aria-invalid="true"/', $html);
+        $this->assertStringContainsString('id="room-name-'.$room->id.'-err">This conference already has a room with this name.', $html);
+
+        $html = $this->actingAs($this->team)->from($this->base)->followingRedirects()->post("{$this->base}/rooms", ['name' => '', 'room_form' => 'new'])->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'aria-invalid="true"'));
+        $this->assertStringContainsString('id="room-name-new-err">Enter the name of the room.', $html);
+
+        $html = $this->actingAs($this->team)->from($this->base)->followingRedirects()->post("{$this->base}/rooms", ['name' => ['x'], 'position' => '-1', 'room_form' => 'new'])->assertOk()->getContent();
+        $this->assertStringContainsString('id="room-position-new-err">Enter a whole number', $html);
+
+        // A form that says nothing, or nonsense, about itself: no field is marked, the notice at the top still says it.
+        foreach ([[], ['room_form' => '999'], ['room_form' => ['new']]] as $form) {
+            $html = $this->actingAs($this->team)->from($this->base)->followingRedirects()->post("{$this->base}/rooms", ['name' => ''] + $form)->assertOk()->getContent();
+            $this->assertStringNotContainsString('aria-invalid="true"', $html);
+            $this->assertSame(1, substr_count($html, 'Enter the name of the room.'));
+        }
+    }
+
     public function test_a_room_needs_a_name_that_is_new_in_this_conference(): void
     {
         $this->makeRoom($this->conference, 'Hall A');
@@ -119,8 +144,8 @@ class ConferenceProgramTest extends TestCase
             ->assertSessionHasErrors('room', null, 'room');
         $this->assertSame(1, ConferenceRoom::count());
         $this->assertSame(0, ContentLog::where('action', ContentLog::ROOM_REMOVED)->count());
-        $this->actingAs($this->team)->from($this->base)->followingRedirects()->delete("{$this->base}/rooms/{$room->id}")
-            ->assertSee('has 1 talk and cannot be removed');
+        $html = $this->actingAs($this->team)->from($this->base)->followingRedirects()->delete("{$this->base}/rooms/{$room->id}")->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'has 1 talk and cannot be removed'));
 
         // The confirmation of the session says how many talks go with it.
         $this->actingAs($this->team)->get("{$this->base}/sessions/{$session->id}/delete")

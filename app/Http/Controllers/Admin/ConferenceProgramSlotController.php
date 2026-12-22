@@ -20,8 +20,8 @@ use Illuminate\View\View;
 
 /**
  * The talks and items of one session (R4-12). Routes carry `can:manage-conference` and scoped bindings: a session of
- * another conference, and a slot of another session, answer 404. Warnings warn and never refuse. The program editor
- * is the only writer of slots. Log lines carry the slot id only.
+ * another conference, and a slot of another session, answer 404. Warnings warn and never refuse. Slots are
+ * written here and by the abstract import (R4-17). Log lines carry the slot id only.
  */
 class ConferenceProgramSlotController extends Controller
 {

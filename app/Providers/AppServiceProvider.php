@@ -218,6 +218,13 @@ class AppServiceProvider extends ServiceProvider
                 ->response(fn (Request $request, array $headers) => redirect()->route('admin.content.press.sources.index')->with('status', 'You collected six times in the last hour. Please try again later.'))
             : Limit::none());
 
+        // The download of the accepted abstracts (R5-15): ten an hour per account. As above, a wrong role always gets 403.
+        RateLimiter::for('submission-export', fn (Request $request) => $request->user()?->can('manage-conference')
+            ? Limit::perHour(10)
+                ->by(LimitKey::for('submission-export', (string) $request->user()->id))
+                ->response(fn (Request $request, array $headers) => redirect()->to('/'.dirname($request->path()))->with('status', 'You downloaded this file ten times in the last hour. Please try again later.'))
+            : Limit::none());
+
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [
             Limit::perHour(5)->by('contact-hour|'.$request->user()?->id),

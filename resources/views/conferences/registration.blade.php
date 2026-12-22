@@ -17,7 +17,7 @@
                     @endif
                     <div class="x-row" style="margin-top:1.25rem">
                         @if ($conference->registrationIsOpen())
-                            <a class="btn btn-primary" href="{{ $conference->registration_url }}" target="_blank" rel="noopener noreferrer">{{ $conference->registrationButtonText() }}</a>
+                            <a class="btn btn-primary" href="{{ $conference->registration_url }}" target="_blank" rel="noopener noreferrer">{{ $conference->registrationButtonText() }}<span class="x-vh"> (opens in a new tab)</span></a>
                         @else
                             <button type="button" class="btn btn-primary" disabled aria-disabled="true">{{ $conference->registrationButtonText() }}</button>
                             @if (filled($conference->registration_url) && $opensOn)

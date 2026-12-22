@@ -6,6 +6,7 @@ use App\Members\MemberImportException;
 use App\Members\StrictCsv;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
+use App\Models\ConferenceSlot;
 use App\Teaching\WithheldTalks;
 
 /**
@@ -36,7 +37,8 @@ final class AbstractImportFile
 
     private const UNKNOWN_MESSAGE = 'The file has a column the import does not know (column %d). Remove it and try again.';
 
-    private const FORMATS = ['talk' => 'talk', 'online talk' => 'online', 'poster' => 'poster', 'panel' => 'panel', 'workshop' => 'workshop'];
+    /** The words of the file and the stored ones. The export (R5-15) reads it backwards. */
+    public const FORMATS = ['talk' => 'talk', 'online talk' => 'online', 'poster' => 'poster', 'panel' => 'panel', 'workshop' => 'workshop'];
 
     /** Note: author names not found. Not a problem. */
     public const NOTE_NAMES = 'author names not found, add them in the editor';
@@ -44,18 +46,18 @@ final class AbstractImportFile
     /**
      * Rows are numbered as a spreadsheet shows them: the column-name row is 1. `rows` are the rows to import,
      * `existing` the rows whose ID is on the platform already (skipped, not a problem). Each row holds the
-     * fields of the abstract plus `position`, `names_note` and `has_session`.
+     * fields of the abstract plus `position`, `names_note` and `place` (its place in the program, or null).
+     * `late` are the existing rows that get a place now; `places`, `already`, `rooms` and `sessions` are the counts of the program.
      *
-     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, existing: list<int>, empty: int, records: int, notes: list<int>, session: int}
+     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, existing: list<int>, empty: int, records: int, notes: list<int>, late: array<int, array<string, mixed>>, places: int, already: int, rooms: int, sessions: int}
      *
      * @throws MemberImportException when the file cannot be used at all
      */
     public static function read(Conference $conference): array
     {
-        $slug = (string) $conference->slug;
         $position = 0;
-        $parsed = self::csv()->read(function (array $cells) use ($slug, &$position) {
-            $values = self::check($cells, $slug);
+        $parsed = self::csv()->read(function (array $cells) use ($conference, &$position) {
+            $values = self::check($cells, $conference);
             // The place among the non-empty rows. Only used when no row has a problem, so no row is missing.
             $position++;
 
@@ -83,26 +85,50 @@ final class AbstractImportFile
         // database key does and as the copy from submissions does (R5-14).
         $have = array_flip(self::existingRefs($conference));
         $existing = [];
+        $late = [];
         foreach ($rows as $number => $values) {
             if (isset($have[mb_strtolower(trim($values['ref']))])) {
                 $existing[] = $number;
+                $late[$number] = $values;
                 unset($rows[$number]);
             }
         }
 
         $notes = [];
-        $session = 0;
         foreach ($rows as $number => $values) {
             if ($values['names_note']) {
                 $notes[] = $number;
             }
-            if ($values['has_session']) {
-                $session++;
-            }
         }
 
+        // The places in the program (R4-17): of the new abstracts, and of those that are here already without one.
+        // One that was taken down (hidden) stays out.
+        $here = self::abstracts($conference);
+        $placed = self::placedRefs($conference);
+        $places = [];
+        $already = 0;
+        foreach ($rows + $late as $number => $values) {
+            if ($values['place'] === null) {
+                continue;
+            }
+            $ref = mb_strtolower(trim($values['ref']));
+            if (isset($placed[$ref])) {
+                $already++;
+            } elseif (($here[$ref]->status ?? null) !== ConferenceAbstract::HIDDEN) {
+                $places[$number] = $values['place'];
+            }
+        }
+        ksort($places);
+        $program = ImportPlaces::check($conference, $places);
+        foreach ($program['refused'] as $number => $reason) {
+            $problems[$number] = $reason;
+            unset($rows[$number], $places[$number]);
+        }
+        ksort($problems);
+
         return ['rows' => $rows, 'problems' => $problems, 'existing' => $existing, 'empty' => $parsed['empty'],
-            'records' => $parsed['records'], 'notes' => $notes, 'session' => $session];
+            'records' => $parsed['records'], 'notes' => $notes,
+            'late' => array_intersect_key($late, $places), 'places' => count($places), 'already' => $already, 'rooms' => $program['rooms'], 'sessions' => $program['sessions']];
     }
 
     /** The refs of this conference, lower case and trimmed. @return list<string> */
@@ -110,6 +136,21 @@ final class AbstractImportFile
     {
         return ConferenceAbstract::query()->where('conference_id', $conference->id)->whereNotNull('ref')->pluck('ref')
             ->map(fn ($ref) => mb_strtolower(trim((string) $ref)))->all();
+    }
+
+    /** The abstracts of this conference by ref, lower case and trimmed. @return array<string, ConferenceAbstract> */
+    public static function abstracts(Conference $conference): array
+    {
+        return ConferenceAbstract::query()->where('conference_id', $conference->id)->whereNotNull('ref')->get(['id', 'conference_id', 'ref', 'status', 'format'])
+            ->keyBy(fn (ConferenceAbstract $abstract) => mb_strtolower(trim((string) $abstract->ref)))->all();
+    }
+
+    /** The refs of this conference that have a place in the program, lower case and trimmed, as keys. @return array<string, int> */
+    public static function placedRefs(Conference $conference): array
+    {
+        return array_flip(ConferenceAbstract::query()->where('conference_id', $conference->id)->whereNotNull('ref')
+            ->whereIn('id', ConferenceSlot::query()->whereNotNull('conference_abstract_id')->select('conference_abstract_id'))->pluck('ref')
+            ->map(fn ($ref) => mb_strtolower(trim((string) $ref)))->all());
     }
 
     public static function delete(): bool
@@ -133,8 +174,9 @@ final class AbstractImportFile
      * @param  array<string, ?string>  $cells
      * @return array<string, mixed>|string the clean values, or the reason word
      */
-    private static function check(array $cells, string $slug): array|string
+    private static function check(array $cells, Conference $conference): array|string
     {
+        $slug = (string) $conference->slug;
         foreach ($cells as $cell) {
             if ($cell !== null && preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $cell)) {
                 return 'control character in a field';
@@ -252,6 +294,14 @@ final class AbstractImportFile
             $page = (int) $page;
         }
 
+        $place = $cells['session_details'] ?? null;
+        if ($place !== null) {
+            $place = ImportPlaces::parse($place, $conference);
+            if (is_string($place)) {
+                return $place;
+            }
+        }
+
         return [
             'ref' => $ref,
             'title' => $title,
@@ -263,7 +313,7 @@ final class AbstractImportFile
             'format' => $format,
             'book_page' => $page,
             'names_note' => ! $people['found'],
-            'has_session' => ($cells['session_details'] ?? null) !== null,
+            'place' => $place,
             'withheld' => WithheldTalks::isWithheld($title),
         ];
     }

@@ -4,6 +4,11 @@ namespace Tests\Feature;
 
 use App\Members\ActivationLink;
 use App\Models\Conference;
+use App\Models\ConferenceAbstract;
+use App\Models\ConferenceRoom;
+use App\Models\ConferenceSession;
+use App\Models\ConferenceSlot;
+use App\Models\ConferenceSponsor;
 use App\Models\LectureSeries;
 use App\Models\News;
 use App\Models\Publication;
@@ -15,7 +20,10 @@ use Database\Seeders\ContentSeeder;
 use Database\Seeders\EventSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\MakesBooks;
 use Tests\TestCase;
 
 /**
@@ -23,6 +31,7 @@ use Tests\TestCase;
  */
 class PublicPagesTest extends TestCase
 {
+    use MakesBooks;
     use RefreshDatabase;
 
     private const FIXED = [
@@ -52,12 +61,82 @@ class PublicPagesTest extends TestCase
         $series = LectureSeries::factory()->published()->create(['year' => 2031]);
         SeriesLecture::factory()->create(['lecture_series_id' => $series->id, 'number' => 1, 'topic' => 'An invented lecture topic for the address list', 'teaching_unit_id' => $unit->id]);
         array_push($addresses, '/teaching/'.$unit->slug, '/teaching/'.$unit->slug.'/teacher-guide', '/teaching/series/2031/1', '/teaching?level=Master', '/teaching/'.$unit->slug.'?q=start');
+        array_push($addresses, ...$this->conferenceAddresses());
         foreach (Conference::all() as $conference) {
             $addresses[] = '/conferences/'.$conference->slug;
             $addresses[] = '/conferences/'.$conference->slug.'/'.($conference->status === Conference::UPCOMING ? 'call' : 'summary');
         }
 
         return $addresses;
+    }
+
+    /**
+     * R4-28: the conference pages of release 4 with invented content: an upcoming and a past conference with abstracts, a recording,
+     * a published program, a sponsor and a registration host.
+     *
+     * @return list<string>
+     */
+    private function conferenceAddresses(): array
+    {
+        Storage::fake('local');
+        $addresses = [];
+        foreach ([[Conference::factory()->upcoming(), 'EXCONFNEW', ['', 'call', 'registration']], [Conference::factory()->state(['status' => Conference::PAST]), 'EXCONFOLD', ['', 'summary', 'abstracts', 'abstracts?q=invented', 'abstracts?q=nothingmatchesthis', 'abstracts?video=1']]] as [$factory, $name, $tabs]) {
+            $conference = $factory->create(['name' => $name, 'slug' => strtolower($name)]);
+            $conference->forceFill(['registration_host' => 'Invented Host (example)', 'registration_url' => 'https://register.example.org/', 'registration_opens_on' => '2020-01-01', 'program_published_at' => now()])->save();
+            (new ConferenceSponsor)->forceFill(['conference_id' => $conference->id, 'name' => 'Invented Sponsor (example)', 'level' => 'main', 'link' => 'https://sponsor.example.org/', 'agreed_on' => '2026-01-01', 'shown' => true, 'position' => 0])->save();
+            $starts = $conference->start_date->toDateString().' 09:00:00';
+            $ends = $conference->start_date->toDateString().' 10:00:00';
+            $session = (new ConferenceSession)->forceFill(['conference_id' => $conference->id, 'title' => 'Invented session', 'kind' => 'parallel', 'starts_at' => $starts, 'ends_at' => $ends]);
+            $session->save();
+            $room = (new ConferenceRoom)->forceFill(['conference_id' => $conference->id, 'name' => 'Invented room', 'position' => 0]);
+            $room->save();
+            $abstracts = ConferenceAbstract::factory()->count(2)->create(['conference_id' => $conference->id, 'status' => ConferenceAbstract::PUBLISHED]);
+            $abstracts[0]->forceFill(['title' => 'An invented talk with a recording at '.$name, 'recording_provider' => 'youtube', 'recording_id' => 'abcdefghijk', 'recording_agreed' => true, 'recording_agreed_source' => 'writing', 'recording_agreed_on' => '2026-01-01'])->save();
+            (new ConferenceSlot)->forceFill(['conference_session_id' => $session->id, 'conference_room_id' => $room->id, 'conference_abstract_id' => $abstracts[0]->id, 'starts_at' => $starts, 'ends_at' => $ends])->save();
+            if ($conference->status === Conference::PAST) {
+                $this->makeBook($conference);
+                $tabs[] = 'book';
+            }
+            foreach ([...$tabs, 'program', 'sponsors', 'abstracts/'.$abstracts[0]->id] as $tab) {
+                $addresses[] = rtrim('/conferences/'.$conference->slug.'/'.$tab, '/');
+            }
+        }
+
+        return $addresses;
+    }
+
+    public function test_the_conference_pages_load_nothing_from_outside_and_skip_no_heading_level(): void
+    {
+        foreach ($this->conferenceAddresses() as $address) {
+            $html = (string) $this->get($address)->assertOk()->getContent();
+
+            $this->assertDoesNotMatchRegularExpression('/<(iframe|frame|frameset|embed|object)\b/i', $html, $address.' should have no frame');
+            preg_match_all('/<(?:script|img|source|link(?=[^>]*rel="(?:stylesheet|modulepreload|preload)"))\b[^>]*\b(?:src|href)="([^"]*)"/i', $html, $found);
+            $this->assertNotEmpty($found[1], $address);
+            foreach ($found[1] as $source) {
+                $this->assertDoesNotMatchRegularExpression('#^(?:https?:)?//(?!'.preg_quote(parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost', '#').'[/:])#i', $source, $address);
+            }
+            preg_match_all('/<h([1-6])[\s>]/i', $html, $levels);
+            $last = 0;
+            foreach ($levels[1] as $level) {
+                $this->assertLessThanOrEqual($last + 1, (int) $level, $address.' skips a heading level (h'.$last.' then h'.$level.')');
+                $last = (int) $level;
+            }
+        }
+    }
+
+    public function test_no_conference_view_prints_unescaped_text(): void
+    {
+        $files = [];
+        foreach (['views/conferences', 'views/admin/conference'] as $folder) {
+            foreach (File::allFiles(resource_path($folder)) as $file) {
+                $files[] = $file->getPathname();
+            }
+        }
+        $this->assertGreaterThan(40, count($files));
+        foreach ($files as $file) {
+            $this->assertStringNotContainsString('{!!', (string) file_get_contents($file), basename($file).' prints unescaped text');
+        }
     }
 
     private function assertOneHeadingAndTitle(TestResponse $response, string $address): void
@@ -237,7 +316,7 @@ class PublicPagesTest extends TestCase
         $groups = [];
         foreach ($titles as $address => $title) {
             $this->assertNotSame('', $title, $address);
-            $group = preg_replace(['#/(call|summary)$#', '#^/members/reset-password/.*$#', '#\?.*$#'], ['', '/members/forgot-password', ''], $address);
+            $group = preg_replace(['#/(call|summary|abstracts)$#', '#^/members/reset-password/.*$#', '#\?.*$#'], ['', '/members/forgot-password', ''], (string) preg_replace('#\?.*$#', '', $address));
             $groups[$title][$group] = true;
         }
         foreach ($groups as $title => $members) {

@@ -26,7 +26,7 @@
                 @endif
                 {{-- The link to the researcher pages of confirmed authors (R4-35): worked out in the controller, only for signed-in members. --}}
                 @if ($authorLinks !== [])
-                    <p class="x-small" style="margin:-.75rem 0 1.25rem"><span class="x-muted">Researcher page: </span>@foreach ($authorLinks as $position => $address)<a class="x-link" href="{{ $address }}">{{ $abstract->authors[$position] }}</a>@if (! $loop->last), @endif @endforeach</p>
+                    <p class="x-small" style="margin:-.75rem 0 1.25rem"><span class="x-muted">Researcher page: </span>@foreach ($authorLinks as $position => $researcherPage)<a class="x-link" href="{{ $researcherPage }}">{{ $abstract->authors[$position] }}</a>@if (! $loop->last), @endif @endforeach</p>
                 @endif
                 {{-- The video area (R4-10). The state comes from the model only: a shown recording, "in preparation", or nothing (no card before the conference). --}}
                 @if ($recording)
@@ -46,7 +46,7 @@
                 @endif
                 <div class="x-abstract-body">
                     @foreach ($abstract->sections ?? [] as $section)
-                        @if (filled($section['heading'] ?? ''))<h3>{{ $section['heading'] }}</h3>@endif
+                        @if (filled($section['heading'] ?? ''))<h2>{{ $section['heading'] }}</h2>@endif
                         @foreach (preg_split('/\n{2,}/', (string) ($section['text'] ?? '')) as $paragraph)
                             @if (trim($paragraph) !== '')<p>{{ trim($paragraph) }}</p>@endif
                         @endforeach

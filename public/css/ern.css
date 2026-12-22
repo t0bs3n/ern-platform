@@ -2150,7 +2150,7 @@ mark { background: hsl(var(--accent)); color: inherit; padding: 0 .125rem; borde
 /* talks: stand-in for a video player */
 .x-abstract h1 { font-size: 1.875rem; line-height: 1.2; margin-bottom: 1rem; overflow-wrap: break-word; }
 @media (min-width: 768px) { .x-abstract h1 { font-size: 2.25rem; } }
-.x-abstract-body h3 { font-size: 1.0625rem; margin: 1.5rem 0 .375rem; }
+.x-abstract-body h2 { font-size: 1.0625rem; margin: 1.5rem 0 .375rem; }
 .x-abstract-body p { max-width: 46rem; margin-bottom: .75rem; }
 .x-refs { list-style: none; padding: 0; margin: 0; display: grid; gap: .625rem; font-size: .875rem; color: hsl(var(--foreground) / .85); }
 .x-refs li { overflow-wrap: anywhere; padding-left: 1.5rem; text-indent: -1.5rem; }
@@ -2688,3 +2688,9 @@ a.x-tr-seg { text-decoration: none; }
 }
 /* The reference number in the first column of the submissions table stays in one piece. */
 .x-refcol td:first-child { white-space: nowrap; }
+
+/* Accessibility and phone pass (R4-28): a sponsor's long name wraps on a phone instead of widening the page. */
+.x-sp-name { max-width: 100%; }
+@media (max-width: 639px) {
+  .x-sponsorstrip .x-sp-name, .x-sprow .x-sp-name { height: auto; white-space: normal; overflow-wrap: anywhere; }
+}

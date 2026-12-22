@@ -2,7 +2,7 @@
 
 Status: draft of 20 December 2026, written from the notes of release 5 and checked against the code (`docs/DATA_MODEL.md` "Release 5: Submissions and review" with every "As built" paragraph, `docs/DECISIONS.md` sections 2 and 4, the build notes `docs/briefs/R5-01.md` to `R5-14.md`, `R5-16.md` to `R5-19.md`, `R5-38.md` and `R5-39.md`, and the answers of Tobi of 13, 15 and 20 December 2026). It is a plain list, not policy text. The board turns it into the new text in the privacy policy (R5-21). Release 5 is not live. No real personal data was used: the list describes kinds of data, never people.
 
-Not built yet when this list was written, so described as planned and marked **[planned]**: the spreadsheet export of accepted abstracts for the Book of Abstracts (R5-15). The matching sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 5 is live]".
+The spreadsheet export of accepted abstracts for the Book of Abstracts (R5-15) was built on 22 December 2026. The matching sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 5 is live]".
 
 How to read it: where a point could not be confirmed in the code or in the notes, it is marked **[not confirmed]**. A keeping period the board has not yet confirmed is marked **[proposed: the board confirms]**. Points the board must decide are collected in part 9. Where the notes and the code disagreed, this list follows the code and says so in `docs/briefs/R5-20.md`.
 
@@ -85,7 +85,7 @@ When an abstract is accepted and the decision was sent, the conference team can 
 
 An abstract that was copied stays in the conference archive when its submission is deleted. If an admin deletes the abstract later, the button does not make it again (decided 20 December 2026).
 
-**[planned, R5-15]** A spreadsheet export of the accepted, sent abstracts, in the layout of the release 4 import, for whoever lays out the Book of Abstracts. Planned content: the columns of the import layout only; never an e-mail address, a review, the text of a decision or the days. The export is a file that lands on the downloader's computer. One log line (`exported`, the conference's number). The wording in the policy draft is marked "[applies once release 5 is live]" and R5-15 must confirm it.
+**[built, R5-15]** A spreadsheet export of the accepted, sent abstracts, in the layout of the release 4 import, for whoever lays out the Book of Abstracts. Content: the columns of the import layout only; never an e-mail address, a review, the text of a decision or the days. For the conference team and admins, ten times an hour at most; a person's own submission is not in their own file. The export is a file that lands on the downloader's computer. One log line (`exported`, the conference's number). The wording in the policy draft is marked "[applies once release 5 is live]".
 
 ### 1.7 A signed-in member's own page
 
@@ -200,7 +200,7 @@ The record lines are `<unix seconds> submission <id> <created_at> deleted`, in `
 
 ## 6. Log lines (kind `submission`)
 
-Words: `assigned`, `unassigned`, `reviewed`, `conflict`, `decided`, `decision_removed`, `editor_conflict`, `editor_cleared`, `sent`, `contact_changed`, `link_renewed`, `deleted`, `deleted_by_rule`, `copied`, and (planned, R5-15) `exported`. Plus `abstract` / `created` for each abstract made. They hold the acting member's number and the submission's number only (the conference's number for `exported`, a count for `deleted_by_rule`). Never a name, address, title, recommendation or word of a comment. The author's own actions write no log line, except the deletion of a draft (no actor), and a deletion done again by a restore (no actor). The lines are shown to admins on the Logs page and kept 2 years.
+Words: `assigned`, `unassigned`, `reviewed`, `conflict`, `decided`, `decision_removed`, `editor_conflict`, `editor_cleared`, `sent`, `contact_changed`, `link_renewed`, `deleted`, `deleted_by_rule`, `copied` and `exported`. Plus `abstract` / `created` for each abstract made. They hold the acting member's number and the submission's number only (the conference's number for `exported`, a count for `deleted_by_rule`). Never a name, address, title, recommendation or word of a comment. The author's own actions write no log line, except the deletion of a draft (no actor), and a deletion done again by a restore (no actor). The lines are shown to admins on the Logs page and kept 2 years.
 
 ---
 
@@ -225,7 +225,7 @@ A member who also holds a team role sees everything of other people's abstracts 
 
 ## 8. Outside services
 
-None added by this release. The pages load nothing from outside, no analytics, no outside fonts or scripts, no outside spam check, no AI service. E-mails pass through the hosting provider's mail server and then the receiver's own mail provider. The planned export (R5-15) is a download from our own server.
+None added by this release. The pages load nothing from outside, no analytics, no outside fonts or scripts, no outside spam check, no AI service. E-mails pass through the hosting provider's mail server and then the receiver's own mail provider. The export (R5-15) is a download from our own server.
 
 ---
 
@@ -244,5 +244,5 @@ None added by this release. The pages load nothing from outside, no analytics, n
 11. **Backups and a restore.** Submissions and reviews deleted by the rules or on request stay in the nightly backups for up to 30 more days and in the encrypted copy up to 30 more days (and in Koofr's trash, placeholder 29). After a restore, submissions, drafts and revisions made after the backup are lost and authors must send them again, though their e-mail said "received". Confirm the wording of the line for the Call text, and that a backup older than the 45-day record only warns the admins.
 12. **Who looks at the e-mail address.** The conference team and admins see the author's address in the contact box, and the platform does not record who opened it. Decide whether to keep it so, or to write a log line when the box is shown (this would be a new task).
 13. **Hosting items still open:** the hosting's own backup period (placeholder 6), copies of sent e-mail (placeholder 7) and the processing agreement with the hosting. **[not confirmed]**
-14. **The planned export (R5-15).** A downloaded spreadsheet holds names, institutions and texts of accepted abstracts, without an e-mail address, and lives on the computer of whoever lays out the book. Decide who may download it, where it is kept and when it is deleted. The list and the policy draft mention it as planned until R5-15 is built.
+14. **The export (R5-15).** A downloaded spreadsheet holds names, institutions and texts of accepted abstracts, without an e-mail address, and lives on the computer of whoever lays out the book. Decide who may download it, where it is kept and when it is deleted. Built: the conference team and admins may download it, and the page asks them to delete their copy when the book is done.
 15. **Search engines.** The private link pages and the member pages say `noindex` and pass on no address. The Submit tab is a public page of the conference. **[not confirmed: whether the Submit tab is indexed. Only the live site is ever listed]**
