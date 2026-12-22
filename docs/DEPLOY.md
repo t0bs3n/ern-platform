@@ -62,7 +62,7 @@ Under **Add environment variable**:
 | Name | Value |
 |---|---|
 | `PHP_BIN` | The command for PHP 8.3 or newer on the server. At all-inkl this can be a name like `php83`. To find it, open the SSH console of the customer area and type `php -v`. If the version shown is older than 8.3, try `php83 -v` or `php84 -v`, and use the name that shows 8.3 or newer. If it is wrong, the upload stops and says so. Nothing breaks. |
-| `SITE_URL` | `https://next.esportsresearch.net` for staging, later the live address for live. Staging must answer "401" without the directory password, live must answer normally. |
+| `SITE_URL` (needed: without it an upload or going back stops before it starts) | `https://next.esportsresearch.net` for staging, later the live address for live. Staging must answer "401" without the directory password, live must answer normally. |
 | `SSH_PORT` | Only if the SSH port is not 22 |
 | `MAIN_DOMAIN_PROBE_URL` | Only if Claude asks for it after R0-09 step 1: the address under which the `ern-next` folder would be reached through the main domain, for example `https://esportsresearch.net/ern-next`. The upload then checks that nothing private can be opened there. |
 
@@ -146,6 +146,7 @@ After a switch, the server can serve the old version for up to two minutes. This
 
 Staging must never be open to the public, and nothing private may be reachable through the main domain. Every upload checks this by itself:
 
+- After an upload to staging, open the site once with the directory password. The check sees only that the password is asked for, not whether the pages behind it work.
 - Without the directory password, the staging site must answer "401 Unauthorized". If it answers anything else, the upload stops with a message about the directory protection.
 - If `MAIN_DOMAIN_PROBE_URL` is set, the settings file, the logs, the backups folder and the program files must not open through the main domain. The check follows redirects and accepts only "Unauthorized" (401), "Forbidden" (403) or "Not Found" (404). If one opens, the upload stops with "Tell Claude at once". Any other answer, or no answer, also stops it and names the part of the address.
 

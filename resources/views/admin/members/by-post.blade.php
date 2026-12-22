@@ -6,7 +6,7 @@
             <h2 class="x-h2" style="margin:0">Invite in writing</h2>
             <a class="x-link" href="{{ route('admin.members.index') }}">Back to the member list</a>
         </div>
-        <p class="x-small">These members get no invitation e-mail. Invite them by letter at least 14 days before the assembly.</p>
+        <p class="x-small">These members get no invitation e-mail. Invite them by letter. 14 whole days must lie between the day you post the letters and the assembly.</p>
         @if ($members->isEmpty())
             <div class="x-empty">No member has asked for invitations by post.</div>
         @else
@@ -43,6 +43,7 @@
             @endphp
             <section class="x-card x-stack" style="gap:.75rem;margin-top:1.5rem" aria-labelledby="assembly-{{ $row['assembly']->id }}-h">
                 <h3 class="x-card-h" id="assembly-{{ $row['assembly']->id }}-h" style="margin:0">{{ $row['assembly']->title }}, {{ $row['assembly']->localStart()->format('j F Y') }}</h3>
+                <p class="x-small" style="margin:0">Post the letters by {{ $row['assembly']->lastInvitationDay()->format('j F Y') }} at the latest.</p>
                 @if ($mailing->isActive())
                     <p class="x-small" style="margin:0">The invitation is still going out. This list grows until it is finished.</p>
                 @endif

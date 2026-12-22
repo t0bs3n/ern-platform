@@ -2,6 +2,8 @@
 
 namespace App\Teaching;
 
+use App\Support\PlainText;
+
 /**
  * The transcript of a recording (R3-04). It accepts WebVTT, SRT or plain "m:ss text" lines and stores
  * one normalized "m:ss text" line per passage. Tags, cue settings and the repeated lines of automatic
@@ -210,7 +212,9 @@ final class Transcript
     private static function clean(string $line): string
     {
         $line = (string) preg_replace('/<\d{1,3}:\d{2}(?::\d{2})?[.,]\d{1,3}>/', '', $line);
-        $line = strip_tags($line);
+        // The tags of a subtitle file: <v Speaker>, <c.yellow>, <i>, <lang en>. Then every other real tag.
+        $line = (string) preg_replace('/<\/?(?:c|i|b|u|v|ruby|rt|lang)(?:[.\s][^<>]*)?>/i', '', $line);
+        $line = PlainText::withoutTags($line);
         $line = (string) preg_replace('/\{\\\\[^}]*\}/', '', $line);
         $line = html_entity_decode($line, ENT_QUOTES | ENT_HTML5 | ENT_SUBSTITUTE, 'UTF-8');
         $line = (string) preg_replace('/\p{Cf}/u', '', $line);

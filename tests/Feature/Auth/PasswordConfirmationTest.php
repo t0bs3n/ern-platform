@@ -62,7 +62,7 @@ class PasswordConfirmationTest extends TestCase
 
     private function putRoles(?User $as = null)
     {
-        return $this->actingAs($as ?? $this->admin)->from($this->formPage())->put($this->rolesUrl(), ['roles' => ['reviewer']]);
+        return $this->actingAs($as ?? $this->admin)->from($this->formPage())->put($this->rolesUrl(), ['shown' => $this->memberRoles(), 'roles' => ['reviewer']]);
     }
 
     public function test_the_password_page_shows_the_new_wording(): void
@@ -161,7 +161,7 @@ class PasswordConfirmationTest extends TestCase
         $this->assertSame(['member', 'reviewer'], $this->memberRoles());
 
         $this->travel(16)->minutes();
-        $this->actingAs($this->admin)->from($this->formPage())->put($this->rolesUrl(), ['roles' => ['reviewer', 'editor']])
+        $this->actingAs($this->admin)->from($this->formPage())->put($this->rolesUrl(), ['shown' => $this->memberRoles(), 'roles' => ['reviewer', 'editor']])
             ->assertRedirect('/members/confirm-password');
         $this->assertSame(['member', 'reviewer'], $this->memberRoles());
     }

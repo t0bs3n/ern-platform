@@ -50,6 +50,7 @@ class DeployScriptTest extends TestCase
         File::put($this->bin.'/curl', <<<'BASH'
             #!/usr/bin/env bash
             echo "curl: $*" >> "$STUB_LOG"
+            case "$*" in *https://site.example*) printf '%s' "${STUB_CURL_SITE:-401}"; exit 0;; esac
             case " $* " in *" -L "*) printf '%s' "${STUB_CURL_FOLLOW:-404}";; *) printf '%s' "${STUB_CURL_NOFOLLOW:-404}";; esac
             BASH);
         foreach (['ssh-keyscan', 'ssh-keygen', 'ssh', 'curl'] as $tool) {
@@ -70,7 +71,7 @@ class DeployScriptTest extends TestCase
             'PATH' => $this->bin.':'.getenv('PATH'),
             'SSH_HOST' => 'secret-host.example', 'SSH_USER' => 'secret-user',
             'SSH_PRIVATE_KEY' => 'SECRET-KEY-DO-NOT-PRINT', 'SSH_HOST_FINGERPRINT' => self::FINGERPRINT,
-            'DEPLOY_PATH' => '/www/secret path/ern-next', 'STUB_FP' => self::FINGERPRINT,
+            'DEPLOY_PATH' => '/www/secret path/ern-next', 'STUB_FP' => self::FINGERPRINT, 'SITE_URL' => 'https://site.example',
             'GITHUB_SHA' => 'abcdef1234567890', 'RUNNER_TEMP' => sys_get_temp_dir(), 'STUB_LOG' => $this->bin.'/log', 'STUB_STDIN' => $this->bin.'/stdin',
         ];
         $vars = array_filter($vars, fn ($v) => $v !== null);
@@ -644,7 +645,7 @@ class DeployScriptTest extends TestCase
         [$code, $out] = $this->checks(['STUB_CURL_FOLLOW' => '404']);
 
         $this->assertSame(0, $code, $out);
-        $probes = array_values(array_filter(explode("\n", File::get($this->bin.'/log')), fn ($line) => str_starts_with($line, 'curl: ')));
+        $probes = array_values(array_filter(explode("\n", File::get($this->bin.'/log')), fn ($line) => str_starts_with($line, 'curl: ') && ! str_contains($line, 'https://site.example')));
         $this->assertCount(6, $probes);
         $this->assertStringContainsString('shared/storage/app/backups/', implode("\n", $probes));
         foreach ($probes as $probe) {
@@ -671,5 +672,29 @@ class DeployScriptTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('ERN_TARGET=live', $out);
         $this->assertStringContainsString('current/scripts/server.sh rollback', $out);
+    }
+
+    public function test_without_the_address_of_the_site_nothing_is_uploaded_or_switched(): void
+    {
+        foreach (['--dry-run upload staging '.$this->packageDir(), 'rollback staging', '--dry-run rollback live'] as $args) {
+            [$code, $out] = $this->deploy($args, ['STUB_SSH_OK' => '1', 'SITE_URL' => '']);
+            $this->assertSame(1, $code, $args.' '.$out);
+            $this->assertStringContainsString('SITE_URL is missing in the GitHub environment', $out);
+            $this->assertStringNotContainsString('Checks passed.', $out);
+        }
+        $this->assertStringNotContainsString('ssh-ok:', File::exists($this->bin.'/log') ? File::get($this->bin.'/log') : '');
+
+        // The other actions do not look at the site.
+        [$code, $out] = $this->deploy('--dry-run import-publications staging trial', ['SITE_URL' => '']);
+        $this->assertSame(0, $code, $out);
+    }
+
+    public function test_a_wrong_answer_of_the_site_is_never_a_pass(): void
+    {
+        [$code, $out] = $this->checks(['STUB_CURL_SITE' => '200']);
+
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('staging answered 200 without the directory password instead of 401', $out);
+        $this->assertStringNotContainsString('Checks passed.', $out);
     }
 }

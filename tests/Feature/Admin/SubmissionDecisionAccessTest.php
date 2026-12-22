@@ -74,7 +74,7 @@ class SubmissionDecisionAccessTest extends TestCase
         foreach ([$this->editor, $this->admin] as $user) {
             $this->save($user)->assertRedirect($this->base().'#decision')->assertSessionHasNoErrors();
             $this->assertSame(1, SubmissionDecision::count());
-            $this->actingAs($user)->delete($this->base().'/decision')->assertRedirect($this->base().'#decision')->assertSessionHasNoErrors();
+            $this->actingAs($user)->delete($this->base().'/decision', ['decision' => SubmissionDecision::sole()->id])->assertRedirect($this->base().'#decision')->assertSessionHasNoErrors();
             $this->assertSame(0, SubmissionDecision::count());
         }
     }
@@ -118,7 +118,7 @@ class SubmissionDecisionAccessTest extends TestCase
 
         $this->save($this->admin)->assertRedirect($this->base().'#decision')->assertSessionHasNoErrors();
         $this->assertSame($this->admin->id, SubmissionDecision::first()->decided_by);
-        $this->actingAs($this->admin)->delete($this->base().'/decision')->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->delete($this->base().'/decision', ['decision' => SubmissionDecision::sole()->id])->assertSessionHasNoErrors();
         $this->assertSame(0, SubmissionDecision::count());
     }
 

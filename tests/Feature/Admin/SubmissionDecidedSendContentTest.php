@@ -33,7 +33,7 @@ class SubmissionDecidedSendContentTest extends TestCase
     {
         $row = $this->saved('revise', null, ['feedback' => 'Distinct Feedback Okapi <script>alert(2)</script>']);
 
-        $this->actingAs($this->editor)->post($this->sendUrl())->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post($this->sendUrl(), $this->seen())->assertSessionHasNoErrors();
 
         $message = $this->transport->messages[0];
         foreach (['html', 'text', 'subject'] as $part) {
@@ -53,7 +53,7 @@ class SubmissionDecidedSendContentTest extends TestCase
     {
         $this->saved('reject', null, ['feedback' => null]);
 
-        $this->actingAs($this->editor)->post($this->sendUrl())->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post($this->sendUrl(), $this->seen())->assertSessionHasNoErrors();
 
         $this->assertStringContainsString('Your submission page shows the decision:', $this->transport->messages[0]['text']);
         $this->assertStringContainsString('Decision: Not accepted.', $this->transport->messages[0]['text']);
@@ -65,7 +65,7 @@ class SubmissionDecidedSendContentTest extends TestCase
         $page = $this->page();
         $this->assertStringContainsString(trim(view('mail._submission-decided-body', $this->body($row, null))->render()), $page);
 
-        $this->actingAs($this->editor)->post($this->sendUrl())->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post($this->sendUrl(), $this->seen())->assertSessionHasNoErrors();
 
         $link = $this->linkOf();
         $this->assertNotNull($link);
@@ -83,7 +83,7 @@ class SubmissionDecidedSendContentTest extends TestCase
         config(['app.url' => 'https://site.example.test']);
         $this->saved('accept');
 
-        $this->actingAs($this->editor)->post($this->sendUrl())->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post($this->sendUrl(), $this->seen())->assertSessionHasNoErrors();
 
         $this->assertStringStartsWith('https://site.example.test/submissions/', (string) $this->linkOf());
     }

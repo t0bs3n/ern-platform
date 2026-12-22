@@ -92,7 +92,8 @@ class PressCollector
         }
 
         [$new, $known, $over] = $this->store($source, $parsed->items, $now);
-        $this->succeed($source, $now, $fetched->etag, $fetched->lastModified);
+        // Headlines are left over: without the validators the next run gets the whole feed again and stores the rest (R2-29).
+        $this->succeed($source, $now, $over > 0 ? null : $fetched->etag, $over > 0 ? null : $fetched->lastModified);
 
         return CollectResult::collected($new, $known, $parsed->skippedCount() + $over);
     }

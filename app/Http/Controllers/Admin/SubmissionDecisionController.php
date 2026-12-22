@@ -47,7 +47,7 @@ class SubmissionDecisionController extends Controller
     {
         $back = $this->back($conference, $submission);
         try {
-            $held = $this->decisions->remove($submission, $request->user());
+            $held = $this->decisions->remove($submission, $request->user(), Input::number($request->input('decision')));
         } catch (FinalDecisionException $refusal) {
             return $this->refused($refusal, $back);
         }

@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Log;
 final class PublicationMerger
 {
     /** The fields of the kept entry that are filled from the other entry when empty, with their labels. */
-    public const FILLED = ['doi' => 'DOI', 'topic' => 'Topic', 'summary' => 'Summary', 'url' => 'Publisher link'];
+    public const FILLED = ['doi' => 'DOI', 'topic' => 'Topic', 'summary' => 'Summary', 'keywords' => 'Keywords', 'abstract' => 'Abstract', 'url' => 'Publisher link'];
 
     public const DONE_MESSAGE = 'Merged. The address of the other entry now leads to the kept entry.';
 
@@ -72,7 +72,7 @@ final class PublicationMerger
             'reports' => DB::table('publication_reports')->where('publication_id', $duplicate->id)->count(),
             'units' => count($this->unitIds($duplicate->id)),
             'found' => PublicationCandidate::where('publication_id', $duplicate->id)->where('status', PublicationCandidate::DUPLICATE)->count(),
-            'filled' => array_values(array_map(fn ($field) => self::FILLED[$field], array_keys($this->filledFields($duplicate, $kept)))),
+            'filled' => array_values(array_intersect_key(self::FILLED, $this->filledFields($duplicate, $kept))),
         ];
     }
 
@@ -139,7 +139,7 @@ final class PublicationMerger
         // its DOI first, because a DOI is unique.
         $fill = $this->filledFields($duplicate, $kept);
         $duplicate->forceFill(['doi' => array_key_exists('doi', $fill) ? null : $duplicate->doi, 'status' => Publication::MERGED, 'merged_into_id' => $keptId, 'checked_at' => now()])->save();
-        $kept->fill($fill)->forceFill(['checked_at' => now()])->save();
+        $kept->fill(array_intersect_key($fill, self::FILLED))->forceFill(array_diff_key($fill, self::FILLED) + ['checked_at' => now()])->save();
 
         // 11. One line, ids only.
         DatabaseLog::write(DatabaseLog::MERGED, $actor->id, $duplicateId, null, 'into entry '.$keptId);
@@ -155,10 +155,14 @@ final class PublicationMerger
     private function filledFields(Publication $duplicate, Publication $kept): array
     {
         $fill = [];
-        foreach (['doi', 'topic', 'summary'] as $field) {
+        foreach (['doi', 'topic', 'summary', 'keywords'] as $field) {
             if (blank($kept->{$field}) && filled($duplicate->{$field})) {
                 $fill[$field] = $duplicate->{$field};
             }
+        }
+        // The abstract comes with its source and date. One that the team emptied on purpose stays empty (R2-27).
+        if (blank($kept->abstract) && $kept->abstract_source !== 'editor' && filled($duplicate->abstract)) {
+            $fill += ['abstract' => $duplicate->abstract, 'abstract_source' => $duplicate->abstract_source, 'abstract_loaded_at' => $duplicate->abstract_loaded_at];
         }
         // The link is only filled when the kept entry has no DOI (a DOI is the better link).
         if (blank($kept->url) && filled($duplicate->url) && blank($kept->doi) && ! array_key_exists('doi', $fill)) {

@@ -2,6 +2,8 @@
 
 22 December 2026, on the state of main at `f58f37a`. Releases 1 to 6 and 8 are built, so this review looks mainly at the finished code. The findings, with file and line, are in the appendix. No code was changed.
 
+**Later the same day:** R1-44, R1-49, R1-59, R2-29, R5-42 and R8-40 were finished and merged (`fbddcb9`). They repair none of findings 1 to 20; the test gaps in finding 21 were not checked again. That new code was not reviewed here. Line numbers are those of `f58f37a`. Tobi took over findings 1 to 4 as R1-62, R1-63 and R1-64.
+
 ## Summary
 
 The platform is in good shape. The review found no way for a wrong role to see or change something, no link between a member and a secret ballot, and no page that runs foreign code. It made 21 findings: none severe, nine medium (two of these are gaps in tests), the rest low. Three patterns explain most of them: a restore or an upload that goes wrong, an old page that overwrites newer work, and the move of the domain.
@@ -14,7 +16,7 @@ Before real members are on the platform, repair findings 1 to 4. Finding 4 break
 |---|---|---|
 | An upload changes the database without saving it first; "Going back" does not undo database changes (section 1, "Uploading") | Every upload makes a backup after the maintenance page is up and before the database changes | The newest backup can be almost a day old. If a database change goes wrong, up to a day of applications, submissions and profile changes is lost (finding 3) |
 | A restore repeats what took something away: permissions, take-downs, stopped e-mails (R3-32, R4-37, R6-10) | Add the member's own switches: photo on About Us, directory, Discord name | Otherwise a restore makes public again what a member had switched off (finding 1) |
-| No rule for two people editing the same thing. Some forms refuse an old page, others overwrite silently | One rule: every form that edits shared content refuses an old page | Without a rule, each new form decides anew. Findings 5, 6, 10, 13 and 14 are the same fault five times, and R1-59 and R5-42 hold two more |
+| No rule for two people editing the same thing. Some forms refuse an old page, others overwrite silently | One rule: every form that edits shared content refuses an old page | Without a rule, each new form decides anew. Findings 5, 6, 10, 13 and 14 are the same fault five times. R1-59 and R5-42 repaired two more, each in its own way |
 | The scheduled job is watched only by the System page | A free outside service expects a sign of life and writes an e-mail when it stops | If the job stops, so do the backups, the deletions and the e-mails to members. Nobody is told, because the warning e-mail is sent by the same job |
 
 ## 2. The five largest risks
@@ -37,7 +39,6 @@ Before real members are on the platform, repair findings 1 to 4. Finding 4 break
 
 **In the wrong order**
 - R1-46, R1-50 and R1-51 wait for the cutover without a reason. They protect real people from the first day: owner-only log files, no place data in news photos, no e-mail address in the hosting's access log. Build them before.
-- R1-44 also waits for the cutover, but R1-59 says "build together with R1-44". Build both before.
 - R4-28 and R4-29, and with them the release check R4-30, wait for R4-17, an optional import that waits for an example from Tobi. Remove R4-17 from their needs.
 
 ## 4. What the hosting must be able to do that R0-11 did not test
@@ -113,7 +114,7 @@ The number is random today, which is right. When it was calculated from member a
 
 **12. After the Back button, "Save" removes and "remove" adds (guests).** `public/js/ern.js:393-441` and `:1032-1062`. The browser shows the old page from its memory while the list has changed. The button does the opposite of what it says. *Certain, reproduced in Chromium.* *Repair:* read the list again when a page comes back from memory (`pageshow`).
 
-**13. An old member page writes back the kind of membership.** `app/Members/SetMembershipKind.php:21-34`. An assembly makes a member ordinary. An admin with the old page open ticks only "Honorary member". The member is extraordinary again and may not vote. *Certain, read.* *Repair:* together with the rights form in R1-59.
+**13. An old member page writes back the kind of membership.** `app/Members/SetMembershipKind.php:21-34`. An assembly makes a member ordinary. An admin with the old page open ticks only "Honorary member". The member is extraordinary again and may not vote. *Certain, read.* *Repair:* refuse an old page, as R1-59 does it for the rights form.
 
 **14. The unit editor misses "saved and published in between".** `app/Teaching/DraftSaver.php:33`, `app/Teaching/UnitPublisher.php:200-208`. After publishing, the stamp is empty again, so an old page with an empty stamp is accepted. The old text goes public with the next "Publish". *Certain, reproduced.* *Repair:* put the version number into the stamp.
 
@@ -144,7 +145,7 @@ The number is random today, which is right. When it was calculated from member a
 | R1-56 two-factor ends other sessions | Right, and its test really guards it |
 | R1-57 first admin on live | Right, read |
 | R1-58 second restore | Right for the restore itself. The same protection is missing for an upload and for going back (finding 2) |
-| R1-59 | Open task, not a correction yet |
+| R1-59 | Was an open task at the time of the review. Built afterwards, not reviewed here |
 | R1-60 database in UTC | Right. Tested on MariaDB 10.11 with a German clock: times unchanged, a second run changes nothing. A restore on MariaDB was not run here |
 | R1-61 MySQL tests in parts | Right, read. The run on GitHub was not looked at |
 | R2-27 keywords and abstracts | Right in itself. One gap where it meets the editor (finding 10) |

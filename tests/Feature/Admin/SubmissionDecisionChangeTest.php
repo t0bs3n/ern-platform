@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\LogLines;
+use App\Conference\FinalDecision;
 use App\Enums\Role;
 use App\Models\ContentLog;
 use App\Models\Submission;
@@ -27,16 +28,16 @@ class SubmissionDecisionChangeTest extends TestCase
         $this->finished();
     }
 
-    private function change(?User $by = null)
+    private function change(?User $by = null, ?int $seen = null)
     {
-        return $this->actingAs($by ?? $this->editor)->delete($this->base().'/decision');
+        return $this->actingAs($by ?? $this->editor)->delete($this->base().'/decision', ['decision' => $seen ?? SubmissionDecision::query()->latest('id')->value('id')]);
     }
 
     public function test_change_before_sending_deletes_the_row_writes_a_line_and_refills_the_form(): void
     {
         $this->save($this->editor, ['result' => 'revise', 'feedback' => 'Keep Quokka text.'])->assertSessionHasNoErrors();
 
-        $html = $this->actingAs($this->editor)->followingRedirects()->delete($this->base().'/decision')->assertOk()->getContent();
+        $html = $this->actingAs($this->editor)->followingRedirects()->delete($this->base().'/decision', ['decision' => SubmissionDecision::sole()->id])->assertOk()->getContent();
 
         $this->assertSame(0, SubmissionDecision::count());
         $this->assertStringContainsString('Keep Quokka text.', $html);
@@ -120,5 +121,22 @@ class SubmissionDecisionChangeTest extends TestCase
         $this->actingAs($reviewer)->put('/admin/conference/reviews/'.$row->id, ['recommendation' => 'accept', 'comments' => 'In time.'])->assertSessionHasNoErrors();
 
         $this->assertSame('done', $row->fresh()->status);
+    }
+
+    public function test_an_old_page_cannot_remove_a_newer_decision(): void
+    {
+        $this->save($this->editor, ['result' => 'accept'])->assertSessionHasNoErrors();
+        $old = SubmissionDecision::sole()->id;
+        $this->change()->assertSessionHasNoErrors();
+        // SQLite may give the freed number again; on the server it does not.
+        $new = SubmissionDecision::factory()->create(['id' => $old + 7, 'submission_id' => $this->submission->id, 'decided_by' => $this->admin->id]);
+
+        foreach ([$old, 0, -1] as $seen) {
+            $this->change($this->editor, $seen)->assertSessionHasErrors(['decision' => FinalDecision::CHANGED]);
+        }
+        $this->actingAs($this->editor)->delete($this->base().'/decision')->assertSessionHasErrors(['decision' => FinalDecision::CHANGED]);
+        $this->actingAs($this->editor)->delete($this->base().'/decision', ['decision' => ['x']])->assertSessionHasErrors(['decision' => FinalDecision::CHANGED]);
+
+        $this->assertNotNull($new->fresh());
     }
 }

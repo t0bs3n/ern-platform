@@ -202,8 +202,14 @@ class MembersAdminController extends Controller
     {
         abort_unless($member->isApproved(), 404);
 
+        // The form always says which roles it showed: every member has at least one. Without them it is an old or a broken page.
+        $shown = $request->shown();
+        if ($shown === null) {
+            return redirect()->route('admin.members.show', $member)->withErrors(['roles' => ChangeRoles::CHANGED]);
+        }
+
         try {
-            $result = $change($request->user(), $member, $request->roles());
+            $result = $change($request->user(), $member, $request->roles(), $shown);
         } catch (DecisionException $e) {
             return redirect()->route('admin.members.show', $member)->withErrors(['roles' => $e->getMessage()]);
         }

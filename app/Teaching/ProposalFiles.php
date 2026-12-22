@@ -2,7 +2,9 @@
 
 namespace App\Teaching;
 
+use App\Models\LectureProposal;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
@@ -72,6 +74,44 @@ final class ProposalFiles
             Storage::disk(self::DISK)->deleteDirectory(self::folder($proposalId));
         } catch (Throwable $e) {
             report($e);
+        }
+    }
+
+    /** Slides that no proposal names are kept this long: a wrong restore can be undone in the meantime (R1-59). */
+    public const KEEP_LEFTOVER_DAYS = 60;
+
+    /**
+     * Deletes slides that no proposal names, and their folder when it is empty then. By file and not by folder: after a restore
+     * a new proposal can get the number, and so the folder, of one that is gone. Only files of the shape this class makes.
+     * Returns the number, or null when it did not work.
+     */
+    public static function deleteLeftover(): ?int
+    {
+        try {
+            $disk = Storage::disk(self::DISK);
+            $files = array_values(array_filter($disk->allFiles('teaching/proposals'), self::isSlidesPath(...)));
+            $named = array_flip(LectureProposal::query()->whereNotNull('slides_path')->pluck('slides_path')->all());
+            // During a restore the proposals are missing for a moment. The site goes down before the first table is touched, so
+            // when it is still up here, the names above are complete.
+            if (app()->isDownForMaintenance()) {
+                return 0;
+            }
+            $before = now()->subDays(self::KEEP_LEFTOVER_DAYS)->getTimestamp();
+            $deleted = 0;
+            foreach ($files as $path) {
+                if (isset($named[$path]) || $disk->lastModified($path) >= $before || ! $disk->delete($path)) {
+                    continue;
+                }
+                $deleted++;
+                // rmdir() takes an empty folder only, so an upload that comes in right now is safe.
+                @rmdir($disk->path(dirname($path)));
+            }
+
+            return $deleted;
+        } catch (Throwable $e) {
+            Log::warning('Slides without a proposal could not be deleted.', ['error' => $e::class]);
+
+            return null;
         }
     }
 }

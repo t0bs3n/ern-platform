@@ -4,7 +4,6 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\Role;
 use App\Members\ChangeRoles;
-use App\Members\DecisionException;
 use App\Members\MemberListCsv;
 use App\Members\MembershipKind;
 use App\Models\MemberAdminLog;
@@ -12,6 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class MemberListAndRightsTest extends TestCase
@@ -107,7 +107,7 @@ class MemberListAndRightsTest extends TestCase
 
         $this->actingAs($this->admin)->get('/admin/members')->assertDontSee('Pending');
         $this->actingAs($this->admin)->get('/admin/members/'.$applicant->id)->assertNotFound();
-        $this->actingAs($this->admin)->put('/admin/members/'.$applicant->id.'/roles', ['roles' => ['admin']])->assertNotFound();
+        $this->actingAs($this->admin)->put('/admin/members/'.$applicant->id.'/roles', ['shown' => $this->roles($applicant), 'roles' => ['admin']])->assertNotFound();
         $this->assertFalse($applicant->fresh()->roles->contains(fn ($r) => $r->role === Role::Admin));
     }
 
@@ -133,46 +133,46 @@ class MemberListAndRightsTest extends TestCase
             ->assertSee('Save the rights')
             ->assertSee('Gives the final result on every submission. One person holds this role.');
 
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => ['conference_team', 'reviewer']])
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => ['conference_team', 'reviewer']])
             ->assertRedirect('/admin/members/'.$this->member->id)
             ->assertSessionHas('status', 'Rights saved for Lukas Brandt: Member, Reviewer, Conference team.');
         $this->assertSame(['conference_team', 'member', 'reviewer'], $this->roles($this->member));
         $this->assertSame(2, MemberAdminLog::where('action', MemberAdminLog::ROLE_GIVEN)->count());
 
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => ['reviewer']]);
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => ['reviewer']]);
         $this->assertSame(['member', 'reviewer'], $this->roles($this->member));
         $log = MemberAdminLog::where('action', MemberAdminLog::ROLE_REMOVED)->sole();
         $this->assertSame([$this->admin->id, $this->member->id, 'conference_team'], [$log->actor_id, $log->member_id, $log->role]);
         $this->assertNotNull($log->created_at);
 
         // Saving the same set again changes and logs nothing.
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => ['reviewer']]);
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => ['reviewer']]);
         $this->assertSame(3, MemberAdminLog::count());
     }
 
     public function test_the_member_role_always_stays_and_unknown_roles_are_refused(): void
     {
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => []]);
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => []]);
         $this->assertSame(['member'], $this->roles($this->member));
 
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => ['member', 'member']]);
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => ['member', 'member']]);
         $this->assertSame(['member'], $this->roles($this->member));
 
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => ['emperor']])
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => ['emperor']])
             ->assertSessionHasErrors(['roles.0' => 'Choose roles from the list.']);
         $this->assertSame(['member'], $this->roles($this->member));
     }
 
     public function test_a_role_list_that_is_not_a_list_is_refused(): void
     {
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => 'admin'])
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => 'admin'])
             ->assertSessionHasErrors(['roles' => 'Choose roles from the list.']);
         $this->assertSame(['member'], $this->roles($this->member));
     }
 
     public function test_giving_the_final_editor_role_when_nobody_holds_it(): void
     {
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => ['final_editor']])
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => ['final_editor']])
             ->assertSessionHas('status', 'Rights saved for Lukas Brandt: Member, Final editor.');
         $this->assertSame(['final_editor', 'member'], $this->roles($this->member));
     }
@@ -181,7 +181,7 @@ class MemberListAndRightsTest extends TestCase
     {
         User::factory()->withRoles(Role::Admin)->create();
 
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->admin->id.'/roles', ['roles' => []])
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->admin->id.'/roles', ['shown' => $this->roles($this->admin), 'roles' => []])
             ->assertSessionHasErrors(['roles' => 'You cannot remove your own admin role. Ask another admin to do it.']);
         $this->assertContains('admin', $this->roles($this->admin));
     }
@@ -190,21 +190,25 @@ class MemberListAndRightsTest extends TestCase
     {
         $second = User::factory()->withRoles(Role::Admin)->create();
 
-        $this->actingAs($this->admin)->put('/admin/members/'.$second->id.'/roles', ['roles' => []])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->put('/admin/members/'.$second->id.'/roles', ['shown' => $this->roles($second), 'roles' => []])->assertSessionHasNoErrors();
         $this->assertNotContains('admin', $this->roles($second));
 
-        // Through the action: the only admin left cannot lose the role, whoever asks.
-        $this->expectException(DecisionException::class);
-        $this->expectExceptionMessage('The platform needs at least one admin. Give the role to someone else first.');
-        app(ChangeRoles::class)($second->fresh(), $this->admin, []);
+        // Through the action: the only admin left cannot lose the role. Nobody else is an admin, and only an admin may ask (R1-44).
+        try {
+            app(ChangeRoles::class)($second->fresh(), $this->admin, []);
+            $this->fail('Expected a refusal.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+        $this->assertContains('admin', $this->roles($this->admin));
     }
 
     public function test_two_admins_cannot_remove_each_other_one_after_the_other(): void
     {
         $second = User::factory()->withRoles(Role::Admin)->create();
 
-        $this->actingAs($this->admin)->put('/admin/members/'.$second->id.'/roles', ['roles' => []]);
-        $this->actingAs($second->fresh())->put('/admin/members/'.$this->admin->id.'/roles', ['roles' => []])->assertForbidden();
+        $this->actingAs($this->admin)->put('/admin/members/'.$second->id.'/roles', ['shown' => $this->roles($second), 'roles' => []]);
+        $this->actingAs($second->fresh())->put('/admin/members/'.$this->admin->id.'/roles', ['shown' => $this->roles($this->admin), 'roles' => []])->assertForbidden();
 
         $this->assertContains('admin', $this->roles($this->admin));
     }
@@ -213,7 +217,7 @@ class MemberListAndRightsTest extends TestCase
     {
         $current = User::factory()->withRoles(Role::FinalEditor)->create(['first_name' => 'Fiona', 'last_name' => 'Final']);
 
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => ['final_editor', 'admin']])
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => ['final_editor', 'admin']])
             ->assertSessionHas('status', 'Rights saved for Lukas Brandt: Member, Final editor, Admin. Final editor was taken from Fiona Final, because one person holds this role.');
 
         $this->assertSame(['admin', 'final_editor', 'member'], $this->roles($this->member));
@@ -224,7 +228,7 @@ class MemberListAndRightsTest extends TestCase
 
     public function test_the_log_holds_no_names_or_addresses_and_survives_deletions(): void
     {
-        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['roles' => ['editor']]);
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member), 'roles' => ['editor']]);
 
         $row = json_encode(MemberAdminLog::sole()->getAttributes());
         foreach (['Lukas', 'Brandt', 'lukas@example.test', 'Ann'] as $personal) {
@@ -241,7 +245,7 @@ class MemberListAndRightsTest extends TestCase
         $editor = User::factory()->withRoles(Role::Editor)->create();
         $this->actingAs($editor)->get('/admin/content')->assertOk();
 
-        $this->actingAs($this->admin)->put('/admin/members/'.$editor->id.'/roles', ['roles' => []]);
+        $this->actingAs($this->admin)->put('/admin/members/'.$editor->id.'/roles', ['shown' => $this->roles($editor), 'roles' => []]);
 
         $this->actingAs($editor->fresh())->get('/admin/content')->assertForbidden();
         $this->assertFalse(Gate::forUser($editor->fresh())->allows('edit-content'));
@@ -384,5 +388,61 @@ class MemberListAndRightsTest extends TestCase
     {
         $this->actingAs($this->admin)->get('/admin/members/export')->assertMethodNotAllowed();
         $this->assertDatabaseCount('member_admin_log', 0);
+    }
+
+    public function test_an_old_page_cannot_give_a_removed_role_back(): void
+    {
+        $this->member->giveRole(Role::Admin);
+        $page = $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertOk()->getContent();
+        $this->assertStringContainsString('<input type="hidden" name="shown[]" value="admin">', $page);
+        // Meanwhile another admin takes the role away.
+        $this->member->roles()->where('role', 'admin')->delete();
+
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => ['member', 'admin'], 'roles' => ['admin', 'reviewer']])
+            ->assertRedirect('/admin/members/'.$this->member->id)->assertSessionHasErrors(['roles' => ChangeRoles::CHANGED]);
+
+        $this->assertSame(['member'], $this->roles($this->member));
+        $this->assertDatabaseCount('member_admin_log', 0);
+
+        // A page that does not say what it showed is an old one: refused as well.
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', array_filter(['roles' => ['admin']]))->assertSessionHasErrors(['roles' => ChangeRoles::CHANGED]);
+        $this->assertSame(['member'], $this->roles($this->member));
+
+        // With what the member has now, in any order, it is saved.
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => ['member'], 'roles' => ['reviewer']])->assertSessionHasNoErrors();
+        $this->assertSame(['member', 'reviewer'], $this->roles($this->member));
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => ['reviewer', 'member'], 'roles' => []])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => ['nonsense'], 'roles' => ['admin']])->assertSessionHasErrors('shown.0');
+        $this->assertSame(['member'], $this->roles($this->member));
+    }
+
+    public function test_an_admin_who_lost_the_role_meanwhile_changes_nothing(): void
+    {
+        $this->admin->roles()->where('role', 'admin')->delete();
+
+        try {
+            app(ChangeRoles::class)($this->admin, $this->member, [Role::Admin]);
+            $this->fail('Expected a refusal.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+        $this->assertSame(['member'], $this->roles($this->member));
+        $this->assertDatabaseCount('member_admin_log', 0);
+    }
+
+    public function test_a_membership_that_ended_meanwhile_gets_no_role(): void
+    {
+        $editor = User::factory()->withRoles(Role::FinalEditor)->create();
+        $loaded = User::find($this->member->id);
+        $this->member->forceFill(['approved_at' => null, 'membership_ended_at' => now()])->save();
+
+        try {
+            app(ChangeRoles::class)($this->admin, $loaded, [Role::FinalEditor]);
+            $this->fail('Expected a refusal.');
+        } catch (HttpException $e) {
+            $this->assertSame(404, $e->getStatusCode());
+        }
+        $this->assertTrue($editor->fresh()->hasRole(Role::FinalEditor));
+        $this->assertSame(['member'], $this->roles($this->member));
     }
 }

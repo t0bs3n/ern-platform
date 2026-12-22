@@ -84,6 +84,12 @@ Schedule::command('ern:delete-old-press')->daily();
 // Delete the stop links of saved-search e-mails 180 days after they were sent (R6-09, question 5 of release 6).
 Schedule::command('ern:delete-old-stop-links')->daily();
 
+// Photo files that no account names, for example after a restore, after 60 days (R1-59).
+Schedule::command('ern:delete-unnamed-photos')->daily();
+
+// The same for slides that no lecture proposal names (R1-59).
+Schedule::command('ern:delete-leftover-slides')->daily();
+
 // Read the feeds of the active press sources and keep their new headlines for the editors' check (R6-03). 05:30 UTC, in its own minute (after
 // the new-article search at 04:00), so it does not share the 600-second budget of the web scheduler address. The run stops itself after
 // 2 minutes; the lock frees itself after 30 minutes.

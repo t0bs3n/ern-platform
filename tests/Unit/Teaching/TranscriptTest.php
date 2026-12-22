@@ -131,4 +131,11 @@ class TranscriptTest extends TestCase
         $this->assertSame([[1, 'One'], [62 * 60 + 3, 'Late words here']], Transcript::passages("0:01 One\nnot a passage\n62:03 Late words here"));
         $this->assertSame([], Transcript::passages(null));
     }
+
+    public function test_a_less_than_sign_does_not_cut_a_line(): void
+    {
+        $vtt = "WEBVTT\n\n00:01.000 --> 00:03.000\n<v Speaker One>The groups had n<30 players</v> <c.yellow.bold>each</c> <lang en>today</lang>\n";
+
+        $this->assertSame('0:01 The groups had n<30 players each today', Transcript::parse($vtt));
+    }
 }

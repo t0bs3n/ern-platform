@@ -4,6 +4,7 @@ namespace Tests\Unit\Database;
 
 use App\Database\Sources\AbstractText;
 use App\Database\Sources\FoundWork;
+use App\Support\PlainText;
 use PHPUnit\Framework\TestCase;
 
 /** R2-15: abstracts as plain text. */
@@ -47,5 +48,16 @@ class AbstractTextTest extends TestCase
         $this->assertSame('Line break', AbstractText::fromJats('<jats:p>Line <br/><a href="https://example.org">break</a></jats:p>'));
         $this->assertSame('Before after', AbstractText::fromJats('<jats:p>Before <!-- a > b -->after</jats:p>'));
         $this->assertSame('No alert(1) here', AbstractText::fromJats('<jats:p>No &lt;script src="x"&gt;alert(1)&lt;/script&gt; here</jats:p>'));
+    }
+
+    public function test_every_way_to_write_a_tag_is_taken_out_and_no_sentence(): void
+    {
+        foreach (['<video controls>', '<script async src="x">', '<svg/onload=alert(1)>', '<img src="x"onerror=alert(1)>', '<a href=http://e.example/?a=b>', '<IMG SRC=x>', '</p>', '<br/>', '<h2 class=a>',
+            '<jats:sec sec-type="intro">', '<mml:mi>', '<b/onclick=alert(1)>'] as $tag) {
+            $this->assertSame('one two', PlainText::withoutTags('one '.$tag.'two'), $tag);
+        }
+        foreach (['n<N p=.05 >x', 'a<5% and b>3', 'for n<N we saw M=3 and r>0.5', 'x < y > z', 'p<.001', 'i<j'] as $sentence) {
+            $this->assertSame($sentence, PlainText::withoutTags($sentence));
+        }
     }
 }

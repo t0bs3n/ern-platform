@@ -7,6 +7,7 @@ use App\Models\Publication;
 use App\Teaching\ClassPlan;
 use App\Teaching\Package;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Teaching\MakesPackageUnits;
 use Tests\TestCase;
@@ -241,5 +242,19 @@ class PackageTest extends TestCase
 
         $this->assertSame("A lecture on invented things\n\nBefore the lecture\n- Which invented claim is strongest?\n- What would change your mind?\n\nIn the seminar\n- How would you test the invented claim?\n\nReflection\n- "
             .implode("\n- ", Package::REFLECT), $text);
+    }
+
+    public function test_a_less_than_sign_does_not_cut_a_text_and_a_thesis_keeps_its_address(): void
+    {
+        $unit = $this->unit(['title' => 'Groups with n<30 players']);
+        $thesis = Publication::factory()->create(['type' => 'thesis', 'title' => 'An invented thesis', 'authors' => 'Example, A.', 'year' => 2024,
+            'venue' => 'Doctoral dissertation, Example University', 'doi' => null, 'url' => 'https://repo.example.org/1']);
+        DB::table('teaching_unit_publication')->insert(['teaching_unit_id' => $unit->id, 'publication_id' => $thesis->id, 'position' => 9]);
+
+        $files = $this->byName(Package::files($unit->fresh()));
+
+        $this->assertStringContainsString('Teaching unit: Groups with n<30 players', (string) $files['README.md']['text']);
+        $this->assertStringContainsString(Citation::apa($thesis->fresh()), (string) $files['reading-list.txt']['text']);
+        $this->assertStringContainsString('https://repo.example.org/1', (string) $files['reading-list.txt']['text']);
     }
 }

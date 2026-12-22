@@ -381,4 +381,29 @@ class DatabaseMergeTest extends TestCase
         $this->assertDatabaseCount('database_log', 0);
         Log::shouldHaveReceived('warning')->once()->withArgs(fn ($m) => str_contains($m, UniqueConstraintViolationException::class) && ! str_contains($m, 'Secret'));
     }
+
+    public function test_keywords_and_the_abstract_fill_empty_fields_with_their_source(): void
+    {
+        $this->dup->forceFill(['keywords' => 'stress; sleep', 'abstract' => 'An invented abstract.', 'abstract_source' => 'crossref', 'abstract_loaded_at' => '2026-12-01 10:00:00'])->save();
+        $this->assertSame(['Keywords', 'Abstract'], app(PublicationMerger::class)->preview($this->dup, $this->kept)['filled']);
+        $this->actingAs($this->lead)->get(route('admin.database.duplicates.compare', [$this->dup->id, $this->kept->id]))->assertOk()
+            ->assertSee('stress; sleep')->assertSee('An invented abstract.');
+
+        $this->assertNull($this->merge());
+
+        $kept = $this->kept->fresh();
+        $this->assertSame(['stress; sleep', 'An invented abstract.', 'crossref', '2026-12-01 10:00:00'],
+            [$kept->keywords, $kept->abstract, $kept->abstract_source, $kept->abstract_loaded_at->format('Y-m-d H:i:s')]);
+    }
+
+    public function test_filled_fields_and_an_abstract_the_team_emptied_stay(): void
+    {
+        $this->dup->forceFill(['keywords' => 'other', 'abstract' => 'An invented abstract.', 'abstract_source' => 'crossref'])->save();
+        $this->kept->forceFill(['keywords' => 'mine', 'abstract' => null, 'abstract_source' => 'editor'])->save();
+
+        $this->assertNull($this->merge());
+
+        $kept = $this->kept->fresh();
+        $this->assertSame(['mine', null, 'editor'], [$kept->keywords, $kept->abstract, $kept->abstract_source]);
+    }
 }

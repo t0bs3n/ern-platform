@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Members;
 
+use App\Conference\SubmissionConflicts;
 use App\Enums\Role;
+use App\Http\Controllers\ProfileController;
 use App\Mail\ConfirmNewEmail;
 use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
@@ -12,11 +14,15 @@ use App\Members\ProfilePhoto;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ConferenceAbstractClaim;
+use App\Models\MemberAdminLog;
 use App\Models\MembershipDecision;
+use App\Models\Submission;
 use App\Models\TeamMember;
+use App\Models\TeamSignIn;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -638,5 +644,161 @@ class ProfileTest extends TestCase
         $this->assertSame('2026-12-10T10:00:00+00:00', $claims[0]['decided_at']);
         $this->assertStringNotContainsString('Somebody elses note', $response->getContent());
         $this->assertStringNotContainsString('conference_abstract_id', $response->getContent());
+    }
+
+    /** The membership ends right after the request has read the signed-in member. */
+    private function endMeanwhile(): void
+    {
+        $ended = false;
+        User::retrieved(function (User $user) use (&$ended) {
+            if (! $ended && $user->id === $this->member->id) {
+                $ended = true;
+                DB::table('users')->where('id', $user->id)->update(['approved_at' => null, 'membership_ended_at' => now(), 'first_name' => '', 'last_name' => '',
+                    'email' => 'ended@members.invalid', 'institution' => null, 'interests' => null, 'city' => null, 'pending_email' => null]);
+            }
+        });
+    }
+
+    /** The request reads the member anew, as in real life. */
+    private function asSignedIn(): static
+    {
+        return $this->withSession([Auth::guard()->getName() => $this->member->id]);
+    }
+
+    public function test_a_save_at_the_moment_the_membership_ends_writes_no_personal_data_back(): void
+    {
+        $this->endMeanwhile();
+        $this->asSignedIn()->put('/members/profile', $this->details(['city' => 'Umea']))->assertNotFound();
+
+        $row = DB::table('users')->where('id', $this->member->id)->first();
+        $this->assertSame(['', '', null, null, null], [$row->first_name, $row->last_name, $row->institution, $row->interests, $row->city]);
+    }
+
+    public function test_a_new_address_at_the_moment_the_membership_ends_is_not_stored(): void
+    {
+        $this->endMeanwhile();
+        $this->asSignedIn()->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertNotFound();
+
+        $this->assertNull(DB::table('users')->where('id', $this->member->id)->value('pending_email'));
+        Mail::assertNothingSent();
+    }
+
+    public function test_confirming_an_address_at_the_moment_the_membership_ends_changes_nothing(): void
+    {
+        $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        $link = $this->confirmLinkFromMail();
+        $this->app['auth']->forgetGuards();
+        $this->endMeanwhile();
+
+        $this->asSignedIn()->get($link)->assertNotFound();
+
+        $this->assertSame('ended@members.invalid', DB::table('users')->where('id', $this->member->id)->value('email'));
+        Mail::assertNotSent(EmailChanged::class);
+    }
+
+    public function test_an_abstract_sent_without_signing_in_stays_the_reviewers_own_after_a_new_address(): void
+    {
+        $this->member->giveRole(Role::Reviewer);
+        $mine = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+        DB::table('submissions')->where('id', $mine->id)->update(['email' => 'Maja@example.test', 'updated_at' => '2026-01-01 00:00:00']);
+        $other = Submission::factory()->create(['user_id' => null, 'email' => 'somebody@example.test']);
+
+        $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        // Asking alone links nothing. One more arrives while the link is on its way.
+        $this->assertNull($mine->fresh()->user_id);
+        $late = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+        $this->actingAs($this->member->fresh())->get($this->confirmLinkFromMail())->assertSessionHasNoErrors();
+
+        $member = $this->member->fresh();
+        $this->assertSame('new@example.test', $member->email);
+        foreach ([$mine, $late] as $submission) {
+            $this->assertSame($member->id, $submission->fresh()->user_id);
+            $this->assertTrue(SubmissionConflicts::isOwn($member, $submission->fresh()));
+        }
+        $this->assertSame('2026-01-01 00:00:00', DB::table('submissions')->where('id', $mine->id)->value('updated_at'));
+        $this->assertNull($other->fresh()->user_id);
+    }
+
+    public function test_a_linked_draft_without_a_name_gets_the_members_name(): void
+    {
+        $this->member->giveRole(Role::Reviewer);
+        $nameless = Submission::factory()->draft()->create(['user_id' => null, 'email' => 'maja@example.test', 'author_name' => null]);
+        $named = Submission::factory()->draft()->create(['user_id' => null, 'email' => 'maja@example.test', 'author_name' => 'M. Lindqvist']);
+
+        $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        $this->actingAs($this->member->fresh())->get($this->confirmLinkFromMail())->assertSessionHasNoErrors();
+
+        $this->assertSame([$this->member->id, 'Maja Lindqvist'], [$nameless->fresh()->user_id, $nameless->fresh()->author_name]);
+        $this->assertSame([$this->member->id, 'M. Lindqvist'], [$named->fresh()->user_id, $named->fresh()->author_name]);
+    }
+
+    public function test_an_address_taken_meanwhile_links_nothing(): void
+    {
+        $this->member->giveRole(Role::Reviewer);
+        $submission = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+        $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        User::factory()->create(['email' => 'new@example.test']);
+
+        $this->actingAs($this->member->fresh())->get($this->confirmLinkFromMail())->assertRedirect('/members/profile');
+
+        $this->assertSame('maja@example.test', $this->member->fresh()->email);
+        $this->assertNull($submission->fresh()->user_id);
+    }
+
+    public function test_a_member_without_a_review_role_changes_the_address_and_nothing_is_linked(): void
+    {
+        $submission = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+
+        $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        $this->actingAs($this->member->fresh())->get($this->confirmLinkFromMail())->assertSessionHasNoErrors();
+
+        $this->assertSame('new@example.test', $this->member->fresh()->email);
+        $this->assertNull($submission->fresh()->user_id);
+    }
+
+    public function test_a_reviewer_keeps_the_address_that_another_accounts_abstract_carries(): void
+    {
+        $this->member->giveRole(Role::Reviewer);
+        $new = ['new_email' => 'new@example.test', 'current_password' => 'password'];
+        $owner = User::factory()->create();
+        $foreign = Submission::factory()->create(['user_id' => $owner->id, 'email' => 'maja@example.test']);
+
+        $this->actingAs($this->member)->post('/members/profile/email', $new)->assertSessionHasErrors(['new_email' => ProfileController::OWN_SUBMISSION]);
+        $this->assertNull($this->member->fresh()->pending_email);
+        Mail::assertNothingSent();
+
+        // It got the address while the link was on its way: refused at the link, and nothing else is linked either.
+        $foreign->forceFill(['email' => 'somebody@example.test'])->save();
+        $this->actingAs($this->member->fresh())->post('/members/profile/email', $new)->assertSessionHasNoErrors();
+        $link = $this->confirmLinkFromMail();
+        $foreign->forceFill(['email' => 'maja@example.test'])->save();
+        $guest = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+        $this->actingAs($this->member->fresh())->get($link)->assertRedirect('/members/profile')->assertSessionHasErrors(['new_email' => ProfileController::OWN_SUBMISSION]);
+        $this->assertSame('maja@example.test', $this->member->fresh()->email);
+        $this->assertSame([$owner->id, null], [$foreign->fresh()->user_id, $guest->fresh()->user_id]);
+    }
+
+    public function test_the_download_holds_the_about_us_entries_the_team_sign_ins_and_the_role_history(): void
+    {
+        $other = User::factory()->withRoles(Role::Admin)->create(['first_name' => 'Ann', 'last_name' => 'Admin']);
+        $entry = TeamMember::create(['group' => 'board', 'name' => 'Maja Lindqvist', 'role_title' => 'Treasurer (example)', 'term_from' => '2025-01-01']);
+        $entry->forceFill(['user_id' => $this->member->id])->save();
+        TeamMember::create(['group' => 'board', 'name' => 'Somebody Else', 'role_title' => 'Chair (example)'])->forceFill(['user_id' => $other->id])->save();
+        $this->travelTo('2026-12-20 10:00:00');
+        TeamSignIn::write($this->member->id, str_repeat('a', 64));
+        TeamSignIn::write($other->id, str_repeat('b', 64));
+        MemberAdminLog::write(MemberAdminLog::ROLE_GIVEN, $other->id, $this->member->id, Role::Editor->value);
+        MemberAdminLog::write(MemberAdminLog::ROLE_REMOVED, $other->id, $this->member->id, Role::Editor->value);
+        MemberAdminLog::write(MemberAdminLog::ROLE_GIVEN, $this->member->id, $other->id, Role::Reviewer->value);
+
+        $response = $this->actingAs($this->member)->get(route('members.profile.data'))->assertOk();
+        $data = $response->json();
+
+        $this->assertSame([['group' => 'Board Members', 'name' => 'Maja Lindqvist', 'affiliation' => null, 'role' => 'Treasurer (example)', 'in_office_from' => '2025-01-01', 'in_office_until' => null]], $data['about_us_entries']);
+        $this->assertSame(['2026-12-20T10:00:00+00:00'], $data['sign_ins_with_a_team_role']);
+        $this->assertSame([[Role::Editor->label(), 'given'], [Role::Editor->label(), 'removed']], array_map(fn ($row) => [$row['role'], $row['change']], $data['role_history']));
+        foreach ([str_repeat('a', 64), 'Somebody Else', 'Ann', $other->email] as $never) {
+            $this->assertStringNotContainsString($never, $response->getContent());
+        }
     }
 }

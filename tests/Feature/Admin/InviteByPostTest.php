@@ -152,7 +152,7 @@ class InviteByPostTest extends TestCase
     public function test_the_list_shows_the_line_on_top_and_the_empty_state(): void
     {
         $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()
-            ->assertSee('These members get no invitation e-mail. Invite them by letter at least 14 days before the assembly.')
+            ->assertSee('These members get no invitation e-mail. Invite them by letter. 14 whole days must lie between the day you post the letters and the assembly.')
             ->assertSee('No member has asked for invitations by post.');
     }
 
@@ -343,5 +343,17 @@ class InviteByPostTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()
             ->assertDontSee('The ended one')->assertDontSee('The canceled one')->assertDontSee('The draft one')
             ->assertDontSee('Invite by letter (');
+    }
+
+    public function test_the_last_day_for_the_letters_leaves_14_whole_days(): void
+    {
+        [$assembly] = $this->invitation();
+
+        // The assembly is on 12 March 2027.
+        $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()->assertSee('Post the letters by 25 February 2027 at the latest.');
+        $this->travelTo('2027-02-25 12:00');
+        $this->assertTrue($assembly->fresh()->mayInviteToday());
+        $this->travelTo('2027-02-26 12:00');
+        $this->assertFalse($assembly->fresh()->mayInviteToday());
     }
 }

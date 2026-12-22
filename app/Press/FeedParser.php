@@ -2,6 +2,7 @@
 
 namespace App\Press;
 
+use App\Support\PlainText;
 use Carbon\CarbonImmutable;
 use SimpleXMLElement;
 use Throwable;
@@ -90,7 +91,7 @@ class FeedParser
     /** Plain text: tags removed, entities decoded once, bad UTF-8 and control characters removed, white space folded, cut. */
     public static function plainText(string $text, int $length): string
     {
-        $text = strip_tags($text);
+        $text = PlainText::withoutTags($text);
         $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = mb_scrub($text, 'UTF-8');
         $text = preg_replace('/[\t\n\r\f\v]+/u', ' ', $text) ?? '';

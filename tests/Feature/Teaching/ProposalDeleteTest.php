@@ -11,7 +11,9 @@ use App\Models\TeachingUnit;
 use App\Models\User;
 use App\Teaching\ProposalDeleter;
 use App\Teaching\ProposalWorkflow;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -272,5 +274,43 @@ class ProposalDeleteTest extends TestCase
 
         $this->assertNotNull($proposal->fresh());
         Storage::disk('local')->assertExists('teaching/proposals/'.$proposal->id.'/invented.pdf');
+    }
+
+    public function test_slides_that_no_proposal_names_are_deleted_after_60_days(): void
+    {
+        Storage::fake('local');
+        $disk = Storage::disk('local');
+        $proposal = LectureProposal::factory()->create();
+        $path = fn (int $id, string $letter) => 'teaching/proposals/'.$id.'/slides-'.str_repeat($letter, 40).'.pdf';
+        $age = function (string $file, int $days) use ($disk): void {
+            $disk->put($file, 'x');
+            touch($disk->path($file), now()->subDays($days)->getTimestamp());
+        };
+        $used = $path($proposal->id, 'a');
+        $proposal->forceFill(['slides_path' => $used, 'slides_ext' => 'pdf'])->save();
+        $age($used, 400); // in use, however old
+        $sameNumber = $path($proposal->id, 'b'); // of an earlier proposal with this number
+        $age($sameNumber, 61);
+        $gone = $path($proposal->id + 1, 'c');
+        $age($gone, 61);
+        $young = $path($proposal->id + 2, 'd'); // a restore may still be undone
+        $age($young, 59);
+        $unit = 'teaching/units/7/slides-'.str_repeat('e', 40).'.pdf';
+        $age($unit, 400);
+        $age('teaching/proposals/readme.txt', 400);
+
+        Artisan::call('down');
+        try {
+            $this->artisan('ern:delete-leftover-slides')->expectsOutput('Deleted 0 slides file(s) without a proposal.')->assertSuccessful();
+        } finally {
+            Artisan::call('up');
+        }
+        $disk->assertExists($gone);
+
+        $this->artisan('ern:delete-leftover-slides')->expectsOutput('Deleted 2 slides file(s) without a proposal.')->assertSuccessful();
+
+        $disk->assertMissing([$sameNumber, $gone, dirname($gone)]);
+        $disk->assertExists([$used, $young, $unit, 'teaching/proposals/readme.txt']);
+        $this->assertTrue(collect(app(Schedule::class)->events())->contains(fn ($event) => str_contains((string) $event->command, 'ern:delete-leftover-slides')));
     }
 }

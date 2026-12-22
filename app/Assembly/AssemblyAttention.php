@@ -194,7 +194,7 @@ final class AssemblyAttention
             $ahead = $assembly->daysAhead($now);
             // 15 days ahead is the last day the invitation may still go out; a draft nearer than that shows nothing.
             if ($ahead >= Assembly::INVITATION_DAYS + 1 && $ahead <= self::INVITE_FROM_DAYS) {
-                $last = $assembly->localStart()->subDays(Assembly::INVITATION_DAYS + 1)->format('j F Y');
+                $last = $assembly->lastInvitationDay()->format('j F Y');
                 $lines[] = $this->line('Invite to '.$assembly->title.' by '.$last.' at the latest', 'Open the assembly', $this->assemblyUrl($assembly));
             }
         }
@@ -234,6 +234,10 @@ final class AssemblyAttention
                 ->whereHas('assembly', fn (Builder $q) => $q->where('starts_at', '>', $assembly->starts_at)->where('status', '!=', Assembly::CANCELED))
                 ->exists();
             if ($later) {
+                continue;
+            }
+            // An auditor alone changes no board list (R8-40).
+            if (! BoardUpdate::mayFollowFrom($assembly->votes()->get())) {
                 continue;
             }
             $lines[] = $this->line('The board list waits for the election result of '.$assembly->title, 'Open the assembly', $this->assemblyUrl($assembly));

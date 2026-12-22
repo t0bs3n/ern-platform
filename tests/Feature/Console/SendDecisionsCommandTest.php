@@ -168,7 +168,7 @@ class SendDecisionsCommandTest extends TestCase
 
         $this->runJob();
         // The final editor presses the button for the second row before the job gets to it.
-        $this->actingAs($this->editor)->post($this->sendUrl($b->submission))->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post($this->sendUrl($b->submission), $this->seen($b->submission))->assertSessionHasNoErrors();
         $this->runJob();
         $this->runJob();
         $this->runJob();
@@ -186,7 +186,7 @@ class SendDecisionsCommandTest extends TestCase
         $this->finished($submission);
 
         // "Change the decision" deletes the row with its mark; the editor saves another one.
-        $this->actingAs($this->editor)->delete($this->base($submission).'/decision')->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->delete($this->base($submission).'/decision', $this->seen($submission))->assertSessionHasNoErrors();
         $this->actingAs($this->editor)->put($this->base($submission).'/decision', ['do' => 'save', 'result' => 'reject', 'feedback' => 'New Okapi feedback.'])->assertSessionHasNoErrors();
         $this->assertNull(SubmissionDecision::where('submission_id', $submission->id)->sole()->send_requested_at);
 

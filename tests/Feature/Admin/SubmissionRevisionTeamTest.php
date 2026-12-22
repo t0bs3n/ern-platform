@@ -122,7 +122,7 @@ class SubmissionRevisionTeamTest extends TestCase
         $this->revise(['sub_title' => 'The revised title']);
 
         $this->save(null, ['result' => 'accept', 'feedback' => 'The revision answers the questions.'])->assertSessionHasNoErrors();
-        $this->actingAs($this->editor)->post($this->sendUrl())->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post($this->sendUrl(), $this->seen())->assertSessionHasNoErrors();
 
         $row = $this->submission->fresh();
         $this->assertSame(Submission::ACCEPTED, $row->status);

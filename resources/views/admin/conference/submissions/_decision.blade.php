@@ -45,11 +45,13 @@
         <div class="x-row" style="margin-top:.75rem">
             <form method="post" action="{{ route('admin.conference.submissions.decision.send', [$conference, $submission]) }}">
                 @csrf
+                <input type="hidden" name="decision" value="{{ $decision->id }}">
                 <button class="btn btn-primary x-btn-sm" type="submit">Send to the author</button>
             </form>
             <form method="post" action="{{ route('admin.conference.submissions.decision.destroy', [$conference, $submission]) }}">
                 @csrf
                 @method('DELETE')
+                <input type="hidden" name="decision" value="{{ $decision->id }}">
                 <button class="x-link" type="submit">Change the decision</button>
             </form>
         </div>

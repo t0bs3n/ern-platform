@@ -17,7 +17,7 @@
 #
 # Settings come from GitHub secrets and variables of the environment:
 #   secrets   SSH_HOST, SSH_USER, SSH_PRIVATE_KEY, SSH_HOST_FINGERPRINT (SHA256:...), DEPLOY_PATH
-#   variables SSH_PORT (22), PHP_BIN (php), SITE_URL, MAIN_DOMAIN_PROBE_URL (optional)
+#   variables SSH_PORT (22), PHP_BIN (php), SITE_URL (needed for upload and rollback), MAIN_DOMAIN_PROBE_URL (optional)
 #
 # Never prints a secret: no "set -x", and commands are shown with placeholders.
 set -Eeuo pipefail
@@ -68,6 +68,8 @@ case "$TARGET" in staging|live) ;; *) stop "Name the target: staging or live." ;
 for name in SSH_HOST SSH_USER SSH_PRIVATE_KEY SSH_HOST_FINGERPRINT DEPLOY_PATH; do
     [ -n "${!name:-}" ] || stop "The secret $name is missing in the GitHub environment '$TARGET' (docs/DEPLOY.md)."
 done
+# Without the address of the site nobody would look whether the new version answers (R1-59).
+case "$ACTION" in upload|rollback) [ -n "${SITE_URL:-}" ] || stop "SITE_URL is missing in the GitHub environment (docs/DEPLOY.md). Nothing was uploaded or switched." ;; esac
 PORT="${SSH_PORT:-22}"
 PHP_BIN="${PHP_BIN:-php}"
 
@@ -276,13 +278,11 @@ restore() {
 smoke_checks() {
     [ "$DRY" = 1 ] && { printf '+ check the site answers as expected and the main domain shows nothing private\n'; return; }
     local code expected
-    if [ -n "${SITE_URL:-}" ]; then
-        expected=200; [ "$TARGET" = staging ] && expected=401
-        code="$(curl -s -L --max-time 20 -o /dev/null -w '%{http_code}' "$SITE_URL" || true)"
-        if [ "$code" != "$expected" ]; then
-            [ "$TARGET" = staging ] && stop "The new version is live, but staging answered $code without the directory password instead of 401. Check the directory protection of ern-next and tell Claude."
-            stop "The new version is live, but the site answered $code instead of 200. Look at the site now and go back if needed."
-        fi
+    expected=200; [ "$TARGET" = staging ] && expected=401
+    code="$(curl -s -L --max-time 20 -o /dev/null -w '%{http_code}' "$SITE_URL" || true)"
+    if [ "$code" != "$expected" ]; then
+        [ "$TARGET" = staging ] && stop "The new version is live, but staging answered $code without the directory password instead of 401. Check the directory protection of ern-next and tell Claude."
+        stop "The new version is live, but the site answered $code instead of 200. Look at the site now and go back if needed."
     fi
     if [ -n "${MAIN_DOMAIN_PROBE_URL:-}" ]; then
         local path
