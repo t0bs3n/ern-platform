@@ -146,6 +146,17 @@ class RestoreBackup extends Command
 
             return self::FAILURE;
         }
+        // Before the safety copy, which may stop this run: what members had switched off (R1-63).
+        $switches = app(MemberSwitches::class);
+        try {
+            ['off' => $switchesOff, 'known' => $switchesKnown] = $switches->collect($marked, $closed);
+        } catch (\Throwable $e) {
+            $this->reopen($wasDown);
+            $this->error($this->listProblem($e, 'switches'));
+            $this->error('The database was not changed.');
+
+            return self::FAILURE;
+        }
         $this->info('Saving the current state first.');
         // Without the clean-up: it could delete the old backup that is about to be restored.
         try {
@@ -170,16 +181,6 @@ class RestoreBackup extends Command
             $pressLines = app(WithdrawalRecord::class)->pressEntries();
             $stage = 'counters';
             $numbersBefore = SubmissionNumberFloor::snapshot();
-            $stage = 'switches';
-            // After a failed restore the database is half filled: then the list that the first run wrote counts (R1-63). If something opened
-            // the site in between, members may have changed a switch, so both count.
-            $switches = app(MemberSwitches::class);
-            $switchesOff = $marked ? $switches->read() : $switches->snapshot();
-            $switchesKnown = $switchesOff !== null;
-            if ($marked && ! $closed) {
-                $switchesOff = $switches->merge($switchesOff ?? [], $switches->snapshot());
-            }
-            $switchesOff ??= [];
             $stage = 'roles';
             $rolesBefore = PrivilegedRoles::snapshot();
         } catch (\Throwable $e) {
@@ -193,9 +194,7 @@ class RestoreBackup extends Command
         // From here on the database is not whole until the end. The mark is written first, so that also a killed restore leaves it (R1-62).
         // If the site was down before without a mark, nobody knows whether the state saved now is a good one.
         try {
-            if ($switchesKnown) {
-                $switches->write($switchesOff);
-            }
+            $switches->write($switchesOff, $switchesKnown);
             $mark->begin($wasDown ? null : $safety);
         } catch (\Throwable $e) {
             if (! $marked) {
@@ -268,9 +267,11 @@ class RestoreBackup extends Command
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
             $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);
-            // Last: from here on the database is whole. If the mark cannot be deleted, the site stays closed.
-            $switches->delete();
+            $switches->keepMissing($switchesOff);
+            // Last: from here on the database is whole. If the mark cannot be deleted, the site stays closed. The list goes only after
+            // the mark: the next run needs it as long as the mark is there.
             $mark->finish();
+            rescue(fn () => $switches->delete(), report: false);
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');
@@ -296,7 +297,7 @@ class RestoreBackup extends Command
         $this->info('Ended memberships applied again: '.$reapplied.'.');
         $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name): '.$switchedOff.' members.');
         if (! $switchesKnown) {
-            $this->warn('Which switches were off before the failed restore is not known. Ask the members to check "My profile".');
+            $this->warn('Not all switches that were off before may be known, so something hidden may be visible again. Ask the members to check "My profile".');
         }
         $this->warn('E-mail addresses that members changed after the backup are back to the old ones, and a new password link would go there. Ask the members today to check their address under "My profile".');
         $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');
@@ -405,7 +406,7 @@ class RestoreBackup extends Command
 
         return match ($stage) {
             'withdrawn' => 'The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.',
-            'switches' => 'The list restore-switches.txt, with the switches that members had turned off, could not be read. See docs/DEPLOY.md, "If a restore fails".',
+            'switches' => 'The list restore-switches.txt or restore-switches-kept.txt, with the switches that members had turned off, could not be read. See docs/DEPLOY.md, "If a restore fails".',
             'counters' => 'The reference number counters could not be read.',
             'roles' => 'The roles of the members could not be read.',
             default => 'The list of ended memberships could not be read.',

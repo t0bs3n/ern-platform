@@ -186,6 +186,8 @@ class RestoreSwitchesTest extends TestCase
         $this->assertSame("ern-restore-switches v1\n".$this->member->id.' '.$this->member->created_at->getTimestamp()." photo\nend\n", $text);
         $this->assertSame('0600', substr(sprintf('%o', fileperms($path)), -4));
         $this->assertTrue(app(UnfinishedRestore::class)->exists());
+        $this->restore($this->brokenBackup(), 1);
+        $this->assertSame($text, (string) file_get_contents($path), 'A second failure keeps the list.');
 
         // A half-filled database that says "off" for a switch that was on is not believed.
         Artisan::call('migrate', ['--force' => true]);
@@ -250,14 +252,14 @@ class RestoreSwitchesTest extends TestCase
         foreach (["ern-restore-switches v1\n5 1 photo\n", "ern-restore-switches v1\n5 1 name\nend\n", ''] as $text) {
             file_put_contents($path, $text);
             $out = $this->restore($file, 1);
-            $this->assertStringContainsString('restore-switches.txt, with the switches that members had turned off, could not be read.', $out);
+            $this->assertStringContainsString('restore-switches-kept.txt, with the switches that members had turned off, could not be read.', $out);
             $this->assertStringContainsString('The database was not changed.', $out);
             $this->assertTrue(app()->isDownForMaintenance());
             $this->assertFileExists($path);
         }
 
         unlink($path);
-        $this->assertStringContainsString('Which switches were off before the failed restore is not known.', $this->restore($file));
+        $this->assertStringContainsString('Not all switches that were off before may be known', $this->restore($file));
         $this->assertFalse(app()->isDownForMaintenance());
     }
 
@@ -278,6 +280,97 @@ class RestoreSwitchesTest extends TestCase
         $this->assertTrue(app()->isDownForMaintenance());
         $this->assertTrue(app(UnfinishedRestore::class)->exists());
         $this->assertFileExists(config('ern.restore_switches'));
+    }
+
+    public function test_a_member_who_is_missing_in_the_first_backup_is_still_hidden_after_a_newer_one(): void
+    {
+        $old = $this->backup();
+        $late = $this->person('Late', self::ON);
+        $newer = $this->backup();
+        $late->forceFill(['listed_in_directory' => false])->save();
+        $kept = $this->keptPath();
+
+        $this->restore($old);
+        $this->assertNull(User::find($late->id));
+        $this->assertStringContainsString("\n".$late->id.' ', (string) file_get_contents($kept));
+        $this->assertSame('0600', substr(sprintf('%o', fileperms($kept)), -4));
+
+        $this->restore($newer);
+        $this->same(['listed_in_directory' => false] + self::ON, $late);
+        $this->assertFileDoesNotExist($kept);
+    }
+
+    private function keptPath(): string
+    {
+        return str_replace('.txt', '-kept.txt', config('ern.restore_switches'));
+    }
+
+    public function test_the_kept_lines_go_after_31_days(): void
+    {
+        file_put_contents($this->keptPath(), "ern-restore-switches v1\n5 1 photo\nend\n");
+        touch($this->keptPath(), now()->getTimestamp());
+        $this->travel(30)->days();
+        $this->backup();
+        $this->assertFileExists($this->keptPath());
+        $this->travel(2)->days();
+        $this->backup();
+        $this->assertFileDoesNotExist($this->keptPath());
+    }
+
+    public function test_the_list_stays_as_long_as_the_mark_stays(): void
+    {
+        $file = $this->backup();
+        $this->member->forceFill(['show_photo_on_about' => false])->save();
+        $this->app->instance(UnfinishedRestore::class, new class extends UnfinishedRestore
+        {
+            public function finish(): void
+            {
+                throw new \RuntimeException('no');
+            }
+        });
+        $this->restore($file, 1);
+        $this->assertFileExists(config('ern.restore_switches'));
+
+        $this->app->forgetInstance(UnfinishedRestore::class);
+        $this->restore($file);
+        $this->same(['show_photo_on_about' => false] + self::ON, $this->member);
+    }
+
+    public function test_a_switch_changed_while_the_site_was_open_survives_a_run_that_stops_early(): void
+    {
+        $file = $this->backup();
+        app(UnfinishedRestore::class)->begin($file);
+        $this->member->forceFill(['show_photo_on_about' => false])->save();
+        // The safety copy fails.
+        $this->app->bind(SqlDumper::class, fn () => throw_if(app()->isDownForMaintenance(), new \RuntimeException('no')) ?: new SqlDumper);
+        $this->assertStringContainsString('The safety copy could not be saved', $this->restore($file, 1));
+        $this->assertTrue(app()->isDownForMaintenance());
+
+        $this->app->bind(SqlDumper::class, fn () => new SqlDumper);
+        $out = $this->restore($file);
+        $this->same(['show_photo_on_about' => false] + self::ON, $this->member);
+        $this->assertStringContainsString('Not all switches that were off before may be known', $out);
+    }
+
+    public function test_a_list_that_cannot_be_written_stops_before_the_database_changes(): void
+    {
+        $file = $this->backup();
+        $this->person('Later', self::ON);
+        config(['ern.restore_switches' => '/nowhere/restore-switches.txt']);
+
+        $this->assertStringContainsString('The database was not changed.', $this->restore($file, 1));
+        $this->assertSame(1, User::where('first_name', 'Later')->count());
+        $this->assertFalse(app(UnfinishedRestore::class)->exists());
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_a_lost_database_says_that_the_switches_are_not_known(): void
+    {
+        $file = $this->backup();
+        Artisan::call('db:wipe', ['--force' => true]);
+
+        $this->assertStringContainsString('Not all switches that were off before may be known', $this->restore($file));
+        $this->same(self::ON, $this->member);
     }
 
     public function test_the_output_says_that_addresses_are_old_and_names_nobody(): void

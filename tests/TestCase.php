@@ -61,7 +61,7 @@ abstract class TestCase extends BaseTestCase
             File::deleteDirectory($this->erasureFolder);
         }
         if ($this->erasureFolder !== null) {
-            File::delete([$this->erasureFolder.'-restore.lock', $this->erasureFolder.'-restore-unfinished.txt', $this->erasureFolder.'-restore-switches.txt']);
+            File::delete([$this->erasureFolder.'-restore.lock', $this->erasureFolder.'-restore-unfinished.txt', $this->erasureFolder.'-restore-switches.txt', $this->erasureFolder.'-restore-switches-kept.txt']);
         }
         parent::tearDown();
     }
