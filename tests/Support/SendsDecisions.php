@@ -47,6 +47,12 @@ trait SendsDecisions
         return Submission::factory()->create(['conference_id' => $this->conference->id, 'email' => $email]);
     }
 
+    /** What the page posts with it: the id of the decision it shows (R5-42). @return array{decision: int|null} */
+    protected function seen(?Submission $submission = null): array
+    {
+        return ['decision' => SubmissionDecision::query()->where('submission_id', ($submission ?? $this->submission)->id)->latest('id')->value('id')];
+    }
+
     protected function sendUrl(?Submission $submission = null): string
     {
         return $this->base($submission).'/decision/send';

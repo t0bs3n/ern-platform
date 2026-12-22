@@ -2,6 +2,7 @@
 
 namespace App\Conference;
 
+use App\Auth\Permissions;
 use App\Enums\Role;
 use App\Models\Submission;
 use App\Models\User;
@@ -23,6 +24,20 @@ final class SubmissionConflicts
         $address = self::address($user);
 
         return $address !== '' && $address === mb_strtolower(trim((string) $submission->email));
+    }
+
+    /**
+     * True when only the address of the account marks a submission as this person's own (it was sent without signing in, or from another account that named this address), and
+     * the person could see reviews of others through a role. Then a change of the address would open their own reviews to them
+     * (R5-42). SubmissionContact refuses the same change from the other side.
+     */
+    public static function hiddenByAddressOnly(User $user): bool
+    {
+        $address = self::address($user);
+
+        return $address !== '' && $user->roles()->whereIn('role', array_map(fn (Role $role) => $role->value,
+            [...Permissions::GATES['see-submissions'], ...Permissions::GATES['review-submissions'], ...Permissions::GATES['decide-submissions']]))->exists()
+            && Submission::query()->where(fn (Builder $query) => $query->whereNull('user_id')->orWhere('user_id', '!=', $user->id))->whereRaw('lower(trim(email)) = ?', [$address])->exists();
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\LogLines;
+use App\Conference\FinalDecision;
 use App\Models\ContentLog;
 use App\Models\Submission;
 use App\Models\SubmissionDecision;
@@ -39,9 +40,9 @@ class SubmissionSendTest extends TestCase
         });
     }
 
-    private function send(?User $by = null, ?Submission $submission = null)
+    private function send(?User $by = null, ?Submission $submission = null, ?int $seen = null)
     {
-        return $this->actingAs($by ?? $this->editor)->post($this->sendUrl($submission));
+        return $this->actingAs($by ?? $this->editor)->post($this->sendUrl($submission), ['decision' => $seen ?? SubmissionDecision::query()->where('submission_id', ($submission ?? $this->submission)->id)->latest('id')->value('id')]);
     }
 
     public function test_sending_makes_a_new_link_and_the_old_one_stops(): void
@@ -120,7 +121,7 @@ class SubmissionSendTest extends TestCase
         $before = $this->submission->fresh()->token_hash;
         $this->transport->failure = fn (string $to) => new TransportException('Expected response code "250" but got code "550", with message "550 5.1.1 '.$to.' refused".', 550);
 
-        $this->actingAs($this->editor)->followingRedirects()->post($this->sendUrl())->assertOk()
+        $this->actingAs($this->editor)->followingRedirects()->post($this->sendUrl(), ['decision' => SubmissionDecision::sole()->id])->assertOk()
             ->assertSee('The e-mail could not be sent. Nothing was changed. Please try again later.');
 
         $fresh = $this->submission->fresh();
@@ -255,7 +256,7 @@ class SubmissionSendTest extends TestCase
     {
         $this->saved('accept');
 
-        $page = $this->actingAs($this->editor)->followingRedirects()->post($this->sendUrl())->assertOk()->getContent();
+        $page = $this->actingAs($this->editor)->followingRedirects()->post($this->sendUrl(), ['decision' => SubmissionDecision::sole()->id])->assertOk()->getContent();
 
         $token = $this->tokenOf();
         $this->assertNotNull($token);
@@ -291,5 +292,23 @@ class SubmissionSendTest extends TestCase
 
         $this->assertCount(1, $this->transport->messages);
         $this->assertSame(1, ContentLog::count());
+    }
+
+    public function test_a_decision_nobody_saw_on_this_page_is_not_sent(): void
+    {
+        $row = $this->saved('reject');
+
+        // The page showed another decision, which was changed meanwhile; or it does not say which one.
+        foreach ([$row->id + 1, 0] as $seen) {
+            $this->send(null, null, $seen)->assertRedirect($this->base().'#decision')->assertSessionHasErrors(['decision' => FinalDecision::CHANGED]);
+        }
+        $this->actingAs($this->editor)->post($this->sendUrl())->assertSessionHasErrors(['decision' => FinalDecision::CHANGED]);
+        $this->assertNull($row->fresh()->sent_at);
+
+        // The page itself carries the right number, twice: for sending and for changing.
+        $html = $this->actingAs($this->editor)->get($this->base())->assertOk()->getContent();
+        $this->assertSame(2, substr_count($html, '<input type="hidden" name="decision" value="'.$row->id.'">'));
+        $this->send()->assertSessionHasNoErrors();
+        $this->assertNotNull($row->fresh()->sent_at);
     }
 }

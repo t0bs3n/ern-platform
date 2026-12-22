@@ -185,7 +185,7 @@ class SubmissionDecisionModelTest extends TestCase
         $abort(fn () => $decisions->save($other, $own, 'accept', null), 403);
         $submission->forceFill(['editor_conflict' => true])->save();
         $abort(fn () => $decisions->save($submission->fresh(), $editor, 'accept', null), 403);
-        $abort(fn () => $decisions->remove($submission->fresh(), $editor), 403);
+        $abort(fn () => $decisions->remove($submission->fresh(), $editor, 1), 403);
         $abort(fn () => $decisions->declareConflict($submission->fresh(), $plain), 403);
         $abort(fn () => $decisions->clearConflict($submission->fresh(), $editor), 403);
         $submission->forceFill(['editor_conflict' => false])->save();

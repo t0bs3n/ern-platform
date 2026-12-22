@@ -278,7 +278,7 @@ class RestoreSubmissionsTest extends TestCase
         $this->saved('accept');
         $file = $this->backup();
         $this->travel(10)->minutes();
-        $this->actingAs($this->editor)->post($this->sendUrl())->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post($this->sendUrl(), $this->seen())->assertSessionHasNoErrors();
         $this->app['auth']->forgetGuards();
         $token = $this->tokenOf();
         $this->assertNotNull($token);

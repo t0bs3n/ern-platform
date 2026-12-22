@@ -84,16 +84,17 @@ final class DecisionSender
     }
 
     /**
-     * "Send to the author": the decision of the current round, now. Returns `sent` or `already` (a double click, another tab).
+     * "Send to the author": the decision of the current round, now. `$seen` is the id of the decision the page showed: another
+     * one is not sent, because nobody has read its preview (R5-42). Returns `sent` or `already` (a double click, another tab).
      *
      * @return 'sent'|'already'
      *
      * @throws FinalDecisionException a refusal with its sentence (or the status to answer with)
      * @throws DecisionSendFailed the e-mail could not be sent; nothing was changed
      */
-    public function send(Submission $submission, User $by): string
+    public function send(Submission $submission, User $by, int $seen): string
     {
-        return DB::transaction(function () use ($submission, $by): string {
+        return DB::transaction(function () use ($submission, $by, $seen): string {
             [$locked, $person] = $this->decisions->lock($submission, $by);
             $round = FinalDecision::currentRound($locked);
             $row = $round === null ? null : $locked->decisions()->where('round', $round)->first();
@@ -106,6 +107,9 @@ final class DecisionSender
             }
             if ($row->sent_at !== null) {
                 return 'already';
+            }
+            if ((int) $row->id !== $seen) {
+                throw new FinalDecisionException(FinalDecision::CHANGED);
             }
             $conference = $locked->conference()->firstOrFail();
             if ($row->result === SubmissionDecision::REVISE && self::dateMissing($conference)) {

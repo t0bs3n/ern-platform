@@ -39,6 +39,8 @@ final class FinalDecision
 
     public const SENT = 'The decision was sent. It can no longer be changed.';
 
+    public const CHANGED = 'Somebody changed the decision meanwhile. This page shows it as it is now. Please read it again.';
+
     public const NO_DECISION = 'There is no saved decision to change.';
 
     public const CHANGE_FIRST = 'Change the decision first. Then hand it to an admin.';
@@ -165,6 +167,8 @@ final class FinalDecision
     }
 
     /**
+     * `$seen` is the id of the decision the page showed: another one now is not touched (R5-42).
+     *
      * "Change the decision": deletes the unsent decision of the current round. Returns what it held, so that the form can be
      * filled again and no text is lost.
      *
@@ -172,9 +176,9 @@ final class FinalDecision
      *
      * @throws FinalDecisionException
      */
-    public function remove(Submission $submission, User $by): array
+    public function remove(Submission $submission, User $by, int $seen): array
     {
-        return DB::transaction(function () use ($submission, $by): array {
+        return DB::transaction(function () use ($submission, $by, $seen): array {
             [$locked, $person] = $this->lock($submission, $by);
             $round = self::currentRound($locked);
             $row = $round === null ? null : $locked->decisions()->where('round', $round)->first();
@@ -184,6 +188,9 @@ final class FinalDecision
             }
             if ($row->sent_at !== null) {
                 throw new FinalDecisionException(self::SENT);
+            }
+            if ((int) $row->id !== $seen) {
+                throw new FinalDecisionException(self::CHANGED);
             }
 
             $held = ['result' => (string) $row->result, 'feedback' => $row->feedback];
