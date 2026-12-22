@@ -115,7 +115,7 @@ class ClosedCallTest extends TestCase
         $this->travelTo('2027-04-01 12:00:00');
 
         $this->get('/submission/')->assertStatus(301)->assertRedirect('/conferences/ernc27/submit');
-        $this->get('/conferences/ernc27/submit')->assertOk()->assertSee('The call is closed.')->assertSee('Monday 4 January 2027, 23:59 (Raleigh time)');
+        $this->get('/conferences/ernc27/submit')->assertOk()->assertSee('The call is closed.')->assertSee('Monday 4 January 2027, 23:59 (anywhere on Earth)');
     }
 
     public function test_the_call_text_has_no_link_to_the_old_form_or_its_files(): void
@@ -155,5 +155,46 @@ class ClosedCallTest extends TestCase
         $this->assertSame('Changed by the team.', $page()->value('body'));
         $this->assertStringStartsWith('2027-01-12 04:59:00', (string) $conference()->value('submission_deadline_at'));
         $this->assertFalse(Conference::where('slug', 'ernc27')->firstOrFail()->submissions_on_platform);
+    }
+
+    /** R1-68: the end of the day anywhere on Earth, and where revised abstracts go. */
+    public function test_the_ernc27_call_ends_anywhere_on_earth_on_a_server_that_loaded_the_old_content(): void
+    {
+        $this->seed(ContentSeeder::class);
+        $page = fn () => DB::table('pages')->where('slug', 'ernc27-call-for-abstracts');
+        $conference = fn () => DB::table('conferences')->where('slug', 'ernc27');
+        $new = (string) $page()->value('body');
+        $this->assertStringContainsString('(end of the day, anywhere on Earth) |', $new);
+        $this->assertStringContainsString('by e-mail to ernc@esportsresearch.net |', $new);
+        $migration = require database_path('migrations/2027_02_03_100000_end_the_ernc27_call_anywhere_on_earth.php');
+
+        $page()->update(['body' => str_replace([' (end of the day, anywhere on Earth) |', ', by e-mail to ernc@esportsresearch.net |'], ' |', $new)]);
+        $conference()->update(['submission_deadline_at' => '2027-01-05 04:59:00']);
+        $migration->up();
+        $migration->up();
+        $this->assertSame($new, $page()->value('body'));
+        $this->assertStringStartsWith('2027-01-05 11:59:00', (string) $conference()->value('submission_deadline_at'));
+        $window = Conference::where('slug', 'ernc27')->firstOrFail()->submissionWindow();
+        $this->travelTo('2027-01-05 11:58:59');
+        $this->assertFalse($window->callIsOver());
+        $this->travelTo('2027-01-05 11:59:00');
+        $this->assertTrue($window->callIsOver());
+
+        // Saved once in the admin area: the browser sends \r\n.
+        $lines = str_replace("\n", "\r\n", $new);
+        $page()->update(['body' => str_replace([' (end of the day, anywhere on Earth) |', ', by e-mail to ernc@esportsresearch.net |'], ' |', $lines)]);
+        $migration->up();
+        $this->assertSame($lines, $page()->value('body'));
+
+        // The same moment, typed as 23:59 in a zone twelve hours ahead of UTC, keeps the day that was typed.
+        $auckland = (new Conference)->forceFill(['timezone' => 'Pacific/Auckland', 'time_label' => 'Auckland time', 'submission_deadline_at' => '2027-07-05 11:59:00']);
+        $this->assertSame('Monday 5 July 2027, 23:59 (Auckland time)', $auckland->submissionWindow()->deadlineText());
+
+        // A line and a deadline that the team changed stay.
+        $page()->update(['body' => '| Monday 4 January 2027 | Changed by the team |']);
+        $conference()->update(['submission_deadline_at' => '2027-01-12 04:59:00']);
+        $migration->up();
+        $this->assertSame('| Monday 4 January 2027 | Changed by the team |', $page()->value('body'));
+        $this->assertStringStartsWith('2027-01-12 04:59:00', (string) $conference()->value('submission_deadline_at'));
     }
 }

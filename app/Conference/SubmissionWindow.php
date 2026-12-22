@@ -61,7 +61,10 @@ class SubmissionWindow
         return $old === '' || $old === $host((string) config('app.url'));
     }
 
-    /** "Monday 8 January 2029, 23:59 (Raleigh time)": the deadline in the conference's zone, with the zone's name. */
+    /**
+     * "Monday 8 January 2029, 23:59 (Raleigh time)": the deadline in the conference's zone, with the zone's name. A deadline at the
+     * end of a day anywhere on Earth (23:59 in UTC-12) is said so: "Monday 4 January 2027, 23:59 (anywhere on Earth)" (R1-68).
+     */
     public function deadlineText(): ?string
     {
         $deadline = $this->conference->submission_deadline_at;
@@ -69,6 +72,11 @@ class SubmissionWindow
             return null;
         }
         $local = CarbonImmutable::instance($deadline)->setTimezone($this->conference->timezone);
+        // Not where 23:59 is what the team typed: in Auckland it can be the same moment. "Etc/GMT+12" is the zone twelve hours behind UTC: the sign in these names is turned around.
+        $anywhere = CarbonImmutable::instance($deadline)->setTimezone('Etc/GMT+12');
+        if ($anywhere->format('H:i') === '23:59' && $local->format('H:i') !== '23:59') {
+            return $anywhere->format('l j F Y, H:i').' (anywhere on Earth)';
+        }
 
         return $local->format('l j F Y, H:i').' ('.$this->conference->time_label.')';
     }
