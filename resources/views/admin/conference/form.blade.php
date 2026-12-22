@@ -47,7 +47,7 @@
         </fieldset>
 
         <fieldset class="x-fieldset" id="f-submissions">
-            <legend>Submissions <small>The Submit tab can lead to the form on this site. Off, it leads to the form on the current website. Times are in the time zone of this conference.</small></legend>
+            <legend>Submissions <small>The Submit tab can lead to the form on this site. Times are in the time zone of this conference.</small></legend>
             <input type="hidden" name="submissions_form" value="1">
             @php
                 $deadline = $conference->submission_deadline_at ? \Carbon\CarbonImmutable::instance($conference->submission_deadline_at)->setTimezone($conference->timezone) : null;
@@ -55,7 +55,7 @@
             @endphp
             <div>
                 <label class="x-check" for="f-submissions_on_platform"><input type="checkbox" id="f-submissions_on_platform" name="submissions_on_platform" value="1" @checked(old('submissions_form') !== null ? old('submissions_on_platform') === '1' : (bool) $conference->submissions_on_platform) aria-describedby="f-submissions_on_platform-help{{ $errors->has('submissions_on_platform') ? ' f-submissions_on_platform-err' : '' }}" @if ($errors->has('submissions_on_platform')) aria-invalid="true" @endif><span>Take submissions on this site</span></label>
-                <small class="x-muted" id="f-submissions_on_platform-help">Off: the Submit tab leads to the form on the current website.</small>
+                <small class="x-muted" id="f-submissions_on_platform-help">Off: this site takes no submissions. Until the deadline the Submit tab leads to the form on the old website, as long as that exists. After it, the tab says that the call is closed.</small>
                 <x-field-error name="submissions_on_platform" id="f-submissions_on_platform" />
             </div>
             <div class="x-two">

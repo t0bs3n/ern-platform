@@ -33,8 +33,8 @@ return [
         ],
     ],
 
-    // Where "Submit an abstract" for the upcoming conference leads, until our own
-    // submission form exists (release 5): the form on the current website.
+    // Where the Submit tab of a conference leads that does not take submissions on this site, until its
+    // call is over (R1-64): the form on the current website. Never used once this address is our own.
     'submission_url' => env('ERN_SUBMISSION_URL', 'https://esportsresearch.net/submission/'),
 
     // The podcast (R1-07). Episodes are YouTube video ids; the page only links to them.

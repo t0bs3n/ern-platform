@@ -46,7 +46,7 @@ class SubmitController extends Controller
     {
         abort_unless($conference->status === Conference::UPCOMING, 404);
         if (! $conference->submissionWindow()->takesSubmissions()) {
-            return self::oldForm();
+            return self::notHere($conference);
         }
 
         $member = self::member($request);
@@ -63,7 +63,7 @@ class SubmitController extends Controller
         abort_unless($conference->status === Conference::UPCOMING, 404);
         $window = $conference->submissionWindow();
         if (! $window->takesSubmissions()) {
-            return self::oldForm();
+            return self::notHere($conference);
         }
 
         $member = self::member($request);
@@ -220,7 +220,7 @@ class SubmitController extends Controller
             throw new NotFoundHttpException;
         }
         if (! $conference->submissionWindow()->takesSubmissions()) {
-            return self::oldForm();
+            return self::notHere($conference);
         }
         // The text is shown again only for a post from the site's own pages.
         if (! ConcernController::isSameSite($request)) {
@@ -274,10 +274,17 @@ class SubmitController extends Controller
         return $user !== null && $user->can('use-member-area') ? $user : null;
     }
 
-    /** While the platform does not take submissions for the conference, the tab leads to the form on the current website (R5-01). */
-    private static function oldForm(): RedirectResponse
+    /**
+     * The platform does not take submissions for this conference: until its call is over, the tab leads to the form on the old website
+     * (R5-01). After that, or once the old address is our own, a page without a link to it (R1-64). A text that was posted is not kept.
+     */
+    private static function notHere(Conference $conference): Response|RedirectResponse
     {
-        return redirect()->away((string) config('ern.submission_url'));
+        if ($conference->submissionWindow()->leadsToOldForm()) {
+            return redirect()->away((string) config('ern.submission_url'));
+        }
+
+        return self::render($conference, 'not-here', SubmissionForm::typed(null), null);
     }
 
     private static function notice(string $text): MessageBag

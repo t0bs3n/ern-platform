@@ -9,7 +9,9 @@
                     <div style="margin-bottom:1.5rem">@include('conferences._info', ['conference' => $featured])</div>
                     <div class="conference-tags" style="margin-bottom:1rem">
                         <a href="{{ route('conferences.show', [$featured, 'call']) }}" class="badge-circle">Call for Abstracts</a>
-                        <a href="{{ route('conferences.submit', $featured) }}" class="badge-circle">Submit an Abstract</a>
+                        @if ($featured->submissionWindow()->invites())
+                            <a href="{{ route('conferences.submit', $featured) }}" class="badge-circle">Submit an Abstract</a>
+                        @endif
                         {{-- Program always has its page for an upcoming conference (frame text before publication, R4-13); Sponsors only with a shown sponsor (R4-20). --}}
                         <a href="{{ route('conferences.show', [$featured, 'program']) }}" class="badge-circle">Program</a>
                         @if ($featured->shownSponsors()->isNotEmpty())

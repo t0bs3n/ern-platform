@@ -67,9 +67,9 @@ Abstracts that do not follow these requirements will not be accepted.
 
 ## How to submit
 
-- **Presentations and posters:** prepare the abstract in the ERNC27 abstract template (template A) and submit it through the [online submission form](https://esportsresearch.net/submission/). The form asks for the same fields as the template, including your strand, your preferred format, and any days on which you cannot present.
+- **Presentations and posters:** prepare the abstract in the ERNC27 abstract template (template A) and submit it through the [online submission form](/conferences/ernc27/submit). The form asks for the same fields as the template, including your strand, your preferred format, and any days on which you cannot present.
 - **Panels and workshops:** complete the proposal form (template B) and send it to ernc@esportsresearch.net.
-- **Templates:** [Abstract template A (Word)](https://esportsresearch.net/wp-content/uploads/2026/11/ERNC27_Abstract_Template.docx) · [Panel and workshop proposal form B (Word)](https://esportsresearch.net/wp-content/uploads/2026/11/ERNC27_Panel_Workshop_Template.docx)
+- **Templates:** if you need template A or B, write to ernc@esportsresearch.net.
 
 ## Review and publication
 

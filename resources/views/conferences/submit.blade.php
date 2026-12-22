@@ -1,6 +1,6 @@
 @extends('layouts.site', ['formerr' => 'sent', 'nav' => 'conferences', 'title' => $conference->name.': Submit an abstract', 'description' => $conference->name.': submit an abstract.'])
 
-{{-- The Submit tab (R5-03). $state: form, preview, done, saved (R5-04) or closed. Everything typed is view data of this one answer. --}}
+{{-- The Submit tab (R5-03). $state: form, preview, done, saved (R5-04), closed or not-here (R1-64). Everything typed is view data of this one answer. --}}
 @section('content')
     @include('conferences._upcoming-head', ['active' => 'submit'])
     <div class="container-ern content-wrap x-stack">
@@ -18,6 +18,8 @@
                             </div>
                         </div>
                     </div>
+                @elseif ($state === 'not-here')
+                    @include('conferences.submit._not-here')
                 @elseif ($state === 'closed')
                     <div class="x-card x-notice" role="status">
                         <x-icon name="clock" />
@@ -38,7 +40,10 @@
                     @include('conferences.submit._form', ['action' => route('conferences.submit.send', $conference)])
                 @endif
             </div>
-            @include('conferences.submit._aside')
+            {{-- The aside describes the form of this site, so it stays away when there is none. --}}
+            @if ($state !== 'not-here')
+                @include('conferences.submit._aside')
+            @endif
         </div>
         @include('conferences._sponsor-band', ['foot' => true])
     </div>

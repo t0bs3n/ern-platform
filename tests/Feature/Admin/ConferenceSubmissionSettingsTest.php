@@ -60,7 +60,7 @@ class ConferenceSubmissionSettingsTest extends TestCase
         $this->actingAs($this->team())->get('/admin/conference/ernc28')->assertOk()
             ->assertSee('Submissions')
             ->assertSee('Take submissions on this site')
-            ->assertSee('Off: the Submit tab leads to the form on the current website.')
+            ->assertSee('Off: this site takes no submissions.')
             ->assertSee('Deadline: day')
             ->assertSee('Deadline: time')
             ->assertSee('Decisions on')

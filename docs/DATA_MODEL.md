@@ -1184,8 +1184,8 @@ Public: nothing of this release is public. An accepted abstract becomes public o
 
 | Field | Type | Notes |
 |---|---|---|
-| submissions_on_platform | boolean, default false | "Take submissions on this site". Off: `/conferences/{slug}/submit` redirects to `ern.submission_url` (the current website), as before release 5. ERNC27 stays off. |
-| submission_deadline_at | datetime (UTC), nullable | Typed as day and time in the conference's zone. Required before the switch can be on. After it, nothing can be saved or submitted. |
+| submissions_on_platform | boolean, default false | "Take submissions on this site". Off: `/conferences/{slug}/submit` redirects to `ern.submission_url` (the current website) until `submission_deadline_at`, then shows "The call is closed" (R1-64). Never redirects when that address is on this site. ERNC27 stays off. |
+| submission_deadline_at | datetime (UTC), nullable | Typed as day and time in the conference's zone. Required before the switch can be on. After it, nothing can be saved or submitted. With the switch off it says when the call on the old website is over (ERNC27: 4 January 2027, 23:59 Raleigh time; R1-64). |
 | decisions_on | date, nullable | Shown in "What happens next" and on the submission page. |
 | revisions_due_on | date, nullable | A revision is accepted until the end of this day in the conference's zone. |
 | register_by_on | date, nullable | "At least one author registers by <date>". |

@@ -525,6 +525,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35, R1-60 (the database in UTC, before real data is in it), R1-62, R1-63, R1-64
 - Tobi: After the ERNC27 decisions are out. Claude writes `docs/CUTOVER.md` with the steps for the day, the test of every redirect, the way back, and the archive of the old site. Tobi carries it out.
 - Also (security decisions, 7 December 2026): `docs/CUTOVER.md` sets live up first and runs the member import (R1-19) on live as a step of the day; real member data never goes to staging. Tobi ticks the "GitHub settings" checklist in `docs/DEPLOY.md` again, stores live's own SSH key (R1-35), gives live its own scheduler token of 64 characters, puts the backup public key into the live `.env` (R1-34), and does the hosting steps in `docs/HUMAN_TODO.md`, R1-23.
+- Also (R1-64): on live, check that the ERNC27 call text (page `ernc27-call-for-abstracts`) holds no link to the old form or to files of the old website, and that `/submission/` leads to the ERNC27 Submit tab, which says "The call is closed". Before the day, settle where ERNC27 authors send revised abstracts if the move comes before 31 March 2027 (question for Tobi).
 - Also (full review, 2026-11-26): `public/.htaccess` strips a trailing slash before Laravel redirects, so an old address like `/conference/` takes two redirects. Test every redirect on staging and, if needed, answer the old addresses in one step.
 
 ---
@@ -715,7 +716,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - `docs/DATA_MODEL.md`: a line in the section on what a restore repeats.
 - Test: each switch off after the backup stays off, one switched on after it is not switched on, a member made after the backup is ignored, the photo address answers 404 after the restore, no name or address in the output.
 
-### [ ] R1-64 The ERNC27 Submit tab after the move
+### [x] R1-64 The ERNC27 Submit tab after the move (2026-12-22)
 - Model: sonnet
 - Needs: none. Must be done before the cutover (R1-23).
 - Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, finding 4). Tobi on 22 December 2026: the tab says "The call is closed".

@@ -17,6 +17,8 @@ class ConferencePagesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Before the ERNC27 call ends (4 January 2027).
+        $this->travelTo('2026-12-22 12:00:00');
         $this->seed(ContentSeeder::class);
     }
 
