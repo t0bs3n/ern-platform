@@ -1,0 +1,1 @@
+For the upcoming Esports Research Network Conference 2024: Where Worlds Collide you can get the tickets at Eventbrite under the link: [https://www.eventbrite.co.uk/e/ernc24-where-worlds-collide-tickets-944101441827](https://www.eventbrite.co.uk/e/ernc24-where-worlds-collide-tickets-944101441827)

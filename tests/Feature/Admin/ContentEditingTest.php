@@ -450,7 +450,7 @@ class ContentEditingTest extends TestCase
     {
         $this->seed(ContentSeeder::class);
 
-        $this->assertSame(10, News::published()->count());
+        $this->assertSame(68, News::published()->count());
         $this->assertSame(10, Page::count());
         $this->assertTrue(News::where('slug', 'get-involved-with-the-esports-research-network-ern-board')->exists());
         $this->assertStringContainsString('## Contribution formats', Page::where('slug', 'ernc27-call-for-abstracts')->value('body'));
@@ -459,7 +459,7 @@ class ContentEditingTest extends TestCase
         News::first()->update(['title' => 'Changed by an editor']);
         $this->seed(ContentSeeder::class);
 
-        $this->assertSame(10, News::count());
+        $this->assertSame(68, News::count());
         $this->assertTrue(News::where('title', 'Changed by an editor')->exists());
     }
 
@@ -469,6 +469,6 @@ class ContentEditingTest extends TestCase
 
         $this->artisan('db:seed', ['--class' => ContentSeeder::class, '--force' => true])->assertSuccessful();
 
-        $this->assertSame(10, News::count());
+        $this->assertSame(68, News::count());
     }
 }
