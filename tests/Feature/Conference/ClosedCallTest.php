@@ -180,9 +180,21 @@ class ClosedCallTest extends TestCase
         $this->travelTo('2027-01-05 11:59:00');
         $this->assertTrue($window->callIsOver());
 
-        // A deadline that the team set stays.
+        // Saved once in the admin area: the browser sends \r\n.
+        $lines = str_replace("\n", "\r\n", $new);
+        $page()->update(['body' => str_replace([' (end of the day, anywhere on Earth) |', ', by e-mail to ernc@esportsresearch.net |'], ' |', $lines)]);
+        $migration->up();
+        $this->assertSame($lines, $page()->value('body'));
+
+        // The same moment, typed as 23:59 in a zone twelve hours ahead of UTC, keeps the day that was typed.
+        $auckland = (new Conference)->forceFill(['timezone' => 'Pacific/Auckland', 'time_label' => 'Auckland time', 'submission_deadline_at' => '2027-07-05 11:59:00']);
+        $this->assertSame('Monday 5 July 2027, 23:59 (Auckland time)', $auckland->submissionWindow()->deadlineText());
+
+        // A line and a deadline that the team changed stay.
+        $page()->update(['body' => '| Monday 4 January 2027 | Changed by the team |']);
         $conference()->update(['submission_deadline_at' => '2027-01-12 04:59:00']);
         $migration->up();
+        $this->assertSame('| Monday 4 January 2027 | Changed by the team |', $page()->value('body'));
         $this->assertStringStartsWith('2027-01-12 04:59:00', (string) $conference()->value('submission_deadline_at'));
     }
 }

@@ -71,12 +71,12 @@ class SubmissionWindow
         if ($deadline === null) {
             return null;
         }
-        // "Etc/GMT+12" is the zone twelve hours behind UTC: the sign in these names is turned around.
+        $local = CarbonImmutable::instance($deadline)->setTimezone($this->conference->timezone);
+        // Not where 23:59 is what the team typed: in Auckland it can be the same moment. "Etc/GMT+12" is the zone twelve hours behind UTC: the sign in these names is turned around.
         $anywhere = CarbonImmutable::instance($deadline)->setTimezone('Etc/GMT+12');
-        if ($anywhere->format('H:i') === '23:59') {
+        if ($anywhere->format('H:i') === '23:59' && $local->format('H:i') !== '23:59') {
             return $anywhere->format('l j F Y, H:i').' (anywhere on Earth)';
         }
-        $local = CarbonImmutable::instance($deadline)->setTimezone($this->conference->timezone);
 
         return $local->format('l j F Y, H:i').' ('.$this->conference->time_label.')';
     }
