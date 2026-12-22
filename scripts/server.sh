@@ -24,8 +24,15 @@ PHP_BIN="${PHP_BIN:-php}"
 TARGET="${ERN_TARGET:-staging}"
 KEEP="${KEEP:-5}"
 
-say() { printf '%s\n' "$*"; }
+# When the connection to GitHub is gone, nobody reads this any more. That must not stop a good upload half way.
+say() { printf '%s\n' "$*" 2> /dev/null || true; }
 stop() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+
+# The name of a backup file (App\Console\Commands\BackupDatabase::FILE_PATTERN).
+BACKUP_NAME='db-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.sql\.gz'
+# How far an upload has come after "down", for the message if it stops: backup, empty, changing, changed. And the backup's name.
+STAGE=""
+SAVED=""
 
 artisan() { (cd "$ROOT/releases/$RELEASE" && "$PHP_BIN" artisan "$@"); }
 
@@ -113,6 +120,56 @@ make_erasure_key_if_empty() {
     say "Created the erasure key in shared/.env. Copy it to the key holders (docs/DEPLOY.md, Backups)."
 }
 
+# A restore that has begun and not finished leaves this file (R1-62, App\Backup\UnfinishedRestore). While it is there the
+# database is half filled, and nothing here may end the maintenance page.
+restore_unfinished() { [ -f "$ROOT/shared/storage/app/restore-unfinished.txt" ]; }
+
+# One at a time: an upload, going back and a restore hold the same lock for their whole run (R1-62, ern:restore-backup). A lost connection
+# to GitHub does not always end a run on the server, so GitHub's own order is not enough. The lock hangs on file descriptor 9: it ends with
+# this script and everything it started, also when they are killed. PHP sets it, because not every server has the program "flock".
+take_the_lock() {
+    mkdir -p "$ROOT/shared/storage/app"
+    exec 9>> "$ROOT/shared/storage/app/restore.lock"
+    local code=0
+    LOCK_FILE="$ROOT/shared/storage/app/restore.lock" "$PHP_BIN" -r '
+        $mine = @fopen("php://fd/9", "a");
+        if (! $mine) { exit(5); }
+        if (! flock($mine, LOCK_EX | LOCK_NB, $busy)) { exit($busy ? 3 : 5); }
+        $other = @fopen(getenv("LOCK_FILE"), "a");
+        exit($other && ! flock($other, LOCK_EX | LOCK_NB) ? 0 : 4);
+    ' || code=$?
+    [ "$code" -ne 3 ] || stop "Another upload or restore is still running on the server. Wait ten minutes, then look at the site. Nothing was changed."
+    [ "$code" -eq 0 ] || stop "This server does not keep the lock that protects the database (code $code). Nothing was changed. Tell Claude."
+}
+
+# What Tobi types into "Restore a backup". Only a real backup name is ever printed from the file.
+name_the_way_back() {
+    local first; first="$(head -n 1 "$ROOT/shared/storage/app/restore-unfinished.txt" 2> /dev/null | grep -oE "^$BACKUP_NAME\$" || true)"
+    if [ -n "$first" ]; then
+        printf 'Start "Restore a backup" and type %s, not "latest".' "$first"
+    else
+        printf 'Start "Restore a backup" and type the name of the safety copy that the first red restore named, not "latest".'
+    fi
+}
+
+# Every upload saves the database before it changes it (R1-62). Sets SAVED to the file's name. The answer of the command is
+# never printed: this output is public, and a database error can name the server and the user.
+save_database() {
+    local answer
+    answer="$(artisan ern:backup-database --no-prune --skip-empty 2>&1)" || return 1
+    SAVED="$(printf '%s\n' "$answer" | grep -oE "Saved $BACKUP_NAME" | head -n 1 | cut -d' ' -f2 || true)"
+    if [ -n "$SAVED" ]; then
+        say "Saved the database first: $SAVED."
+        return 0
+    fi
+    # Without a file only the very first upload may go on: a database that lost its tables, or a wrong name of it, may not.
+    if printf '%s\n' "$answer" | grep -qF 'The database has no tables yet. Nothing to save.'; then
+        if [ ! -f "$ROOT/shared/.content-seeded" ]; then return 0; fi
+        STAGE=empty
+    fi
+    return 1
+}
+
 switch_current() {
     local cur="$ROOT/current"
     if [ -e "$cur" ] && [ ! -L "$cur" ]; then
@@ -144,10 +201,11 @@ prune() {
     activated_releases | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do
         if [ -n "$old" ] && [ "$old" != "$keep_current" ]; then rm -r "$ROOT/releases/$old"; fi
     done
-    # Uploads that stopped before going live (for example at the launch check) are left over.
+    # Uploads that stopped before going live (for example at the launch check) are left over. A newer folder may be one that is
+    # being uploaded right now: it stays.
     local dir
     for dir in "$ROOT"/releases/*/; do
-        if [ -d "$dir" ] && [ ! -f "$dir.activated" ] && [ "$(basename "$dir")" != "$keep_current" ]; then rm -r "$dir"; fi
+        if [ -d "$dir" ] && [ ! -f "$dir.activated" ] && [[ "$(basename "$dir")" < "$keep_current" ]]; then rm -r "$dir"; fi
     done
 }
 
@@ -158,6 +216,12 @@ on_failed_activation() {
     # release's ones before the site comes back, so the previous release compiles its own.
     if [ "$(current_release)" != "$RELEASE" ]; then
         rm -f "$ROOT"/shared/storage/framework/views/*.php
+    fi
+    # Over a half-filled database the site stays closed, whatever failed here (R1-62).
+    if restore_unfinished; then
+        if [ "$(current_release)" != "$RELEASE" ] && [ -d "$ROOT/releases/$RELEASE" ]; then rm -rf "${ROOT:?}/releases/$RELEASE"; fi
+        printf 'STOPPED: the upload failed. The site stays on the maintenance page, because a restore has not finished. %s\n' "$(name_the_way_back)" >&2
+        return
     fi
     # Leave the maintenance page. If the new release cannot even start PHP, remove the
     # maintenance marker by hand (the file driver of .env.staging.example), so the site never
@@ -170,13 +234,38 @@ on_failed_activation() {
         return
     fi
     if [ -d "$ROOT/releases/$RELEASE" ]; then rm -rf "${ROOT:?}/releases/$RELEASE"; fi
-    printf 'STOPPED: the upload failed. The site is back on the previous version. Database updates that the new version had already made stay.\n' >&2
+    case "$STAGE" in
+        backup) printf 'STOPPED: the upload failed: the database could not be saved first. Nothing in the database was changed. The site is back on the previous version. Tell Claude.\n' >&2 ;;
+        empty) printf 'STOPPED: the upload failed: the database has no tables, although an earlier upload filled it. Nothing was changed. Check DB_DATABASE in shared/.env and tell Claude.\n' >&2 ;;
+        changing)
+            printf 'STOPPED: the upload failed while it changed the database. The site is back on the previous version, but a part of the change may have stayed. Do not upload again yet.\n' >&2
+            if [ -n "$SAVED" ]; then
+                printf 'Start "Restore a backup" now and type %s, not "latest". Then tell Claude.\n' "$SAVED" >&2
+            else
+                printf 'There is no backup from before the change, because this was the first upload. Tell Claude.\n' >&2
+            fi ;;
+        *)
+            printf 'STOPPED: the upload failed. The site is back on the previous version. Database updates that the new version had already made stay.\n' >&2
+            if [ -n "$SAVED" ]; then printf 'The database from before this upload is saved as %s.\n' "$SAVED" >&2; fi ;;
+    esac
+}
+
+# A restore has not finished: the new version is put in place, so that a repair of the restore can be uploaded, but the half-filled
+# database is not touched and the site stays closed (R1-62). Ends the run in red: Tobi has to restore next.
+activate_behind_the_maintenance_page() {
+    artisan view:cache > /dev/null
+    switch_current "$RELEASE"
+    touch "$ROOT/releases/$RELEASE/.activated"
+    trap - EXIT HUP INT TERM
+    prune || say "Note: old releases could not all be removed."
+    stop "The new version is in place, but the site stays on the maintenance page, because a restore has not finished. The database was not changed. $(name_the_way_back)"
 }
 
 activate() {
     RELEASE="$1"
     [ -d "$ROOT/releases/$RELEASE" ] || stop "The release $RELEASE was not uploaded."
     check_php
+    take_the_lock
     prepare_shared
     link_shared
     make_key_if_empty
@@ -198,9 +287,24 @@ activate() {
     trap 'exit 1' HUP INT TERM
     trap '' PIPE   # a lost connection to GitHub must not end the script before the site is back up
     artisan down --retry=60 > /dev/null
-    artisan migrate --force
+    if restore_unfinished; then activate_behind_the_maintenance_page; fi
+    STAGE=backup
+    save_database || exit 1
+    STAGE=changing
+    # A database error can hold the server's name and a member's data, and this output is public. The platform writes it to its own log.
+    local changes
+    if ! changes="$(artisan migrate --force 2>&1)"; then
+        say "The change of the database failed. The error is in the newest log file on the server (shared/storage/logs)."
+        exit 1
+    fi
+    STAGE=changed
+    say "$changes"
     if [ ! -f "$ROOT/shared/.content-seeded" ]; then
-        artisan db:seed --class=ContentSeeder --force
+        # Its errors are hidden for the same reason as those of the change above.
+        if ! artisan db:seed --class=ContentSeeder --force > /dev/null 2>&1; then
+            say "Loading the site content failed. The error is in the newest log file on the server (shared/storage/logs)."
+            exit 1
+        fi
         touch "$ROOT/shared/.content-seeded"
         say "Loaded the site content (first upload only)."
     fi
@@ -214,6 +318,11 @@ activate() {
 }
 
 rollback() {
+    # Before anything else: going back ends the maintenance page.
+    take_the_lock
+    if restore_unfinished; then
+        stop "A restore has not finished. Going back would open the site over a half-filled database. Nothing was switched. $(name_the_way_back)"
+    fi
     local now; now="$(current_release)"
     [ -n "$now" ] || stop "There is no current release."
     local previous; previous="$(activated_releases | awk -v now="$now" '$0 < now' | tail -n 1)"
@@ -226,12 +335,12 @@ rollback() {
     artisan down --retry=60 > /dev/null
     trap 'artisan up > /dev/null 2>&1 || rm -f "$ROOT/shared/storage/framework/down" "$ROOT/shared/storage/framework/maintenance.php"' EXIT
     switch_current "$previous"
-    artisan view:cache > /dev/null
-    artisan up > /dev/null
-    trap - EXIT
     # The release left behind is no longer one to go back to: otherwise going back after the
     # next upload could land on it again.
     rm -f "$ROOT/releases/$now/.activated"
+    artisan view:cache > /dev/null
+    artisan up > /dev/null 2>&1 || stop "The previous version is in place, but the last step failed. Look at the site and tell Claude."
+    trap - EXIT
     say "Back on release $previous. Database changes of the newer release are not undone (docs/DEPLOY.md)."
 }
 

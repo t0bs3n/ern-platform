@@ -140,6 +140,13 @@ return [
     // The month files of withdrawn permissions (R3-32): same protected folder, no key.
     'withdrawal_folder' => storage_path('app/erasures'),
 
+    // The mark of a restore that has not finished (R1-62, App\Backup\UnfinishedRestore). scripts/server.sh looks for the same file.
+    'restore_mark' => storage_path('app/restore-unfinished.txt'),
+    // Held by a restore for its whole run, and by an upload and going back (scripts/server.sh). Only one of them works at a time.
+    'restore_lock' => storage_path('app/restore.lock'),
+    // The switches that members had turned off, while a restore runs (R1-63, App\Members\MemberSwitches). Ids only, deleted at its end.
+    'restore_switches' => storage_path('app/restore-switches.txt'),
+
     // The encrypted backup copy (R1-34, docs/DEPLOY.md, "Encrypted copy off-site"). Only on live (and on staging for a test
     // with a throwaway key). The public key is not secret; the address, user and app password of the storage are: they live
     // only in the server's .env and never appear in a log, an output or a page. Empty: no copy, nothing is sent.
