@@ -53,8 +53,11 @@ class SubmissionDataTest extends TestCase
         $sending = require base_path('database/migrations/2027_01_20_100000_add_sending_to_submission_decisions.php');
         // R5-14: the column "an abstract was made once" goes first and comes back right after the table.
         $madeAt = require base_path('database/migrations/2027_01_21_100000_add_abstract_made_at_to_submissions.php');
+        // R5-43: who declared a conflict points at the submissions too.
+        $conflicts = require base_path('database/migrations/2027_02_02_100000_create_submission_editor_conflicts_table.php');
 
         try {
+            $conflicts->down();
             $madeAt->down();
             $this->assertFalse(Schema::hasColumn('submissions', 'abstract_made_at'));
             $madeAt->up();
@@ -86,6 +89,7 @@ class SubmissionDataTest extends TestCase
             $decisions->up();
             $sending->up();
             $madeAt->up();
+            $conflicts->up();
         }
 
         $this->assertTrue(Schema::hasTable('submissions'));
