@@ -2,7 +2,7 @@
 
 Status: draft of 13 December 2026, written from the notes of release 4, checked against the code where possible (`docs/DATA_MODEL.md` "Release 4: Conference pages", `docs/DECISIONS.md` sections 2 and 4, the build notes R4-01 to R4-06, R4-09 to R4-16, R4-18 to R4-21, R4-32, R4-34 and R4-35, and the answers of Tobi of 12 and 13 December 2026). It is a plain list, not policy text. The board turns it into the new section 8 of the privacy policy (R4-24). Release 4 is not live. No real personal data was used: the list describes kinds of data, never people.
 
-Not built yet when this list was written, so described as planned and marked **[planned]**: the import of accepted abstracts (R4-08, with its program columns in R4-17, waiting for the file layout of R4-07), the program in the visitor's own time (R4-33), the redirect of the old book addresses (R4-36) and the upcoming-conference tabs of R4-22. The matching sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 4 is live]".
+Not built yet when this list was written, so described as planned and marked **[planned]**. All of them are built since 22 December 2026: the import of accepted abstracts (R4-08, with its program places in R4-17), the program in the visitor's own time (R4-33), the redirect of the old book addresses (R4-36) and the upcoming-conference tabs of R4-22. The matching sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 4 is live]".
 
 How to read it: where a point could not be confirmed in the code or in the notes, it is marked **[not confirmed]**. A keeping period the board has not yet confirmed is marked **[proposed: the board confirms]**. Points the board must decide are collected in part 8.
 

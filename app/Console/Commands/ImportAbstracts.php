@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Conference\AbstractImportFile;
+use App\Conference\ImportPlaceRefused;
+use App\Conference\ImportPlaces;
 use App\Console\Concerns\RunsOnLiveOnly;
 use App\Members\MemberImportException;
 use App\Models\Conference;
@@ -67,7 +69,7 @@ class ImportAbstracts extends Command
         if ($dry) {
             $this->line('Trial run: nothing was written.');
         }
-        $this->report($file);
+        $this->report($file, $conference->program_published_at !== null);
 
         if ($file['problems'] !== []) {
             $this->error($dry ? 'Fix the rows above in the spreadsheet, place the file again and start with a trial run.'
@@ -82,8 +84,8 @@ class ImportAbstracts extends Command
         return $this->import($conference, $file);
     }
 
-    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, existing: list<int>, empty: int, records: int, notes: list<int>, session: int}  $file */
-    private function report(array $file): void
+    /** @param  array<string, mixed>  $file */
+    private function report(array $file, bool $public): void
     {
         $this->line('Rows read: '.$file['records']);
         $this->line('Ready to import: '.count($file['rows']));
@@ -97,8 +99,17 @@ class ImportAbstracts extends Command
         if ($withheld > 0) {
             $this->line($withheld.' withheld '.($withheld === 1 ? 'talk' : 'talks').': no recording can be added');
         }
-        if ($file['session'] > 0) {
-            $this->line('Session details are not read yet: '.$file['session'].($file['session'] === 1 ? ' row' : ' rows'));
+        if ($file['places'] > 0) {
+            $this->line('To place in the program: '.self::program(['talks' => $file['places'], 'rooms' => $file['rooms'], 'sessions' => $file['sessions']]));
+        }
+        if ($file['late'] !== []) {
+            $this->line('Here already, placed now: rows '.$this->numbers(array_keys($file['late'])));
+        }
+        if ($file['already'] > 0) {
+            $this->line('In the program already (place not changed): '.$file['already']);
+        }
+        if ($public && $file['places'] > 0) {
+            $this->line('The program of this conference is public: a placed talk shows at once if its abstract is published, otherwise as soon as it is.');
         }
         $this->line('Notes: '.count($file['notes']));
         foreach (array_slice($file['notes'], 0, self::LIST_CAP) as $row) {
@@ -116,6 +127,14 @@ class ImportAbstracts extends Command
         }
     }
 
+    /** @param  array{talks: int, rooms: int, sessions: int}  $counts */
+    private static function program(array $counts): string
+    {
+        $say = fn (int $count, string $word) => $count.' '.$word.($count === 1 ? '' : 's');
+
+        return $say($counts['talks'], 'talk').', '.$say($counts['rooms'], 'new room').', '.$say($counts['sessions'], 'new session');
+    }
+
     /** @param  list<int>  $rows */
     private function numbers(array $rows): string
     {
@@ -124,23 +143,29 @@ class ImportAbstracts extends Command
         return count($rows) > self::LIST_CAP ? $text.' and '.(count($rows) - self::LIST_CAP).' more' : $text;
     }
 
-    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, existing: list<int>, empty: int, records: int, notes: list<int>, session: int}  $file */
+    /** @param  array<string, mixed>  $file */
     private function import(Conference $conference, array $file): int
     {
         $current = 0;
         $created = 0;
         $withheld = 0;
         $skipped = count($file['existing']);
+        $program = ['talks' => 0, 'rooms' => 0, 'sessions' => 0];
 
         try {
-            DB::transaction(function () use ($conference, $file, &$current, &$created, &$withheld, &$skipped) {
+            DB::transaction(function () use ($conference, $file, &$current, &$created, &$withheld, &$skipped, &$program) {
                 $created = 0;
                 $withheld = 0;
                 $skipped = count($file['existing']);
 
                 // A second run at the same moment waits here, then sees the refs of the first.
                 $locked = Conference::query()->whereKey($conference->id)->lockForUpdate()->firstOrFail();
+                // The times of the file were read in the conference's time zone.
+                if ($locked->timezone !== $conference->timezone) {
+                    throw new MemberImportException('The time zone of the conference was changed at the same moment. Nothing was imported. Start again with a trial run.');
+                }
                 $have = array_flip(AbstractImportFile::existingRefs($locked));
+                $talks = [];
 
                 foreach ($file['rows'] as $number => $values) {
                     $current = $number;
@@ -167,15 +192,40 @@ class ImportAbstracts extends Command
                     $abstract->forceFill(['status' => ConferenceAbstract::DRAFT]);
                     $abstract->save();
                     $created++;
+                    if ($values['place'] !== null) {
+                        $talks[$number] = ['place' => $values['place'], 'abstract' => $abstract];
+                    }
                     if ($values['withheld']) {
                         $withheld++;
                     }
                 }
 
-                if ($created > 0) {
+                // Abstracts that are here already get their place only; their text is the team's.
+                $here = AbstractImportFile::abstracts($locked);
+                $placed = AbstractImportFile::placedRefs($locked);
+                foreach ($file['late'] as $number => $values) {
+                    $current = $number;
+                    $ref = mb_strtolower(trim($values['ref']));
+                    $abstract = $here[$ref] ?? null;
+                    if ($abstract !== null && $abstract->status !== ConferenceAbstract::HIDDEN && ! isset($placed[$ref])) {
+                        $talks[$number] = ['place' => $values['place'], 'abstract' => $abstract];
+                    }
+                }
+                ksort($talks);
+                $program = ImportPlaces::save($locked, $talks, $current);
+
+                if ($created > 0 || $program['talks'] > 0) {
                     ContentLog::write(ContentLog::KIND_CONFERENCE, ContentLog::IMPORTED, null, $locked->id);
                 }
             });
+        } catch (MemberImportException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
+        } catch (ImportPlaceRefused $e) {
+            $this->error('Row '.$e->row.': '.$e->reason.'. Nothing was imported.');
+
+            return self::FAILURE;
         } catch (Throwable $e) {
             // Never the message: it holds the values of the row.
             $this->error('The database refused row '.$current.' ('.class_basename($e).'). Nothing was imported.');
@@ -184,7 +234,8 @@ class ImportAbstracts extends Command
         }
 
         $summary = 'Imported '.$created.($created === 1 ? ' abstract as a draft.' : ' abstracts as drafts.').' Skipped '.$skipped.' already imported.'
-            .($withheld > 0 ? ' '.$withheld.' withheld '.($withheld === 1 ? 'talk' : 'talks').': no recording can be added.' : '');
+            .($withheld > 0 ? ' '.$withheld.' withheld '.($withheld === 1 ? 'talk' : 'talks').': no recording can be added.' : '')
+            .($program['talks'] > 0 ? ' Placed in the program: '.self::program($program).'.' : '');
 
         if (! AbstractImportFile::delete() && AbstractImportFile::exists()) {
             $this->error($summary.' The file could not be deleted: delete it now with the file manager.');

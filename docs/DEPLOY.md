@@ -312,7 +312,7 @@ The kind and the honorary mark on the member, one line per changed kind or mark 
 
 ## Importing the abstracts (live only)
 
-The accepted abstracts of a conference come from the export of the current submission site, one file per conference (release 4, question 1). Real abstracts go to the live site only, never to staging and never into GitHub or the chat. Staging is checked with invented abstracts. The layout below was agreed with Tobi in R4-07 (21 December 2026); the command `ern:import-abstracts` and the workflow **Import abstracts** are built in R4-08, the program places in R4-17.
+The accepted abstracts of a conference come from the export of the current submission site, one file per conference (release 4, question 1). Real abstracts go to the live site only, never to staging and never into GitHub or the chat. Staging is checked with invented abstracts. The layout below was agreed with Tobi in R4-07 (21 December 2026); the command `ern:import-abstracts` and the workflow **Import abstracts** are built in R4-08, the program places in R4-17. The download "Download the accepted abstracts (CSV)" (R5-15) writes the same layout.
 
 ### The file
 
@@ -333,7 +333,7 @@ The export of the current site, saved as **CSV UTF-8**, named `abstracts.csv`. C
 | Keywords | no | Separated by commas, at most 10 of up to 60 characters | keywords |
 | References | no | One reference per line inside the cell, at most 80 | references |
 | Page | no | A whole number, if you add the page of the printed book | "page N" in the citation |
-| Session details | no | Empty until the program is made. Read by R4-17 once its form is known. | the talk's place in the program |
+| Session details | no | `Session; day; start-end; room`, for example `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` (agreed on 22 December 2026). Day as year-month-day, times in the time zone of the conference. All four parts or an empty cell. See "Places in the program" below. | the talk's place in the program |
 
 The order of the rows is the order in the book (previous and next on the abstract pages). Every imported abstract starts as a **draft**: the conference team checks it and publishes it. The file holds at most 2 MB and 500 rows. The log names rows and short reasons, never a title, a name or a cell.
 
@@ -348,9 +348,33 @@ Answers of Tobi on 21 December 2026: with three or more authors, `and` stands on
 3. Read the numbers. The log names rows and short reasons, never a title, a name or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already imported (skipped)" is not a problem. "author names not found" is a note: the team adds the names in the editor. A trial run with problems turns red: fix the rows, place the file again, repeat. The file stays after a trial run and after a refused import. If you stop here, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
 4. Step **import**. All rows or none. The file is deleted from the server; delete your own copy as well. Every abstract starts as a draft.
 5. The conference team opens **Conference**, then the conference, then **Abstracts**, checks each draft (sections, author names for "More by", format, order) and publishes it ("Publish all drafts" publishes the rest at once).
-6. A later file adds only new IDs. Export the whole accepted list again, so the new abstracts take their place in the book order. Abstracts already on the platform are never changed.
+6. A later file adds only new IDs. Export the whole accepted list again, so the new abstracts take their place in the book order. The texts of abstracts already on the platform are never changed. Only a missing place in the program is filled in (see below).
 
 A restore to a backup made before the import removes the imported abstracts, so import the file again afterwards.
+
+### Places in the program
+
+When a row has "Session details", its talk is put into the program.
+
+- **Rooms and sessions** are found by name; capitals and accents do not count. Those that are missing are made. Within one day every session needs its own name: "Posters" in the morning and "Posters" in the afternoon would become one long session.
+- **A new session** lasts from its first to its last talk. It is a poster, panel or workshop session when all its talks in the file have that format, and a parallel session otherwise.
+- **An existing session is never changed.** A talk outside its times is refused by row number. Make the session longer in the program editor first, then import again.
+- **An abstract that is here already but has no place** gets one. Its text stays as it is. The trial run names these rows ("Here already, placed now"). A talk that you took out of the program would come back this way: empty its cell first. A hidden abstract gets no place.
+- **A talk that has a place keeps it,** also when the file says something else. Move it in the program editor.
+- **Read the counts in the trial run.** If "new rooms" or "new sessions" is higher than you expect, a name is written differently in the file and in the program. Correct it and run the trial again.
+- **The program is not published by the import.** If it is public already, a placed talk shows at once if its abstract is published, otherwise as soon as it is.
+- **Afterwards look through the program editor.** The import does not say when two talks overlap in one room, the editor does.
+
+### The download from the submissions (R5-15)
+
+The list of submissions has the button "Download the accepted abstracts (CSV)" for whoever lays out the Book of Abstracts.
+
+- To open it, use **Data, From Text/CSV** in Excel (comma, UTF-8). A double click can show everything in one column.
+- It holds the text as the authors sent it, not later corrections under Abstracts.
+- Your own submission is never in your own file. The file name then ends with `-not-complete`: ask another member of the team to download it.
+- Where a spreadsheet could read text as a formula, an apostrophe stands in front: at the start of a cell, of a line, and after a semicolon. So a line that starts with a dash shows as `'- a point`. Remove these apostrophes in the layout.
+- The import can read the file. These things differ from the drafts made on the platform: every line of a text becomes its own paragraph, bold marks are removed, a semicolon inside an institution is a comma, the authors are printed with " and " before the last one instead of semicolons, the apostrophes above stay, and a line that looks like a heading ("Limitations: ...") starts with a no-break space that nobody sees.
+- It holds names and institutions. Delete your copy when the book is done.
 
 ## Importing the old database (staging first, then live)
 

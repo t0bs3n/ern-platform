@@ -255,3 +255,5 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R2-29: Texts with "n<30" are complete in the teaching package, transcripts and press headlines; Russian words with "й" are found; an article published again counts as new; a merge keeps keywords and abstract; leftover press headlines come the next day.
 - 2026-12-22 R5-42: A decision is sent or changed only as the page showed it; an abstract sent without signing in stays the reviewer's own when they change their e-mail address.
 - 2026-12-22 R8-40: The page for letters names the last day to post them; the reminder about the board list shows only after a board election.
+- 2026-12-22 R4-17: The abstract import also places the talks in the program (session, day, time and room from the column "Session details").
+- 2026-12-22 R5-15: The conference team can download the accepted abstracts as a spreadsheet for the Book of Abstracts.

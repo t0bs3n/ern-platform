@@ -2430,12 +2430,12 @@ More answers from Tobi on 12 December 2026:
   - Built with `App\Calendar\IcsWriter`: one event per talk with the title, the room, the link to the abstract, start and end with the conference's zone. No author or speaker name goes into the file (as decided for lectures). Not a feed: no address to subscribe to.
 - Test: the file is valid and carries the zone; only public slots of this conference; another member's agenda never appears; no name in the file; headers; guest limits; access as stated for the release.
 
-### [ ] R4-17 Program places from the import file
+### [x] R4-17 Program places from the import file (2026-12-22)
 - Model: opus
 - Needs: R4-08, R4-12
 - Can: When the abstracts file also holds day, time and room, the import places the talks into the program, so the conference team does not type a hundred slots.
 - Mockup: none: part of the import, no screen
-- Do: The optional column "Session details" of the export (R4-07; empty until the program is made, its form still to be shown by Tobi with an invented example) in the import of R4-08, giving session, date, start, end and room (all or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
+- Do: The optional column "Session details" of the export (R4-07; empty until the program is made; form agreed with Tobi on 22 December 2026: `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A`) in the import of R4-08, giving session, date, start, end and room (all or none per row). Rooms and sessions are found by name and date or created; a slot is made per row. Times are read in the conference's zone. A row whose times do not fit is refused by number. The program stays unpublished. The output adds "N talks placed, M rooms, K sessions" and nothing else. Update `docs/DEPLOY.md`.
 - Test: with an invented file: placing, rooms and sessions reused by name, half-filled program columns refused by row number, times across a daylight saving change, the program stays unpublished, a second run does not place a talk twice.
 
 ### [x] R4-18 Sponsors in the Conference tab: levels, logos and links (2026-12-12)
@@ -2879,7 +2879,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The limits of the form make every copy fit the limits of `conference_abstracts` (a test with every field at its limit).
 - Test: only accepted and sent ones are copied, once; a second press copies nothing new; the abstract holds no e-mail address; a field at its limit fits; the abstract is a draft and not public; access as stated for the release.
 
-### [ ] R5-15 Export of accepted abstracts for the Book of Abstracts
+### [x] R5-15 Export of accepted abstracts for the Book of Abstracts (2026-12-22)
 - Model: opus
 - Needs: R5-14, R4-08
 - Can: Whoever lays out the Book of Abstracts downloads the accepted abstracts as one spreadsheet file.
