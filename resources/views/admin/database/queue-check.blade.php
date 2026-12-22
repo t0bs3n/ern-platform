@@ -12,7 +12,9 @@
         </div>
         <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate action="{{ route('admin.database.queue.publish', $candidate) }}">
             @csrf
-            <input type="hidden" name="open_access" value="0">
+            @if ($entry->exists)
+                <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($entry, \App\Database\CandidateQueue::FORM_COLUMNS) }}">
+            @endif
             @include('admin.database._fields', ['entry' => $entry, 'noSummary' => true])
             <div class="x-row"><button class="btn btn-primary" type="submit">Publish</button></div>
         </form>

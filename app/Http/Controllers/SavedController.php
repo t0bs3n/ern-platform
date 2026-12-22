@@ -132,14 +132,18 @@ class SavedController extends Controller
             $message .= ' Your library is full at '.SavedSearches::LIMIT.' searches. '.$found['full'].' stay in this browser.';
         }
 
-        // The page only names what the browser keeps: the entries a full library refused. It forgets
-        // the rest of its list, also the entries that were left out. The array is the marker of a move.
-        $keep = [
-            'slugs' => collect($resolved)->filter(fn (Publication $p) => in_array($p->id, $result['refused'], true))->keys()->values()->all(),
-            'searches' => array_values($found['refused']),
+        // The page names what the browser forgets: everything that was sent, also what was left out, but not what a full library
+        // refused. What another tab saved after the page was loaded was never sent, so it stays (R2-30). The array is the marker of a move.
+        $refused = collect($resolved)->filter(fn (Publication $p) => in_array($p->id, $result['refused'], true))->keys()->all();
+        $forget = [
+            'slugs' => array_values(array_diff($valid, $refused)),
+            'searches' => array_values(array_diff(
+                array_filter(array_map(strval(...), array_keys((array) $request->input('searches', []))), fn (string $key) => preg_match('/\A[0-9a-f]{64}\z/', $key) === 1),
+                $found['refused'],
+            )),
         ];
 
-        return redirect()->to(route('saved').'#publications')->with('status', $message)->with('browser_keep', $keep);
+        return redirect()->to(route('saved').'#publications')->with('status', $message)->with('browser_forget', $forget);
     }
 
     /** Back to where the button was, at the same place, never to another site. */

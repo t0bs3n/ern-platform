@@ -10,8 +10,11 @@ use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\PublicationReport;
 use App\Support\Like;
+use App\Support\SeenStamp;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -22,6 +25,11 @@ class DatabaseAdminController extends Controller
 {
     /** The session key of the details fetched for "Add a publication" (R2-19). */
     private const FETCHED = 'database_fetched';
+
+    /** The columns the edit form shows and saves (R2-30). */
+    public const FORM_COLUMNS = ['type', 'title', 'authors', 'year', 'language', 'venue', 'doi', 'url', 'topic', 'open_access', 'summary', 'abstract', 'keywords'];
+
+    private const DOI_TAKEN = 'Another entry has this DOI already.';
 
     public function entries(Request $request): View
     {
@@ -103,12 +111,17 @@ class DatabaseAdminController extends Controller
         $data = $request->validated();
         $fromCrossref = is_array($fetched) && ($data['doi'] ?? null) !== null && ($fetched['doi'] ?? null) === $data['doi'];
 
-        $publication = Publication::createWithUniqueSlug($data + [
-            'source' => $fromCrossref ? 'crossref' : 'manual',
-            'source_id' => $fromCrossref ? $fetched['source_id'] : null,
-            'added_at' => now(),
-            'checked_at' => now(),
-        ]);
+        try {
+            $publication = Publication::createWithUniqueSlug($data + [
+                'source' => $fromCrossref ? 'crossref' : 'manual',
+                'source_id' => $fromCrossref ? $fetched['source_id'] : null,
+                'added_at' => now(),
+                'checked_at' => now(),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // Somebody else added the same article between the check of the form and the save.
+            return back()->withInput()->withErrors(['doi' => self::DOI_TAKEN]);
+        }
         // An abstract typed or pasted by the team counts as theirs (R2-27).
         if (filled($publication->abstract)) {
             $publication->markAbstractEdited();
@@ -127,8 +140,22 @@ class DatabaseAdminController extends Controller
 
     public function update(DatabaseEntryRequest $request, Publication $publication): RedirectResponse
     {
-        abort_if($publication->status === Publication::MERGED, 404);
+        try {
+            DB::transaction(function () use ($request, $publication): void {
+                $row = Publication::query()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
+                abort_if($row->status === Publication::MERGED, 404);
+                SeenStamp::check($request, $row, self::FORM_COLUMNS);
+                $this->saveEntry($request, $row);
+            });
+        } catch (UniqueConstraintViolationException) {
+            return back()->withInput()->withErrors(['doi' => self::DOI_TAKEN]);
+        }
 
+        return redirect()->route('admin.database.edit', $publication)->with('status', 'Saved.');
+    }
+
+    private function saveEntry(DatabaseEntryRequest $request, Publication $publication): void
+    {
         $publication->fill($request->validated());
         // R2-27: a changed abstract counts as the team's own and is never loaded over. A new DOI on an entry
         // without an abstract lets the loader ask again.
@@ -142,8 +169,6 @@ class DatabaseAdminController extends Controller
         $publication->checked_at = now();
         $publication->save();
         DatabaseLog::write(DatabaseLog::EDITED, $request->user()->id, $publication->id);
-
-        return redirect()->route('admin.database.edit', $publication)->with('status', 'Saved.');
     }
 
     public function hide(Request $request, Publication $publication): RedirectResponse
