@@ -788,6 +788,20 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: `public/.htaccess` no longer takes a slash off the end; a rule for `www`; lines for `feed` and for seven old pages in `config/redirects.php`; the page list of the old website in `docs/old-site-addresses.txt`.
 - Test: the rules in the file, `OldAddressesTest`, and once by hand on an Apache server.
 
+### [ ] R1-71 The news posts of the old website, with their full texts
+- Needs: R1-70. Must be done before the cutover (R1-23), while the old website is online.
+- Decided by Tobi on 22 December 2026: all public posts come over.
+- Can: Every one of the 69 public posts of the old website stands under News with its full text and its old date. Its old address leads to it.
+- Do:
+  - Read the 69 posts once from the public interface of the old website (`/wp-json/wp/v2/posts`) and turn them into Markdown files in `database/seeders/content/news/`. Published posts only, no drafts, no comments, nothing from behind the sign-in. The site itself never calls the old website.
+  - The ten posts that the platform has get their full text in place of the summary, but only where nobody has edited them. The other 59 are added. This must also reach staging, where the content is loaded already.
+  - Videos and players (YouTube, Spotify and others) become plain links. Nothing from other websites is loaded.
+  - Links to pages of the old website lead to the new page (`config/redirects.php`). Links to files under `/wp-content/` that will be gone are listed in the hand-over note.
+  - The wording stays as it was, also the spelling. Look at every post that shows an e-mail address, and leave out private ones.
+  - Old posts do not go out as something new: no e-mail, and the feed keeps its newest entries.
+- Pictures: left out at first. A news post holds one picture, and for many of the old ones it is not known who owns them. The hand-over note lists them, and Tobi says which ones ERN may use.
+- Test: 69 posts, each with a body longer than its summary; every address of a post in `docs/old-site-addresses.txt` leads to its post; an edited post is not overwritten; a second run adds nothing; no post holds an `iframe` or a script; the News page with 69 posts on a phone.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

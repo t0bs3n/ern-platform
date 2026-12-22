@@ -50,14 +50,13 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 | 8 | What happens to applications that are open on the old website on the day? | Decide them before the export. Later ones apply again |
 | 9 | Build the open tasks R1-46, R1-50 and R1-51 before the move, as the architecture review advises? | Yes |
 | 10 | One platform mailbox for staging and live? | Yes for now, and no large e-mails from staging |
-| 11 | The old website has 69 news posts, the platform has ten of them. What happens to the other 59? Many announce podcast episodes from 2021 | Claude builds a task that brings the public texts over. Until then they are in the copy only, and their addresses say "Page not found" |
 
 ## Weeks before
 
 - [ ] **1. Release checks.** R1-22 is done, with the internet address check on the System page. The checks of the other releases are done, or you know what is missing (question 1).
 - [ ] **2. Privacy policy.** The board has approved it and a person with experience in data protection has read it. It covers everything that is public on the first day. Claude puts it into `database/seeders/content/privacy.md`. Until then, the upload to live refuses with "The privacy policy is still the placeholder."
 - [x] **3. Page list of the old website.** Done on 22 December 2026 from its public page list: `docs/old-site-addresses.txt`. Every page has an answer on the platform. If a page is added to the old website before the move, tell Claude.
-- [ ] **4. The old news posts.** The platform holds a summary of ten posts. The old website has 69. Answer question 11. The texts are public, so Claude may read them there while the old website is online. When it is gone, only your copy has them.
+- [ ] **4. The old news posts.** Claude brings all 69 over with their full texts (task R1-71). It must be done while the old website is online. You say which of the old pictures ERN may use.
 - [ ] **5. Ticket to all-inkl** with the questions in `docs/HUMAN_TODO.md`.
 - [ ] **6. The helper** does one upload to staging and one restore on staging, with `docs/DEPLOY.md` only. They need a GitHub account that may write to the repository. You approve each run, that is the only thing you do. If they get stuck, the document is improved, not the helper.
 - [ ] **7. The rehearsal** at the end of this document.
@@ -110,7 +109,7 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 - [ ] **18. The scheduled job** at all-inkl, every minute: `https://live.esportsresearch.net/system/run-schedule/` followed by the token of step 12. Leave the e-mail address empty.
 - [ ] **19. Admin area, System.** Wait five minutes. "Last scheduled run" is recent, "Database clock: UTC. This is right.", all PHP limits "enough", the fingerprint of the backup key is the one you noted. Press "Send me a test e-mail".
 - [ ] **20. The protection test** in `docs/DEPLOY.md`, by hand, with `https://alsob.de/ern-live/`. Nothing may open. If anything opens, stop and tell Claude.
-- [ ] **21. Content on live.** The Books of Abstracts of ERNC21, 22, 24, 25 and 26 (Admin area, Conference, "Book"). The news texts. Read the ERNC27 call once: no link to the old form or to a file of the old website.
+- [ ] **21. Content on live.** The Books of Abstracts of ERNC21, 22, 24, 25 and 26 (Admin area, Conference, "Book"). Read the ERNC27 call once: no link to the old form or to a file of the old website.
 - [ ] **22. The next morning.** The System page shows last night's backup and a time next to "Sent off-site". The file is in Koofr.
 - [ ] **23. "Deploy to live" a second time.** It says "Saved the database first". Then "Restore a backup", site `live`, file `latest`, once. This is the last chance to practice it without member data.
 - [ ] **24. Tell the board and the Ombudsperson** the day, and that a test report will come.

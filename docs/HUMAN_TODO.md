@@ -35,7 +35,7 @@ The details of each point are further down under its task number. Merge the open
 - R1-22, R2-25, R3-30, R4-30, R5-27, R6-20 (two sittings a week apart), R8-29 (with a trial vote of the board).
 
 **The cutover and going live, in this order**
-- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. **Answer its eleven questions first.** Live gets its own folder `ern-live`; `ern-next` is staging. Afterwards delete the column with dates of birth from the old member list.
+- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. **Answer its ten questions first.** Live gets its own folder `ern-live`; `ern-next` is staging. Afterwards delete the column with dates of birth from the old member list.
 - Then going live per release: R2-26, R3-31, R4-31 (the abstracts import on live), R5-28, R6-21, R8-30.
 
 ## Every run: merge the pull request
@@ -100,7 +100,7 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 - **R1-17 Concern form.** The Ombudsperson agreed (Tobi, 9 December 2026). After Claude has built the form, put the address in the line `ERN_CONCERN_ADDRESS=` of `ern-next/shared/.env` and start the upload to staging once more.
   - After the upload, ask all-inkl whether their SMTP accepts the concern address as the Return-Path (envelope sender) of the mails sent through the platform's account. If it does not, tell Claude: then bounces, which hold the full report, would reach the platform's sender mailbox, which others read.
   - Once a year, when the next ERN conference is announced: ask Claude to add "ERN Conference <year>" at the top of the concern form's event list (`config/ern.php`, `concern.events`). Old years stay in the list, and "Other" stays last.
-- **Old addresses:** done on 22 December 2026 from the public page list of the old website (`docs/old-site-addresses.txt`, R1-70). Still open: what happens to the 59 old news posts that the platform does not have (`docs/CUTOVER.md`, question 11).
+- **Old addresses:** done on 22 December 2026 from the public page list of the old website (`docs/old-site-addresses.txt`, R1-70). The old news posts come over with R1-71.
 - **R1-19 Member import.** Real member data goes to the live site only, never to staging (security decision of 7 December 2026). On the day of the cutover, once live is set up: export the current member list, place the file on the live server yourself with the hosting's file manager, and start the import with its button on GitHub (environment `live`), first as a trial run. The import refuses to run anywhere else. The file never touches the repository or the chat. `docs/CUTOVER.md` lists it as a step.
   Steps on the day (details in `docs/DEPLOY.md`, "Importing the members"):
   1. Export the member list, open it in the spreadsheet, rename the columns to the names in `docs/DEPLOY.md`, delete every other column, save as "CSV UTF-8" named `members.csv`.
