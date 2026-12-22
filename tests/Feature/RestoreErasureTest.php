@@ -507,4 +507,27 @@ class RestoreErasureTest extends TestCase
         $this->assertSame('', $this->member->fresh()->first_name);
         $this->assertSame('Ann', $this->admin->fresh()->first_name);
     }
+
+    public function test_a_backup_from_before_the_change_to_utc_restores_with_the_same_times_and_finds_the_ended_member(): void
+    {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $this->markTestSkipped('SQLite has no time zone.');
+        }
+        // As the version before R1-60 left it: TIMESTAMP columns, written and dumped in the server's own zone.
+        DB::statement('SET time_zone = DEFAULT');
+        DB::statement('ALTER TABLE users MODIFY created_at timestamp NULL DEFAULT NULL, MODIFY approved_at timestamp NULL DEFAULT NULL');
+        DB::table('users')->where('id', $this->member->id)->update(['created_at' => '2026-07-15 12:00:00']);
+        DB::table('users')->where('id', $this->admin->id)->update(['created_at' => '2026-01-15 12:00:00']);
+        DB::table('migrations')->where('migration', '2027_01_31_100000_keep_times_as_plain_utc_text')->delete();
+        $file = $this->backup();
+        $this->end($this->member->fresh());
+        DB::statement("SET time_zone = '+00:00'");
+
+        $this->restore($file);
+
+        $this->assertSame('', DB::table('users')->where('id', $this->member->id)->value('first_name'));
+        $this->assertSame('2026-07-15 12:00:00', DB::table('users')->where('id', $this->member->id)->value('created_at'));
+        $this->assertSame('2026-01-15 12:00:00', DB::table('users')->where('id', $this->admin->id)->value('created_at'));
+        $this->assertSame('datetime', DB::selectOne("SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'created_at'")->t);
+    }
 }

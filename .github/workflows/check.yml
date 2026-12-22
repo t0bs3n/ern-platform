@@ -195,6 +195,8 @@ jobs:
         image: mariadb:10.11
         env:
           MARIADB_DATABASE: ern_test
+          # The hosting's database runs on German time. The MySQL job stays in UTC, so both cases are tested (R1-60).
+          TZ: Europe/Berlin
           MARIADB_USER: ern
           MARIADB_PASSWORD: ern-ci-only
           MARIADB_ROOT_PASSWORD: ern-ci-only
@@ -208,6 +210,8 @@ jobs:
       ERN_EXPECT_DB: mysql
       # Read by a test: the server behind the connection must say it is MariaDB 10.11.
       ERN_EXPECT_DB_SERVER: mariadb-10.11
+      # Read by a test: the server's own clock must be German, or the tests of the old times would prove nothing.
+      ERN_EXPECT_DB_ZONE: Europe/Berlin
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_DATABASE: ern_test

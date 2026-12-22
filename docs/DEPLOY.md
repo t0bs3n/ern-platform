@@ -134,6 +134,7 @@ Going back only switches to a version that really was live. Uploads that stopped
 What going back does **not** undo:
 
 - changes to the database by the newer version (new tables or columns stay; data entered since stays). One case matters: R2-27 gives the database search index a sixth column (the keywords). Going back to a version from before R2-27 leaves that index in place, and the old search code then fails on words until the next upload brings R2-27 again.
+  The change of the time columns (R1-60) needs nothing: the version before reads and writes them correctly.
 - a first-time content load
 - changes you made to `.env`
 
@@ -532,6 +533,8 @@ After a restore, ask members who changed their password after the backup date to
 Before it changes anything, a restore reads the whole backup once. A backup that was cut off, for example because the disk was full, is refused with "incomplete or damaged", and nothing changes. Every backup made since December 2026 ends with a fixed last line, and the nightly backup checks its own file before it keeps it.
 
 If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude. If that second restore stops early too, the site stays on the same page. Always type the name of the safety copy from the **first** red step: `latest` is refused while the site is on that page, because the newest copy can hold the half-filled database. Do not upload or go back before that restore has worked: an upload would open the site on the half-filled database. While the site is on that page, the nightly backup does not run either.
+
+A backup from before R1-60 (the time columns, December 2026) can be restored as usual: **Restore a backup** turns its times around by itself. Never load a backup with another tool.
 
 **Once a month**, restore the latest backup on staging, to prove that backups work (CLAUDE.md, "Upkeep"). Staging has its own backups. The live site's backups stay on the live site.
 

@@ -674,13 +674,14 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - `scripts/deploy.sh` `smoke_checks`: stop before an upload when `SITE_URL` is empty, so that "Checks passed." is never printed for nothing. DEPLOY.md: after a staging upload, open the site once, because the check there sees only the directory password.
 - Test: one per point, each refused case included.
 
-### [ ] R1-60 The database connection in UTC
+### [x] R1-60 The database connection in UTC (2026-12-21)
 - Model: opus
 - Needs: none. Must be done before the cutover (R1-23): later it would have to change real data.
 - Found in the second look at the whole platform, 21 December 2026. Measured by Tobi on staging on 21 December 2026: `@@session.time_zone` is `SYSTEM`, `@@system_time_zone` is `CET`, `NOW()` is one hour ahead of `UTC_TIMESTAMP()`. The platform writes UTC into `TIMESTAMP` columns, and the database reads them as German time.
 - Why: on 28 March 2027 the times 02:00 to 02:59 do not exist for the database, so for one hour every save fails, and an e-mail to all members going out in that hour would reach the same member again and again. In the hour that the clocks go back, times are ambiguous.
 - Can: Every time is stored and read in UTC, whatever the hosting's clock says, and no stored time on staging shifts.
 - Do: `'timezone' => '+00:00'` on the connections `mysql` and `mariadb`, together with a one-time way to keep the times already stored (the same clock text must come out before and after; columns filled by the database's own default clock hold German time and need their own look). The plan decides between a migration and a backup made before and restored after the change. The erasure list is keyed by `users.created_at`, so no such value may move. A line on the System page shows the database's time zone and whether it is right.
+- Built after the plan: every `TIMESTAMP` column becomes `DATETIME`, which keeps the UTC text whatever the server's clock says. No row is rewritten by hand, a run that stopped half way can run again, and the version before reads the new columns too.
 - Test: on MariaDB with the server zone Europe/Berlin: a save at 2027-03-28 02:30 UTC works, times written before the change read the same after it, summer and winter; a restore of an old backup.
 
 ## Release 2: Database

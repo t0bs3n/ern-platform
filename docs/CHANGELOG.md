@@ -247,3 +247,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 R4-39: Talks move with their session to another day, and a corrected time zone keeps the typed times of the program.
 - 2026-12-21 R5-41: The Logs page shows an admin no line about their own submission.
 - 2026-12-21 R8-39: A member who stays after asking to leave is listed to be invited by letter, and one refused address no longer holds up an e-mail to all members.
+- 2026-12-21 R1-60: Times are stored in UTC whatever the hosting's clock says, so nothing fails when the clocks change; the System page shows the database clock.

@@ -19,6 +19,10 @@ return [
 
     'default' => env('DB_CONNECTION', 'sqlite'),
 
+    // The zone in which the R1-60 migration reads times stored before it. Null: the server's own, in which they were written.
+    // Only a restore sets it (ern:restore-backup), because it writes the rows of an old backup in UTC.
+    'stored_times_zone' => null,
+
     /*
     |--------------------------------------------------------------------------
     | Database Connections
@@ -46,6 +50,8 @@ return [
 
         'mysql' => [
             'driver' => 'mysql',
+            // Times are stored and read in UTC, whatever the hosting's clock says (R1-60). Fixed here, not in .env.
+            'timezone' => '+00:00',
             'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
@@ -66,6 +72,8 @@ return [
 
         'mariadb' => [
             'driver' => 'mariadb',
+            // Times are stored and read in UTC, whatever the hosting's clock says (R1-60). Fixed here, not in .env.
+            'timezone' => '+00:00',
             'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),

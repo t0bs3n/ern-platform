@@ -2,6 +2,8 @@
 
 The tables of the platform and how they connect, written release by release. Release 0 and 1 tables are described in their migrations under `database/migrations`.
 
+Times are UTC. Where a table below says "timestamp", the column is a `DATETIME` with UTC text since R1-60 (`docs/DECISIONS.md`). New columns use `dateTime()`.
+
 ## Release 1: concern reports (R1-17)
 
 Concern reports: nothing stored. No table, no column, no session entry, no queued job, no log line with content. The report exists only in the Ombudsperson's mailbox. The only trace of a send is the rate limiter's counters (keyed by a hash of a coded value of the network, value: a count), which expire within a day and are deleted by the daily cache clean-up.

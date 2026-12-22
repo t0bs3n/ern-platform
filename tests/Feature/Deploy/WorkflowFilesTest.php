@@ -508,6 +508,10 @@ class WorkflowFilesTest extends TestCase
         $this->assertSame('mysql', $maria['env']['ERN_EXPECT_DB']);
         $this->assertSame('mariadb-10.11', $maria['env']['ERN_EXPECT_DB_SERVER']);
         $this->assertSame('ern_test', $maria['services']['mariadb']['env']['MARIADB_DATABASE']);
+        // R1-60: this job runs on German time like the hosting, the MySQL job in UTC.
+        $this->assertSame('Europe/Berlin', $maria['services']['mariadb']['env']['TZ']);
+        $this->assertSame('Europe/Berlin', $maria['env']['ERN_EXPECT_DB_ZONE']);
+        $this->assertArrayNotHasKey('ERN_EXPECT_DB_ZONE', $jobs['mysql']['env']);
         $this->assertSame($maria['env']['DB_PASSWORD'], $maria['services']['mariadb']['env']['MARIADB_PASSWORD']);
         $this->assertSame($maria['env']['DB_USERNAME'], $maria['services']['mariadb']['env']['MARIADB_USER']);
         $this->assertSame($maria['env']['DB_DATABASE'], $maria['services']['mariadb']['env']['MARIADB_DATABASE']);
