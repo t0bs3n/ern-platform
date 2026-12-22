@@ -51,7 +51,7 @@ class TeachingPublishTest extends TestCase
 
     private function publish(TeachingUnit $unit, string $status = 'ready', ?string $stamp = null, array $over = []): TestResponse
     {
-        $stamp ??= (string) ($unit->fresh()->draft_saved_at?->getTimestamp() ?? '');
+        $stamp ??= (string) UnitDraft::stamp($unit->fresh());
 
         return $this->actingAs($this->team)->from('/admin/teaching/units/'.$unit->id)
             ->post('/admin/teaching/units/'.$unit->id.'/publish', $over + ['status' => $status, 'draft_saved_at' => $stamp]);
@@ -67,6 +67,24 @@ class TeachingPublishTest extends TestCase
         $this->assertSame(0, TeachingLog::where('action', TeachingLog::PUBLISHED)->count());
     }
 
+    /** R3-35: after publishing there is no draft again, and a page from before must still be found out. */
+    public function test_a_page_from_before_saved_and_published_is_refused(): void
+    {
+        $unit = $this->drafted();
+        $this->publish($unit)->assertSessionHasNoErrors();
+        $url = '/admin/teaching/units/'.$unit->id;
+        $page = $this->actingAs($this->team)->get($url)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="draft_saved_at" value="([^"]+)"/', $page, $m));
+
+        $this->put($url, ['title' => 'Corrected by a colleague', 'draft_saved_at' => $m[1]])->assertSessionHasNoErrors();
+        $this->publish($unit)->assertSessionHasNoErrors();
+        $this->assertNull($unit->fresh()->draft_saved_at);
+
+        $this->put($url, ['title' => 'The old text', 'draft_saved_at' => $m[1]])->assertSessionHasErrors('draft_saved_at');
+        $this->assertNull($unit->fresh()->draft_saved_at);
+        $this->assertSame('Corrected by a colleague', $unit->fresh()->title);
+    }
+
     public function test_publish_1_0_then_1_1(): void
     {
         $unit = $this->drafted();
@@ -74,7 +92,7 @@ class TeachingPublishTest extends TestCase
         $this->publish($unit)->assertSessionHas('status', 'Version 1.0 is published. Teachers see it on the unit page and in the package.');
         $this->assertSame(0, $unit->fresh()->version_minor);
 
-        $this->actingAs($this->team)->put('/admin/teaching/units/'.$unit->id, ['title' => 'A better title', 'draft_saved_at' => ''])->assertSessionHasNoErrors();
+        $this->actingAs($this->team)->put('/admin/teaching/units/'.$unit->id, ['title' => 'A better title', 'draft_saved_at' => (string) UnitDraft::stamp($unit->fresh())])->assertSessionHasNoErrors();
         $this->publish($unit)->assertSessionHas('status', 'Version 1.1 is published. Teachers see it on the unit page and in the package.');
 
         $unit->refresh();

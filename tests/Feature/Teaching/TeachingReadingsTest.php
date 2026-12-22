@@ -37,7 +37,7 @@ class TeachingReadingsTest extends TestCase
 
     private function stamp(): string
     {
-        return (string) ($this->unit->fresh()->draft_saved_at?->getTimestamp() ?? '');
+        return (string) UnitDraft::stamp($this->unit->fresh());
     }
 
     private function url(string $tail = ''): string

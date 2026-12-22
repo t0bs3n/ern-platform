@@ -47,7 +47,7 @@ class TeachingSlidesTest extends TestCase
 
     private function stamp(): string
     {
-        return (string) ($this->unit->fresh()->draft_saved_at?->getTimestamp() ?? '');
+        return (string) UnitDraft::stamp($this->unit->fresh());
     }
 
     private function add(?UploadedFile $file, ?string $stamp = null): TestResponse
@@ -296,7 +296,7 @@ class TeachingSlidesTest extends TestCase
     {
         $published = $this->publishedFile();
 
-        $this->remove('')->assertSessionHasNoErrors();
+        $this->remove($this->stamp())->assertSessionHasNoErrors();
 
         // The draft says: remove. The published file stays until the next publishing.
         Storage::disk('local')->assertExists($published);
@@ -390,7 +390,7 @@ class TeachingSlidesTest extends TestCase
     public function test_publishing_without_a_slides_key_leaves_the_slides(): void
     {
         $old = $this->publishedFile();
-        $this->actingAs($this->team)->put('/admin/teaching/units/'.$this->unit->id, ['title' => 'A kept title', 'draft_saved_at' => ''])->assertSessionHasNoErrors();
+        $this->actingAs($this->team)->put('/admin/teaching/units/'.$this->unit->id, ['title' => 'A kept title', 'draft_saved_at' => $this->stamp()])->assertSessionHasNoErrors();
 
         $this->actingAs($this->team)->post($this->url('/publish'), ['status' => 'draft', 'draft_saved_at' => $this->stamp()])->assertSessionHasNoErrors();
 

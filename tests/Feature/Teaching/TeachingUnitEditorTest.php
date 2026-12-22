@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Models\User;
+use App\Teaching\UnitDraft;
 use App\Teaching\WithheldTalks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -50,7 +51,7 @@ class TeachingUnitEditorTest extends TestCase
             'level' => 'Doctoral', 'prerequisites' => 'Basic statistics', 'brief_start' => 'Draft start', 'brief_purpose' => 'Draft purpose',
             'brief_conclusion' => 'Draft conclusion', 'outcomes' => "Draft outcome one\nDraft outcome two", 'questions_before' => 'Before one',
             'questions_seminar' => 'Seminar one', 'activity' => 'Draft activity',
-            'draft_saved_at' => (string) ($unit->fresh()->draft_saved_at?->getTimestamp() ?? ''),
+            'draft_saved_at' => (string) UnitDraft::stamp($unit->fresh()),
         ];
     }
 

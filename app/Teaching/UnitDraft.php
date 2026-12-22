@@ -128,10 +128,14 @@ final class UnitDraft
         return $draft;
     }
 
-    /** The time of the last draft save as Unix seconds, or null when there is no draft. */
+    /**
+     * What a form carries to be found out when it is old: the time of the last draft save as Unix seconds. Without a draft it is the
+     * published version as a number below zero (R3-35), so that a page opened before "saved and published" is refused; null for a
+     * unit that was never published.
+     */
     public static function stamp(TeachingUnit $unit): ?int
     {
-        return $unit->draft_saved_at?->getTimestamp();
+        return $unit->draft_saved_at?->getTimestamp() ?? ($unit->version_minor === null ? null : -1 - $unit->version_minor);
     }
 
     /** True when the title of the unit, or the title in its draft, is one of the two withheld talks. */
