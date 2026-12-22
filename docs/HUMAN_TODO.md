@@ -35,7 +35,7 @@ The details of each point are further down under its task number. Merge the open
 - R1-22, R2-25, R3-30, R4-30, R5-27, R6-20 (two sittings a week apart), R8-29 (with a trial vote of the board).
 
 **The cutover and going live, in this order**
-- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. **Answer its ten questions first.** Live gets its own folder `ern-live`: where this list says `ern-next` for live, read `ern-live`. Afterwards delete the column with dates of birth from the old member list.
+- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. **Answer its eleven questions first.** Live gets its own folder `ern-live`; `ern-next` is staging. Afterwards delete the column with dates of birth from the old member list.
 - Then going live per release: R2-26, R3-31, R4-31 (the abstracts import on live), R5-28, R6-21, R8-30.
 
 ## Every run: merge the pull request
@@ -100,26 +100,26 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 - **R1-17 Concern form.** The Ombudsperson agreed (Tobi, 9 December 2026). After Claude has built the form, put the address in the line `ERN_CONCERN_ADDRESS=` of `ern-next/shared/.env` and start the upload to staging once more.
   - After the upload, ask all-inkl whether their SMTP accepts the concern address as the Return-Path (envelope sender) of the mails sent through the platform's account. If it does not, tell Claude: then bounces, which hold the full report, would reach the platform's sender mailbox, which others read.
   - Once a year, when the next ERN conference is announced: ask Claude to add "ERN Conference <year>" at the top of the concern form's event list (`config/ern.php`, `concern.events`). Old years stay in the list, and "Other" stays last.
-- **Old addresses (before R1-23).** Save the page list of the old site (from the WordPress export or Google Search Console, the addresses only) and give it to Claude as `docs/old-site-addresses.txt`. Claude then adds a forwarding for each one (R1-18).
+- **Old addresses:** done on 22 December 2026 from the public page list of the old website (`docs/old-site-addresses.txt`, R1-70). Still open: what happens to the 59 old news posts that the platform does not have (`docs/CUTOVER.md`, question 11).
 - **R1-19 Member import.** Real member data goes to the live site only, never to staging (security decision of 7 December 2026). On the day of the cutover, once live is set up: export the current member list, place the file on the live server yourself with the hosting's file manager, and start the import with its button on GitHub (environment `live`), first as a trial run. The import refuses to run anywhere else. The file never touches the repository or the chat. `docs/CUTOVER.md` lists it as a step.
   Steps on the day (details in `docs/DEPLOY.md`, "Importing the members"):
   1. Export the member list, open it in the spreadsheet, rename the columns to the names in `docs/DEPLOY.md`, delete every other column, save as "CSV UTF-8" named `members.csv`.
      After the cutover, also delete the column with the dates of birth from the old member list itself: the association does not keep dates of birth (decided 21 December 2026, privacy policy section 4).
-  2. With the file manager on the live hosting, put it into `ern-next/shared/storage/app/private/imports/` (create `imports` if needed).
+  2. With the file manager on the live hosting, put it into `ern-live/shared/storage/app/private/imports/` (create `imports` if needed).
   3. GitHub, Actions, "Import members", branch main, step "trial run", type `live`, approve. Read the numbers. Fix the rows it names, place the file again and repeat until it is green.
   4. Step "import". The import deletes the file from the server. Delete your own copy too.
   5. Step "send invitations" with batch 50, once per hour (or as the mailbox limit allows, R1-45), until it says every imported member has an invitation.
 - **R1-22 Release check.**
   1. Proxy check (SEC-10, about 15 minutes, with Claude). After R1-26 is on staging, sign in as admin and open the System page. It says which internet address the platform sees for you. Compare it with your own address (Claude tells you where to look it up). If they differ, the hosting puts a proxy in front of the site: tell Claude, who adds a task before the cutover.
   2. You, or better someone who did not build it, click through staging next to the mockup, on a computer and on a phone.
-- **R1-32 Copy the erasure key (about 5 minutes, after the first live upload with R1-32).** The first upload makes `ERN_ERASURE_KEY` in `ern-next/shared/.env` on live. Open that file in the file manager and copy the value once to the offline place the key holders use (R1-33), next to the backup private key. Do it in the file manager only: never paste it into GitHub, a chat or an e-mail. Without it, a restore of the live site cannot apply ended memberships and stops. This is not a `/done` task. Copy the line `APP_KEY` to the same place: without it, nobody with two-factor sign-in could sign in after a move to a new server.
+- **R1-32 Copy the erasure key (about 5 minutes, after the first live upload with R1-32).** The first upload makes `ERN_ERASURE_KEY` in `ern-live/shared/.env` on live. Open that file in the file manager and copy the value once to the offline place the key holders use (R1-33), next to the backup private key. Do it in the file manager only: never paste it into GitHub, a chat or an e-mail. Without it, a restore of the live site cannot apply ended memberships and stops. This is not a `/done` task. Copy the line `APP_KEY` to the same place: without it, nobody with two-factor sign-in could sign in after a move to a new server.
 - **Questions for all-inkl support (collected 21 December 2026).** Still open; ask in one ticket and tell Claude the answers (not secrets):
   1. Whether and for how long copies of sent e-mail are kept at the hosting (privacy policy placeholder 7).
   2. Whether the database server keeps a binary log or a general query log, and for how long (placeholder 30, R8-25).
   3. Whether an SSH command keeps running when the connection drops, for example during `artisan migrate` (R1-46).
   4. The Return-Path of e-mails sent to the concern address (R1-17).
   5. The sending limit of the mailbox (R1-45; R6-17 is done).
-- **R1-33 Place for the encrypted backup copy.** Decided on 9 December 2026: Koofr (Slovenia, free plan), on an account registered to an ERN e-mail address, not a personal one. The private key is kept offline by Tobi and one board member (Tobi names who; still open on 21 December 2026). When R1-34 is built: create the Koofr account, make a folder for the copies and an app password in Koofr's settings, and put the WebDAV address, the user and the app password into `ERN_BACKUP_DAV_URL=`, `ERN_BACKUP_DAV_USER=` and `ERN_BACKUP_DAV_PASSWORD=` in `ern-next/shared/.env` on live. Never paste them here. Koofr says on its own site that the first 10 GB are free (Tobi, 9 December 2026); the copies need far less.
+- **R1-33 Place for the encrypted backup copy.** Decided on 9 December 2026: Koofr (Slovenia, free plan), on an account registered to an ERN e-mail address, not a personal one. The private key is kept offline by Tobi and one board member (Tobi names who; still open on 21 December 2026). When R1-34 is built: create the Koofr account, make a folder for the copies and an app password in Koofr's settings, and put the WebDAV address, the user and the app password into `ERN_BACKUP_DAV_URL=`, `ERN_BACKUP_DAV_USER=` and `ERN_BACKUP_DAV_PASSWORD=` in `ern-live/shared/.env` on live. Never paste them here. Koofr says on its own site that the first 10 GB are free (Tobi, 9 December 2026); the copies need far less.
   - **How to do it (R1-34 is built):** `docs/DEPLOY.md`, section "Encrypted copy off-site", has every step in plain words: make the key pair on your own computer (type it yourself, never through Claude), put the public line and the three Koofr values into the live `.env`, and hand the private key to its keepers.
   - **Test on staging first (decided 9 December 2026).** You may fill the four lines on staging with a throwaway key pair and a separate Koofr test folder (staging has invented members only). Throw both away before the cutover: delete the four lines in staging's `.env`, the test folder and the throwaway private key file.
   - **Koofr's trash (answered 21 December 2026).** Deleted files stay in Koofr's trash for 7 days, then Koofr deletes them for good. No monthly step is needed.
@@ -311,7 +311,7 @@ Three things in this release are about real people, so they follow the same rule
   1. Upload to live with its button on GitHub (it ships the checked releases before it too).
   2. In the admin area on live, give the conference team members the role "Conference team".
   3. Make the abstracts file of one conference from the export, on your own computer, as `docs/DEPLOY.md` ("Importing the abstracts") says: only accepted abstracts, only the listed columns, no e-mail addresses, no reviews. Save it as "CSV UTF-8" named exactly `abstracts.csv`.
-  4. Put it with the live hosting's file manager into `ern-next/shared/storage/app/private/imports/`.
+  4. Put it with the live hosting's file manager into `ern-live/shared/storage/app/private/imports/`.
   5. GitHub, Actions, "Import abstracts", Run workflow, branch main, step "trial run", type the conference's short name (for example `ernc26`) and the word `live`, approve. Read the numbers: they name rows, never people. If it says a column is unknown, delete that column in your spreadsheet and place the file again. Repeat until green.
   6. Step "import". The file is deleted from the server. Delete your own copy too. Then do the same for the other conference.
   7. Tell the conference team: the abstracts arrived as drafts. They check them, publish them, link the recordings of talks whose presenters agreed (question 2) with the date of the agreement, build and publish the program, upload the Books of Abstracts and enter the sponsors.
@@ -350,7 +350,7 @@ The platform collects no date of birth, postal address or phone number, although
 - **R8-26 The list of ordinary and extraordinary members (live only, after the cutover).** Real member data goes to the live site only.
   1. The board decides for every member: ordinary or extraordinary, and whether honorary (§ 4).
   2. Make a spreadsheet with three columns: `email`, `kind` (the word `ordinary` or `extraordinary`) and `honorary` (`yes`, `no` or empty; empty means not honorary). Use the e-mail addresses the members have on the platform. Save it as "CSV UTF-8" named exactly `membership-kinds.csv`. `docs/DEPLOY.md` ("Setting the kinds of membership") has the details.
-  3. Put it with the live hosting's file manager into `ern-next/shared/storage/app/private/imports/`.
+  3. Put it with the live hosting's file manager into `ern-live/shared/storage/app/private/imports/`.
   4. GitHub, Actions, "Set kinds of membership", Run workflow, branch main, step "trial run", type `live`, approve. Read the numbers: they name rows, never people. Fix the rows it names and repeat until green.
   5. Step "import". The file is deleted from the server. Delete your own copy too.
   6. If the board's list is ready before the cutover, it can instead go into the member import file of R1-19 as the two extra columns `kind` and `honorary`.

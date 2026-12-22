@@ -291,7 +291,7 @@ Every imported member is approved, has the role Member only, has no password, an
 
 ### Steps
 
-1. Put `members.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager (create the folder `imports` if it is not there). That is the only place the import reads. It has no path to type.
+1. Put `members.csv` into `ern-live/shared/storage/app/private/imports/` with the hosting's file manager (create the folder `imports` if it is not there). That is the only place the import reads. It has no path to type.
 2. **Actions**, then **Import members**, then **Run workflow**. Leave the branch on `main`, leave the step on **trial run**, type `live` and approve as with an upload.
 3. Read the numbers in the log. The log shows row numbers and short reasons, never a name or an address. The row number is the one your spreadsheet shows (the column-name row is row 1). A cell with a line break in it moves the spreadsheet's count: the number in the log counts records. The words:
    - `Ready to import: N` rows that will become members.
@@ -328,7 +328,7 @@ No other column is allowed. A member counts only when they are approved and thei
 
 ### Steps
 
-1. Put `membership-kinds.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place it reads.
+1. Put `membership-kinds.csv` into `ern-live/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place it reads.
 2. **Actions**, then **Set kinds of membership**, then **Run workflow**. Branch `main`, step **trial run**, type `live`, approve.
 3. Read the numbers: `Rows read`, `Ready: N (O ordinary, E extraordinary)`, `Would change: N`, `Empty rows skipped`, `Problems: N` and rows like `Row 7: no member with this e-mail address`. They name rows, never people. A trial run with problems turns the run red. Fix the rows, place the file again and repeat. The file stays on the server after a trial run and after a refused run. If you stop, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
 4. Step **import**. All rows or none. The file is deleted from the server. Delete your own copy as well. A later run with a new file works too.
@@ -370,7 +370,7 @@ Answers of Tobi on 21 December 2026: with three or more authors, `and` stands on
 
 ### Steps
 
-1. Put `abstracts.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place the import reads. One conference per file.
+1. Put `abstracts.csv` into `ern-live/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place the import reads. One conference per file.
 2. **Actions**, then **Import abstracts**, then **Run workflow**. Branch `main`, step **trial run**, type the conference's short name in small letters (`ernc27`), type `live`, approve.
 3. Read the numbers. The log names rows and short reasons, never a title, a name or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already imported (skipped)" is not a problem. "author names not found" is a note: the team adds the names in the editor. A trial run with problems turns red: fix the rows, place the file again, repeat. The file stays after a trial run and after a refused import. If you stop here, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
 4. Step **import**. All rows or none. The file is deleted from the server; delete your own copy as well. Every abstract starts as a draft.
@@ -432,7 +432,7 @@ No cell may hold a control character, and no cell except `abstract` may hold a l
 
 ### Steps
 
-1. Put `publications.csv` into `ern-next/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place the import reads.
+1. Put `publications.csv` into `shared/storage/app/private/imports/` in the folder of the site (`ern-next` for staging, `ern-live` for live) with the hosting's file manager. That is the only place the import reads.
 2. **Actions**, then **Import the old database**, then **Run workflow**. Branch `main`, site **staging**, step **trial run**.
 3. Read the numbers: rows read, ready to import, "Already there, to complete" (entries that are in the database already and get an empty abstract or empty keywords filled from the file, with how many of each), rows skipped, the count by type, how many have an abstract and keywords, and the problems. The log names rows and short reasons, never a title, a name, a DOI or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already in the database" (the same DOI, or the same title and year as an entry of any status) and "Twice in the file" are not problems: the first row wins, and a row that matches an entry is skipped, except that it may complete that entry (see below). "Matches more than one entry" (the same title and year as two entries) is skipped and listed by row. A trial run with problems turns red: fix the rows in the spreadsheet, place the file again, and repeat. The file stays after a trial run and after a refused import.
 4. Step **import**. All rows or none. It prints "Imported N entries. Completed C. Skipped S." The file is deleted from the server. The entries are public at once, with no date ("With the first import"), so they are in no feed, no "New" filter and no saved-search e-mail.
@@ -571,7 +571,7 @@ A restore also brings back the two-factor settings of that night: an admin who s
 
 Everything entered after the backup was made is gone from the site. It is still in the safety copy.
 
-**A membership ended in the platform stays ended.** The platform keeps a list of ended memberships outside the database, in `ern-next/shared/storage/app/erasures`. A restore applies every ending on that list again before the site comes back. The list holds no names and no member numbers. Never delete or edit this folder. Anything else deleted **by hand** since the backup is back after a restore and must be deleted again.
+**A membership ended in the platform stays ended.** The platform keeps a list of ended memberships outside the database, in `ern-live/shared/storage/app/erasures`. A restore applies every ending on that list again before the site comes back. The list holds no names and no member numbers. Never delete or edit this folder. Anything else deleted **by hand** since the backup is back after a restore and must be deleted again.
 
 **Restores go only through the workflow "Restore a backup".** A restore with the hosting's own tools (all-inkl) applies nothing again: ended memberships and withdrawn permissions would be back, and a unit could be public again. If that ever happened, start the workflow afterwards with the newest backup of the platform, or tell Claude.
 
@@ -586,7 +586,7 @@ After a restore, ask members who changed their password after the backup date to
 - **A proposal deleted by hand (spam) is back.** Delete it again.
 - **A slides path may point to a file that was deleted since.** The download then answers "not found", and the speaker uploads the file again.
 
-**The erasure key.** The list is protected by its own key, `ERN_ERASURE_KEY` in `ern-next/shared/.env`. It is not the application key. The first upload makes it (when the line is empty and no list exists yet) and never prints it. After the first live upload, copy it once from `shared/.env` in the file manager to the offline place of the key holders (R1-33), next to the backup private key. Copy the line `APP_KEY` as well: the two-factor keys of the members are encrypted with it. Never put it into GitHub, a chat or an e-mail. If a restore stops with "The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.", put the key from the key holders' copy back into `shared/.env`, upload once more (so the site reads the setting), then restore. Never make a new key while the list exists: the upload refuses that. On staging the list holds only invented members; if staging's key is lost, ask Claude.
+**The erasure key.** The list is protected by its own key, `ERN_ERASURE_KEY` in `ern-live/shared/.env`. It is not the application key. The first upload makes it (when the line is empty and no list exists yet) and never prints it. After the first live upload, copy it once from `shared/.env` in the file manager to the offline place of the key holders (R1-33), next to the backup private key. Copy the line `APP_KEY` as well: the two-factor keys of the members are encrypted with it. Never put it into GitHub, a chat or an e-mail. If a restore stops with "The erasure key does not match the list. Put back ERN_ERASURE_KEY from the key holders' copy first.", put the key from the key holders' copy back into `shared/.env`, upload once more (so the site reads the setting), then restore. Never make a new key while the list exists: the upload refuses that. On staging the list holds only invented members; if staging's key is lost, ask Claude.
 
 Before it changes anything, a restore reads the whole backup once. A backup that was cut off, for example because the disk was full, is refused with "incomplete or damaged", and nothing changes. Every backup made since December 2026 ends with a fixed last line, and the nightly backup checks its own file before it keeps it.
 

@@ -785,7 +785,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Needs: R1-18. Must be done before the cutover (R1-23).
 - Found while writing `docs/CUTOVER.md`.
 - Can: An old address leads to its new page in one step. `www.esportsresearch.net` leads to `esportsresearch.net`. The old feed address leads to the news feed.
-- Do: `public/.htaccess` no longer takes a slash off the end; a rule for `www`; a line for `feed` in `config/redirects.php`.
+- Do: `public/.htaccess` no longer takes a slash off the end; a rule for `www`; lines for `feed` and for seven old pages in `config/redirects.php`; the page list of the old website in `docs/old-site-addresses.txt`.
 - Test: the rules in the file, `OldAddressesTest`, and once by hand on an Apache server.
 
 ## Release 2: Database
