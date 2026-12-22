@@ -307,14 +307,16 @@ class DeleteOldProposalsTest extends TestCase
         $other = $this->make(['step' => 1]);
         ProposalFeedback::factory()->create(['lecture_proposal_id' => $p->id]);
         $keep = ProposalFeedback::factory()->create(['lecture_proposal_id' => $other->id]);
-        Storage::disk('local')->put('teaching/proposals/'.$p->id.'/invented-slides.pdf', 'invented');
+        $slides = 'teaching/proposals/'.$p->id.'/slides-'.str_repeat('a', 40).'.pdf';
+        $p->forceFill(['slides_path' => $slides])->save();
+        Storage::disk('local')->put($slides, 'invented');
         Storage::disk('local')->put('teaching/proposals/'.$other->id.'/invented-slides.pdf', 'invented');
 
         $this->run_();
 
         $this->assertSame(0, ProposalFeedback::where('lecture_proposal_id', $p->id)->count());
         $this->assertNotNull($keep->fresh());
-        Storage::disk('local')->assertMissing('teaching/proposals/'.$p->id.'/invented-slides.pdf');
+        Storage::disk('local')->assertMissing('teaching/proposals/'.$p->id);
         Storage::disk('local')->assertExists('teaching/proposals/'.$other->id.'/invented-slides.pdf');
     }
 

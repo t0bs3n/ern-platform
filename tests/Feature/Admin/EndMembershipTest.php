@@ -558,7 +558,7 @@ class EndMembershipTest extends TestCase
     {
         $this->app->instance(ErasureList::class, new class extends ErasureList
         {
-            public function append(User $member, CarbonInterface $at): void
+            public function append(User $member, CarbonInterface $at, array $applications = []): void
             {
                 throw new ErasureListException('The list of ended memberships could not be written. Nothing was changed.');
             }
@@ -575,12 +575,16 @@ class EndMembershipTest extends TestCase
     {
         $this->app->instance(ErasureList::class, new class extends ErasureList
         {
-            public function append(User $member, CarbonInterface $at): void
+            public function append(User $member, CarbonInterface $at, array $applications = []): void
             {
-                parent::append($member, $at);
+                parent::append($member, $at, $applications);
                 throw new \RuntimeException('the commit failed');
             }
         });
+
+        // Approved from an application: its line is withdrawn too (R1-65).
+        (new MembershipDecision)->forceFill(['application_id' => 7, 'decision' => MembershipDecision::APPROVED, 'decided_by' => $this->admin->id,
+            'member_id' => $this->member->id, 'applied_at' => '2027-01-05', 'agreed_at' => '2027-01-05 08:09:10'])->save();
 
         try {
             app(EndMembership::class)($this->admin, $this->member);
@@ -591,8 +595,9 @@ class EndMembershipTest extends TestCase
 
         $this->assertNotEnded();
         $lines = explode("\n", rtrim($this->listFile()));
-        $this->assertCount(3, $lines);
-        $this->assertStringEndsWith(' withdrawn', $lines[2]);
+        $this->assertCount(5, $lines);
+        $this->assertStringEndsWith(' withdrawn', $lines[3]);
+        $this->assertStringEndsWith(' withdrawn', $lines[4]);
         $this->assertSame([], (new ErasureList)->entries());
     }
 
@@ -600,9 +605,9 @@ class EndMembershipTest extends TestCase
     {
         $this->app->instance(ErasureList::class, new class extends ErasureList
         {
-            public function append(User $member, CarbonInterface $at): void
+            public function append(User $member, CarbonInterface $at, array $applications = []): void
             {
-                parent::append($member, $at);
+                parent::append($member, $at, $applications);
                 // The ending is written to the row inside the transaction. The error comes after the commit.
                 DB::afterCommit(fn () => throw new \RuntimeException('error after the commit'));
             }

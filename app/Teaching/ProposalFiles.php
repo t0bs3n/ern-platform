@@ -77,6 +77,35 @@ final class ProposalFiles
         }
     }
 
+    /**
+     * Deletes the slides that the proposal named, and its folder when it is empty then. Slides that it does not name stay for
+     * deleteLeftover(): after a restore they may be newer than the restored row, and the restore may still be undone (R1-65).
+     */
+    public static function deleteOwn(int $proposalId, ?string $path): void
+    {
+        if (self::belongsTo($path, $proposalId)) {
+            self::deleteFiles([$path]);
+        }
+        // rmdir() takes an empty folder only.
+        @rmdir(Storage::disk(self::DISK)->path(self::folder($proposalId)));
+    }
+
+    /**
+     * Instead of deleteFolder() inside a restore (R1-65): the slides stay, so that a wrong restore can be undone. Their time is set to now,
+     * because deleteLeftover() counts the days from it. A failure is reported and never stops the caller.
+     */
+    public static function keepForUndo(int $proposalId): void
+    {
+        try {
+            $disk = Storage::disk(self::DISK);
+            foreach (array_filter($disk->files(self::folder($proposalId)), self::isSlidesPath(...)) as $path) {
+                touch($disk->path($path), now()->getTimestamp());
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     /** Slides that no proposal names are kept this long: a wrong restore can be undone in the meantime (R1-59). */
     public const KEEP_LEFTOVER_DAYS = 60;
 

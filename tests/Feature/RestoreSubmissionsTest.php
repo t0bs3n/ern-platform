@@ -499,7 +499,7 @@ class RestoreSubmissionsTest extends TestCase
 
         try {
             $this->artisan('ern:restore-backup', ['file' => $file])
-                ->expectsOutputToContain('The reference number counters could not be read.')
+                ->expectsOutputToContain('The reference number counters or the roles of the members could not be read.')
                 ->expectsOutputToContain('The database was not changed. The safety copy db-')
                 ->doesntExpectOutputToContain('Secret path')
                 ->assertFailed();

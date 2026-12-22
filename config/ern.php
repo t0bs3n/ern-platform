@@ -146,6 +146,8 @@ return [
     'restore_lock' => storage_path('app/restore.lock'),
     // The switches that members had turned off, while a restore runs (R1-63, App\Members\MemberSwitches). Ids only, deleted at its end.
     'restore_switches' => storage_path('app/restore-switches.txt'),
+    // The number counters and roles of before a restore, while it runs (R1-65, App\Backup\BeforeRestore). No names, deleted at its end.
+    'restore_before' => storage_path('app/restore-before.txt'),
 
     // The encrypted backup copy (R1-34, docs/DEPLOY.md, "Encrypted copy off-site"). Only on live (and on staging for a test
     // with a throwaway key). The public key is not secret; the address, user and app password of the storage are: they live

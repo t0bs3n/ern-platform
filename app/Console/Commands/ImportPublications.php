@@ -204,7 +204,7 @@ class ImportPublications extends Command
         $summary = 'Imported '.$created.($created === 1 ? ' entry.' : ' entries.').' Completed '.$completed.'. Skipped '.$skipped.'.';
 
         if (! PublicationImportFile::delete() && PublicationImportFile::exists()) {
-            $this->error($summary.' The file could not be deleted: delete it now with the file manager.');
+            $this->error($summary.' '.PublicationImportFile::leftBehind());
 
             return self::FAILURE;
         }

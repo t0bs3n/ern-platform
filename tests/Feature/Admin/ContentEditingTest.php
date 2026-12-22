@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\Role;
+use App\Models\ContentLog;
 use App\Models\News;
 use App\Models\Page;
 use App\Models\User;
@@ -320,6 +321,79 @@ class ContentEditingTest extends TestCase
         Storage::disk('local')->assertExists($news->image_path);
         $this->assertNotSame($old, $news->image_path);
         $this->assertSame('Second picture', $news->image_alt);
+    }
+
+    /** @return array{News, array<string, mixed>} a post with an image, and the form values that replace it */
+    private function postWithImage(): array
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('news-images/old.png', 'image');
+        $news = $this->makeNews(['title' => 'Before']);
+        $news->forceFill(['image_path' => 'news-images/old.png', 'image_alt' => 'First picture'])->save();
+
+        return [$news, ['title' => 'After', 'summary' => 'x', 'status' => News::DRAFT,
+            'image' => UploadedFile::fake()->image('b.png'), 'image_alt' => 'Second picture']];
+    }
+
+    public function test_the_old_image_stays_when_the_post_cannot_be_saved(): void
+    {
+        [$news, $form] = $this->postWithImage();
+        ContentLog::creating(function (): void {
+            throw new \RuntimeException('no space');
+        });
+
+        $this->actingAs($this->editor())->put('/admin/content/news/'.$news->id, $form)->assertStatus(500);
+
+        $this->assertSame('news-images/old.png', $news->fresh()->image_path);
+        $this->assertSame(['news-images/old.png'], Storage::disk('local')->allFiles('news-images'));
+    }
+
+    public function test_a_failed_save_of_a_new_post_or_a_removed_image_leaves_the_files_as_they_were(): void
+    {
+        [$news, $form] = $this->postWithImage();
+        ContentLog::creating(function (): void {
+            throw new \RuntimeException('no space');
+        });
+        $editor = $this->editor();
+
+        $this->actingAs($editor)->post('/admin/content/news', $form)->assertStatus(500);
+        $this->actingAs($editor)->put('/admin/content/news/'.$news->id, ['title' => 'x', 'summary' => 'x', 'status' => News::DRAFT, 'remove_image' => '1'])->assertStatus(500);
+
+        $this->assertSame(1, News::count());
+        $this->assertSame('news-images/old.png', $news->fresh()->image_path);
+        $this->assertSame(['news-images/old.png'], Storage::disk('local')->allFiles('news-images'));
+    }
+
+    public function test_an_image_that_another_editor_added_a_moment_ago_is_not_deleted_by_an_old_form(): void
+    {
+        Storage::fake('local');
+        $news = $this->makeNews();
+        // Between loading and saving, another editor's image arrives.
+        News::retrieved(function (News $row): void {
+            News::query()->whereKey($row->id)->toBase()->update(['image_path' => 'news-images/new.png']);
+            Storage::disk('local')->put('news-images/new.png', 'image');
+        });
+
+        $this->actingAs($this->editor())->put('/admin/content/news/'.$news->id, ['title' => 'x', 'summary' => 'x', 'status' => News::DRAFT, 'remove_image' => '1'])
+            ->assertRedirect('/admin/content');
+
+        Storage::disk('local')->assertExists('news-images/new.png');
+        $this->assertSame('news-images/new.png', News::query()->toBase()->value('image_path'));
+    }
+
+    public function test_the_old_image_stays_when_the_new_one_cannot_be_stored(): void
+    {
+        [$news, $form] = $this->postWithImage();
+        $disk = \Mockery::mock(Storage::disk('local'))->makePartial();
+        $disk->shouldReceive('putFileAs')->andReturn(false);
+        Storage::set('local', $disk);
+
+        $this->actingAs($this->editor())->put('/admin/content/news/'.$news->id, $form)
+            ->assertSessionHasErrors(['image' => 'The image could not be saved. Nothing was changed. Please try again.']);
+
+        $this->assertSame('Before', $news->fresh()->title);
+        $this->assertSame('news-images/old.png', $news->fresh()->image_path);
+        Storage::disk('local')->assertExists('news-images/old.png');
     }
 
     public function test_an_editor_removes_an_image(): void

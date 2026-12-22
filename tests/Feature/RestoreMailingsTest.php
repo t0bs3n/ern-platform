@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Assembly;
 use App\Models\MemberMailing;
+use App\Models\MemberMailingFailure;
+use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -78,5 +80,26 @@ class RestoreMailingsTest extends TestCase
         $this->assertSame(MemberMailing::CANCELED, $invitation->fresh()->status);
         $this->assertSame(Assembly::INVITED, $assembly->fresh()->status);
         $this->assertTrue($assembly->fresh()->invitationStopped());
+    }
+
+    public function test_a_restore_deletes_old_e_mails_and_lists_of_members_who_could_not_be_reached(): void
+    {
+        $this->travelTo('2027-05-01 10:00:00');
+        $old = $this->mailing(MemberMailing::SENT, 50);
+        $old->forceFill(['finished_at' => now()->subDays(89)])->save();
+        $open = $this->mailing(MemberMailing::SENDING, 20);
+        $member = User::factory()->create();
+        foreach ([$old, $open] as $mailing) {
+            MemberMailingFailure::query()->insert(['mailing_id' => $mailing->id, 'user_id' => $member->id]);
+        }
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = collect(Storage::disk('backups')->files())->sort()->last();
+
+        $this->travel(5)->days();
+        $this->artisan('ern:restore-backup', ['file' => $file])->assertSuccessful();
+
+        // The list of the e-mail that was stopped just now stays, as after any stop.
+        $this->assertSame([$open->id], MemberMailingFailure::query()->pluck('mailing_id')->all());
+        $this->assertNotNull($old->fresh());
     }
 }

@@ -602,7 +602,7 @@ class DeployScriptTest extends TestCase
         [, $out] = $this->deploy('--dry-run restore live latest');
         $this->assertStringContainsString('ern:restore-backup latest --no-interaction --force', $out);
 
-        foreach (['../../.env', 'db-x.sql.gz;rm', 'latest --force'] as $bad) {
+        foreach (['../../.env', 'db-x.sql.gz;rm', 'unsure-2027-01-31-030000.sql.gz', 'latest --force'] as $bad) {
             [$code, $out] = $this->deploy('--dry-run restore staging '.str_replace(' ', '_', $bad));
             $this->assertSame(1, $code, $bad);
             $this->assertStringContainsString('Name a backup like', $out);
