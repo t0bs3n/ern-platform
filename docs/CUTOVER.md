@@ -56,7 +56,7 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 - [ ] **1. Release checks.** R1-22 is done, with the internet address check on the System page. The checks of the other releases are done, or you know what is missing (question 1).
 - [ ] **2. Privacy policy.** The board has approved it and a person with experience in data protection has read it. It covers everything that is public on the first day. Claude puts it into `database/seeders/content/privacy.md`. Until then, the upload to live refuses with "The privacy policy is still the placeholder."
 - [x] **3. Page list of the old website.** Done on 22 December 2026 from its public page list: `docs/old-site-addresses.txt`. Every page has an answer on the platform. If a page is added to the old website before the move, tell Claude.
-- [ ] **4. The old news posts.** Claude brings all 69 over with their full texts (task R1-71). It must be done while the old website is online. You say which of the old pictures ERN may use.
+- [x] **4. The old news posts.** Done on 22 December 2026: 68 of the 69 are on the platform with their full texts (R1-71). One post of 9 July 2020 stays off, decided by Tobi. Its old address ends at "Page not found". If a post is added to the old website before the move, tell Claude. The pictures were left out: say which ones ERN may use (list in `docs/briefs/R1-71.md`).
 - [ ] **5. Ticket to all-inkl** with the questions in `docs/HUMAN_TODO.md`.
 - [ ] **6. The helper** does one upload to staging and one restore on staging, with `docs/DEPLOY.md` only. They need a GitHub account that may write to the repository. You approve each run, that is the only thing you do. If they get stuck, the document is improved, not the helper.
 - [ ] **7. The rehearsal** at the end of this document.
@@ -121,7 +121,7 @@ Start about 09:00. **No upload on this day.**
 
 - [ ] **26. A last look at `live.esportsresearch.net`.** The site opens and last night's backup is there. **Write down the full name of that backup:** in the hosting's file manager, folder `ern-live/shared/storage/app/backups`, the newest file that begins with `db-`. You need it for the way back. **If anything is red, do not move today.**
 - [ ] **27. Old website:** close the application form with a sentence that it opens again tomorrow. Export the member list. If it is kept inside the old WordPress, do it now: its admin pages cannot be opened after step 29.
-- [ ] **28. Write down how the domain is set today:** folder, **PHP version**, HTTPS. Take a picture of the screen, also of the DNS page. You need this for the way back.
+- [ ] **28. Write down how the domain is set today:** folder, **PHP version**, HTTPS. Take a picture of the screen, also of the DNS page. You need this for the way back. **Also write down every subdomain of `esportsresearch.net` and its folder.** `2027.esportsresearch.net` is in use for the ERNC27 call. Today it forwards to `https://esportsresearch.net/ernc27_cfa/`, and the new platform leads that address to the ERNC27 page. So it keeps working if the forwarding stays as it is. If another subdomain points into the folder of the old website, ask Claude before the day.
 - [ ] **29. Move the domain.** In the settings of `esportsresearch.net`: folder `ern-live/current/public` and PHP 8.5. HTTPS stays forced. **Change nothing else**, see "E-mail". Open the site in a private window.
   - An error page: check the PHP version first.
   - Still the old website after 15 minutes: check the folder.
@@ -179,7 +179,7 @@ Each one leads to its new page in one step. With `http://` or `www.` in front, o
 | `/ernc26_cfa/`, `/ernc26-summary/` | `/conferences/ernc26` |
 | `/ernc27_cfa/` | `/conferences/ernc27` |
 | `/conferences/`, `/imprint/` | The page of the same name, no step |
-| The ten news posts that the platform has, `/year/month/day/name/` | `/news/name` |
+| The 68 news posts, `/year/month/day/name/` | `/news/name` |
 | `/feed/` | `/feed/news.xml` |
 | `/wp-content/uploads/2026/02/ERNC21-Book-of-Abstracts.pdf` | `/conferences/ernc21/book.pdf` |
 | `/wp-content/uploads/2026/02/ERNC22-Book-of-Abstracts.pdf` | `/conferences/ernc22/book.pdf` |
@@ -193,7 +193,7 @@ The two Word templates of the ERNC27 call lead nowhere, on purpose. `papers.espo
 
 The domain, the mailboxes and both sites are in the same all-inkl account, so the move is a change of a **folder**. It is not a change of DNS. **If all-inkl asks you for a DNS change, stop.**
 
-Never change or delete: the domain itself, the mailboxes and forwards (board@, ernc@, the Ombudsperson's address, the platform mailbox), the MX, SPF, DKIM and DMARC lines, and the subdomains `next` and `papers`. Compare the DNS page with your picture of step 28 afterwards.
+Never change or delete: the domain itself, the mailboxes and forwards (board@, ernc@, the Ombudsperson's address, the platform mailbox), the MX, SPF, DKIM and DMARC lines, and the subdomains `next`, `papers` and `2027`. Compare the DNS page with your picture of step 28 afterwards.
 
 ## The old website
 

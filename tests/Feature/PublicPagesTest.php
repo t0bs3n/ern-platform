@@ -287,7 +287,12 @@ class PublicPagesTest extends TestCase
         $uk = '/\b(organis(e|ed|es|ing|ation|ations|er|ers)|programmes?|behaviours?|colours?|favour(ite)?s?|honour|labour|licence|defence|recognis(e|ed|es|ing)|catalogue|travell(ed|ing)|cancell(ed|ing)|enrolment|analys(e|ed|es|ing)|whilst|amongst)\b/i';
 
         foreach ($this->addresses() as $address) {
-            $text = strip_tags((string) $this->get($address)->getContent());
+            $html = (string) $this->get($address)->getContent();
+            // The posts of the old website keep the wording of their authors (R1-71).
+            if (str_starts_with($address, '/news/')) {
+                $html = (string) preg_replace('#<div class="entry-content">.*</article>#s', '', $html);
+            }
+            $text = strip_tags($html);
 
             $this->assertDoesNotMatchRegularExpression($uk, $text, $address);
         }

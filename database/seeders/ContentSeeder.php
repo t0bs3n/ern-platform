@@ -67,9 +67,8 @@ class ContentSeeder extends Seeder
             }
         }
 
-        $posts = json_decode(file_get_contents(__DIR__.'/content/news.json'), true, flags: JSON_THROW_ON_ERROR);
-
-        foreach ($posts as $post) {
+        // Oldest first, so that of two posts of one day the newer one has the higher number.
+        foreach (array_reverse(NewsPosts::all()) as $post) {
             if (News::where('slug', $post['slug'])->exists()) {
                 continue;
             }
@@ -78,7 +77,7 @@ class ContentSeeder extends Seeder
                 'title' => $post['title'],
                 'category' => $post['category'],
                 'summary' => $post['summary'],
-                'body' => $post['summary'],
+                'body' => $post['body'],
                 'status' => News::PUBLISHED,
                 'published_at' => Carbon::parse($post['published_at'], 'UTC')->setTime(9, 0),
             ]);

@@ -1,0 +1,5 @@
+Platforms, platforms and [Challenger Mode!](https://www.challengermode.com/) Steph and Brian talk to someone who has seen a lot in esports and now works at an exciting platform that is constantly expanding. Philip Hubner (@PhilHubner) has worked at ESL and Twitch and is now Chief Business Development Officer at Challenger Mode, a platform that offers online esports infrastructure to all the key stakeholders in the industry including players, organizers and game developers. Philip helps break down what platform is all about and as a result gives us an idea on the future of esports and esports based platforms.
+
+The podcast is now available on [Spotify](https://open.spotify.com/show/2SQEyDDNEdih5R3HLyVC89), [Google](https://podcasts.google.com/feed/aHR0cHM6Ly9lc3BvcnRzcmVzZWFyY2gubmV0L2ZlZWQvcG9kY2FzdA), [Apple](https://podcasts.apple.com/de/podcast/the-esports-research-report/id1556889693) & [Stitcher](https://www.stitcher.com/show/the-esports-research-report)  so you can subscribe and listen on the go!
+
+[Watch the video on YouTube](https://www.youtube.com/watch?v=3OlB7794aB4)

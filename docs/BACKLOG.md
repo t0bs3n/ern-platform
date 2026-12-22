@@ -788,10 +788,10 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: `public/.htaccess` no longer takes a slash off the end; a rule for `www`; lines for `feed` and for seven old pages in `config/redirects.php`; the page list of the old website in `docs/old-site-addresses.txt`.
 - Test: the rules in the file, `OldAddressesTest`, and once by hand on an Apache server.
 
-### [ ] R1-71 The news posts of the old website, with their full texts
+### [x] R1-71 The news posts of the old website, with their full texts (2026-12-22)
 - Needs: R1-70. Must be done before the cutover (R1-23), while the old website is online.
 - Decided by Tobi on 22 December 2026: all public posts come over.
-- Can: Every one of the 69 public posts of the old website stands under News with its full text and its old date. Its old address leads to it.
+- Can: Every one of the 69 public posts of the old website stands under News with its full text and its old date. Its old address leads to it. Later the same day Tobi decided that one post, of 9 July 2020, stays off the platform: 68 posts.
 - Do:
   - Read the 69 posts once from the public interface of the old website (`/wp-json/wp/v2/posts`) and turn them into Markdown files in `database/seeders/content/news/`. Published posts only, no drafts, no comments, nothing from behind the sign-in. The site itself never calls the old website.
   - The ten posts that the platform has get their full text in place of the summary, but only where nobody has edited them. The other 59 are added. This must also reach staging, where the content is loaded already.

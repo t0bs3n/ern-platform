@@ -1,0 +1,3 @@
+On November 27th at our Esports Research Network Symposium on ‘Developing a Sustainable Future for Esports’, we also filmed some of the presentations and will upload them in the coming weeks. The first video was from Dr. Tobias Scholz and tackled the question about sustainability in esports and the goal was to categorize and systemize the fragmented industry into one overarching concept. This presentation was the input for the audience for the workshop later that day. The ERN symposium was hosted by the Media Management and Transformation Centre at Jönköping International Business School, Sweden.
+
+[Watch the video on YouTube](https://www.youtube.com/watch?v=jZXU1lJW6ZM)
