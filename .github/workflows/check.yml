@@ -229,6 +229,7 @@ jobs:
           MARIADB_ROOT_PASSWORD: ern-ci-only
         ports: ['3306:3306']
         options: >-
+          --tmpfs /var/lib/mysql
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
