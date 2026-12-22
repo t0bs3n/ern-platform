@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\News;
+use App\Models\Submission;
+use App\Models\SubmissionReview;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -21,6 +25,13 @@ class HiddenRecordsJsonTest extends TestCase
 
         foreach (['/conferences/'.$conference->slug, '/conferences/'.$conference->slug.'/submit', '/news/'.$news->slug.'/image', '/conferences/unknown', '/news/unknown/image', '/database/unknown', '/database/lists/unknown', '/no-such-page'] as $address) {
             $this->assertSame('{"message":"Not found."}', $this->getJson($address)->assertNotFound()->getContent(), $address);
+        }
+        // A 404 from a policy, and one for an id that does not exist.
+        $review = SubmissionReview::factory()->create();
+        $draft = Submission::factory()->create(['status' => Submission::DRAFT]);
+        $this->actingAs(User::factory()->withRoles(Role::Reviewer, Role::ConferenceTeam)->create());
+        foreach (['reviews/'.$review->id, 'reviews/999999', $draft->conference->slug.'/submissions/'.$draft->id, $draft->conference->slug.'/submissions/999999'] as $address) {
+            $this->assertSame('{"message":"Not found."}', $this->getJson('/admin/conference/'.$address)->assertNotFound()->getContent(), $address);
         }
         $this->get('/conferences/'.$conference->slug)->assertNotFound()->assertHeader('Content-Type', 'text/html; charset=utf-8');
     }

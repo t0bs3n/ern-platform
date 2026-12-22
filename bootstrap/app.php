@@ -21,7 +21,6 @@ use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -159,7 +158,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         // R1-67: a 404 in JSON always says the same, so that nobody can tell a hidden record from one that does not exist.
-        $exceptions->render(fn (NotFoundHttpException $e, Request $request) => $request->is('api/*') || $request->expectsJson()
+        $exceptions->render(fn (HttpException $e, Request $request) => $e->getStatusCode() === 404 && ($request->is('api/*') || $request->expectsJson())
             ? response()->json(['message' => 'Not found.'], 404) : null);
 
         $exceptions->shouldRenderJsonWhen(

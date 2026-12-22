@@ -6,7 +6,13 @@ use App\Admin\LogLines;
 use App\Conference\DecisionSender;
 use App\Conference\FinalDecision;
 use App\Conference\FinalDecisionException;
+use App\Conference\OwnReview;
+use App\Conference\ReviewerAssignmentException;
+use App\Conference\SubmissionAttention;
 use App\Conference\SubmissionConflicts;
+use App\Conference\SubmissionContact;
+use App\Conference\SubmissionContactRefused;
+use App\Conference\SubmissionDeleter;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
 use App\Models\ContentLog;
@@ -115,8 +121,60 @@ class EditorConflictTest extends TestCase
 
         $this->declare();
 
+        // Handed back with it: the place is free, and the row is closed to this person.
+        $this->assertSame(SubmissionReview::CONFLICT, $review->fresh()->status);
+        $this->actingAs($this->editor)->get('/admin/conference/reviews/'.$review->id)->assertNotFound();
+    }
+
+    public function test_a_finished_review_of_the_person_stays_and_is_closed_to_them(): void
+    {
+        $this->editor->giveRole(Role::Reviewer);
+        $review = SubmissionReview::factory()->done('accept')->create(['submission_id' => $this->submission->id, 'reviewer_id' => $this->editor->id]);
+        $this->editor->refresh();
+
+        $this->declare();
+
+        $this->assertSame(SubmissionReview::DONE, $review->fresh()->status);
         $this->actingAs($this->editor)->get('/admin/conference/reviews')->assertOk()->assertSee('You declared a conflict of interest')->assertDontSee($this->submission->title);
         $this->actingAs($this->editor)->get('/admin/conference/reviews/'.$review->id)->assertForbidden();
+        $this->expectException(ReviewerAssignmentException::class);
+        app(OwnReview::class)->save($review->fresh(), $this->editor, 'reject', 'Changed.');
+    }
+
+    /** R5-43: every other place, for a person who declared, is an admin and no longer holds the final editor role. */
+    public function test_nothing_else_opens_for_an_admin_who_declared_and_gave_the_role_away(): void
+    {
+        $person = User::factory()->withRoles(Role::FinalEditor, Role::Admin)->create();
+        $this->actingAs($person)->post($this->base().'/editor-conflict')->assertRedirect();
+        $person->roles()->where('role', Role::FinalEditor->value)->delete();
+        $person->refresh()->unsetRelation('roles');
+        $lines = fn (User $user) => implode("\n", array_column(app(SubmissionAttention::class)->lines($user), 'text'));
+        $logged = 'Handed the decision of submission '.$this->submission->id;
+
+        $this->assertStringContainsString('for a decision', $lines($this->admin));
+        $this->assertStringNotContainsString('for a decision', $lines($person));
+        $this->actingAs($this->admin)->get('/admin/system/logs/content')->assertOk()->assertSee($logged);
+        $this->actingAs($person)->get('/admin/system/logs/content')->assertOk()->assertDontSee($logged);
+        $this->actingAs($person)->put($this->base().'/contact', [])->assertForbidden();
+        $this->actingAs($person)->post($this->base().'/link')->assertForbidden();
+
+        // The checks under the lock, without the policy in front.
+        try {
+            SubmissionContact::renewLink($this->submission, $person);
+            $this->fail('A new link must be refused.');
+        } catch (SubmissionContactRefused) {
+        }
+        try {
+            SubmissionDeleter::delete($this->submission, $person);
+            $this->fail('Deleting must be refused.');
+        } catch (SubmissionContactRefused) {
+        }
+        $this->assertNotNull($this->submission->fresh());
+
+        $this->save($this->admin)->assertSessionHasNoErrors();
+        SubmissionDecision::query()->update(['send_requested_at' => now(), 'send_requested_by' => $person->id]);
+        $this->assertSame(0, app(DecisionSender::class)->run()['sent']);
+        $this->assertNull(SubmissionDecision::sole()->sent_at);
     }
 
     public function test_the_line_of_the_person_goes_with_the_membership_and_with_the_submission(): void

@@ -252,6 +252,7 @@ Real submissions never go to Claude, staging or GitHub. Staging and the tests us
   1. Upload to live with its button on GitHub (it ships the checked releases before it too).
   2. In the admin area on live, give the roles of R5-26.
   3. The conference team opens Admin area, Conference, ERNC28, fieldset "Submissions", and types the deadline, the dates and the strands of R5-25. They publish the Call for Abstracts text.
+  - Before the first decisions on ERNC28: a second admin who is not the final editor. If the final editor declares a conflict of interest, only such an admin can decide (R5-43). Not needed for ERNC27: its decisions are made on the current website or by hand (Tobi, 22 December 2026).
   4. On the day the call opens, the conference team ticks "Take submissions on this site" for ERNC28. Leave it off for ERNC27: its Submit tab says that the call is closed (R1-64).
   5. Send one test submission with your own e-mail address and an invented title, check the e-mail, then delete it as an admin (Admin area, Conference, ERNC28, Submissions, the submission, "Delete").
   6. Type `/done R5-28`.

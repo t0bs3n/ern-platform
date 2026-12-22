@@ -229,6 +229,12 @@ final class FinalDecision
 
             DB::table('submission_editor_conflicts')->insert(['submission_id' => $locked->id, 'user_id' => $person->id]);
             $locked->forceFill(['editor_conflict' => true])->save();
+            // An open review of the same person is handed back with it, so that the place is free for somebody else (R5-43).
+            $open = $locked->reviews()->where('reviewer_id', $person->id)->where('status', SubmissionReview::OPEN)->first();
+            if ($open !== null) {
+                $open->forceFill(['status' => SubmissionReview::CONFLICT, 'recommendation' => null, 'comments' => null, 'completed_at' => null])->save();
+                ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::CONFLICT, $person->id, $locked->id);
+            }
             ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::EDITOR_CONFLICT, $person->id, $locked->id);
 
             return true;
