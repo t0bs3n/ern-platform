@@ -525,7 +525,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 - Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35, R1-60 (the database in UTC, before real data is in it), R1-62, R1-63, R1-64
 - Tobi: After the ERNC27 decisions are out. Claude writes `docs/CUTOVER.md` with the steps for the day, the test of every redirect, the way back, and the archive of the old site. Tobi carries it out.
 - Also (security decisions, 7 December 2026): `docs/CUTOVER.md` sets live up first and runs the member import (R1-19) on live as a step of the day; real member data never goes to staging. Tobi ticks the "GitHub settings" checklist in `docs/DEPLOY.md` again, stores live's own SSH key (R1-35), gives live its own scheduler token of 64 characters, puts the backup public key into the live `.env` (R1-34), and does the hosting steps in `docs/HUMAN_TODO.md`, R1-23.
-- Also (R1-64): on live, check that the ERNC27 call text (page `ernc27-call-for-abstracts`) holds no link to the old form or to files of the old website, and that `/submission/` leads to the ERNC27 Submit tab, which says "The call is closed". Before the day, settle where ERNC27 authors send revised abstracts if the move comes before 31 March 2027 (question for Tobi).
+- Also (R1-64): on live, check that the ERNC27 call text (page `ernc27-call-for-abstracts`) holds no link to the old form or to files of the old website, and that `/submission/` leads to the ERNC27 Submit tab, which says "The call is closed". ERNC27 authors send revised abstracts by e-mail to ernc@esportsresearch.net (Tobi, 22 December 2026; R1-68), so the move does not have to wait for 31 March 2027.
 - Also (full review, 2026-11-26): `public/.htaccess` strips a trailing slash before Laravel redirects, so an old address like `/conference/` takes two redirects. Test every redirect on staging and, if needed, answer the old addresses in one step.
 
 ---
@@ -727,7 +727,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - The old address `submission/` leads to the ERNC27 Submit tab (`config/redirects.php`), never in a circle.
   - The call text (`database/seeders/content/cfa.md`) has no link to the old form or to files on the old website. The two Word templates are offered by the platform, or their links go, because the call is over. `docs/CUTOVER.md` (R1-23) names the call text on live as a thing to check.
   - Correct `docs/HUMAN_TODO.md`, R5-28 step 4 ("its Submit tab keeps leading to the current website").
-- Open question for Tobi (needed by R1-23, not by this task): where do ERNC27 authors send revised abstracts if the move comes before their last revision date?
+- Answered by Tobi on 22 December 2026: ERNC27 authors send revised abstracts by e-mail to ernc@esportsresearch.net (R1-68).
 - Test: before and after the end of the call, by GET and by POST; a conference with the switch on is unchanged; a past and a draft conference still answer 404; the old address leads to the tab in one step and does not come back.
 
 ### [x] R1-65 A restore leaves nothing wrong behind (2026-12-22)
@@ -761,6 +761,14 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Can: The photo on About Us can be kept by a shared cache without a visitor's session cookie in it. A request for JSON cannot tell a hidden record from an unknown one.
 - Do: the photo route without session and cookies, like the sponsor logo. Every 404 in JSON says "Not found.".
 - Test: no cookie for a guest and a signed-in member; drafts and unknown addresses answer the same.
+
+### [x] R1-68 The ERNC27 call ends anywhere on Earth, revisions come by e-mail (2026-12-22)
+- Model: sonnet
+- Needs: R1-64. Must be done before the cutover (R1-23).
+- Tobi on 22 December 2026: the deadline is the end of the day anywhere on Earth, and revised abstracts come by e-mail to ernc@esportsresearch.net.
+- Can: The platform closes the ERNC27 call at the right moment and says so. The call text says where revised abstracts go.
+- Do: a migration for the deadline and two lines of the call text, the same in the seeded content. `deadlineText()` says "(anywhere on Earth)" when the deadline is 23:59 in UTC-12.
+- Test: one second before and at the end; a deadline that the team changed stays.
 
 ## Release 2: Database
 

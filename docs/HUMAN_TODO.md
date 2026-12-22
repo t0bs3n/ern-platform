@@ -20,7 +20,7 @@ The details of each point are further down under its task number. Merge the open
 - **Before the first assembly:** on About Us, link every board entry to the member's account (R8-36 leaves the board out of the discharge vote only for linked entries).
 - **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` and import the list again (`docs/DEPLOY.md`, "Places in the program").
 - **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
-- **R1-64, two questions:** where do ERNC27 authors send revised abstracts if the move comes before 31 March 2027? Is the ERNC27 deadline 23:59 Raleigh time?
+- **ERNC27 call on the current website, before 4 January 2027:** say in the call text that the deadline is the end of the day anywhere on Earth, and that revised abstracts go by e-mail to ernc@esportsresearch.net. Check that the form there stays open until 5 January, 12:59 German time.
 - **R1-63, one question:** if a database is lost or the list of switches is damaged, nobody knows what members had switched off. Should the site then open as the backup has it (built so), or hide photo, directory entry and Discord name of all members until they switch them on again?
 
 **Waiting for answers from others**

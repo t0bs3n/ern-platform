@@ -268,3 +268,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R1-67: The photo on About Us carries no session cookie, and a request for JSON gets the same answer for hidden and unknown addresses.
 - 2026-12-22 R5-43: Whoever declares a conflict of interest as the final editor no longer sees that submission, also after giving the role away.
 - 2026-12-22 R8-41: A database failure during an election never writes the ticked candidates into the log. A restore warns that later results are lost.
+- 2026-12-22 R1-68: The ERNC27 call ends at the end of 4 January 2027 anywhere on Earth, and the call text says that revised abstracts come by e-mail.
