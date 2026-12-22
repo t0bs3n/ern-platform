@@ -8,6 +8,7 @@ use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ContentLog;
 use App\Models\User;
+use App\Support\SeenStamp;
 use App\Teaching\WithheldTalks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -625,5 +626,25 @@ class ConferenceAbstractAdminTest extends TestCase
             ->assertSee('aria-label="Conference ERNC26"', false)->assertSee('Details')->assertSee('Abstracts (1)');
         $this->team()->get(self::BASE)->assertSee('aria-current="page">Abstracts (1)', false);
         $this->team()->get(self::BASE.'/'.$abstract->id)->assertSee('Abstracts (1)');
+    }
+
+    /** R4-40: a page from before somebody else saved cannot write the old text back, also not on the second press. */
+    public function test_an_old_page_is_refused_and_changes_nothing(): void
+    {
+        $abstract = $this->make();
+        $url = self::BASE.'/'.$abstract->id;
+        $page = $this->team()->get($url)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        $this->team()->put($url, self::payload(['title' => 'Corrected by a colleague', 'seen' => $m[1]]))->assertSessionHasNoErrors();
+
+        $old = self::payload(['title' => 'The old text', 'seen' => $m[1]]);
+        $again = $this->team()->from($url)->followingRedirects()->put($url, $old)->assertOk()
+            ->assertSee(SeenStamp::STALE)->assertSee('The old text')->getContent();
+        $this->assertStringContainsString('name="seen" value="'.$m[1].'"', $again);
+        $this->team()->put($url, $old)->assertSessionHasErrors('seen');
+        $this->team()->put($url, self::payload(['seen' => ['x']]))->assertSessionHasErrors('seen');
+
+        $this->assertSame('Corrected by a colleague', $abstract->fresh()->title);
+        $this->assertSame(1, ContentLog::where('action', ContentLog::EDITED)->count());
     }
 }

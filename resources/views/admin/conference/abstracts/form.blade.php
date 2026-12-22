@@ -20,6 +20,7 @@
         @csrf
         @unless ($isNew)
             @method('PUT')
+            <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($abstract, \App\Http\Controllers\Admin\ConferenceAbstractController::FORM_COLUMNS) }}">
         @endunless
         <div class="x-row x-between">
             <h2 class="x-card-h" style="margin:0">{{ $isNew ? 'Add an abstract to '.$conference->name : 'Edit abstract' }}@unless ($isNew) <span class="x-tag {{ $tags[$abstract->status][1] ?? 'x-grey' }}">{{ $tags[$abstract->status][0] ?? $abstract->status }}</span>@endunless</h2>

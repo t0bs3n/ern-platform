@@ -45,6 +45,7 @@
                     @method('PUT')
                     @php($mine = $sent === (string) $room->id)
                     <input type="hidden" name="room_form" value="{{ $room->id }}">
+                    <input type="hidden" name="seen" value="{{ $mine ? \App\Support\SeenStamp::field($room, ['name', 'position']) : \App\Support\SeenStamp::of($room, ['name', 'position']) }}">
                     <x-field name="name" :id="'room-name-'.$room->id" label="Room name" :value="$mine ? old('name') : $room->name" :bag="$mine ? 'room' : 'default'" />
                     <x-field name="position" :id="'room-position-'.$room->id" label="Order" type="number" min="0" max="65535" :value="$mine ? old('position') : $room->position" :bag="$mine ? 'room' : 'default'" />
                     <button class="btn btn-outline x-btn-sm" type="submit">Rename<span class="x-vh"> {{ $room->name }}</span></button>

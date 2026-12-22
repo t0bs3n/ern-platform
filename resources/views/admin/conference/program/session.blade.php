@@ -13,6 +13,7 @@
         @csrf
         @unless ($isNew)
             @method('PUT')
+            <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($session, \App\Http\Controllers\Admin\ConferenceProgramSessionController::FORM_COLUMNS) }}">
         @endunless
         <div class="x-row x-between">
             <h2 class="x-card-h" style="margin:0">{{ $isNew ? 'Add a session to '.$conference->name : 'Edit '.$session->title }}</h2>

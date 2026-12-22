@@ -7,6 +7,7 @@
         @csrf
         @unless ($isNew)
             @method('PUT')
+            <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($sponsor, \App\Http\Controllers\Admin\ConferenceSponsorController::FORM_COLUMNS) }}">
         @endunless
         <div class="x-row x-between">
             <h2 class="x-card-h" style="margin:0">{{ $isNew ? 'Add a sponsor to '.$conference->name : 'Edit '.$sponsor->name }}</h2>

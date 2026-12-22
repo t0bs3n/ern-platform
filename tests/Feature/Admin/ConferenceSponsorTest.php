@@ -8,6 +8,7 @@ use App\Models\Conference;
 use App\Models\ConferenceSponsor;
 use App\Models\ContentLog;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -485,5 +486,22 @@ class ConferenceSponsorTest extends TestCase
         $this->assertStringNotContainsString('<script>', $bytes);
         $this->assertStringNotContainsString('<html>', $bytes);
         $this->assertStringEndsWith("IEND\xAE\x42\x60\x82", $bytes);
+    }
+
+    /** R4-40: an old page does not put a sponsor back on the site, and its new logo file is not left behind. */
+    public function test_an_old_page_does_not_show_a_hidden_sponsor_again(): void
+    {
+        $sponsor = $this->makeSponsor($this->conference, ['name' => 'Old Name (example)', 'agreed_on' => '2026-10-01', 'shown' => true]);
+        $url = '/admin/conference/ernc27/sponsors/'.$sponsor->id;
+        $page = $this->actingAs($this->team)->get($url)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        $this->put($url, $this->payload(['name' => 'Old Name (example)', 'agreed_on' => '', 'seen' => $m[1]]))->assertSessionHasNoErrors();
+        $files = $this->files();
+
+        $this->put($url, $this->payload(['name' => 'New Name (example)', 'agreed_on' => '2026-10-01', 'shown' => '1', 'logo' => $this->logo(), 'seen' => $m[1]]))
+            ->assertSessionHasErrors(['seen' => SeenStamp::STALE]);
+        $this->assertFalse((bool) $sponsor->fresh()->shown);
+        $this->assertSame('Old Name (example)', $sponsor->fresh()->name);
+        $this->assertSame($files, $this->files());
     }
 }

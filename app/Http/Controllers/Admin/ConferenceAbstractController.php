@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\ConferenceAbstractRequest;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ContentLog;
+use App\Support\SeenStamp;
 use App\Teaching\WithdrawalRecord;
 use App\Teaching\WithheldTalkException;
 use App\Teaching\WithheldTalks;
@@ -25,6 +26,9 @@ use Illuminate\View\View;
 class ConferenceAbstractController extends Controller
 {
     public const SEARCH_MAX = 200;
+
+    /** The columns the form shows and saves (R4-40). The recording has its own form and its own check. */
+    public const FORM_COLUMNS = ['title', 'byline', 'authors', 'format', 'book_page', 'position', 'sections', 'keywords', 'references'];
 
     public function index(Request $request, Conference $conference): View
     {
@@ -86,12 +90,12 @@ class ConferenceAbstractController extends Controller
 
     public function update(ConferenceAbstractRequest $request, Conference $conference, ConferenceAbstract $abstract): RedirectResponse
     {
-        $abstract->fill($request->cleaned());
-
         try {
             DB::transaction(function () use ($abstract, $request): void {
-                $abstract->save();
-                ContentLog::write(ContentLog::KIND_ABSTRACT, ContentLog::EDITED, $request->user()->id, $abstract->id);
+                $row = ConferenceAbstract::query()->whereKey($abstract->id)->lockForUpdate()->firstOrFail();
+                SeenStamp::check($request, $row, self::FORM_COLUMNS);
+                $row->fill($request->cleaned())->save();
+                ContentLog::write(ContentLog::KIND_ABSTRACT, ContentLog::EDITED, $request->user()->id, $row->id);
             });
         } catch (WithheldTalkException) {
             // Renaming a recorded abstract to a withheld title: nothing is saved.

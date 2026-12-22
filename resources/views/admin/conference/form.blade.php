@@ -5,6 +5,7 @@
     <form class="x-card x-stack" style="gap:1rem;max-width:48rem" method="POST" novalidate action="{{ route('admin.conference.update', $conference) }}">
         @csrf
         @method('PUT')
+        <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($conference, \App\Http\Controllers\Admin\ConferenceAdminController::FORM_COLUMNS) }}">
         <div class="x-row x-between">
             <h2 class="x-card-h" style="margin:0">Edit {{ $conference->name }}@if ($conference->isDraft()) <span class="x-tag x-grey">Draft, not public</span>@endif</h2>
             <a class="x-link" href="{{ route('admin.conference.index') }}">Back to the conferences</a>

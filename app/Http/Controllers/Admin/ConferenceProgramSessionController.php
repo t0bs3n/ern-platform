@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\ConferenceSessionRequest;
 use App\Models\Conference;
 use App\Models\ConferenceSession;
 use App\Models\ContentLog;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,9 @@ use Illuminate\View\View;
  */
 class ConferenceProgramSessionController extends Controller
 {
+    /** The columns the form shows and saves (R4-40). */
+    public const FORM_COLUMNS = ['title', 'kind', 'starts_at', 'ends_at', 'note', 'stream_url'];
+
     public function create(Conference $conference): View
     {
         return view('admin.conference.program.session', ['conference' => $conference, 'session' => new ConferenceSession(['kind' => 'parallel'])]);
@@ -75,6 +79,9 @@ class ConferenceProgramSessionController extends Controller
                 throw ValidationException::withMessages(['starts' => ProgramTimes::ZONE_CHANGED]);
             }
             $row = $isNew ? $session : ConferenceSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            if (! $isNew) {
+                SeenStamp::check($request, $row, self::FORM_COLUMNS);
+            }
             $row->fill([
                 'title' => trim($data['title']),
                 'kind' => $data['kind'],
