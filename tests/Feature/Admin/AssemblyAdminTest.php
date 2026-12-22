@@ -398,4 +398,23 @@ class AssemblyAdminTest extends TestCase
         $this->actingAs($this->admin)->post('/admin/assembly/999999/cancel')->assertNotFound();
         $this->actingAs($this->admin)->get('/admin/assembly/abc')->assertNotFound();
     }
+
+    /** R8-42: an unticked box sends nothing, so the form must not tick it again after a mistake in another field. */
+    public function test_an_unticked_topic_box_stays_unticked_after_a_refused_save(): void
+    {
+        $assembly = $this->assembly(['names_statutes' => true]);
+        $url = '/admin/assembly/'.$assembly->id;
+        $box = '/<input(?=[^>]*type="checkbox")(?=[^>]*name="names_statutes")[^>]*>/';
+        $page = $this->actingAs($this->admin)->get($url)->assertOk()->getContent();
+        $this->assertSame(1, preg_match($box, $page, $m));
+        $this->assertStringContainsString('checked', $m[0]);
+        $this->assertStringContainsString('<input type="hidden" name="names_statutes" value="0">', $page);
+
+        $again = $this->actingAs($this->admin)->from($url)->followingRedirects()->put($url, $this->body(['title' => '', 'names_statutes' => '0']))->assertOk()->getContent();
+        $this->assertSame(1, preg_match($box, $again, $m));
+        $this->assertStringNotContainsString('checked', $m[0]);
+
+        $this->actingAs($this->admin)->put($url, $this->body(['names_statutes' => '0']))->assertSessionHasNoErrors();
+        $this->assertFalse((bool) $assembly->fresh()->names_statutes);
+    }
 }

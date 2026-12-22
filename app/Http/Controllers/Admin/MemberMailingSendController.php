@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\MemberMailingMail;
 use App\Members\MailingRecipients;
 use App\Members\MailingSender;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +31,11 @@ class MemberMailingSendController extends Controller
 
     public const NOT_SENDING_MESSAGE = 'Only an e-mail that is being sent can be stopped.';
 
+    public const CHANGED_MESSAGE = 'The text changed after you opened this page. Nothing was sent. Read it again, then send it.';
+
+    /** What the page shows and what goes out (R8-42). */
+    public const SENT_COLUMNS = ['subject', 'body'];
+
     public function confirm(MemberMailing $mailing, MailingRecipients $recipients): View|RedirectResponse
     {
         $this->mustBeGeneral($mailing);
@@ -40,6 +47,8 @@ class MemberMailingSendController extends Controller
             'mailing' => $mailing,
             'enabled' => MailingSender::enabled(),
             'recipientCount' => $recipients->count(),
+            'html' => MemberMailingMail::htmlBody($mailing->body),
+            'seen' => SeenStamp::of($mailing, self::SENT_COLUMNS),
         ]);
     }
 
@@ -54,6 +63,10 @@ class MemberMailingSendController extends Controller
             }
             if (! $locked->isDraft()) {
                 return MemberMailingController::LOCKED_MESSAGE;
+            }
+            // Another admin may have saved the draft since this page was opened: only the text that was shown goes out.
+            if (SeenStamp::isOld($request, $locked, self::SENT_COLUMNS, required: true)) {
+                return self::CHANGED_MESSAGE;
             }
             if (! MailingSender::enabled()) {
                 return self::OFF_MESSAGE;
@@ -79,6 +92,9 @@ class MemberMailingSendController extends Controller
             return null;
         });
 
+        if ($error === self::CHANGED_MESSAGE) {
+            return redirect()->route('admin.members.mailings.send', $mailing)->withErrors(['mailing' => $error]);
+        }
         $back = redirect()->route('admin.members.mailings.edit', $mailing);
 
         return $error === null

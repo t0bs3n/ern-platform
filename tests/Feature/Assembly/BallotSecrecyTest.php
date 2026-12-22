@@ -134,6 +134,16 @@ class BallotSecrecyTest extends TestCase
         foreach (['sessions', 'cache'] as $table) {
             $this->assertStringNotContainsString('ballot_answer', implode("\n", $after[$table] ?? []));
         }
+        // The session is stored in base64, so the words are looked for in the decoded text (R8-42).
+        $sessions = DB::table('sessions')->get();
+        $this->assertNotEmpty($sessions);
+        foreach ($sessions as $row) {
+            $payload = (string) base64_decode((string) $row->payload);
+            $this->assertStringContainsString('_token', $payload);
+            foreach (['ballot_answer', '_old_input', '"yes"'] as $word) {
+                $this->assertStringNotContainsString($word, $payload);
+            }
+        }
     }
 
     public function test_no_table_except_assembly_ballots_holds_a_ballot_id(): void
@@ -508,5 +518,19 @@ class BallotSecrecyTest extends TestCase
         $ballot = AssemblyBallot::query()->where('vote_id', $solo->id)->get();
         $this->assertCount(1, $ballot);
         $this->assertSame(['yes', null], [$ballot[0]->answer, $ballot[0]->choices]);
+    }
+
+    /** R8-42: with the same member and the same vote the number is a new one every time, so it is not made from them. */
+    public function test_the_same_member_and_vote_give_a_different_ballot_number_each_time(): void
+    {
+        $member = $this->voter($this->assembly);
+        $ids = [];
+        for ($i = 0; $i < 3; $i++) {
+            DB::table('assembly_ballots')->delete();
+            DB::table('assembly_voters')->delete();
+            $this->assertNull($this->caster()->question($member, $this->question, 'yes'));
+            $ids[] = DB::table('assembly_ballots')->sole()->id;
+        }
+        $this->assertCount(3, array_unique($ids));
     }
 }

@@ -11,6 +11,7 @@ use App\Models\Assembly;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -58,7 +59,7 @@ class AssemblyInvitationTest extends TestCase
 
     private function send(Assembly $assembly): TestResponse
     {
-        return $this->fresh()->post('/admin/assembly/'.$assembly->id.'/invite');
+        return $this->fresh()->post('/admin/assembly/'.$assembly->id.'/invite', ['seen' => SeenStamp::of($assembly->fresh() ?? $assembly, AssemblyInvitationController::SENT_COLUMNS)]);
     }
 
     private function assertError(string $message, TestResponse $response): void
@@ -443,6 +444,29 @@ class AssemblyInvitationTest extends TestCase
         $this->assertLessThanOrEqual(150, mb_strlen($assembly->invitationSubject()));
         $this->assertStringEndsWith(' on 24 December 2026', $assembly->invitationSubject());
         $this->send($assembly)->assertSessionHasNoErrors();
+        $this->assertSame(1, MemberMailing::count());
+    }
+
+    /** R8-42: only the invitation that the page showed goes out. */
+    public function test_an_assembly_that_changed_after_the_page_was_opened_is_not_sent(): void
+    {
+        User::factory()->create();
+        $assembly = $this->assembly(attributes: ['board_message' => 'Please **come**.']);
+        $url = '/admin/assembly/'.$assembly->id.'/invite';
+        $page = $this->fresh()->get($url)->assertOk()->assertSee('Invented hall, Example Street 1')->assertSee('Elections')
+            ->assertSee('<strong>come</strong>', false)->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+
+        $assembly->fresh()->forceFill(['agenda' => "Welcome\nA new item"])->save();
+        foreach ([['seen' => $m[1]], []] as $body) {
+            $this->fresh()->post($url, $body)->assertRedirect($url)->assertSessionHasErrors(['assembly' => AssemblyInvitationController::CHANGED_MESSAGE]);
+        }
+        $this->assertSame(0, MemberMailing::count());
+        $this->assertSame(Assembly::DRAFT, $assembly->fresh()->status);
+
+        $page = $this->fresh()->get($url)->assertOk()->assertSee('A new item')->getContent();
+        preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m);
+        $this->fresh()->post($url, ['seen' => $m[1]])->assertSessionHasNoErrors();
         $this->assertSame(1, MemberMailing::count());
     }
 }

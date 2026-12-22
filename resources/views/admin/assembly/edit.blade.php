@@ -82,6 +82,7 @@
                     <fieldset class="x-fieldset">
                         <legend>The agenda names</legend>
                         @foreach (\App\Models\Assembly::TOPIC_BOXES as $column => $label)
+                            <input type="hidden" name="{{ $column }}" value="0">
                             <label class="x-check" for="f-{{ $column }}"><input type="checkbox" id="f-{{ $column }}" name="{{ $column }}" value="1" @checked(old($column, $assembly?->{$column}) ? true : false)><span>{{ $label }}</span></label>
                         @endforeach
                         <small class="x-muted">A decision on these is only possible when the invitation names it (statutes § 13 (5)).</small>

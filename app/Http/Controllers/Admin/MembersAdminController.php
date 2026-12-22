@@ -183,7 +183,7 @@ class MembersAdminController extends Controller
     {
         abort_unless($member->isApproved(), 404);
 
-        $set($request->user(), $member, $request->kind(), $request->honorary());
+        $set($request->user(), $member, $request->kind(), $request->honorary(), $request);
 
         return redirect()->route('admin.members.show', $member)->with('status', 'Kind of membership saved.');
     }
