@@ -4,7 +4,7 @@ Everything in the build that only you can do. Each point belongs to a task in `d
 
 Never type a password, a key or anything from the real member list into Claude Code. Passwords and keys go only into the server's `.env` file, GitHub's secrets, and the hosting's own customer area (mailbox, directory protection, cron job). Never into Claude Code, a chat or an e-mail. Claude reads none of them.
 
-## Overview: what still waits for you (as of 21 December 2026)
+## Overview: what still waits for you (as of 22 December 2026)
 
 The details of each point are further down under its task number. Merge the open pull request first.
 
@@ -20,7 +20,8 @@ The details of each point are further down under its task number. Merge the open
 - **Before the first assembly:** on About Us, link every board entry to the member's account (R8-36 leaves the board out of the discharge vote only for linked entries).
 - **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` and import the list again (`docs/DEPLOY.md`, "Places in the program").
 - **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
-- **R0-13:** the architecture review with the strongest model (Fable), switched on by you.
+- **R1-62 and R1-63 (backup before every upload; what members switched off stays off after a restore):** decide whether Claude builds them next with the new approach written in the task. They were undone after three review rounds, and the cutover (R1-23) waits for them.
+- **R1-64, two questions:** where do ERNC27 authors send revised abstracts if the move comes before 31 March 2027? Is the ERNC27 deadline 23:59 Raleigh time?
 
 **Waiting for answers from others**
 - **R5-25:** the ERNC28 dates, strands and the approved call text (until then the ERNC27 call text stands in).

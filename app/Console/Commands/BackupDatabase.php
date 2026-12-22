@@ -4,9 +4,7 @@ namespace App\Console\Commands;
 
 use App\Backup\BackupCopy;
 use App\Backup\SqlDumper;
-use App\Backup\UnfinishedRestore;
 use App\Mail\BackupFailed;
-use App\Members\MemberSwitches;
 use App\Models\User;
 use App\Teaching\WithdrawalRecord;
 use Illuminate\Console\Attributes\Description;
@@ -19,10 +17,9 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Saves the whole database into private storage (R0-12): storage/app/backups/db-<date>.sql.gz.
- * Runs every night, and before every upload changes the database (R1-62, scripts/server.sh). Backups older than 30 days are deleted, also
- * because they hold personal data.
+ * Runs every night. Backups older than 30 days are deleted, also because they hold personal data.
  */
-#[Signature('ern:backup-database {--no-prune : Keep old backups (used by the restore and by every upload)} {--skip-empty : Save nothing when the database has no tables yet (the first upload)}')]
+#[Signature('ern:backup-database {--no-prune : Keep old backups (used by the restore for its safety copy)}')]
 #[Description('Save the database into private storage and delete backups older than 30 days')]
 class BackupDatabase extends Command
 {
@@ -33,9 +30,6 @@ class BackupDatabase extends Command
 
     /** The System page warns when the newest backup is older than this (R1-39). */
     public const WARN_AFTER_HOURS = 26;
-
-    /** The answer of --skip-empty. scripts/server.sh looks for exactly this sentence. */
-    public const NOTHING_TO_SAVE = 'The database has no tables yet. Nothing to save.';
 
     /**
      * Fixed words for the failure e-mail: the step that failed, never an error text (R1-39).
@@ -60,11 +54,6 @@ class BackupDatabase extends Command
         $umask = null;
 
         try {
-            if ($this->option('skip-empty') && app(SqlDumper::class)->isEmpty()) {
-                $this->info(self::NOTHING_TO_SAVE);
-
-                return self::SUCCESS;
-            }
             $disk->makeDirectory('');
             $path = $disk->path($name);
 
@@ -101,14 +90,6 @@ class BackupDatabase extends Command
                     app(WithdrawalRecord::class)->prune();
                 } catch (\Throwable $e) {
                     Log::warning('The record of withdrawn permissions could not be cleaned up.', ['error' => $e::class]);
-                }
-                // The lists of switches (R1-63) that a restore left behind. A failure here never fails the backup.
-                try {
-                    if (! app(UnfinishedRestore::class)->exists()) {
-                        app(MemberSwitches::class)->deleteOld();
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning('The list of switches of a restore could not be deleted.', ['error' => $e::class]);
                 }
                 // The encrypted copy for the off-site storage (R1-34). It never fails the plain backup, and never
                 // for the restore's safety copy (--no-prune): that one only has to be restorable here.

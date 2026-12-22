@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Backup\SqlDumper;
-use App\Backup\UnfinishedRestore;
 use App\Conference\DecisionSender;
 use App\Conference\ReapplyAbstractTakeDowns;
 use App\Conference\ReapplySubmissionDeletions;
@@ -12,8 +11,6 @@ use App\Database\ReapplyStoppedDigests;
 use App\Enums\Role;
 use App\Members\ErasureList;
 use App\Members\ErasureListException;
-use App\Members\MemberSwitches;
-use App\Members\MemberSwitchesException;
 use App\Members\PrivilegedRoles;
 use App\Members\ReapplyEndedMemberships;
 use App\Models\AssemblyVote;
@@ -38,7 +35,7 @@ use Illuminate\Support\Facades\Storage;
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
  * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
- * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. It switches saved-search e-mails off again that a member stopped after the backup and takes press headlines down again that an editor took down after it, and sets every running saved search to count "new" from now (R6-10). Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). From the moment the database is emptied until the restore is complete, a mark outside the database keeps the site closed (R1-62, UnfinishedRestore). What a member had switched off (photo on About Us, directory, Discord name) is off again afterwards (R1-63, MemberSwitches). The output is public: it holds numbers, never a member's id or name.
+ * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. It switches saved-search e-mails off again that a member stopped after the backup and takes press headlines down again that an editor took down after it, and sets every running saved search to count "new" from now (R6-10). Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -48,42 +45,14 @@ class RestoreBackup extends Command
 
     private const NAME = '/^db-\d{4}-\d{2}-\d{2}-\d{6}\.sql\.gz$/';
 
-    /** Clean-up steps that ended with an error code. @var list<string> */
-    private array $failedCleanUps = [];
-
-    /**
-     * One restore at a time. A lost connection to GitHub does not always end the run on the server: a second one would then empty the
-     * database while the first one opens the site (R1-62). The lock ends with the process. scripts/server.sh tests the same file.
-     */
     public function handle(): int
-    {
-        $lock = @fopen((string) config('ern.restore_lock'), 'c');
-        if ($lock === false || ! flock($lock, LOCK_EX | LOCK_NB)) {
-            $this->error($lock === false
-                ? 'The lock file of the restore could not be opened. Nothing was changed.'
-                : 'Another restore is still running. Wait ten minutes, then look at the site. Nothing was changed.');
-
-            return self::FAILURE;
-        }
-        try {
-            return $this->restoreBackup();
-        } finally {
-            fclose($lock);
-        }
-    }
-
-    private function restoreBackup(): int
     {
         $disk = Storage::disk('backups');
         $file = (string) $this->argument('file');
         // After a failed restore the newest copy can be one of the half-filled database, made by a second try (R1-58).
-        // The mark of an unfinished restore (R1-62) counts like the maintenance page, also if something ended that page.
-        $mark = app(UnfinishedRestore::class);
-        $marked = $mark->exists();
-        $closed = app()->isDownForMaintenance();
-        $wasDown = $marked || $closed;
+        $wasDown = app()->isDownForMaintenance();
         if ($file === 'latest' && $wasDown) {
-            $this->error('The site is on the maintenance page, so an earlier restore may have failed. Type the name of the safety copy that its red step named'.($mark->safetyCopy() !== null ? ', '.$mark->safetyCopy() : '').', not "latest". Nothing was changed.');
+            $this->error('The site is on the maintenance page, so an earlier restore may have failed. Type the name of the safety copy that its red step named, not "latest". Nothing was changed.');
 
             return self::FAILURE;
         }
@@ -140,24 +109,7 @@ class RestoreBackup extends Command
 
         // The maintenance page first, so nothing is written between the safety copy and the restore.
         // After a failed restore the site is down on purpose, over a half-filled database: then nothing here may open it (R1-58).
-        // Its error code counts: the command never throws.
-        if (Artisan::call('down', ['--retry' => 60]) !== self::SUCCESS || ! app()->isDownForMaintenance()) {
-            $this->reopen($wasDown);
-            $this->error('The maintenance page could not be shown. Nothing was changed.');
-
-            return self::FAILURE;
-        }
-        // Before the safety copy, which may stop this run: what members had switched off (R1-63).
-        $switches = app(MemberSwitches::class);
-        try {
-            ['off' => $switchesOff, 'known' => $switchesKnown] = $switches->collect($marked, $closed);
-        } catch (\Throwable $e) {
-            $this->reopen($wasDown);
-            $this->error($this->listProblem($e, 'switches'));
-            $this->error('The database was not changed.');
-
-            return self::FAILURE;
-        }
+        Artisan::call('down', ['--retry' => 60]);
         $this->info('Saving the current state first.');
         // Without the clean-up: it could delete the old backup that is about to be restored.
         try {
@@ -192,29 +144,8 @@ class RestoreBackup extends Command
             return self::FAILURE;
         }
 
-        // From here on the database is not whole until the end. The mark is written first, so that also a killed restore leaves it (R1-62).
-        // If the site was down before without a mark, nobody knows whether the state saved now is a good one.
         try {
-            $switches->write($switchesOff, $switchesKnown);
-            $mark->begin($wasDown ? null : $safety);
-            // Once more: an upload whose connection was lost can have opened the site while the safety copy was written. From the mark on,
-            // scripts/server.sh leaves it closed.
-            if (Artisan::call('down', ['--retry' => 60]) !== self::SUCCESS || ! app()->isDownForMaintenance()) {
-                throw new \RuntimeException('The maintenance page could not be shown.');
-            }
-        } catch (\Throwable $e) {
-            if (! $marked) {
-                rescue(fn () => $mark->finish(), report: false);
-                rescue(fn () => $switches->delete(), report: false);
-            }
-            $this->reopen($wasDown);
-            $this->error('The restore could not be prepared ('.class_basename($e).'). The database was not changed.');
-
-            return self::FAILURE;
-        }
-
-        try {
-            $this->mustRun('db:wipe');
+            Artisan::call('db:wipe', ['--force' => true]);
             $in = gzopen($disk->path($file), 'rb');
             try {
                 app(SqlDumper::class)->restore($in);
@@ -224,7 +155,7 @@ class RestoreBackup extends Command
             // The rows were written in UTC just now. A backup from before R1-60 still has the old columns: without this line the
             // migration would read them in the server's own zone, and every time would move by an hour or two.
             config(['database.stored_times_zone' => '+00:00']);
-            $this->mustRun('migrate');
+            Artisan::call('migrate', ['--force' => true]);
             // Before the clean-ups, so that a proposal deleted by rule leaves a unit that is already offline (R3-32).
             $backupTime = CarbonImmutable::createFromFormat('Y-m-d-His', substr($file, 3, 17), 'UTC');
             $withdrawn = app(ReapplyWithdrawals::class)($withdrawals, $backupTime);
@@ -241,30 +172,28 @@ class RestoreBackup extends Command
             $digests = app(ReapplyStoppedDigests::class)($searchLines, $backupTime);
             $press = app(ReapplyPressTakeDowns::class)($pressLines, $backupTime);
             ReapplyStoppedDigests::restartAfterRestore();
-            $this->cleanUp('ern:delete-declined-applications');
-            $this->cleanUp('ern:clear-expired-email-changes');
-            $this->cleanUp('ern:delete-closed-reports');
+            Artisan::call('ern:delete-declined-applications');
+            Artisan::call('ern:clear-expired-email-changes');
+            Artisan::call('ern:delete-closed-reports');
             // Refused author claims that ran out of their keeping period since the backup (R4-35).
-            $this->cleanUp('ern:delete-old-claims');
+            Artisan::call('ern:delete-old-claims');
             // Agenda rows of conferences that ended more than 90 days ago do not come back (R4-14).
-            $this->cleanUp('ern:delete-old-agendas');
-            $this->cleanUp('auth:clear-resets');
+            Artisan::call('ern:delete-old-agendas');
+            Artisan::call('auth:clear-resets');
             // Lines that ran out of their keeping period since the backup do not come back (R1-39).
-            $this->cleanUp('ern:delete-old-logs');
+            Artisan::call('ern:delete-old-logs');
             // Proposals that ran out of their keeping period since the backup do not come back (R3-26).
-            $this->cleanUp('ern:delete-old-proposals');
+            Artisan::call('ern:delete-old-proposals');
             // Submissions that ran out of their keeping period since the backup do not come back (R5-18).
-            $this->cleanUp('ern:delete-old-submissions');
+            Artisan::call('ern:delete-old-submissions');
             // Press headlines and stop links that ran out of their keeping period since the backup do not come back (R6-09).
             // The reapply steps for stopped e-mails and taken-down headlines (R6-10) run earlier, before every clean-up.
-            $this->cleanUp('ern:delete-old-press');
-            $this->cleanUp('ern:delete-old-stop-links');
+            Artisan::call('ern:delete-old-press');
+            Artisan::call('ern:delete-old-stop-links');
             // Every saved decision that is not sent, as the final editor will find it (R5-19).
             $unsent = DecisionSender::unsentCount();
 
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
-            // After the ended memberships, whose switches are off already, and before the site comes back (R1-63).
-            $switchedOff = $switches->apply($switchesOff);
             // The cursor of a mailing that was going out is as old as the backup: going on would send to many members a
             // second time. So every open e-mail to all members is stopped (R8-06, decided by Tobi on 9 December 2026).
             $stoppedMailings = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)
@@ -274,39 +203,20 @@ class RestoreBackup extends Command
             $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
             $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);
-            $switches->keepMissing($switchesOff);
-            // Last: from here on the database is whole. If the mark cannot be deleted, the site stays closed. The list goes only after
-            // the mark: the next run needs it as long as the mark is there.
-            $mark->finish();
-            rescue(fn () => $switches->delete(), report: false);
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');
-            $good = $mark->safetyCopy() ?? ($wasDown ? null : $safety);
-            $this->error($good !== null
-                ? 'To go back to the state before, restore '.$good.'.'
-                : 'To go back to the state before, restore the safety copy that the first red step named.');
-            if ($wasDown) {
-                $this->error($marked
-                    ? 'The newest copy, '.$safety.', holds the half-filled database. Do not use it.'
-                    : 'The newest copy, '.$safety.', may hold a half-filled database. Tell Claude before you use it.');
-            }
+            $this->error($wasDown
+                ? 'To go back to the state before, restore the safety copy that the first red step named. The newest copy, '.$safety.', holds the half-filled database.'
+                : 'To go back to the state before, restore '.$safety.'.');
 
             return self::FAILURE;
         }
 
         Artisan::call('up');
-        if ($this->failedCleanUps !== []) {
-            $this->warn('Data that had run out of its keeping period may be back until the next nightly clean-up. These steps failed: '.implode(', ', $this->failedCleanUps).'. Tell Claude.');
-        }
         // Fixed text, nothing from the database (R3-26, security review P4).
         $this->warn('Teaching: changes made after the backup date are lost. Private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.');
         $this->info('Ended memberships applied again: '.$reapplied.'.');
-        $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name): '.$switchedOff.' members.');
-        if (! $switchesKnown) {
-            $this->warn('Not all switches that were off before may be known, so something hidden may be visible again. Ask the members to check "My profile".');
-        }
-        $this->warn('E-mail addresses that members changed after the backup are back to the old ones, and a new password link would go there. Ask the members today to check their address under "My profile".');
         $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');
         $this->info('Votes that were open in the backup and are canceled now: '.$canceledVotes.'. Hold them again.');
         $this->info('Votes that were closed in the backup are confirmed now with their counts: '.$confirmedVotes.'.');
@@ -330,22 +240,6 @@ class RestoreBackup extends Command
         $this->info('Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
 
         return self::SUCCESS;
-    }
-
-    /** A step without which the database is not whole: its error code counts as a failure, not only an exception. */
-    private function mustRun(string $command): void
-    {
-        if (Artisan::call($command, ['--force' => true]) !== self::SUCCESS) {
-            throw new \RuntimeException('The step '.$command.' failed.');
-        }
-    }
-
-    /** A clean-up runs again every day by itself, so its error code does not keep the site closed. It is said at the end. */
-    private function cleanUp(string $command): void
-    {
-        if (Artisan::call($command) !== self::SUCCESS) {
-            $this->failedCleanUps[] = $command;
-        }
     }
 
     /** Ends the maintenance page after a stop that changed nothing, unless the site was down before this run started. */
@@ -407,13 +301,12 @@ class RestoreBackup extends Command
     /** A fixed text for a list that could not be read. Never the message of an unknown error: it can hold a path. */
     private function listProblem(\Throwable $e, string $stage): string
     {
-        if ($e instanceof ErasureListException || $e instanceof WithdrawalRecordException || $e instanceof MemberSwitchesException) {
+        if ($e instanceof ErasureListException || $e instanceof WithdrawalRecordException) {
             return $e->getMessage();
         }
 
         return match ($stage) {
             'withdrawn' => 'The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.',
-            'switches' => 'The switches that members had turned off could not be read.',
             'counters' => 'The reference number counters could not be read.',
             'roles' => 'The roles of the members could not be read.',
             default => 'The list of ended memberships could not be read.',
