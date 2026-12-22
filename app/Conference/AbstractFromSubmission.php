@@ -32,13 +32,23 @@ final class AbstractFromSubmission
      */
     public static function waiting(Conference $conference, User $person): Builder
     {
+        return self::acceptedAndSent($conference)
+            ->whereNull('conference_abstract_id')
+            ->whereNull('abstract_made_at')
+            ->whereNotIn('id', SubmissionConflicts::ownedBy($person)->select('id'));
+    }
+
+    /**
+     * Accepted, and the author knows it: the decision was sent. Also the rule of the export (R5-15).
+     *
+     * @return Builder<Submission>
+     */
+    public static function acceptedAndSent(Conference $conference): Builder
+    {
         return Submission::query()
             ->where('conference_id', $conference->id)
             ->where('status', Submission::ACCEPTED)
-            ->whereNull('conference_abstract_id')
-            ->whereNull('abstract_made_at')
-            ->whereHas('decisions', fn (Builder $decisions) => $decisions->where('result', SubmissionDecision::ACCEPT)->whereNotNull('sent_at'))
-            ->whereNotIn('id', SubmissionConflicts::ownedBy($person)->select('id'));
+            ->whereHas('decisions', fn (Builder $decisions) => $decisions->where('result', SubmissionDecision::ACCEPT)->whereNotNull('sent_at'));
     }
 
     public static function count(Conference $conference, User $person): int

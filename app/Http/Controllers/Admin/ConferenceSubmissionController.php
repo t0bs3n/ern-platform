@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\AbstractExportCsv;
 use App\Conference\AbstractFromSubmission;
 use App\Conference\DecisionSender;
 use App\Conference\FinalDecision;
@@ -85,6 +86,8 @@ class ConferenceSubmissionController extends Controller
             'card' => $user->can('decide-submissions') ? DecisionSender::counts($conference, $user) : null,
             // R5-14: the card "Book of Abstracts" is for the conference team and admins (one count, no rows).
             'abstractsCard' => $user->can('manage-conference') ? AbstractFromSubmission::count($conference, $user) : null,
+            // R5-15: what the download on the same card holds and leaves out.
+            'export' => $user->can('manage-conference') ? AbstractExportCsv::counts($conference, $user) : null,
             'decisionsOn' => $conference->decisions_on?->format('j F Y'),
             'zone' => $conference->timezone,
         ]);
