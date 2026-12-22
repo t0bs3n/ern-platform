@@ -537,6 +537,9 @@ class WorkflowFilesTest extends TestCase
         $this->assertStringEndsWith("\nphp vendor/bin/phpunit --configuration=phpunit.part.xml\n", $step['run']);
         $this->assertStringNotContainsString('php artisan test', $step['run']);
         $this->assertSame(1, preg_match('/migrate --force\n.*migrate:rollback --force\n.*migrate --force\n.*vendor\/bin\/phpunit/s', $step['run']));
+        // Both test databases are in memory: on GitHub's disk the same tests took between 15 and 79 minutes.
+        $this->assertStringContainsString('--tmpfs /var/lib/mysql', $parts['services']['mysql']['options']);
+        $this->assertStringContainsString('--tmpfs /var/lib/mysql', $jobs['mariadb']['services']['mariadb']['options']);
         // With continue-on-error a failed part would count as a success.
         foreach (['mysql', 'mysql-done'] as $id) {
             $this->assertArrayNotHasKey('continue-on-error', $jobs[$id]);
