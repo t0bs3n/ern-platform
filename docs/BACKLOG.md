@@ -522,7 +522,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 
 ### [H] R1-23 Cutover
 - Model: opus
-- Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35, R1-60 (the database in UTC, before real data is in it), R1-62, R1-63
+- Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35, R1-60 (the database in UTC, before real data is in it), R1-62, R1-63, R1-64
 - Tobi: After the ERNC27 decisions are out. Claude writes `docs/CUTOVER.md` with the steps for the day, the test of every redirect, the way back, and the archive of the old site. Tobi carries it out.
 - Also (security decisions, 7 December 2026): `docs/CUTOVER.md` sets live up first and runs the member import (R1-19) on live as a step of the day; real member data never goes to staging. Tobi ticks the "GitHub settings" checklist in `docs/DEPLOY.md` again, stores live's own SSH key (R1-35), gives live its own scheduler token of 64 characters, puts the backup public key into the live `.env` (R1-34), and does the hosting steps in `docs/HUMAN_TODO.md`, R1-23.
 - Also (full review, 2026-11-26): `public/.htaccess` strips a trailing slash before Laravel redirects, so an old address like `/conference/` takes two redirects. Test every redirect on staging and, if needed, answer the old addresses in one step.
@@ -714,6 +714,20 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - The output and `docs/DEPLOY.md` say that e-mail addresses changed after the backup are back to the old ones, so that the admins can ask the members.
   - `docs/DATA_MODEL.md`: a line in the section on what a restore repeats.
 - Test: each switch off after the backup stays off, one switched on after it is not switched on, a member made after the backup is ignored, the photo address answers 404 after the restore, no name or address in the output.
+
+### [ ] R1-64 The ERNC27 Submit tab after the move
+- Model: sonnet
+- Needs: none. Must be done before the cutover (R1-23).
+- Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, finding 4). Tobi on 22 December 2026: the tab says "The call is closed".
+- Can: After the move, nobody who opens the Submit tab of ERNC27 or an old link to the form lands on "not found".
+- Do:
+  - A conference that does not take submissions on this site and whose call is over: the Submit tab shows a page of the platform with "The call is closed" and no link to the old form. The same for a form that is posted there. Until the call is over, the tab leads to the current website as today. The plan says what tells the platform that the call is over (the ERNC27 call ends on 4 January 2027).
+  - "Submit an abstract" on `/conferences` and on the Call tab does not invite anyone to a closed call.
+  - The old address `submission/` leads to the ERNC27 Submit tab (`config/redirects.php`), never in a circle.
+  - The call text (`database/seeders/content/cfa.md`) has no link to the old form or to files on the old website. The two Word templates are offered by the platform, or their links go, because the call is over. `docs/CUTOVER.md` (R1-23) names the call text on live as a thing to check.
+  - Correct `docs/HUMAN_TODO.md`, R5-28 step 4 ("its Submit tab keeps leading to the current website").
+- Open question for Tobi (needed by R1-23, not by this task): where do ERNC27 authors send revised abstracts if the move comes before their last revision date?
+- Test: before and after the end of the call, by GET and by POST; a conference with the switch on is unchanged; a past and a draft conference still answer 404; the old address leads to the tab in one step and does not come back.
 
 ## Release 2: Database
 
