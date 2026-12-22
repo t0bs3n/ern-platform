@@ -1,6 +1,6 @@
 # Data model
 
-The tables of the platform and how they connect, written release by release. Release 0 and 1 tables are described in their migrations under `database/migrations`.
+The tables of the platform and how they connect, written release by release. The tables of release 0 and 1 are in "Release 0 and 1: base tables" at the end of this file (added by R0-13), their exact types in the migrations under `database/migrations`.
 
 Times are UTC. Where a table below says "timestamp", the column is a `DATETIME` with UTC text since R1-60 (`docs/DECISIONS.md`). New columns use `dateTime()`.
 
@@ -43,6 +43,8 @@ What happens to the `users` row:
 | two_factor_secret, two_factor_recovery_codes, two_factor_confirmed_at | empty |
 | approved_at | empty |
 | membership_ended_at | the time of ending |
+| imported_at, invited_at, membership_kind, invite_by_post_at, photo_path, photo_updated_at | empty (the photo file is deleted after the commit) |
+| honorary, invite_by_post, show_photo_on_about | false |
 
 Other places:
 
@@ -58,6 +60,11 @@ Other places:
 | `password_reset_tokens` | the member's row is deleted, before the address is overwritten |
 | `member_admin_log`, `database_log`, `content_log`, `teaching_log` | kept 2 years (R1-39, R3-01), ids and action words only. `press_sources.created_by` and `press_items.decided_by` (R6-02, R6-04) stay as ids (team work; `AnonymizeMember::REFERENCES`: `keep`) |
 | `teaching_units.draft_saved_by` | kept: an id only (R3-01). Set to null if the user row is ever deleted |
+| `saved_searches`, `member_mailing_failures` | the member's rows are deleted |
+| `lecture_proposals.user_id`, `assembly_attendance.user_id`, `assembly_votes.subject_user_id`, `assembly_candidates.user_id`, `conference_abstract_agreements.changed_by`, `member_mailings.refused_user_id` | the link to the account is emptied; copied names stay where the minutes or the proposal need them |
+| `team_members.user_id` | a board entry is unlinked and keeps the name as text; a volunteer entry is deleted (R8-33) |
+| `assembly_voters`, `assembly_vote_exclusions` | kept until the vote is confirmed or canceled, then deleted for everybody |
+| `restore_role_differences` | kept (ids and role words) until the next restore |
 | `publication_reports` | kept: ids and action words only (own rule) |
 | `team_sign_ins` | deleted after 90 days (R1-39): member id, time and a keyed hash of the network |
 | `membership_decisions` | kept: the board's record (application date, agreement time, deciding admin, member id). It names nobody. |
@@ -81,7 +88,7 @@ Two new tables and one new action word. Ids, words, times and one coded value; n
 | actor_id | foreign key to `users`, nullable, set to null if the user row is ever deleted | the editor |
 | kind | string(20) | `page`, `news`, `person`, `notice`, `event`, `conference`, `sponsor` (R4-18), `abstract` (R4-04), `program` (R4-11), `abstract_claim` (R4-35), `submission` (R5-08), `press_source` (R6-02: `created`, `edited` for a change, a pause and a resume, and `deleted`), `press` (R6-04: `published` for "Show to members", `left_out` for "Leave out" and `hidden` for "Take down"; item = the headline; `deleted_by_rule` is used by R6-09: the count of headlines deleted by the daily rule, no actor) |
 | item_id | unsigned bigint | no foreign key: the item may be deleted, the line stays |
-| action | string(20) | `created`, `edited`, `deleted`, `published`, `hidden`, `agreement` (the last three added by R4-18; `abstract` uses `created`, `edited`, `published`, `hidden` and `deleted`, R4-04; `confirmed` and `refused` for `abstract_claim`, R4-35; `assigned` and `unassigned` for `submission`, R5-08; `reviewed` and `conflict`, R5-09; `decided`, `decision_removed`, `editor_conflict` and `editor_cleared`, R5-10; `sent`, R5-11; `deleted_by_rule` for `submission`, a count in `item_id` and no actor, R5-18; `left_out`, R6-04; `linked` and `unlinked` belong to other tasks; `imported` for `conference`, no actor, R4-08) |
+| action | string(20) | `created`, `edited`, `deleted`, `published`, `hidden`, `agreement` (the last three added by R4-18; `abstract` uses `created`, `edited`, `published`, `hidden` and `deleted`, R4-04; `confirmed` and `refused` for `abstract_claim`, R4-35; `assigned` and `unassigned` for `submission`, R5-08; `reviewed` and `conflict`, R5-09; `decided`, `decision_removed`, `editor_conflict` and `editor_cleared`, R5-10; `sent`, R5-11; `deleted_by_rule` for `submission`, a count in `item_id` and no actor, R5-18; `left_out`, R6-04; `linked` and `unlinked` belong to other tasks; `imported` for `conference`, no actor, R4-08) The program editor also writes `room_added`, `room_edited`, `room_removed`, `slot_added`, `slot_edited` and `slot_removed`; submissions `contact_changed`, `link_renewed` and `copied`; a restore `agreement_again` and `hidden_again`. The full list is in `App\Models\ContentLog`. |
 | created_at | timestamp | rows are never changed; index for the listing and the deleting job (R1-39) |
 
 Every successful save and every delete writes one line, in the same database transaction as the change. A preview, a refused request and a form with errors write nothing. Saving without changing anything still writes a line: the editor pressed Save. The privacy policy, the imprint and the code of conduct are pages. A new controller in these tabs has to write its line too (`ContentLog::write`).
@@ -198,7 +205,7 @@ One entry of the database. Never deleted by the application: hidden or merged in
 | checked_at | timestamp, nullable | "Last checked": set by import, by every edit and by a publish from the queue. |
 | created_at, updated_at | timestamps | |
 
-Indexes: `slug` unique, `doi` unique, `legacy_id` unique, `(status, added_at)`, `(status, year)`, `(status, topic)`, `(source, source_id)`. On MySQL only, a FULLTEXT index `publications_search` on `(title, authors, venue, summary, abstract, keywords)` (six columns since R2-27; five since R2-06; four before); the migration checks the driver and skips it on SQLite.
+Indexes: `slug` unique, `doi` unique, `legacy_id` unique, `(status, added_at)`, `(status, year)`, `(status, topic)`, `(status, language)`, `(status, checked_at)`, `(source, source_id)`. On MySQL only, a FULLTEXT index `publications_search` on `(title, authors, venue, summary, abstract, keywords)` (six columns since R2-27; five since R2-06; four before); the migration checks the driver and skips it on SQLite.
 
 ### reading_lists and reading_list_publication
 
@@ -382,7 +389,7 @@ One lecture date of a series. It holds a draft (the scheduled proposal) and a pu
 | teaching_unit_id | foreignId → teaching_units, nullable, nullOnDelete | The unit made from this lecture. |
 | created_at, updated_at | timestamps | |
 
-Indexes: unique `(lecture_series_id, number)`, `starts_at`.
+Indexes: unique `(lecture_series_id, number)`, `starts_at`, `proposal_id` unique (one date per proposal).
 
 ### lecture_proposals (personal data)
 
@@ -498,16 +505,16 @@ A teaching unit. The published content lives in the columns. The editor works on
 | draft_saved_at | timestamp, nullable | Also guards against two people saving over each other. |
 | draft_saved_by | foreignId → users, nullable, nullOnDelete | |
 | lecture_proposal_id | foreignId → lecture_proposals, nullable, nullOnDelete | Added by the migration of R3-14. Unique: one unit per proposal. |
-| conference_abstract_id | foreignId → conference_abstracts, nullable, unique, nullOnDelete | Added by the migration of R4-21 (indexes `teaching_units_conference_abstract_id_unique` and `teaching_units_conference_abstract_id_foreign`). Outside the draft: set and removed in the editor at once, never published or versioned. See "teaching_units: new column" in release 4. |
+| conference_abstract_id | foreignId → conference_abstracts, nullable, unique, nullOnDelete | Added by the migration of R4-21 (unique index `teaching_units_conference_abstract_id_unique`; it also serves the foreign key on MariaDB). Outside the draft: set and removed in the editor at once, never published or versioned. See "teaching_units: new column" in release 4. |
 | created_at, updated_at | timestamps | |
 
-Indexes: `slug` unique, `(status, topic)`, `(status, level)`.
+Indexes: `slug` unique, `(status, topic)`, `(status, level)`, `lecture_proposal_id` unique, `conference_abstract_id` unique.
 
 Public means: `status` is `recording` or `ready`, `permission_recording` is true, and the title is not withheld (`TeachingUnit::scopePublic`). Release 4 adds `conference_abstract_id` (see "Release 4: Conference pages").
 
 ### teaching_unit_publication
 
-The essential readings: `teaching_unit_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `position` (smallint unsigned). Primary key `(teaching_unit_id, publication_id)`, plus an index on `publication_id` (the cascade and the move of rows look up by publication). R2-20 moves these rows to the publication that is kept when it merges duplicates. Hidden or merged publications are left out when shown.
+The essential readings: `teaching_unit_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `position` (smallint unsigned, default 0). Primary key `(teaching_unit_id, publication_id)`, plus an index on `publication_id` (the cascade and the move of rows look up by publication). R2-20 moves these rows to the publication that is kept when it merges duplicates. Hidden or merged publications are left out when shown.
 
 ### teaching_log
 
@@ -677,6 +684,9 @@ One message to all approved members (DECISIONS: "an admin can e-mail one message
 | recipients_count | unsigned int, nullable | Members to receive it when sending started. |
 | sent_count, failed_count, by_post_count | unsigned int, default 0 | `by_post_count`: members left out because of `invite_by_post` (invitations only). |
 | pause_reason | string(20), nullable | A fixed word: `mail-server`, `limit`. Never an error text. |
+| paused_at | timestamp, nullable | When the current pause began (R8-06). |
+| refused_runs | tinyint unsigned, default 0 | How many runs in a row the mail server refused the same member (R8-06). |
+| refused_user_id | unsigned bigint, nullable, no foreign key | The member these refusals are about. `REFERENCES`: `unlink`; listed in `WITHOUT_FOREIGN_KEY`. |
 | created_at, updated_at | timestamps | |
 
 At most one mailing is `sending` or `paused` at a time; others wait. Who reads and writes: admins (gate `manage-members`), and the sending command. Members never see this table.
@@ -693,7 +703,7 @@ As built by R8-08: migration `2026_12_24_100000_link_assemblies_and_invitations`
 
 ### member_mailing_failures (personal data)
 
-`mailing_id` (foreignId, cascadeOnDelete), `user_id` (foreignId → users, cascadeOnDelete); primary key both. A member whose address the mail library refused as unusable (never a temporary refusal of the mail server: then sending pauses and tries again). Shown to admins by name on the mailing page and, for an invitation, in the list "Invite in writing". Deleted 90 days after the mailing's `finished_at` (an invitation: 90 days after the assembly date, R8-08). `REFERENCES`: `delete`. As built by R8-05: the table exists. As built by R8-06: the sending job writes a row when the mail library refuses an address as unusable, or the mail server refuses it for good in 3 runs in a row (a row is written once, `insertOrIgnore`); the pages show the names, never an address. `AnonymizeMember` also deletes the member's rows in the same transaction, and the key cascades when a mailing is deleted.
+`mailing_id` (foreignId, cascadeOnDelete), `user_id` (foreignId → users, cascadeOnDelete); primary key both; `reason` (string(8), default `unusable`, R8-08). A member whose address the mail library refused as unusable (never a temporary refusal of the mail server: then sending pauses and tries again). Shown to admins by name on the mailing page and, for an invitation, in the list "Invite in writing". Deleted 90 days after the mailing's `finished_at` (an invitation: 90 days after the assembly date, R8-08). `REFERENCES`: `delete`. As built by R8-05: the table exists. As built by R8-06: the sending job writes a row when the mail library refuses an address as unusable, or the mail server refuses it for good in 3 runs in a row (a row is written once, `insertOrIgnore`); the pages show the names, never an address. `AnonymizeMember` also deletes the member's rows in the same transaction, and the key cascades when a mailing is deleted.
 
 As built by R8-08: one more column, `reason` (string(8), default `unusable`): `unusable` (the address could not be used, the R8-06 meaning, shown on the page of an ordinary e-mail) or `missed` (R8-39, invitations only: the member's request to end the membership was open when the e-mails went out and was marked as handled later; written by `App\Members\MissedInvitations`) or `by_post` (invitations only: the member was left out because of the post switch at the moment their turn came). This is a deliberate addition to the plan, in the safe direction: without it the list "Invite in writing" could only show the switch as it is now, and a member who was skipped and then switched it off again would never be invited at all. The list shows all reasons per assembly, by name only. The page of an ordinary e-mail reads reason `unusable` only.
 
@@ -735,7 +745,7 @@ After the invitation went out, date, time, format, place, video link, agenda and
 | user_id | foreignId → users, nullable, nullOnDelete | Unique with `assembly_id`. `REFERENCES`: `unlink`. |
 | name | string(250) | Copied from the account at check-in: the minutes keep the name after the membership ends (§ 15 (6), decided 9 December 2026). |
 | kind | string(14), nullable | The kind at check-in, copied, for "N ordinary and M extraordinary members present". |
-| checked_in_at | timestamp | |
+| checked_in_at | timestamp, nullable in the database, always set by the code | |
 | left_at | timestamp, nullable | "I am leaving the assembly", or an admin removed the member. Coming back clears it. |
 | added_by | foreignId → users, nullable, nullOnDelete | Empty when the member checked in. `REFERENCES`: `keep`. |
 | removed_by | foreignId → users, nullable, nullOnDelete | R8-15: the admin who pressed "Remove". Cleared by the next check-in. `REFERENCES`: `keep`. |
@@ -877,13 +887,11 @@ One more limit of the database itself: InnoDB gives every row it writes a hidden
 
 **As built by R8-31.** No migration. An election with one candidate and one place becomes a question when `VoteControl::open()` opens it (same save as `status` `open`): `kind` `question`, `topic` `election`, `majority` `simple`, `places` 1, `title` the office, one `assembly_candidates` row. `AssemblyVote::isElection()` still means "a ballot with names" (counting relies on it); `isUnopposed()` is kind question and topic election; `electsPeople()` is either; `scopeElectsPeople` is the same as a query. Casting, `Tally` and `Outcome::question()` are unchanged: ballots hold `answer` only, never a candidate. At closing `VoteResult` writes the one candidate with `Outcome::unopposed()` (elected with rank 1 and the Yes count as `votes` when the question passed, otherwise not elected); `Confirm` checks that `votes` equals `yes_count`. The acceptance tick, the record and "Update the board list" use `electsPeople()`, so an unopposed result can be a 1st Chair or 2nd Chair election, but never the whole board (it elects one person).
 
-## Release 4: Conference pages`. A list of existing lines that must change follows at the end of this file.
-
 ---
 
 ## Release 4: Conference pages
 
-Planned on 12 December 2026 by `/plan-release 4`. Six new tables, new columns on `conferences` and one on `teaching_units`. All migrations run on SQLite, MySQL and MariaDB. Times in UTC, shown in the conference's own time zone (`conferences.timezone`) with its name (`conferences.time_label`).
+Planned on 12 December 2026 by `/plan-release 4`. Eight new tables (six planned; the presenters' agreements and the author claims came later), new columns on `conferences` and one on `teaching_units`. All migrations run on SQLite, MySQL and MariaDB. Times in UTC, shown in the conference's own time zone (`conferences.timezone`) with its name (`conferences.time_label`).
 
 ### Overview
 
@@ -1271,7 +1279,7 @@ The final editor's decision per round. Round 1 after the reviews, round 2 after 
 | result | string(10) | `accept`, `revise` (round 1 only), `reject`. |
 | feedback | text, nullable | At most 4,000 characters. Shown to the author on the submission page once sent. Never in an e-mail. |
 | decided_by | foreignId → users, nullable, nullOnDelete | `keep`. Shown in the admin area only. |
-| saved_at | timestamp | |
+| saved_at | timestamp, nullable in the database, always set by the code | |
 | send_requested_at | timestamp, explicitly nullable | Set by "Send all saved decisions"; emptied by a restore for a decision that is waiting to be sent, kept for a sent one (R5-19). |
 | send_failures | tinyint unsigned, default 0 | After 3 failed runs the request is emptied and the row is listed. |
 | sent_at | timestamp, explicitly nullable | Once set, the row never changes. |
@@ -1525,3 +1533,78 @@ As built by R6-10 (no migration): `WithdrawalRecord::searchEntries()` reads the 
 6. **"Release 3: withdrawn permissions after a restore (R3-32)", first sentence:** `WithdrawalRecord` also writes `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (release 6). And in "Release 4 ... (R4-37)" after the release 5 sentence: "Release 6 adds `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (see "Release 6: The records after a restore")." *Done by R6-10 (the reading side; the final wording is in the R3-32 and R4-37 sections). By R6-04, R6-06 and R6-07 (writing) and R6-10 (reading). R6-06 only named `searches-YYYY-MM.txt` in the release 3 R3-32 section (line 105) and the release 4 section (line 130); the `press-` file and the final wording are left for R6-04 and R6-10. R6-07 added the writing of the `member` line to the sentence in the release 3 section (line 130); the retention row already names `searches-YYYY-MM.txt`, which holds both kinds of line; nothing else of this change is done. R6-04 did the writing side: the `press-` file is named in the R3-32 section, the R4-37 sentence and the retention row; R6-10 still words the reading side.*
 7. **"Release 2", "Values in `system_values`":** add `digests_paused_at` (R6-08). *By R6-08. Done by R6-08.*
 8. **"Release 2", "Code that connects it":** `PublicationSearch` gets `addedBetween()` (R6-08). *By R6-08. Done by R6-08.*
+
+## Release 0 and 1: base tables (added by R0-13)
+
+Written on 22 December 2026 from the built tables (all migrations run on MariaDB 10.11). Every `id` is a bigint and most tables have `created_at` and `updated_at`; they are not repeated. "Editors" are the holders of the gate `edit-content` (Editor, Admin).
+
+### users (personal data)
+
+The columns of other releases (two-factor, import, kind of membership, invitations by post, photo) are described in their own sections above.
+
+| Field | Type | Notes |
+|---|---|---|
+| first_name, last_name | string(100) | |
+| slug | string(255), unique | The address of the researcher page. |
+| email | string(255), unique | Always stored in lower case. Never on a directory page. |
+| email_verified_at | timestamp, nullable | |
+| password | string(255), nullable | A hash. Empty until the member activates the account. |
+| remember_token | string(100), nullable | |
+| institution, country, city, career_stage | string, nullable | The city is seen only by the member and the admins. |
+| interests | text, nullable | Separated by commas. |
+| orcid | string(19), nullable | |
+| discord_name | string(100), nullable | |
+| listed_in_directory, open_to_collaboration, show_discord_in_directory | boolean, default false | The member's own switches. A restore brings back their old position (`docs/ARCHITECTURE_REVIEW.md`, finding 1). |
+| approved_at | timestamp, nullable | Empty means no rights at all (`User::isApproved()`). |
+| pending_email, pending_email_requested_at | string and timestamp, nullable | A new address that waits for its confirmation. Emptied after 24 hours (`ern:clear-expired-email-changes`). |
+| membership_end_requested_at | timestamp, nullable | The day the member left (R1-53). |
+
+Read by the member (all of it), by admins, and by signed-in members for whoever is listed in the directory (`User::DIRECTORY_COLUMNS`, never the address). Written by the member under "My details", by the approval, the import and the admins. Kept while the membership lasts, then anonymized (R1-31).
+
+### user_roles (personal data)
+
+`user_id` (foreign key, cascade on delete) and `role` (string(32), a value of `App\Enums\Role`), unique together. Written by admins only, after a fresh password check, and by `ern:create-admin`. Deleted when the membership ends.
+
+### membership_applications (personal data)
+
+`first_name`, `last_name`, `email`, `institution`, `country`, `city`, `career_stage`, `interests`, `discord_name`, `agreed_at` (when the applicant agreed to the code of conduct and the privacy policy), `status` (`open` or `declined`) and `decided_at`. Written by the public form, read and decided by admins. An approved application becomes a member and is deleted at once; a declined one is deleted after 30 days (`ern:delete-declined-applications`, also after a restore). An open one has no period: it waits for the board's decision.
+
+### membership_decisions
+
+`application_id` (no foreign key: the application is gone), `decision`, `decided_by` and `member_id` (users, nullable), `applied_at` (a date), `agreed_at`, `email_sent_at`. No name and no address. Admins only. Kept as the board's record.
+
+### member_admin_log
+
+`actor_id` and `member_id` (users, nullable), `action` (string(20)), `role` (string(32), nullable), `detail` (string(40), nullable: counts and ids, never a name), `created_at`. The words are the constants of `App\Models\MemberAdminLog`; not named elsewhere in this file: `role_given`, `role_removed`, `list_exported`, `mailing_sent`. Read by admins under System, Logs. Kept 2 years.
+
+### pages, news, notices, events
+
+| Table | Fields besides the usual | Read by |
+|---|---|---|
+| pages | `slug` (unique), `title`, `body` (Markdown) | everyone |
+| news | `title`, `slug` (unique), `category`, `summary`, `body`, `image_path`, `image_alt`, `status` (`draft`, `published`), `published_at` | everyone once published; drafts by editors |
+| notices | `kind`, `title`, `body`, `status`, `published_at` | members once published; drafts by editors |
+| events | `title`, `kind`, `all_day`, `date`, `starts_at`, `ends_at` (UTC), `timezone`, `place`, `link` | everyone, also as `/events.ics` |
+
+Written by editors. No personal data is meant to be in them. No keeping period.
+
+### team_members: base columns (personal data, public)
+
+`group` (string(20)), `name` (string(120)), `affiliation` (string(200), nullable), `role_title` (string(120)), `position` (order). The columns `user_id`, `term_from` and `term_until` are described in release 8. Public on About Us, written by editors and by "Update the board list".
+
+### conferences: base columns
+
+`slug` (string(40), unique), `name`, `title`, `theme`, `place`, `mode`, `host`, `start_date`, `end_date`, `intro`, `summary`, `facts`, `key_dates`, `book_pdf_url`, `videos_url`, `old_summary_url`. `facts` and `key_dates` hold lists as JSON. The columns `status`, time zone, registration, submissions and program are described in releases 4 and 5. Read by everyone unless the status is `draft`; written by the conference team and admins.
+
+### system_values
+
+`key` (string(64), primary key) and `value` (string(255)), with both time columns. Small facts of the platform: the last scheduled run (`last_scheduled_run`, written every minute), the last restore, the day of the member import, the state of the encrypted copy, of the article search and of the saved-search e-mails. One key holds a member id for a short time (`digests_refused_user`). Read by the System page (admins) and the jobs.
+
+### Tables of the framework
+
+| Table | What it holds | How long |
+|---|---|---|
+| sessions (personal data) | `id`, `user_id`, `payload` (encrypted when `SESSION_ENCRYPT=true`, as the staging example sets it), `last_activity`. `ip_address` and `user_agent` stay empty (R1-37). | 120 minutes without use; the member's other sessions end when the password changes, all of them when the membership ends |
+| password_reset_tokens (personal data) | `email`, `token` (a hash), `created_at` | valid 60 minutes, deleted daily (`auth:clear-resets`) |
+| cache, cache_locks | limit counters under coded keys, locks of the jobs | expired rows are deleted daily |
+| jobs, job_batches, failed_jobs | empty: no part of the platform puts anything into the queue, every e-mail is sent at once or by its own job | nothing to delete |
