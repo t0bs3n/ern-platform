@@ -31,3 +31,4 @@ Thumbs.db
 /database/*.sqlite-journal
 .env.staging
 /VERSION
+/phpunit.part.xml

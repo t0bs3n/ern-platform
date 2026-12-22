@@ -249,3 +249,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-21 R8-39: A member who stays after asking to leave is listed to be invited by letter, and one refused address no longer holds up an e-mail to all members.
 - 2026-12-21 R1-60: Times are stored in UTC whatever the hosting's clock says, so nothing fails when the clocks change; the System page shows the database clock.
 - 2026-12-22 Security update: league/commonmark 2.11.1 (a specially made text could use up the memory of a page that shows formatted text).
+- 2026-12-22 R1-61: The MySQL tests on GitHub run in four parts at the same time, so pull requests and uploads wait less.

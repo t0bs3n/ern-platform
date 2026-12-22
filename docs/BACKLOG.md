@@ -684,6 +684,13 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Built after the plan: every `TIMESTAMP` column becomes `DATETIME`, which keeps the UTC text whatever the server's clock says. No row is rewritten by hand, a run that stopped half way can run again, and the version before reads the new columns too.
 - Test: on MariaDB with the server zone Europe/Berlin: a save at 2027-03-28 02:30 UTC works, times written before the change read the same after it, summer and winter; a restore of an old backup.
 
+### [x] R1-61 The MySQL tests run in parts (2026-12-22)
+- Model: opus
+- Needs: none
+- Asked by Tobi on 22 December 2026: the MySQL run took 50 to 75 minutes on every pull request and before every upload, close to its limit of 90.
+- Do: four parts at the same time (`scripts/test-part.php`), the test database in memory. The check "tests on MySQL" that `main` requires keeps its name and is green only when every part is.
+- Test: every test file is in exactly one part; the required job is red after a failed, canceled or skipped part.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

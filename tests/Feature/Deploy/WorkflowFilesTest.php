@@ -489,7 +489,7 @@ class WorkflowFilesTest extends TestCase
 
         // The two names the ruleset on main requires must not change.
         $this->assertSame('composer check', $jobs['check']['name']);
-        $this->assertSame('tests on MySQL', $jobs['mysql']['name']);
+        $this->assertSame('tests on MySQL', $jobs['mysql-done']['name']);
         $this->assertSame('8.3', $jobs['check']['steps'][1]['with']['php-version']);
         $this->assertSame('mysql:8.0', $jobs['mysql']['services']['mysql']['image']);
 
@@ -520,6 +520,40 @@ class WorkflowFilesTest extends TestCase
         $this->assertStringContainsString('explicit_defaults_for_timestamp = OFF', $run);
         // The same steps, in the same order, as the MySQL job.
         $this->assertSame(1, preg_match('/migrate --force\n.*migrate:rollback --force\n.*migrate --force\n.*php artisan test/s', $run));
+    }
+
+    public function test_the_mysql_run_is_split_and_the_required_job_is_green_only_when_every_part_is(): void
+    {
+        $jobs = $this->workflow('check')['jobs'];
+        $parts = $jobs['mysql'];
+
+        $this->assertSame([1, 2, 3, 4], $parts['strategy']['matrix']['part']);
+        $this->assertFalse($parts['strategy']['fail-fast']);
+        $step = end($parts['steps']);
+        $this->assertSame('${{ matrix.part }}', $step['env']['PART']);
+        // The number of parts in the command is the number in the matrix: with another one, tests would be left out.
+        $this->assertStringContainsString('php scripts/test-part.php "$PART" 4'."\n", $step['run']);
+        // "artisan test" adds its own --configuration, and PHPUnit then fails although every test passed.
+        $this->assertStringEndsWith("\nphp vendor/bin/phpunit --configuration=phpunit.part.xml\n", $step['run']);
+        $this->assertStringNotContainsString('php artisan test', $step['run']);
+        $this->assertSame(1, preg_match('/migrate --force\n.*migrate:rollback --force\n.*migrate --force\n.*vendor\/bin\/phpunit/s', $step['run']));
+        // With continue-on-error a failed part would count as a success.
+        foreach (['mysql', 'mysql-done'] as $id) {
+            $this->assertArrayNotHasKey('continue-on-error', $jobs[$id]);
+            foreach ($jobs[$id]['steps'] as $one) {
+                $this->assertArrayNotHasKey('continue-on-error', $one);
+            }
+        }
+
+        // A skipped job counts as passed for the ruleset, so this job always runs and looks at the result itself.
+        $done = $jobs['mysql-done'];
+        $this->assertSame('mysql', $done['needs']);
+        $this->assertSame("always() && github.event_name != 'schedule'", $done['if']);
+        $this->assertSame('${{ needs.mysql.result }}', $done['steps'][0]['env']['RESULT']);
+        foreach (['success' => 0, 'failure' => 1, 'cancelled' => 1, 'skipped' => 1, '' => 1] as $result => $code) {
+            exec('RESULT='.escapeshellarg($result).' bash -e -c '.escapeshellarg($done['steps'][0]['run']), $out, $exit);
+            $this->assertSame($code, $exit, $result);
+        }
     }
 
     public function test_dependabot_keeps_the_actions_monthly_and_composer_quarterly_in_one_group(): void
