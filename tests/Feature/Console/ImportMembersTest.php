@@ -573,12 +573,12 @@ class ImportMembersTest extends TestCase
             $this->markTestSkipped('Needs the collation of MySQL or MariaDB.');
         }
         User::factory()->create(['email' => 'a@strasse.example.test']);
-        $this->place(self::HEADER."\n".$this->line(['email' => 'a@straße.example.test'])."\n");
+        $this->place(self::HEADER."\n".$this->line(['email' => 'a@straße.example.test'])."\n".$this->line(['email' => 'new.probe@example.test'])."\n");
 
         [, $trial] = $this->importRun(['--dry-run' => true]);
         $this->assertStringContainsString('Already on the platform (skipped): rows 2', $trial);
         [, $out] = $this->importRun();
-        $this->assertStringContainsString('Imported 0 members. Skipped 1 already on the platform.', $out);
+        $this->assertStringContainsString('Imported 1 members. Skipped 1 already on the platform.', $out);
     }
 
     public function test_an_address_the_mailer_cannot_use_is_not_valid(): void
