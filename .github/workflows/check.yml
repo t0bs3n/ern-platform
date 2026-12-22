@@ -82,11 +82,17 @@ jobs:
   mysql:
     # The tests above use SQLite. The server uses MySQL, so every test runs on MySQL as well.
     # explicit_defaults_for_timestamp is switched off, as on older MySQL and MariaDB servers.
-    name: tests on MySQL
+    # Split into four parts that run at the same time (R1-61): in one piece it took 50 to 75 minutes. The job
+    # "tests on MySQL" below is green only when all parts are.
+    name: MySQL part ${{ matrix.part }} of 4
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    # 90 minutes (was 60): the job took 33 to 51 minutes on 21 December 2026 and passed 60 in one staging upload.
-    timeout-minutes: 90
+    timeout-minutes: 45
+    strategy:
+      # Every part runs to its end, so that one run shows all failing tests.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     services:
       mysql:
         image: mysql:8.0
@@ -97,6 +103,7 @@ jobs:
           MYSQL_ROOT_PASSWORD: ern-ci-only
         ports: ['3306:3306']
         options: >-
+          --tmpfs /var/lib/mysql
           --health-cmd="mysqladmin ping -h 127.0.0.1"
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
@@ -137,12 +144,31 @@ jobs:
           php artisan key:generate
           mysql -h 127.0.0.1 -uroot -pern-ci-only -e "SET GLOBAL explicit_defaults_for_timestamp = OFF;"
 
-      - name: Migrate down and up again, then run all tests
+      - name: Migrate down and up again, then run the tests of this part
+        env:
+          PART: ${{ matrix.part }}
         run: |
           php artisan migrate --force
           php artisan migrate:rollback --force
           php artisan migrate --force
-          php artisan test
+          php scripts/test-part.php "$PART" 4
+          php artisan test --configuration=phpunit.part.xml
+
+  mysql-done:
+    # The ruleset on main requires this name. always(): a skipped job would count as passed there, so this one runs
+    # also after a failed or canceled part, and is red then.
+    name: tests on MySQL
+    needs: mysql
+    if: always() && github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: All parts must be green
+        env:
+          RESULT: ${{ needs.mysql.result }}
+        run: |
+          echo "The MySQL parts: $RESULT"
+          [ "$RESULT" = "success" ]
 
   check-php85:
     # The server runs PHP 8.5 (docs/DECISIONS.md). The same gate as above, on that version.
