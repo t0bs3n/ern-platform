@@ -77,6 +77,12 @@ class ImportMembers extends Command
 
             return self::FAILURE;
         }
+        // The import runs once, so an empty list must not use it up (R1-66).
+        if ($file['rows'] === []) {
+            $this->error('The file has no new member. Nothing was imported, and the import can still be run.');
+
+            return self::FAILURE;
+        }
         if ($dry) {
             return self::SUCCESS;
         }
@@ -189,7 +195,7 @@ class ImportMembers extends Command
         }
 
         if (! MemberImportFile::delete() && MemberImportFile::exists()) {
-            $this->error('Imported '.count($created).' members. The file could not be deleted: delete it now with the file manager.');
+            $this->error('Imported '.count($created).' members. '.MemberImportFile::leftBehind());
 
             return self::FAILURE;
         }

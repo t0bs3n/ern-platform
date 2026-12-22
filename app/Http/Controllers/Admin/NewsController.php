@@ -9,7 +9,9 @@ use App\Models\News;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 /** Editors write news posts (R1-01). Routes carry can:edit-content; the request checks it again. */
 class NewsController extends Controller
@@ -70,25 +72,39 @@ class NewsController extends Controller
         }
         $news->published_at = $date ?? ($news->status === News::PUBLISHED ? ($news->published_at ?? now()) : null);
 
-        if ($request->boolean('remove_image') || $request->hasFile('image')) {
-            if ($news->image_path) {
-                Storage::disk('local')->delete($news->image_path);
-            }
-            $news->image_path = null;
-        }
-
+        // The new image is stored first. The old one goes only when the post is saved (R1-66).
+        $changesImage = $request->boolean('remove_image') || $request->hasFile('image');
+        $stored = null;
         if ($request->hasFile('image')) {
-            // Private storage; served by NewsImageController, which checks who may see it.
-            $news->image_path = $request->file('image')->store('news-images', 'local');
+            // Private storage; served by NewsImageController, which checks who may see it. The disk says false when it could not write.
+            $stored = $request->file('image')->store('news-images', 'local');
+            if (! is_string($stored)) {
+                throw ValidationException::withMessages(['image' => 'The image could not be saved. Nothing was changed. Please try again.']);
+            }
+        }
+        if ($changesImage) {
+            $news->image_path = $stored;
         }
 
         if ($news->image_path === null) {
             $news->image_alt = null;
         }
 
-        DB::transaction(function () use ($news, $request, $logAction) {
-            $news->save();
-            ContentLog::write(ContentLog::KIND_NEWS, $logAction, $request->user()->id, $news->id);
-        });
+        try {
+            DB::transaction(function () use ($news, $request, $logAction, $changesImage) {
+                // Read under the lock: another editor may have replaced the image since this form was opened.
+                $old = $changesImage && $news->exists ? News::query()->whereKey($news->id)->lockForUpdate()->value('image_path') : null;
+                $news->save();
+                ContentLog::write(ContentLog::KIND_NEWS, $logAction, $request->user()->id, $news->id);
+                if ($old !== null) {
+                    DB::afterCommit(fn () => rescue(fn () => Storage::disk('local')->delete($old)));
+                }
+            });
+        } catch (Throwable $e) {
+            if ($stored !== null) {
+                rescue(fn () => Storage::disk('local')->delete($stored));
+            }
+            throw $e;
+        }
     }
 }

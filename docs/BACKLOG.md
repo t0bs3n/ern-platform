@@ -730,6 +730,30 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Open question for Tobi (needed by R1-23, not by this task): where do ERNC27 authors send revised abstracts if the move comes before their last revision date?
 - Test: before and after the end of the call, by GET and by POST; a conference with the switch on is unchanged; a past and a draft conference still answer 404; the old address leads to the tab in one step and does not come back.
 
+### [ ] R1-65 A restore leaves nothing wrong behind
+- Model: opus
+- Needs: R1-62, R1-63. Must be done before the cutover (R1-23).
+- Found by a second review with a model of another provider, checked in the code and taken over by Tobi on 22 December 2026 (points 1, 2, 3, 4 and 9 of nine).
+- Can: After a restore, no half-filled copy counts as the newest backup, no application of an ended member is back, no newer slides are lost, and no submission number is given twice.
+- Do:
+  - A safety copy made while an earlier restore has not finished can hold a half-filled database. It must never be chosen by `latest`, count as the newest backup on the System page, or go to the off-site storage as the newest copy. The first safety copy stays the way back.
+  - When a membership ends, a backup from before the approval still holds the application. After a restore that application must not come back. Same protection as the list of ended memberships (R1-32): no name, no address outside the database.
+  - The clean-up of old proposals inside a restore deletes the row, not the folder with the slides. Files that no proposal names go after 60 days (R1-59).
+  - The submission counters of before the first try are kept until a restore succeeds, like the switches of R1-63.
+  - `ern:delete-old-mailings` runs in a restore too, after open mailings were stopped.
+- Test: each point with a real backup and restore; a second try after a failed one for the first and the fourth.
+
+### [x] R1-66 Imports and news images lose nothing (2026-12-22)
+- Model: sonnet
+- Needs: none. Must be done before the cutover (R1-23).
+- Found by the same review (points 5, 7 and 8).
+- Can: An empty member list does not use up the one import, a news image that cannot be replaced stays, and an import never deletes a file it did not read.
+- Do:
+  - `ern:import-members`: a file without a new member is refused, in the trial run too, and changes nothing.
+  - `NewsController`: store the new image first, save, then delete the old one after the commit. If storing or saving fails, the old image stays and the new file goes.
+  - `StrictCsv::delete()`: delete only the file whose content was read. If another file lies there now, leave it and say so.
+- Test: each of the three, with a failure in the middle.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

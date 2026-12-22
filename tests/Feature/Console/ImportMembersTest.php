@@ -184,6 +184,40 @@ class ImportMembersTest extends TestCase
         $this->assertNotNull(SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT));
     }
 
+    public function test_a_list_without_a_new_member_does_not_use_up_the_one_import(): void
+    {
+        User::factory()->create(['email' => 'nora.probe@example.test']);
+        foreach ([self::HEADER."\n", self::HEADER."\n,,,,,,,,,,\n", self::HEADER."\n".$this->line()."\n"] as $content) {
+            $this->place($content);
+            foreach ([['--dry-run' => true], []] as $options) {
+                [$code, $out] = $this->importRun($options);
+                $this->assertSame(1, $code, $out);
+                $this->assertStringContainsString('The file has no new member.', $out);
+            }
+            $this->assertTrue($this->fileIsThere());
+            $this->assertNull(SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT));
+        }
+
+        // The right list still goes in.
+        $this->place($this->fixture());
+        [$code, $out] = $this->importRun();
+        $this->assertSame(0, $code, $out);
+    }
+
+    public function test_a_new_file_placed_during_the_import_stays_and_is_named(): void
+    {
+        $this->place(self::HEADER."\n".$this->line()."\n");
+        $new = self::HEADER."\n".$this->line(['email' => 'other.probe@example.test'])."\n";
+        User::created(fn () => $this->place($new));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Imported 1 members. A new file was placed while this ran. It was not read and is still on the server', $out);
+        $this->assertSame($new, Storage::disk('local')->get(MemberImportFile::PATH));
+        $this->assertSame(1, User::count());
+    }
+
     public function test_a_second_import_is_refused_and_deletes_the_file(): void
     {
         $this->place($this->fixture());
@@ -658,7 +692,7 @@ class ImportMembersTest extends TestCase
     public function test_a_skipped_existing_member_keeps_their_kind(): void
     {
         $existing = User::factory()->extraordinary()->create(['email' => 'nora.probe@example.test']);
-        $this->place(self::HEADER.",kind,honorary\n".$this->line().",ordinary,yes\n");
+        $this->place(self::HEADER.",kind,honorary\n".$this->line().",ordinary,yes\n".$this->line(['email' => 'new.probe@example.test']).",,\n");
 
         [$code, $out] = $this->importRun();
 

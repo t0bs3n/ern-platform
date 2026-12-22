@@ -98,9 +98,37 @@ final class StrictCsv
         return ['rows' => $rows, 'problems' => $problems, 'empty' => $empty, 'records' => $row - 1];
     }
 
+    /** Deletes the file. If this run read a file and another one lies there now, nobody has read that one: it stays (R1-66). */
     public function delete(): bool
     {
+        if ($this->wasReplaced()) {
+            return false;
+        }
+
         return Storage::disk('local')->delete($this->path);
+    }
+
+    /** True when another file lies there than the one this run read. */
+    public function wasReplaced(): bool
+    {
+        $read = app()->bound($this->readKey()) ? app($this->readKey()) : null;
+        $path = Storage::disk('local')->path($this->path);
+
+        return $read !== null && is_file($path) && @hash_file('sha256', $path) !== $read;
+    }
+
+    /** What to say when the file is still there after an import. */
+    public function leftBehind(): string
+    {
+        return $this->wasReplaced()
+            ? 'A new file was placed while this ran. It was not read and is still on the server: start again with a trial run, or delete it with the file manager.'
+            : 'The file could not be deleted: delete it now with the file manager.';
+    }
+
+    /** Where this run remembers which content it read. The importers make a new object for each step. */
+    private function readKey(): string
+    {
+        return 'ern.csv-read.'.$this->path;
     }
 
     public function exists(): bool
@@ -133,6 +161,7 @@ final class StrictCsv
         }
 
         $content = (string) file_get_contents($path);
+        app()->instance($this->readKey(), hash('sha256', $content));
         if (! mb_check_encoding($content, 'UTF-8')) {
             throw new MemberImportException('The file is not saved as UTF-8. In the spreadsheet choose "CSV UTF-8" when saving. '.$this->nothing);
         }

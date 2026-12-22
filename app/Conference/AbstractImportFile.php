@@ -163,6 +163,11 @@ final class AbstractImportFile
         return self::csv()->exists();
     }
 
+    public static function leftBehind(): string
+    {
+        return self::csv()->leftBehind();
+    }
+
     private static function csv(): StrictCsv
     {
         return new StrictCsv(self::PATH, self::SHOWN_PATH, self::COLUMNS, self::REQUIRED, [], self::HEADER_MESSAGE,

@@ -170,7 +170,7 @@ class ImportMembershipKinds extends Command
         $unchanged = count($file['rows']) - $changed;
         $this->line('Changed: '.$changed.'. Unchanged: '.$unchanged.'.');
         if (! MembershipKindsFile::delete() && MembershipKindsFile::exists()) {
-            $this->error('Set the kinds. The file could not be deleted: delete it now with the file manager.');
+            $this->error('Set the kinds. '.MembershipKindsFile::leftBehind());
 
             return self::FAILURE;
         }

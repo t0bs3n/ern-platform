@@ -238,7 +238,7 @@ class ImportAbstracts extends Command
             .($program['talks'] > 0 ? ' Placed in the program: '.self::program($program).'.' : '');
 
         if (! AbstractImportFile::delete() && AbstractImportFile::exists()) {
-            $this->error($summary.' The file could not be deleted: delete it now with the file manager.');
+            $this->error($summary.' '.AbstractImportFile::leftBehind());
 
             return self::FAILURE;
         }

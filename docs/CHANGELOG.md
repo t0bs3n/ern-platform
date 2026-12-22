@@ -263,3 +263,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R1-62: Every upload saves the database before it changes it, and while a restore has not finished, neither an upload nor "Going back" opens the site.
 - 2026-12-22 R1-63: After a restore, a photo, a directory entry or a Discord name that a member had switched off stays off.
 - 2026-12-22 R5-24: The check sheet for release 5 (submissions, reviews, decisions) is written: docs/checks/release-5.md.
+- 2026-12-22 R1-66: An empty member list no longer uses up the one import, a news image stays when its replacement fails, and an import never deletes a file it did not read.
