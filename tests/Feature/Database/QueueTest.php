@@ -607,6 +607,13 @@ class QueueTest extends TestCase
         $this->publish($c, $old)->assertRedirect($url)->assertSessionHasErrors(['seen' => SeenStamp::STALE]);
         unset($old['seen']);
         $this->publish($c, $old)->assertSessionHasErrors('seen');
+        // The short "Publish" without a topic leads to the entry as it was corrected.
+        $this->publish($c, ['topic' => ''])->assertSessionHasErrors('topic');
+        $this->get($url)->assertOk()->assertSee('A title that was corrected (example)');
+        // A wrong field on a page without a mark does not give it a fresh one either.
+        $this->publish($c, ['topic' => ''] + $old)->assertSessionHasErrors('topic');
+        $this->get($url)->assertOk()->assertSee('name="seen" value="none"', false);
+        $this->publish($c, $old)->assertSessionHasErrors('seen');
         // A page without a mark does not get a fresh one, so the second press is refused too.
         $this->assertSame(1, preg_match('/name="seen" value="([^"]*)"/', (string) $this->get($url)->getContent(), $again));
         $this->publish($c, ['seen' => $again[1]] + $old)->assertSessionHasErrors('seen');

@@ -111,6 +111,12 @@ final class CandidateQueue
         $rules['topic'] = ['required', Rule::in(Publication::TOPICS)];
         $validator = Validator::make($fields, $rules, DatabaseEntryRequest::fieldMessages());
         if ($validator->fails()) {
+            if ($candidate->publication_id !== null) {
+                // The entry may have been corrected since: the short "Publish" leads to a page that shows it as it is now,
+                // and a full form without a mark does not get a fresh one.
+                $fields = isset($input['title']) ? $fields + [SeenStamp::FIELD => 'none'] : ['topic' => $fields['topic'] ?? null];
+            }
+
             return new QueueOutcome('Not published: check the marked fields first.', $validator->errors()->toArray(), $fields);
         }
         $data = $validator->validated();
