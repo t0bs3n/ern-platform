@@ -44,7 +44,7 @@ class LogsController extends Controller
     }
 
     /**
-     * The content log without the lines about the admin's own submissions: they name the reviewers and show that a decision
+     * The content log without the lines about the admin's own submissions, or those with their declared conflict (R5-43): they name the reviewers and show that a decision
      * exists before it is sent. Nobody handles their own submission, admins included (release 5, R5-41).
      *
      * @return Builder<ContentLog>
@@ -55,6 +55,6 @@ class LogsController extends Controller
             ->where('kind', '!=', ContentLog::KIND_SUBMISSION)
             // The item of this one line is a count, not a submission.
             ->orWhere('action', ContentLog::DELETED_BY_RULE)
-            ->orWhereNotIn('item_id', SubmissionConflicts::ownedBy($admin)->select('id')));
+            ->orWhereNotIn('item_id', SubmissionConflicts::hiddenFrom($admin)->select('id')));
     }
 }

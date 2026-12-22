@@ -20,10 +20,10 @@
                                 $listStrand = $first !== null && $first['extended'] ? $first['strand'] : $submission->strand;
                                 $listFormat = $first !== null && $first['extended'] ? $first['format'] : $submission->format;
                             @endphp
-                            @if ($own[$row->id])
+                            @if ($hidden[$row->id] !== null)
                                 <tr>
                                     <td>{{ $submission->reference }}</td>
-                                    <td colspan="3">Your own submission</td>
+                                    <td colspan="3">{{ $hidden[$row->id] }}</td>
                                 </tr>
                             @else
                                 <tr>

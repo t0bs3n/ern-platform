@@ -81,7 +81,7 @@
             <summary>I cannot decide this: conflict of interest</summary>
             <form method="post" action="{{ route('admin.conference.submissions.editor-conflict.store', [$conference, $submission]) }}" class="x-stack" style="gap:.5rem;margin-top:.5rem">
                 @csrf
-                <p class="x-small" style="margin:0">An admin decides this submission instead. You are not asked for a reason.</p>
+                <p class="x-small" style="margin:0">An admin decides this submission instead. You no longer see it, also not its reviews or the decision. You are not asked for a reason.</p>
                 <div class="x-row"><button class="btn btn-outline x-btn-sm" type="submit">Hand this decision to an admin</button></div>
             </form>
         </details>

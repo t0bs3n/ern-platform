@@ -51,9 +51,12 @@ class MyReviewsController extends Controller
                 })->values();
         }
 
+        $texts = SubmissionConflicts::hiddenTexts($user, $rows->pluck('submission'));
+
         return view('admin.conference.reviews.index', [
             'rows' => $rows,
-            'own' => $rows->mapWithKeys(fn (SubmissionReview $row) => [$row->id => SubmissionConflicts::isOwn($user, $row->submission)]),
+            // Why a row is not opened: null, or the words that stand there instead.
+            'hidden' => $rows->mapWithKeys(fn (SubmissionReview $row) => [$row->id => $texts[$row->submission_id]]),
         ]);
     }
 

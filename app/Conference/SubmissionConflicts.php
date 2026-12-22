@@ -17,6 +17,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class SubmissionConflicts
 {
+    public const OWN = 'Your own submission';
+
+    public const DECLARED = 'You declared a conflict of interest';
+
     public static function isOwn(User $user, Submission $submission): bool
     {
         if ($submission->user_id !== null && (int) $submission->user_id === (int) $user->id) {
@@ -25,6 +29,55 @@ final class SubmissionConflicts
         $address = self::address($user);
 
         return $address !== '' && $address === mb_strtolower(trim((string) $submission->email));
+    }
+
+    /**
+     * What the review team's pages hide from this person (R5-43): their own submission, and one for which they declared a conflict
+     * of interest as the final editor. It follows the person, not the role: giving the role away opens nothing.
+     */
+    public static function isHidden(User $user, Submission $submission): bool
+    {
+        return self::isOwn($user, $submission) || self::declared($user, $submission);
+    }
+
+    /**
+     * The words that stand in a list instead of a hidden submission, or null when it is not hidden. One question to the database
+     * for the whole list.
+     *
+     * @param  iterable<Submission>  $submissions
+     * @return array<int, ?string> by submission id
+     */
+    public static function hiddenTexts(User $user, iterable $submissions): array
+    {
+        $declared = DB::table('submission_editor_conflicts')->where('user_id', $user->id)->pluck('submission_id')->map(fn ($id) => (int) $id)->all();
+        $texts = [];
+        foreach ($submissions as $submission) {
+            $texts[$submission->id] = match (true) {
+                self::isOwn($user, $submission) => self::OWN,
+                in_array((int) $submission->id, $declared, true) => self::DECLARED,
+                default => null,
+            };
+        }
+
+        return $texts;
+    }
+
+    /** True when this person declared a conflict of interest as the final editor of this submission. */
+    public static function declared(User $user, Submission $submission): bool
+    {
+        return DB::table('submission_editor_conflicts')->where('submission_id', $submission->id)->where('user_id', $user->id)->exists();
+    }
+
+    /**
+     * The same rule as isHidden(), asked of the database.
+     *
+     * @return Builder<Submission>
+     */
+    public static function hiddenFrom(User $user): Builder
+    {
+        return Submission::query()->where(fn (Builder $query) => $query
+            ->whereIn('id', self::ownedBy($user)->select('id'))
+            ->orWhereIn('id', DB::table('submission_editor_conflicts')->where('user_id', $user->id)->select('submission_id')));
     }
 
     /**
@@ -116,7 +169,7 @@ final class SubmissionConflicts
     /**
      * Who may be offered as a reviewer of this submission: a member who can review, not the author (by account or by address,
      * any case), and nobody who has any row on it. A row that is open or done means the person was asked; a `conflict` row means
-     * never again (question 2). One list for the form and for the check of the chosen ids.
+     * never again (question 2), and so does a conflict declared as the final editor (R5-43). One list for the form and for the check of the chosen ids.
      *
      * @return Builder<User>
      */
@@ -135,6 +188,10 @@ final class SubmissionConflicts
             $query->selectRaw('1')->from('submission_reviews')
                 ->whereColumn('submission_reviews.reviewer_id', 'users.id')
                 ->where('submission_reviews.submission_id', $submission->id);
+        })->whereNotExists(function ($query) use ($submission) {
+            $query->selectRaw('1')->from('submission_editor_conflicts')
+                ->whereColumn('submission_editor_conflicts.user_id', 'users.id')
+                ->where('submission_editor_conflicts.submission_id', $submission->id);
         })->orderBy('last_name')->orderBy('first_name')->orderBy('users.id');
     }
 

@@ -255,7 +255,7 @@ final class DecisionSender
             // declared conflict (for a holder of the final editor role) since the press means nothing is sent for them.
             $presser = $row->send_requested_by === null ? null : User::query()->with('roles')->find($row->send_requested_by);
             if ($presser === null || ! $presser->hasRole(...Permissions::GATES['decide-submissions'])
-                || SubmissionConflicts::isOwn($presser, $locked)
+                || SubmissionConflicts::isHidden($presser, $locked)
                 || ($locked->editor_conflict && $presser->hasRole(Role::FinalEditor))) {
                 $this->unmark($row, self::MAX_FAILURES);
 
@@ -377,7 +377,7 @@ final class DecisionSender
             ->join('submissions', 'submissions.id', '=', 'submission_decisions.submission_id')
             ->whereIn('submissions.conference_id', $conferenceIds)
             ->where('submissions.status', '!=', Submission::DRAFT)
-            ->whereNotIn('submissions.id', SubmissionConflicts::ownedBy($person)->select('id'));
+            ->whereNotIn('submissions.id', SubmissionConflicts::hiddenFrom($person)->select('id'));
         if ($person->hasRole(Role::FinalEditor)) {
             $rows->where('submissions.editor_conflict', false);
         }

@@ -11,14 +11,14 @@ use Illuminate\Auth\Access\Response;
 
 /**
  * Who may open one submission on the team's pages (R5-07): the roles of the gate `see-submissions`, and never their own
- * submission, an admin included. The one place that later tasks (R5-08, R5-10, R5-13) reuse for "not their own" and "not a draft".
+ * submission, an admin included, nor one for which they declared a conflict of interest as the final editor (R5-43). The one place that later tasks (R5-08, R5-10, R5-13) reuse for "not their own" and "not a draft".
  */
 class SubmissionPolicy
 {
     /** The order matters: the role, then "own" (403), then a draft (404: unfinished private work does not exist for the team). */
     public function view(User $user, Submission $submission): bool|Response
     {
-        if (! $user->hasRole(...Permissions::GATES['see-submissions']) || SubmissionConflicts::isOwn($user, $submission)) {
+        if (! $user->hasRole(...Permissions::GATES['see-submissions']) || SubmissionConflicts::isHidden($user, $submission)) {
             return false;
         }
 
@@ -56,14 +56,14 @@ class SubmissionPolicy
         return ! ($submission->editor_conflict && $user->hasRole(Role::FinalEditor));
     }
 
-    /** "I cannot decide this: conflict of interest": only the holder of the final editor role, then the rules of view(). */
+    /** "I cannot decide this: conflict of interest": only the holder of the final editor role, then the rules of view(). Pressed twice, the second press passes too: it changes nothing. */
     public function declareEditorConflict(User $user, Submission $submission): bool|Response
     {
         if (! $user->hasRole(Role::FinalEditor)) {
             return false;
         }
 
-        return $this->view($user, $submission);
+        return SubmissionConflicts::declared($user, $submission) ?: $this->view($user, $submission);
     }
 
     /** "Let the final editor decide again": only an admin who does not hold the final editor role (Tobi: another admin), then the rules of view(). */

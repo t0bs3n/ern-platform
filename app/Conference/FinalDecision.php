@@ -9,6 +9,7 @@ use App\Models\Submission;
 use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\User;
+use App\Models\UserRole;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -211,6 +212,9 @@ final class FinalDecision
     {
         return DB::transaction(function () use ($submission, $by): bool {
             $locked = $this->lockedSubmission($submission);
+            if (SubmissionConflicts::declared($by, $locked)) {
+                return false;
+            }
             $person = $this->person($by, $locked);
             if (! $person->hasRole(Role::FinalEditor)) {
                 throw new FinalDecisionException('', 403);
@@ -222,11 +226,15 @@ final class FinalDecision
             if ($locked->decisions()->where('round', $round)->exists()) {
                 throw new FinalDecisionException(self::CHANGE_FIRST);
             }
-            if ($locked->editor_conflict) {
-                return false;
-            }
 
+            DB::table('submission_editor_conflicts')->insert(['submission_id' => $locked->id, 'user_id' => $person->id]);
             $locked->forceFill(['editor_conflict' => true])->save();
+            // An open review of the same person is handed back with it, so that the place is free for somebody else (R5-43).
+            $open = $locked->reviews()->where('reviewer_id', $person->id)->where('status', SubmissionReview::OPEN)->first();
+            if ($open !== null) {
+                $open->forceFill(['status' => SubmissionReview::CONFLICT, 'recommendation' => null, 'comments' => null, 'completed_at' => null])->save();
+                ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::CONFLICT, $person->id, $locked->id);
+            }
             ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::EDITOR_CONFLICT, $person->id, $locked->id);
 
             return true;
@@ -251,6 +259,9 @@ final class FinalDecision
             }
 
             $locked->forceFill(['editor_conflict' => false])->save();
+            // Only for whoever holds the role now. A person who declared a conflict and gave the role away stays out (R5-43).
+            DB::table('submission_editor_conflicts')->where('submission_id', $locked->id)
+                ->whereIn('user_id', UserRole::query()->where('role', Role::FinalEditor->value)->select('user_id'))->delete();
             ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::EDITOR_CLEARED, $person->id, $locked->id);
 
             return true;
@@ -285,11 +296,11 @@ final class FinalDecision
         return $locked;
     }
 
-    /** The person as they are now (a role or the membership may have gone since the page was opened), and never the author. */
+    /** The person as they are now (a role or the membership may have gone since the page was opened), never the author, and nobody who declared a conflict of interest (R5-43). */
     private function person(User $by, Submission $locked): User
     {
         $person = User::query()->with('roles')->find($by->id);
-        if ($person === null || SubmissionConflicts::isOwn($person, $locked)) {
+        if ($person === null || SubmissionConflicts::isHidden($person, $locked)) {
             throw new FinalDecisionException('', 403);
         }
 

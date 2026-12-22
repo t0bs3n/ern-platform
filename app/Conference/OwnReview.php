@@ -67,7 +67,7 @@ final class OwnReview
             // The person as they are now: a role or the membership may have gone since the page was opened.
             $person = User::query()->with('roles')->find($by->id);
             if ($row === null || $submission === null || $submission->isDraft() || $person === null
-                || ! SubmissionConflicts::canReview($person) || SubmissionConflicts::isOwn($person, $submission)) {
+                || ! SubmissionConflicts::canReview($person) || SubmissionConflicts::isHidden($person, $submission)) {
                 throw new ReviewerAssignmentException('There is nothing to change here.', missing: true);
             }
             if (! ReviewerAssignment::isOpenFor($submission)) {

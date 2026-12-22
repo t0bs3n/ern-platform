@@ -322,6 +322,7 @@ class RestoreBackup extends Command
         $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');
         $this->info('Votes that were open in the backup and are canceled now: '.$canceledVotes.'. Hold them again.');
         $this->info('Votes that were closed in the backup are confirmed now with their counts: '.$confirmedVotes.'.');
+        $this->warn('General Assembly: results, attendance and changes made after the backup date are lost. If an assembly took place after it, do not hold a vote again. Tell Claude first, see docs/DEPLOY.md.');
         $this->info('Permissions withdrawn again: '.$withdrawn['units'].' units, '.$withdrawn['proposals'].' proposals.');
         $this->info('Presenters\' agreements withdrawn again: '.$abstracts['withdrawn'].'. Abstracts hidden again: '.$abstracts['hidden'].'. Abstracts deleted again: '.$abstracts['deleted'].'.');
         if ($backupTime->lessThan(CarbonImmutable::now('UTC')->subDays(WithdrawalRecord::KEEP_DAYS))) {

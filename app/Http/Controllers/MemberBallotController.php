@@ -90,6 +90,9 @@ class MemberBallotController extends Controller
             }
         }
 
-        return $ids === [] ? [] : AssemblyCandidate::query()->where('vote_id', $vote->id)->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        // Compared here, never in the question to the database: if the database fails, the values of its question go to the log.
+        $candidates = $ids === [] ? [] : AssemblyCandidate::query()->where('vote_id', $vote->id)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return array_values(array_intersect($candidates, $ids));
     }
 }

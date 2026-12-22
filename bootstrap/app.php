@@ -157,6 +157,10 @@ return Application::configure(basePath: dirname(__DIR__))
             return $response;
         });
 
+        // R1-67: a 404 in JSON always says the same, so that nobody can tell a hidden record from one that does not exist.
+        $exceptions->render(fn (HttpException $e, Request $request) => $e->getStatusCode() === 404 && ($request->is('api/*') || $request->expectsJson())
+            ? response()->json(['message' => 'Not found.'], 404) : null);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

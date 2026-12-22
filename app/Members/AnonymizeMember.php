@@ -51,6 +51,8 @@ final class AnonymizeMember
         'saved_searches.user_id' => 'delete',
         // R6-07: the stop links of the saved-search e-mails (that and when an e-mail went to the member) go at once; also after a restore.
         'digest_stop_links.user_id' => 'delete',
+        // R5-43: a conflict of interest declared as the final editor. The mark on the submission stays.
+        'submission_editor_conflicts.user_id' => 'delete',
         'member_admin_log.actor_id' => 'keep',
         'member_admin_log.member_id' => 'keep',
         'membership_decisions.decided_by' => 'keep',
@@ -159,6 +161,7 @@ final class AnonymizeMember
             DB::table('conference_abstract_agreements')->where('changed_by', $member->id)->update(['changed_by' => null]);
             // toBase: updated_at is not touched.
             Submission::query()->toBase()->where('user_id', $member->id)->update(['user_id' => null]);
+            DB::table('submission_editor_conflicts')->where('user_id', $member->id)->delete();
             // R5-08: an open review becomes a free place, a finished one stays as "Reviewer <n>". toBase: updated_at is not touched.
             SubmissionReview::query()->toBase()->where('reviewer_id', $member->id)->update(['reviewer_id' => null]);
             // No step or outcome changes, so the deletion clock of the proposal does not restart.

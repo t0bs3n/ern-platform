@@ -265,3 +265,6 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R5-24: The check sheet for release 5 (submissions, reviews, decisions) is written: docs/checks/release-5.md.
 - 2026-12-22 R1-66: An empty member list no longer uses up the one import, a news image stays when its replacement fails, and an import never deletes a file it did not read (except a second member list after the one import, as before).
 - 2026-12-22 R1-65: After a restore, no half-filled copy counts as a backup, no application of an ended member is back, newer slides survive, and no submission number is given twice.
+- 2026-12-22 R1-67: The photo on About Us carries no session cookie, and a request for JSON gets the same answer for hidden and unknown addresses.
+- 2026-12-22 R5-43: Whoever declares a conflict of interest as the final editor no longer sees that submission, also after giving the role away.
+- 2026-12-22 R8-41: A database failure during an election never writes the ticked candidates into the log. A restore warns that later results are lost.
