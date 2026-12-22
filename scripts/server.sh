@@ -27,7 +27,7 @@ KEEP="${KEEP:-5}"
 say() { printf '%s\n' "$*"; }
 stop() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
 
-# The name of a backup file (App\Console\\Commands\\BackupDatabase::FILE_PATTERN).
+# The name of a backup file (App\Console\Commands\BackupDatabase::FILE_PATTERN).
 BACKUP_NAME='db-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.sql\.gz'
 # How far an upload has come after "down", for the message if it stops: backup, empty, changing, changed. And the backup's name.
 STAGE=""

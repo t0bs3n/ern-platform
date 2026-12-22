@@ -704,7 +704,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - `docs/DEPLOY.md`: what the new messages mean, that every upload makes a backup, and the way out when a database change stopped half way (restore the backup made by that upload, then upload again).
 - Test: the order backup, then database change; a failed backup changes nothing; the first upload without tables; with the mark, an upload, a failed upload and going back leave the site closed; a restore that succeeds removes the mark, one that fails keeps it.
 
-### [ ] R1-63 A restore keeps the switches a member turned off
+### [x] R1-63 A restore keeps the switches a member turned off (2026-12-22)
 - Model: opus
 - Needs: none. Must be done before the cutover (R1-23).
 - Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, finding 1), taken over by Tobi on 22 December 2026.

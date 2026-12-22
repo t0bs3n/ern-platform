@@ -12,6 +12,7 @@ use App\Database\ReapplyStoppedDigests;
 use App\Enums\Role;
 use App\Members\ErasureList;
 use App\Members\ErasureListException;
+use App\Members\MemberSwitches;
 use App\Members\PrivilegedRoles;
 use App\Members\ReapplyEndedMemberships;
 use App\Models\AssemblyVote;
@@ -36,7 +37,7 @@ use Illuminate\Support\Facades\Storage;
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
  * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
- * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. It switches saved-search e-mails off again that a member stopped after the backup and takes press headlines down again that an editor took down after it, and sets every running saved search to count "new" from now (R6-10). Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). From the moment the database is emptied until the restore is complete, a mark outside the database keeps the site closed (R1-62, UnfinishedRestore). The output is public: it holds numbers, never a member's id or name.
+ * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. It switches saved-search e-mails off again that a member stopped after the backup and takes press headlines down again that an editor took down after it, and sets every running saved search to count "new" from now (R6-10). Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). From the moment the database is emptied until the restore is complete, a mark outside the database keeps the site closed (R1-62, UnfinishedRestore). What a member had switched off (photo on About Us, directory, Discord name) is off again afterwards (R1-63, MemberSwitches). The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -54,7 +55,8 @@ class RestoreBackup extends Command
         // The mark of an unfinished restore (R1-62) counts like the maintenance page, also if something ended that page.
         $mark = app(UnfinishedRestore::class);
         $marked = $mark->exists();
-        $wasDown = $marked || app()->isDownForMaintenance();
+        $closed = app()->isDownForMaintenance();
+        $wasDown = $marked || $closed;
         if ($file === 'latest' && $wasDown) {
             $this->error('The site is on the maintenance page, so an earlier restore may have failed. Type the name of the safety copy that its red step named'.($mark->safetyCopy() !== null ? ', '.$mark->safetyCopy() : '').', not "latest". Nothing was changed.');
 
@@ -138,6 +140,16 @@ class RestoreBackup extends Command
             $pressLines = app(WithdrawalRecord::class)->pressEntries();
             $stage = 'counters';
             $numbersBefore = SubmissionNumberFloor::snapshot();
+            $stage = 'switches';
+            // After a failed restore the database is half filled: then the list that the first run wrote counts (R1-63). If something opened
+            // the site in between, members may have changed a switch, so both count.
+            $switches = app(MemberSwitches::class);
+            $switchesOff = $marked ? $switches->read() : $switches->snapshot();
+            $switchesKnown = $switchesOff !== null;
+            if ($marked && ! $closed) {
+                $switchesOff = $switches->merge($switchesOff ?? [], $switches->snapshot());
+            }
+            $switchesOff ??= [];
             $stage = 'roles';
             $rolesBefore = PrivilegedRoles::snapshot();
         } catch (\Throwable $e) {
@@ -151,8 +163,14 @@ class RestoreBackup extends Command
         // From here on the database is not whole until the end. The mark is written first, so that also a killed restore leaves it (R1-62).
         // If the site was down before without a mark, nobody knows whether the state saved now is a good one.
         try {
+            if ($switchesKnown) {
+                $switches->write($switchesOff);
+            }
             $mark->begin($wasDown ? null : $safety);
         } catch (\Throwable $e) {
+            if (! $marked) {
+                rescue(fn () => $switches->delete(), report: false);
+            }
             $this->reopen($wasDown);
             $this->error('The restore could not be prepared ('.class_basename($e).'). The database was not changed.');
 
@@ -209,6 +227,8 @@ class RestoreBackup extends Command
             $unsent = DecisionSender::unsentCount();
 
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
+            // After the ended memberships, whose switches are off already, and before the site comes back (R1-63).
+            $switchedOff = $switches->apply($switchesOff);
             // The cursor of a mailing that was going out is as old as the backup: going on would send to many members a
             // second time. So every open e-mail to all members is stopped (R8-06, decided by Tobi on 9 December 2026).
             $stoppedMailings = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)
@@ -219,6 +239,7 @@ class RestoreBackup extends Command
             $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);
             // Last: from here on the database is whole. If the mark cannot be deleted, the site stays closed.
+            $switches->delete();
             $mark->finish();
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
@@ -238,6 +259,11 @@ class RestoreBackup extends Command
         // Fixed text, nothing from the database (R3-26, security review P4).
         $this->warn('Teaching: changes made after the backup date are lost. Private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.');
         $this->info('Ended memberships applied again: '.$reapplied.'.');
+        $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name): '.$switchedOff.' members.');
+        if (! $switchesKnown) {
+            $this->warn('Which switches were off before the failed restore is not known. Ask the members to check "My profile".');
+        }
+        $this->warn('E-mail addresses that members changed after the backup are back to the old ones, and a new password link would go there. Ask the members today to check their address under "My profile".');
         $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');
         $this->info('Votes that were open in the backup and are canceled now: '.$canceledVotes.'. Hold them again.');
         $this->info('Votes that were closed in the backup are confirmed now with their counts: '.$confirmedVotes.'.');
@@ -336,6 +362,7 @@ class RestoreBackup extends Command
 
         return match ($stage) {
             'withdrawn' => 'The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.',
+            'switches' => 'The list restore-switches.txt, with the switches that members had turned off, could not be read. See docs/DEPLOY.md, "If a restore fails".',
             'counters' => 'The reference number counters could not be read.',
             'roles' => 'The roles of the members could not be read.',
             default => 'The list of ended memberships could not be read.',

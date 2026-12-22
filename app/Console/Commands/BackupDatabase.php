@@ -4,7 +4,9 @@ namespace App\Console\Commands;
 
 use App\Backup\BackupCopy;
 use App\Backup\SqlDumper;
+use App\Backup\UnfinishedRestore;
 use App\Mail\BackupFailed;
+use App\Members\MemberSwitches;
 use App\Models\User;
 use App\Teaching\WithdrawalRecord;
 use Illuminate\Console\Attributes\Description;
@@ -99,6 +101,14 @@ class BackupDatabase extends Command
                     app(WithdrawalRecord::class)->prune();
                 } catch (\Throwable $e) {
                     Log::warning('The record of withdrawn permissions could not be cleaned up.', ['error' => $e::class]);
+                }
+                // The list of switches (R1-63) that a killed restore left behind. A failure here never fails the backup.
+                try {
+                    if (! app(UnfinishedRestore::class)->exists()) {
+                        app(MemberSwitches::class)->deleteOlderThanADay();
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('The list of switches of a restore could not be deleted.', ['error' => $e::class]);
                 }
                 // The encrypted copy for the off-site storage (R1-34). It never fails the plain backup, and never
                 // for the restore's safety copy (--no-prune): that one only has to be restorable here.
