@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Backup\BeforeRestore;
+use App\Backup\BeforeRestoreException;
 use App\Backup\SqlDumper;
 use App\Backup\UnfinishedRestore;
 use App\Conference\DecisionSender;
@@ -162,14 +164,15 @@ class RestoreBackup extends Command
         $this->info('Saving the current state first.');
         // Without the clean-up: it could delete the old backup that is about to be restored.
         try {
-            Artisan::call('ern:backup-database', ['--no-prune' => true]);
+            // A site that was down may have a half-filled database: then the copy gets a name that nothing takes for a backup (R1-65).
+            Artisan::call('ern:backup-database', ['--no-prune' => true, '--unsure' => $wasDown]);
         } catch (\Throwable $e) {
             $this->reopen($wasDown);
             $this->error('The safety copy could not be saved ('.class_basename($e).'). Nothing was changed.');
 
             return self::FAILURE;
         }
-        $safety = collect($disk->files())->filter(fn ($f) => preg_match(self::NAME, $f))->sort()->last();
+        $safety = collect($disk->files())->filter(fn ($f) => preg_match($wasDown ? BackupDatabase::UNSURE_PATTERN : self::NAME, $f))->sort()->last();
 
         // The site is down, so the list and the roles are final now.
         $stage = 'ended';
@@ -181,10 +184,8 @@ class RestoreBackup extends Command
             $submissionLines = app(WithdrawalRecord::class)->submissionEntries();
             $searchLines = app(WithdrawalRecord::class)->searchEntries();
             $pressLines = app(WithdrawalRecord::class)->pressEntries();
-            $stage = 'counters';
-            $numbersBefore = SubmissionNumberFloor::snapshot();
-            $stage = 'roles';
-            $rolesBefore = PrivilegedRoles::snapshot();
+            $stage = 'before';
+            $before = app(BeforeRestore::class)->collect($marked, $closed);
         } catch (\Throwable $e) {
             $this->reopen($wasDown);
             $this->error($this->listProblem($e, $stage));
@@ -197,6 +198,7 @@ class RestoreBackup extends Command
         // If the site was down before without a mark, nobody knows whether the state saved now is a good one.
         try {
             $switches->write($switchesOff, $switchesKnown);
+            app(BeforeRestore::class)->write($before);
             $mark->begin($wasDown ? null : $safety);
             // Once more, directly before the database is emptied: somebody can have opened the site by hand while the safety copy was written.
             if (Artisan::call('down', ['--retry' => 60]) !== self::SUCCESS || ! app()->isDownForMaintenance()) {
@@ -206,6 +208,7 @@ class RestoreBackup extends Command
             if (! $marked) {
                 rescue(fn () => $mark->finish(), report: false);
                 rescue(fn () => $switches->delete(), report: false);
+                rescue(fn () => app(BeforeRestore::class)->delete(), report: false);
             }
             $this->reopen($wasDown);
             $this->error('The restore could not be prepared ('.class_basename($e).'). The database was not changed.');
@@ -232,7 +235,7 @@ class RestoreBackup extends Command
             $abstracts = app(ReapplyAbstractTakeDowns::class)($abstractLines, $backupTime);
             // Submissions and drafts deleted after the backup (R5-13, R5-39), then no decision waits to be sent (R5-19). Both before
             // every clean-up and long before the site comes back: while it is down, the every-minute job does not run.
-            $numbersRaised = SubmissionNumberFloor::apply($numbersBefore);
+            $numbersRaised = SubmissionNumberFloor::apply($before['numbers']);
             $submissionsDeleted = app(ReapplySubmissionDeletions::class)($submissionLines, $backupTime);
             DecisionSender::unmarkAfterRestore();
             // Saved-search e-mails stopped and press headlines taken down after the backup (R6-10), then every running saved search counts
@@ -251,8 +254,9 @@ class RestoreBackup extends Command
             $this->cleanUp('auth:clear-resets');
             // Lines that ran out of their keeping period since the backup do not come back (R1-39).
             $this->cleanUp('ern:delete-old-logs');
-            // Proposals that ran out of their keeping period since the backup do not come back (R3-26).
-            $this->cleanUp('ern:delete-old-proposals');
+            // Proposals that ran out of their keeping period since the backup do not come back (R3-26). Their slides stay for 60 days:
+            // the backup may not know that a proposal is still in use, and this restore may be undone (R1-65).
+            $this->cleanUp('ern:delete-old-proposals', ['--keep-files' => true]);
             // Submissions that ran out of their keeping period since the backup do not come back (R5-18).
             $this->cleanUp('ern:delete-old-submissions');
             // Press headlines and stop links that ran out of their keeping period since the backup do not come back (R6-09).
@@ -262,6 +266,7 @@ class RestoreBackup extends Command
             // Every saved decision that is not sent, as the final editor will find it (R5-19).
             $unsent = DecisionSender::unsentCount();
 
+            $applicationsDeleted = app(ReapplyEndedMemberships::class)->applications($entries);
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
             // After the ended memberships, whose switches are off already, and before the site comes back (R1-63).
             $switchedOff = $switches->apply($switchesOff);
@@ -269,9 +274,11 @@ class RestoreBackup extends Command
             // second time. So every open e-mail to all members is stopped (R8-06, decided by Tobi on 9 December 2026).
             $stoppedMailings = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)
                 ->update(MemberMailing::stopValues());
+            // Old e-mails and lists of members who could not be reached do not come back (R1-65). After the stop: open ones are left alone.
+            $this->cleanUp('ern:delete-old-mailings');
             $canceledVotes = $this->cancelOpenVotes();
             $confirmedVotes = $this->confirmClosedVotes();
-            $differences = PrivilegedRoles::compare($rolesBefore, PrivilegedRoles::snapshot());
+            $differences = PrivilegedRoles::compare($before['roles'], PrivilegedRoles::snapshot());
             $noAdminLeft = ! $this->anAdminRemains();
             $this->recordRestore($file, $reapplied, $differences);
             $switches->keepMissing($switchesOff);
@@ -279,6 +286,7 @@ class RestoreBackup extends Command
             // the mark: the next run needs it as long as the mark is there.
             $mark->finish();
             rescue(fn () => $switches->delete(), report: false);
+            rescue(fn () => app(BeforeRestore::class)->delete(), report: false);
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');
@@ -301,7 +309,11 @@ class RestoreBackup extends Command
         }
         // Fixed text, nothing from the database (R3-26, security review P4).
         $this->warn('Teaching: changes made after the backup date are lost. Private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.');
-        $this->info('Ended memberships applied again: '.$reapplied.'.');
+        $this->info('Ended memberships applied again: '.$reapplied.'. Applications of ended members deleted again: '.$applicationsDeleted.'.');
+        $this->warn('Applications that were decided after the backup are open again. Decide them again.');
+        if (! $before['known']) {
+            $this->warn('The reference numbers and roles of before may not be known. Check every role on the System page, and tell Claude before new submissions come in.');
+        }
         $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name): '.$switchedOff.' members.');
         if (! $switchesKnown) {
             $this->warn('Not all switches that were off before may be known, so something hidden may be visible again. Ask the members to check "My profile".');
@@ -327,7 +339,9 @@ class RestoreBackup extends Command
         $this->info('Reference number counters kept from before the restore: '.$numbersRaised.'.');
         $this->warn('Submissions: changes made after the backup date are lost. Submissions, drafts and revisions sent after it are gone, and their authors must send them again. Decisions sent after it are unsent again, and the links in those e-mails no longer work. Renewed links, changed addresses, reviews, handed-back reviews and declared conflicts are back as they were. The final editor checks every saved decision before pressing Send again, see docs/DEPLOY.md.');
         $this->info('Members whose admin, final editor, member-management, reviewer or conference team roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
-        $this->info('Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
+        $this->info($wasDown
+            ? 'Restored '.$file.'. The state before this restore may be half filled. It is saved as '.$safety.', and "latest" never takes it. Tell Claude before you use it.'
+            : 'Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
 
         return self::SUCCESS;
     }
@@ -340,10 +354,10 @@ class RestoreBackup extends Command
         }
     }
 
-    /** A clean-up runs again every day by itself, so its error code does not keep the site closed. It is said at the end. */
-    private function cleanUp(string $command): void
+    /** A clean-up runs again every day by itself, so its error code does not keep the site closed. It is said at the end. @param array<string, bool> $options */
+    private function cleanUp(string $command, array $options = []): void
     {
-        if (Artisan::call($command) !== self::SUCCESS) {
+        if (Artisan::call($command, $options) !== self::SUCCESS) {
             $this->failedCleanUps[] = $command;
         }
     }
@@ -407,15 +421,14 @@ class RestoreBackup extends Command
     /** A fixed text for a list that could not be read. Never the message of an unknown error: it can hold a path. */
     private function listProblem(\Throwable $e, string $stage): string
     {
-        if ($e instanceof ErasureListException || $e instanceof WithdrawalRecordException || $e instanceof MemberSwitchesException) {
+        if ($e instanceof ErasureListException || $e instanceof WithdrawalRecordException || $e instanceof MemberSwitchesException || $e instanceof BeforeRestoreException) {
             return $e->getMessage();
         }
 
         return match ($stage) {
             'withdrawn' => 'The list of withdrawn permissions could not be read. Nothing was changed. Tell the person who maintains the platform.',
             'switches' => 'The switches that members had turned off could not be read.',
-            'counters' => 'The reference number counters could not be read.',
-            'roles' => 'The roles of the members could not be read.',
+            'before' => 'The reference number counters or the roles of the members could not be read.',
             default => 'The list of ended memberships could not be read.',
         };
     }

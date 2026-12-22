@@ -6,6 +6,7 @@ use App\Backup\NewestBackup;
 use App\Backup\SealedCopy;
 use App\Backup\SealedCopyException;
 use App\Backup\SqlDumper;
+use App\Backup\UnfinishedRestore;
 use App\Enums\Role;
 use App\Models\SystemValue;
 use App\Models\User;
@@ -77,6 +78,17 @@ class BackupCopyTest extends TestCase
         (new SqlDumper)->verify($in);
         gzclose($in);
         $this->assertStringContainsString('INSERT INTO', (string) gzdecode($dump));
+        $this->assertNull($this->value(SystemValue::BACKUP_COPY_SEAL_PROBLEM));
+    }
+
+    public function test_a_backup_while_a_restore_has_not_finished_is_unsure_and_gets_no_copy(): void
+    {
+        $this->useKeys();
+        app(UnfinishedRestore::class)->begin(null);
+
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        $this->assertSame(['unsure-'.self::STAMP.'.sql.gz'], $this->files());
         $this->assertNull($this->value(SystemValue::BACKUP_COPY_SEAL_PROBLEM));
     }
 

@@ -730,7 +730,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Open question for Tobi (needed by R1-23, not by this task): where do ERNC27 authors send revised abstracts if the move comes before their last revision date?
 - Test: before and after the end of the call, by GET and by POST; a conference with the switch on is unchanged; a past and a draft conference still answer 404; the old address leads to the tab in one step and does not come back.
 
-### [ ] R1-65 A restore leaves nothing wrong behind
+### [x] R1-65 A restore leaves nothing wrong behind (2026-12-22)
 - Model: opus
 - Needs: R1-62, R1-63. Must be done before the cutover (R1-23).
 - Found by a second review with a model of another provider, checked in the code and taken over by Tobi on 22 December 2026 (points 1, 2, 3, 4 and 9 of nine).

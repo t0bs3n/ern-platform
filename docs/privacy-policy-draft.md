@@ -245,7 +245,7 @@ Within one month of your declaration, an admin ends your membership on the platf
 - your lecture proposals, if you sent any. They are unlinked from your account, keep their own copy of your name and e-mail address, and follow the deletion periods of section 7. You can still reach them with the private link.
 - your abstracts sent to a conference and the reviews you wrote, if any. They are unlinked from your account in the same way: a submission keeps its own copy of your name and e-mail address and its private link, a review stays as "Reviewer 1" or "Reviewer 2" with its text, and both follow the deletion periods of section 8 [applies once release 5 is live]. [marked for the board: confirm that they stay, or that they are deleted when you leave]
 
-The platform also keeps a list of ended memberships outside the database. It holds only a coded value per ending and the date, no names and no member numbers. If an older backup is ever restored, the platform uses this list to anonymize the account again before the site comes back.
+The platform also keeps a list of ended memberships outside the database. It holds only a coded value per ending and the date, no names and no member numbers. If an older backup is ever restored, the platform uses this list to anonymize the account again, and to delete the membership application it came from, before the site comes back.
 
 ### Expulsion
 

@@ -116,6 +116,8 @@ The admin role alert (a fixed e-mail to every approved admin and to the person) 
 
 ## Release 1: switches that stay off after a restore (R1-63)
 
+`shared/storage/app/restore-before.txt` (`ern.restore_before`, `App\Backup\BeforeRestore`, R1-65): JSON with the next submission number per conference (id, creation time) and the watched roles per member id, for a second restore after a failed one. Counts only together with the mark. Deleted when the restore succeeds, or by the nightly backup after a day. No name, no address.
+
 `ern:restore-backup` reads `users.show_photo_on_about`, `users.listed_in_directory` and `users.show_discord_in_directory` before it empties the database, and switches off afterwards what was off, only where id and creation time both match, after the ended memberships and before the site comes back. It never switches anything on and leaves `updated_at` alone. In between, the list lies in `shared/storage/app/restore-switches.txt` (`ern.restore_switches`, `App\Members\MemberSwitches`): one line per member with something off, `<id> <creation time> <photo,directory,discord>`. No name and no address, readable by the owner only, not in the off-site copy. It counts only together with the mark of an unfinished restore, so that a second restore after a failed one does not believe the half-filled database. Deleted by the restore that succeeds, after the mark, or by the nightly backup when it is older than a day and no mark is there. `restore-switches-kept.txt` beside it holds the same lines for members who are missing in the restored backup: the next restore uses them, the nightly backup deletes the file after 31 days.
 
 ## Release 3: withdrawn permissions after a restore (R3-32)
@@ -148,6 +150,8 @@ The admin role alert (a fixed e-mail to every approved admin and to the person) 
 Release 5 adds its own month files `submissions-YYYY-MM.txt` (see "Release 5: The record after a restore"). Release 6 adds `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` (R6-06, R6-04, see "Release 6: The records after a restore"; written by `WithdrawalRecord::appendSearchSafely()` and, for the stop link, `appendSearchMemberSafely()` (R6-07)).
 
 ## Release 1: ended memberships after a restore (R1-32)
+
+**Since R1-65** an ending writes one more line of the same form for the application the member came from: a keyed hash of the application's id and `agreed_at` (both from `membership_decisions`). A restore deletes a restored application whose hash is on the list.
 
 **The list.** A text file outside the database, so that a restore cannot remove it: `storage/app/erasures/ended-memberships.txt`, which on the server is `ern-next/shared/storage/app/erasures/`. The folder has mode 700 and the file 600. It is never served. Only `App\Members\ErasureList` writes it, and only by adding lines (no truncating mode, no delete).
 

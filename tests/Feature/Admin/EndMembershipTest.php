@@ -558,7 +558,7 @@ class EndMembershipTest extends TestCase
     {
         $this->app->instance(ErasureList::class, new class extends ErasureList
         {
-            public function append(User $member, CarbonInterface $at): void
+            public function append(User $member, CarbonInterface $at, array $applications = []): void
             {
                 throw new ErasureListException('The list of ended memberships could not be written. Nothing was changed.');
             }
@@ -575,9 +575,9 @@ class EndMembershipTest extends TestCase
     {
         $this->app->instance(ErasureList::class, new class extends ErasureList
         {
-            public function append(User $member, CarbonInterface $at): void
+            public function append(User $member, CarbonInterface $at, array $applications = []): void
             {
-                parent::append($member, $at);
+                parent::append($member, $at, $applications);
                 throw new \RuntimeException('the commit failed');
             }
         });
@@ -600,9 +600,9 @@ class EndMembershipTest extends TestCase
     {
         $this->app->instance(ErasureList::class, new class extends ErasureList
         {
-            public function append(User $member, CarbonInterface $at): void
+            public function append(User $member, CarbonInterface $at, array $applications = []): void
             {
-                parent::append($member, $at);
+                parent::append($member, $at, $applications);
                 // The ending is written to the row inside the transaction. The error comes after the commit.
                 DB::afterCommit(fn () => throw new \RuntimeException('error after the commit'));
             }

@@ -77,6 +77,22 @@ final class ProposalFiles
         }
     }
 
+    /**
+     * Instead of deleteFolder() inside a restore (R1-65): the slides stay, so that a wrong restore can be undone. Their time is set to now,
+     * because deleteLeftover() counts the days from it. A failure is reported and never stops the caller.
+     */
+    public static function keepForUndo(int $proposalId): void
+    {
+        try {
+            $disk = Storage::disk(self::DISK);
+            foreach (array_filter($disk->files(self::folder($proposalId)), self::isSlidesPath(...)) as $path) {
+                touch($disk->path($path), now()->getTimestamp());
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     /** Slides that no proposal names are kept this long: a wrong restore can be undone in the meantime (R1-59). */
     public const KEEP_LEFTOVER_DAYS = 60;
 

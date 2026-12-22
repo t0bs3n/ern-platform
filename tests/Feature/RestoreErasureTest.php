@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
+use App\Members\ApproveApplication;
 use App\Members\EndMembership;
 use App\Members\ErasureList;
+use App\Members\MembershipKind;
 use App\Models\ContentLog;
 use App\Models\LectureProposal;
 use App\Models\MemberAdminLog;
+use App\Models\MembershipApplication;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
 use App\Models\TeamMember;
@@ -529,5 +532,76 @@ class RestoreErasureTest extends TestCase
         $this->assertSame('2026-07-15 12:00:00', DB::table('users')->where('id', $this->member->id)->value('created_at'));
         $this->assertSame('2026-01-15 12:00:00', DB::table('users')->where('id', $this->admin->id)->value('created_at'));
         $this->assertSame('datetime', DB::selectOne("SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'created_at'")->t);
+    }
+
+    private function application(): MembershipApplication
+    {
+        return MembershipApplication::factory()->create(['first_name' => 'Zora', 'last_name' => 'Invented', 'email' => 'zora.invented@example.test', 'agreed_at' => '2027-01-05 08:09:10']);
+    }
+
+    private function restoreOutput(string $file): string
+    {
+        $this->travel(1)->minutes();
+        $buffer = new BufferedOutput;
+        $this->assertSame(0, Artisan::call('ern:restore-backup', ['file' => $file], $buffer));
+
+        return $buffer->fetch();
+    }
+
+    public function test_the_application_of_an_ended_member_does_not_come_back(): void
+    {
+        $application = $this->application();
+        $other = MembershipApplication::factory()->create();
+        $file = $this->backup();
+        $member = app(ApproveApplication::class)($application, $this->admin, MembershipKind::Ordinary);
+        $this->end($member);
+
+        // The application's line stands before the member's own, and neither names anybody.
+        $lines = explode("\n", trim($this->listFile()));
+        $this->assertCount(3, $lines);
+        $this->assertStringStartsWith((string) (new ErasureList)->hash($member->fresh()), $lines[2]);
+        $this->assertDoesNotMatchRegularExpression('/zora|invented/i', $this->listFile());
+
+        $out = $this->restoreOutput($file);
+
+        $this->assertSame([$other->id], MembershipApplication::query()->pluck('id')->all());
+        $this->assertStringContainsString('Applications of ended members deleted again: 1.', $out);
+        $this->assertStringContainsString('Applications that were decided after the backup are open again.', $out);
+        $this->assertDoesNotMatchRegularExpression('/zora|invented/i', $out);
+    }
+
+    public function test_the_application_of_a_member_who_has_not_ended_comes_back_open(): void
+    {
+        $application = $this->application();
+        $file = $this->backup();
+        app(ApproveApplication::class)($application, $this->admin, MembershipKind::Ordinary);
+
+        $out = $this->restoreOutput($file);
+
+        $this->assertSame(MembershipApplication::OPEN, $application->fresh()?->status);
+        $this->assertStringContainsString('Applications of ended members deleted again: 0.', $out);
+    }
+
+    public function test_an_application_with_a_reused_id_stays(): void
+    {
+        $application = $this->application();
+        $this->end(app(ApproveApplication::class)($application, $this->admin, MembershipKind::Ordinary));
+        $newcomer = MembershipApplication::factory()->create(['id' => $application->id, 'agreed_at' => '2027-01-06 08:09:10']);
+
+        $this->restoreOutput($this->backup());
+
+        $this->assertNotNull($newcomer->fresh());
+    }
+
+    public function test_a_withdrawn_ending_withdraws_the_line_of_the_application_too(): void
+    {
+        $list = new ErasureList;
+        $hash = (string) $list->applicationHash(7, CarbonImmutable::parse('2027-01-05 08:09:10'));
+        $list->append($this->member, now(), [$hash]);
+        $this->assertCount(2, $list->entries());
+
+        $list->withdraw($this->member, now(), [$hash]);
+
+        $this->assertSame([], $list->entries());
     }
 }

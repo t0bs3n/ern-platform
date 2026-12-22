@@ -264,3 +264,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R1-63: After a restore, a photo, a directory entry or a Discord name that a member had switched off stays off.
 - 2026-12-22 R5-24: The check sheet for release 5 (submissions, reviews, decisions) is written: docs/checks/release-5.md.
 - 2026-12-22 R1-66: An empty member list no longer uses up the one import, a news image stays when its replacement fails, and an import never deletes a file it did not read (except a second member list after the one import, as before).
+- 2026-12-22 R1-65: After a restore, no half-filled copy counts as a backup, no application of an ended member is back, newer slides survive, and no submission number is given twice.

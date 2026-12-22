@@ -11,6 +11,7 @@ use Carbon\CarbonInterface;
  * event time zone (R8-34). Lines written before R8-34 hold the UTC day, which reads the same (see ReapplyEndedMemberships).
  * The format has no marker or version on purpose: the old code reads the new lines correctly, so a rollback stays safe.
  * The first line is a check value made with the same key, so a wrong key is noticed instead of lines being skipped.
+ * Since R1-65 an ending adds one more line of the same form for the application the member came from.
  * The file is only ever appended to: it is never opened in a mode that cuts it short, and never deleted.
  */
 class ErasureList
@@ -44,6 +45,17 @@ class ErasureList
         $created = $member->created_at?->copy()->utc()->format('Y-m-d H:i:s') ?? '';
 
         return hash_hmac('sha256', 'member|'.$member->id.'|'.$created, $key);
+    }
+
+    /**
+     * A keyed hash of an application: its id and the moment the applicant agreed (R1-65). Both stay on the decision after the approval.
+     * The id alone is not enough: a database that started fresh gives it to someone else.
+     */
+    public function applicationHash(int $id, CarbonInterface $agreedAt): ?string
+    {
+        $key = $this->key();
+
+        return $key === null ? null : hash_hmac('sha256', 'application|'.$id.'|'.$agreedAt->copy()->utc()->format('Y-m-d H:i:s'), $key);
     }
 
     private function checkLine(string $key): string
@@ -149,18 +161,24 @@ class ErasureList
         return new ErasureListException('The list of ended memberships is damaged. Nothing was changed. Tell the person who maintains the platform.');
     }
 
-    public function append(User $member, CarbonInterface $at): void
+    /** @param  list<string>  $applications  the hashes of the applications this member came from */
+    public function append(User $member, CarbonInterface $at, array $applications = []): void
     {
-        $this->write($member, $at, '');
+        $this->write($member, $at, '', $applications);
     }
 
-    /** Cancels an ending whose database change did not happen. Withdrawing a line that does not exist removes nothing. */
-    public function withdraw(User $member, CarbonInterface $at): void
+    /**
+     * Cancels an ending whose database change did not happen. Withdrawing a line that does not exist removes nothing.
+     *
+     * @param  list<string>  $applications
+     */
+    public function withdraw(User $member, CarbonInterface $at, array $applications = []): void
     {
-        $this->write($member, $at, ' withdrawn');
+        $this->write($member, $at, ' withdrawn', $applications);
     }
 
-    private function write(User $member, CarbonInterface $at, string $suffix): void
+    /** @param  list<string>  $applications */
+    private function write(User $member, CarbonInterface $at, string $suffix, array $applications): void
     {
         $failed = new ErasureListException('The list of ended memberships could not be written. Nothing was changed.');
         $key = $this->key();
@@ -168,7 +186,9 @@ class ErasureList
         if ($key === null || $hash === null) {
             throw new ErasureListException('The erasure key is missing. Upload the site again, then try once more.');
         }
-        $line = $hash.' '.$at->copy()->setTimezone((string) config('ern.event_timezone'))->format('Y-m-d').$suffix."\n";
+        $day = $at->copy()->setTimezone((string) config('ern.event_timezone'))->format('Y-m-d');
+        // The member's line last: a write that fails part-way never leaves it without the others.
+        $line = implode('', array_map(fn (string $one) => $one.' '.$day.$suffix."\n", [...$applications, $hash]));
 
         $old = umask(0077);
         try {

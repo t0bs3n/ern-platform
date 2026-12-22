@@ -3,6 +3,7 @@
 namespace App\Members;
 
 use App\Models\MemberAdminLog;
+use App\Models\MembershipApplication;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -46,5 +47,25 @@ final class ReapplyEndedMemberships
         }
 
         return $again;
+    }
+
+    /**
+     * Deletes the restored applications of members whose membership has ended (R1-65). Returns the number.
+     *
+     * @param  array<string, string>  $entries  hash => date, from ErasureList::entries()
+     */
+    public function applications(array $entries): int
+    {
+        $deleted = 0;
+        if ($entries !== []) {
+            foreach (MembershipApplication::query()->select(['id', 'agreed_at'])->whereNotNull('agreed_at')->lazyById() as $row) {
+                $hash = $this->list->applicationHash((int) $row->id, $row->agreed_at);
+                if ($hash !== null && isset($entries[$hash])) {
+                    $deleted += MembershipApplication::query()->whereKey($row->id)->delete();
+                }
+            }
+        }
+
+        return $deleted;
     }
 }

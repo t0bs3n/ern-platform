@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Assembly\Attendance;
 use App\Assembly\CastBallot;
 use App\Assembly\UnfinishedVotes;
+use App\Backup\NewestBackup;
 use App\Backup\SqlDumper;
 use App\Backup\UnfinishedRestore;
 use App\Console\Commands\BackupDatabase;
@@ -324,6 +325,19 @@ class BackupTest extends TestCase
         $this->artisan('ern:backup-database')->assertSuccessful();
 
         $this->assertSame(['db-2027-02-03-020000.sql.gz.part', 'db-2027-02-03-030000.sql.gz'], $this->backups());
+    }
+
+    public function test_unsure_copies_and_their_parts_are_deleted_like_the_others(): void
+    {
+        $disk = Storage::disk('backups');
+        foreach (['unsure-2027-01-01-030000.sql.gz', 'unsure-2027-02-01-030000.sql.gz', 'unsure-2027-02-01-040000.sql.gz.part'] as $file) {
+            $disk->put($file, 'x');
+        }
+        $this->travelTo('2027-02-03 03:00:00');
+
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        $this->assertSame(['db-2027-02-03-030000.sql.gz', 'unsure-2027-02-01-030000.sql.gz'], $this->backups());
     }
 
     public function test_a_failed_restore_keeps_the_maintenance_page_and_names_the_safety_copy(): void
@@ -819,12 +833,19 @@ class BackupTest extends TestCase
             $this->travel(1)->minutes();
             $this->artisan('ern:restore-backup', ['file' => $broken])
                 ->expectsOutputToContain('restore '.$good.'.')
-                ->expectsOutputToContain('The newest copy, db-2027-02-03-101600.sql.gz, holds the half-filled database. Do not use it.')->assertFailed();
+                ->expectsOutputToContain('The newest copy, unsure-2027-02-03-101600.sql.gz, holds the half-filled database. Do not use it.')->assertFailed();
             $this->assertSame($good, $mark->safetyCopy());
             $this->assertTrue(app()->isDownForMaintenance());
 
             $this->travel(1)->minutes();
-            $this->artisan('ern:restore-backup', ['file' => $good])->assertSuccessful();
+            $this->artisan('ern:restore-backup', ['file' => $good])
+                ->expectsOutputToContain('It is saved as unsure-2027-02-03-101700.sql.gz, and "latest" never takes it.')->assertSuccessful();
+            // R1-65: the copies of the half-filled database are there, and nothing takes them for a backup.
+            $this->assertContains('unsure-2027-02-03-101700.sql.gz', $this->backups());
+            $this->assertSame('2027-02-03 10:15:00', app(NewestBackup::class)->at()?->format('Y-m-d H:i:s'));
+            $this->artisan('ern:restore-backup', ['file' => 'unsure-2027-02-03-101600.sql.gz'])->expectsOutput('There is no such backup. Nothing was changed.')->assertFailed();
+            $this->travel(1)->minutes();
+            $this->artisan('ern:restore-backup')->expectsOutputToContain('Restored '.$good.'.')->assertSuccessful();
             $this->assertFalse($mark->exists());
             $this->assertFalse(app()->isDownForMaintenance());
             $this->assertSame(1, User::where('first_name', 'Before')->count());
@@ -841,6 +862,8 @@ class BackupTest extends TestCase
             $this->artisan('ern:restore-backup', ['file' => $broken])->expectsOutputToContain('the safety copy that the first red step named')->assertFailed();
             $this->assertTrue(app(UnfinishedRestore::class)->exists());
             $this->assertNull(app(UnfinishedRestore::class)->safetyCopy());
+            $this->assertCount(1, preg_grep('/^unsure-/', $this->backups()));
+            $this->assertSame([$broken], array_values(preg_grep('/^db-/', $this->backups())));
         } finally {
             Artisan::call('up');
             // The tables back, for the clean-up of this test class.

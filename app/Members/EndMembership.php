@@ -4,6 +4,7 @@ namespace App\Members;
 
 use App\Enums\Role;
 use App\Models\MemberAdminLog;
+use App\Models\MembershipDecision;
 use App\Models\User;
 use App\Models\UserRole;
 use Illuminate\Support\Facades\DB;
@@ -22,8 +23,9 @@ final class EndMembership
         // One moment for the whole ending: the list day and the board term day must come from the same instant.
         $at = now();
         $lineMayExist = false;
+        $applications = [];
         try {
-            DB::transaction(function () use ($admin, $member, $at, &$lineMayExist) {
+            DB::transaction(function () use ($admin, $member, $at, &$lineMayExist, &$applications) {
                 // First, before any lock or change: a missing or wrong key stops everything here.
                 $this->erasures->assertUsable(forWriting: true);
 
@@ -38,6 +40,11 @@ final class EndMembership
                     throw new DecisionException('Give the role to someone else first.');
                 }
 
+                // A backup from before the approval still holds the application (R1-65).
+                $applications = MembershipDecision::query()->where('member_id', $locked->id)->where('decision', MembershipDecision::APPROVED)
+                    ->whereNotNull('agreed_at')->orderBy('id')->get(['id', 'application_id', 'agreed_at'])
+                    ->map(fn (MembershipDecision $row) => $this->erasures->applicationHash((int) $row->application_id, $row->agreed_at))->filter()->values()->all();
+
                 ($this->anonymize)($locked, $at);
                 MemberAdminLog::write(MemberAdminLog::MEMBERSHIP_ENDED, $admin->id, $locked->id);
 
@@ -45,14 +52,14 @@ final class EndMembership
                 // rolls back, so a membership never ends without a line on the list (R1-32).
                 // Set before the call, so that a failure part-way through the write counts too.
                 $lineMayExist = true;
-                $this->erasures->append($locked, $at);
+                $this->erasures->append($locked, $at, $applications);
             });
         } catch (\Throwable $e) {
             if ($lineMayExist && $this->notEnded($member->id)) {
                 // The commit itself failed after the line was written: cancel the line, so that a restore
                 // does not end a member whose ending never happened.
                 try {
-                    $this->erasures->withdraw($member, $at);
+                    $this->erasures->withdraw($member, $at, $applications);
                 } catch (\Throwable) {
                     Log::warning('A line of the list of ended memberships could not be withdrawn.');
                 }

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Backup\BackupCopy;
+use App\Backup\BeforeRestore;
 use App\Backup\SqlDumper;
 use App\Backup\UnfinishedRestore;
 use App\Mail\BackupFailed;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Storage;
  * Runs every night, and before every upload changes the database (R1-62, scripts/server.sh). Backups older than 30 days are deleted, also
  * because they hold personal data.
  */
-#[Signature('ern:backup-database {--no-prune : Keep old backups (used by the restore and by every upload)} {--skip-empty : Save nothing when the database has no tables yet (the first upload)}')]
+#[Signature('ern:backup-database {--no-prune : Keep old backups (used by the restore and by every upload)} {--unsure : The database may be half filled (used by a restore on a site that was down)} {--skip-empty : Save nothing when the database has no tables yet (the first upload)}')]
 #[Description('Save the database into private storage and delete backups older than 30 days')]
 class BackupDatabase extends Command
 {
@@ -30,6 +31,12 @@ class BackupDatabase extends Command
 
     /** A complete backup file: db-<UTC date and time>.sql.gz (never the half-written .part). */
     public const FILE_PATTERN = '/^db-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz$/';
+
+    /**
+     * A copy of a database that may be half filled: saved while a restore had not finished, or by a restore on a site that was down (R1-65).
+     * Its own name keeps it out of everything that looks for a backup: "latest", the System page, the off-site copy, the restore by name.
+     */
+    public const UNSURE_PATTERN = '/^unsure-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz$/';
 
     /** The System page warns when the newest backup is older than this (R1-39). */
     public const WARN_AFTER_HOURS = 26;
@@ -54,7 +61,8 @@ class BackupDatabase extends Command
     public function handle(): int
     {
         $disk = Storage::disk('backups');
-        $name = 'db-'.now()->utc()->format('Y-m-d-His').'.sql.gz';
+        $unsure = $this->option('unsure') || app(UnfinishedRestore::class)->exists();
+        $name = ($unsure ? 'unsure-' : 'db-').now()->utc()->format('Y-m-d-His').'.sql.gz';
         $step = 'folder';
         $path = null;
         $umask = null;
@@ -110,9 +118,18 @@ class BackupDatabase extends Command
                 } catch (\Throwable $e) {
                     Log::warning('The list of switches of a restore could not be deleted.', ['error' => $e::class]);
                 }
+                try {
+                    if (! app(UnfinishedRestore::class)->exists()) {
+                        app(BeforeRestore::class)->deleteOld();
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('The counters and roles of a restore could not be deleted.', ['error' => $e::class]);
+                }
                 // The encrypted copy for the off-site storage (R1-34). It never fails the plain backup, and never
                 // for the restore's safety copy (--no-prune): that one only has to be restorable here.
-                BackupCopy::makeQuietly($name);
+                if (! $unsure) {
+                    BackupCopy::makeQuietly($name);
+                }
             }
         } catch (\Throwable $e) {
             // A half-written file would hold personal data that the 30-day clean-up never finds.
@@ -162,14 +179,14 @@ class BackupDatabase extends Command
         $deleted = 0;
 
         foreach ($disk->files() as $file) {
-            if (preg_match(self::FILE_PATTERN, $file, $m)
+            if ((preg_match(self::FILE_PATTERN, $file, $m) || preg_match(self::UNSURE_PATTERN, $file, $m))
                 && Carbon::createFromFormat('Y-m-d-His', $m[1], 'UTC')->lessThan($limit)) {
                 $disk->delete($file);
                 $deleted++;
             }
             // A half-written file left by a backup that was killed (time or memory limit) holds
             // personal data too. After a day it is certainly no longer being written.
-            if (preg_match('/^db-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz\.part$/', $file, $m)
+            if (preg_match('/^(?:db|unsure)-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz\.part$/', $file, $m)
                 && Carbon::createFromFormat('Y-m-d-His', $m[1], 'UTC')->lessThan(now()->utc()->subDay())) {
                 $disk->delete($file);
             }
