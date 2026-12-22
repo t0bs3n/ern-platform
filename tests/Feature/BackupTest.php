@@ -871,19 +871,101 @@ class BackupTest extends TestCase
         $this->assertFalse(app()->isDownForMaintenance());
     }
 
-    public function test_a_step_that_ends_with_an_error_code_fails_the_restore(): void
+    private function commandThatFails(string $signature): void
     {
-        $this->artisan('ern:backup-database');
-        $this->travel(1)->minutes();
-        app(Kernel::class)->registerCommand(new class extends Command
+        app(Kernel::class)->registerCommand(new class($signature) extends Command
         {
-            protected $signature = 'db:wipe {--force}';
+            public function __construct(string $signature)
+            {
+                $this->signature = $signature;
+                parent::__construct();
+            }
 
             public function handle(): int
             {
                 return self::FAILURE;
             }
         });
+    }
+
+    public function test_a_second_restore_does_not_start_while_one_runs(): void
+    {
+        $this->artisan('ern:backup-database');
+        $this->travel(1)->minutes();
+        $lock = fopen(config('ern.restore_lock'), 'c');
+        flock($lock, LOCK_EX);
+
+        $this->artisan('ern:restore-backup')->expectsOutputToContain('Another restore is still running.')->assertFailed();
+        $this->assertCount(1, $this->backups());
+        $this->assertFalse(app()->isDownForMaintenance());
+        fclose($lock);
+
+        $this->artisan('ern:restore-backup')->assertSuccessful();
+    }
+
+    public function test_a_restore_stops_when_the_maintenance_page_cannot_be_shown(): void
+    {
+        $this->artisan('ern:backup-database');
+        User::factory()->create(['first_name' => 'Stays']);
+        $this->commandThatFails('down {--retry=}');
+
+        $this->artisan('ern:restore-backup')->expectsOutputToContain('The maintenance page could not be shown. Nothing was changed.')->assertFailed();
+        $this->assertSame(1, User::where('first_name', 'Stays')->count());
+        $this->assertCount(1, $this->backups());
+    }
+
+    public function test_a_clean_up_that_fails_is_named_at_the_end(): void
+    {
+        $this->artisan('ern:backup-database');
+        $this->travel(1)->minutes();
+        $this->commandThatFails('ern:delete-old-press');
+
+        $this->artisan('ern:restore-backup')->expectsOutputToContain('These steps failed: ern:delete-old-press.')->assertSuccessful();
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_a_backup_that_cannot_be_read_to_its_end_fails_the_restore(): void
+    {
+        $dumper = new SqlDumper;
+        $file = sys_get_temp_dir().'/ern-cut-'.bin2hex(random_bytes(4)).'.gz';
+        file_put_contents($file, gzencode("CREATE TABLE cut_off_example (id integer);\n"));
+        $in = gzopen($file, 'rb');
+        try {
+            $dumper->restore($in);
+            $this->fail('Without the end line the restore is not complete.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('The backup file could not be read to its end.', $e->getMessage());
+        } finally {
+            gzclose($in);
+            unlink($file);
+            DB::statement('DROP TABLE cut_off_example');
+        }
+    }
+
+    public function test_a_mark_that_cannot_be_deleted_keeps_the_site_closed(): void
+    {
+        $this->artisan('ern:backup-database');
+        $this->travel(1)->minutes();
+        $this->app->instance(UnfinishedRestore::class, new class extends UnfinishedRestore
+        {
+            public function finish(): void
+            {
+                throw new \RuntimeException('no');
+            }
+        });
+        try {
+            $this->artisan('ern:restore-backup')->expectsOutputToContain('The site stays on the maintenance page.')->assertFailed();
+            $this->assertTrue(app()->isDownForMaintenance());
+        } finally {
+            Artisan::call('up');
+        }
+    }
+
+    public function test_a_step_that_ends_with_an_error_code_fails_the_restore(): void
+    {
+        $this->artisan('ern:backup-database');
+        $this->travel(1)->minutes();
+        $this->commandThatFails('db:wipe {--force}');
 
         try {
             $this->artisan('ern:restore-backup')->expectsOutputToContain('The site stays on the maintenance page.')->assertFailed();

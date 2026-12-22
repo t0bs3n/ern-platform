@@ -109,7 +109,11 @@ Every upload saves the database first and prints the name: "Saved the database f
 | "the database could not be saved first. Nothing in the database was changed." | Nothing is broken. Often the disk is full. Every admin gets an e-mail that names the step. Tell Claude. |
 | "the database has no tables, although an earlier upload filled it" | The setting `DB_DATABASE` in `shared/.env` probably names the wrong database. Nothing was changed. Tell Claude. |
 | "the upload failed while it changed the database ... Do not upload again yet." | The site is back, but the database may be changed half way. **Restore the backup that this message names, at once:** start **Restore a backup** and type that name, not `latest`. What members enter in between is only in the safety copy that the restore makes. Then tell Claude, who repairs the version before you upload again. If you did upload a second time, still use the name from the **first** red upload: the second one saved the half-changed database. |
-| "the site stays on the maintenance page, because a restore has not finished" | See "If a restore fails" under "Backups". |
+| "There is no backup from before the change, because this was the first upload." | Nothing is lost: there was no data yet. Tell Claude. |
+| "Database updates that the new version had already made stay. The database from before this upload is saved as ..." | The change of the database was complete, a later step failed. The site works on the previous version. Do not restore anything. Tell Claude. |
+| "A restore is still running on the server." | Wait ten minutes, look at the site, then start again. Nothing was changed. |
+| "The new version is in place, but the site stays on the maintenance page" | The upload itself worked. Restore the backup that the message names. |
+| "The site stays on the maintenance page, because a restore has not finished" | See "If a restore fails" under "Backups". |
 
 **No upload while a vote of the general assembly is open.** A backup leaves out who voted and the ballots. If it had to be restored, the vote would be canceled and held again.
 
@@ -143,7 +147,7 @@ If a new version does not behave, go back to the one before:
 2. Choose the site (`staging` or `live`). For live, type `live` in the second field.
 3. For live, GitHub asks for your approval as with an upload: open the run, press **Review deployments**, tick `live`, press **Approve and deploy**.
 
-Going back is refused while a restore has not finished: it would open the site over a half-filled database. The message names the backup to restore first (see "If a restore fails" under "Backups").
+Going back is refused while a restore has not finished: it would open the site over a half-filled database. The message names the backup to restore first (see "If a restore fails" under "Backups"). One exception: a version from before R1-62 does not know this protection. If you ever went back to such a version and a restore fails there, do not upload: restore the safety copy first.
 
 Going back only switches to a version that really was live. Uploads that stopped half-way are skipped and removed. The version you went back from is not offered again: if the next upload also misbehaves, going back lands on the last good version.
 
@@ -578,7 +582,11 @@ Before it changes anything, a restore reads the whole backup once. A backup that
 
 If a restore fails, the site stays on the "back in a minute" page, so that nobody sees a half-filled site. The red step names the safety copy, for example `db-2027-01-31-101500.sql.gz`. Start **Restore a backup** again with that name to return to the state before, and tell Claude. If that second restore stops early too, the site stays on the same page. Always type the name of the safety copy from the **first** red step: `latest` is refused while the site is on that page, because the newest copy can hold the half-filled database. While the site is on that page, the nightly backup does not run either.
 
-**Nothing else opens the site in between (R1-62).** From the moment a restore empties the database until it is complete, the file `ern-next/shared/storage/app/restore-unfinished.txt` lies on the server. It names the first safety copy and holds no personal data. While it is there, "Going back" is refused, and an upload puts the new version in place but leaves the site closed and the database alone. Its run is red on purpose and names the backup to restore. This way a repair of the restore itself can be uploaded. Only a restore that works removes the file. Never delete it by hand. If the site stays closed although you think the database is good, restore any backup by its name, then restore the safety copy which that run made.
+**Nothing else opens the site in between (R1-62).** From the moment a restore empties the database until it is complete, the file `ern-next/shared/storage/app/restore-unfinished.txt` lies on the server. It names the first safety copy and holds no personal data. While it is there, "Going back" is refused, and an upload puts the new version in place but leaves the site closed and the database alone. Its run is red on purpose and names the backup to restore. This way a repair of the restore itself can be uploaded. Only a restore that works removes the file. Never delete it by hand. If the site stays closed although you think the database is good, change nothing and tell Claude.
+
+- **The red step names no copy** (the connection was lost, or the time ran out): start **Restore a backup** with `latest`. It is refused, changes nothing, and names the copy to type. If it names none, tell Claude.
+- **"Another restore is still running"**: the server is still working although the run on GitHub has ended. Wait ten minutes and look at the site.
+- **You started the restore because an upload stopped while it changed the database:** use the name from that red upload, not the safety copy of the restore. The safety copy holds the half-changed database.
 
 **The members' switches in between (R1-63).** Beside the mark lies `restore-switches.txt` while a restore runs: member numbers, creation times and the words photo, directory or discord, no name and no address. A second restore reads from it what members had switched off, and the last step deletes it. If a restore says that this list could not be read, tell Claude. If it cannot be repaired, delete only this file in the file manager and restore again: the site comes back, and the restore says that the switches are not known. Then ask the members at once to check "My profile". Limits: when you undo a wrong restore, a switch that a member turned **on** after the backup may stay off, because off always wins. If the whole database is lost, or on a new server, nobody knows what was switched off after the backup.
 

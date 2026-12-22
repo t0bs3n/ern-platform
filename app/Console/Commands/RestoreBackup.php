@@ -47,7 +47,31 @@ class RestoreBackup extends Command
 
     private const NAME = '/^db-\d{4}-\d{2}-\d{2}-\d{6}\.sql\.gz$/';
 
+    /** Clean-up steps that ended with an error code. @var list<string> */
+    private array $failedCleanUps = [];
+
+    /**
+     * One restore at a time. A lost connection to GitHub does not always end the run on the server: a second one would then empty the
+     * database while the first one opens the site (R1-62). The lock ends with the process. scripts/server.sh tests the same file.
+     */
     public function handle(): int
+    {
+        $lock = @fopen((string) config('ern.restore_lock'), 'c');
+        if ($lock === false || ! flock($lock, LOCK_EX | LOCK_NB)) {
+            $this->error($lock === false
+                ? 'The lock file of the restore could not be opened. Nothing was changed.'
+                : 'Another restore is still running. Wait ten minutes, then look at the site. Nothing was changed.');
+
+            return self::FAILURE;
+        }
+        try {
+            return $this->restoreBackup();
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    private function restoreBackup(): int
     {
         $disk = Storage::disk('backups');
         $file = (string) $this->argument('file');
@@ -115,7 +139,13 @@ class RestoreBackup extends Command
 
         // The maintenance page first, so nothing is written between the safety copy and the restore.
         // After a failed restore the site is down on purpose, over a half-filled database: then nothing here may open it (R1-58).
-        Artisan::call('down', ['--retry' => 60]);
+        // Its error code counts: the command never throws.
+        if (Artisan::call('down', ['--retry' => 60]) !== self::SUCCESS || ! app()->isDownForMaintenance()) {
+            $this->reopen($wasDown);
+            $this->error('The maintenance page could not be shown. Nothing was changed.');
+
+            return self::FAILURE;
+        }
         $this->info('Saving the current state first.');
         // Without the clean-up: it could delete the old backup that is about to be restored.
         try {
@@ -205,24 +235,24 @@ class RestoreBackup extends Command
             $digests = app(ReapplyStoppedDigests::class)($searchLines, $backupTime);
             $press = app(ReapplyPressTakeDowns::class)($pressLines, $backupTime);
             ReapplyStoppedDigests::restartAfterRestore();
-            Artisan::call('ern:delete-declined-applications');
-            Artisan::call('ern:clear-expired-email-changes');
-            Artisan::call('ern:delete-closed-reports');
+            $this->cleanUp('ern:delete-declined-applications');
+            $this->cleanUp('ern:clear-expired-email-changes');
+            $this->cleanUp('ern:delete-closed-reports');
             // Refused author claims that ran out of their keeping period since the backup (R4-35).
-            Artisan::call('ern:delete-old-claims');
+            $this->cleanUp('ern:delete-old-claims');
             // Agenda rows of conferences that ended more than 90 days ago do not come back (R4-14).
-            Artisan::call('ern:delete-old-agendas');
-            Artisan::call('auth:clear-resets');
+            $this->cleanUp('ern:delete-old-agendas');
+            $this->cleanUp('auth:clear-resets');
             // Lines that ran out of their keeping period since the backup do not come back (R1-39).
-            Artisan::call('ern:delete-old-logs');
+            $this->cleanUp('ern:delete-old-logs');
             // Proposals that ran out of their keeping period since the backup do not come back (R3-26).
-            Artisan::call('ern:delete-old-proposals');
+            $this->cleanUp('ern:delete-old-proposals');
             // Submissions that ran out of their keeping period since the backup do not come back (R5-18).
-            Artisan::call('ern:delete-old-submissions');
+            $this->cleanUp('ern:delete-old-submissions');
             // Press headlines and stop links that ran out of their keeping period since the backup do not come back (R6-09).
             // The reapply steps for stopped e-mails and taken-down headlines (R6-10) run earlier, before every clean-up.
-            Artisan::call('ern:delete-old-press');
-            Artisan::call('ern:delete-old-stop-links');
+            $this->cleanUp('ern:delete-old-press');
+            $this->cleanUp('ern:delete-old-stop-links');
             // Every saved decision that is not sent, as the final editor will find it (R5-19).
             $unsent = DecisionSender::unsentCount();
 
@@ -249,13 +279,18 @@ class RestoreBackup extends Command
                 ? 'To go back to the state before, restore '.$good.'.'
                 : 'To go back to the state before, restore the safety copy that the first red step named.');
             if ($wasDown) {
-                $this->error('The newest copy, '.$safety.', holds the half-filled database. Do not use it.');
+                $this->error($marked
+                    ? 'The newest copy, '.$safety.', holds the half-filled database. Do not use it.'
+                    : 'The newest copy, '.$safety.', may hold a half-filled database. Tell Claude before you use it.');
             }
 
             return self::FAILURE;
         }
 
         Artisan::call('up');
+        if ($this->failedCleanUps !== []) {
+            $this->warn('Data that had run out of its keeping period may be back until the next nightly clean-up. These steps failed: '.implode(', ', $this->failedCleanUps).'. Tell Claude.');
+        }
         // Fixed text, nothing from the database (R3-26, security review P4).
         $this->warn('Teaching: changes made after the backup date are lost. Private links that were renewed, speaker addresses that were changed and proposals that were deleted by hand are back as they were. Check them by hand, see docs/DEPLOY.md.');
         $this->info('Ended memberships applied again: '.$reapplied.'.');
@@ -294,6 +329,14 @@ class RestoreBackup extends Command
     {
         if (Artisan::call($command, ['--force' => true]) !== self::SUCCESS) {
             throw new \RuntimeException('The step '.$command.' failed.');
+        }
+    }
+
+    /** A clean-up runs again every day by itself, so its error code does not keep the site closed. It is said at the end. */
+    private function cleanUp(string $command): void
+    {
+        if (Artisan::call($command) !== self::SUCCESS) {
+            $this->failedCleanUps[] = $command;
         }
     }
 

@@ -142,6 +142,8 @@ return [
 
     // The mark of a restore that has not finished (R1-62, App\Backup\UnfinishedRestore). scripts/server.sh looks for the same file.
     'restore_mark' => storage_path('app/restore-unfinished.txt'),
+    // Held while a restore runs, so that no second one starts. scripts/server.sh tests the same file.
+    'restore_lock' => storage_path('app/restore.lock'),
     // The switches that members had turned off, while a restore runs (R1-63, App\Members\MemberSwitches). Ids only, deleted at its end.
     'restore_switches' => storage_path('app/restore-switches.txt'),
 

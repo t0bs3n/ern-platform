@@ -123,6 +123,14 @@ make_erasure_key_if_empty() {
 # database is half filled, and nothing here may end the maintenance page.
 restore_unfinished() { [ -f "$ROOT/shared/storage/app/restore-unfinished.txt" ]; }
 
+# A restore can still be running although its red run on GitHub has ended (a lost connection). It holds this lock. Where the
+# server has no "flock", the check of the mark directly before the site is opened still protects.
+restore_running() {
+    local lock="$ROOT/shared/storage/app/restore.lock"
+    [ -f "$lock" ] && command -v flock > /dev/null 2>&1 || return 1
+    ! flock -n "$lock" true
+}
+
 # What Tobi types into "Restore a backup". Only a real backup name is ever printed from the file.
 name_the_way_back() {
     local first; first="$(head -n 1 "$ROOT/shared/storage/app/restore-unfinished.txt" 2> /dev/null | grep -oE "^$BACKUP_NAME\$" || true)"
@@ -244,6 +252,7 @@ activate_behind_the_maintenance_page() {
 activate() {
     RELEASE="$1"
     [ -d "$ROOT/releases/$RELEASE" ] || stop "The release $RELEASE was not uploaded."
+    if restore_running; then stop "A restore is still running on the server. Wait ten minutes, then look at the site. Nothing was changed."; fi
     check_php
     prepare_shared
     link_shared
@@ -270,7 +279,13 @@ activate() {
     STAGE=backup
     save_database || exit 1
     STAGE=changing
-    artisan migrate --force
+    # A database error can hold the server's name and a member's data, and this output is public. The platform writes it to its own log.
+    local changes
+    if ! changes="$(artisan migrate --force 2>&1)"; then
+        say "The change of the database failed. The error is in the newest log file on the server (shared/storage/logs)."
+        exit 1
+    fi
+    say "$changes"
     STAGE=changed
     if [ ! -f "$ROOT/shared/.content-seeded" ]; then
         artisan db:seed --class=ContentSeeder --force
@@ -280,6 +295,8 @@ activate() {
     artisan view:cache > /dev/null
     switch_current "$RELEASE"
     touch "$ROOT/releases/$RELEASE/.activated"
+    # Once more, directly before the site opens: a restore may have begun in between.
+    if restore_unfinished; then exit 1; fi
     artisan up > /dev/null
     trap - EXIT HUP INT TERM
     prune || say "Note: old releases could not all be removed. The new version is live."
@@ -288,6 +305,7 @@ activate() {
 
 rollback() {
     # Before anything else: going back ends the maintenance page.
+    if restore_running; then stop "A restore is still running on the server. Wait ten minutes, then look at the site. Nothing was switched."; fi
     if restore_unfinished; then
         stop "A restore has not finished. Going back would open the site over a half-filled database. Nothing was switched. $(name_the_way_back)"
     fi
@@ -304,6 +322,9 @@ rollback() {
     trap 'restore_unfinished || artisan up > /dev/null 2>&1 || rm -f "$ROOT/shared/storage/framework/down" "$ROOT/shared/storage/framework/maintenance.php"' EXIT
     switch_current "$previous"
     artisan view:cache > /dev/null
+    if restore_unfinished; then
+        stop "The previous version is in place, but the site stays on the maintenance page, because a restore has not finished. $(name_the_way_back)"
+    fi
     artisan up > /dev/null
     trap - EXIT
     # The release left behind is no longer one to go back to: otherwise going back after the

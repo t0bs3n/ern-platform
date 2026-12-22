@@ -112,7 +112,7 @@ The admin role alert (a fixed e-mail to every approved admin and to the person) 
 
 ## Release 1: the mark of an unfinished restore (R1-62)
 
-`shared/storage/app/restore-unfinished.txt` (`ern.restore_mark`, `App\Backup\UnfinishedRestore`): not a table, because the database is empty at that moment. Line 1 is the file name of the first safety copy, or `unknown` when the site was down before without a mark. Line 2 is a fixed sentence. No personal data, readable by the owner only. Written by `ern:restore-backup` right before the database is emptied, never overwritten, deleted as the last step of a restore that succeeded. Read by `ern:restore-backup`, `ern:check-launch` and `scripts/server.sh`: while it is there, nothing ends the maintenance page.
+`shared/storage/app/restore-unfinished.txt` (`ern.restore_mark`, `App\Backup\UnfinishedRestore`): not a table, because the database is empty at that moment. Line 1 is the file name of the first safety copy, or `unknown` when the site was down before without a mark. Line 2 is a fixed sentence. No personal data, readable by the owner only. Written by `ern:restore-backup` right before the database is emptied, never overwritten, deleted as the last step of a restore that succeeded. Read by `ern:restore-backup`, `ern:check-launch` and `scripts/server.sh`: while it is there, nothing ends the maintenance page. Beside it lies `restore.lock` (`ern.restore_lock`), an empty file that a running restore holds.
 
 ## Release 1: switches that stay off after a restore (R1-63)
 

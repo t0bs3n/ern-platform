@@ -101,9 +101,15 @@ class SqlDumper
                 $last = $line;
             }
         }
-        if (! gzeof($in) || ($last !== self::END && ! in_array($last, self::OLD_ENDS, true))) {
+        if (! $this->isEnd($in, $last)) {
             throw new RuntimeException('The backup file is incomplete or damaged.');
         }
+    }
+
+    /** @param resource $in */
+    private function isEnd($in, string $last): bool
+    {
+        return gzeof($in) && ($last === self::END || in_array($last, self::OLD_ENDS, true));
     }
 
     /** @param resource $in a readable stream, for example from gzopen */
@@ -113,9 +119,11 @@ class SqlDumper
         // take minutes. Table and setting lines run outside a batch (some cannot run inside one).
         $open = false;
         $rows = 0;
+        $last = '';
         try {
             while (($line = gzgets($in)) !== false) {
                 $line = rtrim($line, "\r\n");
+                $last = $line !== '' ? $line : $last;
                 if ($line === '' || str_starts_with($line, '-- ')) {
                     continue;
                 }
@@ -137,6 +145,11 @@ class SqlDumper
             }
             if ($open) {
                 $this->db->commit();
+                $open = false;
+            }
+            // A file that stops being readable half way looks like its end. Only the end line says that everything is in.
+            if (! $this->isEnd($in, $last)) {
+                throw new RuntimeException('The backup file could not be read to its end.');
             }
         } catch (\Throwable $e) {
             if ($open) {
@@ -146,13 +159,13 @@ class SqlDumper
         }
     }
 
-    /** MySQL and MariaDB (either connection name) write and read the same backups. */
     /** Whether the database has no table at all (the very first upload). An unreachable database throws, it is never "empty". */
     public function isEmpty(): bool
     {
         return $this->tables() === [];
     }
 
+    /** MySQL and MariaDB (either connection name) write and read the same backups. */
     private function isMysql(): bool
     {
         return in_array($this->db->getDriverName(), ['mysql', 'mariadb'], true);

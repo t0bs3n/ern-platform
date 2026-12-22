@@ -34,6 +34,7 @@ class ServerScriptTest extends TestCase
             if [ "$1" = "-r" ]; then [ -z "${STUB_PHP_OLD:-}" ]; exit $?; fi
             if [ "$2" = "up" ] && [ -n "${STUB_VIEWS:-}" ]; then echo "views-at-up $(ls "$STUB_VIEWS" 2>/dev/null | wc -l | tr -d ' ')" >> "$STUB_LOG"; fi
             if [[ ",${STUB_FAIL:-}," == *",$2,"* ]]; then echo "failed" >&2; exit 1; fi
+            if [ "$2" = "${STUB_MARK_AT:-none}" ]; then echo "db-2027-01-31-101500.sql.gz" > storage/app/restore-unfinished.txt; fi
             if [ "$2" = "ern:backup-database" ]; then echo "${STUB_BACKUP-Saved db-2027-01-01-000000.sql.gz (1 KB). Deleted 0 old backup(s).}"; fi
             if [ "$2" = "key:generate" ]; then content="$(cat .env)"; printf '%s\n' "${content/APP_KEY=/APP_KEY=base64:stub}" > .env; fi
             exit 0
@@ -676,6 +677,56 @@ class ServerScriptTest extends TestCase
         $this->assertSame('20270102-100000-bbbbbbb', $this->current());
         $this->assertFileExists($this->root.'/shared/storage/framework/down');
         $this->assertStringContainsString('A restore has not finished. Going back would open the site over a half-filled database. Nothing was switched. Start "Restore a backup" and type db-2027-01-31-101500.sql.gz', $out);
+    }
+
+    public function test_a_restore_that_begins_during_an_upload_or_going_back_keeps_the_site_closed(): void
+    {
+        $this->secondUpload();
+        [$code, $out] = $this->server('activate 20270102-100000-bbbbbbb', ['STUB_MARK_AT' => 'view:cache']);
+        $this->assertSame(1, $code);
+        $this->assertStringNotContainsString('artisan up', $this->artisanLog());
+        $this->assertStringContainsString('The site stays on the maintenance page', $out);
+        $this->assertStringNotContainsString('is live on', $out);
+
+        File::delete($this->root.'/shared/storage/app/restore-unfinished.txt');
+        foreach (['view:cache' => [], 'down' => ['STUB_FAIL' => 'view:cache']] as $at => $env) {
+            $release = $at === 'down' ? '20270104-100000-ddddddd' : '20270103-100000-ccccccc';
+            $this->release($release);
+            $this->server('activate '.$release);
+            File::delete($this->log);
+            [$code] = $this->server('rollback', ['STUB_MARK_AT' => $at] + $env);
+            $this->assertNotSame(0, $code);
+            $this->assertStringNotContainsString('artisan up', $this->artisanLog());
+            File::delete($this->root.'/shared/storage/app/restore-unfinished.txt');
+        }
+    }
+
+    public function test_nothing_starts_while_a_restore_still_runs(): void
+    {
+        if (trim((string) shell_exec('command -v flock')) === '') {
+            $this->markTestSkipped('flock is needed.');
+        }
+        $this->secondUpload();
+        $lock = fopen($this->root.'/shared/storage/app/restore.lock', 'c');
+        flock($lock, LOCK_EX);
+        foreach (['activate 20270102-100000-bbbbbbb', 'rollback'] as $args) {
+            [$code, $out] = $this->server($args);
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString('A restore is still running on the server.', $out);
+        }
+        $this->assertSame([], $this->calls());
+        fclose($lock);
+
+        [$code, $out] = $this->server('activate 20270102-100000-bbbbbbb');
+        $this->assertSame(0, $code, $out);
+    }
+
+    public function test_the_error_of_a_database_change_is_not_printed(): void
+    {
+        $this->secondUpload();
+        [, $out] = $this->server('activate 20270102-100000-bbbbbbb', ['STUB_FAIL' => 'migrate']);
+        $this->assertStringContainsString('The error is in the newest log file on the server', $out);
+        $this->assertDoesNotMatchRegularExpression('/^failed$/m', $out);
     }
 
     public function test_only_a_backup_name_is_printed_from_the_mark(): void
