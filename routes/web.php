@@ -125,7 +125,9 @@ Route::get('/', HomeController::class)->name('home');
 // About Us and Get Involved (R1-04).
 Route::get('about', [AboutController::class, 'about'])->name('about');
 // R8-18: the photo of a linked person on About Us. Public, but only with the member's own switch on.
-Route::get('about/people/{person}/photo', [AboutPhotoController::class, 'show'])->whereNumber('person')->name('about.person.photo');
+// No session and no cookie (R1-67): the answer may be kept by shared caches, and a visitor's session cookie must not be in it.
+Route::get('about/people/{person}/photo', [AboutPhotoController::class, 'show'])->whereNumber('person')->name('about.person.photo')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 Route::get('get-involved', [AboutController::class, 'involved'])->name('involved');
 
 // Conferences (R1-06).

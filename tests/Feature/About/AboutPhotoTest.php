@@ -49,6 +49,15 @@ class AboutPhotoTest extends TestCase
         $this->assertSame(Storage::disk('local')->get($this->member->fresh()->photo_path), $response->getContent());
     }
 
+    /** R1-67: a shared cache may keep the answer, so no visitor's session cookie is in it. */
+    public function test_photo_address_sends_no_cookie(): void
+    {
+        $address = '/about/people/'.$this->entry->id.'/photo';
+
+        $this->assertSame([], $this->get($address)->assertOk()->headers->getCookies());
+        $this->assertSame([], $this->actingAs($this->member)->get($address)->assertOk()->headers->getCookies());
+    }
+
     public function test_photo_address_404_without_link(): void
     {
         $this->entry->forceFill(['user_id' => null])->save();

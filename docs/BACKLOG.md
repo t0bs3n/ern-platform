@@ -754,6 +754,14 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - `StrictCsv::delete()`: delete only the file whose content was read. If another file lies there now, leave it and say so.
 - Test: each of the three, with a failure in the middle.
 
+### [x] R1-67 No session cookie in a shared photo, one answer for hidden records (2026-12-22)
+- Model: sonnet
+- Needs: none. Must be done before the cutover (R1-23).
+- Found by the audit of permissions on 22 December 2026.
+- Can: The photo on About Us can be kept by a shared cache without a visitor's session cookie in it. A request for JSON cannot tell a hidden record from an unknown one.
+- Do: the photo route without session and cookies, like the sponsor logo. Every 404 in JSON says "Not found.".
+- Test: no cookie for a guest and a signed-in member; drafts and unknown addresses answer the same.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.
@@ -2235,6 +2243,14 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The overview line "The board list waits for the election result" and the link "Update the board list" only for a whole-board election (`board_part`), not for an auditor alone.
 - Test: the date at the limit; an assembly that elected only an auditor shows no line.
 
+### [x] R8-41 No choice in the log when the database fails, and a warning in a restore (2026-12-22)
+- Model: opus
+- Needs: R8-13.
+- Found by the audit of the secret ballot on 22 December 2026. Must be done before the first election.
+- Can: When the database fails while a member votes in an election, the technical log never holds the ticked candidates. A restore says that results made after the backup are lost.
+- Do: `MemberBallotController::ticks()` compares the ids in PHP and never sends them to the database. A fixed line in the restore and a paragraph in `docs/DEPLOY.md`.
+- Test: a ballot that fails and a database that stays away: no id in any log record.
+
 ### [H] R8-30 General Assembly on live
 - Needs: R8-29, R8-23, R8-26, R1-23
 - Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (prepare the first assembly as a draft, then check on the overview that the line "members have no kind of membership set" is gone, or use the filter "Kind not set" on the member list), and that the first invitation goes out at least 14 days before the assembly.
@@ -3099,6 +3115,14 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "Send to the author" and "Change the decision" carry the id of the decision the page showed and refuse under the lock when it is another one now.
   - Logs page (R5-41), accepted: once a submission is deleted, nothing says any more whose it was, so its old lines show to an admin who wrote it. Only a stored link to the author would change that, and the deletion is there to remove it.
 - Test: one per point, with the unchanged case.
+
+### [x] R5-43 A declared conflict belongs to the person (2026-12-22)
+- Model: opus
+- Needs: R5-10, R5-42.
+- Found by the audit of the reviews on 22 December 2026. Decided by Tobi the same day.
+- Can: Whoever declares a conflict of interest as the final editor no longer sees that submission, its reviews or its decision, and does not decide it, also after giving the role away.
+- Do: keep the person in `submission_editor_conflicts`. Hide the submission from them like their own: page, list, decision, sending, contact, deleting, reviewing, log, "Needs attention".
+- Test: giving the role away opens nothing; the list shows only the number; not offered as a reviewer.
 
 ## Release 6: Feeds and calendar
 
