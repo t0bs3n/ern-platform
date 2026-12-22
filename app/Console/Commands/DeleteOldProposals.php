@@ -31,13 +31,15 @@ class DeleteOldProposals extends Command
         $failed = 0;
 
         foreach (ProposalRetention::due($now)->orderBy('id')->pluck('id') as $id) {
+            $slides = null;
             try {
-                $gone = DB::transaction(function () use ($id, $now): bool {
+                $gone = DB::transaction(function () use ($id, $now, &$slides): bool {
                     $locked = LectureProposal::query()->whereKey($id)->lockForUpdate()->first();
                     // Changed since the list was made (reopened, revised, deleted by hand): not due any more.
                     if ($locked === null || ! ProposalRetention::due($now)->whereKey($id)->exists()) {
                         return false;
                     }
+                    $slides = $locked->slides_path;
                     ProposalDeleter::remove($locked, null, $now);
 
                     return true;
@@ -45,7 +47,7 @@ class DeleteOldProposals extends Command
                 if ($gone) {
                     $deleted++;
                     // After the commit, so that no file goes for a deletion that was rolled back.
-                    $this->option('keep-files') ? ProposalFiles::keepForUndo((int) $id) : ProposalFiles::deleteFolder((int) $id);
+                    $this->option('keep-files') ? ProposalFiles::keepForUndo((int) $id) : ProposalFiles::deleteOwn((int) $id, $slides);
                 }
             } catch (Throwable $e) {
                 // Not report($e): a database error would carry the speaker's texts in its statement.

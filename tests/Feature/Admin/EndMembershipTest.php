@@ -582,6 +582,10 @@ class EndMembershipTest extends TestCase
             }
         });
 
+        // Approved from an application: its line is withdrawn too (R1-65).
+        (new MembershipDecision)->forceFill(['application_id' => 7, 'decision' => MembershipDecision::APPROVED, 'decided_by' => $this->admin->id,
+            'member_id' => $this->member->id, 'applied_at' => '2027-01-05', 'agreed_at' => '2027-01-05 08:09:10'])->save();
+
         try {
             app(EndMembership::class)($this->admin, $this->member);
             $this->fail('The failure must reach the caller.');
@@ -591,8 +595,9 @@ class EndMembershipTest extends TestCase
 
         $this->assertNotEnded();
         $lines = explode("\n", rtrim($this->listFile()));
-        $this->assertCount(3, $lines);
-        $this->assertStringEndsWith(' withdrawn', $lines[2]);
+        $this->assertCount(5, $lines);
+        $this->assertStringEndsWith(' withdrawn', $lines[3]);
+        $this->assertStringEndsWith(' withdrawn', $lines[4]);
         $this->assertSame([], (new ErasureList)->entries());
     }
 

@@ -148,7 +148,7 @@ name_the_way_back() {
     if [ -n "$first" ]; then
         printf 'Start "Restore a backup" and type %s, not "latest".' "$first"
     else
-        printf 'Start "Restore a backup" and type the name of the safety copy that the first red restore named, not "latest".'
+        printf 'Start "Restore a backup" and type the name of the safety copy that the first red restore named, not "latest". If its name begins with "unsure-", do not type it: tell Claude.'
     fi
 }
 

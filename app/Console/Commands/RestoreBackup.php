@@ -86,7 +86,7 @@ class RestoreBackup extends Command
         $closed = app()->isDownForMaintenance();
         $wasDown = $marked || $closed;
         if ($file === 'latest' && $wasDown) {
-            $this->error('The site is on the maintenance page, so an earlier restore may have failed. Type the name of the safety copy that its red step named'.($mark->safetyCopy() !== null ? ', '.$mark->safetyCopy() : '').', not "latest". Nothing was changed.');
+            $this->error('The site is on the maintenance page, so an earlier restore may have failed. Type the name of the safety copy that its red step named'.($mark->safetyCopy() !== null ? ', '.$mark->safetyCopy() : '').', not "latest".'.($mark->safetyCopy() === null ? ' If its name begins with "unsure-", do not type it: tell Claude.' : '').' Nothing was changed.');
 
             return self::FAILURE;
         }
@@ -293,7 +293,7 @@ class RestoreBackup extends Command
             $good = $mark->safetyCopy() ?? ($wasDown ? null : $safety);
             $this->error($good !== null
                 ? 'To go back to the state before, restore '.$good.'.'
-                : 'To go back to the state before, restore the safety copy that the first red step named.');
+                : 'To go back to the state before, restore the safety copy that the first red step named. If its name begins with "unsure-", do not type it: tell Claude.');
             if ($wasDown) {
                 $this->error($marked
                     ? 'The newest copy, '.$safety.', holds the half-filled database. Do not use it.'

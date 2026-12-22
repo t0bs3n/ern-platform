@@ -766,7 +766,7 @@ class BackupTest extends TestCase
         Artisan::call('down');
 
         try {
-            $this->artisan('ern:restore-backup')->expectsOutputToContain('not "latest". Nothing was changed.')->assertFailed();
+            $this->artisan('ern:restore-backup')->expectsOutputToContain('not "latest". If its name begins with "unsure-", do not type it: tell Claude. Nothing was changed.')->assertFailed();
             $this->assertCount(1, $this->backups());
             $this->assertTrue(app()->isDownForMaintenance());
         } finally {

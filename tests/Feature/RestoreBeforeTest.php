@@ -142,6 +142,33 @@ class RestoreBeforeTest extends TestCase
         $this->assertSame(1, RestoreRoleDifference::query()->count());
     }
 
+    public function test_a_restore_on_a_site_that_was_down_without_a_mark_says_that_the_numbers_may_not_be_known(): void
+    {
+        $file = $this->backup();
+        Artisan::call('down');
+
+        $out = $this->restore($file);
+
+        $this->assertStringContainsString('The reference numbers and roles of before may not be known.', $out);
+        $this->assertStringContainsString('It is saved as unsure-', $out);
+    }
+
+    public function test_the_nightly_run_after_a_wrong_restore_leaves_slides_that_the_old_row_does_not_name(): void
+    {
+        $id = LectureProposal::factory()->create(['step' => 1, 'created_at' => now()->subMonths(13), 'step_changed_at' => now()->subMonths(13)])->id;
+        $folder = 'teaching/proposals/'.$id.'/slides-';
+        [$own, $newer] = [$folder.Str::random(40).'.pdf', $folder.Str::random(40).'.pdf'];
+        foreach ([$own, $newer] as $path) {
+            Storage::disk('local')->put($path, 'slides');
+        }
+        LectureProposal::query()->whereKey($id)->toBase()->update(['slides_path' => $own]);
+
+        $this->artisan('ern:delete-old-proposals')->assertSuccessful();
+
+        $this->assertNull(LectureProposal::find($id));
+        $this->assertSame([$newer], Storage::disk('local')->allFiles('teaching/proposals'));
+    }
+
     public function test_a_list_without_a_mark_does_not_count_and_goes_after_a_day(): void
     {
         $file = $this->backup();
