@@ -40,8 +40,8 @@ class NoPersonalDataInLogsTest extends TestCase
 
         // Role changes: give and remove the admin role, and a server-made admin.
         $confirmed = ['auth.password_confirmed_at' => now()->unix()];
-        $this->actingAs($admin)->withSession($confirmed)->put('/admin/members/'.$nora->id.'/roles', ['roles' => ['admin']])->assertRedirect('/admin/members/'.$nora->id);
-        $this->actingAs($admin)->withSession($confirmed)->put('/admin/members/'.$nora->id.'/roles', ['roles' => []])->assertRedirect('/admin/members/'.$nora->id);
+        $this->actingAs($admin)->withSession($confirmed)->put('/admin/members/'.$nora->id.'/roles', ['shown' => $nora->fresh()->roles->map(fn ($r) => $r->role->value)->all(), 'roles' => ['admin']])->assertRedirect('/admin/members/'.$nora->id);
+        $this->actingAs($admin)->withSession($confirmed)->put('/admin/members/'.$nora->id.'/roles', ['shown' => $nora->fresh()->roles->map(fn ($r) => $r->role->value)->all(), 'roles' => []])->assertRedirect('/admin/members/'.$nora->id);
         $this->assertEqualsCanonicalizing(['role_given', 'role_removed'], DB::table('member_admin_log')->pluck('action')->all());
         // The command makes only the first admin (R1-40), so the admins of this test step aside first.
         UserRole::where('role', Role::Admin->value)->delete();

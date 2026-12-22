@@ -5,13 +5,13 @@ namespace Tests\Feature\Logs;
 use App\Enums\Role;
 use App\Mail\AdminRoleAlert;
 use App\Members\ChangeRoles;
-use App\Members\DecisionException;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /** R1-38: every admin and the person learn when the admin role is given or removed. */
@@ -37,7 +37,7 @@ class AdminRoleAlertTest extends TestCase
 
     private function change(User $member, array $roles): void
     {
-        $this->actingAs($this->actor)->put('/admin/members/'.$member->id.'/roles', ['roles' => $roles])->assertRedirect();
+        $this->actingAs($this->actor)->put('/admin/members/'.$member->id.'/roles', ['shown' => $member->fresh()->roles->map(fn ($r) => $r->role->value)->all(), 'roles' => $roles])->assertRedirect();
     }
 
     /** @return list<string> */
@@ -81,7 +81,7 @@ class AdminRoleAlertTest extends TestCase
 
     public function test_a_refused_change_sends_no_alert(): void
     {
-        $this->actingAs($this->actor)->put('/admin/members/'.$this->actor->id.'/roles', ['roles' => []]);
+        $this->actingAs($this->actor)->put('/admin/members/'.$this->actor->id.'/roles', ['shown' => $this->actor->fresh()->roles->map(fn ($r) => $r->role->value)->all(), 'roles' => []]);
         $this->assertTrue($this->actor->fresh()->hasRole(Role::Admin));
 
         Mail::assertNothingSent();
@@ -94,8 +94,9 @@ class AdminRoleAlertTest extends TestCase
         try {
             app(ChangeRoles::class)($this->person, $this->actor, []);
             $this->fail('The last admin was removed.');
-        } catch (DecisionException) {
-            // Expected.
+        } catch (HttpException $e) {
+            // The one who asks is no admin (R1-44).
+            $this->assertSame(403, $e->getStatusCode());
         }
 
         Mail::assertNothingSent();
@@ -185,11 +186,11 @@ class AdminRoleAlertTest extends TestCase
     public function test_a_wrong_role_cannot_trigger_the_alert(): void
     {
         foreach ([User::factory()->create(), User::factory()->withRoles(Role::Editor)->create()] as $user) {
-            $this->actingAs($user)->put('/admin/members/'.$this->person->id.'/roles', ['roles' => ['admin']])->assertForbidden();
+            $this->actingAs($user)->put('/admin/members/'.$this->person->id.'/roles', ['shown' => $this->person->fresh()->roles->map(fn ($r) => $r->role->value)->all(), 'roles' => ['admin']])->assertForbidden();
         }
         auth()->logout();
         $this->flushSession();
-        $this->put('/admin/members/'.$this->person->id.'/roles', ['roles' => ['admin']])->assertRedirect('/members/sign-in');
+        $this->put('/admin/members/'.$this->person->id.'/roles', ['shown' => $this->person->fresh()->roles->map(fn ($r) => $r->role->value)->all(), 'roles' => ['admin']])->assertRedirect('/members/sign-in');
 
         Mail::assertNothingSent();
         $this->assertFalse($this->person->fresh()->hasRole(Role::Admin));
