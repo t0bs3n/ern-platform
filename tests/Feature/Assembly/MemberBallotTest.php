@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -329,6 +330,30 @@ class MemberBallotTest extends TestCase
         $response->assertStatus(503)->assertSee('Not counted.')->assertSee('Your vote was not stored. Please press &quot;Cast my vote&quot; again.', false);
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         $this->assertSame([['warning', 'A ballot could not be stored.', []]], $logged);
+    }
+
+    /** R8-41: the database fails during the ballot and again for the page after it. The log then names the member, so never the choice. */
+    public function test_a_database_that_stays_away_writes_no_choice_of_an_election_into_the_log(): void
+    {
+        $this->mock(CastBallot::class, fn ($mock) => $mock->shouldReceive('election')->andThrow(new BallotNotStored));
+        foreach ($this->candidates as $i => $candidate) {
+            DB::table('assembly_candidates')->where('id', $candidate->id)->update(['id' => 7700 + $i]);
+        }
+        $logged = '';
+        Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$logged) {
+            $logged .= $e->message.json_encode($e->context, JSON_PARTIAL_OUTPUT_ON_ERROR).($e->context['exception'] ?? '')."\n";
+        });
+        $member = $this->voter($this->assembly);
+        Schema::rename('assembly_candidates', 'assembly_candidates_away');
+
+        try {
+            $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => ['7700', '7702']])->assertStatus(500);
+        } finally {
+            Schema::rename('assembly_candidates_away', 'assembly_candidates');
+        }
+
+        $this->assertStringContainsString('assembly_candidates', $logged, 'the second failure is logged');
+        $this->assertDoesNotMatchRegularExpression('/770[0-2]/', $logged);
     }
 
     public function test_success_flash_is_exactly_your_vote_is_counted(): void

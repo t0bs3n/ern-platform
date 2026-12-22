@@ -503,6 +503,7 @@ What a restore does:
 - It replaces the whole database with the backup.
 - It updates the database to the current version.
 - It runs the automatic clean-ups again, such as deleting declined applications older than 30 days.
+- **General Assembly (R8-41):** results, attendance and changes made after the backup date are lost, and a confirmed vote can come back as a draft. If an assembly took place after the backup, do not hold a vote again and do not start the assembly. Compare with the signed minutes and tell Claude first. The safety copy from before the restore still has the results.
 - It deletes an application again if the member it became has left since (R1-65). Every other application that was decided after the backup is open again: the board decides it again.
 - Slides of lecture proposals that it deletes because they are too old stay on the server for 60 more days, where nobody can open them. So a wrong restore can be undone.
 - It applies every ended membership on the platform's list again, before the site comes back (see below). It prints how many.
