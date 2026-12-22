@@ -3,7 +3,10 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\Role;
+use App\Models\Assembly;
 use App\Models\MemberAdminLog;
+use App\Models\MemberMailing;
+use App\Models\MemberMailingFailure;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -20,8 +23,8 @@ class EndRequestHandledTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->admin = User::factory()->withRoles(Role::Admin)->create();
-        $this->member = User::factory()->create(['first_name' => 'Lukas', 'last_name' => 'Brandt', 'membership_end_requested_at' => now()->subDays(5)]);
+        $this->admin = User::factory()->withRoles(Role::Admin)->create(['approved_at' => now()->subYear()]);
+        $this->member = User::factory()->create(['first_name' => 'Lukas', 'last_name' => 'Brandt', 'approved_at' => now()->subYear(), 'membership_end_requested_at' => now()->subDays(5)]);
     }
 
     private function url(?User $member = null): string
@@ -129,5 +132,55 @@ class EndRequestHandledTest extends TestCase
                 ->assertDontSee('end a membership')
                 ->assertDontSee('21 days');
         }
+    }
+
+    /** An assembly whose invitation went out. */
+    private function invitation(array $mailing = [], string $status = Assembly::INVITED): MemberMailing
+    {
+        $assembly = (new Assembly)->forceFill(['title' => 'Invented assembly', 'format' => 'online', 'timezone' => 'Europe/Berlin', 'starts_at' => now()->addDays(30),
+            'video_link' => 'https://video.example.test/room', 'agenda' => 'One', 'status' => $status]);
+        $assembly->save();
+        $row = (new MemberMailing)->fill(['subject' => 'Invitation', 'body' => ''])->forceFill($mailing + ['kind' => 'invitation', 'assembly_id' => $assembly->id,
+            'status' => MemberMailing::SENT, 'finished_at' => now()->subDays(2), 'cursor_user_id' => 1000000]);
+        $row->save();
+        $assembly->forceFill(['invitation_mailing_id' => $row->id])->save();
+
+        return $row;
+    }
+
+    public function test_a_member_who_stays_after_the_invitation_went_out_is_listed_to_be_invited_by_letter(): void
+    {
+        $mailing = $this->invitation();
+
+        $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()->assertDontSee('Lukas Brandt');
+        $this->actingAs($this->admin)->delete($this->url())->assertSessionHas('status', fn (string $text) => str_contains($text, 'Invite them by letter'));
+
+        $this->assertSame([[$mailing->id, $this->member->id, 'missed']], MemberMailingFailure::all()->map(fn ($row) => [$row->mailing_id, $row->user_id, $row->reason])->all());
+        $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()
+            ->assertSee('Not invited yet, because they had asked to end their membership and then stayed (1):')->assertSee('Lukas Brandt');
+        $this->actingAs($this->admin)->get('/admin')->assertOk()->assertSee('1 member is invited in writing to Invented assembly');
+    }
+
+    public function test_only_an_invitation_that_went_past_the_member_counts(): void
+    {
+        $this->invitation(['finished_at' => now()->subDays(6)]); // before the request: they got it
+        $this->invitation([], Assembly::ENDED);
+        $this->invitation(['status' => MemberMailing::SENDING, 'finished_at' => null, 'cursor_user_id' => $this->member->id - 1]); // their turn is still to come
+        $this->actingAs($this->admin)->delete($this->url())->assertSessionHas('status', 'The request is marked as handled. The membership continues.');
+        $this->assertSame(0, MemberMailingFailure::count());
+
+        $this->member->forceFill(['membership_end_requested_at' => now()])->save();
+        $passed = $this->invitation(['status' => MemberMailing::SENDING, 'finished_at' => null, 'cursor_user_id' => $this->member->id]);
+        $this->actingAs($this->admin)->delete($this->url())->assertRedirect();
+        $this->assertSame([$passed->id], MemberMailingFailure::pluck('mailing_id')->all());
+    }
+
+    public function test_a_member_imported_after_the_invitation_is_listed_although_member_since_is_older(): void
+    {
+        $this->invitation();
+        User::factory()->create(['first_name' => 'Ina', 'last_name' => 'Imported', 'approved_at' => now()->subYears(3), 'imported_at' => now()]);
+        User::factory()->create(['first_name' => 'Olga', 'last_name' => 'Older', 'approved_at' => now()->subYears(3), 'imported_at' => now()->subYear()]);
+
+        $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()->assertSee('Ina Imported')->assertDontSee('Olga Older');
     }
 }

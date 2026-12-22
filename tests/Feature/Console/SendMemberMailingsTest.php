@@ -315,27 +315,30 @@ class SendMemberMailingsTest extends TestCase
         $this->assertSame(1, $fresh->refused_runs);
     }
 
-    /** @return array<string, array{int, ?string, bool}> */
+    /** @return array<string, array{int, ?string, string}> what three such answers for one member lead to, and for all members */
     public static function answerClasses(): array
     {
         return [
-            '550 5.1.1 bad mailbox' => [550, '5.1.1', true],
-            '551 5.1.6 moved' => [551, '5.1.6', true],
-            '553 5.1.3 bad address' => [553, '5.1.3', true],
-            '550 5.7.1 policy' => [550, '5.7.1', false],
-            '550 without enhanced code' => [550, null, false],
-            '552 5.1.1' => [552, '5.1.1', false],
-            '554 5.1.1' => [554, '5.1.1', false],
-            '554 5.7.1 sender rejected' => [554, '5.7.1', false],
-            '571 hosting block' => [571, '5.7.1', false],
-            '421 temporary' => [421, '4.1.1', false],
+            '550 5.1.1 bad mailbox' => [550, '5.1.1', 'address'],
+            '551 5.1.6 moved' => [551, '5.1.6', 'address'],
+            '553 5.1.3 bad address' => [553, '5.1.3', 'address'],
+            '550 5.2.1 mailbox switched off' => [550, '5.2.1', 'address'],
+            '550 5.1.0 perhaps our own sender address' => [550, '5.1.0', 'unclear'],
+            '550 5.1.8 our own sender address' => [550, '5.1.8', 'unclear'],
+            '550 5.7.1 policy' => [550, '5.7.1', 'unclear'],
+            '550 without enhanced code' => [550, null, 'unclear'],
+            '552 5.2.2 mailbox full' => [552, '5.2.2', 'unclear'],
+            '554 5.7.1 rejected' => [554, '5.7.1', 'unclear'],
+            '535 our sign-in' => [535, '5.7.8', 'never'],
+            '571 hosting block' => [571, '5.7.1', 'never'],
+            '421 temporary' => [421, '4.1.1', 'never'],
         ];
     }
 
     #[DataProvider('answerClasses')]
-    public function test_only_a_refusal_of_the_recipient_counts_toward_the_skip(int $code, ?string $enhanced, bool $counts): void
+    public function test_one_refused_member_does_not_hold_up_the_others(int $code, ?string $enhanced, string $kind): void
     {
-        [$bad] = $this->members(1);
+        [$bad, $next] = $this->members(2);
         $this->transport->failure = fn (string $to) => $to === $bad->email ? $this->answer($code, $enhanced, $to) : null;
         $mailing = $this->mailing();
 
@@ -344,9 +347,10 @@ class SendMemberMailingsTest extends TestCase
         }
 
         $fresh = $mailing->fresh();
-        if ($counts) {
+        if ($kind !== 'never') {
             $this->assertSame([$bad->id], MemberMailingFailure::pluck('user_id')->all());
             $this->assertSame(MemberMailing::SENT, $fresh->status);
+            $this->assertContains($next->email, $this->addressesSent());
         } else {
             $this->assertSame(0, MemberMailingFailure::count());
             $this->assertSame(MemberMailing::PAUSED, $fresh->status);
@@ -355,21 +359,45 @@ class SendMemberMailingsTest extends TestCase
         }
     }
 
-    public function test_another_kind_of_5xx_between_recipient_refusals_starts_the_count_again(): void
+    #[DataProvider('answerClasses')]
+    public function test_a_block_of_our_own_e_mails_lists_one_member_at_most_and_then_waits(int $code, ?string $enhanced, string $kind): void
     {
-        [$bad] = $this->members(1);
-        $answers = [$this->permanent($bad->email), $this->permanent($bad->email), $this->answer(554, '5.7.1'), $this->permanent($bad->email)];
-        $this->transport->failure = function (string $to) use (&$answers, $bad) {
-            return $to === $bad->email ? array_shift($answers) : null;
-        };
+        $members = $this->members(3);
+        $this->transport->failure = fn (string $to) => $this->answer($code, $enhanced, $to);
         $mailing = $this->mailing();
 
-        foreach (range(1, 4) as $unused) {
+        foreach (range(1, 20) as $unused) {
             $this->runJob();
         }
 
-        $this->assertSame(0, MemberMailingFailure::count());
-        $this->assertSame(1, $mailing->fresh()->refused_runs);
+        // An answer that names the address is about each member. Every other answer must not leave out one after the other.
+        $listed = ['address' => 4, 'unclear' => 1, 'never' => 0][$kind];
+        $fresh = $mailing->fresh();
+        $this->assertSame($listed, MemberMailingFailure::count());
+        $this->assertSame($kind === 'address' ? MemberMailing::SENT : MemberMailing::PAUSED, $fresh->status);
+        $this->assertLessThanOrEqual(MailingSender::PERMANENT_REFUSALS, $fresh->refused_runs);
+
+        // When the block is gone, the others get the e-mail.
+        $this->transport->failure = null;
+        $this->runJob();
+        $this->assertCount(4 - $listed, $this->addressesSent());
+        $this->assertSame(MemberMailing::SENT, $mailing->fresh()->status);
+        $this->assertSame($kind === 'address' ? 0 : 1, (int) in_array(end($members)->email, $this->addressesSent(), true));
+    }
+
+    public function test_two_unclear_refusals_with_a_sent_e_mail_between_them_are_both_listed(): void
+    {
+        [$a, , $c, $last] = $this->members(4);
+        $this->transport->failure = fn (string $to) => in_array($to, [$a->email, $c->email], true) ? $this->answer(550, null, $to) : null;
+        $mailing = $this->mailing();
+
+        foreach (range(1, 6) as $unused) {
+            $this->runJob();
+        }
+
+        $this->assertSame([$a->id, $c->id], MemberMailingFailure::orderBy('user_id')->pluck('user_id')->all());
+        $this->assertSame(MemberMailing::SENT, $mailing->fresh()->status);
+        $this->assertContains($last->email, $this->addressesSent());
     }
 
     public function test_the_refusal_count_belongs_to_the_member_and_restarts_for_another_member(): void
@@ -670,5 +698,32 @@ class SendMemberMailingsTest extends TestCase
         $this->assertSame(421, $warnings[0][2]['code']);
         $this->assertStringNotContainsString('mailbox unavailable', json_encode($this->logged).$out);
         $this->assertStringNotContainsString('member1@', json_encode($this->logged).$out);
+    }
+
+    public function test_a_mailing_that_cannot_go_on_by_itself_names_the_member_and_says_what_to_do(): void
+    {
+        $this->admin->forceFill(['email' => 'admin0@example.test'])->save();
+        [$a, $b] = $this->members(2);
+        $refuse = true;
+        $this->transport->failure = function (string $to) use (&$refuse, $a, $b) {
+            return $refuse && in_array($to, [$a->email, $b->email], true) ? $this->answer(550, null, $to) : null;
+        };
+        $mailing = $this->mailing();
+        $page = fn () => $this->actingAs($this->admin)->get(route('admin.members.mailings.edit', $mailing->id))->assertOk();
+
+        foreach (range(1, 4) as $unused) {
+            $this->runJob();
+        }
+        $page()->assertDontSee('three times, and the one before it as well');
+        foreach (range(1, 3) as $unused) {
+            $this->runJob();
+        }
+        $page()->assertSee('three times, and the one before it as well')->assertSee(e($b->full_name), false);
+
+        // With a working address sending goes on.
+        $refuse = false;
+        $this->runJob();
+        $this->assertSame(MemberMailing::SENT, $mailing->fresh()->status);
+        $page()->assertDontSee('three times, and the one before it as well');
     }
 }

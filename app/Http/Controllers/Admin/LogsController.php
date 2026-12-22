@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\SubmissionConflicts;
 use App\Http\Controllers\Controller;
 use App\Models\ContentLog;
 use App\Models\DatabaseLog;
 use App\Models\MemberAdminLog;
 use App\Models\TeamSignIn;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
@@ -20,14 +24,14 @@ class LogsController extends Controller
 
     private const PERSON = 'id,first_name,last_name,membership_ended_at';
 
-    public function index(string $log): View
+    public function index(Request $request, string $log): View
     {
         abort_unless(in_array($log, self::LOGS, true), 404);
 
         $lines = match ($log) {
             'members' => MemberAdminLog::with(['actor:'.self::PERSON, 'member:'.self::PERSON]),
             'database' => DatabaseLog::with(['actor:'.self::PERSON, 'publication:id']),
-            'content' => ContentLog::with('actor:'.self::PERSON),
+            'content' => $this->contentLog($request->user()),
             // The network value is never selected: it is personal data and nobody needs to read it.
             'sign-ins' => TeamSignIn::select(['id', 'member_id', 'created_at'])->with('member:'.self::PERSON),
         };
@@ -37,5 +41,20 @@ class LogsController extends Controller
             'log' => $log,
             'lines' => $lines->orderByDesc('id')->paginate(50),
         ]);
+    }
+
+    /**
+     * The content log without the lines about the admin's own submissions: they name the reviewers and show that a decision
+     * exists before it is sent. Nobody handles their own submission, admins included (release 5, R5-41).
+     *
+     * @return Builder<ContentLog>
+     */
+    private function contentLog(User $admin): Builder
+    {
+        return ContentLog::with('actor:'.self::PERSON)->where(fn (Builder $query) => $query
+            ->where('kind', '!=', ContentLog::KIND_SUBMISSION)
+            // The item of this one line is a count, not a submission.
+            ->orWhere('action', ContentLog::DELETED_BY_RULE)
+            ->orWhereNotIn('item_id', SubmissionConflicts::ownedBy($admin)->select('id')));
     }
 }

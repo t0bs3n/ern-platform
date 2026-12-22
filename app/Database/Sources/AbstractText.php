@@ -2,6 +2,7 @@
 
 namespace App\Database\Sources;
 
+use App\Support\PlainText;
 use SimpleXMLElement;
 
 /** Turns the abstracts and titles of the three sources into plain text (R2-15). */
@@ -18,13 +19,13 @@ final class AbstractText
         return self::finish(self::plain($text));
     }
 
-    /** Tags out, entities decoded, and tags out again: "&lt;b&gt;" must not come back as "<b>". */
+    /** Tags out, entities decoded, and tags out again: "&lt;b&gt;" must not come back as "<b>". "p&lt;0.05" stays "p<0.05". */
     private static function plain(string $text): string
     {
-        $text = strip_tags((string) preg_replace('#</#', ' </', $text));
+        $text = PlainText::withoutTags((string) preg_replace('#</#', ' </', $text));
         $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-        return strip_tags((string) preg_replace('#</#', ' </', $text));
+        return PlainText::withoutTags((string) preg_replace('#</#', ' </', $text));
     }
 
     /**

@@ -161,9 +161,9 @@ rollback() {
     smoke_checks
 }
 
-# The first admin (R0-11). The address travels on stdin, never as an argument, and is not printed.
+# The first admin (R0-11), on staging or live (R1-57). The address travels on stdin, never as an argument, and is not
+# printed. The command refuses when an admin exists. The workflow has asked for the word live and Tobi's approval for live.
 create_admin() {
-    [ "$TARGET" = staging ] || stop "The first admin is created on staging only."
     local email=""
     IFS= read -r email || true
     [ -n "$email" ] || stop "No e-mail address was given."

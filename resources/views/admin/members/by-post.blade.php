@@ -34,6 +34,9 @@
                     ['Invite by letter', $row['byPost']],
                     ['The e-mail could not be sent', $row['unusable']],
                 ];
+                if ($row['missed']->isNotEmpty()) {
+                    $parts[] = ['Not invited yet, because they had asked to end their membership and then stayed', $row['missed']];
+                }
                 if ($mailing->finished_at !== null) {
                     $parts[] = ['Joined after the invitation went out', $row['joined']];
                 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Members\MailingSender;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -119,5 +120,15 @@ class MemberMailing extends Model
     public function failures(): HasMany
     {
         return $this->hasMany(MemberMailingFailure::class, 'mailing_id');
+    }
+
+    /**
+     * The member whose e-mail the mail server keeps refusing, when sending cannot go on by itself (R8-39): refused three times,
+     * right after another member who was refused too. Null while the pause may still end by itself.
+     */
+    public function stuckAt(): ?User
+    {
+        return $this->status === self::PAUSED && $this->refused_runs >= MailingSender::PERMANENT_REFUSALS && $this->refused_user_id !== null
+            ? User::query()->find($this->refused_user_id) : null;
     }
 }

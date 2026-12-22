@@ -63,7 +63,7 @@
             <h2 class="x-card-h">General Assembly</h2>
             <p class="x-small" id="by-post-state">{{ $member->invite_by_post ? 'On since '.($member->invite_by_post_at?->format('j F Y') ?? 'an unknown date').'.' : 'Off.' }}</p>
             <label class="x-check" for="by-post"><input type="checkbox" id="by-post" name="invite_by_post" value="1" aria-describedby="by-post-help" @checked($member->invite_by_post)><span>Send assembly invitations by post, not by e-mail</span></label>
-            <p class="x-small x-muted" id="by-post-help">Only for a member who excluded e-mail by letter or e-mail to the board.</p>
+            <p class="x-small x-muted" id="by-post-help">Only for a member who excluded e-mail by letter or e-mail to the board, or whose address the mail server refuses.</p>
             <button class="btn btn-primary" type="submit">Save the invitation choice</button>
         </form>
         @endcan

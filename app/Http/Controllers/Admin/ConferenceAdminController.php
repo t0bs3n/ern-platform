@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Conference\ProgramTimeMissing;
+use App\Conference\ProgramTimes;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceCreateRequest;
@@ -17,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /** The Conference tab (R1-06): the conference team changes dates and details. */
@@ -123,11 +126,26 @@ class ConferenceAdminController extends Controller
             $conference->submission_deadline_at = $request->deadlineUtc();
             $conference->submission_strands = $strands === [] ? null : $strands;
         }
-        DB::transaction(function () use ($conference, $request) {
+        $loaded = $conference->getOriginal('timezone');
+        $kept = 0;
+        DB::transaction(function () use ($conference, $request, $loaded, &$kept) {
+            // Read under the lock: the zone the program's times were typed in.
+            $from = (string) Conference::query()->whereKey($conference->id)->lockForUpdate()->value('timezone');
+            if ($from !== $loaded) {
+                throw ValidationException::withMessages(['timezone' => ProgramTimes::ZONE_CHANGED]);
+            }
             $conference->save();
+            if ($from !== $conference->timezone) {
+                try {
+                    $kept = ProgramTimes::followZone($conference, $from, $conference->timezone);
+                } catch (ProgramTimeMissing $e) {
+                    throw ValidationException::withMessages(['timezone' => 'The program has a session or talk at '.$e->getMessage().', and this time does not exist in this time zone on that day because the clocks change. Change it in the program first.']);
+                }
+            }
             ContentLog::write(ContentLog::KIND_CONFERENCE, ContentLog::EDITED, $request->user()->id, $conference->id);
         });
 
-        return redirect()->route('admin.conference.index')->with('status', 'Saved: '.$conference->name);
+        return redirect()->route('admin.conference.index')->with('status', 'Saved: '.$conference->name
+            .($kept > 0 ? '. The time zone changed. The times in the program stay as they were typed. Check them.' : ''));
     }
 }

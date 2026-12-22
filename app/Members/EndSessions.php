@@ -10,7 +10,8 @@ use Illuminate\Support\Str;
  * Ends the sessions of one member (R1-30; R1-31 uses it for an ended membership).
  * Deletes the member's rows in the session table, except the given one, and gives a new remember token.
  * A row written again by a request that was already running is still caught by AuthenticateSession,
- * because every caller also changes the password hash.
+ * because the callers also change the password hash. Two-factor setup (R1-56) does not: there a request that is already
+ * running ends, and its session row is only updated, never written anew, so the session is gone after it.
  */
 final class EndSessions
 {
