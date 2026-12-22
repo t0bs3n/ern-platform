@@ -205,6 +205,9 @@ class DirectoryTest extends TestCase
         $this->actingAs($this->me)->get('/members/ada-viewer')->assertOk()
             ->assertSee('This is your page as other members see it.')
             ->assertDontSee('Send through ERN');
+        // Also when the own page is open to messages: otherwise that alone would refuse it (R1-69).
+        $this->me->forceFill(['open_to_collaboration' => true])->save();
+        $this->actingAs($this->me)->get('/members/ada-viewer')->assertOk()->assertDontSee('Send through ERN');
         $this->actingAs($this->me)->post('/members/ada-viewer/contact', ['contact_message' => 'Hello me'])->assertForbidden();
         Mail::assertNothingSent();
     }
