@@ -9,6 +9,7 @@ use App\Models\Conference;
 use App\Models\ConferenceSponsor;
 use App\Models\ContentLog;
 use App\Support\ImageRefused;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -24,6 +25,9 @@ use Throwable;
  */
 class ConferenceSponsorController extends Controller
 {
+    /** The columns the form shows and saves (R4-40). */
+    public const FORM_COLUMNS = ['name', 'level', 'link', 'agreed_on', 'position', 'shown'];
+
     public const NOT_A_LOGO = 'The logo must be a PNG or JPEG file. SVG files are not accepted.';
 
     public const TOO_MANY_PIXELS = 'The logo is too large. Choose one up to 4,000 by 4,000 pixels.';
@@ -117,6 +121,9 @@ class ConferenceSponsorController extends Controller
         try {
             $row = DB::transaction(function () use ($request, $conference, $sponsor, $data, $stored, $isNew) {
                 $row = $isNew ? $sponsor : ConferenceSponsor::query()->whereKey($sponsor->id)->lockForUpdate()->firstOrFail();
+                if (! $isNew) {
+                    SeenStamp::check($request, $row, self::FORM_COLUMNS);
+                }
                 $oldPath = $row->logo_path;
                 $wasShown = (bool) $row->shown;
                 $oldAgreed = $row->agreed_on?->toDateString();

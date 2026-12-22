@@ -523,10 +523,10 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 ### [H] R1-23 Cutover
 - Model: opus
 - Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35, R1-60 (the database in UTC, before real data is in it), R1-62, R1-63, R1-64
-- Tobi: After the ERNC27 decisions are out. Claude writes `docs/CUTOVER.md` with the steps for the day, the test of every redirect, the way back, and the archive of the old site. Tobi carries it out.
+- Tobi: After the ERNC27 decisions are out. Claude has written `docs/CUTOVER.md` (2026-12-22) with the steps for the day, the test of every redirect, the way back, and the archive of the old site. Tobi carries it out.
 - Also (security decisions, 7 December 2026): `docs/CUTOVER.md` sets live up first and runs the member import (R1-19) on live as a step of the day; real member data never goes to staging. Tobi ticks the "GitHub settings" checklist in `docs/DEPLOY.md` again, stores live's own SSH key (R1-35), gives live its own scheduler token of 64 characters, puts the backup public key into the live `.env` (R1-34), and does the hosting steps in `docs/HUMAN_TODO.md`, R1-23.
 - Also (R1-64): on live, check that the ERNC27 call text (page `ernc27-call-for-abstracts`) holds no link to the old form or to files of the old website, and that `/submission/` leads to the ERNC27 Submit tab, which says "The call is closed". ERNC27 authors send revised abstracts by e-mail to ernc@esportsresearch.net (Tobi, 22 December 2026; R1-68), so the move does not have to wait for 31 March 2027.
-- Also (full review, 2026-11-26): `public/.htaccess` strips a trailing slash before Laravel redirects, so an old address like `/conference/` takes two redirects. Test every redirect on staging and, if needed, answer the old addresses in one step.
+- Done (R1-70): old addresses with a slash at the end lead to their new page in one step.
 
 ---
 
@@ -769,6 +769,38 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Can: The platform closes the ERNC27 call at the right moment and says so. The call text says where revised abstracts go.
 - Do: a migration for the deadline and two lines of the call text, the same in the seeded content. `deadlineText()` says "(anywhere on Earth)" when the deadline is 23:59 in UTC-12.
 - Test: one second before and at the end; a deadline that the team changed stays.
+
+### [x] R1-69 The membership form is not kept by the browser, and missing tests (2026-12-22)
+- Model: sonnet
+- Needs: none. Must be done before the cutover (R1-23).
+- Found in the review of the finished code (`docs/ARCHITECTURE_REVIEW.md`, findings 19 and 21). Tobi gave the go-ahead on 22 December 2026.
+- Can: After an error page of the membership form, the Back button on a shared computer does not show what was typed.
+- Do:
+  - `no-store` for `/join`.
+  - Tests for the second checks inside the lock (review, deletion, contact, sending all decisions), three clean-ups of the restore, the fields of the concern form, extra bytes after the end of a backup copy, and "nobody writes to themselves".
+- Test: as above.
+
+### [x] R1-70 Old addresses in one step, and www (2026-12-22)
+- Model: opus
+- Needs: R1-18. Must be done before the cutover (R1-23).
+- Found while writing `docs/CUTOVER.md`.
+- Can: An old address leads to its new page in one step. `www.esportsresearch.net` leads to `esportsresearch.net`. The old feed address leads to the news feed.
+- Do: `public/.htaccess` no longer takes a slash off the end; a rule for `www`; lines for `feed` and for seven old pages in `config/redirects.php`; the page list of the old website in `docs/old-site-addresses.txt`.
+- Test: the rules in the file, `OldAddressesTest`, and once by hand on an Apache server.
+
+### [ ] R1-71 The news posts of the old website, with their full texts
+- Needs: R1-70. Must be done before the cutover (R1-23), while the old website is online.
+- Decided by Tobi on 22 December 2026: all public posts come over.
+- Can: Every one of the 69 public posts of the old website stands under News with its full text and its old date. Its old address leads to it.
+- Do:
+  - Read the 69 posts once from the public interface of the old website (`/wp-json/wp/v2/posts`) and turn them into Markdown files in `database/seeders/content/news/`. Published posts only, no drafts, no comments, nothing from behind the sign-in. The site itself never calls the old website.
+  - The ten posts that the platform has get their full text in place of the summary, but only where nobody has edited them. The other 59 are added. This must also reach staging, where the content is loaded already.
+  - Videos and players (YouTube, Spotify and others) become plain links. Nothing from other websites is loaded.
+  - Links to pages of the old website lead to the new page (`config/redirects.php`). Links to files under `/wp-content/` that will be gone are listed in the hand-over note.
+  - The wording stays as it was, also the spelling. Look at every post that shows an e-mail address, and leave out private ones.
+  - Old posts do not go out as something new: no e-mail, and the feed keeps its newest entries.
+- Pictures: left out at first. A news post holds one picture, and for many of the old ones it is not known who owns them. The hand-over note lists them, and Tobi says which ones ERN may use.
+- Test: 69 posts, each with a body longer than its summary; every address of a post in `docs/old-site-addresses.txt` leads to its post; an edited post is not overwritten; a second run adds nothing; no post holds an `iframe` or a script; the News page with 69 posts on a phone.
 
 ## Release 2: Database
 
@@ -1030,6 +1062,19 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `Teaching\Package`: load `publications.url`, so that theses and working papers without a DOI keep their address.
   - `PressCollector`: when more than 50 new headlines are left over, do not store the ETag and date, so that the next run collects the rest.
 - Test: one per point.
+
+### [x] R2-30 Old pages and unticked boxes in the database, and the list in the browser (2026-12-22)
+- Model: sonnet
+- Needs: R2-29.
+- Found in the review of the finished code (`docs/ARCHITECTURE_REVIEW.md`, findings 10, 11, 12, 16 and 18, and the open access box of 7). Tobi gave the go-ahead on 22 December 2026.
+- Can: An old page of an entry no longer deletes an abstract or a correction made in the meantime. Moving the saved list into the account deletes nothing that was not sent.
+- Do:
+  - The edit form carries a mark of the values it showed (`SeenStamp`, see R4-40).
+  - "Open access" that was unticked stays unticked after a form error.
+  - Two people adding the same DOI at the same moment: a message at the field.
+  - After "Undo", the check page shows the corrected entry.
+  - `browser_forget` names what the browser forgets, instead of what it keeps. The save buttons are painted again after the Back button.
+- Test: each point; an old page is refused and changes nothing.
 
 ### [H] R2-25 Release check on staging
 - Needs: R2-24, R2-21, R2-06, R2-27
@@ -1788,6 +1833,16 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The draft permission texts (`App\Teaching\PermissionTexts`, version unchanged until R3-27) add, in plain words: withdrawing the recording takes the unit offline at once; a video on YouTube or Twitch stays there until it is taken down there; withdrawing both slide permissions deletes the slides; the speaker's name and the title appear in the public program. Update `docs/privacy-release-3.md` part 6 to match.
 - Test: The box is required and its time stored; a hand-added proposal without it is left out of a publication and the line shows; a form proposal publishes as before; the new sentences appear where the permission texts are shown (My lectures, the admin form); existing tests asserting the old draft text are updated, not weakened.
 
+### [x] R3-35 Old unit pages after publishing, and materials after a deleted unit (2026-12-22)
+- Model: sonnet
+- Needs: R3-34.
+- Found in the review of the finished code (`docs/ARCHITECTURE_REVIEW.md`, findings 14 and 17). Tobi gave the go-ahead on 22 December 2026.
+- Can: A unit page opened before somebody saved and published is refused. A new unit can take the materials that a deleted unit had taken.
+- Do:
+  - `UnitDraft::stamp()` is the published version as a number below zero when there is no draft.
+  - Deleting a unit empties `materials_accepted_at` of its proposal, in the same transaction, proposal locked first.
+- Test: a save from the old page is refused; accept, delete, create again, accept.
+
 ### [H] R3-30 Release check on staging
 - Needs: R3-29, R3-32, R3-33, R3-34
 - Tobi: See `docs/HUMAN_TODO.md`, R3-30. Start the upload to staging. Give the tester the lecture team role in the rights editor. A person who did not build it works through `docs/checks/release-3.md`, with two e-mail addresses of their own. Findings go back to Claude as new tasks at the end of this release.
@@ -2259,6 +2314,18 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `MemberBallotController::ticks()` compares the ids in PHP and never sends them to the database. A fixed line in the restore and a paragraph in `docs/DEPLOY.md`.
 - Test: a ballot that fails and a database that stays away: no id in any log record.
 
+### [x] R8-42 A general mailing sends only the text that was shown, and tests of the ballot (2026-12-22)
+- Model: sonnet
+- Needs: R8-41.
+- Found in the review of the finished code (`docs/ARCHITECTURE_REVIEW.md`, findings 6, 8, 9, 13 and 15, and the topic boxes of 7). Tobi gave the go-ahead on 22 December 2026.
+- Can: "Send to all members" shows the text, and sends it only if it has not changed since the page was opened. An old member page does not write back the kind of membership.
+- Do:
+  - The confirmation page shows the e-mail and carries a mark of it; without the right mark nothing is sent. The same for the invitation to a General Assembly.
+  - The topic boxes of an assembly stay unticked after a form error.
+  - `SetMembershipKind` refuses an old page.
+  - Tests: the session text is decoded before the choice is looked for; the ballot number differs for the same member and vote; a changed count of one candidate stops "Confirm the result".
+- Test: each point.
+
 ### [H] R8-30 General Assembly on live
 - Needs: R8-29, R8-23, R8-26, R1-23
 - Tobi: See `docs/HUMAN_TODO.md`, R8-30. Upload to live with its button on GitHub (with the releases before it that are checked). Check that the kinds are loaded (prepare the first assembly as a draft, then check on the overview that the line "members have no kind of membership set" is gone, or use the filter "Kind not set" on the member list), and that the first invitation goes out at least 14 days before the assembly.
@@ -2717,6 +2784,16 @@ More answers from Tobi on 12 December 2026:
 - Do: `App\Conference\ProgramTimes`, in the same transaction as the save; a time that does not exist on the new day or in the new zone refuses the save. The status line says what moved.
 - Test: a move across the change of the clocks; a missing hour changes nothing; the new zone keeps 13:25, and another conference is not touched.
 
+### [x] R4-40 Old pages do not overwrite a colleague's work in the Conference tab (2026-12-22)
+- Model: sonnet
+- Needs: R4-39.
+- Found in the review of the finished code (`docs/ARCHITECTURE_REVIEW.md`, finding 5). Tobi gave the go-ahead on 22 December 2026.
+- Can: Whoever saves an abstract, a session or the conference details from an old page is told so, and nothing is saved.
+- Do:
+  - `App\Support\SeenStamp`: a hidden field with a hash of the stored values the form showed, compared under the lock. A refused form keeps the typed text and the old mark, so a second press is refused too.
+  - Also for sponsors, talks and items, and rooms (found by the review).
+- Test: one per form: the old page changes nothing, the page opened again saves.
+
 ### [H] R4-30 Release check on staging
 - Needs: R4-29, R4-37
 - Tobi: See `docs/HUMAN_TODO.md`, R4-30. Start the upload to staging. Give the tester the conference team role. A person who did not build it works through `docs/checks/release-4.md` on a computer and a phone, and Tobi reads the new wording listed in the hand-over notes and approves it or names changes. Findings go back to Claude as new tasks at the end of this release.
@@ -3131,6 +3208,15 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: Whoever declares a conflict of interest as the final editor no longer sees that submission, its reviews or its decision, and does not decide it, also after giving the role away.
 - Do: keep the person in `submission_editor_conflicts`. Hide the submission from them like their own: page, list, decision, sending, contact, deleting, reviewing, log, "Needs attention".
 - Test: giving the role away opens nothing; the list shows only the number; not offered as a reviewer.
+
+### [x] R5-44 A text sent when submissions are switched off stays on the page (2026-12-22)
+- Model: sonnet
+- Needs: R5-43.
+- Found in the review of the finished code (`docs/ARCHITECTURE_REVIEW.md`, finding 20). Tobi gave the go-ahead on 22 December 2026.
+- Can: If the team switches submissions off while an author types, the author sees the text and can copy it. Before, the buttons did nothing.
+- Do:
+  - A posted form never leads to another website. The page says "Submissions are not open here at the moment." and shows the text.
+- Test: all three buttons; nothing is stored; no link to the old form.
 
 ## Release 6: Feeds and calendar
 

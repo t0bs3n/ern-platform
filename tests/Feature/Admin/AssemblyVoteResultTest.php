@@ -720,4 +720,18 @@ class AssemblyVoteResultTest extends TestCase
         $vote->forceFill(['passed' => false])->save();
         $this->actingAs($this->admin)->get($this->path($this->assembly, $vote))->assertSee('is not elected.', false);
     }
+
+    /** R8-42 */
+    public function test_confirm_refuses_when_the_votes_of_one_candidate_differ(): void
+    {
+        [$vote, $c] = $this->election([3, 2, 1], 1);
+        $this->close($vote)->assertSessionHasNoErrors();
+        $c[1]->fresh()->forceFill(['votes' => 1])->save();
+
+        $this->confirm($vote)->assertSessionHasErrors(['vote' => Confirm::MISMATCH]);
+
+        $this->assertSame('closed', $vote->fresh()->status);
+        $this->assertSame(6, AssemblyVoter::query()->count());
+        $this->assertSame(6, AssemblyBallot::query()->count());
+    }
 }

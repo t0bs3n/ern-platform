@@ -133,10 +133,17 @@ class NoStoreTest extends TestCase
 
     public function test_public_pages_for_a_guest_are_unchanged(): void
     {
-        foreach (['/', '/join', '/database', '/news', '/imprint'] as $address) {
+        foreach (['/', '/database', '/news', '/imprint'] as $address) {
             $header = (string) $this->get($address)->headers->get('Cache-Control');
             $this->assertStringNotContainsString('no-store', $header, $address);
         }
+    }
+
+    /** R1-69: on a shared computer the Back button must not show what somebody typed into the membership form. */
+    public function test_the_membership_form_is_not_kept_by_the_browser(): void
+    {
+        $this->assertStringContainsString('no-store', (string) $this->get('/join')->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-store', (string) $this->from('/join')->post('/join', ['first_name' => 'Invented'])->headers->get('Cache-Control'));
     }
 
     public function test_a_deliberate_max_age_is_kept_and_a_plain_no_cache_is_replaced(): void

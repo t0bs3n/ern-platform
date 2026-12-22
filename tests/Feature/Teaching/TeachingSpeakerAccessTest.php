@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Models\User;
+use App\Teaching\UnitDraft;
 use App\Teaching\UnitPermissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -59,8 +60,8 @@ class TeachingSpeakerAccessTest extends TestCase
         $body = match (true) {
             $method === 'put' => ['permission_recording' => '1', 'permission_slides_share' => '1', 'permission_slides_adapt' => '1', 'permissions_paper_date' => '2026-11-02',
                 'permissions_stamp' => UnitPermissions::fingerprint($this->unit->fresh())],
-            $method === 'post' => ['slides' => $this->pdfFile(), 'draft_saved_at' => ''],
-            $method === 'delete' && str_ends_with($address, '/slides') => ['draft_saved_at' => ''],
+            $method === 'post' => ['slides' => $this->pdfFile(), 'draft_saved_at' => (string) UnitDraft::stamp($this->unit->fresh())],
+            $method === 'delete' && str_ends_with($address, '/slides') => ['draft_saved_at' => (string) UnitDraft::stamp($this->unit->fresh())],
             default => [],
         };
         // The fresh password check is not what this test is about: every signed-in user has it, so the roles are what decides.

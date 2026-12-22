@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\ContentLog;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -264,5 +265,23 @@ class ConferenceSubmissionSettingsTest extends TestCase
         $before = $this->snapshot();
         $this->send(null, $method)->assertRedirect('/members/sign-in');
         $this->assertSame($before, $this->snapshot());
+    }
+
+    /** R4-40 */
+    public function test_an_old_page_of_the_details_is_refused_and_changes_nothing(): void
+    {
+        $page = $this->actingAs($this->team())->get('/admin/conference/ernc28')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        $this->save(['theme' => 'A corrected theme', 'seen' => $m[1]])->assertSessionHasNoErrors();
+
+        $this->save(['theme' => 'The old theme', 'submission_word_limit' => '300', 'seen' => $m[1]])->assertSessionHasErrors(['seen' => SeenStamp::STALE]);
+        $this->assertSame('A corrected theme', $this->conference->fresh()->theme);
+        $this->assertSame(600, (int) $this->conference->fresh()->submission_word_limit);
+
+        // The page after the refusal still carries the old mark; opened again, it can save.
+        $this->get('/admin/conference/ernc28')->assertSee('name="seen" value="'.$m[1].'"', false);
+        $page = $this->get('/admin/conference/ernc28')->assertOk()->getContent();
+        preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m);
+        $this->save(['theme' => 'The next theme', 'seen' => $m[1]])->assertSessionHasNoErrors();
     }
 }

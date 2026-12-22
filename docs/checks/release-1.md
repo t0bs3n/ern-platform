@@ -25,13 +25,7 @@ Send the filled-in sheet to Tobi. He passes it to Claude, and each finding becom
 - **Expected limits, not faults:**
   - After five applications within an hour, the join page shows "Too many tries". If that happens, wait an hour.
   - The mockup shows more than this release builds. Only content that someone has entered appears on staging. Lists without entries are simply not shown.
-- **Not part of this release.** These answer "Page not found" for now:
-  - "Teaching" in the menu
-  - "Teaching library" and "Report a Concern" in the footer
-  - "Report a concern" on the Code of Conduct page, and the link "this anonymous form" in its text
-  - on the start page: "Teaching units for one class", "The autumn lecture series", "Run it as a course" and "Propose a lecture"
-
-  In the admin area, the tab "Teaching" says "This part of the admin area is being built." Do not report any of these as broken.
+- **Built since this sheet was written:** Teaching, Report a Concern and the later releases are on staging too. They have their own sheets in `docs/checks/`.
 - **The Database pages work but are empty on staging** until the import of release 2 (R2-25): the example publications are not loaded on the server. That is not a fault.
 
 ## As a visitor (not signed in)

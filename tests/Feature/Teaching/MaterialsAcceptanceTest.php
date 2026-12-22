@@ -2,13 +2,16 @@
 
 namespace Tests\Feature\Teaching;
 
+use App\Enums\Role;
 use App\Models\LectureProposal;
+use App\Models\SeriesLecture;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Models\User;
 use App\Teaching\DraftSaver;
 use App\Teaching\MaterialsAcceptance;
 use App\Teaching\ProposalLink;
+use App\Teaching\ProposalRetention;
 use App\Teaching\SpeakerPermissions;
 use App\Teaching\UnitDraft;
 use App\Teaching\UnitSlides;
@@ -652,5 +655,40 @@ class MaterialsAcceptanceTest extends TestCase
         $this->actingAs($this->team)->from('/somewhere-else')->post('/admin/teaching/units/'.$unit->id.'/accept', ['sent_at' => 'x'])
             ->assertRedirect('/admin/teaching/library');
         $this->assertStringNotContainsString('sent_at', (string) session()->previousUrl());
+    }
+
+    /** R3-35: what was accepted goes with a deleted unit, so a new unit can take the same materials again. */
+    public function test_after_the_unit_is_deleted_a_new_unit_can_take_the_materials(): void
+    {
+        [$proposal, $unit] = $this->sentUnit();
+        $this->accept($unit)->assertSessionHasNoErrors();
+        $this->assertNotNull($proposal->fresh()->materials_accepted_at);
+
+        $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs(User::factory()->withRoles(Role::Admin)->create())
+            ->delete('/admin/teaching/units/'.$unit->id)->assertSessionHas('status', 'The teaching unit is deleted.');
+        $this->assertNull($proposal->fresh()->materials_accepted_at);
+
+        $next = $this->unitFor($proposal->fresh());
+        $this->accept($next)->assertSessionHasNoErrors();
+        $this->assertNotNull($proposal->fresh()->materials_accepted_at);
+        $this->assertNotNull($next->fresh()->draft['slides_path'] ?? null);
+    }
+
+    /** R3-35: deleting the unit does not make the daily job delete the proposal, whose last activity was the acceptance. */
+    public function test_a_deleted_unit_does_not_shorten_the_keeping_of_the_proposal(): void
+    {
+        [$proposal, $unit] = $this->sentUnit();
+        $this->accept($unit)->assertSessionHasNoErrors();
+        SeriesLecture::query()->where('proposal_id', $proposal->id)->delete();
+        $long = now()->subMonths(13);
+        $columns = ['permissions_at', 'slides_uploaded_at', 'materials_changed_at', 'materials_sent_at', 'mat_reading_at', 'mat_questions_at', 'mat_activity_at'];
+        DB::table('lecture_proposals')->where('id', $proposal->id)->update(array_fill_keys($columns, $long) + ['step_changed_at' => $long, 'created_at' => $long, 'materials_accepted_at' => now()->subMonth()]);
+
+        $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs(User::factory()->withRoles(Role::Admin)->create())
+            ->delete('/admin/teaching/units/'.$unit->id)->assertSessionHas('status', 'The teaching unit is deleted.');
+
+        $this->assertNull($proposal->fresh()->materials_accepted_at);
+        $this->assertFalse(ProposalRetention::due(now())->whereKey($proposal->id)->exists());
+        $this->assertTrue(ProposalRetention::due(now()->addMonths(12))->whereKey($proposal->id)->exists());
     }
 }

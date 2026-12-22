@@ -9,6 +9,7 @@ use App\Models\ConferenceRoom;
 use App\Models\ConferenceSession;
 use App\Models\ContentLog;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MakesProgram;
@@ -435,5 +436,33 @@ class ConferenceProgramTest extends TestCase
         $this->actingAs($this->team)->post("{$this->base}/sessions/{$session->id}/items", ['title' => 'Welcome', 'starts' => '13:30', 'ends' => '13:40'])
             ->assertSessionHasErrors('starts', null, 'item');
         $this->assertSame(0, $session->slots()->count());
+    }
+
+    /** R4-40 */
+    public function test_an_old_page_of_a_session_is_refused_and_changes_nothing(): void
+    {
+        $session = $this->addSession();
+        $url = "{$this->base}/sessions/{$session->id}";
+        $page = $this->actingAs($this->team)->get($url)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        $this->actingAs($this->team)->put($url, $this->sessionBody(['title' => 'Corrected', 'seen' => $m[1]]))->assertSessionHasNoErrors();
+
+        $this->actingAs($this->team)->from($url)->followingRedirects()->put($url, $this->sessionBody(['title' => 'The old title', 'seen' => $m[1]]))
+            ->assertOk()->assertSee(SeenStamp::STALE)->assertSee('name="seen" value="'.$m[1].'"', false);
+        $this->assertSame('Corrected', $session->fresh()->title);
+    }
+
+    /** R4-40 */
+    public function test_an_old_page_does_not_rename_a_room_back(): void
+    {
+        $room = $this->makeRoom($this->conference, 'Main Hall (example)', 1);
+        $url = "{$this->base}/rooms/{$room->id}";
+        $page = $this->actingAs($this->team)->get($this->base)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        $this->put($url, ['name' => 'Hall B (example)', 'position' => '1', 'room_form' => $room->id, 'seen' => $m[1]])->assertSessionHasNoErrors();
+
+        $old = ['name' => 'Main Hall (example)', 'position' => '2', 'room_form' => (string) $room->id, 'seen' => $m[1]];
+        $this->from($this->base)->followingRedirects()->put($url, $old)->assertOk()->assertSee(SeenStamp::STALE)->assertSee('name="seen" value="'.$m[1].'"', false);
+        $this->assertSame('Hall B (example)', $room->fresh()->name);
     }
 }

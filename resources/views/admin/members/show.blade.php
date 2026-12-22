@@ -30,6 +30,7 @@
             @if ($ordinarySince ?? null)
                 <p class="x-small" id="ordinary-since">Ordinary member since {{ $ordinarySince['applied'] }}, by the General Assembly of {{ $ordinarySince['assembly'] }}.</p>
             @endif
+            <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($member, \App\Members\SetMembershipKind::FORM_COLUMNS) }}">
             <fieldset class="x-fieldset" id="f-kind" @if ($kindError) aria-describedby="f-kind-err" @endif>
                 <legend>Kind of membership</legend>
                 @foreach (\App\Members\MembershipKind::cases() as $kind)

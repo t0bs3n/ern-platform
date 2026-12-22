@@ -20,6 +20,7 @@
                     </div>
                 @elseif ($state === 'not-here')
                     @include('conferences.submit._not-here')
+                    @include('conferences.submit._your-text')
                 @elseif ($state === 'closed')
                     <div class="x-card x-notice" role="status">
                         <x-icon name="clock" />
@@ -28,12 +29,7 @@
                             <p class="x-small" style="margin:.125rem 0 0">Submissions for {{ $conference->name }} closed on {{ $window->deadlineText() }}.</p>
                         </div>
                     </div>
-                    @if ($abstract !== null)
-                        <div class="x-card">
-                            <p class="x-small x-muted" style="margin-bottom:.75rem">Your text is still here, so that you can copy it. Nothing was stored.</p>
-                            @include('conferences.submit._abstract', ['abstract' => $abstract, 'level' => 2])
-                        </div>
-                    @endif
+                    @include('conferences.submit._your-text')
                 @elseif ($state === 'preview')
                     @include('conferences.submit._preview', ['action' => route('conferences.submit.send', $conference)])
                 @else

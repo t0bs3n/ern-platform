@@ -45,7 +45,7 @@ class TeachingRecordingEditorTest extends TestCase
             'level' => 'Master', 'prerequisites' => 'None', 'outcomes' => 'One outcome',
             'recording_url' => self::LINK, 'recording_minutes' => '45', 'recorded_on' => '2026-11-05', 'recorded_where' => 'at ERNC26',
             'chapters' => "0:00 Introduction\n9:30 Laboratory and field", 'transcript' => "0:12 Welcome\n0:20 Next point", 'transcript_checked' => '0',
-            'draft_saved_at' => (string) ($this->unit->fresh()->draft_saved_at?->getTimestamp() ?? ''),
+            'draft_saved_at' => (string) UnitDraft::stamp($this->unit->fresh()),
         ];
     }
 

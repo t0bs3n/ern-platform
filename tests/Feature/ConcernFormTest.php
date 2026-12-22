@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Mail\ConcernReport;
 use App\Models\User;
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
@@ -612,5 +613,17 @@ class ConcernFormTest extends TestCase
         $this->post('/report-a-concern', $this->report())->assertStatus(419);
         $this->sendChecked($this->report())->assertRedirect('/report-a-concern');
         Mail::assertSentCount(1);
+    }
+
+    /** R1-69: the exception handler must name every field of the form, in case one day an error does send the form back. */
+    public function test_no_field_of_the_form_is_ever_kept_in_the_session(): void
+    {
+        $handler = app(ExceptionHandler::class);
+        $dontFlash = (new \ReflectionProperty($handler, 'dontFlash'))->getValue($handler);
+        $html = $this->get('/report-a-concern')->assertOk()->getContent();
+        preg_match_all('/name="(concern_[a-z_]+)(?:\[\])?"/', $html, $m);
+
+        $this->assertNotEmpty($m[1]);
+        $this->assertSame([], array_values(array_diff(array_unique($m[1]), $dontFlash)));
     }
 }

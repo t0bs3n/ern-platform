@@ -7,6 +7,7 @@ use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\PublicationCandidate;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,9 @@ final class CandidateQueue
 
     /** The entry fields a candidate brings, and the ones the check page may change. */
     private const TEXT_FIELDS = ['type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language'];
+
+    /** The columns of an entry that the check page shows and saves (R2-30). */
+    public const FORM_COLUMNS = [...self::TEXT_FIELDS, 'topic', 'open_access'];
 
     /** How many articles wait. Counted once per request: the overview, its tile and the tab bar all show it. */
     public static function openCount(): int
@@ -102,16 +106,28 @@ final class CandidateQueue
             return new QueueOutcome('Not published: the database has this article already.');
         }
 
-        $fields = $this->fields($candidate, $input);
+        $fields = $this->fields($candidate, $input) + array_intersect_key($input, [SeenStamp::FIELD => true]);
         $rules = DatabaseEntryRequest::fieldRules($candidate->publication_id, withSummary: false);
         $rules['topic'] = ['required', Rule::in(Publication::TOPICS)];
         $validator = Validator::make($fields, $rules, DatabaseEntryRequest::fieldMessages());
         if ($validator->fails()) {
+            if ($candidate->publication_id !== null) {
+                // The entry may have been corrected since: the short "Publish" leads to a page that shows it as it is now,
+                // and a full form without a mark does not get a fresh one.
+                $fields = isset($input['title']) ? $fields + [SeenStamp::FIELD => 'none'] : ['topic' => $fields['topic'] ?? null];
+            }
+
             return new QueueOutcome('Not published: check the marked fields first.', $validator->errors()->toArray(), $fields);
         }
         $data = $validator->validated();
 
-        $entry = $candidate->publication_id ? Publication::find($candidate->publication_id) : null;
+        $entry = $candidate->publication_id ? Publication::query()->whereKey($candidate->publication_id)->lockForUpdate()->first() : null;
+        // Corrected under Entries while the check page was open (R2-30). A check page from before the first publishing has no mark;
+        // the short "Publish" in the list sends the topic only and is not refused.
+        if ($entry !== null && (isset($input[SeenStamp::FIELD]) || isset($input['title']))
+            && ($input[SeenStamp::FIELD] ?? null) !== SeenStamp::of($entry, self::FORM_COLUMNS)) {
+            return new QueueOutcome('Not published.', [SeenStamp::FIELD => [SeenStamp::STALE]], $fields + [SeenStamp::FIELD => 'none']);
+        }
         if ($entry !== null) {
             // Published once, undone, and published again: the same entry comes back with the same address.
             // Only what the form sent is written, so corrections made under Entries in between stay.

@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -217,5 +218,74 @@ class DatabaseEntriesTest extends TestCase
 
         $row = DatabaseLog::sole();
         $this->assertSame([$lead->id, 'edited', $this->entry->id, null], [$row->actor_id, $row->action, $row->publication_id, $row->detail]);
+    }
+
+    /** R2-30 */
+    public function test_an_unticked_open_access_box_stays_unticked_after_a_refused_save(): void
+    {
+        $this->entry->forceFill(['open_access' => true])->save();
+        $url = '/admin/database/entries/'.$this->entry->id;
+        $box = '/<input(?=[^>]*type="checkbox")(?=[^>]*name="open_access")[^>]*>/';
+        $page = $this->actingAs($this->lead())->get($url)->assertOk()->assertSee('<input type="hidden" name="open_access" value="0">', false)->getContent();
+        $this->assertSame(1, preg_match($box, $page, $m));
+        $this->assertStringContainsString('checked', $m[0]);
+
+        $again = $this->from($url)->followingRedirects()->put($url, $this->form(['title' => '', 'open_access' => '0']))->assertOk()->getContent();
+        $this->assertSame(1, preg_match($box, $again, $m));
+        $this->assertStringNotContainsString('checked', $m[0]);
+
+        $this->put($url, $this->form(['open_access' => '0']))->assertSessionHasNoErrors();
+        $this->assertFalse((bool) $this->entry->fresh()->open_access);
+    }
+
+    /** R2-30 */
+    public function test_an_old_page_of_an_entry_is_refused_and_changes_nothing(): void
+    {
+        $url = '/admin/database/entries/'.$this->entry->id;
+        $page = $this->actingAs($this->lead())->get($url)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        $this->put($url, $this->form(['title' => 'Corrected by a colleague', 'seen' => $m[1]]))->assertSessionHasNoErrors();
+
+        $this->put($url, $this->form(['title' => 'The old title', 'seen' => $m[1]]))->assertSessionHasErrors(['seen' => SeenStamp::STALE]);
+        $this->assertSame('Corrected by a colleague', $this->entry->fresh()->title);
+
+        // An abstract that was loaded while the page was open stays (finding 10).
+        $page = $this->get($url)->getContent();
+        $page = $this->get($url)->assertOk()->getContent();
+        preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m);
+        $this->entry->fresh()->forceFill(['abstract' => 'An invented abstract that was loaded.'])->save();
+        $this->put($url, $this->form(['abstract' => '', 'seen' => $m[1]]))->assertSessionHasErrors('seen');
+        $this->assertSame('An invented abstract that was loaded.', $this->entry->fresh()->abstract);
+    }
+
+    /** R2-30: somebody else takes the DOI between the check of the form and the save. */
+    public function test_a_doi_taken_at_the_same_moment_is_a_message_and_not_an_error_page(): void
+    {
+        $armed = true;
+        $take = function (Publication $row) use (&$armed): void {
+            if ($armed && $row->doi === '10.9999/raced') {
+                $armed = false;
+                Publication::factory()->create(['doi' => '10.9999/raced']);
+            }
+        };
+        Publication::updating($take);
+        Publication::creating($take);
+        $url = '/admin/database/entries/'.$this->entry->id;
+
+        $this->actingAs($this->lead())->from($url)->put($url, $this->form(['title' => 'Not saved', 'doi' => '10.9999/raced']))
+            ->assertRedirect($url)->assertSessionHasErrors(['doi' => 'Another entry has this DOI already.']);
+        $this->assertFalse($armed);
+        $this->assertSame('10.9999/stress', $this->entry->fresh()->doi);
+        $this->assertNotSame('Not saved', $this->entry->fresh()->title);
+
+        // The same when an entry is added.
+        Publication::where('doi', '10.9999/raced')->delete();
+        $armed = true;
+        $count = Publication::count();
+        $this->from('/admin/database/entries/new')->post('/admin/database/entries', $this->form(['title' => 'Not added', 'doi' => '10.9999/raced']))
+            ->assertRedirect('/admin/database/entries/new')->assertSessionHasErrors(['doi' => 'Another entry has this DOI already.']);
+        $this->assertFalse($armed);
+        $this->assertSame($count + 1, Publication::count());
+        $this->assertSame(0, Publication::where('title', 'Not added')->count());
     }
 }

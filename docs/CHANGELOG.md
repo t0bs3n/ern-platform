@@ -269,3 +269,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R5-43: Whoever declares a conflict of interest as the final editor no longer sees that submission, also after giving the role away.
 - 2026-12-22 R8-41: A database failure during an election never writes the ticked candidates into the log. A restore warns that later results are lost.
 - 2026-12-22 R1-68: The ERNC27 call ends at the end of 4 January 2027 anywhere on Earth, and the call text says that revised abstracts come by e-mail.
+- 2026-12-22 R4-40: Whoever saves an abstract, a session or the conference details from an old page is told so, and nothing is saved.
+- 2026-12-22 R8-42: "Send to all members" shows the text, and sends it only if it has not changed since the page was opened. An old member page does not write back the kind of membership.
+- 2026-12-22 R2-30: An old page of an entry no longer deletes an abstract or a correction made in the meantime. Moving the saved list into the account deletes nothing that was not sent.
+- 2026-12-22 R3-35: A unit page opened before somebody saved and published is refused. A new unit can take the materials that a deleted unit had taken.
+- 2026-12-22 R5-44: If the team switches submissions off while an author types, the author sees the text and can copy it. Before, the buttons did nothing.
+- 2026-12-22 R1-69: After an error page of the membership form, the Back button on a shared computer does not show what was typed.
+- 2026-12-22 R1-70: Old addresses lead to their new page in one step, and www leads to the address without www.
+- 2026-12-22 R1-23 (Claude's part): The plan for the move to the new platform, `docs/CUTOVER.md`. The move itself waits for Tobi.

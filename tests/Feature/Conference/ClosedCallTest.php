@@ -32,7 +32,9 @@ class ClosedCallTest extends TestCase
     {
         $this->travelTo('2027-03-10 04:58:59');
         $this->get('/conferences/exnext/submit')->assertRedirect(self::OLD);
-        $this->send($this->valid())->assertRedirect(self::OLD);
+        // A posted form stays here (R5-44): the browser would block the way to another website after a form.
+        $this->send($this->valid())->assertOk()->assertSee('Submissions are not open here at the moment.')
+            ->assertSee('Your text is still here, so that you can copy it. Nothing was stored.')->assertDontSee(self::OLD);
 
         $this->travelTo('2027-03-10 04:59:00');
         $this->get('/conferences/exnext/submit')->assertOk()->assertSee('The call is closed.')
@@ -101,10 +103,10 @@ class ClosedCallTest extends TestCase
         config(['app.url' => 'https://example.test']);
         foreach (['https://example.test/submission/', 'https://www.example.test/submission/', 'https://EXAMPLE.test/submission', ''] as $own) {
             config(['ern.submission_url' => $own]);
-            $this->get('/conferences/exnext/submit')->assertOk()->assertSee('Submissions are not open here yet.')->assertDontSee('/submission/', false);
+            $this->get('/conferences/exnext/submit')->assertOk()->assertSee('Submissions are not open here at the moment.')->assertDontSee('/submission/', false);
         }
         $this->conference->forceFill(['submission_deadline_at' => null])->save();
-        $this->get('/conferences/exnext/submit')->assertOk()->assertSee('Submissions are not open here yet.');
+        $this->get('/conferences/exnext/submit')->assertOk()->assertSee('Submissions are not open here at the moment.');
         $this->get('/conferences')->assertOk()->assertDontSee('Submit an Abstract');
     }
 

@@ -10,6 +10,10 @@
 
     RewriteEngine On
 
+    # R1-70: www.esportsresearch.net is the same site, in one step and with one sign-in.
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -18,10 +22,8 @@
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
-    # Redirect Trailing Slashes If Not A Folder...
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_URI} (.+)/$
-    RewriteRule ^ %1 [L,R=301]
+    # R1-70: no rule takes a slash off the end of an address. The old website (WordPress) did the opposite, so a browser that
+    # remembers its permanent redirect would go round in a circle. The application answers both forms.
 
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d

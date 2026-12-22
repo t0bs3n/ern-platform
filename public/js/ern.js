@@ -286,11 +286,11 @@
         var saveBoxes = all('[data-browser-save]');
         var listBox = one('[data-browser-list]');
         var moveForm = one('[data-browser-move]');
-        var keepBox = one('[data-browser-keep]');
+        var forgetBox = one('[data-browser-forget]');
         var searchButtons = all('[data-browser-search]');
         var searchBox = one('[data-browser-searches]');
         var countHooks = all('[data-browser-count]');
-        if (!saveBoxes.length && !listBox && !moveForm && !keepBox && !searchButtons.length && !searchBox && !countHooks.length) { return; }
+        if (!saveBoxes.length && !listBox && !moveForm && !forgetBox && !searchButtons.length && !searchBox && !countHooks.length) { return; }
         var texts = document.getElementById('browser-list-text');
         var text = function (name) { return texts ? texts.getAttribute('data-' + name) : ''; };
 
@@ -438,6 +438,14 @@
                 });
             });
             paint();
+            // The Back button can bring the page back from the browser's memory, with buttons from before a change.
+            window.addEventListener('pageshow', function (event) {
+                var latest = event.persisted ? load() : null;
+                if (latest === null) { return; }
+                list = latest;
+                paint();
+                showCount();
+            });
         }
 
         // The saved page for visitors: the list from this browser, written with textContent only.
@@ -557,18 +565,18 @@
             });
         }
 
-        // After a move the server names what the browser keeps (what a full library refused): forget the rest.
-        if (keepBox) {
-            var keep = null;
-            try { keep = JSON.parse(keepBox.getAttribute('data-browser-keep')); } catch (e) { keep = null; }
-            if (keep && Array.isArray(keep.slugs) && Array.isArray(keep.searches)) {
-                var remaining = list.filter(function (entry) { return keep.slugs.indexOf(entry.slug) >= 0; });
+        // After a move the server names what the browser forgets. What another tab saved in the meantime was not sent and stays.
+        if (forgetBox) {
+            var forget = null;
+            try { forget = JSON.parse(forgetBox.getAttribute('data-browser-forget')); } catch (e) { forget = null; }
+            if (forget && Array.isArray(forget.slugs) && Array.isArray(forget.searches)) {
+                var remaining = list.filter(function (entry) { return forget.slugs.indexOf(entry.slug) < 0; });
                 if (store(remaining)) {
                     list = remaining;
                     if (drawList) { drawList(); }
                     showCount();
                 }
-                var staying = searches.filter(function (entry) { return keep.searches.indexOf(entry.key) >= 0; });
+                var staying = searches.filter(function (entry) { return forget.searches.indexOf(entry.key) < 0; });
                 if (storeSearches(staying)) {
                     searches = staying;
                     if (drawSearches) { drawSearches(); }
@@ -1069,6 +1077,14 @@
                 say(added ? text('added') : text('removed'));
                 redraw(list);
             });
+        });
+        // The Back button can bring the page back from the browser's memory, with buttons from before a change.
+        window.addEventListener('pageshow', function (event) {
+            var latest = event.persisted ? read() : null;
+            if (latest === null) { return; }
+            var list = latest[slug] || [];
+            buttons.forEach(function (button) { paint(button, list.indexOf(slotOf(button)) >= 0); });
+            redraw(list);
         });
     })();
     // End of the guest agenda block.

@@ -5,9 +5,11 @@ namespace Tests\Feature\Admin;
 use App\Enums\Role;
 use App\Mail\WelcomeMember;
 use App\Members\MembershipKind;
+use App\Members\SetMembershipKind;
 use App\Models\MemberAdminLog;
 use App\Models\MembershipApplication;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
@@ -429,5 +431,20 @@ class MembershipKindTest extends TestCase
             ->assertSee('as an honorary member')
             ->assertSee('Removed the honorary mark of')
             ->assertSee('Lukas Brandt');
+    }
+
+    /** R8-42 */
+    public function test_an_old_member_page_does_not_write_back_a_kind_that_changed(): void
+    {
+        $page = $this->actingAs($this->admin)->get('/admin/members/'.$this->member->id)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        $this->member->forceFill(['membership_kind' => MembershipKind::Ordinary, 'honorary' => true])->save();
+
+        $this->save(['kind' => 'extraordinary', 'seen' => $m[1]])->assertSessionHasErrors(['kind' => SeenStamp::STALE]);
+        $this->assertSame(MembershipKind::Ordinary, $this->member->fresh()->membership_kind);
+        $this->assertTrue((bool) $this->member->fresh()->honorary);
+
+        $this->save(['kind' => 'extraordinary', 'seen' => SeenStamp::of($this->member->fresh(), SetMembershipKind::FORM_COLUMNS)])->assertSessionHasNoErrors();
+        $this->assertSame(MembershipKind::Extraordinary, $this->member->fresh()->membership_kind);
     }
 }

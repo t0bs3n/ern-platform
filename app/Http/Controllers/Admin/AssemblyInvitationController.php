@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\AssemblyInvitation;
 use App\Members\MailingRecipients;
 use App\Members\MailingSender;
 use App\Models\Assembly;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
+use App\Support\SeenStamp;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +31,14 @@ class AssemblyInvitationController extends Controller
 
     public const TOO_CLOSE_MESSAGE = '14 whole days must lie between today and the assembly. Move the date, or the assembly is not properly called (statutes § 13 (4)).';
 
+    public const CHANGED_MESSAGE = 'The assembly changed after you opened this page. Nothing was sent. Read the invitation again, then send it.';
+
+    /** Everything that members read in the invitation: only what the page showed goes out (R8-42). */
+    public const SENT_COLUMNS = [
+        'title', 'format', 'starts_at', 'timezone', 'place', 'video_link', 'agenda', 'board_message',
+        'names_statutes', 'names_dissolution', 'names_merger', 'names_legal_form',
+    ];
+
     public const STARTED_MESSAGE = 'The invitation is going out. The e-mails go out in small batches over the next minutes.';
 
     public function confirm(Assembly $assembly, MailingRecipients $recipients): View|RedirectResponse
@@ -39,6 +49,8 @@ class AssemblyInvitationController extends Controller
 
         return view('admin.assembly.invite', [
             'assembly' => $assembly,
+            'invitation' => (new AssemblyInvitation($assembly->invitationSubject(), (string) $assembly->board_message, $assembly))->partialData(),
+            'seen' => SeenStamp::of($assembly, self::SENT_COLUMNS),
             'enabled' => MailingSender::enabled(),
             'tooClose' => ! $assembly->mayInviteToday(),
             'emailCount' => $recipients->byEmail()->count(),
@@ -63,6 +75,9 @@ class AssemblyInvitationController extends Controller
                 }
                 if (! $locked->mayInviteToday()) {
                     return self::TOO_CLOSE_MESSAGE;
+                }
+                if (SeenStamp::isOld($request, $locked, self::SENT_COLUMNS, required: true)) {
+                    return self::CHANGED_MESSAGE;
                 }
                 $emailCount = $recipients->byEmail()->count();
                 if ($emailCount + $recipients->byPost()->count() === 0) {
@@ -98,6 +113,10 @@ class AssemblyInvitationController extends Controller
         } catch (UniqueConstraintViolationException) {
             // Two admins at the same moment: the other one was first.
             $error = self::SECOND_MESSAGE;
+        }
+
+        if ($error === self::CHANGED_MESSAGE) {
+            return redirect()->route('admin.assembly.invite', $assembly)->withErrors(['assembly' => $error]);
         }
 
         $back = redirect()->route('admin.assembly.edit', $assembly);

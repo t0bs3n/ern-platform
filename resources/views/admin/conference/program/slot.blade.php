@@ -9,6 +9,7 @@
         action="{{ route('admin.conference.program.talks.update', [$conference, $session, $slot]) }}">
         @csrf
         @method('PUT')
+        <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($slot, \App\Http\Controllers\Admin\ConferenceProgramSlotController::FORM_COLUMNS) }}">
         <div class="x-row x-between">
             <h2 class="x-card-h" style="margin:0">Edit {{ $slot->label() }}</h2>
             <a class="x-link" href="{{ route('admin.conference.program.talks.index', [$conference, $session]) }}">Back to the talks</a>

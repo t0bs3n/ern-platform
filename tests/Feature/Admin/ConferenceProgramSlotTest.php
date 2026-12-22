@@ -12,6 +12,7 @@ use App\Models\ConferenceSession;
 use App\Models\ConferenceSlot;
 use App\Models\ContentLog;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -484,5 +485,19 @@ class ConferenceProgramSlotTest extends TestCase
 
         $slot = ConferenceSlot::where('conference_abstract_id', $abstract->id)->firstOrFail();
         $this->assertSame('2027-11-07 05:30:00', $slot->starts_at->utc()->format('Y-m-d H:i:s'));
+    }
+
+    /** R4-40 */
+    public function test_an_old_page_does_not_move_a_talk_back(): void
+    {
+        $talk = $this->makeSlot($this->session, $this->hallA, $this->abstract(), '2027-11-09 18:30:00', '2027-11-09 18:50:00');
+        $url = $this->url("/{$talk->id}");
+        $page = $this->actingAs($this->team)->get($url)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        $this->put($url, ['room_id' => $this->hallB->id, 'starts' => '13:40', 'ends' => '14:00', 'seen' => $m[1]])->assertSessionHasNoErrors();
+
+        $this->put($url, ['room_id' => $this->hallA->id, 'starts' => '13:30', 'ends' => '13:50', 'seen' => $m[1]])->assertSessionHasErrors(['seen' => SeenStamp::STALE]);
+        $this->assertSame($this->hallB->id, $talk->fresh()->conference_room_id);
+        $this->assertSame('18:40', $talk->fresh()->starts_at->utc()->format('H:i'));
     }
 }

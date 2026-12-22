@@ -4,10 +4,12 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\LogLines;
 use App\Enums\Role;
+use App\Http\Controllers\Admin\MemberMailingSendController;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -43,6 +45,34 @@ class MemberMailingSendTest extends TestCase
         return $this->withSession(['auth.password_confirmed_at' => now()->unix()])->actingAs($this->admin);
     }
 
+    /** @return array{seen: string} What the confirmation page carries. */
+    private function seen(MemberMailing $mailing): array
+    {
+        return ['seen' => SeenStamp::of($mailing->fresh(), MemberMailingSendController::SENT_COLUMNS)];
+    }
+
+    /** R8-42: only the text that the page showed goes out. */
+    public function test_a_text_that_changed_after_the_page_was_opened_is_not_sent(): void
+    {
+        $mailing = $this->mailing();
+        $page = $this->asAdmin()->get('/admin/members/mailings/'.$mailing->id.'/send')->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        $address = '/admin/members/mailings/'.$mailing->id.'/send';
+
+        $mailing->fresh()->update(['body' => 'Half a sentence that another admin']);
+        foreach ([['seen' => $m[1]], [], ['seen' => ['x']]] as $body) {
+            $this->asAdmin()->post($address, $body)->assertRedirect($address)
+                ->assertSessionHasErrors(['mailing' => 'The text changed after you opened this page. Nothing was sent. Read it again, then send it.']);
+            $this->assertSame(MemberMailing::DRAFT, $mailing->fresh()->status);
+        }
+
+        // The page opened again shows the new text, and that one can be sent.
+        $page = $this->asAdmin()->get($address)->assertOk()->assertSee('Half a sentence that another admin')->getContent();
+        preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m);
+        $this->asAdmin()->post($address, ['seen' => $m[1]])->assertSessionHasNoErrors();
+        $this->assertSame(MemberMailing::WAITING, $mailing->fresh()->status);
+    }
+
     public function test_the_confirmation_page_shows_the_count_and_the_wording(): void
     {
         $mailing = $this->mailing();
@@ -61,7 +91,7 @@ class MemberMailingSendTest extends TestCase
         $mailing = $this->mailing();
         $this->travelTo('2026-12-10 09:05:00');
 
-        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send')
+        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send', $this->seen($mailing))
             ->assertRedirect('/admin/members/mailings/'.$mailing->id)
             ->assertSessionHas('status', 'Sending has started. The e-mails go out in small batches over the next minutes.');
 
@@ -85,7 +115,7 @@ class MemberMailingSendTest extends TestCase
             $mailing = $this->mailing(['sent_count' => 1, 'recipients_count' => 3, 'started_at' => '2026-12-01 10:00:00'], $status);
             $before = json_encode($mailing->fresh()->toArray());
 
-            $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send')
+            $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send', $this->seen($mailing))
                 ->assertRedirect('/admin/members/mailings/'.$mailing->id)
                 ->assertSessionHasErrors(['mailing' => 'Sending has started. This e-mail can no longer be changed.']);
             $this->asAdmin()->get('/admin/members/mailings/'.$mailing->id.'/send')
@@ -96,10 +126,10 @@ class MemberMailingSendTest extends TestCase
 
         // A double click: the second post finds a waiting mailing and changes nothing.
         $draft = $this->mailing();
-        $this->asAdmin()->post('/admin/members/mailings/'.$draft->id.'/send')->assertSessionHasNoErrors();
+        $this->asAdmin()->post('/admin/members/mailings/'.$draft->id.'/send', $this->seen($draft))->assertSessionHasNoErrors();
         $started = $draft->fresh()->started_at;
         $this->travel(1)->minutes();
-        $this->asAdmin()->post('/admin/members/mailings/'.$draft->id.'/send')->assertSessionHasErrors('mailing');
+        $this->asAdmin()->post('/admin/members/mailings/'.$draft->id.'/send', $this->seen($draft))->assertSessionHasErrors('mailing');
         $this->assertTrue($started->equalTo($draft->fresh()->started_at));
     }
 
@@ -111,13 +141,13 @@ class MemberMailingSendTest extends TestCase
         $this->asAdmin()->get('/admin/members/mailings/'.$mailing->id.'/send')->assertOk()
             ->assertSee('Sending is switched off: the mail settings are not complete.')
             ->assertDontSee('Send this e-mail to')->assertDontSee('<button', false);
-        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send')
+        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send', $this->seen($mailing))
             ->assertSessionHasErrors(['mailing' => 'Sending is switched off: the mail settings are not complete.']);
 
         $this->assertSame(MemberMailing::DRAFT, $mailing->fresh()->status);
 
         config(['mail.default' => 'smtp', 'mail.from.address' => '']);
-        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send')->assertSessionHasErrors('mailing');
+        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send', $this->seen($mailing))->assertSessionHasErrors('mailing');
         $this->assertSame(MemberMailing::DRAFT, $mailing->fresh()->status);
     }
 
@@ -128,7 +158,7 @@ class MemberMailingSendTest extends TestCase
 
         $this->asAdmin()->get('/admin/members/mailings/'.$mailing->id.'/send')->assertOk()
             ->assertSee('There are no members to send it to.')->assertDontSee('Send this e-mail to');
-        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send')
+        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send', $this->seen($mailing))
             ->assertSessionHasErrors(['mailing' => 'There are no members to send it to.']);
 
         $this->assertSame(MemberMailing::DRAFT, $mailing->fresh()->status);
@@ -137,7 +167,7 @@ class MemberMailingSendTest extends TestCase
     public function test_the_draft_is_read_only_after_send(): void
     {
         $mailing = $this->mailing();
-        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send');
+        $this->asAdmin()->post('/admin/members/mailings/'.$mailing->id.'/send', $this->seen($mailing));
         $before = json_encode($mailing->fresh()->toArray());
 
         $this->asAdmin()->put('/admin/members/mailings/'.$mailing->id, ['subject' => 'Changed', 'body' => 'Changed', 'do' => 'save'])
@@ -249,7 +279,7 @@ class MemberMailingSendTest extends TestCase
         $old = $this->withSession(['auth.password_confirmed_at' => now()->subMinutes(16)->unix()])->actingAs($this->admin);
 
         $old->get('/admin/members/mailings/'.$draft->id.'/send')->assertRedirect('/members/confirm-password');
-        $old->post('/admin/members/mailings/'.$draft->id.'/send')->assertRedirect('/members/confirm-password');
+        $old->post('/admin/members/mailings/'.$draft->id.'/send', $this->seen($draft))->assertRedirect('/members/confirm-password');
         $old->post('/admin/members/mailings/'.$sending->id.'/cancel')->assertRedirect('/members/confirm-password');
 
         $this->assertSame(MemberMailing::DRAFT, $draft->fresh()->status);

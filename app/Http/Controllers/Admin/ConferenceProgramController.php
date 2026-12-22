@@ -9,9 +9,11 @@ use App\Models\Conference;
 use App\Models\ConferenceRoom;
 use App\Models\ConferenceSlot;
 use App\Models\ContentLog;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -55,6 +57,9 @@ class ConferenceProgramController extends Controller
         $data = $request->validated();
         DB::transaction(function () use ($request, $room, $data) {
             $row = ConferenceRoom::query()->whereKey($room->id)->lockForUpdate()->firstOrFail();
+            if (SeenStamp::isOld($request, $row, ['name', 'position'])) {
+                throw ValidationException::withMessages(['name' => SeenStamp::STALE])->errorBag('room');
+            }
             $row->fill(['name' => trim($data['name']), 'position' => (int) ($data['position'] ?? 0)])->save();
             ContentLog::write(ContentLog::KIND_PROGRAM, ContentLog::ROOM_EDITED, $request->user()->id, $row->id);
         });

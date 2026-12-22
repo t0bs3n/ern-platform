@@ -164,7 +164,7 @@ class BrowserListTest extends TestCase
         $this->actingAs($this->member)->from('/saved')->post('/saved/move', ['slugs' => ['scholz-2022', 'berg-2021']])
             ->assertRedirect(url('/saved').'#publications')
             ->assertSessionHas('status', 'Your 2 saved items are now in your account.')
-            ->assertSessionHas('browser_keep', ['slugs' => [], 'searches' => []]);
+            ->assertSessionHas('browser_forget', ['slugs' => ['scholz-2022', 'berg-2021'], 'searches' => []]);
         $this->assertSame(2, $this->rows());
 
         $this->actingAs($this->member)->get('/saved')->assertSee('Publications (2)');
@@ -242,7 +242,7 @@ class BrowserListTest extends TestCase
 
         $this->assertSame(SavedLibrary::LIMIT, $this->rows());
         $response->assertSessionHas('status', 'Your saved item is now in your account. Your library is full at 500 publications. 2 stay in this browser.');
-        $response->assertSessionHas('browser_keep', ['slugs' => ['berg-2021', 'cole-2020'], 'searches' => []]);
+        $response->assertSessionHas('browser_forget', ['slugs' => ['scholz-2022'], 'searches' => []]);
     }
 
     public function test_move_refuses_more_than_200_slugs_and_saves_nothing(): void
@@ -271,24 +271,24 @@ class BrowserListTest extends TestCase
         $this->assertSame(0, $this->rows());
     }
 
-    public function test_the_keep_list_is_escaped(): void
+    public function test_the_forget_list_is_escaped(): void
     {
-        $html = $this->actingAs($this->member)->withSession(['browser_keep' => ['slugs' => ['a"><script>alert(1)</script>'], 'searches' => []]])->get('/saved')->getContent();
+        $html = $this->actingAs($this->member)->withSession(['browser_forget' => ['slugs' => ['a"><script>alert(1)</script>'], 'searches' => []]])->get('/saved')->getContent();
 
         $this->assertStringNotContainsString('<script>alert(1)', $html);
-        $this->assertStringContainsString('data-browser-keep="', $html);
+        $this->assertStringContainsString('data-browser-forget="', $html);
     }
 
-    public function test_after_a_real_move_the_saved_page_names_exactly_what_the_browser_keeps(): void
+    public function test_after_a_real_move_the_saved_page_names_exactly_what_the_browser_forgets(): void
     {
         $this->actingAs($this->member)->post('/saved/move', ['slugs' => ['scholz-2022', 'nobody-2000']]);
 
         $html = $this->actingAs($this->member)->get('/saved')->getContent();
-        preg_match('/data-browser-keep="([^"]*)"/', $html, $found);
-        $this->assertSame(['slugs' => [], 'searches' => []], json_decode(html_entity_decode($found[1]), true));
+        preg_match('/data-browser-forget="([^"]*)"/', $html, $found);
+        $this->assertSame(['slugs' => ['scholz-2022', 'nobody-2000'], 'searches' => []], json_decode(html_entity_decode($found[1]), true));
 
         // Shown once: the next visit carries no marker.
-        $this->assertStringNotContainsString('data-browser-keep', $this->actingAs($this->member)->get('/saved')->getContent());
+        $this->assertStringNotContainsString('data-browser-forget', $this->actingAs($this->member)->get('/saved')->getContent());
     }
 
     public function test_left_out_slugs_are_forgotten_and_refused_ones_stay_when_the_library_is_full(): void
@@ -303,10 +303,10 @@ class BrowserListTest extends TestCase
         $response = $this->actingAs($this->member)->post('/saved/move', ['slugs' => ['scholz-2022', 'berg-2021', 'nobody-2000']]);
 
         $response->assertSessionHas('status', 'Your saved item is now in your account. 1 was no longer in the database and was left out and removed from this browser. Your library is full at 500 publications. 1 stay in this browser.');
-        $response->assertSessionHas('browser_keep', ['slugs' => ['berg-2021'], 'searches' => []]);
+        $response->assertSessionHas('browser_forget', ['slugs' => ['scholz-2022', 'nobody-2000'], 'searches' => []]);
         $html = $this->actingAs($this->member)->get('/saved')->getContent();
-        preg_match('/data-browser-keep="([^"]*)"/', $html, $found);
-        $this->assertSame(['slugs' => ['berg-2021'], 'searches' => []], json_decode(html_entity_decode($found[1]), true));
+        preg_match('/data-browser-forget="([^"]*)"/', $html, $found);
+        $this->assertSame(['slugs' => ['scholz-2022', 'nobody-2000'], 'searches' => []], json_decode(html_entity_decode($found[1]), true));
     }
 
     public function test_move_sends_a_guest_to_sign_in_and_stores_nothing(): void
@@ -438,7 +438,7 @@ class BrowserListTest extends TestCase
         $this->assertSame(2, $this->searchRows());
         $this->assertSame(['q' => 'stress', 'type' => 'article'], SavedSearch::where('params_hash', SavedSearches::hash(['q' => 'stress', 'type' => 'article']))->firstOrFail()->params);
         $response->assertSessionHas('status', 'Your 2 saved items are now in your account.');
-        $response->assertSessionHas('browser_keep', ['slugs' => [], 'searches' => []]);
+        $response->assertSessionHas('browser_forget', ['slugs' => [], 'searches' => [...array_keys($this->entry(['q' => 'stress', 'type' => 'article'])), ...array_keys($this->entry(['author' => 'Scholz']))]]);
     }
 
     public function test_move_with_only_searches_is_accepted_and_with_both_counts_both(): void
@@ -467,8 +467,8 @@ class BrowserListTest extends TestCase
         $response = $this->actingAs($this->member)->post('/saved/move', ['searches' => $good + $empty + $junk]);
 
         $this->assertSame(1, $this->searchRows());
-        // Nothing is refused for lack of room, so the browser keeps nothing: junk and empty searches go too.
-        $response->assertSessionHas('browser_keep', ['slugs' => [], 'searches' => []]);
+        // Nothing is refused for lack of room, so everything that was sent goes. A key that is no key is dropped by the script itself.
+        $response->assertSessionHas('browser_forget', ['slugs' => [], 'searches' => [...array_keys($good), ...array_keys($empty)]]);
         $response->assertSessionHas('status', 'Your saved item is now in your account.');
     }
 
@@ -497,7 +497,7 @@ class BrowserListTest extends TestCase
         $second = $this->actingAs($this->member)->post('/saved/move', $body);
 
         $this->assertSame(2, $this->searchRows());
-        $second->assertSessionHas('browser_keep', ['slugs' => [], 'searches' => []]);
+        $second->assertSessionHas('browser_forget', ['slugs' => [], 'searches' => array_keys($body['searches'])]);
     }
 
     public function test_move_keeps_one_row_for_the_same_search_under_two_keys(): void
@@ -533,7 +533,7 @@ class BrowserListTest extends TestCase
         $this->assertDatabaseHas('saved_searches', ['params_hash' => array_key_first($first)]);
         $this->assertDatabaseMissing('saved_searches', ['params_hash' => array_key_first($second)]);
         $response->assertSessionHas('status', 'Your 2 saved items are now in your account. Your library is full at 50 searches. 1 stay in this browser.');
-        $response->assertSessionHas('browser_keep', ['slugs' => [], 'searches' => [array_key_first($second)]]);
+        $response->assertSessionHas('browser_forget', ['slugs' => [], 'searches' => [array_key_first($first), array_key_first($third)]]);
     }
 
     public function test_move_refuses_more_than_50_searches_and_saves_nothing(): void
@@ -592,12 +592,12 @@ class BrowserListTest extends TestCase
         }
     }
 
-    public function test_the_search_keep_list_is_escaped(): void
+    public function test_the_search_forget_list_is_escaped(): void
     {
-        $html = $this->actingAs($this->member)->withSession(['browser_keep' => ['slugs' => [], 'searches' => ['a"><script>alert(1)</script>']]])->get('/saved')->getContent();
+        $html = $this->actingAs($this->member)->withSession(['browser_forget' => ['slugs' => [], 'searches' => ['a"><script>alert(1)</script>']]])->get('/saved')->getContent();
 
         $this->assertStringNotContainsString('<script>alert(1)', $html);
-        $this->assertStringContainsString('data-browser-keep="', $html);
+        $this->assertStringContainsString('data-browser-forget="', $html);
     }
 
     public function test_the_script_keeps_its_search_promises(): void

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\LectureProposal;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
 use App\Teaching\UnitSlides;
@@ -29,9 +30,18 @@ class TeachingUnitDeleteController extends Controller
         $actor = $request->user()->id;
 
         DB::transaction(function () use ($id, $actor): void {
+            // The proposal first, then the unit: the order of "Accept the changes".
+            $proposalId = TeachingUnit::query()->whereKey($id)->value('lecture_proposal_id');
+            $proposal = $proposalId === null ? null : LectureProposal::query()->whereKey($proposalId)->lockForUpdate()->first();
             $locked = TeachingUnit::query()->whereKey($id)->lockForUpdate()->first();
             if ($locked === null) {
                 return;
+            }
+            // What the team accepted went into this unit and goes with it: a new unit can take the materials again (R3-35).
+            if ($proposal !== null && $proposal->materials_accepted_at !== null && (int) $locked->lecture_proposal_id === (int) $proposal->id) {
+                // The time stays as the last activity: the clock of ProposalRetention must not jump back.
+                $last = max($proposal->materials_accepted_at, $proposal->step_changed_at ?? $proposal->materials_accepted_at);
+                $proposal->forceFill(['materials_accepted_at' => null, 'step_changed_at' => $last])->save();
             }
             $locked->publications()->detach();
             $locked->delete();

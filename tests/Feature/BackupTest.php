@@ -24,6 +24,7 @@ use App\Models\ConferenceSlot;
 use App\Models\LectureProposal;
 use App\Models\MembershipApplication;
 use App\Models\News;
+use App\Models\Publication;
 use App\Models\TeamSignIn;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
@@ -1074,5 +1075,23 @@ class BackupTest extends TestCase
         $this->artisan('ern:backup-database', ['--no-prune' => true, '--skip-empty' => true])->expectsOutput(BackupDatabase::NOTHING_TO_SAVE)->assertSuccessful();
         $this->assertCount(1, $this->backups());
         Artisan::call('migrate', ['--force' => true]);
+    }
+
+    /** R1-69: three clean-ups after a restore that no test had looked at. */
+    public function test_a_restore_repeats_the_clean_up_of_address_changes_reports_and_reset_links(): void
+    {
+        $this->travelTo('2027-01-01 10:00');
+        $member = User::factory()->create();
+        $member->forceFill(['pending_email' => 'new@example.test', 'pending_email_requested_at' => now()])->save();
+        DB::table('publication_reports')->insert(['publication_id' => Publication::factory()->create()->id, 'note' => 'An invented problem.', 'status' => 'done', 'closed_at' => now(), 'created_at' => now()]);
+        DB::table('password_reset_tokens')->insert(['email' => $member->email, 'token' => 'invented', 'created_at' => now()]);
+        $this->artisan('ern:backup-database');
+
+        $this->travelTo('2027-12-31 10:00');
+        $this->artisan('ern:restore-backup', ['file' => 'db-2027-01-01-100000.sql.gz'])->assertSuccessful();
+
+        $this->assertNull($member->fresh()->pending_email);
+        $this->assertDatabaseCount('publication_reports', 0);
+        $this->assertDatabaseCount('password_reset_tokens', 0);
     }
 }

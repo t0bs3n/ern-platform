@@ -301,4 +301,14 @@ class SealedCopyTest extends TestCase
             $this->assertStringNotContainsString($call, $source);
         }
     }
+
+    /** R1-69: when the last piece has the full size, bytes after it do not damage it, so the end mark alone must find them. */
+    public function test_bytes_after_a_last_piece_of_full_size_are_refused(): void
+    {
+        [$public, $pair] = $this->keys();
+        $sealed = $this->seal(random_bytes(SealedCopy::CHUNK), $public);
+        file_put_contents($sealed, random_bytes(40), FILE_APPEND);
+
+        $this->expectedFailure(fn () => SealedCopy::open($sealed, $this->folder.'/opened', $pair));
+    }
 }

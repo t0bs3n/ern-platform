@@ -3,11 +3,13 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\Role;
+use App\Http\Controllers\Admin\AssemblyInvitationController;
 use App\Models\Assembly;
 use App\Models\AssemblyAttendance;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -139,7 +141,7 @@ class AssemblyAccessTest extends TestCase
         $client = $confirmed ? $this->withSession(['auth.password_confirmed_at' => now()->unix()]) : $this;
         $client = $user ? $client->actingAs($user) : $client;
 
-        return $client->{$method}($address);
+        return $client->{$method}($address, $method === 'get' ? [] : ['seen' => SeenStamp::of($this->draft->fresh(), AssemblyInvitationController::SENT_COLUMNS)]);
     }
 
     #[DataProvider('inviteAddresses')]

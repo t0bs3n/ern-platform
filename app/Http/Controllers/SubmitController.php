@@ -62,12 +62,13 @@ class SubmitController extends Controller
     {
         abort_unless($conference->status === Conference::UPCOMING, 404);
         $window = $conference->submissionWindow();
-        if (! $window->takesSubmissions()) {
-            return self::notHere($conference);
-        }
-
         $member = self::member($request);
         $typed = SubmissionForm::typed($request, $member);
+        // Switched off while the author was typing (R5-44): the text is shown so that it can be copied. No way to another website from
+        // here: the browser blocks that after a form (Content-Security-Policy), and the button would do nothing.
+        if (! $window->takesSubmissions()) {
+            return self::render($conference, 'not-here', $typed, $member, showText: self::hasText($typed));
+        }
         $do = Input::text($request->input('do'));
 
         // After the deadline nothing is stored, and the typed text is shown so that a late author can keep it.
@@ -276,7 +277,7 @@ class SubmitController extends Controller
 
     /**
      * The platform does not take submissions for this conference: until its call is over, the tab leads to the form on the old website
-     * (R5-01). After that, or once the old address is our own, a page without a link to it (R1-64). A text that was posted is not kept.
+     * (R5-01). After that, or once the old address is our own, a page without a link to it (R1-64).
      */
     private static function notHere(Conference $conference): Response|RedirectResponse
     {
@@ -345,9 +346,13 @@ class SubmitController extends Controller
      */
     private static function closed(Conference $conference, array $typed, ?User $member, bool $shows, int $status = 200): Response
     {
-        $any = $shows && (trim((string) $typed['sub_title']) !== '' || SubmissionForm::wordCount($typed) > 0);
+        return self::render($conference, 'closed', $typed, $member, $status, showText: $shows && self::hasText($typed));
+    }
 
-        return self::render($conference, 'closed', $typed, $member, $status, showText: $any);
+    /** @param  array<string, mixed>  $typed */
+    private static function hasText(array $typed): bool
+    {
+        return trim((string) $typed['sub_title']) !== '' || SubmissionForm::wordCount($typed) > 0;
     }
 
     /**

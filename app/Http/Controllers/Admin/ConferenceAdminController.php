@@ -13,6 +13,7 @@ use App\Models\ConferenceAbstract;
 use App\Models\ConferenceAbstractClaim;
 use App\Models\ContentLog;
 use App\Models\Submission;
+use App\Support\SeenStamp;
 use DateTimeZone;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,14 @@ use Illuminate\View\View;
 /** The Conference tab (R1-06): the conference team changes dates and details. */
 class ConferenceAdminController extends Controller
 {
+    /** The columns the form shows and saves (R4-40). */
+    public const FORM_COLUMNS = [
+        'theme', 'place', 'mode', 'host', 'start_date', 'end_date', 'status', 'timezone', 'time_label', 'hero_note', 'program_note',
+        'registration_host', 'registration_button', 'registration_url', 'registration_opens_on', 'registration_facts', 'key_dates',
+        'submissions_on_platform', 'submission_deadline_at', 'decisions_on', 'revisions_due_on', 'register_by_on',
+        'submission_strands', 'submission_word_limit',
+    ];
+
     public function index(): View
     {
         abort_unless(Gate::any(AdminAreaController::TABS['conference'][1]), 403);
@@ -130,7 +139,9 @@ class ConferenceAdminController extends Controller
         $kept = 0;
         DB::transaction(function () use ($conference, $request, $loaded, &$kept) {
             // Read under the lock: the zone the program's times were typed in.
-            $from = (string) Conference::query()->whereKey($conference->id)->lockForUpdate()->value('timezone');
+            $stored = Conference::query()->whereKey($conference->id)->lockForUpdate()->firstOrFail();
+            SeenStamp::check($request, $stored, self::FORM_COLUMNS);
+            $from = (string) $stored->timezone;
             if ($from !== $loaded) {
                 throw ValidationException::withMessages(['timezone' => ProgramTimes::ZONE_CHANGED]);
             }

@@ -11,6 +11,7 @@ use App\Models\ConferenceAbstract;
 use App\Models\ConferenceSession;
 use App\Models\ConferenceSlot;
 use App\Models\ContentLog;
+use App\Support\SeenStamp;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,9 @@ class ConferenceProgramSlotController extends Controller
     public const SEARCH_MAX = 200;
 
     public const RESULTS = 30;
+
+    /** The columns the edit form shows and saves (R4-40). */
+    public const FORM_COLUMNS = ['title', 'speaker_line', 'conference_room_id', 'starts_at', 'ends_at'];
 
     public function index(Request $request, Conference $conference, ConferenceSession $session): View
     {
@@ -85,6 +89,7 @@ class ConferenceProgramSlotController extends Controller
         $row = DB::transaction(function () use ($request, $conference, $session, $slot, $data) {
             $this->sameDay($conference, $session);
             $row = ConferenceSlot::query()->whereKey($slot->id)->lockForUpdate()->firstOrFail();
+            SeenStamp::check($request, $row, self::FORM_COLUMNS);
             if (! $row->isTalk()) {
                 $row->fill([
                     'title' => trim($data['title']),

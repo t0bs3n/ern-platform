@@ -11,6 +11,7 @@ use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\PublicationCandidate;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -577,5 +578,54 @@ class QueueTest extends TestCase
             'Marked a found article as already in the database: {entry}',
             LogLines::describe('database', (new DatabaseLog)->forceFill(['action' => DatabaseLog::DUPLICATE])),
         );
+    }
+
+    /** R2-30: corrections made under Entries fill the form of an article that waits again. */
+    public function test_the_check_page_of_an_undone_article_shows_the_corrected_entry(): void
+    {
+        $c = $this->candidate(['title' => 'A title as it was found (example)']);
+        $this->publish($c);
+        Publication::sole()->update(['title' => 'A title that was corrected (example)']);
+        $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/undo');
+
+        $this->actingAs($this->lead)->get(route('admin.database.queue.check', $c))->assertOk()
+            ->assertSee('>A title that was corrected (example)</textarea>', false)->assertDontSee('>A title as it was found (example)</textarea>', false);
+    }
+
+    /** R2-30: a correction made under Entries while the check page was open is not overwritten. */
+    public function test_an_old_check_page_does_not_overwrite_a_correction(): void
+    {
+        $c = $this->candidate(['title' => 'A title as it was found (example)']);
+        $this->publish($c);
+        $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/undo');
+        $url = route('admin.database.queue.check', $c);
+        $page = $this->actingAs($this->lead)->get($url)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
+        Publication::sole()->update(['title' => 'A title that was corrected (example)']);
+
+        $old = ['title' => 'A title as it was found (example)', 'topic' => 'Psychology', 'seen' => $m[1]];
+        $this->publish($c, $old)->assertRedirect($url)->assertSessionHasErrors(['seen' => SeenStamp::STALE]);
+        unset($old['seen']);
+        $this->publish($c, $old)->assertSessionHasErrors('seen');
+        // The short "Publish" without a topic leads to the entry as it was corrected.
+        $this->publish($c, ['topic' => ''])->assertSessionHasErrors('topic');
+        $this->get($url)->assertOk()->assertSee('A title that was corrected (example)');
+        // A wrong field on a page without a mark does not give it a fresh one either.
+        $this->publish($c, ['topic' => ''] + $old)->assertSessionHasErrors('topic');
+        $this->get($url)->assertOk()->assertSee('name="seen" value="none"', false);
+        $this->publish($c, $old)->assertSessionHasErrors('seen');
+        // A page without a mark does not get a fresh one, so the second press is refused too.
+        $this->assertSame(1, preg_match('/name="seen" value="([^"]*)"/', (string) $this->get($url)->getContent(), $again));
+        $this->publish($c, ['seen' => $again[1]] + $old)->assertSessionHasErrors('seen');
+        $old['seen'] = $m[1];
+        $this->followingRedirects();
+        $this->publish($c, $old)->assertOk()->assertSee(SeenStamp::STALE)->assertSee('name="seen" value="'.$m[1].'"', false)->assertSee('>A title as it was found (example)</textarea>', false);
+        $this->assertSame('A title that was corrected (example)', Publication::sole()->title);
+        $this->assertSame(Publication::HIDDEN, Publication::sole()->status);
+
+        $page = $this->get($url)->assertOk()->getContent();
+        preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m);
+        $this->publish($c, ['title' => 'A title that was corrected (example)', 'topic' => 'Psychology', 'seen' => $m[1]])->assertSessionHasNoErrors();
+        $this->assertSame(Publication::PUBLISHED, Publication::sole()->status);
     }
 }
