@@ -93,7 +93,7 @@ all-inkl reads `.user.ini` with a delay of up to 5 minutes after an upload. Afte
 1. On github.com, open the repository and choose **Actions** at the top.
 2. In the left column, choose **Deploy to staging**.
 3. On the right, press **Run workflow**. Leave the branch on `main` and press the green **Run workflow** button.
-4. After a few seconds, a new line with a yellow dot appears. It takes about five minutes.
+4. After a few seconds, a new line with a yellow dot appears. All tests run first, so it can take up to an hour.
 
 - **Green tick:** the new version is on staging. The last line of the log says "Checks passed."
 - **Red cross:** open the run, click the red step, and copy the lines that start with `STOPPED:` to Claude. They never contain a password.
@@ -121,6 +121,8 @@ Every upload saves the database first and prints the name: "Saved the database f
 
 ## Uploading to live
 
+The first upload to live is part of the move: follow `docs/CUTOVER.md`. Live has its own folder, `ern-live`. Where this document says `ern-next` for live, read `ern-live`.
+
 The same as for staging, with **Deploy to live**. In the field "Type the word live" type `live`. GitHub then asks you to approve: open the run and press **Review deployments**, tick `live`, press **Approve and deploy**.
 
 Before anything on the site changes, the upload runs the launch check. It stops the upload and lists every point that is not ready, each in one sentence that names the setting. It never shows a setting's value. It refuses while:
@@ -131,6 +133,7 @@ Before anything on the site changes, the upload runs the launch check. It stops 
 - `APP_URL` does not start with `https://` or is still the staging address;
 - `SESSION_SECURE_COOKIE` is not `true`;
 - `MAIL_MAILER` is not `smtp`, or `MAIL_FROM_ADDRESS` is empty;
+- `ERN_CONCERN_ADDRESS` is empty or not an e-mail address;
 - `ERN_SCHEDULE_TOKEN` is set but shorter than 64 characters (empty is fine);
 - `LOG_LEVEL` is `debug`;
 - `SEED_PASSWORD` is set, or an account uses an address at `example.test`, `example.com`, `example.org` or `example.net`;

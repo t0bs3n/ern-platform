@@ -1,0 +1,210 @@
+# The move to the new platform (R1-23)
+
+For Tobi. Go through it from top to bottom and tick each line. Every step says where, what to do, what you see, and what to do if you see something else. Claude has no access to the hosting, the domain or the live site. It helps with what you copy out of a log.
+
+Three rules for the whole time:
+
+- **Real member data goes to live only.** Never to staging, GitHub or a chat.
+- **Passwords and keys** stay in the hosting's file manager, in GitHub's protected settings and on the USB sticks. Never in a chat.
+- **If a step does not show what is written here, stop.** Until step 29 nothing is lost by waiting: the old website runs as before.
+
+The names of the menus at all-inkl may differ a little from the words here. They were not checked.
+
+## Names used here
+
+| Name | Meaning |
+|---|---|
+| Old website | The WordPress site, folder `/esportsresearch.net/` at the hosting |
+| Staging | The test site `next.esportsresearch.net`, folder `ern-next` |
+| Live | The new platform with real data, folder `ern-live` (new) |
+| `live.esportsresearch.net` | A temporary address for live, until the domain moves |
+
+**Where another document says `ern-next` for live, read `ern-live`.** Some messages of an upload also say `ern-next` when they mean live. Both sites are on the same server: if live got the folder `ern-next`, it would overwrite staging.
+
+## Before you choose the day
+
+| Date | What |
+|---|---|
+| Before 4 January 2027 | The call on the old website says that the deadline is the end of the day anywhere on Earth, and that revised abstracts go to ernc@esportsresearch.net |
+| 5 January 2027, 13:00 German time | Close the old form at this time or later. The call ends at 12:59 |
+| 15 March 2027 | ERNC27 decisions, made by hand or on the old website |
+| 28 March 2027 | The clocks change. Do not move in this week |
+| 31 March 2027 | Revised abstracts by e-mail. The move does not have to wait for them |
+| 3 April 2027 | Registration opens at NC State |
+
+**No move before every ERNC27 decision is sent and the submissions of ERNC26 and ERNC27 are exported.**
+
+Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free days after it.
+
+### Questions to answer first
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | The first upload to live brings everything at once: conferences, database, teaching, member area, General Assembly. There is no switch per release. Finish all release checks and the whole privacy policy first, or hide unfinished areas? | Finish them first. If time is short, Claude builds a task that hides an area |
+| 2 | Folder `ern-live` and the address `live.esportsresearch.net`, open to anybody for about a week? | Yes |
+| 3 | Which day? | See above |
+| 4 | Invitations on the same day or the next morning? | The next morning, after the first night's backup |
+| 5 | Who is the second admin, the second keeper of the backup key, and the helper on the day? | One person from the board for all three |
+| 6 | What do the forms of the old website store: applications, concern reports, reviews? | Look at the names of the forms only. **Concern reports are opened by the Ombudsperson only** |
+| 7 | How long is the copy of the old website kept, by whom, and encrypted? | Public pages without a limit. Personal data encrypted, only what is needed, with an end date set by the board, for example 90 days after ERNC27 |
+| 8 | What happens to applications that are open on the old website on the day? | Decide them before the export. Later ones apply again |
+| 9 | Build the open tasks R1-46, R1-50 and R1-51 before the move, as the architecture review advises? | Yes |
+| 10 | One platform mailbox for staging and live? | Yes for now, and no large e-mails from staging |
+
+## Weeks before
+
+- [ ] **1. Release checks.** R1-22 is done, with the internet address check on the System page. The checks of the other releases are done, or you know what is missing (question 1).
+- [ ] **2. Privacy policy.** The board has approved it and a person with experience in data protection has read it. It covers everything that is public on the first day. Claude puts it into `database/seeders/content/privacy.md`. Until then, the upload to live refuses with "The privacy policy is still the placeholder."
+- [ ] **3. Page list of the old website.** The addresses only, as `docs/old-site-addresses.txt` (from Google Search Console or the WordPress export). Claude adds the forwardings.
+- [ ] **4. The ten old news posts.** Today the platform holds only a summary of each. Send Claude the full texts and pictures, or put them in yourself in step 21. They are public. When the old website is gone, they are gone.
+- [ ] **5. Ticket to all-inkl** with the questions in `docs/HUMAN_TODO.md`.
+- [ ] **6. The helper** does one upload to staging and one restore on staging alone, with `docs/DEPLOY.md` only. If they get stuck, the document is improved, not the helper.
+- [ ] **7. The rehearsal** at the end of this document.
+- [ ] **8. GitHub settings.** Tick the list "4. GitHub settings" in `docs/DEPLOY.md` again. If one differs, do not upload and tell Claude.
+- [ ] **9. A new SSH key for live.** On your Mac, in the Terminal: `ssh-keygen -t ed25519 -f ~/.ssh/ern_live`. Press Enter twice when it asks for a passphrase. Store the content of `ern_live.pub` at all-inkl, next to the key for staging. Test: `ssh -i ~/.ssh/ern_live -o IdentitiesOnly=yes -o BatchMode=yes USER@HOST "echo GEHT"` with your own user and host. You see `GEHT`.
+- [ ] **10. GitHub, Settings, Environments, `live`.** You are the required reviewer, and only the branch main is allowed.
+
+  | Kind | Name | Value |
+  |---|---|---|
+  | Secret | `SSH_HOST`, `SSH_USER`, `SSH_HOST_FINGERPRINT` | The same as for staging |
+  | Secret | `SSH_PRIVATE_KEY` | The content of the file `ern_live` |
+  | Secret | `DEPLOY_PATH` | `/www/htdocs/alsob/ern-live` |
+  | Variable | `PHP_BIN` | `php85` |
+  | Variable | `SITE_URL` | `https://live.esportsresearch.net` (changes in step 30) |
+  | Variable | `MAIN_DOMAIN_PROBE_URL` | `https://alsob.de/ern-live` |
+
+- [ ] **11. At all-inkl:** a **new** database. The subdomain `live.esportsresearch.net` with the folder `ern-live/current/public`, a certificate, forced HTTPS and PHP 8.5. No directory password on `ern-live`. Web statistics not public.
+- [ ] **12. The file `ern-live/shared/.env`,** a copy of `.env.staging.example`, readable for the owner only (600):
+
+  | Line | Value |
+  |---|---|
+  | `APP_ENV` | `production` |
+  | `APP_DEBUG` | `false` |
+  | `APP_URL` | `https://esportsresearch.net` (already now) |
+  | `APP_KEY`, `ERN_ERASURE_KEY` | Leave empty. The first upload makes them |
+  | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The **new** database |
+  | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | The platform mailbox |
+  | `ERN_CONCERN_ADDRESS` | The address of the Ombudsperson |
+  | `ERN_SCHEDULE_TOKEN` | A new one from `openssl rand -hex 32`, not the one of staging |
+  | `ERN_PHP_CLI` | `/usr/bin/php85` |
+  | `ERN_API_CONTACT_EMAIL`, `OPENALEX_API_KEY` | As in `docs/HUMAN_TODO.md`, R2-21 |
+  | The four `ERN_BACKUP_` lines | Step 13 |
+
+  All other lines stay as they are. `SEED_PASSWORD` must not be there.
+
+  **Now compare the line `DB_DATABASE` in `ern-live/shared/.env` and `ern-next/shared/.env`. The two must differ.** No program checks this. If they are the same, live would write real member data into the test site's database.
+- [ ] **13. The key for the encrypted backup copy,** as in `docs/DEPLOY.md`, "Encrypted copy off-site". The public line and the three Koofr values go into the file of step 12. The private file goes to two people on USB sticks, then delete it from the computer. Remove the test values and the test key of staging.
+
+## The week before
+
+- [ ] **14. GitHub, Actions, "Deploy to live".** Type `live`, then approve under "Review deployments". You see "Loaded the site content (first upload only)." and "Checks passed."
+  - "Not ready to go live": repair the points it lists and start again.
+  - "is a real folder with files in it": look into `ern-live/current/public`. If only the hosting's own `index.htm` is in it, delete that file and start again. If anything else is there, ask Claude first.
+- [ ] **15. "Create the first admin",** site `live`. Open `https://live.esportsresearch.net`, use "Forgot your password?", set up the second factor and keep the eight codes.
+- [ ] **16. The second admin** applies with "Become a Member". You approve, give the role, and they set up their second factor.
+- [ ] **17. Copy `ERN_ERASURE_KEY` and `APP_KEY`** from `ern-live/shared/.env` in the file manager to the offline place of the two key keepers. Without the first one, a restore stops.
+- [ ] **18. The scheduled job** at all-inkl, every minute: `https://live.esportsresearch.net/system/run-schedule/` followed by the token of step 12. Leave the e-mail address empty.
+- [ ] **19. Admin area, System.** Wait five minutes. "Last scheduled run" is recent, "Database clock: UTC. This is right.", all PHP limits "enough", the fingerprint of the backup key is the one you noted. Press "Send me a test e-mail".
+- [ ] **20. The protection test** in `docs/DEPLOY.md`, by hand, with `https://alsob.de/ern-live/`. Nothing may open. If anything opens, stop and tell Claude.
+- [ ] **21. Content on live.** The Books of Abstracts of ERNC21, 22, 24, 25 and 26 (Admin area, Conference, "Book"). The news texts. Read the ERNC27 call once: no link to the old form or to a file of the old website.
+- [ ] **22. The next morning.** The System page shows last night's backup and a time next to "Sent off-site". The file is in Koofr.
+- [ ] **23. "Deploy to live" a second time.** It says "Saved the database first". Then "Restore a backup", site `live`, file `latest`, once. This is the last chance to practice it without member data.
+- [ ] **24. Tell the board and the Ombudsperson** the day, and that a test report will come.
+- [ ] **25. Save the old website.** Export the submissions of ERNC26 and ERNC27. Make a full copy of its files and its database. Read the section "The old website" first.
+
+## The day
+
+Start about 09:00. **No upload on this day.**
+
+- [ ] **26. A last look at `live.esportsresearch.net`.** The site opens and last night's backup is there. **If anything is red, do not move today.**
+- [ ] **27. Old website:** close the application form with a sentence that it opens again tomorrow. Export the member list.
+- [ ] **28. Write down how the domain is set today:** folder, **PHP version**, HTTPS. Take a picture of the screen, also of the DNS page. You need this for the way back.
+- [ ] **29. Move the domain.** In the settings of `esportsresearch.net`: folder `ern-live/current/public` and PHP 8.5. HTTPS stays forced. **Change nothing else**, see "E-mail". Open the site in a private window.
+  - An error page: check the PHP version first.
+  - Still the old website after 15 minutes: check the folder.
+  - Not solved after 30 minutes: take the way back.
+- [ ] **30. Two addresses follow.** In the scheduled job, replace `live.esportsresearch.net` with `esportsresearch.net`. On GitHub, environment `live`, change `SITE_URL` to `https://esportsresearch.net`.
+
+### The first hour
+
+- [ ] **31.** Home page, News, Conferences, About Us, Imprint, Privacy Policy: on a computer and on a phone.
+- [ ] **32.** Sign in again (the address is new). System: "Last scheduled run" is not older than two minutes.
+- [ ] **33.** Open every old address in the table below. `/submission/` says "The call is closed."
+- [ ] **34.** The test e-mail. "Forgot your password?" with your own account. One test application, then decline it. One test report with "Report a Concern", and the Ombudsperson says that it came.
+- [ ] **35.** Send an e-mail from outside to board@ and one to ernc@. Both arrive.
+- [ ] **36. Protect the old website** with a directory password on `/esportsresearch.net/`. Otherwise it can still be opened through `alsob.de`.
+- [ ] **37. The members.** Only if 31 to 35 are fine. The file goes into `ern-live/shared/storage/app/private/imports/`. Then "Import members" as in `docs/DEPLOY.md`: first the step "trial run", until it is green, then "import". Look that the file is gone from the server. Delete your own copy.
+
+## The days after
+
+- [ ] **38. The next morning:** last night's backup is there. Then "Import members", step "send invitations", batch 25. Ask one member whether the link opens. Then 50 per hour until it says that every imported member has an invitation.
+- [ ] **39. Every day of the first week:** the System page, "Needs attention", and what members write.
+- [ ] **40. Delete the dates of birth** from the old member list.
+- [ ] **41. After 14 days, decide:** does the old website go for good? See "The old website".
+- [ ] **42. Then:** remove the address `live.esportsresearch.net`. The next steps of the releases follow: R8-26, R2-26, R3-31, R4-31, R5-28, R6-21, R8-30. Leave two weeks between them.
+
+## The way back
+
+| When | What you do | What happens to the data |
+|---|---|---|
+| Before step 29 | Nothing. The old website was not touched | Nothing |
+| After 29, before the members are imported | At all-inkl: the folder and the PHP version of step 28. The scheduled job and `SITE_URL` back to `live.esportsresearch.net` | New applications stay on live. Read them at `live.esportsresearch.net/admin` |
+| After the import, before the first invitation | The same, and take the password off the old folder. To take the members off live, restore the backup from before the import | What was entered after that backup is only in the safety copy |
+| **After the first invitation** | **Do not go back to the old website.** Members have chosen passwords. Repair the platform: "Go back to the previous version" or "Restore a backup" | If it cannot be avoided: nothing flows back into WordPress, and the links in the invitations do not work. Do not delete the live database |
+| After the old website is deleted | There is no way back | Only the copy is left |
+
+- "Go back to the previous version" changes the version of the platform, not the domain.
+- Keep the certificate of the old website. Browsers remember for a year that this address uses HTTPS.
+- Concern reports are e-mails and are not touched by any of this.
+
+## Old addresses
+
+Each one leads to its new page in one step. With `http://` or `www.` in front, one more step.
+
+| Old address | New page |
+|---|---|
+| `/conference/` | `/conferences` |
+| `/getinvolved/` | `/get-involved` |
+| `/concern/` | `/report-a-concern` |
+| `/lectures/` | `/teaching` |
+| `/submission/` | `/conferences/ernc27/submit` |
+| `/ernc21-summary/`, and 22, 24, 25 | `/conferences/ernc21`, and so on |
+| `/about/`, `/news/`, `/imprint/`, `/get-involved/` | The page of the same name, no step |
+| The ten news posts, `/year/month/day/name/` | `/news/name` |
+| `/feed/` | `/feed/news.xml` |
+| `/wp-content/uploads/2026/02/ERNC21-Book-of-Abstracts.pdf` | `/conferences/ernc21/book.pdf` |
+| `/wp-content/uploads/2026/02/ERNC22-Book-of-Abstracts.pdf` | `/conferences/ernc22/book.pdf` |
+| `/wp-content/uploads/2026/02/ERNC24-Book-of-Abstracts.pdf` | `/conferences/ernc24/book.pdf` |
+| `/wp-content/uploads/2026/02/Book-of-Abstracts_ERNC25_FINAL.pdf` | `/conferences/ernc25/book.pdf` |
+| `/wp-content/uploads/2026/09/ERNC26-Book-of-Abstracts.pdf` | `/conferences/ernc26/book.pdf` |
+
+The two Word templates of the ERNC27 call lead nowhere, on purpose. `papers.esportsresearch.net` stays as it is until R2-26. The addresses from your page list (step 3) are added here.
+
+## E-mail: do not touch
+
+The domain, the mailboxes and both sites are in the same all-inkl account, so the move is a change of a **folder**. It is not a change of DNS. **If all-inkl asks you for a DNS change, stop.**
+
+Never change or delete: the domain itself, the mailboxes and forwards (board@, ernc@, the Ombudsperson's address, the platform mailbox), the MX, SPF, DKIM and DMARC lines, and the subdomains `next` and `papers`. Compare the DNS page with your picture of step 28 afterwards.
+
+## The old website
+
+Decided so far:
+
+- A full copy of the site and its database is kept in the ERN folder, and the submissions are exported first.
+- The old website stays ready for two weeks, behind a password.
+- ERN keeps no dates of birth, postal addresses or phone numbers of members.
+
+Not decided: questions 6 and 7 above. A full copy of the database may hold dates of birth or concern reports that the privacy policy says ERN does not have. Answer both questions before step 25. Claude never sees this data.
+
+## The rehearsal
+
+On staging, with invented data, one or two weeks before:
+
+- [ ] "Deploy to staging". Write down how long it takes from the button to "Checks passed."
+- [ ] "Go back to the previous version", then upload again.
+- [ ] "Restore a backup" with `latest`. Write down how long it takes.
+- [ ] **The switch itself.** Make a folder with one invented page and give it the directory password. Set the folder of `next.esportsresearch.net` to it and see the page. Set it back to `ern-next/current/public`. Change the PHP version once and back.
+- [ ] Open the old addresses of the table with `next.esportsresearch.net` in front.
+- [ ] Read steps 26 to 37 aloud with the helper, each with the place where you click.
+
+The member import cannot be practiced on staging. It refuses there on purpose. Its rehearsal is the trial run on live.

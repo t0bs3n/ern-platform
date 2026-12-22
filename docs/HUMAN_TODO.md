@@ -35,7 +35,7 @@ The details of each point are further down under its task number. Merge the open
 - R1-22, R2-25, R3-30, R4-30, R5-27, R6-20 (two sittings a week apart), R8-29 (with a trial vote of the board).
 
 **The cutover and going live, in this order**
-- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). Afterwards delete the column with dates of birth from the old member list.
+- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. **Answer its ten questions first.** Live gets its own folder `ern-live`: where this list says `ern-next` for live, read `ern-live`. Afterwards delete the column with dates of birth from the old member list.
 - Then going live per release: R2-26, R3-31, R4-31 (the abstracts import on live), R5-28, R6-21, R8-30.
 
 ## Every run: merge the pull request
@@ -130,7 +130,7 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
   4. Type `/done R1-35`.
 - **R1-41 Two GitHub settings (5 minutes, after R1-41 is built).** **Answered 21 December 2026:** Dependabot, secret scanning, push protection and the notifications for failed workflows are on; "non-provider patterns" is not offered on Tobi's GitHub and stays off. Still to do: look at Actions, "Check", after the first Monday. In the repository's settings under "Code security", switch on "Dependabot security updates", and in secret scanning switch on "non-provider patterns". Also check that GitHub notifications for failed workflows are on (your profile, Settings, Notifications, Actions), and look at Actions, "Check", after the first Monday to see that the weekly audit ran.
 - **R1-42 Required check (2 minutes, after R1-42 is built).** Add the check "tests on MariaDB" to the required checks of the ruleset on `main`. Claude also suggests "composer check on PHP 8.5", because the server runs PHP 8.5; add it too if you agree.
-- **R1-23 Cutover.** After the ERNC27 decisions are out. Claude gives you the checklist. From the security review, it also has you:
+- **R1-23 Cutover.** After the ERNC27 decisions are out. The checklist is `docs/CUTOVER.md`. From the security review, it also has you:
   1. tick the "GitHub settings" list in `docs/DEPLOY.md` again;
   2. store live's own SSH key (R1-35) in the `live` environment;
   3. give live its own scheduler token of 64 characters, different from staging's;
@@ -163,7 +163,7 @@ The five open questions at the top of release 2 in `docs/BACKLOG.md` were answer
 - **R2-25 Release check.**
   1. Start the upload to staging.
   2. With the hosting's file manager, create the folder `imports` in `ern-next/shared/storage/app/private/` if it is not there, and place the export from R2-05 in it.
-  3. On GitHub, open "Actions", choose "Import publications", environment `staging`, leave "Trial run" ticked, press "Run workflow". Read the counts. If they look right, run it again without "Trial run". The workflow deletes the file afterwards.
+  3. On GitHub, open "Actions", choose "Import the old database", environment `staging`, step "trial run", press "Run workflow". Read the counts. If they look right, run it again with the step "import". The workflow deletes the file afterwards.
   4. Keywords and abstracts (R2-27): the file may have a column `keywords` (from the Omeka tags, semicolons between them, see `docs/DEPLOY.md`). Place the file again and run "Import the old database" (trial run first): entries that are in already get their keywords filled. Then run "Load abstracts by DOI" on staging: trial run, "load 20", look at five entries as a member, "load all" (repeat until it says `Still to ask: 0`; if the number has not gone down over three runs, tell Claude). It needs the contact address of R2-21.
   5. Someone who did not build it works through `docs/checks/release-2.md`.
 - **R2-26 Database on live.** After the cutover (R1-23) and the release check. Follow the steps Claude writes into `docs/DEPLOY.md`: put the settings of R2-21 into the live `.env` (with the live key), then upload to live, then run "Import the old database" on live (trial run first, the file with the `keywords` column), then "Load abstracts by DOI" on live (trial run, "load 20", look at five entries as a member, "load all" until `Still to ask: 0`, and if the number has not gone down over three runs, tell Claude; type the word `live` each time). If your answer to question 1 is yes, set up a forwarding in the customer area from `papers.esportsresearch.net` to `https://esportsresearch.net/database`.
