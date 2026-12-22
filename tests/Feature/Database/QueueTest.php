@@ -607,6 +607,9 @@ class QueueTest extends TestCase
         $this->publish($c, $old)->assertRedirect($url)->assertSessionHasErrors(['seen' => SeenStamp::STALE]);
         unset($old['seen']);
         $this->publish($c, $old)->assertSessionHasErrors('seen');
+        // A page without a mark does not get a fresh one, so the second press is refused too.
+        $this->assertSame(1, preg_match('/name="seen" value="([^"]*)"/', (string) $this->get($url)->getContent(), $again));
+        $this->publish($c, ['seen' => $again[1]] + $old)->assertSessionHasErrors('seen');
         $old['seen'] = $m[1];
         $this->followingRedirects();
         $this->publish($c, $old)->assertOk()->assertSee(SeenStamp::STALE)->assertSee('name="seen" value="'.$m[1].'"', false)->assertSee('>A title as it was found (example)</textarea>', false);

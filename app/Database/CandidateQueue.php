@@ -120,7 +120,7 @@ final class CandidateQueue
         // the short "Publish" in the list sends the topic only and is not refused.
         if ($entry !== null && (isset($input[SeenStamp::FIELD]) || isset($input['title']))
             && ($input[SeenStamp::FIELD] ?? null) !== SeenStamp::of($entry, self::FORM_COLUMNS)) {
-            return new QueueOutcome('Not published.', [SeenStamp::FIELD => [SeenStamp::STALE]], $fields);
+            return new QueueOutcome('Not published.', [SeenStamp::FIELD => [SeenStamp::STALE]], $fields + [SeenStamp::FIELD => 'none']);
         }
         if ($entry !== null) {
             // Published once, undone, and published again: the same entry comes back with the same address.
