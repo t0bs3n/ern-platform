@@ -148,12 +148,15 @@ class SubmitTabTest extends TestCase
 
     // The switch and the window
 
-    public function test_a_conference_with_the_switch_off_still_redirects_on_get_and_post(): void
+    public function test_with_the_switch_off_the_tab_redirects_and_a_sent_text_is_shown(): void
     {
         $this->conference->forceFill(['submissions_on_platform' => false])->save();
 
         $this->get('/conferences/exnext/submit')->assertRedirect('https://old.example.test/submission/');
-        $this->send($this->valid())->assertRedirect('https://old.example.test/submission/');
+        foreach (['preview', 'draft', 'submit'] as $do) {
+            $this->send($this->valid(['do' => $do, 'sub_title' => 'A long and invented title']))->assertOk()->assertSee('A long and invented title')
+                ->assertSee('Your text is still here, so that you can copy it. Nothing was stored.')->assertDontSee('old.example.test');
+        }
         $this->assertSame(0, Submission::count());
     }
 
