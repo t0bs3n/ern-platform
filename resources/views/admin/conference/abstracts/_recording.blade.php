@@ -35,7 +35,7 @@
             <div>
                 <x-field name="recording_url" label="Link to the recording" :value="$typed ? old('recording_url') : $storedUrl" autocomplete="off" />
                 @if ($storedUrl)
-                    <p class="x-small" style="margin:.25rem 0 0"><a class="x-link" href="{{ $storedUrl }}" target="_blank" rel="noopener noreferrer">Open the recording</a></p>
+                    <p class="x-small" style="margin:.25rem 0 0"><a class="x-link" href="{{ $storedUrl }}" target="_blank" rel="noopener noreferrer">Open the recording<span class="x-vh"> (opens in a new tab)</span></a></p>
                 @endif
             </div>
             <x-field name="recording_minutes" label="Length in minutes" type="number" min="1" max="180" style="max-width:8rem" :value="$typed ? old('recording_minutes') : $abstract->recording_minutes" />

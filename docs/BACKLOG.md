@@ -2521,7 +2521,7 @@ More answers from Tobi on 12 December 2026:
 - Answered 2026-12-21: books of ERNC21, ERNC22, ERNC24, ERNC25 and ERNC26, all under 3 MB, in the ERN folder; ERNC21 and ERNC22 print the authors' e-mail addresses (shown as printed); ERNC23 did not take place (no conference page, no book). The upload limit moved to R4-38.
 - Tobi: See `docs/HUMAN_TODO.md`, R4-27. Collect the published PDFs of the past Books of Abstracts (they are public), check that each is under 40 MB, and set the PHP upload limits of staging and live so that they fit. Keep the originals in the ERN folder: the files are not part of the nightly backup.
 
-### [ ] R4-28 Accessibility and phone pass
+### [x] R4-28 Accessibility and phone pass (2026-12-22)
 - Model: sonnet
 - Needs: R4-10, R4-16, R4-17, R4-19, R4-21, R4-22, R4-32, R4-33, R4-34, R4-35
 - Can: Every page of release 4 works on a phone, with the keyboard only, at 200% zoom, and with JavaScript switched off.

@@ -77,6 +77,16 @@ class ConferenceProgramSlotTest extends TestCase
         return array_merge(['title' => 'Keynote 1', 'speaker_line' => 'Dr. Invented Speaker (example)', 'room_id' => '', 'starts' => '13:30', 'ends' => '14:00'], $override);
     }
 
+    public function test_the_error_of_a_missing_abstract_is_tied_to_the_list(): void
+    {
+        $abstract = $this->abstract();
+        $html = $this->actingAs($this->team)->from($this->url())->followingRedirects()->post($this->url(), ['abstract_id' => ''] + $this->talkBody($abstract))->assertOk()->getContent();
+
+        $this->assertStringContainsString('id="talk-abstract" tabindex="-1"  aria-describedby="talk-abstract-err"', preg_replace('/ {2,}/', '  ', $html));
+        $this->assertSame(1, substr_count($html, 'id="talk-abstract-err"'));
+        $this->assertStringContainsString('href="#talk-abstract"', $html);
+    }
+
     public function test_place_an_abstract_in_a_room_with_times_in_the_conference_zone(): void
     {
         $abstract = $this->abstract();

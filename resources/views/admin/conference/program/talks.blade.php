@@ -67,7 +67,7 @@
         @else
             <form class="x-stack" style="gap:1rem" method="POST" novalidate action="{{ route('admin.conference.program.talks.store', [$conference, $session]) }}">
                 @csrf
-                <fieldset class="x-stack" style="gap:.5rem;border:0;padding:0;margin:0">
+                <fieldset class="x-stack" style="gap:.5rem;border:0;padding:0;margin:0" id="talk-abstract" tabindex="-1" @if ($errors->getBag('talk')->has('abstract_id')) aria-describedby="talk-abstract-err" @endif>
                     <legend class="x-small x-muted">Abstracts without a place in the program{{ $foundTotal > $found->count() ? ' (the first '.$found->count().' of '.$foundTotal.', search to narrow down)' : '' }}</legend>
                     @foreach ($found as $abstract)
                         <label class="x-row" style="gap:.5rem;align-items:flex-start">
@@ -82,9 +82,7 @@
                             </span>
                         </label>
                     @endforeach
-                    @if ($errors->getBag('talk')->has('abstract_id'))
-                        <span class="x-err" role="alert">{{ $errors->getBag('talk')->first('abstract_id') }}</span>
-                    @endif
+                    <x-field-error name="abstract_id" id="talk-abstract" bag="talk" />
                 </fieldset>
                 <x-select name="room_id" id="talk-room" label="Room" :options="$roomOptions" :value="$talkOld ? old('room_id') : null" mark="required" bag="talk" />
                 <div class="x-row" style="align-items:flex-start;flex-wrap:wrap">

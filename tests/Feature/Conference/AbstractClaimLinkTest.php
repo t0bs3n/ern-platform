@@ -45,6 +45,18 @@ class AbstractClaimLinkTest extends TestCase
         $this->get($this->page())->assertOk()->assertDontSee('Researcher page:')->assertDontSee($link, false)->assertSee('Carl Dahl');
     }
 
+    public function test_the_page_with_a_link_also_has_its_previous_and_next_abstract(): void
+    {
+        // R4-28: the links to the researcher pages must not break the links to the neighbors.
+        $next = $this->makeAbstract($this->conference, 'The next title');
+        $last = $this->makeAbstract($this->conference, 'The last title');
+        $this->makeClaim($this->makeListedMember(), $next, 0, ConferenceAbstractClaim::CONFIRMED);
+
+        $this->actingAs($this->makeMember())->get('/conferences/claimconf/abstracts/'.$next->id)->assertOk()->assertSee('Researcher page:')
+            ->assertSee('/conferences/claimconf/abstracts/'.$this->abstract->id.'" class="btn btn-outline x-btn-sm" rel="prev"', false)
+            ->assertSee('/conferences/claimconf/abstracts/'.$last->id.'" class="btn btn-outline x-btn-sm" rel="next"', false);
+    }
+
     public function test_an_unlisted_claimant_shows_as_plain_text(): void
     {
         $author = $this->makeMember(['listed_in_directory' => false]);
