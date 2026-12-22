@@ -96,7 +96,7 @@ trait MakesAssemblyOverview
     protected function endedWithBoard(int $daysAgo, string $title = 'Ended Assembly'): Assembly
     {
         $assembly = $this->ahead(-$daysAgo - 1, Assembly::ENDED, $title, ['ended_at' => now()->subDays($daysAgo), 'opened_at' => now()->subDays($daysAgo)->subHours(3)]);
-        $this->electionWith($assembly, AssemblyVote::CONFIRMED);
+        $this->electionWith($assembly, AssemblyVote::CONFIRMED, AssemblyCandidate::ELECTED, ['board_part' => 'whole']);
 
         return $assembly;
     }

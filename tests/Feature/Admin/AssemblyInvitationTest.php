@@ -153,7 +153,7 @@ class AssemblyInvitationTest extends TestCase
         $response = $this->send($assembly)->assertRedirect(route('admin.assembly.edit', $assembly));
 
         $this->assertError(AssemblyInvitationController::TOO_CLOSE_MESSAGE, $response);
-        $this->assertSame('The assembly is less than 14 days away. Move the date, or the assembly is not properly called (statutes § 13 (4)).', AssemblyInvitationController::TOO_CLOSE_MESSAGE);
+        $this->assertSame('14 whole days must lie between today and the assembly. Move the date, or the assembly is not properly called (statutes § 13 (4)).', AssemblyInvitationController::TOO_CLOSE_MESSAGE);
         $this->assertSame(0, MemberMailing::count());
         $this->assertSame(Assembly::DRAFT, $assembly->fresh()->status);
     }

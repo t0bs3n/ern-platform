@@ -11,6 +11,7 @@ use App\Models\MemberAdminLog;
 use App\Models\TeamMember;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -63,6 +64,19 @@ final class BoardUpdate
 
     /** What the success page says. Admin rights are a separate step (decided by Tobi, 9 December 2026). */
     public const DONE = 'About Us shows the new board. Admin rights did not change: give or remove them under Members.';
+
+    /**
+     * Whether the board list can wait for the votes of an assembly: an election marked as the whole board, or at least the three
+     * confirmed elections the page needs, when nobody marked them. An auditor elected alone changes no board (R8-40).
+     *
+     * @param  Collection<int, AssemblyVote>  $votes
+     */
+    public static function mayFollowFrom(Collection $votes): bool
+    {
+        $confirmed = $votes->filter(fn (AssemblyVote $vote) => $vote->electsPeople() && $vote->status === AssemblyVote::CONFIRMED);
+
+        return $confirmed->count() >= 3 || $confirmed->contains(fn (AssemblyVote $vote) => $vote->board_part === self::WHOLE);
+    }
 
     public function plan(Assembly $assembly, array $use): BoardPlan|string
     {

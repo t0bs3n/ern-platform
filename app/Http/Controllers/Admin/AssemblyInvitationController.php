@@ -27,7 +27,7 @@ class AssemblyInvitationController extends Controller
 
     public const SECOND_MESSAGE = 'The invitation has gone out already. A second invitation is not possible.';
 
-    public const TOO_CLOSE_MESSAGE = 'The assembly is less than 14 days away. Move the date, or the assembly is not properly called (statutes § 13 (4)).';
+    public const TOO_CLOSE_MESSAGE = '14 whole days must lie between today and the assembly. Move the date, or the assembly is not properly called (statutes § 13 (4)).';
 
     public const STARTED_MESSAGE = 'The invitation is going out. The e-mails go out in small batches over the next minutes.';
 

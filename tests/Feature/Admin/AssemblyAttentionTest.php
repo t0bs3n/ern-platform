@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\Attention;
 use App\Assembly\AssemblyAttention;
+use App\Assembly\BoardUpdate;
 use App\Members\MailingRecipients;
 use App\Models\Assembly;
 use App\Models\AssemblyCandidate;
@@ -352,6 +353,7 @@ class AssemblyAttentionTest extends TestCase
     {
         $assembly = $this->ahead(-3, Assembly::ENDED, 'Unopposed Assembly', ['ended_at' => now()->subDays(2)]);
         $vote = $this->unopposed($assembly, AssemblyVote::CONFIRMED);
+        $vote->forceFill(['board_part' => 'whole'])->save();
         AssemblyCandidate::query()->where('vote_id', $vote->id)->update(['outcome' => AssemblyCandidate::ELECTED]);
 
         $this->overview($this->admin)->assertOk()->assertSee('The board list waits for the election result of Unopposed Assembly');
@@ -479,5 +481,24 @@ class AssemblyAttentionTest extends TestCase
         $this->assertSame('Admin', $mine[0]['owner']);
         $this->assertSame('Open the assembly', $mine[0]['action']);
         $this->assertSame(route('admin.assembly.edit', Assembly::query()->firstOrFail()->id), $mine[0]['url']);
+    }
+
+    public function test_board_line_and_link_are_absent_when_only_an_auditor_was_elected(): void
+    {
+        $assembly = $this->ahead(-3, Assembly::ENDED, 'Auditor Assembly', ['ended_at' => now()->subDays(2)]);
+        $vote = $this->electionWith($assembly, AssemblyVote::CONFIRMED, AssemblyCandidate::ELECTED);
+        $vote->forceFill(['board_part' => null])->save();
+
+        $this->overview($this->admin)->assertOk()->assertDontSee('The board list waits');
+        $this->actingAs($this->admin)->get(route('admin.assembly.edit', $assembly))->assertOk()->assertDontSee('Update the board list');
+
+        // Marked as the whole board, or three elections that nobody marked: then it can be the board.
+        $vote->forceFill(['board_part' => BoardUpdate::WHOLE])->save();
+        $this->overview($this->admin)->assertSee('The board list waits');
+        $vote->forceFill(['board_part' => null])->save();
+        $this->electionWith($assembly, AssemblyVote::CONFIRMED, AssemblyCandidate::ELECTED);
+        $this->electionWith($assembly, AssemblyVote::CONFIRMED, AssemblyCandidate::ELECTED);
+        $this->overview($this->admin)->assertSee('The board list waits');
+        $this->actingAs($this->admin)->get(route('admin.assembly.edit', $assembly))->assertSee('Update the board list');
     }
 }
