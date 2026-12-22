@@ -301,4 +301,10 @@ class FeedParserTest extends TestCase
         $this->parse('<rss><channel>');
         $this->assertSame([], libxml_get_errors());
     }
+
+    public function test_a_less_than_sign_does_not_cut_a_headline(): void
+    {
+        $this->assertSame('Growth <5% in esports', FeedParser::plainText('Growth <5% in <b class=x>esports</b>', 300));
+        $this->assertSame('Growth alert(1)', FeedParser::plainText('Growth <img src=x onerror=alert(1)><script>alert(1)</script>', 300));
+    }
 }

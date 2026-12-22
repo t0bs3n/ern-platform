@@ -185,4 +185,16 @@ class SearchTest extends TestCase
             PublicationQuery::fromArray(['q' => 'esports', 'type' => 'article', 'topic' => 'Psychology', 'years' => 'y20', 'oa' => '1', 'author' => 'Scholz'])->label());
         $this->assertSame(2, PublicationQuery::fromArray(['topic' => 'Psychology', 'oa' => '1', 'q' => 'x'])->filterCount());
     }
+
+    public function test_a_letter_that_only_looks_like_an_accent_is_kept(): void
+    {
+        Publication::factory()->create(['title' => 'Российский киберспорт', 'authors' => 'Example, A.', 'year' => 2021, 'summary' => null]);
+
+        $this->assertSame(['российский'], PublicationQuery::fromArray(['q' => 'Российский'])->words());
+        $this->assertSame(['muller', 'cafe', 'strasse', 'ποδοσφαιρο'], PublicationQuery::fromArray(['q' => 'Müller café Straße ποδόσφαιρο'])->words());
+        if (DB::getDriverName() !== 'sqlite') {
+            // SQLite compares capitals of the Latin alphabet only.
+            $this->assertSame(['Российский киберспорт'], $this->titles(['q' => 'российский']));
+        }
+    }
 }

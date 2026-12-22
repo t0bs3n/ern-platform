@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -472,5 +473,23 @@ class FetchPressCommandTest extends TestCase
         $this->assertSame(0, PressItem::query()->count());
         $this->assertNull($a->fresh()->last_fetched_at);
         $this->assertStringContainsString('Source '.$a->id.': busy.', $out);
+    }
+
+    public function test_headlines_left_over_are_collected_the_next_day_although_the_feed_did_not_change(): void
+    {
+        $a = $this->sourceOn(self::A);
+        $body = $this->feedOf(60);
+        // Like a real server: 304 when it is asked with the mark it gave.
+        $this->answers[self::A] = fn (Request $request) => $request->hasHeader('If-None-Match', '"v1"')
+            ? Http::response('', 304) : Http::response($body, 200, ['Content-Type' => 'application/rss+xml', 'ETag' => '"v1"']);
+
+        $this->run_();
+        $this->assertSame(50, PressItem::query()->count());
+        $this->assertNull($a->fresh()->etag);
+
+        $this->travel(1)->day();
+        $this->run_();
+        $this->assertSame(60, PressItem::query()->count());
+        $this->assertSame('"v1"', $a->fresh()->etag);
     }
 }
