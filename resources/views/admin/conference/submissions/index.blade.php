@@ -1,7 +1,7 @@
 @extends('admin.layout', ['tab' => 'conference', 'pageTitle' => 'Submissions | '.$conference->name.' | Admin area'])
 
 {{-- R5-07. Read only. The column "Final decision" (R5-10) shows the saved result; "Sent to author" (R5-11) the date or "Not sent". The card "Send decisions" shows only for the final editor and admins.
-     An own row (the signed-in person wrote it) shows the number and "Your own submission" and nothing else. --}}
+     An own row (the signed-in person wrote it) shows the number and "Your own submission" and nothing else, a declared conflict (R5-43) the same way. --}}
 @php
     $base = route('admin.conference.submissions.index', $conference);
 @endphp
@@ -35,10 +35,10 @@
                     <thead><tr><th>Number</th><th>Title and corresponding author</th><th>Strand and format</th><th>Reviewers</th><th>Review status</th><th>Final decision</th><th>Sent to author</th><th><span class="x-vh">Actions</span></th></tr></thead>
                     <tbody>
                         @foreach ($submissions as $submission)
-                            @if ($own[$submission->id])
+                            @if ($hidden[$submission->id] !== null)
                                 <tr>
                                     <td>{{ $submission->reference }}</td>
-                                    <td colspan="7">Your own submission</td>
+                                    <td colspan="7">{{ $hidden[$submission->id] }}</td>
                                 </tr>
                             @else
                                 <tr>

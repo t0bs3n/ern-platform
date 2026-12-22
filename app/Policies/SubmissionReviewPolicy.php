@@ -15,7 +15,7 @@ class SubmissionReviewPolicy
     /**
      * The order matters. 404 for everything that is not the person's own live assignment, an admin included: another person's row,
      * a handed-back row, a draft, a person who can no longer review (lost the role, sent "End my membership"). Then 403 for the
-     * person's own submission, which is possible only after an address change. Otherwise allowed.
+     * person's own submission, which is possible only after an address change, or one for which they declared a conflict as the final editor (R5-43). Otherwise allowed.
      */
     public function review(User $user, SubmissionReview $review): bool|Response
     {
@@ -27,6 +27,6 @@ class SubmissionReviewPolicy
             return Response::denyAsNotFound();
         }
 
-        return SubmissionConflicts::isOwn($user, $submission) ? false : true;
+        return SubmissionConflicts::isHidden($user, $submission) ? false : true;
     }
 }

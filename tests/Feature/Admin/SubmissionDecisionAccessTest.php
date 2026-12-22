@@ -148,7 +148,7 @@ class SubmissionDecisionAccessTest extends TestCase
         $this->actingAs($team)->post($this->base().'/editor-conflict')->assertForbidden();
         $this->assertFalse($this->submission->fresh()->editor_conflict);
 
-        $this->actingAs($this->editor)->post($this->base().'/editor-conflict')->assertRedirect($this->base().'#decision');
+        $this->actingAs($this->editor)->post($this->base().'/editor-conflict')->assertRedirect('/admin/conference/ernc28/submissions');
         $this->assertTrue($this->submission->fresh()->editor_conflict);
 
         $this->actingAs($this->editor)->delete($this->base().'/editor-conflict')->assertForbidden();

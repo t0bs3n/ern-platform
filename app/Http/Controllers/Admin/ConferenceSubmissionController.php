@@ -59,10 +59,16 @@ class ConferenceSubmissionController extends Controller
 
         // The one rule for "own" (account or address), asked of the database: the address is not read into the page.
         $ownIds = SubmissionConflicts::ownedBy($user)->where('conference_id', $conference->id)->pluck('id')->all();
-        $own = $rows->mapWithKeys(fn (Submission $row) => [$row->id => in_array($row->id, $ownIds, true)]);
-        $shown = $rows->filter(function (Submission $row) use ($own, $status, $search, $filtered) {
-            if ($own[$row->id]) {
-                // Never matched by a filter: an own row only shows in the list without filters.
+        // R5-43: a conflict declared as the final editor hides the row in the same way.
+        $hiddenIds = SubmissionConflicts::hiddenFrom($user)->where('conference_id', $conference->id)->pluck('id')->all();
+        $hidden = $rows->mapWithKeys(fn (Submission $row) => [$row->id => match (true) {
+            in_array($row->id, $ownIds, true) => SubmissionConflicts::OWN,
+            in_array($row->id, $hiddenIds, true) => SubmissionConflicts::DECLARED,
+            default => null,
+        }]);
+        $shown = $rows->filter(function (Submission $row) use ($hidden, $status, $search, $filtered) {
+            if ($hidden[$row->id] !== null) {
+                // Never matched by a filter: a hidden row only shows in the list without filters.
                 return ! $filtered;
             }
 
@@ -75,7 +81,7 @@ class ConferenceSubmissionController extends Controller
         return view('admin.conference.submissions.index', [
             'conference' => $conference,
             'submissions' => $shown,
-            'own' => $own,
+            'hidden' => $hidden,
             'total' => $rows->count(),
             'drafts' => $drafts,
             'status' => $status,

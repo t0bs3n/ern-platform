@@ -33,7 +33,7 @@ final class SubmissionDeleter
                 return null;
             }
             $person = User::query()->with('roles')->find($by->id);
-            if ($person === null || ! $person->hasRole(Role::Admin) || SubmissionConflicts::isOwn($person, $locked)) {
+            if ($person === null || ! $person->hasRole(Role::Admin) || SubmissionConflicts::isHidden($person, $locked)) {
                 throw new SubmissionContactRefused('submission', '', 403);
             }
             if ($locked->isDraft()) {

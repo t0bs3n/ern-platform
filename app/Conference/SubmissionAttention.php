@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Gate;
  * roles that can act on it: the conference team (`manage-conference`), the final editor (`decide-submissions`) and a reviewer
  * (`review-submissions` and the role itself). Counts only: no title, name, address or reference reaches a line.
  *
- * A person's own submissions are left out of every count, by the one rule of `SubmissionConflicts` (account or address). A
- * holder of the final editor role also loses the submissions for which they declared a conflict (the rule of R5-10 and R5-11),
+ * What `SubmissionConflicts::hiddenFrom()` names (own submissions, declared conflicts) is left out of every count. A
+ * holder of the final editor role also loses every submission with a declared conflict (the rule of R5-10 and R5-11),
  * so that nobody can read a hidden row from a number. The saved decisions come from `DecisionSender::eligibleIn()`, the same
  * rows as the card "Send decisions".
  */
@@ -43,7 +43,7 @@ final class SubmissionAttention
             return [];
         }
         $ids = $conferences->pluck('id')->all();
-        $own = SubmissionConflicts::ownedBy($user)->whereIn('conference_id', $ids)->pluck('id')->all();
+        $own = SubmissionConflicts::hiddenFrom($user)->whereIn('conference_id', $ids)->pluck('id')->all();
         $lines = [];
 
         if ($team || $editor) {

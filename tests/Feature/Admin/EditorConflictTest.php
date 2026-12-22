@@ -3,9 +3,18 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\LogLines;
+use App\Conference\DecisionSender;
+use App\Conference\FinalDecision;
+use App\Conference\FinalDecisionException;
+use App\Conference\SubmissionConflicts;
+use App\Enums\Role;
+use App\Members\AnonymizeMember;
 use App\Models\ContentLog;
 use App\Models\SubmissionDecision;
+use App\Models\SubmissionReview;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\MakesDecisions;
 use Tests\TestCase;
 
@@ -31,20 +40,96 @@ class EditorConflictTest extends TestCase
     {
         $this->assertStringContainsString('I cannot decide this: conflict of interest', $this->page($this->editor));
 
-        $this->declare()->assertRedirect($this->base().'#decision')->assertSessionHas('status', 'An admin decides this submission now.');
+        $this->declare()->assertRedirect('/admin/conference/ernc28/submissions')->assertSessionHas('status', 'An admin decides this submission now. You no longer see it.');
 
         $this->assertTrue($this->submission->fresh()->editor_conflict);
         $line = ContentLog::sole();
         $this->assertSame([ContentLog::KIND_SUBMISSION, 'editor_conflict', $this->editor->id, $this->submission->id], [$line->kind, $line->action, $line->actor_id, $line->item_id]);
         $this->assertStringContainsString('conflict of interest', LogLines::describe('content', $line));
-        $editorPage = $this->page($this->editor);
-        $this->assertStringContainsString('Decided by an admin.', $editorPage);
-        $this->assertStringNotContainsString('Save the decision', $editorPage);
-        $this->assertStringNotContainsString('Let the final editor decide again', $editorPage);
+        $this->actingAs($this->editor)->get($this->base())->assertForbidden();
         $adminPage = $this->page($this->admin);
         $this->assertStringContainsString('Decided by an admin.', $adminPage);
         $this->assertStringContainsString('Save the decision', $adminPage);
         $this->assertStringContainsString('Let the final editor decide again', $adminPage);
+    }
+
+    /** R5-43: the platform was told about the conflict, so nothing of the submission is shown to this person any more. */
+    public function test_the_person_who_declared_sees_only_the_number(): void
+    {
+        $this->declare();
+        $this->save($this->admin)->assertSessionHasNoErrors();
+        $list = '/admin/conference/ernc28/submissions';
+
+        $html = $this->actingAs($this->editor)->get($list)->assertOk()->assertSee('You declared a conflict of interest')->assertSee($this->submission->reference)->getContent();
+        $this->assertStringNotContainsString(e($this->submission->title), $html);
+        $this->assertStringNotContainsString($this->submission->author_name, $html);
+        $this->actingAs($this->editor)->get($list.'?q='.urlencode($this->submission->title))->assertOk()->assertDontSee('You declared a conflict of interest');
+        $this->actingAs($this->admin)->get($list)->assertSee($this->submission->title);
+    }
+
+    /** R5-43: the conflict belongs to the person. Giving the role away opens nothing. */
+    public function test_giving_the_role_away_does_not_open_the_decision(): void
+    {
+        $this->editor = User::factory()->withRoles(Role::FinalEditor, Role::Admin)->create();
+        $this->declare();
+        $this->editor->roles()->where('role', Role::FinalEditor->value)->delete();
+        $this->editor->refresh()->unsetRelation('roles');
+
+        $this->actingAs($this->editor)->get($this->base())->assertForbidden();
+        $this->save($this->editor)->assertForbidden();
+        $this->actingAs($this->editor)->delete($this->base().'/editor-conflict')->assertForbidden();
+        try {
+            app(FinalDecision::class)->save($this->submission, $this->editor, SubmissionDecision::ACCEPT, null);
+            $this->fail('The check under the lock must refuse too.');
+        } catch (FinalDecisionException $e) {
+            $this->assertSame(403, $e->abort);
+        }
+
+        // Also after an admin gave the decision to the new final editor.
+        $this->actingAs($this->admin)->delete($this->base().'/editor-conflict')->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->get($this->base())->assertForbidden();
+        $this->save($this->editor)->assertForbidden();
+        $this->assertSame(0, SubmissionDecision::count());
+        $this->save($this->admin)->assertSessionHasNoErrors();
+        $this->assertSame(0, DecisionSender::eligibleIn([$this->submission->conference_id], $this->editor)->count());
+        $this->assertSame(1, DecisionSender::eligibleIn([$this->submission->conference_id], $this->admin)->count());
+    }
+
+    public function test_a_person_who_declared_is_not_offered_as_a_reviewer(): void
+    {
+        $this->editor->roles()->create(['role' => Role::Reviewer]);
+        $pool = fn () => SubmissionConflicts::reviewerPool($this->submission)->pluck('users.id')->all();
+        $this->assertContains($this->editor->id, $pool());
+
+        $this->declare();
+
+        $this->assertNotContains($this->editor->id, $pool());
+    }
+
+    public function test_an_own_open_review_is_closed_to_the_person_who_declared(): void
+    {
+        $this->editor->giveRole(Role::Reviewer);
+        $review = SubmissionReview::factory()->create(['submission_id' => $this->submission->id, 'reviewer_id' => $this->editor->id]);
+        $this->editor->refresh();
+        $this->actingAs($this->editor)->get('/admin/conference/reviews/'.$review->id)->assertOk();
+
+        $this->declare();
+
+        $this->actingAs($this->editor)->get('/admin/conference/reviews')->assertOk()->assertSee('You declared a conflict of interest')->assertDontSee($this->submission->title);
+        $this->actingAs($this->editor)->get('/admin/conference/reviews/'.$review->id)->assertForbidden();
+    }
+
+    public function test_the_line_of_the_person_goes_with_the_membership_and_with_the_submission(): void
+    {
+        $this->declare();
+        $this->assertDatabaseCount('submission_editor_conflicts', 1);
+        app(AnonymizeMember::class)($this->editor, now());
+        $this->assertDatabaseCount('submission_editor_conflicts', 0);
+        $this->assertTrue($this->submission->fresh()->editor_conflict);
+
+        DB::table('submission_editor_conflicts')->insert(['submission_id' => $this->submission->id, 'user_id' => $this->admin->id]);
+        $this->submission->delete();
+        $this->assertDatabaseCount('submission_editor_conflicts', 0);
     }
 
     public function test_the_table_shows_decided_by_an_admin(): void
@@ -68,8 +153,8 @@ class EditorConflictTest extends TestCase
 
     public function test_pressed_twice_changes_nothing_and_answers_the_same(): void
     {
-        $this->declare()->assertSessionHas('status', 'An admin decides this submission now.');
-        $this->declare()->assertSessionHas('status', 'An admin decides this submission now.')->assertSessionHasNoErrors();
+        $this->declare()->assertSessionHas('status', 'An admin decides this submission now. You no longer see it.');
+        $this->declare()->assertSessionHas('status', 'An admin decides this submission now. You no longer see it.')->assertSessionHasNoErrors();
 
         $this->assertSame(1, ContentLog::count());
         $this->assertTrue($this->submission->fresh()->editor_conflict);

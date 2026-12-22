@@ -65,7 +65,8 @@ class SubmissionDecisionController extends Controller
             return $this->refused($refusal, $back);
         }
 
-        return $back->with('status', 'An admin decides this submission now.');
+        // The list, not the submission: this person no longer sees it (R5-43).
+        return redirect()->route('admin.conference.submissions.index', $conference)->with('status', 'An admin decides this submission now. You no longer see it.');
     }
 
     public function clearConflict(Request $request, Conference $conference, Submission $submission): RedirectResponse

@@ -117,7 +117,7 @@ final class SubmissionContact
             throw new SubmissionContactRefused('contact', '', 404);
         }
         $person = User::query()->with('roles')->find($by->id);
-        if ($person === null || ! $person->hasRole(...Permissions::GATES['manage-conference']) || SubmissionConflicts::isOwn($person, $locked)) {
+        if ($person === null || ! $person->hasRole(...Permissions::GATES['manage-conference']) || SubmissionConflicts::isHidden($person, $locked)) {
             throw new SubmissionContactRefused('contact', '', 403);
         }
         if ($locked->isDraft()) {
