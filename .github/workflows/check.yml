@@ -152,7 +152,8 @@ jobs:
           php artisan migrate:rollback --force
           php artisan migrate --force
           php scripts/test-part.php "$PART" 4
-          php artisan test --configuration=phpunit.part.xml
+          # Not "artisan test": it adds --configuration=phpunit.xml itself, and PHPUnit fails when it gets the option twice.
+          php vendor/bin/phpunit --configuration=phpunit.part.xml
 
   mysql-done:
     # The ruleset on main requires this name. always(): a skipped job would count as passed there, so this one runs

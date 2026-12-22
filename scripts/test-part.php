@@ -49,6 +49,19 @@ function test_parts(string $root, int $parts): array
     return $dealt;
 }
 
+/**
+ * The settings of phpunit.xml with only the given files as tests, or null when it has no <testsuites>.
+ *
+ * @param  list<string>  $files
+ */
+function test_part_xml(string $xml, array $files): ?string
+{
+    $suite = "<testsuites>\n        <testsuite name=\"Part\">\n".implode('', array_map(fn (string $f) => "            <file>$f</file>\n", $files))."        </testsuite>\n    </testsuites>";
+    $part = preg_replace('#<testsuites>.*</testsuites>#s', $suite, $xml, 1, $count);
+
+    return $count === 1 ? $part : null;
+}
+
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     $part = (int) ($argv[1] ?? 0);
     $parts = (int) ($argv[2] ?? 0);
@@ -62,9 +75,8 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
         fwrite(STDERR, "This part has no test files.\n");
         exit(1);
     }
-    $suite = "<testsuites>\n        <testsuite name=\"Part\">\n".implode('', array_map(fn (string $f) => "            <file>$f</file>\n", $files))."        </testsuite>\n    </testsuites>";
-    $xml = preg_replace('#<testsuites>.*</testsuites>#s', $suite, (string) file_get_contents($root.'/phpunit.xml'), 1, $count);
-    if ($count !== 1 || file_put_contents($root.'/phpunit.part.xml', $xml) === false) {
+    $xml = test_part_xml((string) file_get_contents($root.'/phpunit.xml'), $files);
+    if ($xml === null || file_put_contents($root.'/phpunit.part.xml', $xml) === false) {
         fwrite(STDERR, "phpunit.part.xml could not be written.\n");
         exit(1);
     }

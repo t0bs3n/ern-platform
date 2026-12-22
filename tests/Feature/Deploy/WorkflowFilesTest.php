@@ -532,8 +532,18 @@ class WorkflowFilesTest extends TestCase
         $step = end($parts['steps']);
         $this->assertSame('${{ matrix.part }}', $step['env']['PART']);
         // The number of parts in the command is the number in the matrix: with another one, tests would be left out.
-        $this->assertStringContainsString('php scripts/test-part.php "$PART" 4'."\n".'php artisan test --configuration=phpunit.part.xml', $step['run']);
-        $this->assertSame(1, preg_match('/migrate --force\n.*migrate:rollback --force\n.*migrate --force\n.*php artisan test/s', $step['run']));
+        $this->assertStringContainsString('php scripts/test-part.php "$PART" 4'."\n", $step['run']);
+        // "artisan test" adds its own --configuration, and PHPUnit then fails although every test passed.
+        $this->assertStringEndsWith("\nphp vendor/bin/phpunit --configuration=phpunit.part.xml\n", $step['run']);
+        $this->assertStringNotContainsString('php artisan test', $step['run']);
+        $this->assertSame(1, preg_match('/migrate --force\n.*migrate:rollback --force\n.*migrate --force\n.*vendor\/bin\/phpunit/s', $step['run']));
+        // With continue-on-error a failed part would count as a success.
+        foreach (['mysql', 'mysql-done'] as $id) {
+            $this->assertArrayNotHasKey('continue-on-error', $jobs[$id]);
+            foreach ($jobs[$id]['steps'] as $one) {
+                $this->assertArrayNotHasKey('continue-on-error', $one);
+            }
+        }
 
         // A skipped job counts as passed for the ruleset, so this job always runs and looks at the result itself.
         $done = $jobs['mysql-done'];

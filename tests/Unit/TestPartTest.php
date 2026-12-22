@@ -45,6 +45,18 @@ class TestPartTest extends TestCase
         $this->assertSame([], $xml->xpath('//testsuite/*[not(self::directory)]'));
     }
 
+    public function test_the_settings_of_a_part_differ_from_the_whole_only_in_the_files(): void
+    {
+        $whole = (string) file_get_contents($this->root().'/phpunit.xml');
+        $files = test_parts($this->root(), 4)[2];
+        $part = (string) test_part_xml($whole, $files);
+
+        $this->assertSame($files, array_map('strval', simplexml_load_string($part)->xpath('//testsuite/*')));
+        $without = fn (string $xml) => preg_replace('#<testsuites>.*</testsuites>#s', '', $xml);
+        $this->assertSame($without($whole), $without($part));
+        $this->assertNull(test_part_xml('<phpunit></phpunit>', $files));
+    }
+
     public function test_wrong_numbers_are_refused(): void
     {
         foreach (['', '0 4', '5 4', '1 0', 'x y'] as $arguments) {
