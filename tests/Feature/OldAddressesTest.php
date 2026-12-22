@@ -133,4 +133,15 @@ class OldAddressesTest extends TestCase
     {
         $this->get('/feed/')->assertStatus(301)->assertRedirect('/feed/news.xml');
     }
+
+    public function test_every_page_of_the_old_website_has_an_answer(): void
+    {
+        $list = file(base_path('docs/old-site-addresses.txt'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        $pages = array_filter($list, fn (string $line) => preg_match('#^/(?!\d{4}/)#', $line) === 1);
+        $this->assertGreaterThan(10, count($pages));
+
+        foreach ($pages as $address) {
+            $this->assertContains($this->get($address)->getStatusCode(), [200, 301], $address);
+        }
+    }
 }

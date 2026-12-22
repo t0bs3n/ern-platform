@@ -15,6 +15,14 @@ return [
     'lectures' => '/teaching',
     'conference' => '/conferences',
     'getinvolved' => '/get-involved',
+    // R1-70: from the page list of the old website (docs/old-site-addresses.txt).
+    'about-us' => '/about',
+    'codeofconduct' => '/code-of-conduct',
+    'podcast-the-esport-research-report' => '/podcast',
+    'registration' => '/conferences',
+    'ernc26_cfa' => '/conferences/ernc26',
+    'ernc26-summary' => '/conferences/ernc26',
+    'ernc27_cfa' => '/conferences/ernc27',
     // The feed address of every WordPress site (R1-70).
     'feed' => '/feed/news.xml',
     // R1-64: the old form. The tab never leads back here once this address is our own (SubmissionWindow::leadsToOldForm).
