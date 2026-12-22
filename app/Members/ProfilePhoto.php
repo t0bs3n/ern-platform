@@ -85,6 +85,44 @@ final class ProfilePhoto
         }
     }
 
+    /** Photo files that no account names are kept this long: a wrong restore can be undone in the meantime (R1-59). */
+    public const KEEP_UNNAMED_DAYS = 60;
+
+    /**
+     * Deletes photo files that no account names. After a restore a photo uploaded since the backup would stay for good, even
+     * when the member leaves. Backups go back 30 days, so such a file is at most 30 days old at the restore and stays for at
+     * least 30 more. Only files of the shape this class makes. Returns the number, or null when it did not work.
+     */
+    public static function deleteUnnamed(): ?int
+    {
+        try {
+            $disk = Storage::disk(self::DISK);
+            $files = array_values(array_filter($disk->files('photos'), self::isStoredPath(...)));
+            // During a restore the accounts are missing for a moment, and every photo would look unused. The site is down then;
+            // the job can still run when it was started a second before. Nobody has no account at all.
+            if (app()->isDownForMaintenance() || User::query()->doesntExist()) {
+                return 0;
+            }
+            $named = array_flip(User::query()->whereNotNull('photo_path')->pluck('photo_path')->all());
+            $before = now()->subDays(self::KEEP_UNNAMED_DAYS)->getTimestamp();
+            $deleted = 0;
+            if (app()->isDownForMaintenance()) {
+                return 0;
+            }
+            foreach ($files as $path) {
+                if (! isset($named[$path]) && $disk->lastModified($path) < $before && $disk->delete($path)) {
+                    $deleted++;
+                }
+            }
+
+            return $deleted;
+        } catch (Throwable $e) {
+            Log::warning('Photo files without an account could not be deleted.', ['error' => $e::class]);
+
+            return null;
+        }
+    }
+
     /** The photo as a `data:` address for "Download my data", or null. */
     public static function dataUri(User $member): ?string
     {

@@ -354,7 +354,7 @@ class SubmissionContactTest extends TestCase
         $this->change(['email' => 'new.author@example.org'])->assertSessionHasNoErrors();
         $this->transport->messages = [];
 
-        $this->actingAs($this->editor)->post($this->sendUrl())->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post($this->sendUrl(), $this->seen())->assertSessionHasNoErrors();
 
         $this->assertSame(['new.author@example.org'], $this->transport->messages[0]['recipients']);
         $this->assertNotNull(Conference::first());

@@ -31,7 +31,7 @@
         @can('administer')
             @if ($boardDone !== null)
                 <p class="x-small" style="margin:0">The board list was updated from this assembly on {{ $boardDone->setTimezone($assembly->timezone ?: \App\Models\Assembly::DEFAULT_TIMEZONE)->format('j F Y') }}.</p>
-            @else
+            @elseif (\App\Assembly\BoardUpdate::mayFollowFrom($votes))
                 <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('admin.assembly.board', $assembly) }}">Update the board list</a></p>
             @endif
         @endcan

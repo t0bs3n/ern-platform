@@ -200,6 +200,12 @@ class Assembly extends Model
         return intdiv($to->getTimestamp() - $from->getTimestamp(), 86400);
     }
 
+    /** The last day on which an invitation still leaves 14 whole days before the assembly, in the assembly's zone. */
+    public function lastInvitationDay(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->localStart()->toDateString(), 'UTC')->subDays(self::INVITATION_DAYS + 1);
+    }
+
     /** The invitation may go out today: 14 whole days lie between today and the assembly (the date is at least 15 days away). */
     public function mayInviteToday(): bool
     {

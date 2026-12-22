@@ -151,7 +151,7 @@ class SubmissionSendCardTest extends TestCase
         $this->saved('reject');
         $this->assertStringNotContainsString('sent to the corresponding author', $this->page());
 
-        $this->actingAs($this->editor)->post($this->sendUrl())->assertSessionHasNoErrors();
+        $this->actingAs($this->editor)->post($this->sendUrl(), ['decision' => SubmissionDecision::query()->latest('id')->value('id')])->assertSessionHasNoErrors();
 
         $html = $this->page();
         $this->assertStringContainsString('1 December 2028: “Rejection” sent to the corresponding author', $html);

@@ -103,8 +103,11 @@
                 </div>
                 @php
                     $held = $member->roles->map(fn ($r) => $r->role)->all();
-                    $rolesError = $errors->first('roles') ?: $errors->first('roles.*');
+                    $rolesError = $errors->first('roles') ?: ($errors->first('roles.*') ?: ($errors->first('shown') ?: $errors->first('shown.*')));
                 @endphp
+                @foreach ($held as $role)
+                    <input type="hidden" name="shown[]" value="{{ $role->value }}">
+                @endforeach
                 <fieldset class="x-fieldset" id="f-roles" @if ($rolesError) aria-describedby="f-roles-err" @endif>
                     <legend class="x-vh">Roles</legend>
                     @foreach (\App\Enums\Role::cases() as $role)

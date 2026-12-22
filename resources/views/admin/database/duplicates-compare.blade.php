@@ -22,6 +22,8 @@
                         <div><dt>Topic</dt><dd>{{ $entry->topic ?? 'None' }}</dd></div>
                         <div><dt>Open access</dt><dd>{{ $entry->open_access ? 'Yes' : 'No' }}</dd></div>
                         <div><dt>Summary</dt><dd>{{ $entry->summary ?: 'None' }}</dd></div>
+                        <div><dt>Keywords</dt><dd>{{ $entry->keywords ?: 'None' }}</dd></div>
+                        <div><dt>Abstract</dt><dd>{{ filled($entry->abstract) ? \Illuminate\Support\Str::limit($entry->abstract, 300) : 'None' }}</dd></div>
                         <div><dt>Details from</dt><dd>{{ $entry->source }}</dd></div>
                         <div><dt>Added</dt><dd>{{ $entry->added_at?->format('j F Y') ?? 'Not known' }}</dd></div>
                         <div><dt>Public address</dt><dd>@if ($entry->status === \App\Models\Publication::PUBLISHED)<a href="{{ route('database.show', $entry->slug) }}">/database/{{ $entry->slug }}</a>@else Not public @endif</dd></div>

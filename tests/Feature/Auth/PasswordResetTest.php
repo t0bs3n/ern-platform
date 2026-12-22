@@ -187,4 +187,18 @@ class PasswordResetTest extends TestCase
         }
         $this->post('/members/forgot-password', ['email' => 'other10@example.test'])->assertTooManyRequests();
     }
+
+    public function test_the_answer_takes_the_same_time_for_a_known_and_an_unknown_address(): void
+    {
+        // One second is longer than the work for a known address. The tests themselves use less (phpunit.xml).
+        $this->assertStringContainsString("'timebox_duration' => (int) env('AUTH_TIMEBOX_DURATION', 1000000)", (string) file_get_contents(config_path('auth.php')));
+        config(['auth.timebox_duration' => 300000]);
+        $known = User::factory()->create()->email;
+
+        foreach ([$known, 'nobody@example.test'] as $address) {
+            $began = hrtime(true);
+            $this->post('/members/forgot-password', ['email' => $address]);
+            $this->assertGreaterThanOrEqual(0.3, (hrtime(true) - $began) / 1e9, 'The shortest time is kept.');
+        }
+    }
 }

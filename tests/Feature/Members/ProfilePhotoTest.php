@@ -5,8 +5,10 @@ namespace Tests\Feature\Members;
 use App\Members\AnonymizeMember;
 use App\Members\ProfilePhoto;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -371,5 +373,50 @@ class ProfilePhotoTest extends TestCase
         $csp = $this->actingAs($this->member->fresh())->get('/members/profile/photo')->headers->get('Content-Security-Policy');
 
         $this->assertStringContainsString("img-src 'self' data:", $csp);
+    }
+
+    public function test_photo_files_that_no_account_names_are_deleted_after_60_days(): void
+    {
+        Storage::fake('local');
+        $disk = Storage::disk('local');
+        $path = fn (string $letter) => 'photos/'.str_repeat($letter, 40).'.jpg';
+        $age = function (string $file, int $days) use ($disk): void {
+            $disk->put($file, 'x');
+            touch($disk->path($file), now()->subDays($days)->getTimestamp());
+        };
+        $age($path('a'), 400); // in use, however old
+        User::factory()->create()->forceFill(['photo_path' => $path('a'), 'photo_updated_at' => now()->subDays(400)])->save();
+        $age($path('b'), 61);
+        $age($path('c'), 59); // a restore may still be undone
+        $age('photos/readme.txt', 400);
+        $age('teaching/slides.pdf', 400);
+
+        // During a restore: the site is down, or the accounts are not back yet. Every photo would look unused then.
+        Artisan::call('down');
+        try {
+            $this->artisan('ern:delete-unnamed-photos')->expectsOutput('Deleted 0 photo file(s) without an account.')->assertSuccessful();
+        } finally {
+            Artisan::call('up');
+        }
+        $disk->assertExists($path('b'));
+
+        $this->artisan('ern:delete-unnamed-photos')->expectsOutput('Deleted 1 photo file(s) without an account.')->assertSuccessful();
+
+        $disk->assertMissing($path('b'));
+        $disk->assertExists([$path('a'), $path('c'), 'photos/readme.txt', 'teaching/slides.pdf']);
+        $this->assertTrue(collect(app(Schedule::class)->events())->contains(fn ($event) => str_contains((string) $event->command, 'ern:delete-unnamed-photos')));
+    }
+
+    public function test_without_any_account_no_photo_file_is_deleted(): void
+    {
+        Storage::fake('local');
+        $file = 'photos/'.str_repeat('a', 40).'.jpg';
+        Storage::disk('local')->put($file, 'x');
+        touch(Storage::disk('local')->path($file), now()->subDays(400)->getTimestamp());
+        User::query()->delete();
+
+        $this->artisan('ern:delete-unnamed-photos')->assertSuccessful();
+
+        Storage::disk('local')->assertExists($file);
     }
 }

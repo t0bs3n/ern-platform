@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Members\MailingSender;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,8 +17,8 @@ use Illuminate\View\View;
 /**
  * Sending decisions to the authors (R5-11): "Send to the author" for one submission, and "Send all saved decisions" (the
  * confirmation page and the marking). The routes carry `can:decide-submissions` and, for one submission, `can:decide,submission`;
- * the role, the own submission and the conflict are checked again inside the lock (App\Conference\DecisionSender). No input is
- * read from either post except the CSRF token. The work is in DecisionSender; the e-mails of "Send all" go out through the job.
+ * the role, the own submission and the conflict are checked again inside the lock (App\Conference\DecisionSender). The only
+ * input of the first is the id of the decision the page showed (R5-42); "Send all" reads none. The work is in DecisionSender; the e-mails of "Send all" go out through the job.
  */
 class SubmissionSendController extends Controller
 {
@@ -31,7 +32,7 @@ class SubmissionSendController extends Controller
     {
         $back = redirect()->to(route('admin.conference.submissions.show', [$conference, $submission]).'#decision');
         try {
-            $done = $this->sender->send($submission, $request->user());
+            $done = $this->sender->send($submission, $request->user(), Input::number($request->input('decision')));
         } catch (FinalDecisionException $refusal) {
             if ($refusal->abort !== null) {
                 abort($refusal->abort);

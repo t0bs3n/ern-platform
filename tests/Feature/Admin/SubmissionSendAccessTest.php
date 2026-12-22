@@ -76,7 +76,7 @@ class SubmissionSendAccessTest extends TestCase
         }
         // The first press marked the row; the second changed nothing.
         $this->assertNotNull(SubmissionDecision::sole()->send_requested_at);
-        $this->actingAs($this->admin)->post($this->sendUrl())->assertRedirect($this->base().'#decision')->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post($this->sendUrl(), ['decision' => SubmissionDecision::sole()->id])->assertRedirect($this->base().'#decision')->assertSessionHasNoErrors();
         $this->assertSame(Submission::ACCEPTED, $this->submission->fresh()->status);
     }
 
@@ -107,7 +107,7 @@ class SubmissionSendAccessTest extends TestCase
         $this->actingAs($both)->post($this->sendUrl())->assertForbidden();
         $this->nothingChanged();
 
-        $this->actingAs($this->admin)->post($this->sendUrl())->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post($this->sendUrl(), ['decision' => SubmissionDecision::sole()->id])->assertSessionHasNoErrors();
         $this->assertSame(Submission::ACCEPTED, $this->submission->fresh()->status);
         $this->assertCount(1, $this->transport->messages);
     }

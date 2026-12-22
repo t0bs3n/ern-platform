@@ -348,6 +348,7 @@ class QueueTest extends TestCase
         $this->publish($c, ['topic' => 'Psychology']);
         $first = Publication::sole();
         $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/undo');
+        $this->travel(14)->days();
         $this->publish($c, ['topic' => 'Law and governance'])->assertSessionHas('status', 'Published in the database.');
 
         $this->assertSame(1, Publication::count());
@@ -355,6 +356,9 @@ class QueueTest extends TestCase
         $this->assertSame($first->id, $again->id);
         $this->assertSame($first->slug, $again->slug);
         $this->assertSame(Publication::PUBLISHED, $again->status);
+        // New again for readers: a saved search that looked in between still finds it (R2-29).
+        $this->assertSame(now()->toDateString(), $again->added_at->toDateString());
+        $this->assertNotSame($first->added_at->toDateString(), $again->added_at->toDateString());
         $this->assertSame('Law and governance', $again->topic);
         $this->get('/database/'.$first->slug)->assertOk();
     }

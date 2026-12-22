@@ -5,12 +5,13 @@ namespace App\Teaching;
 use App\Database\Citation;
 use App\Models\Publication;
 use App\Models\TeachingUnit;
+use App\Support\PlainText;
 use Illuminate\Support\Collection;
 
 /**
  * The teaching package of a unit (R3-09): the files, their texts and their names. The texts follow the mockup's
  * `pkgFiles` (js/27-talk.js) without its "sample" sentences. Every value that comes from the database passes
- * `strip_tags()` before it goes into a file, so no markup is carried into the files. The names of the files are a
+ * `PlainText::withoutTags()` before it goes into a file: tags are taken out as far as they are recognized. The names of the files are a
  * fixed list: nothing a speaker typed or uploaded ever becomes a name. Nothing is stored.
  *
  * The real slides are only a matter of the published columns (`permission_slides_share`, `slides_ext`). Whether the
@@ -149,13 +150,13 @@ final class Package
     /** One line of text from the database: tags removed, white space collapsed. */
     private static function one(?string $value): string
     {
-        return trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $value)));
+        return trim((string) preg_replace('/\s+/u', ' ', PlainText::withoutTags((string) $value)));
     }
 
     /** A text of several lines from the database: tags removed, line breaks kept. */
     private static function block(?string $value): string
     {
-        return trim(str_replace(["\r\n", "\r"], "\n", strip_tags((string) $value)));
+        return trim(str_replace(["\r\n", "\r"], "\n", PlainText::withoutTags((string) $value)));
     }
 
     /** @param  list<string>  $lines */
@@ -312,7 +313,7 @@ final class Package
     private static function readings(TeachingUnit $unit)
     {
         return $unit->publications()->published()
-            ->get(['publications.id', 'publications.slug', 'publications.type', 'publications.title', 'publications.authors', 'publications.year', 'publications.venue', 'publications.doi'])
+            ->get(['publications.id', 'publications.slug', 'publications.type', 'publications.title', 'publications.authors', 'publications.year', 'publications.venue', 'publications.doi', 'publications.url'])
             ->map(function (Publication $p): Publication {
                 // The citation helpers get the same values with tags removed.
                 $copy = $p->replicate(['id']);

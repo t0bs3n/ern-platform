@@ -341,7 +341,7 @@ class MembershipKindTest extends TestCase
         $this->member->forceFill(['membership_kind' => MembershipKind::Ordinary, 'honorary' => true])->save();
         $page = '/admin/members/'.$this->member->id;
 
-        $this->fresh()->actingAs($this->admin)->from($page)->put($page.'/roles', ['roles' => ['not-a-role']])
+        $this->fresh()->actingAs($this->admin)->from($page)->put($page.'/roles', ['shown' => ['member'], 'roles' => ['not-a-role']])
             ->assertRedirect($page)->assertSessionHasErrors('roles.0');
 
         $html = $this->actingAs($this->admin)->get($page)->assertOk()->getContent();

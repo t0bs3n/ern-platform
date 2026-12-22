@@ -115,4 +115,8 @@ return [
     // The fresh password check (R1-28, SEC-08) holds for 15 minutes.
     'password_timeout' => 900,
 
+    // "Forgot your password?" and a refused sign-in answer after the same time for a known and an unknown address (R1-59).
+    // The framework's 200 milliseconds are shorter than one hash can take on the hosting. In microseconds; tests use less.
+    'timebox_duration' => (int) env('AUTH_TIMEBOX_DURATION', 1000000),
+
 ];

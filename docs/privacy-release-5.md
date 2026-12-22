@@ -31,7 +31,7 @@ Who is meant in this list:
 | Two confirmations: "At least one author registers if the abstract is accepted" and "My co-authors agree to this submission... the abstract with the names and institutions of all authors is published in the Book of Abstracts and on this site" | Question 5 of release 5 | The author, the conference team and the final editor (as ticked boxes) | No |
 | Reference number (for example ERNC28-001), status, the times of submitting, last saving of a draft and revising | Following the submission | The author, the conference team, the final editor. Reviewers see the number | No |
 | The version before a revision: title, format, strand, institution, co-authors, the six sections, references, keywords, days | So the final editor and the team can see what changed | The author, the conference team and the final editor. **Reviewers keep seeing the version they reviewed**, with no hint of a revision (decided 15 December 2026) | No |
-| For a signed-in member: the link to the account (`user_id`) | The member's own page `/submissions/mine/{id}`, the overview and "Download my data". Set only when the member sends or saves while signed in, never by matching an address | The member | No |
+| For a signed-in member: the link to the account (`user_id`) | The member's own page `/submissions/mine/{id}`, the overview and "Download my data". Set when the member sends or saves while signed in, never by matching an address. One exception: when a member of the review team confirms a new account address, abstracts sent without signing in with the old one are linked | The member | No |
 | A mark that the final editor declared a conflict of interest (`editor_conflict`) | So only an admin decides this abstract | The conference team and admins | No |
 | A mark that an abstract draft was made from it, and when | The button "Create abstract drafts from the accepted submissions" makes each abstract once | The conference team | No |
 
@@ -89,7 +89,7 @@ An abstract that was copied stays in the conference archive when its submission 
 
 ### 1.7 A signed-in member's own page
 
-A member who sends or saves while signed in finds the submission at `/submissions/mine/{id}`, in the overview row "For you" and in the tile "<conference> submissions". Only the member's own rows are found (by the account link, never by address). The member can save or delete a draft, submit and revise there. A member who sends from there gets the confirmation e-mail with the address of the member page instead of a private link, and no new link is made (decided 20 December 2026).
+A member who sends or saves while signed in finds the submission at `/submissions/mine/{id}`, in the overview row "For you" and in the tile "<conference> submissions". Only the member's own rows are found (by the account link, never by address; abstracts linked when a member of the review team changed the account address show there, too). The member can save or delete a draft, submit and revise there. A member who sends from there gets the confirmation e-mail with the address of the member page instead of a private link, and no new link is made (decided 20 December 2026).
 
 ### 1.8 "Download my data" (R5-16)
 

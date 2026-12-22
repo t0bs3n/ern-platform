@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Conference\AuthorClaims;
 use App\Conference\MemberAgenda;
 use App\Conference\MemberSubmissions;
+use App\Conference\SubmissionConflicts;
 use App\Enums\Role;
 use App\Http\Requests\ProfileRequest;
 use App\Mail\ConfirmNewEmail;
@@ -15,10 +16,13 @@ use App\Members\EndSessions;
 use App\Members\InviteByPost;
 use App\Members\MembershipKind;
 use App\Members\ProfilePhoto;
+use App\Members\StillMember;
 use App\Models\AssemblyAttendance;
 use App\Models\LectureProposal;
+use App\Models\MemberAdminLog;
 use App\Models\MembershipDecision;
 use App\Models\TeamMember;
+use App\Models\TeamSignIn;
 use App\Models\User;
 use App\Teaching\ProposalStatus;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -44,6 +48,9 @@ use Throwable;
  */
 class ProfileController extends Controller
 {
+    /** R5-42: with another address the platform would no longer know the submission as the member's own, and they could open its reviews. */
+    public const OWN_SUBMISSION = 'Your address stays as it was. You belong to the review team, and another member submitted an abstract that carries your present address. With another address you could see who reviews it. You can change your address once that submission is deleted after the conference. Write to the board if you need it sooner.';
+
     public function show(Request $request): View
     {
         $view = view('members.profile', ['member' => $request->user(), 'claims' => AuthorClaims::forMember($request->user())]);
@@ -81,7 +88,7 @@ class ProfileController extends Controller
             $member->show_photo_on_about = $request->boolean('show_photo_on_about');
         }
 
-        $member->save();
+        StillMember::save($member, fn () => $member->save());
 
         // R8-04: read from the request on purpose, never through fill(). Only the signed-in member's own switch.
         $byPost(null, $member, $request->boolean('invite_by_post'));
@@ -108,11 +115,14 @@ class ProfileController extends Controller
 
         $member = $request->user();
         $new = Str::lower(trim((string) $request->input('new_email')));
+        if (SubmissionConflicts::heldByAnotherAccount($member)) {
+            return redirect()->route('members.profile')->withErrors(['new_email' => self::OWN_SUBMISSION]);
+        }
         $answer = 'Check the new address. If it can be used, a link to confirm it is on its way. Your address stays as it is until you click the link.';
 
         // The request is noted in every case, so the profile page looks the same whether or not
         // the address is taken. A taken address simply gets no e-mail; the confirm step checks again.
-        $member->forceFill(['pending_email' => $new, 'pending_email_requested_at' => now()])->save();
+        StillMember::save($member, fn () => $member->forceFill(['pending_email' => $new, 'pending_email_requested_at' => now()])->save());
 
         if ($new === $member->email || User::where('email', $new)->whereKeyNot($member->id)->exists()) {
             return redirect()->route('members.profile')->with('status', $answer);
@@ -152,7 +162,13 @@ class ProfileController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($member, $old, $new) {
+            $done = StillMember::save($member, function (User $locked) use ($member, $old, $new): bool {
+                // Under the lock: the request may have been replaced, or a submission sent, since the page was opened.
+                if ($locked->email !== $old || $locked->pending_email !== $new || SubmissionConflicts::heldByAnotherAccount($locked)) {
+                    return false;
+                }
+                // While the old address still marks them: abstracts sent without signing in stay this member's own.
+                SubmissionConflicts::linkByAddress($locked);
                 $member->forceFill([
                     'email' => $new,
                     'email_verified_at' => now(),
@@ -161,9 +177,16 @@ class ProfileController extends Controller
                 ])->save();
                 // Old reset links for the old address must not work any more.
                 DB::table('password_reset_tokens')->whereIn('email', [$old, $new])->delete();
+
+                return true;
             });
         } catch (UniqueConstraintViolationException) {
             return redirect()->route('members.profile')->with('status', 'This address cannot be used. Your e-mail address stays as it was.');
+        }
+        if (! $done) {
+            return SubmissionConflicts::heldByAnotherAccount($member)
+                ? redirect()->route('members.profile')->withErrors(['new_email' => self::OWN_SUBMISSION])
+                : $invalid();
         }
 
         $request->session()->regenerate();
@@ -298,6 +321,26 @@ class ProfileController extends Controller
                     'checked_in_at' => $time($row->checked_in_at),
                     'left_at' => $time($row->left_at),
                     'added_by_an_admin' => $row->added_by !== null,
+                ])->values()->all(),
+            // R1-59: the entries on About Us that are linked to the account.
+            'about_us_entries' => TeamMember::query()->where('user_id', $member->id)->orderBy('id')->get()->map(fn (TeamMember $entry) => [
+                'group' => TeamMember::GROUPS[$entry->group] ?? $entry->group,
+                'name' => $entry->name,
+                'affiliation' => $entry->affiliation,
+                'role' => $entry->role_title,
+                'in_office_from' => $entry->term_from?->toDateString(),
+                'in_office_until' => $entry->term_until?->toDateString(),
+            ])->values()->all(),
+            // R1-59: sign-ins of accounts with a role beyond member, kept 90 days. The times only, never the network value.
+            'sign_ins_with_a_team_role' => TeamSignIn::query()->where('member_id', $member->id)->orderBy('id')->get(['id', 'created_at'])
+                ->map(fn (TeamSignIn $row) => $time($row->created_at))->values()->all(),
+            // R1-49: the member's own role history, as long as the log keeps it (2 years). Never who changed it.
+            'role_history' => MemberAdminLog::query()->where('member_id', $member->id)
+                ->whereIn('action', [MemberAdminLog::ROLE_GIVEN, MemberAdminLog::ROLE_REMOVED, MemberAdminLog::ADMIN_CREATED])->orderBy('id')->get(['id', 'action', 'role', 'created_at'])
+                ->map(fn (MemberAdminLog $row) => [
+                    'role' => Role::tryFrom((string) $row->role)?->label(),
+                    'change' => $row->action === MemberAdminLog::ROLE_REMOVED ? 'removed' : 'given',
+                    'at' => $time($row->created_at),
                 ])->values()->all(),
             'roles' => $member->roles->map(fn ($role) => $role->role->label())->values()->all(),
             'member_since' => $time($member->approved_at),
