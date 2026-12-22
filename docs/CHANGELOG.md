@@ -258,3 +258,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R4-17: The abstract import also places the talks in the program (session, day, time and room from the column "Session details").
 - 2026-12-22 R5-15: The conference team can download the accepted abstracts as a spreadsheet for the Book of Abstracts.
 - 2026-12-22 R4-28: The conference pages work on a phone, by keyboard and without scripts. An abstract page with a linked researcher no longer shows an error to members.
+- 2026-12-22 R4-29: The check sheet for release 4 (`docs/checks/release-4.md`), with 22 tasks.

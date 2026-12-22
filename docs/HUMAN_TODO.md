@@ -300,8 +300,9 @@ Three things in this release are about real people, so they follow the same rule
   1. Start the upload to staging with its button on GitHub.
   2. In the admin area on staging, give the tester the role "Conference team". If the tester has no account on staging yet, they apply through "Become a Member" first and you confirm the application. The tester also needs a second account as a plain member (their own second e-mail address, an invented name).
   3. Give the tester a short YouTube video that may be shown (a link) and its length in minutes, for the recording of an invented abstract.
-  4. Give the tester a PNG logo of ERN (not a sponsor's) and one public Book of Abstracts PDF from R4-27, for the sponsor and the book tasks.
-  5. The tester works through `docs/checks/release-4.md` next to the mockup, on a computer and then on a phone, and sends you the filled-in sheet. Pass it to Claude.
+  4. Give the tester a PNG logo of ERN (not a sponsor's) and one public Book of Abstracts PDF from R4-27 with its number of pages, for the sponsor and the book tasks.
+     The tester makes an invented conference "TEST27" on staging. During the check it stands on the start page as the next conference. Task 22 is yours: it needs an admin with the two-factor code.
+  5. The tester works through `docs/checks/release-4.md` next to the mockup, on a computer and a phone in the order the sheet says, and sends you the filled-in sheet. Pass it to Claude.
   6. Read the new wording that the hand-over notes list (in `docs/briefs/R4-*.md`) and tell Claude what to change, or that it is approved.
   7. Type `/done R4-30`.
 - **R4-31 The abstracts on live, and going live (about one hour for you, then the conference team).** After the cutover (R1-23), the release check, the privacy policy and your answers to questions 1 and 2.

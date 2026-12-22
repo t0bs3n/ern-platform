@@ -2531,7 +2531,7 @@ More answers from Tobi on 12 December 2026:
   - With scripts off, check: abstracts search and filters, the abstract page with its recording link, the program with day chips and "My agenda", adding and removing as a member, the calendar file, every Conference tab form. Extend the R1-20 test to the new public addresses. Write what could only be checked by reading the code into the hand-over note (the guest agenda needs scripts by design).
 - Test: every new public address answers 200 with exactly one h1 and a title; the abstract page and the program contain no external script, frame or image in their first response; no `{!!` in the new views. In a browser with a set time zone (R4-33): the second time, "next day", "previous day", the changed "All times" line, and the member clash notice built after pressing the plus.
 
-### [ ] R4-29 Release notes and check sheet
+### [x] R4-29 Release notes and check sheet (2026-12-22)
 - Model: sonnet
 - Needs: R4-28, R4-23
 - Can: A person who did not build the release can check it.
