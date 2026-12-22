@@ -1,0 +1,229 @@
+<?php
+
+namespace App\Members;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
+
+/**
+ * The switches with which members hide themselves, kept through a restore (R1-63): the photo on About Us, the entry in the directory and
+ * the Discord name in it. What was off before the restore is off after it. Nothing is ever switched on.
+ *
+ * While the restore runs, the list also lies outside the database (shared/storage/app/restore-switches.txt), because a second restore after
+ * a failed one starts from a half-filled database. It counts only together with the mark of an unfinished restore (UnfinishedRestore).
+ * One line per member who has something off: the id, the creation time, the words of the switches. No name and no address.
+ *
+ * A second file beside it (…-kept.txt) holds the lines of members who are missing in the restored backup: if a newer backup is restored
+ * next, they are back, and what they had off is off. It counts with and without the mark, and goes after 31 days: no backup is older.
+ */
+class MemberSwitches
+{
+    /** The word in the file and its column. */
+    private const COLUMNS = ['photo' => 'show_photo_on_about', 'directory' => 'listed_in_directory', 'discord' => 'show_discord_in_directory'];
+
+    private const HEAD = 'ern-restore-switches v1';
+
+    /** The first line when it is not known whether the list is complete. */
+    private const HEAD_NOT_KNOWN = 'ern-restore-switches v1 not-known';
+
+    private const END = 'end';
+
+    private const KEEP_DAYS = 31;
+
+    /**
+     * What has to be off after this restore, and whether that is known for sure. Called while the maintenance page is up. With the mark
+     * the database is half filled, so the list of the first run counts. If something opened the site in between ($closed is false),
+     * members may have changed a switch, so the database counts too, and the result is written at once: this run may stop early.
+     *
+     * @return array{off: array<string, list<string>>, known: bool}
+     */
+    public function collect(bool $marked, bool $closed): array
+    {
+        $kept = $this->read($this->keptPath())['off'] ?? [];
+        if (! $marked) {
+            // Without tables, or over a site that was down for an unknown reason, nobody knows what is missing.
+            return ['off' => $this->merge($this->snapshot(), $kept), 'known' => ! $closed && Schema::hasTable('users')];
+        }
+        $list = $this->read($this->path()) ?? ['off' => [], 'known' => false];
+        $list['off'] = $this->merge($list['off'], $kept);
+        if (! $closed) {
+            $list['off'] = $this->merge($list['off'], $this->snapshot());
+            $this->write($list['off'], $list['known']);
+        }
+
+        return $list;
+    }
+
+    /**
+     * Every member with something off, from the database as it is now. A table or column that does not exist yet has nothing to hide.
+     *
+     * @return array<string, list<string>> "<id> <creation time>" => words
+     */
+    private function snapshot(): array
+    {
+        if (! Schema::hasTable('users')) {
+            return [];
+        }
+        $columns = array_filter(self::COLUMNS, fn (string $column) => Schema::hasColumn('users', $column));
+        if ($columns === []) {
+            return [];
+        }
+        $off = [];
+        foreach (DB::table('users')->select(['id', 'created_at', ...array_values($columns)])->orderBy('id')->cursor() as $row) {
+            $words = array_keys(array_filter($columns, fn (string $column) => ! $row->{$column}));
+            if ($words !== []) {
+                $off[self::key($row)] = $words;
+            }
+        }
+
+        return $off;
+    }
+
+    /** @param array<string, list<string>> $off */
+    public function write(array $off, bool $known = true): void
+    {
+        $this->save($this->path(), $off, $known);
+    }
+
+    /**
+     * After a restore: keeps the lines of members who are not in this backup.
+     *
+     * @param  array<string, list<string>>  $off
+     */
+    public function keepMissing(array $off): void
+    {
+        foreach (DB::table('users')->select(['id', 'created_at'])->orderBy('id')->cursor() as $row) {
+            unset($off[self::key($row)]);
+        }
+        $off === [] ? $this->remove($this->keptPath()) : $this->save($this->keptPath(), $off, true);
+    }
+
+    /** @param array<string, list<string>> $off */
+    private function save(string $path, array $off, bool $known): void
+    {
+        $lines = [$known ? self::HEAD : self::HEAD_NOT_KNOWN];
+        foreach ($off as $key => $words) {
+            $lines[] = $key.' '.implode(',', $words);
+        }
+        $lines[] = self::END;
+        $old = umask(0077);
+        try {
+            $text = implode("\n", $lines)."\n";
+            if (@file_put_contents($path.'.new', $text) !== strlen($text) || ! @rename($path.'.new', $path)) {
+                @unlink($path.'.new');
+                throw new RuntimeException('The switches of the members could not be written.');
+            }
+        } finally {
+            umask($old);
+        }
+    }
+
+    /** @return array{off: array<string, list<string>>, known: bool}|null null when there is no file. A damaged one throws. */
+    private function read(string $path): ?array
+    {
+        clearstatcache(true, $path);
+        if (! is_file($path)) {
+            return null;
+        }
+        $lines = explode("\n", rtrim((string) @file_get_contents($path), "\n"));
+        $head = array_shift($lines);
+        if (! in_array($head, [self::HEAD, self::HEAD_NOT_KNOWN], true) || array_pop($lines) !== self::END) {
+            throw new MemberSwitchesException('The list '.basename($path).', with the switches that members had turned off, could not be read. See docs/DEPLOY.md, "If a restore fails".');
+        }
+        $off = [];
+        foreach ($lines as $line) {
+            if (! preg_match('/^(\d+ \d+) ((?:photo|directory|discord)(?:,(?:photo|directory|discord))*)$/', $line, $m)) {
+                throw new MemberSwitchesException('The list '.basename($path).', with the switches that members had turned off, could not be read. See docs/DEPLOY.md, "If a restore fails".');
+            }
+            $off[$m[1]] = explode(',', $m[2]);
+        }
+
+        return ['off' => $off, 'known' => $head === self::HEAD];
+    }
+
+    /**
+     * Both lists together: off in one of them is off.
+     *
+     * @param  array<string, list<string>>  $one
+     * @param  array<string, list<string>>  $other
+     * @return array<string, list<string>>
+     */
+    private function merge(array $one, array $other): array
+    {
+        foreach ($other as $key => $words) {
+            $one[$key] = array_values(array_unique([...$one[$key] ?? [], ...$words]));
+        }
+
+        return $one;
+    }
+
+    /**
+     * Switches off what the list names and what is on. Only a row whose id and creation time both match: a member made after the backup
+     * is gone, and the id may belong to someone else.
+     *
+     * @param  array<string, list<string>>  $off
+     * @return int the number of members changed
+     */
+    public function apply(array $off): int
+    {
+        return DB::transaction(function () use ($off): int {
+            $changed = 0;
+            $rows = DB::table('users')->select(['id', 'created_at', ...array_values(self::COLUMNS)])->orderBy('id')->get();
+            foreach ($rows as $row) {
+                $values = [];
+                foreach ($off[self::key($row)] ?? [] as $word) {
+                    if ($row->{self::COLUMNS[$word]}) {
+                        $values[self::COLUMNS[$word]] = false;
+                    }
+                }
+                if ($values !== []) {
+                    DB::table('users')->where('id', $row->id)->update($values);
+                    $changed++;
+                }
+            }
+
+            return $changed;
+        });
+    }
+
+    public function delete(): void
+    {
+        $this->remove($this->path());
+    }
+
+    /** What restores left behind, for the nightly run. The caller has checked that no restore is unfinished. */
+    public function deleteOld(): void
+    {
+        foreach ([$this->path() => 1, $this->path().'.new' => 1, $this->keptPath() => self::KEEP_DAYS, $this->keptPath().'.new' => 1] as $path => $days) {
+            clearstatcache(true, $path);
+            if (is_file($path) && (int) filemtime($path) < now()->subDays($days)->getTimestamp()) {
+                $this->remove($path);
+            }
+        }
+    }
+
+    private function remove(string $path): void
+    {
+        clearstatcache(true, $path);
+        if (is_file($path) && ! @unlink($path)) {
+            throw new RuntimeException('The list of the switches could not be deleted.');
+        }
+    }
+
+    private static function key(object $row): string
+    {
+        return $row->id.' '.($row->created_at === null ? 0 : CarbonImmutable::parse($row->created_at, 'UTC')->getTimestamp());
+    }
+
+    private function keptPath(): string
+    {
+        return (string) preg_replace('/\.txt$/', '', $this->path()).'-kept.txt';
+    }
+
+    private function path(): string
+    {
+        return (string) config('ern.restore_switches');
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Backup\UnfinishedRestore;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
 use App\Models\Page;
@@ -362,6 +363,14 @@ class LaunchCheckTest extends TestCase
     public function test_it_refuses_when_the_database_cannot_be_reached(): void
     {
         $this->ready();
+        $this->assertDatabaseUnreachable();
+        // Also over an unfinished restore (R1-62).
+        app(UnfinishedRestore::class)->begin(null);
+        $this->assertDatabaseUnreachable();
+    }
+
+    private function assertDatabaseUnreachable(): void
+    {
         $original = config('database.default');
         config([
             'database.connections.broken' => [
@@ -382,6 +391,24 @@ class LaunchCheckTest extends TestCase
         foreach (['SQLSTATE', 'db-name-must-not-appear', 'user-must-not-appear', 'pw-must-not-appear', '127.0.0.1'] as $leak) {
             $this->assertStringNotContainsString($leak, $out);
         }
+    }
+
+    public function test_over_an_unfinished_restore_only_the_database_content_is_not_checked(): void
+    {
+        $this->ready();
+        Page::where('slug', 'privacy')->delete();
+        app(UnfinishedRestore::class)->begin('db-2027-01-31-101500.sql.gz');
+
+        [$code, $out] = $this->check();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('A restore has not finished, so the database was not checked.', $out);
+
+        config(['app.debug' => true]);
+        $this->assertRefusedWith('APP_DEBUG in shared/.env is on.');
+        config(['app.debug' => false]);
+
+        app(UnfinishedRestore::class)->finish();
+        $this->assertRefusedWith('The privacy policy page is missing.');
     }
 
     public function test_all_failures_are_listed_together(): void
