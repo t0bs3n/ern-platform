@@ -116,7 +116,10 @@ final class MemberImportFile
 
     public static function leftBehind(): string
     {
-        return self::csv()->leftBehind();
+        // A second run would delete it unread: the import runs once.
+        return self::csv()->wasReplaced()
+            ? 'A new file was placed while this ran. It was not read and is still on the server. The import runs once: delete the file with the file manager, and add missing members by hand.'
+            : self::csv()->leftBehind();
     }
 
     private static function csv(): StrictCsv

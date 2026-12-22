@@ -96,7 +96,8 @@ class NewsController extends Controller
                 $old = $changesImage && $news->exists ? News::query()->whereKey($news->id)->lockForUpdate()->value('image_path') : null;
                 $news->save();
                 ContentLog::write(ContentLog::KIND_NEWS, $logAction, $request->user()->id, $news->id);
-                if ($old !== null) {
+                // An image that another editor added a moment ago, and that this form did not know, stays.
+                if ($old !== null && $news->wasChanged('image_path')) {
                     DB::afterCommit(fn () => rescue(fn () => Storage::disk('local')->delete($old)));
                 }
             });

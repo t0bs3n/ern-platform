@@ -348,6 +348,39 @@ class ContentEditingTest extends TestCase
         $this->assertSame(['news-images/old.png'], Storage::disk('local')->allFiles('news-images'));
     }
 
+    public function test_a_failed_save_of_a_new_post_or_a_removed_image_leaves_the_files_as_they_were(): void
+    {
+        [$news, $form] = $this->postWithImage();
+        ContentLog::creating(function (): void {
+            throw new \RuntimeException('no space');
+        });
+        $editor = $this->editor();
+
+        $this->actingAs($editor)->post('/admin/content/news', $form)->assertStatus(500);
+        $this->actingAs($editor)->put('/admin/content/news/'.$news->id, ['title' => 'x', 'summary' => 'x', 'status' => News::DRAFT, 'remove_image' => '1'])->assertStatus(500);
+
+        $this->assertSame(1, News::count());
+        $this->assertSame('news-images/old.png', $news->fresh()->image_path);
+        $this->assertSame(['news-images/old.png'], Storage::disk('local')->allFiles('news-images'));
+    }
+
+    public function test_an_image_that_another_editor_added_a_moment_ago_is_not_deleted_by_an_old_form(): void
+    {
+        Storage::fake('local');
+        $news = $this->makeNews();
+        // Between loading and saving, another editor's image arrives.
+        News::retrieved(function (News $row): void {
+            News::query()->whereKey($row->id)->toBase()->update(['image_path' => 'news-images/new.png']);
+            Storage::disk('local')->put('news-images/new.png', 'image');
+        });
+
+        $this->actingAs($this->editor())->put('/admin/content/news/'.$news->id, ['title' => 'x', 'summary' => 'x', 'status' => News::DRAFT, 'remove_image' => '1'])
+            ->assertRedirect('/admin/content');
+
+        Storage::disk('local')->assertExists('news-images/new.png');
+        $this->assertSame('news-images/new.png', News::query()->toBase()->value('image_path'));
+    }
+
     public function test_the_old_image_stays_when_the_new_one_cannot_be_stored(): void
     {
         [$news, $form] = $this->postWithImage();

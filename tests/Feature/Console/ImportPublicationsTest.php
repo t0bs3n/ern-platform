@@ -201,6 +201,18 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame(2, Publication::count());
     }
 
+    public function test_a_new_file_placed_during_the_import_stays_and_is_named(): void
+    {
+        $this->place($this->fixture());
+        Publication::created(fn () => $this->place('a new file'));
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('It was not read and is still on the server: start again with a trial run', $out);
+        $this->assertSame('a new file', Storage::disk('local')->get(PublicationImportFile::PATH));
+    }
+
     public function test_a_second_run_imports_nothing_and_changes_nothing(): void
     {
         $this->place($this->fixture());

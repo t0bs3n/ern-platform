@@ -213,7 +213,7 @@ class ImportMembersTest extends TestCase
         [$code, $out] = $this->importRun();
 
         $this->assertSame(1, $code);
-        $this->assertStringContainsString('Imported 1 members. A new file was placed while this ran. It was not read and is still on the server', $out);
+        $this->assertStringContainsString('Imported 1 members. A new file was placed while this ran. It was not read and is still on the server. The import runs once: delete the file', $out);
         $this->assertSame($new, Storage::disk('local')->get(MemberImportFile::PATH));
         $this->assertSame(1, User::count());
     }
