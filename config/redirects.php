@@ -15,6 +15,8 @@ return [
     'lectures' => '/teaching',
     'conference' => '/conferences',
     'getinvolved' => '/get-involved',
+    // The feed address of every WordPress site (R1-70).
+    'feed' => '/feed/news.xml',
     // R1-64: the old form. The tab never leads back here once this address is our own (SubmissionWindow::leadsToOldForm).
     'submission' => '/conferences/ernc27/submit',
     'ernc21-summary' => '/conferences/ernc21',

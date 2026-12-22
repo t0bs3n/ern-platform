@@ -115,4 +115,22 @@ class OldAddressesTest extends TestCase
             $this->assertMatchesRegularExpression('#^/(?![/\\\\])#', $new);
         }
     }
+
+    /** R1-70: the old website redirects /about to /about/ for good. The opposite rule here would send a browser round in a circle. */
+    public function test_the_server_rules_do_not_strip_a_slash_and_lead_www_to_the_bare_domain(): void
+    {
+        $rules = (string) file_get_contents(public_path('.htaccess'));
+        preg_match_all('/^\s*(Rewrite(?:Cond|Rule) .+)$/m', $rules, $m);
+
+        $this->assertSame([
+            'RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]',
+            'RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]',
+        ], array_values(array_slice($m[1], 0, 2)));
+        $this->assertCount(1, preg_grep('/R=301/', $m[1]));
+    }
+
+    public function test_the_old_feed_address_leads_to_the_news_feed(): void
+    {
+        $this->get('/feed/')->assertStatus(301)->assertRedirect('/feed/news.xml');
+    }
 }
