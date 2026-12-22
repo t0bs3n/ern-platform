@@ -19,7 +19,6 @@ The details of each point are further down under its task number. Merge the open
 - **R8-26:** the board's list of ordinary and extraordinary members.
 - **Before the first assembly:** on About Us, link every board entry to the member's account (R8-36 leaves the board out of the discharge vote only for linked entries).
 - **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` and import the list again (`docs/DEPLOY.md`, "Places in the program").
-- **R5-15, three questions on the download for the Book of Abstracts** (built as recommended): the authors' text or the team's corrected version; hidden and deleted abstracts left out; your own submission never in your own file.
 - **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
 - **R0-13:** the architecture review with the strongest model (Fable), switched on by you.
 
