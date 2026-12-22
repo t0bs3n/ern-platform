@@ -8,6 +8,7 @@ use App\Models\Submission;
 use App\Models\User;
 use App\Models\UserRole;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Whose own submission it is (R5-02). Nobody sees, reviews or decides the submission they wrote: by the link to the account, or
@@ -27,17 +28,48 @@ final class SubmissionConflicts
     }
 
     /**
-     * True when only the address of the account marks a submission as this person's own (it was sent without signing in, or from another account that named this address), and
-     * the person could see reviews of others through a role. Then a change of the address would open their own reviews to them
-     * (R5-42). SubmissionContact refuses the same change from the other side.
+     * Before the address of an account changes (R5-42): submissions that only the address marks as this person's own are linked
+     * to the account, so they stay their own and their reviews stay hidden. The address belongs to the account, so this is no
+     * guess (Tobi, 22 December 2026). For people of the review team only: nobody else could see reviews. Call it inside the
+     * transaction that changes the address. `updated_at` stays.
      */
-    public static function hiddenByAddressOnly(User $user): bool
+    public static function linkByAddress(User $user): void
+    {
+        if (! self::inReviewTeam($user)) {
+            return;
+        }
+        // The ids first, without a lock: the search by address has no index and would lock the whole table.
+        $ids = self::withAddressOf($user)->whereNull('user_id')->pluck('id')->all();
+        if ($ids !== []) {
+            DB::table('submissions')->whereIn('id', $ids)->whereNull('user_id')->update(['user_id' => $user->id]);
+            // A draft can be saved without a name, and the form of a signed-in member does not ask for one.
+            DB::table('submissions')->whereIn('id', $ids)->where('user_id', $user->id)
+                ->where(fn ($query) => $query->whereNull('author_name')->orWhere('author_name', ''))
+                ->update(['author_name' => mb_substr($user->full_name, 0, SubmissionForm::NAME)]);
+        }
+    }
+
+    /**
+     * True when a submission of another account carries this person's address, and the person could see its reviews through a
+     * role. It cannot be linked to two accounts, so a change of the address would open the reviews: it is refused.
+     */
+    public static function heldByAnotherAccount(User $user): bool
+    {
+        return self::inReviewTeam($user) && self::withAddressOf($user)->whereNotNull('user_id')->where('user_id', '!=', $user->id)->exists();
+    }
+
+    private static function inReviewTeam(User $user): bool
+    {
+        return $user->roles()->whereIn('role', array_map(fn (Role $role) => $role->value,
+            [...Permissions::GATES['see-submissions'], ...Permissions::GATES['review-submissions'], ...Permissions::GATES['decide-submissions']]))->exists();
+    }
+
+    /** @return Builder<Submission> */
+    private static function withAddressOf(User $user): Builder
     {
         $address = self::address($user);
 
-        return $address !== '' && $user->roles()->whereIn('role', array_map(fn (Role $role) => $role->value,
-            [...Permissions::GATES['see-submissions'], ...Permissions::GATES['review-submissions'], ...Permissions::GATES['decide-submissions']]))->exists()
-            && Submission::query()->where(fn (Builder $query) => $query->whereNull('user_id')->orWhere('user_id', '!=', $user->id))->whereRaw('lower(trim(email)) = ?', [$address])->exists();
+        return $address === '' ? Submission::query()->whereRaw('0 = 1') : Submission::query()->whereRaw('lower(trim(email)) = ?', [$address]);
     }
 
     /**

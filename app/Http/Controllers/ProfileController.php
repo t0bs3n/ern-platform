@@ -49,7 +49,7 @@ use Throwable;
 class ProfileController extends Controller
 {
     /** R5-42: with another address the platform would no longer know the submission as the member's own, and they could open its reviews. */
-    public const OWN_SUBMISSION = 'Your address stays as it was. You belong to the review team, and an abstract carries your present address but is not linked to your account. With another address you could see who reviews it. You can change your address once that submission is deleted after the conference. Write to the board if you need it sooner.';
+    public const OWN_SUBMISSION = 'Your address stays as it was. You belong to the review team, and another member submitted an abstract that carries your present address. With another address you could see who reviews it. You can change your address once that submission is deleted after the conference. Write to the board if you need it sooner.';
 
     public function show(Request $request): View
     {
@@ -115,7 +115,7 @@ class ProfileController extends Controller
 
         $member = $request->user();
         $new = Str::lower(trim((string) $request->input('new_email')));
-        if (SubmissionConflicts::hiddenByAddressOnly($member)) {
+        if (SubmissionConflicts::heldByAnotherAccount($member)) {
             return redirect()->route('members.profile')->withErrors(['new_email' => self::OWN_SUBMISSION]);
         }
         $answer = 'Check the new address. If it can be used, a link to confirm it is on its way. Your address stays as it is until you click the link.';
@@ -164,9 +164,11 @@ class ProfileController extends Controller
         try {
             $done = StillMember::save($member, function (User $locked) use ($member, $old, $new): bool {
                 // Under the lock: the request may have been replaced, or a submission sent, since the page was opened.
-                if ($locked->email !== $old || $locked->pending_email !== $new || SubmissionConflicts::hiddenByAddressOnly($locked)) {
+                if ($locked->email !== $old || $locked->pending_email !== $new || SubmissionConflicts::heldByAnotherAccount($locked)) {
                     return false;
                 }
+                // While the old address still marks them: abstracts sent without signing in stay this member's own.
+                SubmissionConflicts::linkByAddress($locked);
                 $member->forceFill([
                     'email' => $new,
                     'email_verified_at' => now(),
@@ -182,7 +184,7 @@ class ProfileController extends Controller
             return redirect()->route('members.profile')->with('status', 'This address cannot be used. Your e-mail address stays as it was.');
         }
         if (! $done) {
-            return SubmissionConflicts::hiddenByAddressOnly($member)
+            return SubmissionConflicts::heldByAnotherAccount($member)
                 ? redirect()->route('members.profile')->withErrors(['new_email' => self::OWN_SUBMISSION])
                 : $invalid();
         }

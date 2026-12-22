@@ -696,38 +696,86 @@ class ProfileTest extends TestCase
         Mail::assertNotSent(EmailChanged::class);
     }
 
-    public function test_a_reviewer_keeps_the_address_that_marks_a_submission_as_their_own(): void
+    public function test_an_abstract_sent_without_signing_in_stays_the_reviewers_own_after_a_new_address(): void
     {
         $this->member->giveRole(Role::Reviewer);
-        $submission = Submission::factory()->create(['user_id' => null, 'email' => 'Maja@example.test']);
+        $mine = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+        DB::table('submissions')->where('id', $mine->id)->update(['email' => 'Maja@example.test', 'updated_at' => '2026-01-01 00:00:00']);
+        $other = Submission::factory()->create(['user_id' => null, 'email' => 'somebody@example.test']);
+
+        $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        // Asking alone links nothing. One more arrives while the link is on its way.
+        $this->assertNull($mine->fresh()->user_id);
+        $late = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+        $this->actingAs($this->member->fresh())->get($this->confirmLinkFromMail())->assertSessionHasNoErrors();
+
+        $member = $this->member->fresh();
+        $this->assertSame('new@example.test', $member->email);
+        foreach ([$mine, $late] as $submission) {
+            $this->assertSame($member->id, $submission->fresh()->user_id);
+            $this->assertTrue(SubmissionConflicts::isOwn($member, $submission->fresh()));
+        }
+        $this->assertSame('2026-01-01 00:00:00', DB::table('submissions')->where('id', $mine->id)->value('updated_at'));
+        $this->assertNull($other->fresh()->user_id);
+    }
+
+    public function test_a_linked_draft_without_a_name_gets_the_members_name(): void
+    {
+        $this->member->giveRole(Role::Reviewer);
+        $nameless = Submission::factory()->draft()->create(['user_id' => null, 'email' => 'maja@example.test', 'author_name' => null]);
+        $named = Submission::factory()->draft()->create(['user_id' => null, 'email' => 'maja@example.test', 'author_name' => 'M. Lindqvist']);
+
+        $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        $this->actingAs($this->member->fresh())->get($this->confirmLinkFromMail())->assertSessionHasNoErrors();
+
+        $this->assertSame([$this->member->id, 'Maja Lindqvist'], [$nameless->fresh()->user_id, $nameless->fresh()->author_name]);
+        $this->assertSame([$this->member->id, 'M. Lindqvist'], [$named->fresh()->user_id, $named->fresh()->author_name]);
+    }
+
+    public function test_an_address_taken_meanwhile_links_nothing(): void
+    {
+        $this->member->giveRole(Role::Reviewer);
+        $submission = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+        $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        User::factory()->create(['email' => 'new@example.test']);
+
+        $this->actingAs($this->member->fresh())->get($this->confirmLinkFromMail())->assertRedirect('/members/profile');
+
+        $this->assertSame('maja@example.test', $this->member->fresh()->email);
+        $this->assertNull($submission->fresh()->user_id);
+    }
+
+    public function test_a_member_without_a_review_role_changes_the_address_and_nothing_is_linked(): void
+    {
+        $submission = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+
+        $this->actingAs($this->member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => 'password'])->assertSessionHasNoErrors();
+        $this->actingAs($this->member->fresh())->get($this->confirmLinkFromMail())->assertSessionHasNoErrors();
+
+        $this->assertSame('new@example.test', $this->member->fresh()->email);
+        $this->assertNull($submission->fresh()->user_id);
+    }
+
+    public function test_a_reviewer_keeps_the_address_that_another_accounts_abstract_carries(): void
+    {
+        $this->member->giveRole(Role::Reviewer);
         $new = ['new_email' => 'new@example.test', 'current_password' => 'password'];
+        $owner = User::factory()->create();
+        $foreign = Submission::factory()->create(['user_id' => $owner->id, 'email' => 'maja@example.test']);
 
         $this->actingAs($this->member)->post('/members/profile/email', $new)->assertSessionHasErrors(['new_email' => ProfileController::OWN_SUBMISSION]);
         $this->assertNull($this->member->fresh()->pending_email);
         Mail::assertNothingSent();
 
-        // Linked to the account, it stays the member's own with any address.
-        $submission->forceFill(['user_id' => $this->member->id])->save();
+        // It got the address while the link was on its way: refused at the link, and nothing else is linked either.
+        $foreign->forceFill(['email' => 'somebody@example.test'])->save();
         $this->actingAs($this->member->fresh())->post('/members/profile/email', $new)->assertSessionHasNoErrors();
         $link = $this->confirmLinkFromMail();
-
-        // One of another account that names this address as its author: only the address marks it as the member's own.
-        $foreign = Submission::factory()->create(['user_id' => User::factory()->create()->id, 'email' => 'maja@example.test']);
-        $this->assertTrue(SubmissionConflicts::hiddenByAddressOnly($this->member->fresh()));
-        $foreign->delete();
-        $this->assertFalse(SubmissionConflicts::hiddenByAddressOnly($this->member->fresh()));
-
-        // A submission sent without signing in while the link was on its way.
-        $late = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
+        $foreign->forceFill(['email' => 'maja@example.test'])->save();
+        $guest = Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
         $this->actingAs($this->member->fresh())->get($link)->assertRedirect('/members/profile')->assertSessionHasErrors(['new_email' => ProfileController::OWN_SUBMISSION]);
         $this->assertSame('maja@example.test', $this->member->fresh()->email);
-
-        // A member without a role in the review team may change it.
-        $late->delete();
-        $this->member->roles()->where('role', Role::Reviewer->value)->delete();
-        Submission::factory()->create(['user_id' => null, 'email' => 'maja@example.test']);
-        $this->actingAs($this->member->fresh())->get($link)->assertSessionHasNoErrors();
-        $this->assertSame('new@example.test', $this->member->fresh()->email);
+        $this->assertSame([$owner->id, null], [$foreign->fresh()->user_id, $guest->fresh()->user_id]);
     }
 
     public function test_the_download_holds_the_about_us_entries_the_team_sign_ins_and_the_role_history(): void
