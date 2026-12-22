@@ -522,7 +522,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 
 ### [H] R1-23 Cutover
 - Model: opus
-- Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35, R1-60 (the database in UTC, before real data is in it)
+- Needs: R1-22, R1-19, R1-17, R1-05, R1-24, R1-25, R1-26, R1-27, R1-28, R1-29, R1-30, R1-31, R1-32, R1-33, R1-34, R1-35, R1-60 (the database in UTC, before real data is in it), R1-62, R1-63
 - Tobi: After the ERNC27 decisions are out. Claude writes `docs/CUTOVER.md` with the steps for the day, the test of every redirect, the way back, and the archive of the old site. Tobi carries it out.
 - Also (security decisions, 7 December 2026): `docs/CUTOVER.md` sets live up first and runs the member import (R1-19) on live as a step of the day; real member data never goes to staging. Tobi ticks the "GitHub settings" checklist in `docs/DEPLOY.md` again, stores live's own SSH key (R1-35), gives live its own scheduler token of 64 characters, puts the backup public key into the live `.env` (R1-34), and does the hosting steps in `docs/HUMAN_TODO.md`, R1-23.
 - Also (full review, 2026-11-26): `public/.htaccess` strips a trailing slash before Laravel redirects, so an old address like `/conference/` takes two redirects. Test every redirect on staging and, if needed, answer the old addresses in one step.
@@ -690,6 +690,30 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Asked by Tobi on 22 December 2026: the MySQL run took 50 to 75 minutes on every pull request and before every upload, close to its limit of 90.
 - Do: four parts at the same time (`scripts/test-part.php`), the test database in memory. The check "tests on MySQL" that `main` requires keeps its name and is green only when every part is.
 - Test: every test file is in exactly one part; the required job is red after a failed, canceled or skipped part.
+
+### [ ] R1-62 Uploads and "Going back" are safe for the database
+- Model: opus
+- Needs: none. Must be done before the cutover (R1-23).
+- Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, findings 2 and 3), taken over by Tobi on 22 December 2026.
+- Can: An upload never changes the database without a fresh backup, and no button opens the site over a half-filled database.
+- Do:
+  - `scripts/server.sh`, `activate()`: after `artisan down` and before `artisan migrate`, run `ern:backup-database --no-prune`. If it fails, stop before anything is changed and go back to the state before. Skip it only when the database has no tables yet (the first upload).
+  - `ern:restore-backup`: leave a mark in shared storage before the database is emptied, and remove it only after a restore that succeeded. The mark holds no personal data.
+  - `activate()`, `on_failed_activation()` and `rollback()`: while the mark is there, never end the maintenance page. Going back refuses with a plain sentence that names "Restore a backup". The plan decides whether an upload refuses too, or puts the new version in place and stays on the maintenance page, so that a repair of the restore itself can still be uploaded.
+  - `docs/DEPLOY.md`: what the new messages mean, that every upload makes a backup, and the way out when a database change stopped half way (restore the backup made by that upload, then upload again).
+- Test: the order backup, then database change; a failed backup changes nothing; the first upload without tables; with the mark, an upload, a failed upload and going back leave the site closed; a restore that succeeds removes the mark, one that fails keeps it.
+
+### [ ] R1-63 A restore keeps the switches a member turned off
+- Model: opus
+- Needs: none. Must be done before the cutover (R1-23).
+- Found by the architecture review (`docs/ARCHITECTURE_REVIEW.md`, finding 1), taken over by Tobi on 22 December 2026.
+- Can: A member who switched off the photo on About Us, the directory or the Discord name stays switched off after a restore.
+- Do:
+  - `ern:restore-backup`: read `show_photo_on_about`, `listed_in_directory` and `show_discord_in_directory` with the member's id and creation time before the database is emptied. After the restore, before the site comes back, switch off what was off. Never switch anything on. The output holds a count only.
+  - A second restore after a failed one starts from a half-filled database. The plan says how the switches survive that, for example through the safety copy that the first run made.
+  - The output and `docs/DEPLOY.md` say that e-mail addresses changed after the backup are back to the old ones, so that the admins can ask the members.
+  - `docs/DATA_MODEL.md`: a line in the section on what a restore repeats.
+- Test: each switch off after the backup stays off, one switched on after it is not switched on, a member made after the backup is ignored, the photo address answers 404 after the restore, no name or address in the output.
 
 ## Release 2: Database
 
