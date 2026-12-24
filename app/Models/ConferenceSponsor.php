@@ -54,11 +54,6 @@ class ConferenceSponsor extends Model
         $query->where('shown', true);
     }
 
-    public function levelLabel(): string
-    {
-        return self::LEVELS[$this->level] ?? (string) $this->level;
-    }
-
     /** 0 for the highest level; a level that is not known sorts last. */
     public function levelRank(): int
     {

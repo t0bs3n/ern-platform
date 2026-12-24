@@ -75,7 +75,7 @@ When you are done, type `/done R0-09`. The secrets for GitHub follow in R0-10, o
 ## After R0-09: set up GitHub and make the first upload (part of R0-11, no `/done` needed here)
 
 1. On GitHub, set up the two environments `staging` and `live`, with yourself as the required reviewer for `live` and for `staging` (added by R1-24: if `staging` has no reviewer yet, add yourself there now), and both limited to the branch main, exactly as `docs/DEPLOY.md` ("Once: set up GitHub") describes. Store the five secrets and the variables in `staging` only. Leave `live` empty until the cutover (R1-23). This is the only place they are typed in. Never into a chat.
-2. On GitHub, open "Actions", choose "Deploy to staging", press "Run workflow". Green means it worked. If it is red, copy the lines that start with `STOPPED:` to Claude. The log contains no passwords.
+2. On GitHub, open "Actions", choose "Deploy to staging", press "Run workflow". Green means it worked. If it is red, copy the lines that start with `STOPPED:` to Claude. The log contains no passwords. In `shared/.env`, put every password in quotation marks.
 
 ## R0-11 Hosting test
 
@@ -215,11 +215,11 @@ Already decided: the confirmation e-mail after "Become a Member" is a fixed text
 
 ## Release 5: Submissions and review
 
-The ERNC27 call stays on the current website until its decisions are out (production plan, assumption 5). The platform's own form is first used for the ERNC28 call. Before building, answer the five open questions at the top of release 5 in `docs/BACKLOG.md`; each has a recommended answer. Most tasks wait for questions 1 to 5.
+The ERNC27 call stays on the current website until its decisions are out (production plan, assumption 5). The platform's own form is first used for the ERNC28 call. The open questions at the top of release 5 in `docs/BACKLOG.md` are answered, and the release is built.
 
 Real submissions never go to Claude, staging or GitHub. Staging and the tests use invented abstracts only. No submission of the current site is imported.
 
-- **Questions 1 to 5 (about 30 minutes, best with the board's conference committee).** Read the five questions in `docs/BACKLOG.md`, release 5. For each, tell Claude "as recommended" or what you want instead. Claude writes the answers into the backlog and into `docs/DECISIONS.md`.
+- **Questions 1 to 5** are answered (`docs/BACKLOG.md`, release 5).
 - **R5-21 Privacy policy for submissions and review (about 30 minutes for you, plus the board).**
   1. When R5-20 is built, Claude gives you `docs/privacy-release-5.md`: a plain list of what the submission form and the review store, who sees it and when it is deleted.
   2. The board adds to the privacy policy: what the form stores and why; that the corresponding author types the co-authors' names and confirms that they agree; that reviewers see names and institutions (if question 1 is answered that way) and that authors never see who reviewed; that the e-mails repeat nothing typed; how long drafts, submissions, reviews and decisions are kept (question 4); that accepted abstracts are published with names and institutions; how to ask for deletion (write to ernc@esportsresearch.net).
@@ -266,7 +266,7 @@ Real submissions never go to Claude, staging or GitHub. Staging and the tests us
 
 ## Release 4: Conference pages
 
-Before building, answer the five open questions at the top of release 4 in `docs/BACKLOG.md`; each has a recommended answer. Tasks that need an answer wait until it is written there.
+The open questions at the top of release 4 in `docs/BACKLOG.md` are answered, and the release is built.
 
 Three things in this release are about real people, so they follow the same rule as the member list: the abstracts of ERNC26 and ERNC27 go to the live site only, never to staging, never into Claude Code, a chat, an e-mail or GitHub. Staging is checked with invented abstracts.
 
@@ -324,7 +324,7 @@ Three things in this release are about real people, so they follow the same rule
 
 ## Release 8: General Assembly and board
 
-The statutes (summary in `docs/STATUTES.md`) allow digital assemblies and secret online voting (§ 13 (6), § 15 (2)). How long attendance lists, results and the record of who voted are kept was decided on 9 December 2026 (`docs/DECISIONS.md`). Before building, answer the five open questions at the top of release 8 in `docs/BACKLOG.md`; each has a recommended answer.
+The statutes (summary in `docs/STATUTES.md`) allow digital assemblies and secret online voting (§ 13 (6), § 15 (2)). How long attendance lists, results and the record of who voted are kept was decided on 9 December 2026 (`docs/DECISIONS.md`). The open questions at the top of release 8 in `docs/BACKLOG.md` are answered, and the release is built.
 
 The platform collects no date of birth, postal address or phone number, although the statutes list them (§ 4 (5)); you confirmed on 9 December 2026 that less is better. If the board keeps them, it keeps them outside the platform, and the privacy policy says so.
 
@@ -377,11 +377,11 @@ See section 7 of `docs/PRODUCTION_PLAN.md`.
 
 This release brings three things for members (the new journal articles, the esports press, and e-mails for saved searches) and a better events page for everyone. It needs the database on the live site first (R2-26), because new articles and the e-mails come from real entries.
 
-Before building, answer the five open questions at the top of release 6 in `docs/BACKLOG.md`; each has a recommended answer. Most tasks wait for them.
+The open questions at the top of release 6 in `docs/BACKLOG.md` are answered, and the release is built.
 
 The press part reads the public news feeds of press websites. No member data goes to those websites. Staging may read the real public feeds: they hold only public headlines.
 
-- **Questions 1 to 5 (about 20 minutes).** Read the five questions in `docs/BACKLOG.md`, release 6. For each, tell Claude "as recommended" or what you want instead. Claude writes the answers into the backlog and into `docs/DECISIONS.md`. In short:
+- **Questions 1 to 5** are answered (`docs/BACKLOG.md`, release 6). In short:
   1. An editor approves each press headline before members see it.
   2. New saved searches start with "Every week" (as in the mockup); older ones start with "No e-mail". The e-mail names the member's own search in the text, never in the subject line.
   3. The "Unsubscribe" link in the e-mail stops all saved-search e-mails of that member.
