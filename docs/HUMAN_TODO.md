@@ -9,7 +9,7 @@ Never type a password, a key or anything from the real member list into Claude C
 The details of each point are further down under its task number. Merge the open pull request first.
 
 **Can be done now, no other step needed**
-- **Atlas (release 9), three things that can start now:** answer question 2 (who reviews the works) in the section "Release 9" at the end of this file, let the other chat make the export (R9-02), and read `docs/privacy-release-9.md` for the board (R9-28). The most important point there: must the named people be told one by one? Everything else waits for staging.
+- **Atlas (release 9), three things that can start now:** answer question 2 (who reviews the works) in the section "Release 9" at the end of this file, let the other chat make the export (R9-02), and read `docs/privacy-release-9.md` with the board (R9-28). Everything else waits for staging.
 - **Answers for all-inkl support, one ticket** (see "Questions for all-inkl support"): sent-mail copies, database logs (R8-25), SSH and dropped connections (R1-46), the Return-Path of the concern address (R1-17), the mailbox limit (R1-45; R6-17 is done).
 - **R6-16:** ask The Esports Advocate by e-mail for written permission to keep its headlines in the platform; name the editors who check the headlines. The Esports Radar and Esports Pulse only if they give written permission.
 - **R1-60 on staging (5 minutes):** before the next upload, open System, Logs, and write down the times of two lines. After the upload: System shows "Database clock: UTC. This is right.", and the same lines show exactly the same times. If one differs, change nothing and tell Claude.
@@ -443,16 +443,16 @@ The atlas becomes a part of the platform, with the works of the literature datab
 - **R9-28 Privacy policy (about 45 minutes, plus the board).**
   1. Read `docs/privacy-release-9.md`. It is ready, with eleven points to decide. The draft of the policy (`docs/privacy-policy-draft.md`) already has the matching sentences, marked.
   2. The board adds to the policy: that the atlas names researchers from public sources, which ones, why, what is shown, how to object and what an objection changes.
-  3. Someone with data protection experience answers three questions: Is ERN's interest in the atlas a sufficient reason to name people? Do the people have to be told one by one, or is the public notice enough? Is it right that the name stays in the citation after an objection? Keep the written answer in the ERN folder.
+  3. Someone with data protection experience answers three questions: Is ERN's interest in the atlas a sufficient reason to name people? Is the public notice enough, as you decided on 24 December 2026? The reason is written in `docs/privacy-release-9.md`, part 9, point 1. Is it right that the name stays in the citation after an objection? Keep the written answer in the ERN folder.
   4. The pre-alpha already names people today. Ask the same person whether its short note is enough until then.
-  5. Type `/done R9-28`.
+  5. Type `/done R9-28`. Claude then links the section "Researchers in the atlas" from the atlas page. This must be there before release 9 goes live.
 - **R9-31 Import and release check on staging (about two hours, plus the tester).** Staging must be reachable again.
   1. Upload to staging.
   2. In the hosting's file manager, open `ern-next/shared/storage/app/private/imports/`. Place `literature-people.csv` there: the real one, with the column `objected` filled in for everybody who objected. On GitHub: Actions, "Import the literature database", staging, people, "trial run", then "import". The file is deleted afterwards.
   3. The same with works: rename the first part to `literature-works.csv`, trial run, import. Then the next part, until all are in. Then `literature-abstracts.csv`, then `literature-links.csv`. Wait for the green tick before each next start. On staging use a small invented abstracts file (ask Claude for it) and type the word `invented`: the abstracts there are invented, and no real person may end up under one. The real file goes to live only.
   4. If a trial run names rows, repair them in the other chat and start that file again. Tell Claude only the row numbers and the short reason.
   5. The next morning, open the System page: "Atlas: made on ..." with the number of works. It should be about 9,500: the 9,886 of the old atlas without its 364 ERN abstracts. On live the abstracts that are in the platform by then come on top.
-  6. Someone who did not build it works through `docs/checks/release-9.md`. Look at ten people you know yourself: are their works really theirs?
+  6. Someone who did not build it works through `docs/checks/release-9.md`. For part 5 you choose one person together and import the people file and the first part of the works a second time: keep copies, the server deletes the files after an import. Do **not** mark this person in your people file, or they will be missing on live too. Look at ten people you know yourself: are their works really theirs?
   7. Type `/done R9-31`.
 - **R9-32 Going live (about one hour).** After the cutover (R1-23) and the database on live (R2-26).
   1. Give the people of question 2 the role "Database Lead".
