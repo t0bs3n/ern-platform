@@ -28,9 +28,15 @@
 
         @if ($build !== null)
             {{-- Shown by js/atlas.js, which draws into it. Without scripts the list below is the page. --}}
-            <section class="x-atlas" id="atlas" aria-label="What is studied?" hidden
+            <section class="x-atlas" id="atlas" aria-label="The drawings" hidden
                 data-meta="{{ route('atlas.data', [$build, 'meta.json'], false) }}" data-works="{{ route('atlas.data', [$build, 'works.json'], false) }}"
                 data-links="{{ route('atlas.data', [$build, 'links.json'], false) }}" data-size="{{ $size }}">
+                <div class="x-atlas-tabs" id="atlas-tabs" role="group" aria-label="Questions">
+                    <button type="button" data-view="topics" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="5"/><circle cx="17" cy="15" r="4"/><circle cx="17" cy="5.5" r="2"/></svg><span><b>What is studied?</b><small>Topics, themes, single works</small></span></button>
+                    <button type="button" data-view="people" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.7 3.5 5.5"/></svg><span><b>Who studies it?</b><small>People and their co-authors</small></span></button>
+                    <button type="button" data-view="world" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span><b>Where?</b><small>Countries and partners</small></span></button>
+                </div>
+                <div class="x-chips x-atlas-chips" id="atlas-chips" role="group" aria-label="Filters"></div>
                 <div class="x-atlas-top">
                     <h2 id="atlas-crumb" tabindex="-1">What is studied?</h2>
                     <p id="atlas-hint"></p>
@@ -39,6 +45,11 @@
                     <div class="x-atlas-draw">
                         <div class="x-atlas-stage" id="atlas-stage">
                             <svg id="atlas-svg" role="group" aria-labelledby="atlas-crumb"></svg>
+                            <div class="x-atlas-zoom" id="atlas-zoom" hidden>
+                                <button type="button" id="atlas-in" aria-label="Zoom in">+</button>
+                                <button type="button" id="atlas-out" aria-label="Zoom out">−</button>
+                                <button type="button" id="atlas-all" aria-label="Show everything">⤢</button>
+                            </div>
                             <div class="x-atlas-load" id="atlas-load"><b>Loading the atlas</b><span class="x-atlas-bar" aria-hidden="true"><i id="atlas-bar"></i></span><span id="atlas-got"></span></div>
                         </div>
                         <p class="x-atlas-key" id="atlas-key"></p>

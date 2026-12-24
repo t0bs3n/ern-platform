@@ -1,5 +1,5 @@
 /*
- * The drawings of the atlas (R9-18), on the page /atlas only. Needs the platform's own copy of d3 (/vendor/d3/<version>/).
+ * The drawings of the atlas (R9-18, R9-19), on the page /atlas only. Needs the platform's own copy of d3 (/vendor/d3/<version>/).
  * It reads the generated files of the build the page names (docs/DATA_MODEL.md, "The generated files"). Without scripts, or when
  * anything fails, the page keeps its list of topics. Titles and names reach the page only as text nodes, never as HTML.
  */
@@ -13,15 +13,18 @@
     }
 
     // The places in one work of works.json (App\Atlas\AtlasBuilder::FIELDS).
-    const TITLE = 0, YEAR = 1, AUTHORS = 2, VENUE = 3, ADDRESS = 4, CITED = 6, TYPE = 7, REVIEWED = 8, OPEN = 9, TOPICS = 10, THEMES = 11;
+    const TITLE = 0, YEAR = 1, AUTHORS = 2, VENUE = 3, ADDRESS = 4, CITED = 6, TYPE = 7, REVIEWED = 8, OPEN = 9, TOPICS = 10, THEMES = 11, COUNTRIES = 13, PEOPLE = 14;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const TIME = calm ? 0 : 650;
     const MOST = 450;
     const FIRST = 2010;
 
-    const state = { topic: -1, theme: -1, work: -1 };
+    const FREE = { topic: -1, theme: -1, country: -1, person: -1, work: -1 };
+    const QUESTIONS = { topics: 'What is studied?', people: 'Who studies it?', world: 'Where?' };
+
+    const state = { view: 'topics', ...FREE };
     let meta, works, links = null, linksFailed = false;
-    let width = 0, height = 0, kind = '', root = null, from = null, now = 0, recent = 0, color = null;
+    let width = 0, height = 0, kind = '', root = null, from = null, now = 0, recent = 0, color = null, zoomer = null, onZoom = null;
 
     const number = (n) => n.toLocaleString('en-US');
     const count = (n) => number(n) + (n === 1 ? ' work' : ' works');
@@ -105,6 +108,10 @@
                 scene();
             }
         }).observe($('atlas-stage'));
+        document.querySelectorAll('#atlas-tabs button').forEach((tab) => tab.addEventListener('click', () => choose({ view: tab.dataset.view })));
+        $('atlas-in').addEventListener('click', () => zoomer && svg.transition().duration(TIME / 2).call(zoomer.scaleBy, 1.7));
+        $('atlas-out').addEventListener('click', () => zoomer && svg.transition().duration(TIME / 2).call(zoomer.scaleBy, 1 / 1.7));
+        $('atlas-all').addEventListener('click', () => zoomer && svg.transition().duration(TIME).call(zoomer.transform, d3.zoomIdentity));
         read(box.dataset.links).then((list) => {
             links = list;
         }, () => {
@@ -121,8 +128,10 @@
     function choose(change) {
         Object.assign(state, { work: -1 }, change);
         draw();
-        // The circle that was pressed is gone: the heading takes the focus, so a keyboard stays where it was.
-        $('atlas-crumb').focus({ preventScroll: true });
+        if (document.activeElement === document.body) {
+            // What was pressed is gone: the heading takes the focus, so a keyboard stays where it was.
+            $('atlas-crumb').focus({ preventScroll: true });
+        }
     }
 
     function openWork(at) {
@@ -144,11 +153,13 @@
         (circle || $('atlas-crumb')).focus({ preventScroll: window.innerWidth >= 1024 });
     }
 
-    /** The works of the topic and the theme that are open. */
-    function chosen() {
+    /** The works that match everything chosen. "without" leaves one choice out: its own drawing shows all of them, not only the chosen one. */
+    function chosen(without) {
+        const fits = (work, field, name) => state[name] < 0 || work[field].includes(state[name]);
         const list = [];
         works.forEach((work, at) => {
-            if ((state.topic < 0 || work[TOPICS].includes(state.topic)) && (state.theme < 0 || work[THEMES].includes(state.theme))) {
+            if ((without === 'topic' || (fits(work, TOPICS, 'topic') && fits(work, THEMES, 'theme')))
+                && (without === 'country' || fits(work, COUNTRIES, 'country')) && (without === 'person' || fits(work, PEOPLE, 'person'))) {
                 list.push(at);
             }
         });
@@ -156,9 +167,40 @@
         return list;
     }
 
+    /** How many works of the list each topic, theme, country or person has. */
+    function tally(list, field) {
+        const found = new Map();
+        for (const at of list) {
+            for (const one of works[at][field]) {
+                found.set(one, (found.get(one) || 0) + 1);
+            }
+        }
+
+        return found;
+    }
+
+    const top = (found, most) => [...found].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, most);
+    const nameOf = {
+        topic: (at) => meta.topics[at][2], theme: (at) => meta.themes[at][1], country: (at) => meta.countries[at][1], person: (at) => meta.people[at][0],
+    };
+
     function draw() {
+        document.querySelectorAll('#atlas-tabs button').forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.view === state.view)));
+        chips();
         scene();
         panel();
+    }
+
+    /** What narrows the atlas now. The topic and the theme stand in the heading of their own question. */
+    function chips() {
+        const set = Object.keys(nameOf).filter((name) => state[name] >= 0 && !(state.view === 'topics' && (name === 'topic' || name === 'theme')));
+        const remove = (name) => (name === 'topic' ? { topic: -1, theme: -1 } : { [name]: -1 });
+        const list = set.map((name) => el('button', { type: 'button', class: 'x-chip', 'aria-label': 'Remove ' + nameOf[name](state[name]), click: () => choose(remove(name)) },
+            nameOf[name](state[name]) + ' ×'));
+        if (list.length > 1) {
+            list.push(el('button', { type: 'button', class: 'x-chip', click: () => choose(FREE) }, 'Clear all'));
+        }
+        $('atlas-chips').replaceChildren(...(list.length ? list : [el('span', { class: 'x-small x-muted' }, 'No filters set. Whatever you click narrows the atlas, and the filter stays when you change the question.')]));
     }
 
     // ---------- the drawing ----------
@@ -172,6 +214,9 @@
         }
         svg.interrupt().selectAll('*').interrupt();
         svg.selectAll('*').remove();
+        svg.on('.zoom', null).style('touch-action', null);
+        svg.node().__zoom = d3.zoomIdentity;
+        zoomer = onZoom = null;
         root = svg.append('g');
         kind = name;
 
@@ -184,11 +229,17 @@
     const yearColor = (at) => shade(((works[at][YEAR] || 2016) - FIRST) / (now - FIRST));
 
     function scene() {
+        $('atlas-stage').dataset.view = state.view;
+        $('atlas-zoom').hidden = state.view === 'topics';
         width = $('atlas-stage').clientWidth;
         height = $('atlas-stage').clientHeight;
         svg.attr('viewBox', '0 0 ' + width + ' ' + height);
         hideTip();
-        if (state.topic < 0) {
+        if (state.view === 'people') {
+            scenePeople();
+        } else if (state.view === 'world') {
+            sceneWorld();
+        } else if (state.topic < 0) {
             sceneTopics();
         } else if (state.theme < 0) {
             sceneThemes();
@@ -213,7 +264,12 @@
         $('atlas-key').replaceChildren(el('span', {}, before, el('i'), after));
     }
 
-    const shareKey = () => key('Newer research', 'darker = more of it since ' + recent);
+    function shareKey(narrowed) {
+        key('Newer research', 'darker = more of it since ' + recent);
+        if (narrowed) {
+            $('atlas-key').prepend(el('span', {}, 'Pale ring = all works, filled = works that match your filters'));
+        }
+    }
 
     /** A name in lines that fit into a circle of this size. */
     function lines(name, radius, size) {
@@ -254,16 +310,23 @@
         }
     }
 
-    /** Named circles that can be opened: the topics and the themes. */
+    /**
+     * Named circles that can be opened: the topics and the themes. The ring stands for all works, the filled part for those
+     * that match the filters. Says whether there is a difference.
+     */
     function bubbles(circles, isNew, open, over) {
+        const narrowed = circles.some((d) => d.list.length !== d.all);
+        const inner = (d) => (d.list.length ? Math.max(2.5, d.r * Math.sqrt(d.list.length / d.all)) : 0);
+        const matches = (d) => (narrowed ? number(d.list.length) + ' of ' + count(d.all) + (d.list.length === 1 ? ' matches' : ' match') : count(d.all));
         const start = from || [width / 2, height / 2];
         const old = root.selectAll('g.x-atlas-b').data(circles, (d) => d.id);
         old.exit().remove();
         const added = old.enter().append('g').attr('class', 'x-atlas-b').attr('tabindex', 0).attr('role', 'button')
             .attr('transform', (d) => 'translate(' + (isNew ? start : [d.x, d.y]) + ')');
         added.append('circle').attr('class', 'x-atlas-o').attr('r', 0);
+        added.append('circle').attr('class', 'x-atlas-f').attr('r', 0).style('pointer-events', 'none');
         added.append('g').attr('class', 'x-atlas-t');
-        const all = added.merge(old).attr('aria-label', (d) => d.name + ', ' + count(d.list.length))
+        const all = added.merge(old).attr('aria-label', (d) => d.name + ', ' + matches(d))
             .on('click', (event, d) => open(d))
             .on('keydown', (event, d) => {
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -273,7 +336,7 @@
             })
             .on('pointermove', (event, d) => {
                 if (event.pointerType === 'mouse') {
-                    tip(event, d.name, count(d.list.length) + ', ' + Math.round(newShare(d.list) * 100) + '% since ' + recent, d.about);
+                    tip(event, d.name, matches(d) + (d.list.length ? ', ' + Math.round(newShare(d.list) * 100) + '% since ' + recent : ''), d.about);
                 }
                 over?.(d);
             })
@@ -283,10 +346,13 @@
                 over?.(null);
             });
         all.transition().duration(TIME).attr('transform', (d) => 'translate(' + d.x + ',' + d.y + ')');
-        all.select('circle').attr('stroke', style('--at-edge')).attr('fill', (d) => shareColor(d.list)).transition().duration(TIME).attr('r', (d) => d.r);
+        all.select('.x-atlas-o').attr('stroke', style('--at-edge')).attr('fill', style('--at-ring')).transition().duration(TIME).attr('r', (d) => d.r);
+        all.select('.x-atlas-f').attr('fill', (d) => shareColor(d.list)).transition().duration(TIME).attr('r', inner);
         all.each(function (d) {
             label(d3.select(this).select('g'), d);
         });
+
+        return narrowed;
     }
 
     function sceneTopics() {
@@ -295,11 +361,13 @@
             root.append('g').attr('class', 'x-atlas-lines');
         }
         const lists = meta.topics.map(() => []);
-        works.forEach((work, at) => work[TOPICS].forEach((topic) => lists[topic].push(at)));
+        for (const at of chosen('topic')) {
+            works[at][TOPICS].forEach((topic) => lists[topic].push(at));
+        }
         // The stored places keep related topics side by side; the circles grow from there until they fill the stage.
         const layout = meta.layouts[width < 620 ? 1 : 0];
         const items = meta.topics.map((topic, at) => ({
-            id: at, name: topic[2], about: topic[3], list: lists[at], outside: true, size: lists[at].length,
+            id: at, name: topic[2], about: topic[3], list: lists[at], all: topic[4], outside: true, size: topic[4],
             place: [layout.topics[at][0] / layout.width * width, layout.topics[at][1] / layout.height * height],
         })).filter((item) => item.size);
         const circles = items.length ? packed(items, 4) : [];
@@ -310,12 +378,12 @@
                 .attr('d', (r) => 'M' + [places.get(r[0]).x, places.get(r[0]).y] + 'L' + [places.get(r[1]).x, places.get(r[1]).y])
                 .attr('stroke', style('--at-sel')).attr('stroke-opacity', 0.55).attr('stroke-width', (r) => 2 + r[2] * 22);
         };
-        bubbles(circles, isNew, (circle) => {
+        const narrowed = bubbles(circles, isNew, (circle) => {
             from = [circle.x, circle.y];
             choose({ topic: circle.id, theme: -1 });
         }, relatives);
-        head([['What is studied?', null]], width < 620 ? 'Tap a circle to go inside.' : 'Each circle is a topic, sized by its number of works. Neighbors are related. Click a circle to go inside.');
-        shareKey();
+        head([[QUESTIONS.topics, null]], width < 620 ? 'Tap a circle to go inside.' : 'Each circle is a topic, sized by its number of works. Neighbors are related. Click a circle to go inside.');
+        shareKey(narrowed);
     }
 
     /**
@@ -378,23 +446,22 @@
 
     function sceneThemes() {
         const isNew = fresh('themes' + state.topic);
-        const lists = new Map();
+        const all = tally([...works.keys()].filter((at) => works[at][TOPICS].includes(state.topic)), THEMES);
+        const lists = new Map([...all.keys()].map((theme) => [theme, []]));
         for (const at of chosen()) {
-            for (const theme of works[at][THEMES]) {
-                lists.set(theme, [...(lists.get(theme) || []), at]);
-            }
+            works[at][THEMES].forEach((theme) => lists.get(theme).push(at));
         }
         // The topic's own themes come first when there are too many for the stage.
-        const weight = ([theme, list]) => list.length * (meta.themes[theme][2] === state.topic ? 1.6 : 1);
+        const weight = ([theme]) => all.get(theme) * (meta.themes[theme][2] === state.topic ? 1.6 : 1);
         const shown = [...lists].sort((a, b) => weight(b) - weight(a) || a[0] - b[0]).slice(0, width < 620 ? 14 : 22);
-        const circles = shown.length ? packed(shown.map(([theme, list]) => ({ id: theme, name: meta.themes[theme][1], list, size: list.length })), 2) : [];
-        bubbles(circles, isNew, (circle) => {
+        const circles = shown.length ? packed(shown.map(([theme, list]) => ({ id: theme, name: meta.themes[theme][1], list, all: all.get(theme), size: all.get(theme) })), 2) : [];
+        const narrowed = bubbles(circles, isNew, (circle) => {
             from = [circle.x, circle.y];
             choose({ theme: circle.id });
         });
         head([['All topics', { topic: -1, theme: -1 }], [meta.topics[state.topic][2], null]],
             circles.length ? 'What this topic is made of. Click a circle to see the single works. A work can be in several circles.' : 'No theme was found in these works. They stand in the list.');
-        shareKey();
+        shareKey(narrowed);
     }
 
     function sceneWorks() {
@@ -425,40 +492,11 @@
         root.select('.x-atlas-lines').selectAll('path').data(circles.filter((circle) => near.has(circle.id)), (d) => d.id).join('path')
             .attr('d', (d) => 'M' + [me.x, me.y] + 'L' + [d.x, d.y]).attr('stroke', style('--at-sel')).attr('stroke-width', 1.6).attr('stroke-opacity', 0.6);
 
-        // One stop for the Tab key, the arrows go from work to work: hundreds of stops would be a trap.
-        const stop = me ? me.id : list[0];
         const start = from || [width / 2, height / 2];
         const dots = root.select('.x-atlas-dots').selectAll('circle').data(circles, (d) => d.id).join((enter) => enter.append('circle')
             .attr('class', 'x-atlas-b').attr('role', 'button').attr('data-work', (d) => d.id).attr('cx', start[0]).attr('cy', start[1]).attr('r', 0));
-        dots.attr('tabindex', (d) => (d.id === stop ? 0 : -1)).attr('aria-label', (d) => works[d.id][TITLE])
-            .on('click', (event, d) => openWork(d.id))
-            .on('keydown', (event, d) => {
-                const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    openWork(d.id);
-                } else if (step) {
-                    event.preventDefault();
-                    const nodes = dots.nodes();
-                    const next = nodes[(nodes.indexOf(event.currentTarget) + step + nodes.length) % nodes.length];
-                    event.currentTarget.setAttribute('tabindex', -1);
-                    next.setAttribute('tabindex', 0);
-                    next.focus();
-                }
-            })
-            .on('focus', (event, d) => {
-                if (event.currentTarget.matches(':focus-visible')) {
-                    const place = event.currentTarget.getBoundingClientRect();
-                    workTip({ clientX: place.right, clientY: place.bottom }, d.id);
-                }
-            })
-            .on('blur pointerleave', hideTip)
-            .on('pointermove', (event, d) => {
-                if (event.pointerType === 'mouse') {
-                    workTip(event, d.id);
-                }
-            })
-            .attr('stroke', (d) => style(d.id === state.work ? '--at-sel' : '--at-edge')).attr('stroke-width', (d) => (d.id === state.work ? 4 : 1));
+        manyDots(dots, me ? me.id : list[0], (d) => works[d.id][TITLE], (d) => openWork(d.id), (event, d) => workTip(event, d.id));
+        dots.attr('stroke', (d) => style(d.id === state.work ? '--at-sel' : '--at-edge')).attr('stroke-width', (d) => (d.id === state.work ? 4 : 1));
         dots.transition().duration(TIME).attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('r', (d) => d.r)
             .attr('fill', (d) => yearColor(d.id)).attr('fill-opacity', (d) => (pale(d.id) ? 0.28 : 1));
 
@@ -484,6 +522,263 @@
         }
         head([['All topics', { topic: -1, theme: -1 }], [meta.topics[state.topic][2], { theme: -1 }], [meta.themes[state.theme][1], null]], hint);
         key(String(FIRST), now + ', darker = newer');
+    }
+
+    /**
+     * What many circles have in common. One stop for the Tab key, the arrows go from circle to circle in the order of the
+     * list: hundreds of stops would be a trap.
+     */
+    function manyDots(dots, stop, name, open, tell) {
+        dots.attr('tabindex', (d) => (d.id === stop ? 0 : -1)).attr('aria-label', name)
+            .on('click', (event, d) => open(d))
+            .on('keydown', (event, d) => {
+                const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    open(d);
+                } else if (step) {
+                    event.preventDefault();
+                    const nodes = dots.nodes();
+                    const next = nodes[(nodes.indexOf(event.currentTarget) + step + nodes.length) % nodes.length];
+                    event.currentTarget.setAttribute('tabindex', -1);
+                    next.setAttribute('tabindex', 0);
+                    next.focus();
+                }
+            })
+            .on('focus', (event, d) => {
+                if (event.currentTarget.matches(':focus-visible')) {
+                    if (zoomer && d3.zoomTransform(svg.node()).k > 1) {
+                        svg.interrupt().call(zoomer.translateTo, d.x, d.y);
+                    }
+                    const place = event.currentTarget.getBoundingClientRect();
+                    tell({ clientX: place.right, clientY: place.bottom }, d);
+                }
+            })
+            .on('blur pointerleave', hideTip)
+            .on('pointermove', (event, d) => {
+                if (event.pointerType === 'mouse') {
+                    tell(event, d);
+                }
+            });
+    }
+
+    /** Zoom with the buttons, two fingers, or Ctrl and the wheel. One finger and the plain wheel scroll the page. */
+    function withZoom(most) {
+        zoomer = d3.zoom().scaleExtent([1, most]).translateExtent([[0, 0], [width, height]]).filter((event) => {
+            if (event.type === 'wheel') {
+                return event.ctrlKey || event.metaKey;
+            }
+            if (event.type === 'touchstart') {
+                return event.touches.length > 1 || d3.zoomTransform(svg.node()).k > 1.01;
+            }
+
+            return !event.button;
+        }).on('zoom', (event) => {
+            root.attr('transform', event.transform);
+            svg.style('touch-action', event.transform.k > 1.01 ? 'none' : 'pan-x pan-y');
+            onZoom?.(event.transform.k);
+        });
+        svg.call(zoomer).on('dblclick.zoom', null).style('touch-action', 'pan-x pan-y');
+    }
+
+    /** Names that do not cover each other, the first ones win. Each has a box [left, top, right, bottom] and what to write. */
+    function spread(names, most, factor) {
+        // The zoom buttons keep their corner.
+        const boxes = factor > 1 ? [] : [width < 620 ? [width - 170, height - 64, width, height] : [width - 68, 0, width, 170]];
+        const shown = [];
+        for (const name of names) {
+            if (shown.length >= most) {
+                break;
+            }
+            const box = name.box;
+            const outside = factor === 1 && (box[0] < 4 || box[2] > width - 4 || box[1] < 2 || box[3] > height - 2);
+            if (!outside && !boxes.some((other) => box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1])) {
+                boxes.push(box);
+                shown.push(name);
+            }
+        }
+
+        return shown;
+    }
+
+    function writeNames(names, size) {
+        root.select('.x-atlas-names').selectAll('text').data(names, (d) => d.id).join('text')
+            .attr('x', (d) => d.x).attr('y', (d) => d.y).attr('text-anchor', 'middle').attr('fill', (d) => (d.inside ? '#fff' : style('--at-ink')))
+            .attr('stroke', (d) => (d.inside ? 'none' : '#fff')).attr('stroke-width', size / 4).attr('paint-order', 'stroke')
+            .style('font-size', size + 'px').style('font-weight', 600).text((d) => d.name);
+    }
+
+    function layers(names) {
+        names.forEach((name) => root.append('g').attr('class', name));
+    }
+
+    const zoomKey = (...before) => $('atlas-key').replaceChildren(...before.map((text) => el('span', {}, text)), el('span', {}, 'Zoom with the buttons, two fingers, or Ctrl and the wheel'));
+
+    let fitted = null;
+
+    function scenePeople() {
+        const isNew = fresh('people');
+        const list = chosen('person');
+        const found = tally(list, PEOPLE);
+        const everything = tally(works.keys(), PEOPLE);
+        const narrowed = list.length !== works.length;
+        // Somebody who became public today has no place before the night. The lists name them already.
+        const drawn = meta.people.map((person, at) => ({ id: at, name: person[0], stored: [person[2], person[3]] })).filter((d) => d.stored[0] !== null && d.stored[1] !== null);
+        if (isNew) {
+            withZoom(12);
+            layers(['x-atlas-lines', 'x-atlas-dots', 'x-atlas-names']);
+        }
+        const [left, right] = d3.extent(drawn, (d) => d.stored[0]);
+        const [upper, lower] = d3.extent(drawn, (d) => d.stored[1]);
+        const wide = (width - 48) / Math.max(1, right - left);
+        const high = (height - 48) / Math.max(1, lower - upper);
+        for (const d of drawn) {
+            d.x = width / 2 + (d.stored[0] - (left + right) / 2) * Math.min(wide, high * 1.5);
+            d.y = height / 2 + (d.stored[1] - (upper + lower) / 2) * Math.min(high, wide * 1.5);
+            d.works = found.get(d.id) || 0;
+            d.r = d.works ? 1.5 + 1.3 * Math.sqrt(d.works) * Math.min(1.2, width / 900 + 0.35) : 1.6;
+        }
+        const places = new Map(drawn.map((d) => [d.id, d]));
+        const me = state.person;
+        const partners = new Set(coauthors(me).keys());
+        const mine = (pair) => pair[0] === me || pair[1] === me;
+
+        root.select('.x-atlas-lines').selectAll('path').data(meta.coauthors.filter((pair) => places.has(pair[0]) && places.has(pair[1]))).join('path')
+            .attr('d', (pair) => 'M' + [places.get(pair[0]).x, places.get(pair[0]).y] + 'L' + [places.get(pair[1]).x, places.get(pair[1]).y])
+            .attr('stroke', (pair) => style(mine(pair) ? '--at-sel' : '--at-grey')).attr('vector-effect', 'non-scaling-stroke')
+            .attr('stroke-opacity', (pair) => (me >= 0 ? (mine(pair) ? 0.9 : 0.18) : places.get(pair[0]).works && places.get(pair[1]).works ? 0.95 : 0.12))
+            .attr('stroke-width', (pair) => Math.min(5, 0.7 + pair[2] * 0.35));
+
+        const dots = root.select('.x-atlas-dots').selectAll('circle').data(drawn, (d) => d.id).join((enter) => enter.append('circle').attr('class', 'x-atlas-b').attr('role', 'button').attr('data-person', (d) => d.id))
+            .attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('aria-pressed', (d) => String(d.id === me))
+            .attr('fill', (d) => style(d.id === me ? '--at-sel' : d.works ? '--at-mark' : '--at-grey'))
+            .attr('fill-opacity', (d) => (me >= 0 && d.id !== me && !partners.has(d.id) ? 0.25 : d.works ? 0.72 : 0.5));
+        const matches = (d) => (narrowed ? number(d.works) + ' of ' + count(everything.get(d.id) || 0) + (d.works === 1 ? ' matches' : ' match') : count(d.works));
+        manyDots(dots, places.has(me) ? me : drawn[0]?.id, (d) => d.name + ', ' + matches(d), (d) => choose({ person: d.id === me ? -1 : d.id }),
+            (event, d) => tip(event, d.name, meta.people[d.id][1], matches(d)));
+
+        const rank = drawn.filter((d) => (me < 0 ? d.works : d.id === me || partners.has(d.id)))
+            .sort((a, b) => (b.id === me) - (a.id === me) || b.works - a.works || a.id - b.id);
+        onZoom = (factor) => {
+            const shrink = 1 / Math.sqrt(factor);
+            const size = 13 / factor;
+            dots.attr('r', (d) => d.r * shrink);
+            writeNames(spread(rank.map((d) => {
+                const half = d.name.length * size * 0.29;
+                const y = d.y - d.r * shrink;
+
+                return { id: d.id, name: d.name, x: d.x, y: y - size * 0.3, box: [d.x - half, y - size * 1.25, d.x + half, y - size * 0.1] };
+            }), me >= 0 ? 60 : width / 34 + factor * 14, factor), size);
+        };
+        onZoom(d3.zoomTransform(svg.node()).k);
+
+        if (isNew || fitted !== me) {
+            fitted = me;
+            const group = me >= 0 ? [me, ...partners].filter((at) => places.has(at)).map((at) => places.get(at)) : [];
+            let view = d3.zoomIdentity;
+            if (places.has(me)) {
+                const [a, b] = d3.extent(group, (d) => d.x);
+                const [c, e] = d3.extent(group, (d) => d.y);
+                const factor = Math.max(1, Math.min(5, (width - 150) / (b - a + 60), (height - 110) / (e - c + 40)));
+                view = d3.zoomIdentity.translate(width / 2, height / 2).scale(factor).translate(-(a + b) / 2, -(c + e) / 2);
+            }
+            svg.transition().duration(TIME).call(zoomer.transform, view);
+        }
+
+        let hint = 'A dot is a person with at least four works, a line means they published together. Click someone.';
+        if (!drawn.length) {
+            hint = 'The drawing of the people is made every night. Come back tomorrow.';
+        } else if (me >= 0 && !places.has(me)) {
+            hint = 'This person gets a place in the drawing tonight.';
+        } else if (me >= 0) {
+            hint = partners.size ? 'Lines lead to ' + partners.size + (partners.size === 1 ? ' co-author' : ' co-authors') + ' in the atlas.' : 'No co-author with four or more works in the atlas.';
+        }
+        head([[me >= 0 ? nameOf.person(me) : 'People and who they write with', null]], hint);
+        zoomKey(narrowed ? 'Bigger = more works that match your filters' : 'Bigger = more works');
+    }
+
+    /** Who published with this person, and how often. */
+    function coauthors(person) {
+        const found = new Map();
+        if (person >= 0) {
+            for (const [a, b, together] of meta.coauthors) {
+                if (a === person || b === person) {
+                    found.set(a === person ? b : a, together);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    function sceneWorld() {
+        const isNew = fresh('world');
+        const map = meta.map;
+        const scale = Math.min(width / map.width, height / map.height);
+        const left = (width - map.width * scale) / 2;
+        const upper = (height - map.height * scale) / 2;
+        const list = chosen('country');
+        const found = tally(list, COUNTRIES);
+        const narrowed = list.length !== works.length;
+        const me = state.country;
+        const together = tally(me >= 0 ? chosen() : [], COUNTRIES);
+        together.delete(me);
+        if (isNew) {
+            withZoom(14);
+            // The dots of the map of "About Us", as one line of points.
+            root.append('path').attr('transform', 'translate(' + left + ',' + upper + ') scale(' + scale + ')').attr('fill', 'none')
+                .attr('stroke', style('--at-land')).attr('stroke-width', map.radius * 2).attr('stroke-linecap', 'round').attr('d', map.dots.map((dot) => 'M' + dot + 'h0').join(''));
+            layers(['x-atlas-lines', 'x-atlas-dots', 'x-atlas-names']);
+        }
+        const most = Math.max(1, ...found.values());
+        const drawn = meta.countries.map((country, at) => ({
+            id: at, name: country[1], all: country[4], works: found.get(at) || 0, x: left + country[2] * scale, y: upper + country[3] * scale,
+        }));
+        drawn.forEach((d) => {
+            d.r = Math.max(2.5, Math.sqrt(d.works / most) * (width < 620 ? 20 : 34));
+        });
+        drawn.sort((a, b) => b.works - a.works || a.id - b.id);
+        const places = new Map(drawn.map((d) => [d.id, d]));
+        const mine = places.get(me);
+        if (mine) {
+            // The last one lies on top.
+            drawn.push(...drawn.splice(drawn.indexOf(mine), 1));
+        }
+
+        root.select('.x-atlas-lines').selectAll('path').data(mine ? [...together] : [], (d) => d[0]).join('path').attr('d', ([at]) => {
+            const other = places.get(at);
+            const bend = Math.hypot(mine.x - other.x, mine.y - other.y) * 0.22;
+
+            return 'M' + [mine.x, mine.y] + 'Q' + [(mine.x + other.x) / 2, (mine.y + other.y) / 2 - bend] + ' ' + [other.x, other.y];
+        }).attr('fill', 'none').attr('stroke', style('--at-sel')).attr('stroke-opacity', 0.75).attr('stroke-width', (d) => Math.min(10, 1 + Math.sqrt(d[1]))).attr('vector-effect', 'non-scaling-stroke');
+
+        const dots = root.select('.x-atlas-dots').selectAll('circle').data(drawn, (d) => d.id).join((enter) => enter.append('circle').attr('class', 'x-atlas-b').attr('role', 'button').attr('data-country', (d) => d.id))
+            .order().attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('aria-pressed', (d) => String(d.id === me))
+            .attr('fill', (d) => style(d.id === me ? '--at-sel' : d.works ? '--at-mark' : '--at-grey')).attr('stroke', '#fff').attr('stroke-width', 1.5).attr('vector-effect', 'non-scaling-stroke')
+            .attr('fill-opacity', (d) => (mine && d.id !== me && !together.has(d.id) ? 0.25 : 0.85));
+        const matches = (d) => (narrowed ? number(d.works) + ' of ' + count(d.all) + (d.works === 1 ? ' matches' : ' match') : count(d.all));
+        manyDots(dots, mine ? me : drawn[0]?.id, (d) => d.name + ', ' + matches(d), (d) => choose({ country: d.id === me ? -1 : d.id }),
+            (event, d) => tip(event, d.name, matches(d), together.has(d.id) ? number(together.get(d.id)) + ' together with ' + mine.name : ''));
+
+        const rank = drawn.filter((d) => (mine ? d.id === me || together.has(d.id) : d.works)).sort((a, b) => (b.id === me) - (a.id === me));
+        onZoom = (factor) => {
+            const shrink = 1 / Math.pow(factor, 0.7);
+            const size = 13 / factor;
+            dots.attr('r', (d) => d.r * shrink);
+            writeNames(spread(rank.map((d) => {
+                const half = d.name.length * size * 0.29;
+                const r = d.r * shrink;
+                const inside = half < r * 0.92 && !(mine && d.id !== me && !together.has(d.id));
+                const y = inside ? d.y : d.y + r + size * 0.8;
+
+                return { id: d.id, name: d.name, inside, x: d.x, y: y + size * 0.35, box: [d.x - half, y - size * 0.7, d.x + half, y + size * 0.7] };
+            }), 12 + factor * 10, factor), size);
+        };
+        onZoom(d3.zoomTransform(svg.node()).k);
+
+        head([[mine ? mine.name : 'Where the authors work', null]], !mine ? 'The circle grows with the number of works. Click a country to see its topics, people and partners.'
+            : together.size === 1 ? 'The line shows the country it publishes with.' : together.size ? 'Lines show the ' + together.size + ' countries it publishes with.' : 'No joint work with another country yet.');
+        zoomKey('The country is known for ' + Math.round(meta.counts.with_country / Math.max(1, meta.counts.works) * 100) + '% of the works');
     }
 
     // ---------- the small box at the mouse ----------
@@ -514,17 +809,54 @@
         $('atlas-panel').replaceChildren(...(state.work >= 0 ? workPanel(state.work) : listPanel()));
     }
 
+    /** Rows with a bar: people, topics, themes or countries that narrow the atlas when they are pressed. */
+    function bars(title, found, kindOfRow, below) {
+        const most = found[0]?.[1] || 1;
+        const press = {
+            person: (at) => choose({ ...(state.person >= 0 ? { topic: -1, theme: -1, country: -1 } : {}), person: at, view: state.view === 'topics' ? 'people' : state.view }),
+            topic: (at) => choose({ topic: at, theme: -1 }),
+            theme: (at) => choose({ theme: at }),
+            country: (at) => choose({ country: at }),
+        }[kindOfRow];
+
+        return found.length ? [el('h4', {}, title), ...found.map(([at, works]) => {
+            const bar = el('i', {});
+            bar.style.width = Math.max(2, works / most * 100) + '%';
+
+            return el('button', { type: 'button', class: 'x-atlas-row', click: () => press(at) },
+                el('span', {}, nameOf[kindOfRow](at), below?.(at) ? el('small', {}, below(at)) : null), el('span', {}, number(works)), bar);
+        })] : [];
+    }
+
+    /** What a work is connected with, as small buttons. Each starts anew from what was pressed. */
+    function tags(title, list, name, change) {
+        return list.length ? [el('h4', {}, title), el('div', { class: 'x-chips' }, list.map((at) => el('button', { type: 'button', class: 'x-chip', click: () => choose({ ...FREE, ...change(at) }) }, nameOf[name](at))))] : [];
+    }
+
     function listPanel() {
         const list = chosen().sort(byCitations);
         const topic = meta.topics[state.topic];
         const theme = meta.themes[state.theme];
+        const person = meta.people[state.person];
+        const country = meta.countries[state.country];
+        const free = !topic && !theme && !person && !country;
+        const [sort, name] = person ? ['Person', person[0]] : theme ? ['Theme', theme[1]] : topic ? ['Topic', topic[1]] : country ? ['Country', country[1]]
+            : ['Overview', state.view === 'topics' ? 'All works' : QUESTIONS[state.view]];
+        const institution = (at) => meta.people[at][1];
 
         return [
-            kindOf(theme ? 'Theme' : topic ? 'Topic' : 'Overview'),
-            el('h3', { tabindex: -1 }, theme ? theme[1] : topic ? topic[1] : 'All works'),
-            topic && !theme ? el('p', {}, topic[3]) : null,
+            kindOf(sort),
+            el('h3', { tabindex: -1 }, name),
+            person ? (person[1] ? el('p', {}, person[1]) : null) : topic && !theme ? el('p', {}, topic[3]) : null,
             el('p', {}, el('span', { class: 'x-atlas-num' }, number(list.length)), (list.length === 1 ? ' work' : ' works')
                 + (list.length > 4 ? ', ' + Math.round(newShare(list) * 100) + '% since ' + recent : '')),
+            person ? el('p', { class: 'x-small x-muted' }, 'Something is wrong, or you do not want to be listed? Write to board@esportsresearch.net.') : null,
+            list.length ? null : el('p', {}, 'Nothing matches all of this. Remove one of the filters above.'),
+            ...bars('Publishes with', top(coauthors(state.person), 6), 'person', institution),
+            ...(free || topic ? [] : bars('Main topics', top(tally(list, TOPICS), 6), 'topic')),
+            ...(topic && !theme && state.view !== 'topics' ? bars('Main themes', top(tally(list, THEMES), 6), 'theme') : []),
+            ...(person ? [] : bars('Most works by', top(tally(list, PEOPLE), 6), 'person', institution)),
+            ...(country ? [] : bars('Countries', top(tally(list, COUNTRIES), 5), 'country')),
             list.length ? el('h4', {}, 'Most cited') : null,
             ...list.slice(0, 8).map(row),
         ].filter(Boolean);
@@ -544,6 +876,9 @@
             el('p', {}, el('a', { class: 'btn btn-primary x-btn-sm', href: work[ADDRESS] }, work[ADDRESS].startsWith('/database/') ? 'Open in the database' : 'Open the abstract')),
             el('p', { class: 'x-small x-muted' }, (work[CITED] ? 'Cited ' + number(work[CITED]) + (work[CITED] === 1 ? ' time' : ' times') + ' worldwide. ' : '')
                 + (work[OPEN] ? 'A free version is known. ' : '') + (work[REVIEWED] ? 'Reviewed.' : 'Found by machine, not yet reviewed by a person.')),
+            ...tags('What it is about', work[TOPICS], 'topic', (topic) => ({ view: 'topics', topic })),
+            ...tags('People', work[PEOPLE], 'person', (person) => ({ view: 'people', person })),
+            ...tags('Countries', work[COUNTRIES], 'country', (country) => ({ view: 'world', country })),
         ].filter(Boolean);
         if (links) {
             const citing = [];
