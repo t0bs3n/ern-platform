@@ -50,15 +50,17 @@ class User extends Authenticatable
     /** Addresses under /members that a member's page (R1-13) can never use as its slug. */
     public const RESERVED_SLUGS = ['sign-in', 'sign-out', 'forgot-password', 'reset-password', 'directory', 'profile', 'activate', 'confirm-password', 'two-factor', 'two-factor-challenge', 'assemblies', 'articles', 'press'];
 
-    /** A slug made from the name that is not reserved and not taken: "Tomás Herrera" becomes "tomas-herrera". */
+    /**
+     * The address of a member's page: the name and a random ending, "tomas-herrera-k3x9qa". Every address has the ending (R1-77): one
+     * that is added only when the name is taken would tell whoever takes a name that a hidden member has it.
+     */
     public static function uniqueSlug(string $firstName, string $lastName): string
     {
         $base = Str::limit(Str::slug($firstName.' '.$lastName), 150, '') ?: 'member';
-        $slug = $base;
 
-        for ($n = 2; in_array($slug, self::RESERVED_SLUGS, true) || static::where('slug', $slug)->exists(); $n++) {
-            $slug = $base.'-'.$n;
-        }
+        do {
+            $slug = $base.'-'.Str::lower(Str::random(6));
+        } while (in_array($slug, self::RESERVED_SLUGS, true) || static::where('slug', $slug)->exists());
 
         return $slug;
     }

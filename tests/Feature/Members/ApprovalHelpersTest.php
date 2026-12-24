@@ -9,6 +9,7 @@ use App\Models\MembershipApplication;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ApprovalHelpersTest extends TestCase
@@ -17,13 +18,30 @@ class ApprovalHelpersTest extends TestCase
 
     public function test_slugs_come_from_the_name_and_avoid_reserved_and_taken_ones(): void
     {
-        $this->assertSame('tomas-herrera', User::uniqueSlug('Tomás', 'Herrera'));
-        $this->assertSame('sign-in-2', User::uniqueSlug('Sign', 'In'));
-        $this->assertSame('member', User::uniqueSlug('李', '华'));
+        $this->assertMatchesRegularExpression('/^tomas-herrera-[a-z0-9]{6}$/', User::uniqueSlug('Tomás', 'Herrera'));
+        $this->assertMatchesRegularExpression('/^sign-in-[a-z0-9]{6}$/', User::uniqueSlug('Sign', 'In'));
+        $this->assertMatchesRegularExpression('/^member-[a-z0-9]{6}$/', User::uniqueSlug('李', '华'));
+        $this->assertLessThanOrEqual(157, strlen(User::uniqueSlug(str_repeat('a', 100), str_repeat('b', 100))));
 
-        User::factory()->create(['slug' => 'ada-example']);
-        User::factory()->create(['slug' => 'ada-example-2']);
-        $this->assertSame('ada-example-3', User::uniqueSlug('Ada', 'Example'));
+        $endings = ['aaaaaa', 'bbbbbb'];
+        User::factory()->create(['slug' => 'ada-example-aaaaaa']);
+        Str::createRandomStringsUsing(function () use (&$endings): string {
+            return array_shift($endings);
+        });
+        try {
+            $this->assertSame('ada-example-bbbbbb', User::uniqueSlug('Ada', 'Example'));
+        } finally {
+            Str::createRandomStringsNormally();
+        }
+    }
+
+    /** R1-77: whoever takes the name of a hidden member learns nothing from the new address. */
+    public function test_the_address_does_not_tell_that_a_hidden_member_has_the_same_name(): void
+    {
+        User::factory()->create(['first_name' => 'Zora', 'last_name' => 'Quill', 'slug' => User::uniqueSlug('Zora', 'Quill'), 'listed_in_directory' => false]);
+
+        $this->assertMatchesRegularExpression('/^zora-quill-[a-z0-9]{6}$/', User::uniqueSlug('Zora', 'Quill'));
+        $this->assertMatchesRegularExpression('/^nora-nobody-[a-z0-9]{6}$/', User::uniqueSlug('Nora', 'Nobody'));
     }
 
     public function test_the_activation_link_works_expires_and_cannot_be_changed(): void
