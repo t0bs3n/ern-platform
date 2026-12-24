@@ -172,6 +172,26 @@ class MembersApplicationsTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    /** Another admin approves the same address, or the same name, between the check and the save: only the database notices. */
+    public function test_an_approval_at_the_same_moment_is_refused_with_the_right_reason(): void
+    {
+        $taken = [];
+        User::creating(function (User $user) use (&$taken): void {
+            if ($taken !== []) {
+                [$values, $taken] = [$taken, []];
+                User::factory()->create(array_map(fn (string $field) => $user->{$field}, $values));
+            }
+        });
+
+        foreach (['email' => 'This e-mail address already belongs to a member. The application stays open.', 'slug' => 'Someone approved another application at the same moment. Please try again.'] as $field => $sentence) {
+            $taken = [$field => $field];
+            $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary'])->assertSessionHas('status', $sentence);
+            $this->assertSame(MembershipApplication::OPEN, $this->application->fresh()->status);
+            $this->assertDatabaseCount('membership_decisions', 0);
+        }
+        Mail::assertNothingSent();
+    }
+
     public function test_deciding_twice_sends_one_e_mail_and_creates_one_member(): void
     {
         $this->actingAs($this->admin)->post($this->approveUrl(), ['kind' => 'ordinary']);

@@ -440,6 +440,28 @@ class BackupTest extends TestCase
         $this->assertSame([], array_values(array_filter(Storage::disk('backups')->allFiles(), fn ($f) => str_ends_with($f, '.part'))));
     }
 
+    /** The half-written file can be gone already. The admins must still hear about the failure, and about the right step. */
+    public function test_a_failure_after_the_half_written_file_is_gone_still_reaches_the_admins(): void
+    {
+        Mail::fake();
+        User::factory()->withRoles(Role::Admin)->create(['email' => 'one@example.test']);
+        $this->app->instance(SqlDumper::class, new class extends SqlDumper
+        {
+            public function verify($in): void
+            {
+                array_map(unlink(...), glob(Storage::disk('backups')->path('*.part')));
+            }
+        });
+
+        try {
+            $this->artisan('ern:backup-database')->run();
+            $this->fail('The backup should have failed.');
+        } catch (\ErrorException) {
+            Mail::assertSent(BackupFailed::class, fn (BackupFailed $m) => $m->step === 'keeping the backup file');
+        }
+        $this->assertSame([], $this->backups());
+    }
+
     public function test_a_failed_check_names_the_checking_step(): void
     {
         Mail::fake();
