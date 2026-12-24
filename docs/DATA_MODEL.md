@@ -309,7 +309,7 @@ Who did what in the Database tab. Ids and an action word only, like `member_admi
 |---|---|---|
 | id | bigint | |
 | actor_id | foreignId → users, nullable, nullOnDelete | Null for the scheduler. |
-| action | string(24) | `published`, `rejected`, `undone`, `edited`, `hidden`, `shown`, `added`, `merged`, `imported` (R2-06: no actor, no entry, the detail is the number of entries created), `completed` (R2-27: the import filled an empty abstract or empty keywords of entries that were there already; no actor, no entry, the detail is the number of entries), `abstracts_loaded` (R2-27: `ern:load-abstracts` found abstracts; no actor, no entry, the detail is the number found), `report_closed`, `list_changed`, `duplicate` (a found article that the database had already, R2-17) |
+| action | string(24) | `published`, `rejected`, `undone`, `edited`, `hidden`, `shown`, `added`, `merged`, `imported` (R2-06: no actor, no entry, the detail is the number of entries created), `completed` (R2-27: the import filled an empty abstract or empty keywords of entries that were there already; no actor, no entry, the detail is the number of entries), `abstracts_loaded` (R2-27: `ern:load-abstracts` found abstracts; no actor, no entry, the detail is the number found), `literature_imported` (R9-09: no actor, no entry, the detail is the part and the numbers), `report_closed`, `list_changed`, `duplicate` (a found article that the database had already, R2-17) |
 | publication_id | foreignId, nullable, nullOnDelete | |
 | candidate_id | unsigned bigint, nullable | No foreign key, the candidate may be pruned. |
 | detail | string(60), nullable | For example the kept id of a merge, or a count. Never free text from a person. |
@@ -1771,6 +1771,13 @@ At every later import a person counts as the same when the key or the ORCID fits
 - A merge of two entries copies the people when the kept entry has none, without anybody who objected.
 
 What an objection does not change (question 1): the name in the author line of the works, in citations, and in the database search for an author.
+
+**As built by R9-09.** Migration `2027_02_07_100000_add_people_by_hand.php`: `people_by_hand` (boolean, false) on `publications` and `conference_abstracts`. The Database Lead's changes by hand set it (R9-13). The import never adds people to a marked work, also when it has none, and never sets the mark. In a merge a marked kept entry keeps its list; a kept entry without mark and without people takes the list and the mark of the other one.
+
+The import (`ern:import-literature people|works`, layout in `docs/DEPLOY.md`):
+- **People:** by `literature_key`, then by `orcid`; the record found by ORCID takes the key of the file. Known people: name, family name and institution follow the file (an empty institution empties nothing), an empty ORCID is filled, the address never changes. Another name that does not fit, or another ORCID: the row is listed and nothing changes, except that a record found by ORCID still takes the key. State `shown` or `held` stays. `objected` in the file applies at once (`App\Atlas\Objection`), and before every other row. New people are compared with everybody who objected, with the stored name and the one in the file: a name that fits is `held`. Of somebody who objected only the key and an empty ORCID follow the file.
+- **Works:** by `literature_id`, then `doi`, then title, year and first family name (with another DOI at the entry, or at the one it was merged into, it is another work; when several rows fit one entry, only the one with the same author line gets it, otherwise all are listed). Merges are followed to the kept entry; if that has a row of its own, the merged entry only gets the id. Filled only when empty: topics, themes, countries, people (each as a whole), `method`, `keywords`, `venue`, `literature_id`. `citations` with `citations_on` unless the stored day is newer. Never: title, authors, year, type, DOI, address, language, open access, texts, status, review, any date. New: `source` `literature`, `added_at` null (so no feed, no "New", no e-mail), `checked_at` only for reviewed ones.
+- **Log:** one line `literature_imported` without a person, the detail is the part and the numbers, only when something changed.
 
 ### work_links
 

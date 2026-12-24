@@ -443,6 +443,38 @@ class DatabaseMergeTest extends TestCase
         $this->assertSame([$b->id, $a->id], $this->kept->fresh()->researchers->pluck('id')->all());
     }
 
+    /** R9-09: a list of people that the team has set by hand stays, also when it is empty. */
+    public function test_people_set_by_hand_stay_and_come_with_their_mark(): void
+    {
+        $person = Researcher::factory()->create();
+        $this->dup->setPeople([$person->id]);
+        $this->kept->forceFill(['people_by_hand' => true])->save();
+        $this->assertNotContains('People in the atlas', app(PublicationMerger::class)->preview($this->dup, $this->kept)['filled']);
+        $this->assertNull($this->merge());
+        $this->assertSame(0, $this->kept->fresh()->researchers()->count());
+
+        $empty = Publication::factory()->create();
+        $empty->forceFill(['people_by_hand' => true])->save();
+        $other = Publication::factory()->create();
+        $this->assertNull(app(PublicationMerger::class)->merge($empty->id, $other->id, $this->lead));
+        $this->assertTrue($other->fresh()->people_by_hand);
+
+        $filled = Publication::factory()->create();
+        $filled->forceFill(['people_by_hand' => true])->save();
+        $filled->setPeople([$person->id]);
+        $third = Publication::factory()->create();
+        $this->assertNull(app(PublicationMerger::class)->merge($filled->id, $third->id, $this->lead));
+        $this->assertSame([true, 1], [$third->fresh()->people_by_hand, $third->fresh()->researchers()->count()]);
+
+        // A kept entry with people of its own keeps them, and gets no mark.
+        $own = Publication::factory()->create();
+        $own->setPeople([$person->id]);
+        $marked = Publication::factory()->create();
+        $marked->forceFill(['people_by_hand' => true])->save();
+        $this->assertNull(app(PublicationMerger::class)->merge($marked->id, $own->id, $this->lead));
+        $this->assertSame([false, 1], [$own->fresh()->people_by_hand, $own->fresh()->researchers()->count()]);
+    }
+
     public function test_the_literature_id_moves_without_a_clash_and_two_ids_both_stay(): void
     {
         $this->dup->forceFill(['literature_id' => 'w1'])->save();
