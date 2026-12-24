@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Assembly\BoardPlan;
 use App\Assembly\BoardUpdate;
 use App\Enums\Role;
 use App\Models\Assembly;
@@ -1042,5 +1043,17 @@ class AssemblyBoardTest extends TestCase
         $this->fresh()->get($this->address())->assertOk()
             ->assertSee('A by-election or a new election after a tie is not handled here. Enter these by hand under Content.')
             ->assertDontSee('held as a question');
+    }
+
+    /** The page refuses such a choice as a whole. The class behind it leaves out what nobody offers, so it can never become an election. */
+    public function test_words_that_nobody_offers_are_left_out_of_the_choice(): void
+    {
+        $use = $this->boardSet($this->people());
+        $build = new \ReflectionMethod(BoardUpdate::class, 'build');
+        $odd = [99999 => 'king', 'x' => 'whole', 88888 => ['whole'], 77777 => BoardUpdate::NONE];
+
+        $this->assertInstanceOf(BoardPlan::class, $build->invoke(app(BoardUpdate::class), $this->assembly->fresh(), $use + $odd, false));
+        $this->assertSame(BoardUpdate::SHAPE, $build->invoke(app(BoardUpdate::class), $this->assembly->fresh(), $odd, false));
+        $this->preview($use + [99999 => 'king'])->assertOk()->assertDontSee('Update the board list</button>', false);
     }
 }

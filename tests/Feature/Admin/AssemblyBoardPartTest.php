@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Assembly\VoteSetup;
 use App\Enums\Role;
 use App\Models\Assembly;
 use App\Models\AssemblyCandidate;
 use App\Models\AssemblyVote;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use ReflectionMethod;
 use Tests\TestCase;
 
 /** R8-37: what an election is for in the board election of two steps (`board_part`), and the warning on a chair election. Invented people only. */
@@ -254,5 +256,16 @@ class AssemblyBoardPartTest extends TestCase
         $this->post($this->base($assembly).'/new', ['kind' => 'election', 'title' => 'Board (invented)', 'places' => 3, 'board_part' => 'whole'])->assertRedirect('/members/sign-in');
         $this->put($this->path($assembly, $vote), ['title' => 'Board (invented)', 'places' => 3, 'board_part' => 'whole'])->assertRedirect('/members/sign-in');
         $this->assertSame($before, json_encode(AssemblyVote::orderBy('id')->get()->toArray()));
+    }
+
+    /** The form request refuses other words; the class behind it never stores them either. */
+    public function test_an_unknown_part_is_never_stored(): void
+    {
+        $fields = new ReflectionMethod(VoteSetup::class, 'fields');
+        foreach (['king', '', ['whole'], 1, null] as $part) {
+            $stored = $fields->invoke(app(VoteSetup::class), $this->assembly(Assembly::INVITED), AssemblyVote::ELECTION, ['title' => 'Board (invented)', 'places' => 3, 'board_part' => $part]);
+            $this->assertIsArray($stored);
+            $this->assertNull($stored['board_part']);
+        }
     }
 }

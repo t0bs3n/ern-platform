@@ -263,4 +263,9 @@ class AtlasPeoplePagesTest extends TestCase
             $this->assertMatchesRegularExpression('#aria-current="page">Atlas</a>#', $html, $address);
         }
     }
+
+    public function test_another_page_to_return_to_after_sign_in_is_kept(): void
+    {
+        $this->withSession(['url.intended' => url('/members/profile')])->get('/atlas/people')->assertOk()->assertSessionHas('url.intended', url('/members/profile'));
+    }
 }
