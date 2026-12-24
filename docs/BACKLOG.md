@@ -3660,7 +3660,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - No line on the overview for all admins: the number would never be zero.
 - Test: each decision and its undo; two people at once; an unclear work becomes public with its address and stays out of feeds and e-mails; out answers 404; log line with ids only; guest, member, editor, lecture team and conference team are refused on every address.
 
-### [ ] R9-13 People in the Database tab
+### [x] R9-13 People in the Database tab (2026-12-24)
 - Model: opus
 - Needs: R9-08, R9-12, question 1
 - Can: The Database Lead takes a person out of the atlas for good, separates two people under one name and links people to a new article.
@@ -3676,7 +3676,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: call `BuildStatus::stale()` when the people of a work or the state of a person change by hand. `Objection::store()` closes the files already.
 - Test: an objection removes links, institution and place, unlinks the member and deletes the files in the same request; the person's address answers 404 at once; split keeps both author lines; a suggestion is never saved without a tick; the Database Lead cannot delete the row, an admin can after the password; wrong roles are refused on every address; no name in the log.
 
-### [ ] R9-14 An objection survives a restore
+### [x] R9-14 An objection survives a restore (2026-12-24)
 - Model: opus
 - Needs: R9-13
 - Can: Somebody who objected does not come back when an old backup is put back.
@@ -3689,7 +3689,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-13: record "objected" in `Objection::store()` after the commit (people whom the import inserts as objected need no line, see `docs/DECISIONS.md`); "shown" in `PeopleDesk::show()`. A deleted row can come back as objected after a restore: then an admin deletes it again, and the texts must say so.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 
-### [ ] R9-15 The files of the atlas, every night
+### [x] R9-15 The files of the atlas, every night (2026-12-24)
 - Model: opus
 - Needs: R9-07, R9-08
 - Can: The atlas shows the state of last night, without any work by hand.
