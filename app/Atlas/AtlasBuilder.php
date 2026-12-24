@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\File;
  * snapshot, so all numbers fit each other. Only named columns are read: no abstract text, no ORCID, no id of the
  * literature database and nobody who is not public can get into a file by accident.
  */
-final class AtlasBuilder
+class AtlasBuilder
 {
     /** Places in the list of one work in works.json. */
     public const FIELDS = [
@@ -58,25 +58,28 @@ final class AtlasBuilder
         $this->tally = $this->pairs = $this->shared = [];
         $before = umask(0077);
         try {
-            File::ensureDirectoryExists(AtlasFiles::path($this->build), 0700);
+            // Read before the folder is there: a close() from now on changes this word and takes the folder away.
+            $epoch = BuildStatus::marks()['epoch'];
+            AtlasFiles::make($this->build);
             if (DB::transactionLevel() === 0 && in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
                 DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             }
-            [$marks, $meta] = DB::transaction(function (): array {
+            [$marks, $meta, $publicWorks] = DB::transaction(function (): array {
                 // The marks are the first read: whatever changes after them makes this build old or closes it.
                 $marks = BuildStatus::marks();
 
-                return [$marks, $this->write()];
+                return [$marks, ...$this->write()];
             });
             foreach (AtlasFiles::NAMES as $name) {
                 $this->goOn();
                 AtlasFiles::pack($this->build, $name);
             }
             $this->goOn();
-            BuildCheck::run($this->build, $meta);
+            BuildCheck::run($this->build, $meta, $publicWorks);
         } catch (\Throwable $e) {
-            // Closed while it was made: whatever went wrong comes from that.
-            $closed = ! $this->isThere();
+            // Closed while it was made: whatever went wrong comes from that. A missing folder alone proves nothing, it is
+            // missing on a full web space too.
+            $closed = ! $this->isThere() && isset($epoch) && rescue(fn () => BuildStatus::marks()['epoch'] !== $epoch, false, report: false);
             AtlasFiles::delete([$this->build]);
 
             throw $closed ? new BuildFailed('closed') : $e;
@@ -87,7 +90,7 @@ final class AtlasBuilder
         return ['build' => $this->build, 'marks' => $marks, 'works' => $meta['counts']['works'], 'reviewed' => $meta['counts']['reviewed']];
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{array<string, mixed>, list<int>} the content of meta.json, and the number of works of each person in it */
     private function write(): array
     {
         $publications = PublicWorks::publications()->orderBy('publications.id')->pluck('citations', 'publications.id');
@@ -139,7 +142,7 @@ final class AtlasBuilder
         $meta = $this->meta($counts, $years, $countries->all(), $people);
         AtlasFiles::write($this->build, 'meta.json', LineFile::json($meta));
 
-        return $meta;
+        return [$meta, $people->map(fn ($person) => (int) $person->public_works)->all()];
     }
 
     /**

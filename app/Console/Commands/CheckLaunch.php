@@ -305,7 +305,6 @@ class CheckLaunch extends Command
         return $problems;
     }
 
-    /** The two notes of the first upload. They never fail the check. */
     /** Information only (R9-15): the atlas never stops an upload. */
     private function printAtlas(): void
     {
@@ -316,6 +315,7 @@ class CheckLaunch extends Command
         }
     }
 
+    /** The two notes of the first upload. They never fail the check. */
     private function printNotes(bool $first): void
     {
         if (! $first) {

@@ -8,8 +8,11 @@ namespace App\Atlas;
  */
 final class BuildCheck
 {
-    /** @param  array<string, mixed>  $meta */
-    public static function run(string $build, array $meta): void
+    /**
+     * @param  array<string, mixed>  $meta
+     * @param  list<int>  $publicWorks  How many works each person must have, counted by the database.
+     */
+    public static function run(string $build, array $meta, array $publicWorks): void
     {
         $path = fn (string $name): string => AtlasFiles::path($build, $name);
         self::that((string) @file_get_contents($path('meta.json')) === LineFile::json($meta));
@@ -30,7 +33,7 @@ final class BuildCheck
         }
         self::that($works === $meta['counts']['works'] && $reviewed === $meta['counts']['reviewed']);
         self::that($tally[10] === array_column($meta['topics'], 4) && $tally[13] === array_column($meta['countries'], 4));
-        self::that($tally[14] === [] || min($tally[14]) >= People::MIN_WORKS);
+        self::that($tally[14] === $publicWorks && ($publicWorks === [] || min($publicWorks) >= People::MIN_WORKS));
 
         $linked = 0;
         foreach (LineFile::read($path('links.json')) as $links) {

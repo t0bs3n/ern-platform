@@ -12,10 +12,12 @@ use App\Models\Publication;
 use App\Models\Researcher;
 use App\Models\SystemValue;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MakesAtlas;
 use Tests\TestCase;
@@ -224,6 +226,93 @@ class BuildAtlasRunTest extends TestCase
         $meta['earlier'] = (object) $meta['earlier'];
         file_put_contents($path, str_replace(',-1,', ',7,', (string) file_get_contents($path)));
         $this->expectExceptionMessage('check');
-        BuildCheck::run($build, $meta);
+        BuildCheck::run($build, $meta, []);
+    }
+
+    /** The works of one person under the name of another: both have at least four. */
+    public function test_two_people_who_were_mixed_up_are_noticed(): void
+    {
+        $this->person('Alex Example', 6);
+        $this->person('Sam Sample', 4);
+        $build = $this->built();
+        $meta = $this->file('meta');
+        $meta['earlier'] = (object) $meta['earlier'];
+        BuildCheck::run($build, $meta, [6, 4]);
+        $this->expectExceptionMessage('check');
+        BuildCheck::run($build, $meta, [4, 6]);
+    }
+
+    /** The folder of a build cannot be made: a file stands where it should be. */
+    public function test_a_full_web_space_is_a_failure_and_never_taken_for_a_closed_build(): void
+    {
+        $this->publication();
+        $build = $this->built();
+        $this->app->bind(AtlasBuilder::class, fn () => new class extends AtlasBuilder
+        {
+            public function make(): array
+            {
+                Str::createRandomStringsUsing(function (int $length): string {
+                    $name = str_repeat('x', $length);
+                    if ($length === 24 && ! file_exists(AtlasFiles::path('1-'.$name))) {
+                        touch(AtlasFiles::path('1-'.$name));
+                    }
+
+                    return $name;
+                });
+                try {
+                    return parent::make();
+                } finally {
+                    Str::createRandomStringsNormally();
+                }
+            }
+        });
+
+        $this->travel(1)->days();
+        $since = now()->toDateString();
+        foreach ([1, 2] as $night) {
+            [$code, $output] = $this->build();
+            $this->assertSame([1, "The files of the atlas could not be made: disk. The last ones stay, if there are any.\n"], [$code, $output]);
+            $this->assertSame('disk', $this->value(BuildStatus::LAST_ERROR));
+            $this->assertSame($since, BuildStatus::failingSince()->toDateString());
+            $this->travel(1)->days();
+        }
+        $this->assertNotNull(BuildStatus::warningSince());
+        $this->assertSame($build, BuildStatus::current());
+    }
+
+    public function test_no_place_for_the_lock_is_a_failure_that_waits_and_warns(): void
+    {
+        Storage::disk('local')->put('atlas', 'a file where the folder should be');
+        $this->assertSame(1, $this->build(quick: true)[0]);
+        $this->assertSame('disk', $this->value(BuildStatus::LAST_ERROR));
+        $this->travel(1)->minutes();
+        $this->assertSame([0, ''], $this->build(quick: true));
+        $this->travel(2)->hours();
+        $this->assertSame(1, $this->build(quick: true)[0]);
+        $this->assertNotNull(BuildStatus::warningSince());
+    }
+
+    /** An import of people that still runs holds the mark of the files. */
+    public function test_a_lock_that_took_too_long_is_no_failure(): void
+    {
+        $this->publication();
+        foreach ([1205, 1213] as $number) {
+            $e = new QueryException('mysql', 'select 1', [], new \PDOException('locked'));
+            $e->errorInfo = ['HY000', $number, 'locked'];
+            $this->app->bind(AtlasBuilder::class, fn () => new class($e) extends AtlasBuilder
+            {
+                public function __construct(private readonly QueryException $e)
+                {
+                    parent::__construct();
+                }
+
+                public function make(): array
+                {
+                    throw $this->e;
+                }
+            });
+            $this->assertSame(0, $this->build()[0]);
+            $this->assertNull(BuildStatus::failingSince());
+        }
     }
 }

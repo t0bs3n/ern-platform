@@ -36,6 +36,12 @@ class BuildAtlas extends Command
         try {
             $result = AtlasFiles::locked(fn (): int => $this->make($quick), $quick ? 0 : 60);
         } catch (Throwable $e) {
+            // Before the run began, for example without a place for the lock. It counts as a try, so it is not repeated every minute.
+            if ($quick && ! rescue(fn () => BuildStatus::isDue(), true, report: false)) {
+                return self::SUCCESS;
+            }
+            rescue(fn () => BuildStatus::begin(), report: false);
+
             return $this->failed($e);
         }
         if ($result === null && ! $quick) {

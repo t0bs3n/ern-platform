@@ -35,6 +35,13 @@ final class AtlasFiles
         return self::FORMAT.'-'.Str::random(24);
     }
 
+    public static function make(string $build): void
+    {
+        if (! rescue(fn () => File::ensureDirectoryExists(self::path($build), 0700) ?? true, false, report: false) || ! is_dir(self::path($build))) {
+            throw new BuildFailed('disk');
+        }
+    }
+
     public static function exists(string $build): bool
     {
         return preg_match(self::FOLDER, $build) === 1 && str_starts_with($build, self::FORMAT.'-') && is_file(self::path($build, 'meta.json'));
@@ -102,7 +109,7 @@ final class AtlasFiles
      */
     public static function locked(callable $run, int $waitSeconds = 0): mixed
     {
-        File::ensureDirectoryExists(self::root(), 0700);
+        rescue(fn () => File::ensureDirectoryExists(self::root(), 0700), report: false);
         $lock = @fopen(self::root().'/build.lock', 'c');
         if ($lock === false) {
             throw new BuildFailed('disk');
