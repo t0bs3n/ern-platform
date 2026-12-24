@@ -3681,6 +3681,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: none
 - Do: `researchers-YYYY-MM.txt` in `WithdrawalRecord`, `ReapplyObjections` in `ern:restore-backup` before the site opens, in the order and with the rules of R6-10. Delete the generated files before the restore ends. Counts, the number of lines without a person, and the warning for a backup older than the record. `docs/DEPLOY.md`: what is lost and done again.
   - From R9-09: an objection that comes with the people file needs a record line too.
+  - From R9-11: remove the stop for live from the guard of `import-literature.yml` and turn its test round. Take "Live is closed until R9-14 is built" out of `docs/DEPLOY.md` and the sentence about it out of R9-32 in `docs/HUMAN_TODO.md`.
   - From R9-08: the objections are applied again before `ern:delete-old-researchers` runs in the restore.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 

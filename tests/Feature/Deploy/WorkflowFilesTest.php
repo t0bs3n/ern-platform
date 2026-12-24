@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class WorkflowFilesTest extends TestCase
 {
-    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'set-membership-kinds', 'import-abstracts', 'import-publications', 'load-abstracts', 'restore'];
+    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'set-membership-kinds', 'import-abstracts', 'import-publications', 'import-literature', 'load-abstracts', 'restore'];
 
     private const PINNED = '/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(\/[A-Za-z0-9._\/-]+)?@[0-9a-f]{40}$/';
 
@@ -380,6 +380,128 @@ class WorkflowFilesTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/run:[^\n]*\$\{\{/', File::get(base_path('.github/workflows/import-publications.yml')));
     }
 
+    public function test_the_literature_import_offers_staging_and_live_and_the_four_parts(): void
+    {
+        $import = $this->workflow('import-literature');
+        $inputs = $import['on']['workflow_dispatch']['inputs'];
+
+        $this->assertSame(['workflow_dispatch'], array_keys($import['on']));
+        $this->assertSame(['target', 'part', 'step', 'confirm'], array_keys($inputs));
+        $this->assertSame(['staging', 'live'], $inputs['target']['options']);
+        $this->assertSame(['people', 'works', 'abstracts', 'links'], $inputs['part']['options']);
+        $this->assertSame('${{ inputs.target }}', $import['jobs']['run']['environment']);
+        $this->assertSame('guard', $import['jobs']['run']['needs']);
+        $this->assertSame('main', $import['jobs']['run']['steps'][0]['with']['ref']);
+    }
+
+    public function test_the_literature_import_runs_one_at_a_time_per_site(): void
+    {
+        $import = $this->workflow('import-literature');
+        $this->assertSame('deploy-${{ inputs.target }}', $import['concurrency']['group']);
+        $this->assertFalse($import['concurrency']['cancel-in-progress']);
+        $this->assertSame(15, $import['jobs']['run']['timeout-minutes']);
+        $this->assertSame(['contents' => 'read'], $import['permissions']);
+    }
+
+    public function test_the_literature_import_starts_with_a_trial_run_and_types_in_only_the_confirming_word(): void
+    {
+        $inputs = $this->workflow('import-literature')['on']['workflow_dispatch']['inputs'];
+        $this->assertSame(['choice', 'choice', 'choice', 'string'], array_column($inputs, 'type'));
+        $this->assertSame('trial run', $inputs['step']['default']);
+        $this->assertSame(['trial run', 'import'], $inputs['step']['options']);
+        $this->assertFalse($inputs['confirm']['required']);
+        $this->assertStringNotContainsString('$CONFIRM', end($this->workflow('import-literature')['jobs']['run']['steps'])['run']);
+    }
+
+    /**
+     * Runs a step of the literature import as GitHub does, with a stand-in for deploy.sh that writes down its words.
+     *
+     * @param  array<string, string>  $env
+     * @return array{int, string, ?string}
+     */
+    private function literatureStep(string $job, array $env): array
+    {
+        if (! is_executable('/bin/bash')) {
+            $this->markTestSkipped('bash is needed.');
+        }
+        $dir = sys_get_temp_dir().'/ern-wf-'.bin2hex(random_bytes(4));
+        File::makeDirectory($dir.'/scripts', 0755, true);
+        File::put($dir.'/scripts/deploy.sh', "printf '%s|' \"\$@\" > \"$dir/called\"\n");
+        File::put($dir.'/step.sh', end($this->workflow('import-literature')['jobs'][$job]['steps'])['run']);
+        try {
+            $env += ['PATH' => getenv('PATH'), 'REF' => 'refs/heads/main', 'TARGET' => 'staging', 'PART' => 'people', 'STEP' => 'trial run', 'CONFIRM' => ''];
+            $p = proc_open(['bash', '--noprofile', '--norc', '-eo', 'pipefail', $dir.'/step.sh'], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, $dir, $env);
+            $out = stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            $code = proc_close($p);
+
+            return [$code, $out, File::exists($dir.'/called') ? File::get($dir.'/called') : null];
+        } finally {
+            File::deleteDirectory($dir);
+        }
+    }
+
+    public function test_the_literature_import_guard_refuses_another_branch_site_part_or_step(): void
+    {
+        foreach ([
+            ['REF', 'refs/heads/other', 'Choose the branch main when you press Run workflow.'],
+            ['TARGET', 'elsewhere', 'Choose staging or live.'],
+            ['TARGET', '', 'Choose staging or live.'],
+            ['PART', 'all', 'Choose one of the parts in the list.'],
+            ['PART', "people\nworks", 'Choose one of the parts in the list.'],
+            ['STEP', 'trial', 'Choose one of the steps in the list.'],
+        ] as [$name, $value, $words]) {
+            $this->assertSame([1, $words."\n", null], $this->literatureStep('guard', [$name => $value]));
+        }
+    }
+
+    public function test_the_literature_import_guard_needs_the_word_live(): void
+    {
+        foreach (['', 'Live', 'invented', 'live '] as $word) {
+            $this->assertSame([1, "To import on the live site, type the word live.\n", null], $this->literatureStep('guard', ['TARGET' => 'live', 'CONFIRM' => $word]));
+        }
+    }
+
+    /** R9-14 turns this round. */
+    public function test_the_literature_import_on_live_is_closed_until_an_objection_survives_a_restore(): void
+    {
+        foreach (['people', 'works', 'abstracts', 'links'] as $part) {
+            foreach (['trial run', 'import'] as $step) {
+                [$code, $out] = $this->literatureStep('guard', ['TARGET' => 'live', 'CONFIRM' => 'live', 'PART' => $part, 'STEP' => $step]);
+                $this->assertSame(1, $code);
+                $this->assertStringContainsString('The import on live is still closed', $out);
+            }
+        }
+    }
+
+    public function test_the_literature_import_guard_wants_the_word_invented_for_abstracts_on_staging(): void
+    {
+        foreach (['trial run', 'import'] as $step) {
+            foreach (['', 'live', 'Invented'] as $word) {
+                [$code, $out] = $this->literatureStep('guard', ['PART' => 'abstracts', 'STEP' => $step, 'CONFIRM' => $word]);
+                $this->assertSame(1, $code);
+                $this->assertStringContainsString('use the small invented abstracts file only, never the real one', $out);
+            }
+            $this->assertSame([0, '', null], $this->literatureStep('guard', ['PART' => 'abstracts', 'STEP' => $step, 'CONFIRM' => 'invented']));
+        }
+    }
+
+    public function test_the_literature_import_guard_lets_the_other_parts_run_on_staging_without_a_word(): void
+    {
+        foreach (['people', 'works', 'links'] as $part) {
+            foreach (['trial run', 'import'] as $step) {
+                $this->assertSame([0, '', null], $this->literatureStep('guard', ['PART' => $part, 'STEP' => $step]));
+            }
+        }
+    }
+
+    public function test_the_literature_import_step_hands_over_fixed_words_only(): void
+    {
+        $this->assertSame([0, '', 'import-literature|staging|works|trial|'], $this->literatureStep('run', ['PART' => 'works']));
+        $this->assertSame([0, '', 'import-literature|staging|links|import|'], $this->literatureStep('run', ['PART' => 'links', 'STEP' => 'import']));
+        $this->assertSame([1, "Choose one of the steps in the list.\n", null], $this->literatureStep('run', ['STEP' => 'import; id']));
+    }
+
     public function test_the_abstract_loading_offers_staging_and_live(): void
     {
         $load = $this->workflow('load-abstracts');
@@ -599,7 +721,7 @@ class WorkflowFilesTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(18, $count);
+        $this->assertSame(19, $count);
     }
 
     public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
@@ -620,7 +742,7 @@ class WorkflowFilesTest extends TestCase
             }
         }
         sort($found);
-        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'import-abstracts/run', 'import-members/run', 'import-publications/run', 'load-abstracts/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback', 'set-membership-kinds/run'], $found);
+        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'import-abstracts/run', 'import-literature/run', 'import-members/run', 'import-publications/run', 'load-abstracts/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback', 'set-membership-kinds/run'], $found);
     }
 
     public function test_every_job_names_its_runner_image(): void

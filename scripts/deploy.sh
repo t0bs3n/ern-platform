@@ -10,6 +10,7 @@
 #   deploy.sh [--dry-run] membership-kinds live <trial|import>   (R8-02)
 #   deploy.sh [--dry-run] import-abstracts live <trial|import> <short-name>   (R4-08)
 #   deploy.sh [--dry-run] import-publications <staging|live> <trial|import>   (R2-06)
+#   deploy.sh [--dry-run] import-literature <staging|live> <people|works|abstracts|links> <trial|import>   (R9-11)
 #   deploy.sh [--dry-run] load-abstracts <staging|live> <trial|first20|all>   (R2-27)
 #   deploy.sh [--dry-run] restore <staging|live> <latest|db-YYYY-MM-DD-HHMMSS.sql.gz>   (R0-12)
 #
@@ -248,6 +249,25 @@ import_publications() {
     remote "cd $Q_PATH/current && $Q_PHP artisan $cmd --no-interaction"
 }
 
+# One part of the literature database from a file (R9-11). Part and step are matched against fixed lists: nothing typed
+# by a person reaches the server. The memory is set here because public/.user.ini counts for the website only.
+import_literature() {
+    local part flag="" rc=0
+    case "${3:-}" in
+        people|works|abstracts|links) part="$3" ;;
+        *) stop "Name the part: people, works, abstracts or links." ;;
+    esac
+    case "${4:-}" in
+        trial) flag=" --dry-run" ;;
+        import) ;;
+        *) stop "Name the step: trial or import." ;;
+    esac
+    remote "cd $Q_PATH/current && $Q_PHP -d memory_limit=256M artisan ern:import-literature $part$flag --no-interaction" || rc=$?
+    # 1 is a refusal, and the command has said why. Everything else ends without a word of its own.
+    [ "$rc" -le 1 ] || stop "The run broke off (answer $rc). It is not certain whether anything was imported. Wait ten minutes, then start the trial run of the same part and compare with docs/DEPLOY.md."
+    return "$rc"
+}
+
 # The abstracts of published entries with a DOI, loaded from Crossref and OpenAlex (R2-27), on staging and on live.
 # The word is matched against a fixed list and becomes a fixed command: nothing typed by a person reaches the
 # server. The command prints counts and entry numbers only.
@@ -309,7 +329,8 @@ case "$ACTION" in
     membership-kinds) membership_kinds "$@" ;;
     import-abstracts) import_abstracts "$@" ;;
     import-publications) import_publications "$@" ;;
+    import-literature) import_literature "$@" ;;
     load-abstracts) load_abstracts "$@" ;;
     restore) restore "$@" ;;
-    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|import-members|membership-kinds|import-abstracts|import-publications|load-abstracts|restore <staging|live>" ;;
+    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|import-members|membership-kinds|import-abstracts|import-publications|import-literature|load-abstracts|restore <staging|live>" ;;
 esac

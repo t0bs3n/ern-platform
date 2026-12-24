@@ -760,7 +760,7 @@ The ERN conference abstracts, which the platform has already.
 
 ### What the import does (R9-09, R9-10)
 
-The command is `ern:import-literature` with `people`, `works`, `abstracts` or `links`, each with `--dry-run` for the trial run. Tobi starts them on GitHub once R9-11 is built. The files lie in `shared/storage/app/private/imports/`.
+The command is `ern:import-literature` with `people`, `works`, `abstracts` or `links`, each with `--dry-run` for the trial run. Tobi starts them on GitHub (see "How to start it"). The files lie in `shared/storage/app/private/imports/`.
 
 - **Trial run first, for every file.** It says what the import would do and writes nothing. The trial run of the works only makes sense after the people are imported: a works row that names an unknown person refuses the file.
 - **All rows or none.** A wrong row is named by its number and a fixed word, never by its content. Correct the table, place the file again, start with a trial run.
@@ -773,6 +773,34 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 - **Works or abstracts added later:** place the abstracts file and then the links file again, because both only find what is there.
 - **What becomes public:** `reviewed` works, and `open` works with the mark "Not reviewed yet" as long as `literature_first_import` in `config/ern.php` is true. `unclear` works stay hidden.
 - **The file is deleted after a successful import.** After a trial run or a refusal it stays. It holds real names: delete it with the file manager if you do not go on.
+
+### How to start it
+
+1. Upload the newest version to the site first.
+2. Place **one** file in `shared/storage/app/private/imports/` with the file manager (`ern-next` for staging, `ern-live` for live). Every part of the works is placed under the name `literature-works.csv`, one after the other.
+3. On GitHub: Actions, "Import the literature database", Run workflow, branch `main`, the site, the part, `trial run`.
+4. Read the numbers. If they are right, start it again with `import`. Wait for the green tick before the next start.
+5. Then the next file: people, all parts of the works, abstracts, links.
+
+- **Abstracts on staging: only an invented file.** The abstracts there are invented, and no real person may end up under one. Its ids begin with `test`, its column `people` stays empty. The word `invented` confirms it, for the trial run too. The real file goes to live only.
+- **Live is closed until R9-14 is built.** Before that, an objection could be lost when an old backup is put back. The workflow refuses, also with the word `live`.
+- **After a restore on staging,** place the people file again before anybody looks: an objection newer than the backup is gone.
+- **One run at a time for each site,** together with uploads, going back and restoring. GitHub keeps only one more run waiting: a third one cancels it. A run on live that waits for your approval holds up uploads and restores: approve it or reject it.
+- **There is no undo button.** After a restore, the imports made since that backup are done again, people first.
+
+**When it stops:**
+
+| What you read | What it means and what to do |
+|---|---|
+| "There is no file at ..." | The part or the name of the file is wrong, or it was imported already and deleted. |
+| "Row 12: ..." and "Fix the rows above ..." | Repair the table, place it again, start with a trial run. Tell Claude only the row number and the reason. |
+| "person not in the database (import the people first)" | Import the people file first. |
+| "No link connects two works that are in the database ..." | Import the works and the abstracts first. The old links are still there. |
+| "The database refused rows ..." | Nothing was imported. Start a trial run again. If the same comes twice, tell Claude. |
+| "... (WithheldTalkException) ..." | One of the two withheld talks has a recording, which must never be. Nothing was imported. Tell Claude: another trial run will not show it. |
+| "Imported. The file could not be deleted ..." or "Imported. A new file was placed ..." | The import is done. Do what the line says about the file. |
+| "STOPPED: The run broke off ...", or the run was canceled or took over 15 minutes | The server may have gone on. Wait ten minutes, then start the trial run of the same part. "There is no file" means that it was imported. When it finds nothing to do (nothing new, nothing completed, or "nothing to change"), it was imported too: delete the file. Otherwise start `import` again. |
+| "STOPPED: ..." before any numbers | Nothing was started. Tell Claude the line. |
 
 ### Before the files are handed over
 
