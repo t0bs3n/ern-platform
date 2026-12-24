@@ -3467,6 +3467,41 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R6-20, R6-15, R6-16, R6-17, R1-23, R2-26, question 1, question 2, question 3, question 5
 - Tobi: See `docs/HUMAN_TODO.md`, R6-21. Upload to live with its button on GitHub. Give the editors of R6-16 the role "Editor" if they do not have it. An editor enters the press sources on live and checks the first headlines the next morning. Save one search with your own account, set it to "Every week", and check a week later that the e-mail arrives and that "Unsubscribe" works.
 
+## Release 9: Atlas of esports research (outline)
+
+Asked by Tobi on 24 December 2026. Built before release 7: Ernie answers from the same database and gains from the larger one. Start after R2-26 (database on live). Run `/plan-release 9` before starting.
+
+**What exists.** A pre-alpha of the atlas has been online at https://atlas.esportsresearch.net since 24 December 2026, as static files outside this repository. It is the mockup for this release in look, wording and behavior: four questions (What is studied? Who studies it? Where? What is missing?), circles from a topic to a theme to a single work, co-author network, world map, table of gaps, search, filters that stay when the question changes, a guided tour, and addresses that can be shared. The files are in the ERN folder under `Website/v4 ERN platform/Literature Database/map/`; the first task copies them to `docs/mockup/atlas/`.
+
+**The data behind it.** The ERN literature database (24 December 2026) holds 12,692 works. The atlas shows 9,886: the 1,790 entries of papers.esportsresearch.net, 364 abstracts of ERN conferences, and 7,732 works found by machine that look right and that nobody has reviewed. 2,718 unclear works and 88 that probably do not belong are left out.
+
+**What the platform does not have yet.** `publications` stores one author line, one of six topics, and no themes, methods, countries or review status. The atlas needs all of them.
+
+### Open questions for Tobi
+
+1. **Where does the atlas live?** Recommended: as a third tab "Atlas" next to "Search" and "Reading lists", at `/database/atlas`. atlas.esportsresearch.net stays online until then and forwards there afterwards.
+2. **May works that nobody has reviewed be public on the platform?** So far nothing is published without approval (release 2). Recommended: yes for the 7,732 clear ones, each marked "Not reviewed yet", with a filter for reviewed works only. The database team reviews them step by step. The 2,718 unclear ones go into the queue and stay hidden. If you say no, the atlas starts with the reviewed works and grows with the review.
+3. **Do the 20 topics of the atlas replace the six topics of the database?** Recommended: yes, with the themes one level below, so that search, reading and atlas use the same words. A work may then have several topics.
+4. **Does the atlas name researchers?** Recommended: yes, as now, from public bibliographic data only and never from member data, with a plain way to object. An objection is kept, so that a later import does not bring the name back into the people view. Needs a paragraph in the privacy policy.
+5. **May the atlas use one more large script?** The drawings use d3 (280 KB, own copy, no build step). `docs/DECISIONS.md` allows pdf.js as the only large script. Recommended: yes, loaded on the atlas page only, with the same update rule as pdf.js.
+
+### Outline
+
+- Until this release is live: a link "Atlas (pre-alpha)" on `/database` to atlas.esportsresearch.net. Small, can be built any time after R2-26.
+- Data model: topics and themes, authors as their own records with the order of names, countries, methods, and a review status per publication. The author line in APA form stays for citations.
+- Topics: move the entries, the search filter, saved searches and feeds from the six topics to the new ones. No saved search or feed address may break.
+- Export from the literature database into the clean import table, done outside the platform. Known gaps among the 9,886 works: 989 without a venue (569 of them without a publisher too), 351 with neither a DOI nor an address, 37 without a year, 2 without authors. 722 without a DOI have an `http` address, and the import accepts `https` only. 19 languages are missing in `Publication::LANGUAGES`.
+- Import: the present limit is 5,000 rows per file, so the import runs in parts or the limit changes. Conference abstracts are not publications: match them with the abstracts of release 4 instead of importing them twice. Entries that are already there are completed, never overwritten.
+- Review: a work list for the database team with "belongs", "does not belong" and "unclear", topics corrected in the same step, and the number of reviewed works shown on the atlas.
+- Atlas data: a scheduled command writes the files for the atlas from published entries every night. The page asks no outside service. New articles from the daily search appear by themselves once they are approved.
+- Atlas page inside the ERN frame, with the views, filters, search, tour and shareable addresses of the mockup. A work opens its publication page.
+- Without scripts: plain pages per topic, theme and country with numbers and lists. They also serve screen readers and search engines.
+- Researchers: works and co-authors in the people view, the objection and its lasting effect. A link to a member's researcher page only for signed-in members and only when the member linked it.
+- "Report a problem" reaches the queue of the Database Lead instead of a personal mailbox.
+- Privacy policy for the people view `[H]`
+- Forward atlas.esportsresearch.net to the new address, shared addresses included `[H]`
+- Accessibility and phone pass, check sheet and release check `[H]`
+
 ## Release 7: Ernie (outline)
 
 Do not start before releases 1 to 6 are live and the board has decided who may use Ernie. Run `/plan-release 7`. Mockup: `js/80-ask.js`.
