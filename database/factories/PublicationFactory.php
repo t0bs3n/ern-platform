@@ -25,7 +25,7 @@ class PublicationFactory extends Factory
             'venue' => 'Journal of Invented Studies, '.fake()->numberBetween(1, 20).'(1)',
             'doi' => '10.9999/invented.'.fake()->unique()->numberBetween(1000, 999999),
             'language' => 'en',
-            'topic' => fake()->randomElement(Publication::TOPICS),
+            'topic' => null,
             'open_access' => fake()->boolean(),
             'summary' => 'An invented summary.',
             'source' => 'manual',

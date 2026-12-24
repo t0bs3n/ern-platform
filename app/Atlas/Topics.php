@@ -14,7 +14,7 @@ final class Topics
     public const MAX_THEMES_PER_WORK = 12;
 
     /**
-     * The six topics the database had before (Publication::TOPICS, until R9-05), each as a group of new ones. Saved searches and feed
+     * The six topics the database had before (the column `topic`), each as a group of new ones. Saved searches and feed
      * addresses keep the earlier names and find these.
      */
     public const EARLIER = [

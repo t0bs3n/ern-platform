@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Atlas\Topics;
 use App\Database\Citation;
 use App\Models\Publication;
 use Database\Seeders\PublicationSeeder;
@@ -34,7 +35,7 @@ class PublicationsTest extends TestCase
         $this->seed(PublicationSeeder::class);
         $pubs = json_decode((string) file_get_contents(base_path('docs/mockup/data.json')), true)['pubs'];
 
-        $this->assertEqualsCanonicalizing(Publication::TOPICS, array_values(array_unique(array_column($pubs, 'field'))));
+        $this->assertEqualsCanonicalizing(array_keys(Topics::EARLIER), array_values(array_unique(array_column($pubs, 'field'))));
         $this->assertSame(0, Publication::whereNull('topic')->count());
         foreach ($pubs as $pub) {
             $publication = Publication::where('title', $pub['t'])->sole();

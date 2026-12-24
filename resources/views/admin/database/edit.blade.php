@@ -14,7 +14,7 @@
                 <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate action="{{ route('admin.database.update', $publication) }}">
                     @csrf
                     @method('PUT')
-                    <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($publication, \App\Http\Controllers\Admin\DatabaseAdminController::FORM_COLUMNS) }}">
+                    <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($publication, \App\Http\Controllers\Admin\DatabaseAdminController::FORM_COLUMNS, $publication->atlasStamp()) }}">
                     <div class="x-row x-between">
                         <h2 class="x-card-h" style="margin:0">Edit entry</h2>
                         <a class="x-link" href="{{ route('admin.database.entries') }}">Back to the entries</a>

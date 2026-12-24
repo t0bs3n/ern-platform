@@ -7,6 +7,7 @@ use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
@@ -37,7 +38,7 @@ class DatabaseAddTest extends TestCase
     {
         return $changes + [
             'type' => 'article', 'title' => 'Toxicity in team chat', 'authors' => 'Lindqvist, S., & Haddad, O.', 'year' => 2026,
-            'venue' => 'Example Games Review, 4, 10-25', 'doi' => '10.5555/example.2026.010', 'url' => '', 'language' => 'en', 'topic' => '', 'summary' => '',
+            'venue' => 'Example Games Review, 4, 10-25', 'doi' => '10.5555/example.2026.010', 'url' => '', 'language' => 'en', 'summary' => '',
         ];
     }
 
@@ -163,7 +164,7 @@ class DatabaseAddTest extends TestCase
     public function test_other_roles_and_guests_are_refused(): void
     {
         Http::fake();
-        foreach ([Role::Member, Role::Editor] as $role) {
+        foreach ([Role::Member, Role::Editor, Role::Reviewer, Role::FinalEditor, Role::LectureTeam, Role::ConferenceTeam] as $role) {
             $user = User::factory()->withRoles($role)->create();
             $this->actingAs($user)->get('/admin/database/entries/new')->assertForbidden();
             $this->actingAs($user)->post('/admin/database/entries/new/fetch', ['fetch_doi' => '10.5555/x'])->assertForbidden();
@@ -216,5 +217,31 @@ class DatabaseAddTest extends TestCase
         }
         $this->assertSame(16, Publication::count());
         $this->assertSame(1, $this->lead->savedPublications()->whereKey($entry->id)->count());
+    }
+
+    /** Two people add works of the same surname and year at once: the address is made again, never "this DOI". */
+    public function test_an_address_taken_at_the_same_moment_is_made_again(): void
+    {
+        $clash = fn (string $slug) => DB::table('publications')->insert([
+            'slug' => $slug, 'type' => 'article', 'title' => 'Raced', 'authors' => 'Lindqvist, S.', 'year' => 2026, 'venue' => 'V', 'language' => 'en', 'status' => 'published', 'source' => 'manual',
+        ]);
+        $times = 1;
+        // The entry gets its address first, then somebody else takes it.
+        new Publication;
+        Publication::creating(function (Publication $entry) use (&$times, $clash): void {
+            if ($times-- > 0) {
+                $clash($entry->slug);
+            }
+        });
+        $lead = User::factory()->withRoles(Role::DatabaseLead)->create();
+
+        $this->actingAs($lead)->post('/admin/database/entries', $this->form())->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('lindqvist-2026-b', Publication::where('title', 'Toxicity in team chat')->sole()->slug);
+
+        // Three clashes in a row: nothing is saved, and the message does not speak of the DOI.
+        $times = 3;
+        $this->post('/admin/database/entries', $this->form(['title' => 'Another one', 'doi' => '']))
+            ->assertSessionHasErrors(['title' => 'Not added, because somebody else added an entry at the same moment. Please try again.'])->assertSessionDoesntHaveErrors('doi');
+        $this->assertSame(0, Publication::where('title', 'Another one')->count());
     }
 }

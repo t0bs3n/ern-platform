@@ -27,6 +27,26 @@ final class Countries
         return self::all()[$code]['name'] ?? null;
     }
 
+    /**
+     * The codes a person typed: "de, KR; us". Capitals do not matter, a repeat counts once.
+     *
+     * @return array{codes: list<string>, unknown: list<string>}
+     */
+    public static function parse(string $text): array
+    {
+        $parts = preg_split('/[\s,;]+/u', $text, -1, PREG_SPLIT_NO_EMPTY);
+        if ($parts === false) {
+            // Broken bytes are not "no countries": that would empty the saved ones.
+            return ['codes' => [], 'unknown' => ['?']];
+        }
+        $typed = array_values(array_unique(array_map(mb_strtoupper(...), $parts)));
+
+        return [
+            'codes' => array_values(array_filter($typed, self::exists(...))),
+            'unknown' => array_values(array_filter($typed, fn (string $code) => ! self::exists($code))),
+        ];
+    }
+
     /** @return array{float, float}|null The place on the map. */
     public static function place(string $code): ?array
     {

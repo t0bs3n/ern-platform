@@ -82,7 +82,6 @@ class AtlasWorkSeeder extends Seeder
             'doi' => $doi,
             'url' => $doi === null ? 'https://example.org/atlas/'.$id : null,
             'language' => $i % 9 === 4 ? 'de' : 'en',
-            'topic' => null,
             'open_access' => $i % 2 === 0,
             'source' => 'literature',
             'added_at' => null,

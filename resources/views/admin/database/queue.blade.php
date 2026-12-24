@@ -1,6 +1,6 @@
 @extends('admin.layout', ['tab' => 'database', 'pageTitle' => 'Queue | Database | Admin area'])
 
-@php use App\Models\Publication; use App\Models\PublicationCandidate; @endphp
+@php use App\Atlas\Topics; use App\Models\Publication; use App\Models\PublicationCandidate; @endphp
 
 @section('panel')
     @include('admin.database._nav', ['part' => 'queue'])
@@ -13,20 +13,26 @@
             <p class="x-small x-muted">{{ $waiting->total() }} {{ $waiting->total() === 1 ? 'article waits' : 'articles wait' }} for a check</p>
             <ul class="x-list">
                 @foreach ($waiting as $candidate)
+                    @php $topicKeys = $candidate->publication !== null && $candidate->publication->status !== Publication::MERGED ? $candidate->publication->topicKeys() : []; @endphp
                     <li class="x-item">
                         <div class="x-item-row x-admrow">
                             @include('admin.database._candidate', ['candidate' => $candidate])
                             <div class="x-stack" style="gap:.5rem">
                                 <form class="x-row" method="POST" action="{{ route('admin.database.queue.publish', $candidate) }}">
                                     @csrf
-                                    <label class="x-select" for="q-topic-{{ $candidate->id }}"><span>Topic</span>
-                                        <select id="q-topic-{{ $candidate->id }}" name="topic">
-                                            <option value="">Choose a topic</option>
-                                            @foreach (Publication::TOPICS as $topic)
-                                                <option value="{{ $topic }}" @selected($candidate->suggested_topic === $topic)>{{ $topic }}</option>
-                                            @endforeach
-                                        </select>
-                                    </label>
+                                    @if ($topicKeys !== [])
+                                        {{-- Published before and undone: its topics stay as they are. --}}
+                                        <span class="x-small">Topics: {{ implode(', ', array_map(Topics::short(...), $topicKeys)) }}</span>
+                                    @else
+                                        <label class="x-select" for="q-topic-{{ $candidate->id }}"><span>Topic</span>
+                                            <select id="q-topic-{{ $candidate->id }}" name="topic">
+                                                <option value="">Choose a topic</option>
+                                                @foreach (Topics::keys() as $key)
+                                                    <option value="{{ $key }}">{{ Topics::label($key) }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+                                    @endif
                                     <button class="btn btn-primary x-btn-sm" type="submit">Publish<span class="x-vh">: {{ $candidate->title }}</span></button>
                                 </form>
                                 <div class="x-row">

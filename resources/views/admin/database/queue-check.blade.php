@@ -13,7 +13,7 @@
         <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate action="{{ route('admin.database.queue.publish', $candidate) }}">
             @csrf
             @if ($entry->exists)
-                <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($entry, \App\Database\CandidateQueue::FORM_COLUMNS) }}">
+                <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($entry, \App\Database\CandidateQueue::FORM_COLUMNS, $entry->atlasStamp()) }}">
             @endif
             @include('admin.database._fields', ['entry' => $entry, 'noSummary' => true])
             <div class="x-row"><button class="btn btn-primary" type="submit">Publish</button></div>

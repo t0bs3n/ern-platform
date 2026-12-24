@@ -23,7 +23,7 @@ class DatabaseQueueController extends Controller
     public function index(): View
     {
         return view('admin.database.queue', [
-            'waiting' => CandidateQueue::waiting()->paginate(30, ['*'], 'page')->withQueryString(),
+            'waiting' => CandidateQueue::waiting()->with('publication.workTopics')->paginate(30, ['*'], 'page')->withQueryString(),
             'decided' => CandidateQueue::decidedRecently()->paginate(30, ['*'], 'decided')->withQueryString(),
             'search' => SearchStatus::all(),
             'classifier' => ClassifierStatus::forAdmin(),
@@ -37,13 +37,12 @@ class DatabaseQueueController extends Controller
             return redirect()->route('admin.database.queue')->with('status', 'Nothing changed: this article was already decided.');
         }
 
-        $suggested = in_array($candidate->suggested_topic, Publication::TOPICS, true) ? $candidate->suggested_topic : null;
         // Published once and undone: the entry with the corrections made since fills the form, not the details as they were found (R2-30).
         $entry = $candidate->publication_id ? Publication::where('status', '!=', Publication::MERGED)->find($candidate->publication_id) : null;
         $entry ??= new Publication([
             'type' => $candidate->type, 'title' => $candidate->title, 'authors' => $candidate->authors, 'year' => $candidate->year,
             'venue' => $candidate->venue, 'doi' => $candidate->doi, 'url' => $candidate->url, 'language' => $candidate->language,
-            'topic' => $suggested, 'open_access' => $candidate->open_access,
+            'open_access' => $candidate->open_access,
         ]);
 
         return view('admin.database.queue-check', ['candidate' => $candidate, 'entry' => $entry]);
@@ -51,7 +50,7 @@ class DatabaseQueueController extends Controller
 
     public function publish(Request $request, PublicationCandidate $candidate, CandidateQueue $queue): RedirectResponse
     {
-        $outcome = $queue->publish($candidate, $request->only(['type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'open_access', 'topic', 'seen']), $request->user());
+        $outcome = $queue->publish($candidate, $request->only(['type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'open_access', 'topic', 'topics', 'themes', 'method', 'countries', 'seen']), $request->user());
 
         if ($outcome->errors !== null) {
             return redirect()->route('admin.database.queue.check', $candidate)

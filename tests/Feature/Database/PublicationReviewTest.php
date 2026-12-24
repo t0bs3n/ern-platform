@@ -17,7 +17,7 @@ class PublicationReviewTest extends TestCase
 
     private const FORM = [
         'type' => 'article', 'title' => 'An invented study added by hand', 'authors' => 'Example, A.', 'year' => 2024, 'venue' => 'Invented Journal (example)',
-        'doi' => '', 'url' => '', 'language' => 'en', 'topic' => 'Psychology', 'open_access' => '0', 'summary' => '', 'abstract' => '', 'keywords' => '',
+        'doi' => '', 'url' => '', 'language' => 'en', 'topics' => ['mental-health'], 'open_access' => '0', 'summary' => '', 'abstract' => '', 'keywords' => '',
     ];
 
     private User $lead;
@@ -31,7 +31,7 @@ class PublicationReviewTest extends TestCase
     public function test_publishing_from_the_queue_and_publishing_again_set_reviewed(): void
     {
         $candidate = PublicationCandidate::factory()->create();
-        $this->actingAs($this->lead)->post('/admin/database/queue/'.$candidate->id.'/publish', ['topic' => 'Psychology']);
+        $this->actingAs($this->lead)->post('/admin/database/queue/'.$candidate->id.'/publish', ['topic' => 'mental-health']);
 
         $entry = Publication::sole();
         $this->assertSame(['reviewed', $this->lead->id], [$entry->review, $entry->reviewed_by]);
@@ -40,24 +40,24 @@ class PublicationReviewTest extends TestCase
         // Undone, and the entry (for the test) back at "open": publishing again is a review.
         $candidate->refresh()->forceFill(['status' => PublicationCandidate::NEW, 'decided_at' => null])->save();
         $entry->forceFill(['status' => Publication::HIDDEN, 'review' => Publication::OPEN, 'reviewed_by' => null, 'reviewed_at' => null])->save();
-        $this->post('/admin/database/queue/'.$candidate->id.'/publish', ['topic' => 'Psychology']);
+        $this->post('/admin/database/queue/'.$candidate->id.'/publish', ['topic' => 'mental-health']);
         $this->assertSame(['published', 'reviewed', $this->lead->id], [$entry->fresh()->status, $entry->fresh()->review, $entry->fresh()->reviewed_by]);
     }
 
     public function test_adding_by_hand_sets_reviewed_and_the_form_cannot_set_the_review(): void
     {
         $other = User::factory()->create();
-        $this->actingAs($this->lead)->post(route('admin.database.store'), self::FORM + ['review' => 'out', 'reviewed_by' => $other->id, 'literature_id' => 'w1', 'citations' => 99, 'method' => 'survey'])
+        $this->actingAs($this->lead)->post(route('admin.database.store'), self::FORM + ['review' => 'out', 'reviewed_by' => $other->id, 'literature_id' => 'w1', 'citations' => 99, 'topic' => 'Psychology'])
             ->assertSessionHasNoErrors();
 
         $entry = Publication::sole();
-        $this->assertSame(['reviewed', $this->lead->id, null, null, null], [$entry->review, $entry->reviewed_by, $entry->literature_id, $entry->citations, $entry->method]);
+        $this->assertSame(['reviewed', $this->lead->id, null, null, null], [$entry->review, $entry->reviewed_by, $entry->literature_id, $entry->citations, $entry->topic]);
     }
 
-    public function test_guest_member_editor_and_lecture_team_cannot_add_an_entry(): void
+    public function test_a_guest_and_every_other_role_cannot_add_an_entry(): void
     {
         $this->post(route('admin.database.store'), self::FORM)->assertRedirect();
-        foreach ([Role::Member, Role::Editor, Role::LectureTeam] as $role) {
+        foreach ([Role::Member, Role::Editor, Role::Reviewer, Role::LectureTeam, Role::ConferenceTeam, Role::FinalEditor] as $role) {
             $status = $this->actingAs(User::factory()->withRoles($role)->create())->post(route('admin.database.store'), self::FORM)->getStatusCode();
             $this->assertContains($status, [403, 404], $role->value);
         }

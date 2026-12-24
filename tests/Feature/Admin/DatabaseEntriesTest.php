@@ -33,7 +33,7 @@ class DatabaseEntriesTest extends TestCase
         return $override + [
             'type' => 'article', 'title' => 'Esports psychology and stress, corrected', 'authors' => 'Scholz, T. M., & Brandt, L.',
             'year' => '2022', 'venue' => 'Journal of Invented Studies, 3(1)', 'doi' => 'https://doi.org/10.9999/STRESS',
-            'url' => '', 'language' => 'en', 'topic' => 'Psychology', 'open_access' => '1', 'summary' => 'Stress among players.',
+            'url' => '', 'language' => 'en', 'open_access' => '1', 'summary' => 'Stress among players.',
         ];
     }
 
@@ -80,6 +80,9 @@ class DatabaseEntriesTest extends TestCase
             User::factory()->create(),
             User::factory()->withRoles(Role::Editor)->create(),
             User::factory()->withRoles(Role::Reviewer)->create(),
+            User::factory()->withRoles(Role::LectureTeam)->create(),
+            User::factory()->withRoles(Role::ConferenceTeam)->create(),
+            User::factory()->withRoles(Role::FinalEditor)->create(),
             User::factory()->withRoles(Role::DatabaseLead)->create(['approved_at' => null]),
         ];
         foreach ($users as $user) {
@@ -178,7 +181,6 @@ class DatabaseEntriesTest extends TestCase
             'venue' => [['venue' => ''], 'Enter the journal, publisher or book.'],
             'type' => [['type' => 'video'], 'Please choose one.'],
             'language' => [['language' => 'xx'], 'Please choose one.'],
-            'topic' => [['topic' => 'Cooking'], 'Please choose one.'],
             'summary' => [['summary' => str_repeat('x', 1501)], 'Keep the summary to 1,500 characters.'],
         ];
 
@@ -285,7 +287,8 @@ class DatabaseEntriesTest extends TestCase
         $this->from('/admin/database/entries/new')->post('/admin/database/entries', $this->form(['title' => 'Not added', 'doi' => '10.9999/raced']))
             ->assertRedirect('/admin/database/entries/new')->assertSessionHasErrors(['doi' => 'Another entry has this DOI already.']);
         $this->assertFalse($armed);
-        $this->assertSame($count + 1, Publication::count());
+        // The entry of "somebody else" was made inside the same transaction here, so it is gone with the refused one.
+        $this->assertSame($count, Publication::count());
         $this->assertSame(0, Publication::where('title', 'Not added')->count());
     }
 }

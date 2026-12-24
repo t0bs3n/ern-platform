@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Atlas\Countries;
+use App\Atlas\Methods;
+use App\Atlas\Topics;
 use App\Database\Keywords;
 use App\Models\Publication;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,6 +14,9 @@ use Illuminate\Validation\Rule;
 /** The edit form of a database entry (R2-08). */
 class DatabaseEntryRequest extends FormRequest
 {
+    /** The fields that do not stand in the table of the entry, or are not fillable there (R9-05). */
+    public const ATLAS_FIELDS = ['topics', 'themes', 'method', 'countries'];
+
     public function authorize(): bool
     {
         return (bool) $this->user()?->can('manage-database');
@@ -30,13 +36,34 @@ class DatabaseEntryRequest extends FormRequest
             $words = Keywords::split($keywords);
             $this->merge(['keywords' => $words === [] ? null : implode('; ', $words)]);
         }
-        $this->merge(['open_access' => $this->boolean('open_access')]);
+        $this->merge(['open_access' => $this->boolean('open_access')] + self::cleanAtlas($this->only(['topics', 'themes'])));
+    }
+
+    /**
+     * Topics and themes without the empty value that the form sends so that "nothing ticked" arrives, and without repeats.
+     * Anything that is not a plain list of texts is left for the rules to refuse.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public static function cleanAtlas(array $input): array
+    {
+        return array_map(function (mixed $value): mixed {
+            if (! is_array($value)) {
+                return $value;
+            }
+            $value = array_values(array_filter($value, fn (mixed $item) => $item !== null && $item !== ''));
+
+            return array_filter($value, 'is_string') === $value ? array_values(array_unique($value)) : $value;
+        }, array_intersect_key($input, ['topics' => true, 'themes' => true]));
     }
 
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return self::fieldRules($this->route('publication')?->id);
+        $entry = $this->route('publication');
+
+        return self::fieldRules($entry?->id, venueMayBeEmpty: $entry?->venue === '');
     }
 
     /**
@@ -45,18 +72,29 @@ class DatabaseEntryRequest extends FormRequest
      *
      * @return array<string, mixed>
      */
-    public static function fieldRules(?int $ignoreId, bool $withSummary = true): array
+    public static function fieldRules(?int $ignoreId, bool $withSummary = true, bool $venueMayBeEmpty = false): array
     {
         $rules = [
             'type' => ['required', Rule::in(array_keys(Publication::TYPES))],
             'title' => ['required', 'string', 'max:1000'],
             'authors' => ['required', 'string', 'max:2000'],
             'year' => ['required', 'integer', 'between:1950,'.(now()->year + 1)],
-            'venue' => ['required', 'string', 'max:500'],
+            // Only works of the literature database come without a venue (R9-03): nobody can empty one here.
+            'venue' => [$venueMayBeEmpty ? 'nullable' : 'required', 'string', 'max:500'],
             'doi' => ['nullable', 'string', 'max:255', 'regex:#^10\.\d{4,9}/\S+$#', Rule::unique('publications', 'doi')->ignore($ignoreId)],
             'url' => ['nullable', 'string', 'max:2048', 'regex:#^https://[^\s<>"]+$#i', 'url'],
             'language' => ['required', Rule::in(array_keys(Publication::LANGUAGES))],
-            'topic' => ['nullable', Rule::in(Publication::TOPICS)],
+            'topics' => ['bail', 'nullable', 'array', 'max:'.Topics::MAX_PER_WORK, self::fromList(Topics::keys())],
+            'themes' => ['bail', 'nullable', 'array', 'max:'.Topics::MAX_THEMES_PER_WORK, self::fromList(Topics::themeKeys())],
+            'method' => ['nullable', Rule::in(Methods::keys())],
+            'countries' => ['bail', 'nullable', 'string', 'max:200', function (string $attribute, mixed $value, \Closure $fail): void {
+                ['codes' => $codes, 'unknown' => $unknown] = Countries::parse((string) $value);
+                if ($unknown !== []) {
+                    $fail('Not a country code: '.implode(', ', array_map(fn (string $code) => mb_substr($code, 0, 10), array_slice($unknown, 0, 5))).'. Use two-letter codes, for example DE, KR, US.');
+                } elseif (count($codes) > Countries::MAX_PER_WORK) {
+                    $fail('Enter at most '.Countries::MAX_PER_WORK.' countries.');
+                }
+            }],
             'open_access' => ['boolean'],
         ];
         if ($withSummary) {
@@ -73,6 +111,24 @@ class DatabaseEntryRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /**
+     * Every item is in the list, letter for letter. One rule on the field itself, so that the message stands at the field.
+     *
+     * @param  list<string>  $allowed
+     */
+    private static function fromList(array $allowed): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($allowed): void {
+            foreach ((array) $value as $item) {
+                if (! in_array($item, $allowed, true)) {
+                    $fail('Please choose from the list.');
+
+                    return;
+                }
+            }
+        };
     }
 
     /** @return array<string, string> */
@@ -100,8 +156,12 @@ class DatabaseEntryRequest extends FormRequest
             'keywords.max' => 'Keep the keywords to 1,000 characters.',
             'type.*' => 'Please choose one.',
             'language.*' => 'Please choose one.',
-            'topic.required' => 'Choose a topic.',
-            'topic.in' => 'Please choose one.',
+            'topics.required' => 'Choose a topic.',
+            'topics.array' => 'Please choose from the list.',
+            'topics.max' => 'Choose at most three topics.',
+            'themes.array' => 'Please choose from the list.',
+            'themes.max' => 'Choose at most twelve themes.',
+            'method.*' => 'Please choose one.',
             '*.max' => 'This is too long.',
         ];
     }

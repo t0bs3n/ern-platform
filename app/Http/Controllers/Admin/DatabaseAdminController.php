@@ -14,7 +14,9 @@ use App\Support\SeenStamp;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -27,7 +29,7 @@ class DatabaseAdminController extends Controller
     private const FETCHED = 'database_fetched';
 
     /** The columns the edit form shows and saves (R2-30). */
-    public const FORM_COLUMNS = ['type', 'title', 'authors', 'year', 'language', 'venue', 'doi', 'url', 'topic', 'open_access', 'summary', 'abstract', 'keywords'];
+    public const FORM_COLUMNS = ['type', 'title', 'authors', 'year', 'language', 'venue', 'doi', 'url', 'method', 'open_access', 'summary', 'abstract', 'keywords'];
 
     private const DOI_TAKEN = 'Another entry has this DOI already.';
 
@@ -112,22 +114,30 @@ class DatabaseAdminController extends Controller
         $fromCrossref = is_array($fetched) && ($data['doi'] ?? null) !== null && ($fetched['doi'] ?? null) === $data['doi'];
 
         try {
-            $publication = Publication::createWithUniqueSlug($data + [
-                'source' => $fromCrossref ? 'crossref' : 'manual',
-                'source_id' => $fromCrossref ? $fetched['source_id'] : null,
-                'added_at' => now(),
-                'checked_at' => now(),
-            ], ['review' => Publication::REVIEWED, 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()]);
-        } catch (UniqueConstraintViolationException) {
-            // Somebody else added the same article between the check of the form and the save.
-            return back()->withInput()->withErrors(['doi' => self::DOI_TAKEN]);
+            $publication = DB::transaction(function () use ($request, $data, $fromCrossref, $fetched): Publication {
+                $publication = Publication::createWithUniqueSlug(Arr::except($data, DatabaseEntryRequest::ATLAS_FIELDS) + [
+                    'source' => $fromCrossref ? 'crossref' : 'manual',
+                    'source_id' => $fromCrossref ? $fetched['source_id'] : null,
+                    'added_at' => now(),
+                    'checked_at' => now(),
+                ], ['method' => $data['method'] ?? null, 'review' => Publication::REVIEWED, 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()]);
+                // An abstract typed or pasted by the team counts as theirs (R2-27).
+                if (filled($publication->abstract)) {
+                    $publication->markAbstractEdited();
+                    $publication->save();
+                }
+                $publication->setAtlasRows($data);
+                DatabaseLog::write(DatabaseLog::ADDED, $request->user()->id, $publication->id);
+
+                return $publication;
+            }, 3);
+        } catch (UniqueConstraintViolationException $e) {
+            // Somebody else added the same article between the check of the form and the save. The index is
+            // named in the message: MySQL and MariaDB give its key name, SQLite the column.
+            return back()->withInput()->withErrors(preg_match('/publications_doi_unique|publications\.doi\b/', $e->getMessage())
+                ? ['doi' => self::DOI_TAKEN]
+                : ['title' => 'Not added, because somebody else added an entry at the same moment. Please try again.']);
         }
-        // An abstract typed or pasted by the team counts as theirs (R2-27).
-        if (filled($publication->abstract)) {
-            $publication->markAbstractEdited();
-            $publication->save();
-        }
-        DatabaseLog::write(DatabaseLog::ADDED, $request->user()->id, $publication->id);
         $request->session()->forget(self::FETCHED);
 
         return redirect()->route('admin.database.edit', $publication)->with('status', 'Added to the database.');
@@ -144,7 +154,7 @@ class DatabaseAdminController extends Controller
             DB::transaction(function () use ($request, $publication): void {
                 $row = Publication::query()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
                 abort_if($row->status === Publication::MERGED, 404);
-                SeenStamp::check($request, $row, self::FORM_COLUMNS);
+                SeenStamp::check($request, $row, self::FORM_COLUMNS, $row->atlasStamp());
                 $this->saveEntry($request, $row);
             });
         } catch (UniqueConstraintViolationException) {
@@ -156,7 +166,16 @@ class DatabaseAdminController extends Controller
 
     private function saveEntry(DatabaseEntryRequest $request, Publication $publication): void
     {
-        $publication->fill($request->validated());
+        $data = $request->validated();
+        // The rule looked at the entry before the lock: a colleague may have filled the venue since.
+        if (blank($data['venue'] ?? null) && $publication->venue !== '') {
+            throw ValidationException::withMessages(['venue' => DatabaseEntryRequest::fieldMessages()['venue.required']]);
+        }
+        $data['venue'] = (string) ($data['venue'] ?? '');
+        $publication->fill(Arr::except($data, DatabaseEntryRequest::ATLAS_FIELDS));
+        if (array_key_exists('method', $data)) {
+            $publication->setMethod($data['method']);
+        }
         // R2-27: a changed abstract counts as the team's own and is never loaded over. A new DOI on an entry
         // without an abstract lets the loader ask again.
         // Browsers send line breaks as CRLF: that alone is no change of the abstract.
@@ -168,6 +187,7 @@ class DatabaseAdminController extends Controller
         }
         $publication->checked_at = now();
         $publication->save();
+        $publication->setAtlasRows($data);
         DatabaseLog::write(DatabaseLog::EDITED, $request->user()->id, $publication->id);
     }
 

@@ -19,7 +19,12 @@
                         <div><dt>DOI</dt><dd>{{ $entry->doi ?? 'None' }}</dd></div>
                         <div><dt>Address</dt><dd>{{ $entry->slug }}</dd></div>
                         <div><dt>Language</dt><dd>{{ \App\Models\Publication::LANGUAGES[$entry->language] ?? $entry->language }}</dd></div>
-                        <div><dt>Topic</dt><dd>{{ $entry->topic ?? 'None' }}</dd></div>
+                        <div><dt>Topics</dt><dd>{{ implode(', ', array_map(\App\Atlas\Topics::label(...), $entry->topicKeys())) ?: 'None' }}</dd></div>
+                        <div><dt>Themes</dt><dd>{{ implode(', ', array_map(\App\Atlas\Topics::themeLabel(...), $entry->themeKeys())) ?: 'None' }}</dd></div>
+                        <div><dt>Method</dt><dd>{{ \App\Atlas\Methods::label((string) $entry->method) ?? 'Not known' }}</dd></div>
+                        <div><dt>Countries of the authors</dt><dd>{{ implode(', ', array_map(\App\Atlas\Countries::label(...), $entry->countryCodes())) ?: 'Not known' }}</dd></div>
+                        <div><dt>Citations</dt><dd>{{ $entry->citations ?? 'Not known' }}</dd></div>
+                        <div><dt>Review</dt><dd>{{ $entry->review === \App\Models\Publication::REVIEWED ? 'Reviewed' : 'Not reviewed yet' }}</dd></div>
                         <div><dt>Open access</dt><dd>{{ $entry->open_access ? 'Yes' : 'No' }}</dd></div>
                         <div><dt>Summary</dt><dd>{{ $entry->summary ?: 'None' }}</dd></div>
                         <div><dt>Keywords</dt><dd>{{ $entry->keywords ?: 'None' }}</dd></div>

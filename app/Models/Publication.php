@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Atlas\Countries;
 use App\Atlas\Topics;
 use App\Atlas\Work;
 use App\Search\PublicationQuery;
@@ -21,7 +22,7 @@ use Illuminate\Support\Str;
  * public. Entries are hidden or merged, never deleted, so shared links keep working.
  */
 #[Fillable([
-    'type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'topic', 'open_access',
+    'type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'open_access',
     'summary', 'abstract', 'keywords', 'source', 'source_id', 'legacy_id', 'added_at', 'checked_at',
 ])]
 // The abstract of the publication is for signed-in members only (R2-06): it never leaves through toArray or JSON.
@@ -64,16 +65,6 @@ class Publication extends Model
         'preprint' => 'Preprint',
         'abstract' => 'Conference abstract',
         'other' => 'Other',
-    ];
-
-    /** The six topics of the mockup's database (data.json, pubs.field). */
-    public const TOPICS = [
-        'Business and management',
-        'Health and performance',
-        'Law and governance',
-        'Media and culture',
-        'Methods and foundations',
-        'Psychology',
     ];
 
     /** Languages the language filter offers (ISO 639-1). The import may add more. */
@@ -222,6 +213,36 @@ class Publication extends Model
         }
     }
 
+    /**
+     * What stands in the tables beside the entry, for the mark of a form (SeenStamp): only a page that showed the
+     * topics, themes and countries of now can save.
+     *
+     * @return array{list<string>, list<string>, list<string>}
+     */
+    public function atlasStamp(): array
+    {
+        return [$this->topicKeys(), $this->themeKeys(), $this->countryCodes()];
+    }
+
+    /**
+     * Writes the topics, themes and countries that checked form data holds (R9-05). A kind that is not in the data stays as
+     * it is. The entry is saved already and the caller holds its lock.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function setAtlasRows(array $data): void
+    {
+        if (array_key_exists('topics', $data)) {
+            $this->setTopics($data['topics'] ?? []);
+        }
+        if (array_key_exists('themes', $data)) {
+            $this->setThemes($data['themes'] ?? []);
+        }
+        if (array_key_exists('countries', $data)) {
+            $this->setCountries(Countries::parse((string) $data['countries'])['codes']);
+        }
+    }
+
     /** @return BelongsToMany<ReadingList, $this> */
     public function readingLists(): BelongsToMany
     {
@@ -248,19 +269,21 @@ class Publication extends Model
      * "thillier-2026", then "thillier-2026-b" up to "-z" for further entries, and after that
      * "-27", "-28" and so on (docs/DATA_MODEL.md).
      */
-    public static function uniqueSlug(string $authors, int $year): string
+    public static function uniqueSlug(string $authors, int $year, bool $again = false): string
     {
+        // After a clash the check must see what others saved since our transaction began: only a locking read does.
+        $taken = fn (string $slug): bool => self::where('slug', $slug)->when($again, fn (Builder $query) => $query->sharedLock())->exists();
         $base = rtrim(Str::limit(Str::slug(Str::ascii(self::firstSurname($authors))), 100, ''), '-') ?: 'entry';
         $base .= '-'.$year;
 
         $candidates = array_merge([$base], array_map(fn ($l) => $base.'-'.$l, range('b', 'z')));
         foreach ($candidates as $slug) {
-            if (! self::where('slug', $slug)->exists()) {
+            if (! $taken($slug)) {
                 return $slug;
             }
         }
         for ($n = 27; ; $n++) {
-            if (! self::where('slug', $base.'-'.$n)->exists()) {
+            if (! $taken($base.'-'.$n)) {
                 return $base.'-'.$n;
             }
         }
@@ -278,6 +301,9 @@ class Publication extends Model
         for ($try = 1; ; $try++) {
             try {
                 $publication = (new self)->fill($attributes)->forceFill($guarded);
+                if ($try > 1) {
+                    $publication->slug = self::uniqueSlug($publication->authors, $publication->year, again: true);
+                }
                 $publication->save();
 
                 return $publication;

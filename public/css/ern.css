@@ -2476,6 +2476,8 @@ ol.x-numbered { list-style: none; margin: 0; padding: 0; }
 .x-formhead { font-size: 1.0625rem; margin: .75rem 0 0; padding-top: 1.25rem; border-top: 1px solid hsl(var(--border)); }
 .x-fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .x-fieldset legend { font-size: .9375rem; font-weight: 500; margin-bottom: .5rem; padding: 0; }
+.x-admrow > .x-stack, .x-admrow .x-select { min-width: 0; max-width: 100%; }
+.x-ticks { gap: .625rem 1.125rem; }
 .x-fieldset legend small { font-weight: 400; color: hsl(var(--muted-foreground)); }
 .x-over { color: hsl(0 70% 42%); }
 .x-halls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1.5rem; }

@@ -202,7 +202,7 @@ One entry of the database. Never deleted by the application: hidden or merged in
 | doi | string(255), nullable, unique | Stored in lower case without `https://doi.org/`. |
 | url | string(2048), nullable | Only when there is no DOI. https only. |
 | language | string(8), default `en` | ISO 639-1 code. |
-| topic | string(40), nullable | One of `Publication::TOPICS` (the six topics of the mockup). Null shows as "Not sorted yet". |
+| topic | string(40), nullable | One of the six topics of the mockup (`Topics::EARLIER`). Since R9-05 no form writes it, see "Release 9". |
 | open_access | boolean, default false | |
 | summary | text, nullable | Written by the ERN database team. Plain text, never the publisher's abstract. |
 | abstract | text, nullable | From the publication. Plain text. Shown to signed-in members only; never in feeds, citations, meta description, JSON or e-mails. Added by R2-06. Hidden from `toArray()` and JSON on the model. The search matches its words for everyone (DECISIONS, R2-06), but a hit never shows it. |
@@ -232,7 +232,7 @@ Indexes: `slug` unique, `doi` unique, `legacy_id` unique, `(status, added_at)`, 
 | position | unsigned int, default 0 | Order on `/database/lists`. |
 | timestamps | | |
 
-Merging duplicates (R2-20, `App\Database\PublicationMerger`): only two published, different entries can be merged. In one transaction the merge moves saved rows and reading list rows (a member or list that has both keeps the kept entry's row), problem reports, found articles with the status `duplicate`, and the readings of teaching units (the published rows and `draft.publication_ids`, order kept, without doubles). Found articles with the status `published` stay on the merged entry on purpose, so the queue's undo is refused and never hides the kept entry. Older merges into the merged entry are changed to point to the kept entry, so every old address is one step. Empty `doi`, `topic`, `summary` and (without a DOI) `url` of the kept entry are filled from the other one; the other entry gives up its DOI. The other entry becomes `merged`. Nothing is deleted except the second row of a member's or list's double. There is no undo.
+Merging duplicates (R2-20, `App\Database\PublicationMerger`; since R9-05 a merge fills more, see "Release 9"): only two published, different entries can be merged. In one transaction the merge moves saved rows and reading list rows (a member or list that has both keeps the kept entry's row), problem reports, found articles with the status `duplicate`, and the readings of teaching units (the published rows and `draft.publication_ids`, order kept, without doubles). Found articles with the status `published` stay on the merged entry on purpose, so the queue's undo is refused and never hides the kept entry. Older merges into the merged entry are changed to point to the kept entry, so every old address is one step. Empty `doi`, `topic`, `summary` and (without a DOI) `url` of the kept entry are filled from the other one; the other entry gives up its DOI. The other entry becomes `merged`. Nothing is deleted except the second row of a member's or list's double. There is no undo.
 
 `reading_list_publication`: `reading_list_id` (cascadeOnDelete), `publication_id` (cascadeOnDelete), `added_at` (nullable); primary key `(reading_list_id, publication_id)`. Hidden or merged entries are left out when a list is shown; a merge moves the rows to the kept entry (R2-20: a member or list that had both keeps one row, the kept entry's row and date).
 
@@ -290,7 +290,7 @@ The queue of articles found automatically. Nothing here is public.
 | abstract | text, nullable | The source's abstract, for the Database Lead and the classifier only. Never published. |
 | status | string(12), default `new` | `new`, `published`, `rejected`, `duplicate` |
 | esports | boolean, nullable | Classifier's answer. Null: not classified. |
-| suggested_topic | string(40), nullable | One of `Publication::TOPICS`, otherwise null. |
+| suggested_topic | string(40), nullable | One of the six earlier topics (`Topics::EARLIER`), otherwise null. |
 | classifier_note | string(255), nullable | One short reason from the classifier. |
 | classify_attempts | unsigned tinyint, default 0 | Stops after 3. |
 | classified_at | timestamp, nullable | |
@@ -1651,7 +1651,7 @@ Not stored anywhere: who opened the atlas or a person's page, what was searched 
 
 ### The fixed lists (no table)
 
-`resources/atlas/topics.json` holds the 20 topics, the 179 themes (20 of them games and genres without a topic) and the 7 methods. `resources/atlas/map.json` holds the countries with their places, the dots of the world map (the same map as on About Us) and the places of the topics in the drawing. Only `App\Atlas\Topics`, `App\Atlas\Methods` and `App\Atlas\Countries` read them. They are in files, like `Publication::TOPICS` before, because they change with a pull request and not in the admin area.
+`resources/atlas/topics.json` holds the 20 topics, the 179 themes (20 of them games and genres without a topic) and the 7 methods. `resources/atlas/map.json` holds the countries with their places, the dots of the world map (the same map as on About Us) and the places of the topics in the drawing. Only `App\Atlas\Topics`, `App\Atlas\Methods` and `App\Atlas\Countries` read them. They are in files, like the six topics before, because they change with a pull request and not in the admin area.
 
 The database stores **keys**, never labels. A key never changes, also when a label is reworded.
 
@@ -1717,11 +1717,13 @@ Nothing stored by a member or a feed reader is changed. An old address keeps its
 - **Saved searches** (table and browser list): `params` and `params_hash` stay as they are. New parameters (`theme`, `reviewed`) stand at the end of `toParams()` and only when they are set, so the hash of an existing search never changes. A test holds fixed hashes from before the release.
 - **Feed addresses**: the same parameters, the same rule. The `<category>` of an item is the new label, one per topic.
 - **Label**: "Psychology (earlier topic)". The select offers the 20 topics only. An earlier topic stands in it only while it is active.
-- **Article check** (R2-18): the prompt names the 20 topics and answers with one to three keys. They go into `publication_candidates.suggested_topics` (string(130), keys joined by `;`). The column `suggested_topic` is no longer read or written.
+- **Article check** (R2-18): the prompt names the 20 topics and answers with one to three keys. They go into `publication_candidates.suggested_topics` (string(130), keys joined by `;`). The column `suggested_topic` is no longer written then; the queue still shows it as text for articles that wait.
 - **Queue**: "Publish" needs at least one topic. Articles that already wait show their old suggestion as text, not as a choice.
 - **Reading lists, saved publications, teaching readings**: they hold entry ids, not topics. Nothing changes.
 - **Merge**: topics, themes, countries, people and method of the kept entry stay. An empty kind is filled as a whole from the other entry.
 - **The old import** (R2-06): its column `topic` takes one of the 20 keys or stays empty.
+
+As built by R9-05: no migration. The entry form (`DatabaseEntryRequest`) has `topics[]`, `themes[]`, `method` and `countries` (codes as text, `Countries::parse()`); `Publication::setAtlasRows()` writes the rows, and a kind that the form did not send stays. No form and no import writes the old column `topic`; only a merge copies it into a kept entry that has none, so that an old saved search still finds the work. The mark of the form (`SeenStamp`) covers topics, themes and countries through `Publication::atlasStamp()`. The short "Publish" in the queue sets one topic. An entry that was published before and undone keeps all its topics; another topic sent for it is refused and leads to the check page. A merge copies topics, themes and countries each as a whole when the kept entry has none, further the method, the number of citations with its day, the review of a reviewed entry, and the id in the literature database (it moves; when both have one, both keep theirs, so the import must follow `merged_into_id`).
 
 ### researchers (personal data, public)
 

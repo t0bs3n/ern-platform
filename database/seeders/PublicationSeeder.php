@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Atlas\Topics;
 use App\Models\Publication;
 use Database\Seeders\Concerns\LocalOnly;
 use Illuminate\Database\Seeder;
@@ -41,13 +42,16 @@ class PublicationSeeder extends Seeder
                 'venue' => $pub['v'],
                 'doi' => $pub['doi'] ?: null,
                 'language' => 'en',
-                'topic' => in_array($pub['field'] ?? null, Publication::TOPICS, true) ? $pub['field'] : null,
                 'open_access' => (bool) ($pub['oa'] ?? false),
                 'summary' => $pub['sum'] ?: null,
                 'source' => filled($pub['doi'] ?? null) ? 'crossref' : 'manual',
                 'added_at' => $added,
                 'checked_at' => $added,
-            ])->forceFill(['review' => Publication::REVIEWED])->save();
+            ])->forceFill([
+                'review' => Publication::REVIEWED,
+                // One of the six earlier topics of the mockup: only old saved searches still read it.
+                'topic' => isset(Topics::EARLIER[$pub['field'] ?? '']) ? $pub['field'] : null,
+            ])->save();
         }
     }
 }

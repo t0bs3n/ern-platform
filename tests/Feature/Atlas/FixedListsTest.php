@@ -6,7 +6,6 @@ use App\Atlas\Countries;
 use App\Atlas\FixedList;
 use App\Atlas\Methods;
 use App\Atlas\Topics;
-use App\Models\Publication;
 use Tests\TestCase;
 
 /** R9-01: the topics, themes, methods and countries of the atlas. */
@@ -78,7 +77,7 @@ class FixedListsTest extends TestCase
 
     public function test_the_six_earlier_topics_cover_all_new_ones(): void
     {
-        $this->assertSame(Publication::TOPICS, array_keys(Topics::EARLIER));
+        $this->assertSame(['Business and management', 'Health and performance', 'Law and governance', 'Media and culture', 'Methods and foundations', 'Psychology'], array_keys(Topics::EARLIER));
         $this->assertEqualsCanonicalizing(Topics::keys(), array_values(array_unique(array_merge(...array_values(Topics::EARLIER)))));
         $this->assertSame(['law-and-regulation', 'integrity', 'governance-and-politics'], Topics::ofEarlier('Law and governance'));
         $this->assertSame([], Topics::ofEarlier('mental-health'));
