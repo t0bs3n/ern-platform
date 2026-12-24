@@ -3831,7 +3831,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R9-27, question 1
 - Tobi: See `docs/HUMAN_TODO.md`, R9-28.
 
-### [ ] R9-29 Accessibility and phone pass
+### [x] R9-29 Accessibility and phone pass (2026-12-24)
 - Model: sonnet
 - Needs: R9-06, R9-12, R9-21, R9-24, R9-25
 - Can: The atlas works on a phone, with the keyboard only, at 200% zoom, with a screen reader and without scripts.
