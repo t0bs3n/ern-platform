@@ -244,6 +244,25 @@ class ImportLiteraturePeopleTest extends TestCase
         }
     }
 
+    /** R9-15: from then on everybody who hides an abstract waits until the import has ended. */
+    public function test_an_objection_closes_the_atlas_only_after_everybody_else_is_written(): void
+    {
+        $this->imported('people', [$this->person(), $this->person(['person' => 'p2', 'name' => 'Sam Sample', 'family_name' => 'Sample'])]);
+        $steps = [];
+        DB::listen(function ($query) use (&$steps): void {
+            if (preg_match('/^(insert into|update) .?(researchers|system_values)/', $query->sql, $m)) {
+                $steps[] = $m[2] === 'researchers' ? $m[1].' person' : 'close';
+            }
+        });
+        $this->import('people', [
+            $this->person(['objected' => 'yes']), $this->person(['person' => 'p2', 'name' => 'Sam Sample', 'family_name' => 'Sample', 'institution' => 'Test Institute (example)']),
+            $this->person(['person' => 'p3', 'name' => 'A. Example']),
+        ]);
+
+        $this->assertSame(['update person', 'insert into person', 'update person', 'close'], array_slice($steps, 0, 4));
+        $this->assertSame(['objected', 'shown', 'held'], [$this->p('p1001')->state, $this->p('p2')->state, $this->p('p3')->state]);
+    }
+
     public function test_an_empty_objected_cell_never_lifts_an_objection(): void
     {
         $this->imported('people', [$this->person(['objected' => 'yes'])]);
