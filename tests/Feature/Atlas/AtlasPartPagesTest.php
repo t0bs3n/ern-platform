@@ -65,6 +65,7 @@ class AtlasPartPagesTest extends TestCase
             return array_slice($found, 0, $limit, true);
         };
         $people = array_map(fn (array $one) => $one[0], $meta['people']);
+        $names = ['themes' => array_map(fn (array $one) => $one[1], $meta['themes']), 'countries' => array_map(fn (array $one) => $one[1], $meta['countries'])];
         $seen = 0;
 
         foreach (['topics' => 10, 'themes' => 11, 'countries' => 13] as $kind => $field) {
@@ -92,6 +93,18 @@ class AtlasPartPagesTest extends TestCase
                 if ($kind !== 'topics') {
                     $this->assertEquals($most(array_merge(...array_column($here, 10)), array_map(Topics::short(...), Topics::keys())), $this->counts($html, 'Topics'), $address);
                 }
+                $own = $kind === 'topics' ? null : $names[$kind][$place];
+                foreach (['themes' => [11, $kind === 'themes' ? 'Themes it is met with' : 'Themes'], 'countries' => [13, $kind === 'countries' ? 'Publishes with' : 'Countries']] as $other => [$column, $title]) {
+                    $all = $most(array_merge(...array_column($here, $column)), $names[$other], 1000);
+                    if ($other === $kind) {
+                        unset($all[$own]);
+                    }
+                    $shown = $this->counts($html, $title);
+                    $this->assertSame(array_slice(array_values($all), 0, 20), array_values($shown), $address.' '.$title);
+                    $this->assertSame([], array_diff_assoc($shown, $all), $address.' '.$title);
+                }
+                $new = count(array_filter($here, fn (array $work) => $work[1] >= now()->utc()->year - 3));
+                $this->assertStringContainsString('</strong>, '.(int) round($new / count($here) * 100).'% since '.(now()->utc()->year - 3).'.', $html, $address);
                 // The most cited work stands first.
                 $best = max(array_column($here, 6));
                 preg_match('#<a class="x-item-title" href="[^"]*">(.*?)</a>#', $html, $first);
@@ -246,5 +259,65 @@ class AtlasPartPagesTest extends TestCase
             $titles[] = $title[1].strstr($address, '?');
         }
         $this->assertSame($titles, array_unique($titles));
+    }
+
+    public function test_the_tables_of_the_gaps_say_the_same_as_the_files_and_know_no_hidden_work(): void
+    {
+        $codes = ['DE', 'US', 'KR', 'FR', 'GB', 'CN', 'BR', 'DK', 'SE', 'FI', 'NO', 'ES', 'IT', 'PL'];
+        [$topics, $methods] = [Topics::keys(), Methods::keys()];
+        foreach (Publication::factory()->count(420)->create() as $i => $work) {
+            // Topic 0 goes with even methods and countries, topic 1 with odd ones, and the two hardly ever go together.
+            $one = $i % 3;
+            $work->setTopics($i % 40 === 0 ? [$topics[0], $topics[1]] : [$topics[$one], $topics[3 + $i % 2]]);
+            $work->setCountries([$codes[($i * 2 + ($one === 1 ? 1 : 0)) % 14], $codes[$i % 5]]);
+            $hidden = $i % 6 === 5;
+            $work->forceFill(['method' => $methods[($i * 2 + ($one === 1 ? 1 : 0)) % 6]] + ($hidden ? ['review' => Publication::UNCLEAR, 'status' => Publication::HIDDEN] : []))->save();
+            if ($hidden) {
+                // Many of them, so that Japan would be the first column and this pair no gap.
+                $work->setCountries(['JP']);
+                $work->setTopics([$topics[0], $topics[1]]);
+            }
+        }
+        $this->built();
+        [$meta, $works] = [$this->file('meta'), $this->file('works')];
+        $this->assertCount(350, $works);
+        $this->assertCount(14, $meta['countries']);
+
+        $columns = [
+            'method' => [$methods, fn (array $work): array => $work[12] === -1 ? [] : [$work[12]]],
+            'country' => [array_slice(array_column($meta['countries'], 0), 0, 12), fn (array $work): array => $work[13]],
+            'topic' => [$topics, fn (array $work): array => $work[10]],
+        ];
+        foreach ($columns as $by => [$keys, $of]) {
+            $wanted = array_fill_keys($topics, array_fill_keys($keys, 0));
+            foreach ($works as $work) {
+                foreach ($work[10] as $topic) {
+                    foreach ($of($work) as $column) {
+                        if (isset($keys[$column]) && ! ($by === 'topic' && $topic === $column)) {
+                            $wanted[$topics[$topic]][$keys[$column]]++;
+                        }
+                    }
+                }
+            }
+            $table = GapTable::by($by);
+            $this->assertSame($keys, array_keys($table->columns), $by);
+            $this->assertEquals($wanted, $table->cells, $by);
+            $this->assertSame(collect($wanted)->map(fn (array $row) => array_sum($row))->sortDesc()->values()->all(), array_map(array_sum(...), array_values($table->cells)));
+
+            $all = array_sum(array_map(array_sum(...), $wanted));
+            $missing = [];
+            foreach ($topics as $row => $topic) {
+                foreach ($keys as $place => $column) {
+                    $even = array_sum($wanted[$topic]) * array_sum(array_column($wanted, $column)) / $all;
+                    if (($by !== 'topic' || $row < $place) && $even >= 8 && $wanted[$topic][$column] < $even / 2) {
+                        $missing[$topic.' '.$column] = $even - $wanted[$topic][$column];
+                    }
+                }
+            }
+            $this->assertGreaterThan($by === 'topic' ? 0 : 1, count($missing), $by);
+            arsort($missing);
+            $this->assertSame(array_keys($missing), array_map(fn (array $gap) => $gap['topic'].' '.$gap['column'], $table->gaps()), $by);
+            $this->get('/atlas/gaps?by='.$by)->assertOk()->assertDontSee('Japan');
+        }
     }
 }

@@ -60,8 +60,9 @@ final class GapTable
     {
         $gaps = [];
         $order = array_flip(Topics::keys());
-        foreach ($this->cells as $topic => $row) {
-            foreach ($row as $column => $works) {
+        // In the order of the topics, as in the drawing: it decides between gaps of the same width.
+        foreach (Topics::keys() as $topic) {
+            foreach ($this->cells[$topic] as $column => $works) {
                 $even = $this->even($topic, $column);
                 $twice = $this->by === 'topic' && $order[$topic] >= $order[$column];
                 if (! $twice && $even >= 8 && $works < $even / 2) {
@@ -94,9 +95,8 @@ final class GapTable
     /** @return array<string, string> The twelve countries with most works, in the order of the files. */
     private static function countries(): array
     {
-        $counts = PublicWorks::rows('work_countries')->groupBy('country')->orderBy('country')->selectRaw('country, count(*) as n')->pluck('n', 'country')
-            ->filter(fn ($works, string $code) => Countries::exists($code))->map(fn ($works) => (int) $works)->sortDesc()->take(self::COUNTRIES);
+        $codes = array_slice(array_keys(WorkPart::countries()), 0, self::COUNTRIES);
 
-        return $counts->map(fn (int $works, string $code) => (string) Countries::label($code))->all();
+        return array_combine($codes, array_map(fn (string $code) => (string) Countries::label($code), $codes));
     }
 }

@@ -24,7 +24,7 @@
             <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('atlas') }}">Atlas</a></li><li aria-current="page">What is missing?</li></ol></nav>
             <h1>What is missing?</h1>
             <p class="x-lead x-muted">Combinations few have studied. A gap has less than half of the works that an even mix would give, when that would be at least 8. Not every gap is worth filling. Some combinations simply make little sense.</p>
-            <p><a class="btn btn-outline x-btn-sm" href="{{ route('atlas') }}#gaps">Show it in the drawing</a></p>
+            <p><a class="btn btn-outline x-btn-sm" href="{{ route('atlas') }}#gaps">Show the gaps in the drawing</a></p>
         </div>
         <nav aria-label="Tables" class="x-chips">
             @foreach (GapTable::BY as $by => $name)
