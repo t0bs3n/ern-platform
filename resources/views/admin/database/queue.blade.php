@@ -13,7 +13,7 @@
             <p class="x-small x-muted">{{ $waiting->total() }} {{ $waiting->total() === 1 ? 'article waits' : 'articles wait' }} for a check</p>
             <ul class="x-list">
                 @foreach ($waiting as $candidate)
-                    @php $topicKeys = $candidate->publication !== null && $candidate->publication->status !== Publication::MERGED ? $candidate->publication->topicKeys() : []; @endphp
+                    @php $topicKeys = $candidate->publication !== null && $candidate->publication->status !== Publication::MERGED ? $candidate->publication->topicKeys() : []; $suggestedTopic = $candidate->suggestedTopics()[0] ?? null; @endphp
                     <li class="x-item">
                         <div class="x-item-row x-admrow">
                             @include('admin.database._candidate', ['candidate' => $candidate])
@@ -28,7 +28,7 @@
                                             <select id="q-topic-{{ $candidate->id }}" name="topic">
                                                 <option value="">Choose a topic</option>
                                                 @foreach (Topics::keys() as $key)
-                                                    <option value="{{ $key }}">{{ Topics::label($key) }}</option>
+                                                    <option value="{{ $key }}" @selected($key === $suggestedTopic)>{{ Topics::label($key) }}</option>
                                                 @endforeach
                                             </select>
                                         </label>

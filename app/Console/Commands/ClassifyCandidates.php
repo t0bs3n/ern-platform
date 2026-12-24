@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
  * Off without a key. Writes only the suggestion columns, never the status.
  */
 #[Signature('ern:classify-candidates')]
-#[Description('Suggest esports or not, and a topic, for found articles (off without a key)')]
+#[Description('Suggest esports or not, and up to three topics, for found articles (off without a key)')]
 class ClassifyCandidates extends Command
 {
     public const PER_RUN = 20;
@@ -58,7 +58,7 @@ class ClassifyCandidates extends Command
             if ($result->ok) {
                 PublicationCandidate::query()->whereKey($candidate->id)->where('status', PublicationCandidate::NEW)->update([
                     'esports' => $result->esports,
-                    'suggested_topic' => $result->topic,
+                    'suggested_topics' => $result->topics === [] ? null : implode(';', $result->topics),
                     'classifier_note' => $result->reason,
                     'classified_at' => now(),
                     'classify_attempts' => $candidate->classify_attempts + 1,

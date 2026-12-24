@@ -6,8 +6,9 @@
     use App\Models\Publication;
     // On the check page of the queue an entry needs a topic; elsewhere it may stay unsorted.
     $needsTopic = $noSummary ?? false;
+    // The topics of the entry come first; the suggestion of the article check (R9-06) only fills an empty field.
     // Old input is what the browser sent, so it can hold anything.
-    $chosenTopics = array_filter((array) old('topics', $entry->topicKeys()), 'is_string');
+    $chosenTopics = array_filter((array) old('topics', $entry->topicKeys() ?: ($suggestedTopics ?? [])), 'is_string');
     $chosenThemes = array_filter((array) old('themes', $entry->themeKeys()), 'is_string');
     $themeGroups = array_map(fn (string $key) => [Topics::label($key), Topics::themesOf($key)], Topics::keys());
     $themeGroups[] = ['Games and genres', array_filter(Topics::themeKeys(), fn (string $key) => Topics::topicOfTheme($key) === null)];

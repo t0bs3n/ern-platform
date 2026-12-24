@@ -3568,7 +3568,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Browser list (`ern.saved.v1`): the server reads the same parameters, so old items keep their key.
 - Test: fixed hashes of ten searches from before the release stay the same; a saved search "Psychology" finds an entry with `mental-health` and an old one without new topics; its e-mail lists a new matching entry and none from the literature database; the old feed address answers 200 with the right entries; an unknown topic is ignored; `reviewed=1` leaves open ones out; the select has no earlier names; moving an old browser search into the account works once.
 
-### [ ] R9-05 Topics in the Database tab
+### [x] R9-05 Topics in the Database tab (2026-12-24)
 - Model: opus
 - Needs: R9-04
 - Can: The Database Lead gives an entry up to three topics, themes, a method and countries, in the editor, in the queue and when adding by DOI.

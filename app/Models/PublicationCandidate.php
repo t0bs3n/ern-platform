@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Atlas\Topics;
 use Database\Factories\PublicationCandidateFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -55,6 +56,12 @@ class PublicationCandidate extends Model
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /** @return list<string> The topics the article check suggested (R9-06), the best one first. None for an article that is not about esports. */
+    public function suggestedTopics(): array
+    {
+        return $this->esports === true ? array_values(array_filter(explode(';', (string) $this->suggested_topics), Topics::exists(...))) : [];
     }
 
     /** Where "Open at the publisher" leads: the DOI, or else an https address, or nowhere. */
