@@ -1649,7 +1649,7 @@ Personal data in this release:
 - `publications.reviewed_by`: who reviewed a work (team work, an id only).
 - `publication_reports.researcher_id` and its note: who a note is about.
 
-Not stored anywhere: who opened the atlas or a person's page, what was searched in the atlas (it happens in the browser), who sent a note or an objection.
+Not stored by the platform: who opened the atlas or a person's page, what was searched, who sent a note or an objection. The search in the drawing runs in the browser. The search on `/atlas/people` and the address of a person's page reach the server, so they can stand in an access log of the hosting if it keeps one.
 
 **As built by R9-03** (migrations `2027_02_05_100000` to `2027_02_05_140000`): `work_topics`, `work_themes`, `work_countries`, `work_links` and the new columns of `publications`, `conference_abstracts` and `publication_candidates`. `App\Atlas\Work` is the one writer of the three work tables: it checks every key letter for letter and the limits (3 topics, 12 themes, 20 countries) before it writes. The types are the words `publication` and `abstract` (enforced morph map). The order of the topics of one work is not stored: they show in the order of the list. Entries from before have `review = reviewed` without a date and without a person. The queue, "Add" and the old import set `reviewed`; no form can set the review, the literature id or the citations.
 

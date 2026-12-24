@@ -3629,7 +3629,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-08: look for the key and the ORCID first. Compare names (`PersonMatch`) only for a new person and only against people who objected, otherwise somebody the Database Lead has released would be held again. The trial run says how many people would be held. Refuse or clean a title ("Dr.") in a name. Prepare the names of the people who objected once, not once per new person (one comparison takes about 0.2 ms, so 5,000 new people against 200 objections would take over 3 minutes). A mark "people set by hand" on both kinds of work, which the import and a merge respect, so that a wrong person who was taken away does not come back.
 - Test: a full invented import in two parts; the second run of a part changes nothing; each refusal reason; an old entry with a topic keeps it; an objected person does not come back by key, by ORCID or by name (held); a work whose people were corrected by hand stays; no name, title or DOI in the output or the log; a failure in the middle leaves nothing; 5,000 rows under 200 MB and under 5 minutes on MariaDB; with the switch off nothing unreviewed gets public.
 
-### [ ] R9-10 Import of the ERN abstracts' topics and of the links
+### [x] R9-10 Import of the ERN abstracts' topics and of the links (2026-12-24)
 - Model: opus
 - Needs: R9-09
 - Can: The ERN conference abstracts get topics and people without becoming publications, and works know what they cite.
@@ -3638,7 +3638,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: match, no match, two matches; a hidden abstract stays hidden; no new publication appears; the withheld talks rule still holds; the links file replaces the old one or changes nothing; wrong kind is refused.
   - From R9-09: use `PublicationCells::clean()`, `WorkRows`, `ReportsImportRows` and the command that is there; the mark `people_by_hand` counts for abstracts too. The id of an abstract may not be the id of a publication, as the other way round.
 
-### [ ] R9-11 The button for the import
+### [x] R9-11 The button for the import (2026-12-24)
 - Model: opus
 - Needs: R9-10
 - Can: Tobi starts each part of the import on GitHub, trial run first.
@@ -3660,7 +3660,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - No line on the overview for all admins: the number would never be zero.
 - Test: each decision and its undo; two people at once; an unclear work becomes public with its address and stays out of feeds and e-mails; out answers 404; log line with ids only; guest, member, editor, lecture team and conference team are refused on every address.
 
-### [ ] R9-13 People in the Database tab
+### [x] R9-13 People in the Database tab (2026-12-24)
 - Model: opus
 - Needs: R9-08, R9-12, question 1
 - Can: The Database Lead takes a person out of the atlas for good, separates two people under one name and links people to a new article.
@@ -3676,7 +3676,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: call `BuildStatus::stale()` when the people of a work or the state of a person change by hand. `Objection::store()` closes the files already.
 - Test: an objection removes links, institution and place, unlinks the member and deletes the files in the same request; the person's address answers 404 at once; split keeps both author lines; a suggestion is never saved without a tick; the Database Lead cannot delete the row, an admin can after the password; wrong roles are refused on every address; no name in the log.
 
-### [ ] R9-14 An objection survives a restore
+### [x] R9-14 An objection survives a restore (2026-12-24)
 - Model: opus
 - Needs: R9-13
 - Can: Somebody who objected does not come back when an old backup is put back.
@@ -3689,7 +3689,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-13: record "objected" in `Objection::store()` after the commit (people whom the import inserts as objected need no line, see `docs/DECISIONS.md`); "shown" in `PeopleDesk::show()`. A deleted row can come back as objected after a restore: then an admin deletes it again, and the texts must say so.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 
-### [ ] R9-15 The files of the atlas, every night
+### [x] R9-15 The files of the atlas, every night (2026-12-24)
 - Model: opus
 - Needs: R9-07, R9-08
 - Can: The atlas shows the state of last night, without any work by hand.
@@ -3706,7 +3706,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-08: rows of `work_researchers` without a work are removed with the others, and `updated_at` of these people is set, so that their 90 days begin then.
 - Test: the content for the invented seed, number by number; nothing from the list "Never in a file"; a failed run keeps the old build; two runs at once; stale after hide, merge, review, objection; the outdated folder goes; no works at all gives valid empty files; the scheduler has both entries.
 
-### [ ] R9-16 The drawing of the co-authors
+### [x] R9-16 The drawing of the co-authors (2026-12-24)
 - Model: sonnet
 - Needs: R9-15
 - Can: People who write together stand close together, and the picture stays nearly the same from night to night.
@@ -3716,7 +3716,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: the drawing runs in the nightly command, before the snapshot is read.
 - Test: same input, same places; a new person changes the others by little; two people never share a place; no co-authors at all; the time limit; nobody who objected or is held gets a place.
 
-### [ ] R9-17 d3 and the addresses of the files
+### [x] R9-17 d3 and the addresses of the files (2026-12-24)
 - Model: sonnet
 - Needs: R9-15
 - Can: The page can load its files quickly and safely.
@@ -3727,7 +3727,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: ask `BuildStatus::isOpen()` at every request, and only then build the path. With a long `max-age` a browser keeps a removed name; choose `private` and a short time.
 - Test: version, folder and README agree; the license is there; no outside address in the file's loading path; right headers; an old build answers 404 after an objection; `../` and unknown names answer 404; plain and packed content are the same.
 
-### [ ] R9-18 The atlas page and "What is studied?"
+### [x] R9-18 The atlas page and "What is studied?" (2026-12-24)
 - Model: sonnet
 - Needs: R9-17
 - Can: A visitor opens "Atlas" in the main menu and goes from a topic to a theme to a single work.
@@ -3741,7 +3741,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: the total of the atlas includes the ERN abstracts, the total of the Database does not. Say so in "About the data".
 - Test: 200 for guest and member; the menu on every page has nine items and marks the current one; the list is in the HTML; scripts only here; the site's security policy unchanged; no files gives the plain page. In a browser: three levels, back, keyboard, an invented title with `<b>` and quotes shows as text.
 
-### [ ] R9-19 "Who studies it?" and "Where?"
+### [x] R9-19 "Who studies it?" and "Where?" (2026-12-24)
 - Model: sonnet
 - Needs: R9-16, R9-18
 - Can: A visitor sees who writes with whom, and which countries publish together.
@@ -3750,7 +3750,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-16: a person who became public in the daytime has no place yet (x and y are null) and is not drawn until the night, but stands in the lists.
 - Test: in a browser with the invented seed: choosing a person keeps the topic filter, partners are right, the page can be scrolled with one finger over the map, zoom works with the buttons only, nobody below four works is named.
 
-### [ ] R9-20 "What is missing?", the years and the panel
+### [x] R9-20 "What is missing?", the years and the panel (2026-12-24)
 - Model: sonnet
 - Needs: R9-19
 - Can: A visitor finds combinations hardly anybody studied, chooses years and reads the list of works.
@@ -3759,7 +3759,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: a work without a DOI has no link to its source in the files, only its page here.
 - Test: in a browser: the gap rule against a table worked out by hand; years by keyboard; playing stops at any click and respects reduced motion; the copied reference; the review filter changes every number.
 
-### [ ] R9-21 Search, tour and addresses to share
+### [x] R9-21 Search, tour and addresses to share (2026-12-24)
 - Model: sonnet
 - Needs: R9-20
 - Can: A visitor searches the atlas, takes the tour, and sends somebody the address of a view. Addresses of the pre-alpha keep working.
@@ -3768,7 +3768,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-08: the pre-alpha made other addresses for names with letters like "Ø". Compare the old form too, worked out from the names in the file.
 - Test: in a browser: every address form, the eight old theme keys, an unknown person, two people of one name; the browser's Back button; no request while typing.
 
-### [ ] R9-22 Plain pages for topics, themes and countries
+### [x] R9-22 Plain pages for topics, themes and countries (2026-12-24)
 - Model: sonnet
 - Needs: R9-07
 - Can: Everybody can read the atlas without scripts, with a screen reader, or from a search engine.
@@ -3776,7 +3776,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `/atlas/topics/{key}`, `/atlas/themes/{key}`, `/atlas/countries/{code}` (small letters), `/atlas/gaps` (`?by=method`, `country`, `topic`, a real table with header cells). Each: one h1, the numbers, themes, methods, countries, top 10 people (`App\Atlas\People`), works by citations, 50 a page. Canonical address and description. Old theme keys redirect (301). A theme or country without works answers 404. Links back to the drawing.
 - Test: numbers agree with the files of R9-15; hidden works and private people never count or show; unknown keys 404; redirect; each page one h1; at most 12 queries; the menu marks Atlas.
 
-### [ ] R9-23 Plain pages for people
+### [x] R9-23 Plain pages for people (2026-12-24)
 - Model: opus
 - Needs: R9-13, R9-22
 - Can: A visitor finds a researcher's works and co-authors without the drawing.
@@ -3786,7 +3786,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-19: add "Open the page of this person" to the panel of a person in `public/js/atlas.js` (the address is the fifth place of a person in `meta.json`).
 - Test: public from four works on; held, objected and unknown answer 404 alike; `noindex` on every answer, also on live; no member data in the page for a guest; the author's works that are hidden are not counted.
 
-### [ ] R9-24 "Report a problem" and "I do not want to be listed"
+### [x] R9-24 "Report a problem" and "I do not want to be listed" (2026-12-24)
 - Model: opus
 - Needs: R9-13, R9-23, question 1
 - Can: Anybody tells the Database Lead about a mistake in the atlas or objects to being named.
