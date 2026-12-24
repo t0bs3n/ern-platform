@@ -34,6 +34,8 @@ class RestoreMailingsTest extends TestCase
 
     public function test_a_restore_marks_every_waiting_sending_or_paused_mailing_as_canceled(): void
     {
+        // A restore deletes what is past its retention time, so the clock stands near the fixed day.
+        $this->travelTo(now()->setDateTime(2026, 12, 20, 12, 0));
         $waiting = $this->mailing(MemberMailing::WAITING);
         $sending = $this->mailing(MemberMailing::SENDING, 20);
         $paused = $this->mailing(MemberMailing::PAUSED, 10);

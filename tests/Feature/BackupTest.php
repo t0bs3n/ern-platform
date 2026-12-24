@@ -566,6 +566,8 @@ class BackupTest extends TestCase
 
     public function test_automatic_timestamps_keep_their_value_through_a_restore(): void
     {
+        // A restore deletes what is past its retention time, so the clock stands near the fixed day.
+        $this->travelTo(now()->setDateTime(2026, 6, 1, 12, 0));
         DB::table('member_admin_log')->insert(['action' => 'list_exported', 'detail' => 'rows:3', 'created_at' => '2026-01-15 09:30:00']);
         $this->artisan('ern:backup-database');
         $this->travel(1)->minutes();
