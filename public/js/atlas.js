@@ -1,5 +1,5 @@
 /*
- * The drawings of the atlas (R9-18 to R9-20), on the page /atlas only. Needs the platform's own copy of d3 (/vendor/d3/<version>/).
+ * The drawings of the atlas (R9-18 to R9-21), on the page /atlas only. Needs the platform's own copy of d3 (/vendor/d3/<version>/).
  * It reads the generated files of the build the page names (docs/DATA_MODEL.md, "The generated files"). Without scripts, or when
  * anything fails, the page keeps its list of topics. Titles and names reach the page only as text nodes, never as HTML.
  */
@@ -26,7 +26,7 @@
     const SHOWN = 8, COPIED = 200;
 
     // "second" is another topic a work must have too. The years are 0 where nothing is set.
-    const FREE = { topic: -1, theme: -1, method: -1, second: -1, country: -1, person: -1, work: -1 };
+    const FREE = { topic: -1, theme: -1, method: -1, second: -1, country: -1, person: -1, query: '', work: -1 };
     const EVERYTHING = { ...FREE, from: 0, to: 0, reviewed: false };
     const QUESTIONS = { topics: 'What is studied?', people: 'Who studies it?', world: 'Where?', gaps: 'What is missing?' };
 
@@ -38,6 +38,13 @@
     const count = (n) => number(n) + (n === 1 ? ' work' : ' works');
     const style = (name) => getComputedStyle(box).getPropertyValue(name).trim();
     const byCitations = (a, b) => works[b][CITED] - works[a][CITED] || a - b;
+
+    /** Without accents and in small letters, as the pre-alpha made its addresses. */
+    const bare = (text) => text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    // For the search also the letters that are no accents: "orsted" finds "Ørsted".
+    const LETTERS = { ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ß: 'ss', æ: 'ae', œ: 'oe', ı: 'i', ħ: 'h' };
+    const plain = (text) => bare(text).replace(/[øłđðþßæœıħ]/g, (letter) => LETTERS[letter]);
 
     /** An element with text or other elements in it. Everything that is not an element becomes a text node. */
     function el(tag, attributes, ...content) {
@@ -105,6 +112,7 @@
         now = Number(meta.day.slice(0, 4));
         recent = now - 3;
         color = d3.interpolateLab(style('--at-lo'), style('--at-hi'));
+        startAddresses();
         draw();
         $('atlas-load').remove();
         keepFocus(() => {
@@ -128,6 +136,8 @@
         }).observe($('atlas-stage'));
         document.querySelectorAll('#atlas-tabs button').forEach((tab) => tab.addEventListener('click', () => choose({ view: tab.dataset.view })));
         startYears();
+        startSearch();
+        startTour();
         $('atlas-in').addEventListener('click', () => zoomer && svg.transition().duration(TIME / 2).call(zoomer.scaleBy, 1.7));
         $('atlas-out').addEventListener('click', () => zoomer && svg.transition().duration(TIME / 2).call(zoomer.scaleBy, 1 / 1.7));
         $('atlas-all').addEventListener('click', () => zoomer && svg.transition().duration(TIME).call(zoomer.transform, d3.zoomIdentity));
@@ -162,13 +172,16 @@
 
     // ---------- what is chosen ----------
 
-    function choose(change) {
+    /** "quiet" is for steps that nobody wants to go back through one by one: a year that plays, a stop of the tour. */
+    function choose(change, quiet) {
         Object.assign(state, { work: -1, shown: SHOWN }, change);
+        remember(quiet);
         keepFocus(draw);
     }
 
     function openWork(at) {
         state.work = at;
+        remember();
         draw();
         const title = $('atlas-panel').querySelector('h3');
         title.focus({ preventScroll: true });
@@ -181,6 +194,7 @@
     function closeWork() {
         const at = state.work;
         state.work = -1;
+        remember();
         draw();
         const circle = $('atlas-svg').querySelector('[data-work="' + at + '"]');
         (circle || $('atlas-crumb')).focus({ preventScroll: window.innerWidth >= 1024 });
@@ -192,6 +206,7 @@
      */
     function chosen(without) {
         const fits = (work, field, name) => state[name] < 0 || work[field].includes(state[name]);
+        const words = state.query ? plain(state.query).split(/[\s,]+/).filter(Boolean) : [];
         const inYears = (year) => without === 'years' || !(state.from || state.to) || (year && year >= state.from && (!state.to || year <= state.to));
         const list = [];
         works.forEach((work, at) => {
@@ -201,7 +216,7 @@
             if (without === 'all') {
                 list.push(at);
             } else if ((without === 'topic' || (fits(work, TOPICS, 'topic') && fits(work, THEMES, 'theme')))
-                && fits(work, TOPICS, 'second') && (state.method < 0 || work[METHOD] === state.method)
+                && words.every((word) => searchText(at).includes(word)) && fits(work, TOPICS, 'second') && (state.method < 0 || work[METHOD] === state.method)
                 && (without === 'country' || fits(work, COUNTRIES, 'country')) && (without === 'person' || fits(work, PEOPLE, 'person'))) {
                 list.push(at);
             }
@@ -245,11 +260,14 @@
 
     /** What narrows the atlas now. The topic and the theme stand in the heading of their own question. */
     function chips() {
-        const set = Object.keys(nameOf).filter((name) => state[name] >= 0 && !(state.view === 'topics' && (name === 'topic' || name === 'theme')));
+        const set = Object.keys(nameOf).filter((name) => state[name] >= 0 && !(state.view === 'topics' && state.topic >= 0 && (name === 'topic' || name === 'theme')));
         const remove = (name) => (name === 'topic' ? { topic: -1, theme: -1 } : { [name]: -1 });
         const list = set.map((name) => el('button', { type: 'button', class: 'x-chip', 'aria-label': 'Remove ' + nameOf[name](state[name]), click: () => choose(remove(name)) },
             nameOf[name](state[name]) + ' ×'));
         const chip = (name, change) => list.push(el('button', { type: 'button', class: 'x-chip', 'aria-label': 'Remove ' + name, click: () => choose(change) }, name + ' ×'));
+        if (state.query) {
+            chip('“' + state.query + '”', { query: '' });
+        }
         if (yearWords()) {
             chip(yearWords(), { from: 0, to: 0 });
         }
@@ -1062,6 +1080,12 @@
         choose({ from: first <= meta.years[0] ? 0 : first, to: last >= lastYear() ? 0 : last });
     }
 
+    function stopPlaying() {
+        clearInterval(playing);
+        playing = 0;
+        $('atlas-play').textContent = 'Play the years';
+    }
+
     function startYears() {
         const play = $('atlas-play');
         const area = $('atlas-years');
@@ -1124,23 +1148,18 @@
             $('atlas-from').focus({ preventScroll: true });
         });
 
-        const stop = () => {
-            clearInterval(playing);
-            playing = 0;
-            play.textContent = 'Play the years';
-        };
         play.addEventListener('click', () => {
             if (playing) {
-                stop();
+                stopPlaying();
 
                 return;
             }
             let year = state.to && !state.from ? state.to : firstBar() - 1;
             const step = () => {
                 year++;
-                choose({ from: 0, to: year >= lastYear() ? 0 : year });
+                choose({ from: 0, to: year >= lastYear() ? 0 : year }, true);
                 if (year >= lastYear()) {
-                    stop();
+                    stopPlaying();
                 }
             };
             playing = setInterval(step, calm ? 1200 : 850);
@@ -1150,9 +1169,261 @@
         // Whatever somebody does elsewhere on the page ends it.
         ['pointerdown', 'keydown', 'focusin'].forEach((name) => document.addEventListener(name, (event) => {
             if (playing && !play.contains(event.target)) {
-                stop();
+                stopPlaying();
             }
         }, true));
+    }
+
+    // ---------- the search ----------
+
+    const texts = [];
+
+    /** What the search looks through: title, author line, venue, and the names of the people and the themes. */
+    function searchText(at) {
+        const work = works[at];
+        texts[at] ??= plain([work[TITLE], work[AUTHORS], work[VENUE], ...work[PEOPLE].map(nameOf.person), ...work[THEMES].map(nameOf.theme)].join(' '));
+
+        return texts[at];
+    }
+
+    /** A theme that belongs to no topic opens inside the topic it is met with most. */
+    function intoTheme(theme) {
+        const own = meta.themes[theme][2];
+
+        return { view: 'topics', theme, topic: own >= 0 ? own : top(tally([...works.keys()].filter((at) => works[at][THEMES].includes(theme)), TOPICS), 1)[0]?.[0] ?? -1 };
+    }
+
+    /** The search stays in the browser: nothing is sent while somebody types, nor afterwards. */
+    function startSearch() {
+        const field = $('atlas-q');
+        const list = $('atlas-found');
+        const used = tally(works.keys(), THEMES);
+        let options = [];
+        let active = -1;
+
+        const close = () => {
+            list.hidden = true;
+            active = -1;
+            field.setAttribute('aria-expanded', 'false');
+            field.removeAttribute('aria-activedescendant');
+        };
+        const mark = (at) => {
+            active = at;
+            [...list.children].forEach((option, other) => option.setAttribute('aria-selected', String(other === at)));
+            if (at >= 0) {
+                field.setAttribute('aria-activedescendant', 'atlas-found-' + at);
+                list.children[at].scrollIntoView({ block: 'nearest' });
+            } else {
+                field.removeAttribute('aria-activedescendant');
+            }
+        };
+        const open = (option) => {
+            field.value = '';
+            close();
+            choose({ ...FREE, ...option.change });
+            // On a phone the keyboard would cover the answer.
+            field.blur();
+            $('atlas-crumb').focus({ preventScroll: true });
+        };
+        const suggest = () => {
+            const typed = field.value.trim();
+            const wanted = plain(typed).replace(/\s+/g, ' ');
+            if (wanted.length < 2) {
+                close();
+
+                return;
+            }
+            // The beginning of any word counts.
+            const begins = (name) => plain(name).split(/[\s-]+/).some((_, at, words) => words.slice(at).join(' ').startsWith(wanted));
+            const some = (names, most, kindOfOption, change) => names.map((name, at) => ({ name, at })).filter(({ name }) => name && begins(name)).slice(0, most)
+                .map(({ name, at }) => ({ name, kind: kindOfOption(at), change: change(at) }));
+            const words = wanted.split(/[\s,]+/).filter(Boolean);
+            const found = works.reduce((sum, _, at) => sum + (words.every((word) => searchText(at).includes(word)) ? 1 : 0), 0);
+            options = [
+                ...some(meta.topics.map((topic) => topic[2]), 3, () => 'Topic', (topic) => ({ view: 'topics', topic })),
+                ...some(meta.themes.map((theme, at) => (used.has(at) ? theme[1] : '')), 5, () => 'Theme', intoTheme),
+                // The institution tells two people of one name apart.
+                ...some(meta.people.map((person) => person[0]), 6, (at) => ['Person', meta.people[at][1]].filter(Boolean).join(', '), (person) => ({ view: 'people', person })),
+                ...some(meta.countries.map((country) => country[1]), 3, () => 'Country', (country) => ({ view: 'world', country })),
+                { name: '“' + typed + '” in titles, names and keywords', kind: count(found), change: { view: state.view === 'gaps' ? 'topics' : state.view, query: typed } },
+            ];
+            list.replaceChildren(...options.map((option, at) => el('li', {
+                role: 'option', id: 'atlas-found-' + at, 'aria-selected': 'false', click: () => open(option),
+                // The field keeps the focus until the click has arrived.
+                pointerdown: (event) => event.preventDefault(), mousedown: (event) => event.preventDefault(),
+            }, el('span', {}, option.name), el('small', {}, option.kind))));
+            list.hidden = false;
+            field.setAttribute('aria-expanded', 'true');
+            mark(-1);
+        };
+
+        field.addEventListener('input', suggest);
+        field.addEventListener('focus', suggest);
+        field.addEventListener('blur', close);
+        field.addEventListener('keydown', (event) => {
+            if (event.isComposing) {
+                return;
+            }
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                if (list.hidden) {
+                    suggest();
+                }
+                if (!list.hidden) {
+                    const down = event.key === 'ArrowDown';
+                    mark(active < 0 ? (down ? 0 : options.length - 1) : (active + (down ? 1 : -1) + options.length) % options.length);
+                }
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (list.hidden) {
+                    suggest();
+                }
+                if (!list.hidden) {
+                    // Without a choice: the name that was typed in full, or else the words.
+                    const same = options.findIndex((option) => plain(option.name) === plain(field.value.trim()));
+                    open(options[active >= 0 ? active : same >= 0 ? same : options.length - 1]);
+                }
+            } else if (event.key === 'Escape' && !list.hidden) {
+                // The first one closes the list, the next one empties the field.
+                event.preventDefault();
+                close();
+            }
+        });
+    }
+
+    // ---------- the tour ----------
+
+    function startTour() {
+        const button = $('atlas-tour');
+        const guide = $('atlas-guide');
+        const mind = meta.topics.findIndex(([name]) => name === 'mental-health');
+        const stops = [
+            ['Topics come first', 'Every circle is a topic. Big circles hold many works. The color shows how new the research is. Point at one to see its closest relatives.', { view: 'topics' }],
+            ['Go inside', 'A click opens a topic. This is mental health, with its themes. The next click leads to the single works.', { view: 'topics', topic: mind }],
+            ['Follow the people', 'Lines connect people who publish together. The filter stays on, so you now see who works on mental health.', { view: 'people', topic: mind }],
+            ['Look around the world', 'The same works by country. Pick a country and its partners light up.', { view: 'world', topic: mind }],
+            ['Find a gap', 'Purple cells are combinations that few people have studied. The button suggests one to you.', { view: 'gaps', table: 'method' }],
+            ['Travel in time', 'Drag across the bars to choose years, or play them and watch the field grow. Your turn.', { view: 'topics' }],
+        ];
+        const end = () => {
+            guide.hidden = true;
+            choose({ ...EVERYTHING, view: 'topics' }, true);
+            button.focus({ preventScroll: true });
+        };
+        const go = (at) => {
+            const [title, text, change] = stops[at];
+            const last = at === stops.length - 1;
+            choose({ ...EVERYTHING, ...change }, true);
+            const next = el('button', { type: 'button', class: 'btn btn-primary x-btn-sm', 'aria-describedby': 'atlas-guide-title atlas-guide-text', click: () => (last ? end() : go(at + 1)) }, last ? 'Start exploring' : 'Next');
+            guide.replaceChildren(
+                kindOf('Step ' + (at + 1) + ' of ' + stops.length),
+                el('h3', { id: 'atlas-guide-title' }, title),
+                el('p', { id: 'atlas-guide-text' }, text),
+                el('div', {},
+                    el('button', { type: 'button', class: 'btn btn-outline x-btn-sm', click: end }, 'Close'),
+                    at ? el('button', { type: 'button', class: 'btn btn-outline x-btn-sm', click: () => go(at - 1) }, 'Back') : null, next));
+            guide.hidden = false;
+            next.focus({ preventScroll: true });
+            // On a phone the drawing would lie under the box.
+            $(phone.matches ? 'atlas-crumb' : 'atlas').scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+            if (last && !calm && meta.years) {
+                $('atlas-play').click();
+            }
+        };
+        button.hidden = false;
+        button.addEventListener('click', () => go(0));
+        guide.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                end();
+            }
+        });
+    }
+
+    // ---------- addresses: every view can be shared, and the Back button of the browser works ----------
+
+    const VIEWS = Object.keys(QUESTIONS);
+    let written = '';
+
+    /** The same form as in the pre-alpha, so that its links keep working. */
+    function address() {
+        const { view, topic, theme, country, person } = state;
+
+        return person >= 0 ? 'person-' + meta.people[person][4] : theme >= 0 ? 'theme-' + meta.themes[theme][0] : country >= 0 ? 'country-' + meta.countries[country][0].toLowerCase()
+            : topic >= 0 ? 'topic-' + meta.topics[topic][0] : view === 'topics' ? '' : view;
+    }
+
+    /** What an address asks for. Null when it is none of the atlas, for example "#about-the-data". Something unknown leads to its question, without a word. */
+    function asked(hash) {
+        if (hash === '' || VIEWS.includes(hash)) {
+            return { view: hash || 'topics' };
+        }
+        const [, name, wanted] = /^(topic|theme|country|person)-(.*)$/.exec(hash) || [];
+        // The pre-alpha made its addresses from the names, and wrote letters like "Ø" as "-".
+        const old = (text) => bare(text).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const find = (list, key, ...names) => {
+            const at = list.findIndex((entry) => String(entry[key]).toLowerCase() === wanted);
+
+            return at >= 0 ? at : list.findIndex((entry) => names.some((place) => old(entry[place]) === wanted));
+        };
+        if (name === 'topic') {
+            return { view: 'topics', topic: find(meta.topics, 0, 2, 1) };
+        }
+        if (name === 'theme') {
+            const theme = Object.hasOwn(meta.earlier, wanted) ? meta.earlier[wanted] : find(meta.themes, 0, 1);
+
+            return theme >= 0 ? intoTheme(theme) : { view: 'topics' };
+        }
+        if (name === 'country') {
+            return { view: 'world', country: find(meta.countries, 0) };
+        }
+
+        return name === 'person' ? { view: 'people', person: find(meta.people, 4, 0) } : null;
+    }
+
+    const page = () => window.location.pathname + window.location.search;
+    // The places of works and people are those of one build. After the next one only the address counts.
+    const kept = () => ({ atlas: { ...state, shown: SHOWN }, build: box.dataset.works });
+
+    function remember(quiet) {
+        const now = JSON.stringify(kept());
+        if (now !== written) {
+            written = now;
+            window.history[quiet ? 'replaceState' : 'pushState'](kept(), '', address() ? '#' + address() : page());
+        }
+    }
+
+    /** Takes over what the browser kept for this entry, or else what the address says. */
+    function arrive(entry) {
+        const hash = window.location.hash.slice(1);
+        if (entry?.atlas && entry.build === box.dataset.works) {
+            Object.assign(state, entry.atlas);
+            written = JSON.stringify(kept());
+
+            return true;
+        }
+        let wanted = null;
+        try {
+            wanted = asked(decodeURIComponent(hash));
+        } catch {
+            // Not an address at all.
+        }
+        if (!wanted) {
+            return false;
+        }
+        Object.assign(state, EVERYTHING, wanted);
+        remember(true);
+
+        return true;
+    }
+
+    function startAddresses() {
+        arrive(window.history.state);
+        window.addEventListener('popstate', (event) => {
+            stopPlaying();
+            if (arrive(event.state)) {
+                keepFocus(draw);
+            }
+        });
     }
 
     // ---------- the small box at the mouse ----------
@@ -1216,9 +1487,9 @@
         const country = meta.countries[state.country];
         const method = meta.methods[state.method];
         const second = meta.topics[state.second];
-        const free = !topic && !theme && !person && !country && !method && !second;
+        const free = !topic && !theme && !person && !country && !method && !second && !state.query;
         const begin = free && state.view === 'topics';
-        const [sort, name] = person ? ['Person', person[0]] : theme ? ['Theme', theme[1]] : topic ? ['Topic', topic[1]] : country ? ['Country', country[1]] : method ? ['Method', method[1]] : second ? ['Topic', second[1]]
+        const [sort, name] = person ? ['Person', person[0]] : theme ? ['Theme', theme[1]] : topic ? ['Topic', topic[1]] : country ? ['Country', country[1]] : method ? ['Method', method[1]] : second ? ['Topic', second[1]] : state.query ? ['Search', '“' + state.query + '”']
             : begin ? ['Start here', 'What do you want to know?'] : ['Overview', QUESTIONS[state.view]];
         const inYears = yearWords();
         const more = Math.min(20, list.length - state.shown);

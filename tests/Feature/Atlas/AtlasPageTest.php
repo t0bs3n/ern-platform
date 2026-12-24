@@ -132,12 +132,13 @@ class AtlasPageTest extends TestCase
         foreach (['topics', 'people', 'world', 'gaps'] as $question) {
             $page->assertSee('data-view="'.$question.'"', false);
         }
-        foreach (['tabs', 'chips', 'crumb', 'hint', 'stage', 'svg', 'gaps', 'zoom', 'in', 'out', 'all', 'key', 'panel', 'tip', 'load', 'list', 'gone', 'time', 'years', 'play', 'from', 'to', 'allyears'] as $id) {
+        foreach (['tabs', 'chips', 'crumb', 'hint', 'stage', 'svg', 'gaps', 'zoom', 'in', 'out', 'all', 'key', 'panel', 'tip', 'load', 'list', 'gone', 'time', 'years', 'play', 'from', 'to', 'allyears', 'q', 'found', 'guide', 'tour'] as $id) {
             $page->assertSee('id="atlas-'.$id.'"', false);
         }
         // The years can be typed, not only drawn with the mouse.
         $page->assertSee('<label for="atlas-from">From year</label>', false)->assertSee('<label for="atlas-to">To year</label>', false)
             ->assertSee('Play the years')->assertSee('id="atlas-said" role="status"', false);
+        $page->assertSee('role="combobox"', false)->assertSee('aria-controls="atlas-found"', false)->assertSee('<a class="btn btn-outline" href="#about-the-data">About the data</a>', false);
         foreach (['Zoom in', 'Zoom out', 'Show everything'] as $name) {
             $page->assertSee('aria-label="'.$name.'"', false);
         }

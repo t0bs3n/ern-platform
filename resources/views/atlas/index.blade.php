@@ -18,6 +18,10 @@
             <div style="max-width:64rem">
                 <h1>Atlas of esports research</h1>
                 <p>Who studies what in esports, where they do it, and which questions hardly anyone has asked.</p>
+                <div class="x-atlas-acts">
+                    <button type="button" class="btn btn-primary" id="atlas-tour" hidden>Show me around</button>
+                    <a class="btn btn-outline" href="#about-the-data">About the data</a>
+                </div>
             </div>
         </div>
     </section>
@@ -37,7 +41,14 @@
                     <button type="button" data-view="world" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span><b>Where?</b><small>Countries and partners</small></span></button>
                     <button type="button" data-view="gaps" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h6v6h-6z" stroke-dasharray="2.5 2.5"/></svg><span><b>What is missing?</b><small>Combinations few have studied</small></span></button>
                 </div>
-                <div class="x-chips x-atlas-chips" id="atlas-chips" role="group" aria-label="Filters"></div>
+                <div class="x-atlas-find">
+                    <div class="x-chips x-atlas-chips" id="atlas-chips" role="group" aria-label="Filters"></div>
+                    <div class="x-atlas-search">
+                        <input class="x-input" id="atlas-q" type="search" placeholder="Search a topic, person, country or word" autocomplete="off" role="combobox"
+                            aria-expanded="false" aria-autocomplete="list" aria-controls="atlas-found" aria-label="Search the atlas">
+                        <ul id="atlas-found" role="listbox" aria-label="Suggestions" hidden></ul>
+                    </div>
+                </div>
                 <div class="x-atlas-top">
                     <h2 id="atlas-crumb" tabindex="-1">What is studied?</h2>
                     <p id="atlas-hint"></p>
@@ -69,6 +80,7 @@
                     <div class="x-atlas-panel" id="atlas-panel" role="region" aria-label="Details"></div>
                 </div>
                 <p class="x-vh" id="atlas-said" role="status"></p>
+                <div class="x-atlas-guide" id="atlas-guide" role="dialog" aria-label="Guided tour" hidden></div>
                 <div class="x-atlas-tip" id="atlas-tip" aria-hidden="true"></div>
             </section>
             <p class="x-empty" id="atlas-gone" role="alert" hidden></p>
