@@ -865,7 +865,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 ### [x] R1-81 Broken input and double clicks (2026-12-24)
 - Needs: R1-80
 - Can: Whoever sends broken characters, or clicks a button twice, gets a sentence and never an error page.
-- Do: Broken characters get "Bad request", null characters are taken out of pasted text, a list where a text belongs never breaks a page. A form is sent once, also when somebody clicks twice. If two people in the admin area save the same new thing at the same moment, the second one is told so and keeps what they typed.
+- Do: Broken characters get "Bad request", null characters are taken out of pasted text, a list where a text belongs never breaks a page. A form is sent once, also when somebody clicks twice. If two people in the admin area save the same new thing at the same moment, the second one is told so and keeps what they typed (not in forms about members, submissions and reviews).
 - Test: Every one of these cases, on public pages, for members and in the admin area.
 
 ## Release 2: Database

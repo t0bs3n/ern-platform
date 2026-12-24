@@ -8,8 +8,11 @@ use App\Models\LectureSeries;
 use App\Models\News;
 use App\Models\ReadingList;
 use App\Models\User;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /** R1-81: input that no browser sends is refused in plain words and never crashes a page. */
@@ -56,6 +59,9 @@ class BrokenInputTest extends TestCase
     {
         $this->post('/members/reset-password', ['token' => 'x', 'email' => ['x'], 'password' => ['x']])->assertSessionHasErrors('email');
         $this->post('/members/forgot-password', ['email' => ['x']])->assertSessionHasErrors('email');
+        foreach (['reset-password', 'forgot-password', 'sign-in'] as $form) {
+            $this->post('/members/'.$form.'?email[]=x', ['token' => 'x', 'password' => 'x'])->assertSessionHasErrors('email');
+        }
         $this->post('/members/sign-in', ['email' => ['x'], 'password' => 'x'])->assertSessionHasErrors('email');
         $member = User::factory()->create();
         $this->actingAs($member)->post('/members/profile/email', ['new_email' => 'new@example.test', 'current_password' => ['x']])->assertSessionHasErrors('current_password');
@@ -74,5 +80,25 @@ class BrokenInputTest extends TestCase
         $this->from('/admin/database/lists/new')->post('/admin/database/lists', $form)
             ->assertSessionHasNoErrors()->assertRedirect('/admin/database/lists/new')->assertSessionHas('status', fn (string $text) => str_starts_with($text, 'Not saved. The same was saved a moment ago'))
             ->assertSessionHasInput('name', 'An invented list');
+    }
+
+    /** The database gives up on one of two saves that wait for each other. Both kinds of error it can throw get the same sentence. */
+    public function test_two_saves_that_block_each_other_are_no_error_page(): void
+    {
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create());
+        $gaveUp = new \PDOException('Deadlock found');
+        (new \ReflectionProperty(\Exception::class, 'code'))->setValue($gaveUp, '40001');
+        Route::middleware(['web', 'admin'])->post('/admin/content/invented', fn () => throw new QueryException('mysql', 'select 1', [], $gaveUp));
+        Route::middleware(['web', 'admin'])->post('/admin/members/invented', fn () => throw new DeadlockException('Deadlock found'));
+        Route::middleware(['web', 'admin'])->post('/admin/content/broken', fn () => throw new QueryException('mysql', 'select 1', [], new \PDOException('no such table')));
+
+        $this->from('/admin')->post('/admin/content/invented', ['name' => 'Typed'])->assertRedirect('/admin')
+            ->assertSessionHas('status', 'Nothing was changed. Somebody else was saving at the same moment. Please try again.')->assertSessionHasInput('name', 'Typed');
+        $this->flushSession();
+        // What was typed about a member never goes into the session.
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->from('/admin')->post('/admin/members/invented', ['name' => 'Typed'])->assertRedirect('/admin')
+            ->assertSessionHas('status', 'Nothing was changed. Somebody else was saving at the same moment. Please try again.')->assertSessionMissing('_old_input');
+        // Every other fault of the database stays a fault.
+        $this->post('/admin/content/broken')->assertStatus(500);
     }
 }

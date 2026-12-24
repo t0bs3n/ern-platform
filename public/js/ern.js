@@ -1152,11 +1152,12 @@
     });
 
     // A double click on a button sends a form only once (R1-81). The lock ends after three seconds, so that a download or a page
-    // that stays open can be used again, and at once when the page comes back from the browser's history.
+    // that stays open can be used again, and at once when the page comes back from the browser's history. The attribute is read, not
+    // form.method: some forms have a field with the name "method".
     var sentAt = new WeakMap();
     document.addEventListener('submit', function (event) {
         var form = event.target;
-        if (event.defaultPrevented || form.method !== 'post') {
+        if (event.defaultPrevented || (form.getAttribute('method') || '').toLowerCase() !== 'post') {
             return;
         }
         if (Date.now() - (sentAt.get(form) || 0) < 3000) {

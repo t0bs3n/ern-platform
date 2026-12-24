@@ -13,6 +13,7 @@ use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\StartSessionWithoutPrivateLinks;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
@@ -173,13 +174,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // Two people (or a double click) saved the same thing in the same second, and the database took only the first (R1-81). A form
         // that expects this answers itself; every other form of the admin area gets a plain sentence instead of an error page. The typed
         // text comes back, but nothing about members, submissions and reviews is put into the session.
-        $exceptions->render(function (QueryException $e, Request $request) {
-            $atOnce = $e instanceof UniqueConstraintViolationException || (string) $e->getCode() === '40001';
-            if (! $atOnce || $request->isMethod('GET') || ! $request->is('admin/*') || ! $request->hasSession() || $request->expectsJson()) {
+        $exceptions->render(function (QueryException|DeadlockException $e, Request $request) {
+            $same = $e instanceof UniqueConstraintViolationException;
+            $gaveUp = $e instanceof DeadlockException || (string) $e->getCode() === '40001';
+            if (! ($same || $gaveUp) || $request->isMethod('GET') || ! $request->is('admin/*') || ! $request->hasSession() || $request->expectsJson()) {
                 return null;
             }
             Log::warning('Two saves at the same moment.', ['route' => $request->route()?->getName(), 'code' => $e->getCode()]);
-            $back = redirect()->back()->with('status', 'Not saved. The same was saved a moment ago, perhaps by a double click. Check whether it is there, or try again.');
+            $back = redirect()->back()->with('status', $same
+                ? 'Not saved. The same was saved a moment ago, perhaps by a double click. Check whether it is there, or try again.'
+                : 'Nothing was changed. Somebody else was saving at the same moment. Please try again.');
 
             return $request->is('admin/members/*', 'admin/conference/reviews/*', 'admin/conference/*/submissions/*')
                 ? $back : $back->withInput($request->except(['_token', '_method', 'preview', 'image', 'logo', 'slides', 'book']));
