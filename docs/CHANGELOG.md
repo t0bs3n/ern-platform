@@ -306,5 +306,5 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-23: Every researcher in the atlas has a plain page with topics, co-authors and works, and there is a list from A to Z with a search. Search engines are asked to leave these pages out.
 - 2026-12-24 R9-24: Anybody can report a mistake in the atlas or say "I do not want to be listed", without an account. The Database Lead sees objections first.
 - 2026-12-24 R9-25: A member can say "This is me" on their page in the atlas. Signed-in members get from there to the researcher page. Guests see nothing of it.
-- 2026-12-24 R9-26: The pages, the import and the atlas were measured with 12,300 invented works. All are within the targets. A test keeps watch.
+- 2026-12-24 R9-26: The pages, the import and the atlas were measured with 12,300 invented works. All but the longest list of the Database are well within the targets, and that one is close. A test keeps watch.
 - 2026-12-24 R9-27: `docs/privacy-release-9.md` lists for the board what the atlas stores about people, with eleven points to decide. The draft of the privacy policy has the matching sentences.

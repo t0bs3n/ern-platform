@@ -28,7 +28,7 @@ Who is meant in this list:
 
 People with fewer than four works are stored too, because they can reach four later and because their works count. No page, list or file names them as a person.
 
-**Where the names come from.** From the ERN literature database: published works about esports, collected from research databases and publishers. The database team brings them in as a file. Nothing comes from the member list, and nothing is guessed from an account. When an article is published later, the database team connects its people by hand.
+**Where the names come from.** From the ERN literature database: published works about esports, collected from research databases and publishers, and the public abstracts of ERN's own conferences, which count as works too. The database team brings them in as files. Nothing comes from the member list, and nothing is guessed from an account. By hand the team connects the people of an article that is published later, and types the name and institution of a second person when works of two people stood under one name.
 
 **What is not collected:** e-mail addresses, photos, gender, age, nationality, or whether somebody is a member. The countries of the atlas belong to works, not to people.
 
@@ -48,16 +48,16 @@ People with fewer than four works are stored too, because they can reach four la
 
 **What happens after an objection.** Nothing happens by itself. The Database Lead takes the person out. Open objections stand first in the list and on the overview, and after 21 days with a warning, because the law gives one month.
 
-**What an objection does,** at once and for good:
+**What an objection does,** at once and for good (a page of the atlas that somebody has open shows the name until it is closed, and a browser may keep the files for five minutes):
 
-- The person is gone from "Who studies it?", from all lists, from the drawing, from the search of the atlas, and their page is gone. A member's link to that page is removed.
+- The person is gone from "Who studies it?", from the lists of people, from the drawing, from the search for people, and their page is gone. A member's link to that page is removed.
 - Institution, place in the drawing and every connection to a work are deleted.
 - A later import does not bring the person back.
 
 **What stays:**
 
-- The works, with the name in the author line, in the citation, in feeds and in the search of the Database, as in a library catalog. Decided by Tobi on 24 December 2026.
-- One closed row: the name, the short form for comparing, the ORCID iD, the id in the literature database and the day. Without it the next import would bring the person back. Only the import and the database team read it. It has no end date. If the person wants this row gone too, an admin deletes it, and the page says that a later import may then bring the person back.
+- The works, with the name in the author line, in the citation, in feeds and in the search of the Database, as in a library catalog. Decided by Tobi on 24 December 2026. The same goes for the abstracts of ERN conferences. **In the atlas too** the family name can still stand in the short author line of a work ("Example et al."), and the search of the atlas finds the work by it. The board confirms this (part 9, point 4).
+- One closed row: the name, the family name, the short form for comparing, the page address made from the name, the ORCID iD, the id in the literature database and the days on which the row was made, changed and closed. A later import can add an ORCID iD or a new id of the literature database to it, so that the person is recognized. Without the row the next import would bring the person back. Only the import and the database team read it. It has no end date. If the person wants this row gone too, an admin deletes it, and the page says that a later import may then bring the person back.
 - The mark in the literature database itself, outside the platform. Tobi sets it on the same day.
 
 A new person whose name is close to that of somebody who objected is not shown until the database team has looked.
@@ -78,9 +78,9 @@ Who reviewed a work, and when: the account number of the team member, stored wit
 
 ### 1.6 Visitors
 
-**Nothing about visitors is stored.** Who opened the atlas, which person, topic or year somebody looked at, and what they typed into the search of the drawing is not recorded. That search runs in the browser and sends nothing.
+**Nothing about visitors is stored, except in the short session record.** As on every page of the site, that record holds the address of the last page: in the atlas a topic, a theme or a country, never the page of a person or a search for a person. For a signed-in member the record belongs to the account. It is deleted after about two hours, at most a day later. What somebody chooses, looks at or types into the search of the drawing is not recorded. That search runs in the browser and sends nothing.
 
-- The search in the list of people (`/atlas/people?q=...`) and the address of a person's page do reach the server. The platform does not store them, also not in the session row. The hosting keeps no access log for the site (checked by Tobi on 8 December 2026). If logging is ever switched on, these addresses would stand in it with the internet address of the visitor.
+- The search in the list of people (`/atlas/people?q=...`) and the address of a person's page do reach the server. The platform does not store them, also not in the session record. The hosting keeps no access log for the site (checked by Tobi on 8 December 2026). If logging is ever switched on, these addresses would stand in it with the internet address of the visitor.
 - The drawing uses the platform's own copy of its drawing library. No outside service is loaded.
 - No new cookie.
 
@@ -99,34 +99,36 @@ None. The database team gets no e-mail about an objection; it stands on the over
 - The form for notes and objections: 5 an hour per network, together with the problem reports of the Database.
 - "This is me": 10 an hour per member.
 
-The keys are coded with the platform's secret key, never a plain internet address, and expire within an hour.
+The key of the form is coded with the platform's secret key. The key of "This is me" is a simple code of the account number. Neither is a plain internet address, and both expire within an hour.
 
 ## 4. How long things are kept
 
 | What | Deleted |
 |---|---|
 | A researcher with works | As long as a work of theirs is in the Database, or until an objection **[proposed: the board confirms]** |
-| A researcher without any work | 90 days after the last work went **[proposed: the board confirms]** |
+| A researcher without any work | 90 days after the last work went, or later while a note about them is open **[proposed: the board confirms]** |
 | The closed row after an objection | No end date, because it is what makes the objection last. On request by an admin **[proposed: the board confirms]** |
-| Notes and objections | 30 days after they were dealt with, as all problem reports |
+| Notes and objections | 30 days after they were dealt with, as all problem reports. One that nobody has dealt with stays. All notes about a person go with that person's row |
 | "This is me" | See 1.7. Also at an objection |
 | Who reviewed a work | With the work, which is not deleted |
 | The files of the atlas | The older ones after about 15 minutes. All of them at once at an objection |
-| The file of the import | Deleted by the import itself after it ran |
+| The files of the import, with names, ORCID iDs and the marks of those who objected | Deleted by the import itself after it worked. After a trial run or a refused import the file stays until the import works or Tobi deletes it by hand |
 | Log lines of the database team | 2 years, as all team logs |
 | Restore record `researchers-YYYY-MM.txt` | 45 days after its month ends |
-| Nightly backups and the weekly encrypted copy | 30 days, as before |
+| List of the members' switches during a restore, with the account number and the number of the linked person | When the restore is complete. The lines of members who are missing in the backup: 31 days |
+| Nightly backups | 30 days, as before |
+| The weekly encrypted copy | Up to about 5 weeks, and 7 more days in the trash of the storage service, as before |
 | The hosting's own file backups | Up to about 4 weeks. They can hold the file of an import and the files of the atlas for that time |
 
 ## 5. What a backup restore does
 
-An objection made after the backup is applied again, from a small record file that holds numbers and times only, no name. A link "This is me" that was removed after the backup does not come back.
+An objection made after the backup is applied again, from a small record file that holds numbers and times only, no name. If that record could not be written, the person is still taken out, and the technical log says so. But a later restore of an older backup would then not know of the objection, and the Database Lead has to take the person out again. A link "This is me" that was removed after the backup does not come back, as far as the database of before the restore can still be read. While the restore runs, a list outside the database pairs the number of a member with the number of the linked person.
 
 Lost by a restore: notes and objections that came in after the backup and were not yet dealt with. The form therefore says: write to the board if the name is still there after a month. A person who came into the platform after the backup and objected is not in the backup; that is why the mark in the literature database is needed too.
 
 ## 6. Log lines
 
-`database_log` holds the team member's account number, an action word (reviewed, taken out, shown, separated, deleted, imported) and the number of the work or person. Never a name. A note, an objection by the form and "This is me" write no line.
+`database_log` holds the team member's account number (none for an import and a restore), an action word (reviewed, taken out, shown, separated, deleted, imported) and the number of the work or person. Never a name. A note, an objection by the form and "This is me" write no line.
 
 ## 7. Who sees what, in one table
 
@@ -149,10 +151,10 @@ None new. The platform sends no name of a researcher anywhere.
 
 ## 9. Open points for the board
 
-1. **Must the people named be told?** The names were not collected from the people themselves. The law then normally asks that each person is told, within a month at the latest (Art. 14 GDPR). There is an exception when telling everybody would be a disproportionate effort, and it names research and statistics. Then the information must at least be public. For ERN that would mean: the section "Researchers in the atlas" in the policy, linked from the atlas. The atlas names more than a thousand people, and the platform holds no e-mail address for them. Recommended: ask the board's advisor whether the exception fits, and write the answer down with its reason.
+1. **Must the people named be told?** The names were not collected from the people themselves, except in the abstracts of ERN's own conferences. The law then normally asks that each person is told, within a month at the latest and possibly already before the atlas is published (Art. 14 GDPR). There is an exception when telling everybody would be a disproportionate effort, and it names research and statistics. Then the information must at least be public. For ERN that would mean: the section "Researchers in the atlas" in the policy, linked from the atlas. The atlas names more than a thousand people, and the platform holds no e-mail address for them. Recommended: ask the board's advisor whether the exception fits, and write the answer down with its reason.
 2. **Legal basis.** Proposed: the legitimate interest of ERN and of research in an overview of the field, Art. 6 (1) (f) GDPR. It needs a short written weighing of interests. Points for it: only published works, only from four works on, no search engines on the pages of people, an easy objection without a reason. Points against: people did not ask for it, and the drawing shows who works with whom.
 3. **Who may object for whom.** The form asks for no proof. Recommended: honor every objection, and ask the board only if it looks as if somebody else sent it.
-4. **What stays after an objection.** The name in the citation, and the closed row. Confirm both, and that the row has no end date.
+4. **What stays after an objection.** The name in the citation, the family name in the short author line inside the atlas, and the closed row. Confirm all three, and that the row has no end date.
 5. **Somebody who wants the name out of the citation too.** The platform has no button for it. Recommended: the board decides such a request one by one, because a citation without its author is wrong.
 6. **Objections by e-mail or letter.** They come to the board's mailbox, not into the list of the platform. Name who passes them on to the Database Lead within the month.
 7. **The people file on staging.** Allowed by Tobi on 24 December 2026: published names, with the marks of those who objected, behind a password. Confirm, and delete it there after the release check.

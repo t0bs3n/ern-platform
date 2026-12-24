@@ -166,10 +166,14 @@ class ThisIsMeTest extends TestCase
         Mail::fake();
         User::factory()->withRoles(Role::Admin)->create();
         $this->force($this->member, $this->person);
-        $this->failAt('/^update .users. set .researcher_id/');
+        $this->failAt('/^update .users. set .membership_end_requested_at.*researcher_id/');
         $this->actingAs($this->member->fresh())->post('/members/profile/end-membership', ['confirm' => '1'])->assertStatus(500);
         $this->assertNull($this->member->fresh()->membership_end_requested_at);
         $this->assertSame($this->person->id, $this->linked($this->member));
+
+        $this->actingAs($this->member->fresh())->post('/members/profile/end-membership', ['confirm' => '1'])->assertRedirect('/members/profile');
+        $this->assertNotNull($this->member->fresh()->membership_end_requested_at);
+        $this->assertNull($this->linked($this->member));
     }
 
     public function test_a_failed_save_says_press_again_and_logs_no_ids(): void
@@ -188,7 +192,7 @@ class ThisIsMeTest extends TestCase
         $this->actingAs($this->member->fresh())->put('/members/profile', $details)->assertRedirect('/members/profile')->assertSessionHas('status', 'Not saved. Please press again.');
         $this->assertTrue($this->member->fresh()->listed_in_directory);
         $this->assertSame($this->person->id, $this->linked($this->member));
-        $this->get('/members/profile')->assertSee('New University (example)');
+        $this->get('/members/profile')->assertSee('New University (example)')->assertDontSee('name="listed_in_directory" value="1" checked', false);
         $this->assertCount(2, $lines);
         foreach ([$this->person->slug, 'Maja', 'New University', 'researcher_id'] as $personal) {
             $this->assertStringNotContainsString($personal, implode("\n", $lines));

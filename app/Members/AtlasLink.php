@@ -51,7 +51,7 @@ final class AtlasLink
                 }
                 if ($holder !== null) {
                     // A link left behind, for example by an earlier version of the site. "Already linked" would give the hidden member away.
-                    self::remove($holder->id);
+                    DB::table('users')->where('id', $holder->id)->where('researcher_id', $person->id)->update(['researcher_id' => null]);
                 }
                 self::write($member->id, $person->id);
 

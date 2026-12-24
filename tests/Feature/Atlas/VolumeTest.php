@@ -43,8 +43,8 @@ class VolumeTest extends TestCase
         $this->assertSame([12300, 1300, 95000], [Publication::count(), Researcher::count(), DB::table('work_links')->count()]);
 
         $busy = DB::table('work_researchers')->select('researcher_id')->groupBy('researcher_id')->orderByRaw('count(*) desc')->value('researcher_id');
-        // Each a little above what the page needs today. A query for every row of a list would be far above.
-        foreach (['/database' => 12, '/database?q=training' => 13, '/database/volume-2' => 6, '/atlas/topics/is-it-a-sport' => 12, '/atlas/people/volume-person-'.$busy => 12] as $address => $most) {
+        // Each a little above what the page needs today.
+        foreach (['/database' => 12, '/database?more=10' => 12, '/database?q=training' => 13, '/database/volume-2' => 4, '/atlas/topics/is-it-a-sport' => 9, '/atlas/people/volume-person-'.$busy => 12] as $address => $most) {
             $this->assertLessThanOrEqual($most, $this->queries($address), $address);
         }
         $member = User::where('email', 'volume@example.test')->sole();
@@ -56,14 +56,20 @@ class VolumeTest extends TestCase
         $before = memory_get_usage();
         // Another person: a session of its own.
         $this->flushSession();
+        $count = 0;
+        DB::listen(function () use (&$count): void {
+            $count++;
+        });
         $page = $this->actingAs($lead)->get('/admin/database/duplicates')->assertOk();
+        $this->assertLessThanOrEqual(8, $count);
         $this->assertLessThan(64 * 1024 * 1024, memory_get_peak_usage() - $before);
         $this->assertSame(50, substr_count((string) $page->getContent(), 'Same title and '));
 
         memory_reset_peak_usage();
         $before = memory_get_usage();
         $this->build(quick: true);
-        $this->assertLessThan(128 * 1024 * 1024, memory_get_peak_usage() - $before);
+        // The target is 128 MB for the whole command, which takes 56. Here only what the build adds is measured.
+        $this->assertLessThan(40 * 1024 * 1024, memory_get_peak_usage() - $before);
         $this->assertCount(9840, $this->file('works')['works'] ?? $this->file('works'));
     }
 

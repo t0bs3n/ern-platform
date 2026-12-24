@@ -3799,7 +3799,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-19: the sentence "Something is wrong, or you do not want to be listed?" in the panel of a person in `public/js/atlas.js` names an e-mail address until then. Lead it to the form. The note at the top of `/atlas` too.
 - Test: each kind, with and without scripts; an unknown or hidden person gives the general form; nothing about the sender in the table, the log or the session; the limit; a robot's post stores nothing; the overview line; the note is escaped; only `manage-database` sees it; deleted 30 days after closing.
 
-### [ ] R9-25 "This is me" for members
+### [x] R9-25 "This is me" for members (2026-12-24)
 - Model: opus
 - Needs: R9-23
 - Can: A member links the person in the atlas to their researcher page, visible to members only.
@@ -3811,7 +3811,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-13: remove the link of the member in `Objection::store()`, with a test and the same order of locks, and add a sentence to the confirmation page. The test named under R9-24 fails until then.
 - Test: guest sees no trace; a member not in the directory is not shown; another member's link cannot be removed; two members at once; ended membership; restore keeps a removed link away; the generated files never change through a link; the import never writes it.
 
-### [ ] R9-26 Speed with 12,000 works
+### [x] R9-26 Speed with 12,000 works (2026-12-24)
 - Model: sonnet
 - Needs: R9-11, R9-21, R9-23
 - Can: The database and the atlas stay quick with the real amounts.
@@ -3819,7 +3819,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: A local seeder (never uploaded with data) for 12,300 invented works, 1,300 people and 95,000 links. Measure on MariaDB: search page, publication page, topic page, duplicates page, the build, the import, "Download my data". Targets: pages under half a second, the build under 60 seconds and 128 MB, the duplicates page under 2 seconds (its own comment says to look again at ten thousand entries; if needed, store the folded title). In a browser with a slowed processor: the first drawing within 5 seconds on a phone. Write the numbers into the hand-over note.
 - Test: query counts of the five pages; the duplicates page with 12,300 works; the build's memory.
 
-### [ ] R9-27 Privacy list for release 9
+### [x] R9-27 Privacy list for release 9 (2026-12-24)
 - Model: sonnet
 - Needs: R9-14, R9-24, R9-25
 - Can: The board has a plain list of what the atlas stores about people.
