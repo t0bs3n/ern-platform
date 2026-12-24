@@ -24,6 +24,11 @@ class PubMed extends Source
         'eng' => 'en', 'ger' => 'de', 'fre' => 'fr', 'spa' => 'es', 'ita' => 'it', 'por' => 'pt', 'dut' => 'nl',
         'swe' => 'sv', 'nor' => 'no', 'dan' => 'da', 'fin' => 'fi', 'pol' => 'pl', 'tur' => 'tr', 'rus' => 'ru',
         'chi' => 'zh', 'jpn' => 'ja', 'kor' => 'ko', 'ind' => 'id', 'gre' => 'el', 'hrv' => 'hr', 'scr' => 'hr',
+        'ara' => 'ar', 'aze' => 'az', 'bul' => 'bg', 'ben' => 'bn', 'bos' => 'bs', 'cat' => 'ca',
+        'cze' => 'cs', 'est' => 'et', 'baq' => 'eu', 'per' => 'fa', 'glg' => 'gl', 'heb' => 'he', 'hin' => 'hi',
+        'hun' => 'hu', 'ice' => 'is', 'geo' => 'ka', 'kaz' => 'kk', 'lit' => 'lt', 'lav' => 'lv',
+        'mac' => 'mk', 'mon' => 'mn', 'may' => 'ms', 'rum' => 'ro', 'slo' => 'sk', 'slv' => 'sl', 'alb' => 'sq',
+        'srp' => 'sr', 'scc' => 'sr', 'tha' => 'th', 'ukr' => 'uk', 'uzb' => 'uz', 'urd' => 'ur', 'tam' => 'ta', 'vie' => 'vi',
     ];
 
     public function name(): string

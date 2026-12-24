@@ -49,6 +49,12 @@ final class PersonMatch
         ['iu' => 'u', 'ia' => 'a', 'ie' => 'e', 'io' => 'e'],
     ];
 
+    /** Names that were taken apart already: an import compares each new name with everybody who objected. */
+    private const REMEMBER = 5000;
+
+    /** @var array<string, array{family: list<string>, given: list<string>, words: list<string>, joined: string}> */
+    private static array $remembered = [];
+
     /** The same answer in both directions. */
     public static function compare(Researcher $a, Researcher $b): string
     {
@@ -198,6 +204,18 @@ final class PersonMatch
      * @return array{family: list<string>, given: list<string>, words: list<string>, joined: string}
      */
     private static function parts(string $name, string $familyName, bool $writtenOut = false): array
+    {
+        $key = ($writtenOut ? '1' : '0').$name."\0".$familyName;
+        if (! isset(self::$remembered[$key])) {
+            self::$remembered = count(self::$remembered) >= self::REMEMBER ? [] : self::$remembered;
+            self::$remembered[$key] = self::takeApart($name, $familyName, $writtenOut);
+        }
+
+        return self::$remembered[$key];
+    }
+
+    /** @return array{family: list<string>, given: list<string>, words: list<string>, joined: string} */
+    private static function takeApart(string $name, string $familyName, bool $writtenOut): array
     {
         if ($writtenOut && mb_check_encoding($name.$familyName, 'UTF-8')) {
             [$name, $familyName] = array_map(fn (string $text) => strtr((string) Normalizer::normalize($text, Normalizer::FORM_C), self::WRITTEN_OUT), [$name, $familyName]);

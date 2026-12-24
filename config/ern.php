@@ -198,6 +198,10 @@ return [
         ],
     ],
 
+    // While this is true, the import of the literature database publishes works nobody has reviewed, marked "Not reviewed
+    // yet" (R9-09). Set to false after the first import on live (R9-33): from then on they wait in the review list.
+    'literature_first_import' => true,
+
     // Password of the invented test users (database/seeders). Local only: empty on the server.
     'seed_password' => env('SEED_PASSWORD'),
 
