@@ -814,6 +814,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - The draft of the privacy policy says what the platform does.
 - Test: Each point; the address comparison and the reset limit on MariaDB; wrong roles refused for the new button.
 
+### [x] R1-73 Faster search, program editor and duplicates page (2026-12-24)
+- Needs: R1-72
+- Can: The three slowest places answer two to ten times as fast with 12,000 publications.
+- Do: The search sorts ids and then reads the shown rows. The warnings of the conference program read each time once. The duplicates page reads only entries whose title occurs twice. The results stay the same.
+- Test: The existing tests of the three places; the sorting query carries no abstracts.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

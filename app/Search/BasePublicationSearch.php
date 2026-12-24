@@ -37,7 +37,12 @@ abstract class BasePublicationSearch implements PublicationSearch
             $builder->orderByRaw('added_at IS NULL')->orderByDesc('added_at')->orderByDesc('year')->orderBy('title');
         }
 
-        return $builder->limit(max(1, $limit))->get();
+        // Sort the ids alone, then read the full rows of the page.
+        $builder->getQuery()->columns = array_map(fn ($c) => $c === 'publications.*' ? 'publications.id' : $c, $builder->getQuery()->columns);
+        $ids = $builder->limit(max(1, $limit))->toBase()->get()->pluck('id')->all();
+        $rows = Publication::query()->whereKey($ids)->get()->keyBy('id');
+
+        return collect($ids)->map(fn ($id) => $rows->get($id))->filter()->values();
     }
 
     public function count(PublicationQuery $query): int

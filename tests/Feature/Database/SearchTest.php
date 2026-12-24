@@ -197,4 +197,19 @@ class SearchTest extends TestCase
             $this->assertSame(['Российский киберспорт'], $this->titles(['q' => 'российский']));
         }
     }
+
+    /** R1-73: sorting thousands of full rows with their abstracts made the search slow. Ids are sorted, then the shown rows are read. */
+    public function test_the_sorting_query_carries_no_abstracts(): void
+    {
+        Publication::factory()->count(3)->create(['title' => 'An invented study of teamwork', 'abstract' => 'An invented abstract.']);
+        DB::enableQueryLog();
+
+        $found = app(PublicationSearch::class)->search(PublicationQuery::fromArray(['q' => 'teamwork']), 2);
+
+        $sorting = collect(DB::getQueryLog())->pluck('query')->filter(fn ($sql) => str_contains($sql, 'order by'))->values();
+        $this->assertCount(1, $sorting);
+        $this->assertStringNotContainsString('publications.*', str_replace(['`', '"'], '', $sorting[0]));
+        $this->assertCount(2, $found);
+        $this->assertSame('An invented abstract.', $found[0]->abstract);
+    }
 }
