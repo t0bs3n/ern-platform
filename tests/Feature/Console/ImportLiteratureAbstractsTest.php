@@ -67,6 +67,7 @@ class ImportLiteratureAbstractsTest extends TestCase
         $talk->forceFill(['title' => 'Quite another title now'])->save();
         $output = $this->imported('abstracts', [$this->abstractRow(['people' => 'p2; p1'])]);
         $this->assertStringContainsString('ERN abstracts found: 1 (by id 1, by title 0)', $output);
+        $this->assertStringContainsString('Found by id, but the title is another one (imported, check by hand): 1, rows 2', $output);
         $this->assertStringContainsString('unchanged: 1', $output);
     }
 
@@ -128,6 +129,28 @@ class ImportLiteratureAbstractsTest extends TestCase
         $this->assertStringContainsString('The id and the title belong to two abstracts, or the abstract has another id (skipped, check by hand): 2, rows 2, 3', $output);
         $this->assertSame($before, $this->everything());
         $this->assertSame([], [...$alpha->fresh()->researchers, ...$beta->fresh()->researchers]);
+    }
+
+    public function test_a_known_id_at_another_conference_is_skipped(): void
+    {
+        $this->people();
+        $this->talk()->forceFill(['literature_id' => 'a1'])->save();
+        $before = $this->everything();
+        $output = $this->imported('abstracts', [$this->abstractRow(['literature_id' => 'a1', 'conference' => 'ernc55', 'title' => 'Gamma', 'people' => 'p1'])]);
+        $this->assertStringContainsString('The id and the title belong to two abstracts, or the abstract has another id (skipped, check by hand): 1, rows 2', $output);
+        $this->assertSame($before, $this->everything());
+    }
+
+    #[DataProvider('bothOrders')]
+    public function test_a_title_that_a_row_with_a_wrong_id_also_claims_is_given_to_nobody(bool $turned): void
+    {
+        $this->people();
+        $this->talk(['title' => 'Alpha'])->forceFill(['literature_id' => 'a1'])->save();
+        $this->talk(['title' => 'Beta']);
+        $rows = [$this->abstractRow(['literature_id' => 'a1', 'title' => 'Beta', 'people' => 'p1']), $this->abstractRow(['literature_id' => 'a2', 'title' => 'Beta', 'people' => 'p2'])];
+        $before = $this->everything();
+        $this->assertStringContainsString('ERN abstracts found: 0', $this->imported('abstracts', $turned ? array_reverse($rows) : $rows));
+        $this->assertSame($before, $this->everything());
     }
 
     public function test_somebody_who_objects_while_the_import_runs_is_not_connected(): void

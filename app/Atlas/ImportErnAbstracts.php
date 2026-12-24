@@ -103,33 +103,40 @@ final class ImportErnAbstracts
      * By id first, for the whole file. Then by conference and title, decided on numbers and never on the order of the rows.
      *
      * @param  array<int, array<string, mixed>>  $rows
-     * @return array{known: array<int, int>, how: array<int, string>, none: list<int>, several: list<int>, other_id: list<int>}
+     * @return array{known: array<int, int>, how: array<int, string>, none: list<int>, several: list<int>, other_id: list<int>, retitled: list<int>}
      */
     private function match(array $rows): array
     {
         $this->slugs = Conference::query()->pluck('slug', 'id')->all();
-        $byId = $byTitle = $hasId = [];
+        $byId = $byTitle = $hasId = $titleOf = $conferenceOf = [];
         foreach (ConferenceAbstract::query()->orderBy('id')->get(['id', 'conference_id', 'title', 'literature_id']) as $abstract) {
             if ($abstract->literature_id !== null) {
                 $byId['k'.$abstract->literature_id] = $abstract->id;
                 $hasId[$abstract->id] = true;
             }
-            $byTitle[$this->keyOf($abstract)][] = $abstract->id;
+            $titleOf[$abstract->id] = $this->keyOf($abstract);
+            $conferenceOf[$abstract->id] = $this->slugs[$abstract->conference_id] ?? '';
+            $byTitle[$titleOf[$abstract->id]][] = $abstract->id;
         }
 
-        $known = $how = $none = $several = $other = $wanted = [];
+        $known = $how = $none = $several = $other = $wanted = $retitled = $disputed = [];
         foreach ($rows as $number => $row) {
-            $found = $byTitle[self::titleKey($row['conference'], $row['title'])] ?? [];
+            $key = self::titleKey($row['conference'], $row['title']);
+            $found = $byTitle[$key] ?? [];
             $id = $byId['k'.$row['literature_id']] ?? null;
-            if ($id !== null && ($found === [] || in_array($id, $found, true))) {
+            if ($id !== null && $conferenceOf[$id] === $row['conference'] && ($found === [] || in_array($id, $found, true))) {
                 $known[$number] = $id;
                 $how[$number] = 'id';
+                if ($titleOf[$id] !== $key) {
+                    $retitled[] = $number;
+                }
 
                 continue;
             }
-            // The id says one abstract and the title another: the ids of the file are mixed up.
+            // The id says one abstract, the conference or the title another: the ids of the file are mixed up.
             if ($id !== null) {
                 $other[] = $number;
+                $disputed += array_flip($found);
 
                 continue;
             }
@@ -144,7 +151,7 @@ final class ImportErnAbstracts
             }
         }
         foreach ($wanted as $id => $numbers) {
-            if (count($numbers) > 1) {
+            if (count($numbers) > 1 || isset($disputed[$id])) {
                 array_push($several, ...$numbers);
 
                 continue;
@@ -154,7 +161,7 @@ final class ImportErnAbstracts
         }
         sort($several);
 
-        return ['known' => $known, 'how' => $how, 'none' => $none, 'several' => $several, 'other_id' => $other];
+        return ['known' => $known, 'how' => $how, 'none' => $none, 'several' => $several, 'other_id' => $other, 'retitled' => $retitled];
     }
 
     private function keyOf(ConferenceAbstract $abstract): string

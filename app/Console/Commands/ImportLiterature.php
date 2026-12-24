@@ -213,6 +213,7 @@ class ImportLiterature extends Command
             'none' => 'No abstract with this conference and title (skipped)',
             'several' => 'Several abstracts for one row, or several rows for one abstract (skipped, check by hand)',
             'other_id' => 'The id and the title belong to two abstracts, or the abstract has another id (skipped, check by hand)',
+            'retitled' => 'Found by id, but the title is another one (imported, check by hand)',
         ] as $list => $words) {
             if ($plan[$list] !== []) {
                 $this->line($words.': '.count($plan[$list]).', rows '.$this->numbers($plan[$list]));
