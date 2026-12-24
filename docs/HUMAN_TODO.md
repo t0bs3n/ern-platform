@@ -9,7 +9,7 @@ Never type a password, a key or anything from the real member list into Claude C
 The details of each point are further down under its task number. Merge the open pull request first.
 
 **Can be done now, no other step needed**
-- **Atlas (release 9), one question and one export:** answer question 2 (who reviews the works) in the section "Release 9" at the end of this file, and let the other chat make the export (R9-02).
+- **Atlas (release 9), three things that can start now:** answer question 2 (who reviews the works) in the section "Release 9" at the end of this file, let the other chat make the export (R9-02), and read `docs/privacy-release-9.md` for the board (R9-28). The most important point there: must the named people be told one by one? Everything else waits for staging.
 - **Answers for all-inkl support, one ticket** (see "Questions for all-inkl support"): sent-mail copies, database logs (R8-25), SSH and dropped connections (R1-46), the Return-Path of the concern address (R1-17), the mailbox limit (R1-45; R6-17 is done).
 - **R6-16:** ask The Esports Advocate by e-mail for written permission to keep its headlines in the platform; name the editors who check the headlines. The Esports Radar and Esports Pulse only if they give written permission.
 - **R1-60 on staging (5 minutes):** before the next upload, open System, Logs, and write down the times of two lines. After the upload: System shows "Database clock: UTC. This is right.", and the same lines show exactly the same times. If one differs, change nothing and tell Claude.
@@ -441,7 +441,7 @@ The atlas becomes a part of the platform, with the works of the literature datab
   5. Keep the files in the ERN folder. Never put them into Claude Code, GitHub or an e-mail: they hold real names.
   6. Tell Claude only the number of files and rows, the language codes in use, and the one page about the sources. Type `/done R9-02`.
 - **R9-28 Privacy policy (about 45 minutes, plus the board).**
-  1. When R9-27 is built, read `docs/privacy-release-9.md`.
+  1. Read `docs/privacy-release-9.md`. It is ready, with eleven points to decide. The draft of the policy (`docs/privacy-policy-draft.md`) already has the matching sentences, marked.
   2. The board adds to the policy: that the atlas names researchers from public sources, which ones, why, what is shown, how to object and what an objection changes.
   3. Someone with data protection experience answers three questions: Is ERN's interest in the atlas a sufficient reason to name people? Do the people have to be told one by one, or is the public notice enough? Is it right that the name stays in the citation after an objection? Keep the written answer in the ERN folder.
   4. The pre-alpha already names people today. Ask the same person whether its short note is enough until then.
