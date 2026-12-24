@@ -2851,7 +2851,7 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-gaplist li { padding: .25rem 0; }
 .x-atlas-part > * { min-width: 0; }
 .x-atlas-part h1 { margin-bottom: .75rem; }
-.x-atlas-sheet { overflow-x: auto; }
+.x-atlas-sheet { position: relative; overflow-x: auto; }
 .x-atlas-sheet table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .x-atlas-sheet caption { padding-bottom: .5rem; text-align: left; }
 .x-atlas-sheet th, .x-atlas-sheet td { padding: .375rem .5rem; border-bottom: 1px solid hsl(var(--border)); text-align: right; font-variant-numeric: tabular-nums; }
