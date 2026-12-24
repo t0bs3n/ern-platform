@@ -19,6 +19,8 @@ class WorkTablesMigrationTest extends TestCase
     use DatabaseMigrations;
 
     private const FILES = [
+        // Built on the columns of these files (R9-12), so it goes first.
+        '2027_02_08_100000_add_review_before_to_publications',
         '2027_02_05_140000_add_suggested_topics_to_publication_candidates', '2027_02_05_130000_create_work_links_table',
         '2027_02_05_120000_create_work_tables', '2027_02_05_110000_add_atlas_columns_to_conference_abstracts',
         '2027_02_05_100000_add_atlas_columns_to_publications',

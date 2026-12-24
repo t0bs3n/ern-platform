@@ -28,6 +28,7 @@ use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\DatabaseDuplicatesController;
 use App\Http\Controllers\Admin\DatabaseQueueController;
+use App\Http\Controllers\Admin\DatabaseReviewController;
 use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\LectureProposalAdminController;
 use App\Http\Controllers\Admin\LectureSeriesAdminController;
@@ -677,6 +678,11 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::post('queue/{candidate}/publish', [DatabaseQueueController::class, 'publish'])->whereNumber('candidate')->name('queue.publish');
         Route::post('queue/{candidate}/reject', [DatabaseQueueController::class, 'reject'])->whereNumber('candidate')->name('queue.reject');
         Route::post('queue/{candidate}/undo', [DatabaseQueueController::class, 'undo'])->whereNumber('candidate')->name('queue.undo');
+
+        // The review list of the literature database (R9-12).
+        Route::get('review', [DatabaseReviewController::class, 'index'])->name('review');
+        Route::post('review/{publication}', [DatabaseReviewController::class, 'decide'])->whereNumber('publication')->name('review.decide');
+        Route::post('review/{publication}/undo', [DatabaseReviewController::class, 'undo'])->whereNumber('publication')->name('review.undo');
 
         Route::get('entries', [DatabaseAdminController::class, 'entries'])->name('entries');
         // Add a publication by DOI or by hand (R2-19).

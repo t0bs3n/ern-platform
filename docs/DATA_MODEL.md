@@ -1672,6 +1672,7 @@ Eight theme names change from UK to US spelling: Sedentary behavior, Consumer be
 | review | string(10), default `open` | `reviewed` (a person decided that it belongs), `open` ("Not reviewed yet"), `unclear` (hidden, a person must look), `out` (hidden, does not belong). The migration sets every existing entry to `reviewed`. The queue, "Add a publication" and the old import (R2-06) set `reviewed`. The default is `open` on purpose: code that forgets it never claims a review. |
 | reviewed_by | foreignId → users, nullable, nullOnDelete | `AnonymizeMember::REFERENCES`: `keep`. Seen by the database team only. |
 | reviewed_at | dateTime, nullable | |
+| review_before | json, nullable | Added by R9-12: `{review, status, at, topics, topics_after, decision}`, what the work was before the last decision in the review list. Only for "Undo". No person in it. Never leaves through JSON. |
 | method | string(20), nullable | One key of `App\Atlas\Methods`, or null ("not known"). |
 | citations | unsigned int, nullable | From the import. Shown as "Cited N times (as of <month year>)". |
 | citations_on | date, nullable | The day the number was read. |
@@ -1682,7 +1683,9 @@ Rules: `review` `unclear` or `out` always goes with status `hidden`. "Show" on s
 
 As built by R9-07: `Publication::awaitsReview()` decides whether "Not reviewed yet" stands at an entry. A query that names its columns must include `review`. The page of a publication names the month of the review, never the person; an entry reviewed without a date has no such line. The number of citations is shown when it is above zero. "Last checked" is left out for a work nobody has reviewed.
 
-Indexes: `(status, review)`, `(review, id)`.
+As built by R9-12: an `open` work can be hidden under Entries. It is then in neither review list, and "Show" brings it back as `open`.
+
+Indexes: `(status, review)`, `(review, id)`, `reviewed_at` (R9-12).
 
 ### conference_abstracts: new columns
 
@@ -1799,6 +1802,8 @@ What an objection does not change (question 1): the name in the author line of t
 | (from the import, unclear) | `unclear` | `hidden` | no |
 
 The 2,718 unclear works are hidden publications with a review list of their own (`/admin/database/review`), not rows in `publication_candidates`. Reasons: they already have topics, people and an id; the daily queue stays short; decided candidates are deleted after 180 days, and a rejected work would then come back with the next import.
+
+As built by R9-12 (migration `2027_02_08_100000`): `App\Database\ReviewList` holds every rule. Only `open` and `published`, or `unclear` and `hidden`, can be decided. A decision reads the row under its lock and compares two marks of the page: `seen` (review, status, reviewed_at) always, `seen_topics` for "Belongs" only. "Unclear" on an unclear work records that a person looked: it moves to the end of the list. `added_at` is never touched. "Undo" works for 7 days, as long as `review_before` stands: hiding, showing, merging and a new publishing from the queue empty it. It compares the mark `seen` too, so an old page cannot undo the later decision of a colleague. "Show again" under Entries carries `seen_review` for the same reason. The undo brings back the earlier `reviewed_at`, but nobody as `reviewed_by`, and the earlier topics only when nobody changed them since. Hiding and showing under Entries read the row under its lock too. An article in the daily queue whose DOI is an `unclear` hidden work says so; "Publish" then marks it as a duplicate and publishes nothing. An undo in the log is `undone` with the undone word as `detail`.
 
 `database_log` gets the actions `reviewed`, `review_out`, `review_unclear`, `person_objected`, `person_shown`, `person_unlinked`, `literature_imported` (no name, ids and counts only).
 

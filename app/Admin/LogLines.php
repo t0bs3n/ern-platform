@@ -37,6 +37,9 @@ final class LogLines
         if ($row instanceof DatabaseLog && $row->action === DatabaseLog::MERGED && preg_match('/^into entry (\d+)$/', $detail, $m)) {
             return '(into entry '.$m[1].')';
         }
+        if ($row instanceof DatabaseLog && self::undoneReview($row)) {
+            return null;
+        }
         if ($row instanceof MemberAdminLog && preg_match('/^rows:(\d+)$/', $detail, $m)) {
             return '('.$m[1].' '.((int) $m[1] === 1 ? 'row' : 'rows').')';
         }
@@ -93,6 +96,11 @@ final class LogLines
         };
     }
 
+    private static function undoneReview(DatabaseLog $row): bool
+    {
+        return $row->action === DatabaseLog::UNDONE && in_array($row->detail, [DatabaseLog::REVIEWED, DatabaseLog::REVIEW_OUT, DatabaseLog::REVIEW_UNCLEAR], true);
+    }
+
     private static function database(DatabaseLog $row): string
     {
         return match ($row->action) {
@@ -104,7 +112,10 @@ final class LogLines
             DatabaseLog::LIST_CHANGED => 'Changed a reading list',
             DatabaseLog::PUBLISHED => 'Published {entry}',
             DatabaseLog::REJECTED => 'Rejected a candidate',
-            DatabaseLog::UNDONE => 'Undid a decision',
+            DatabaseLog::UNDONE => self::undoneReview($row) ? 'Undid the decision on {entry}' : 'Undid a decision',
+            DatabaseLog::REVIEWED => 'Decided that {entry} belongs',
+            DatabaseLog::REVIEW_OUT => 'Decided that {entry} does not belong',
+            DatabaseLog::REVIEW_UNCLEAR => 'Marked {entry} as unclear',
             DatabaseLog::DUPLICATE => 'Marked a found article as already in the database: {entry}',
             DatabaseLog::MERGED => 'Merged {entry} into another entry',
             DatabaseLog::IMPORTED => 'Imported entries',

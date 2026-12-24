@@ -72,6 +72,20 @@ final class CandidateQueue
     }
 
     /**
+     * The found articles that are a hidden work of the review list (R9-12): found before the literature database came in.
+     *
+     * @param  iterable<PublicationCandidate>  $candidates
+     * @return array<string, true> by DOI
+     */
+    public static function waitingForReview(iterable $candidates): array
+    {
+        $dois = collect($candidates)->pluck('doi')->filter()->all();
+
+        return $dois === [] ? [] : Publication::query()->whereIn('doi', $dois)->where('review', Publication::UNCLEAR)
+            ->where('status', Publication::HIDDEN)->pluck('doi')->mapWithKeys(fn (string $doi) => [$doi => true])->all();
+    }
+
+    /**
      * "Publish": makes the entry, or finds that the database has it already, or says what must be checked first.
      *
      * @param  array<string, mixed>  $input  What the form sent: any of the fields, and `topic` (the list) or `topics` (the check page).
@@ -108,7 +122,9 @@ final class CandidateQueue
             $candidate->forceFill(['status' => PublicationCandidate::DUPLICATE, 'publication_id' => $existing->id, 'decided_by' => $user->id, 'decided_at' => now()])->save();
             DatabaseLog::write(DatabaseLog::DUPLICATE, $user->id, $existing->id, $candidate->id);
 
-            return new QueueOutcome('Not published: the database has this article already.');
+            return new QueueOutcome($existing->review === Publication::UNCLEAR && $existing->status === Publication::HIDDEN
+                ? 'Not published: this work waits in the review list.'
+                : 'Not published: the database has this article already.');
         }
 
         $fields = $this->fields($candidate, $input) + array_intersect_key($input, [SeenStamp::FIELD => true]);
@@ -162,7 +178,7 @@ final class CandidateQueue
             // It is new again for readers (R2-29): with its old date, a saved search that looked in between would never find it.
             $entry->markReviewed($user->id);
             $again = $entry->status === Publication::PUBLISHED ? [] : ['added_at' => now()];
-            $entry->forceFill($again + ['status' => Publication::PUBLISHED, 'checked_at' => now()])->save();
+            $entry->forceFill($again + ['status' => Publication::PUBLISHED, 'checked_at' => now(), 'review_before' => null])->save();
         } else {
             $entry = Publication::createWithUniqueSlug($columns + [
                 'source' => $candidate->source, 'source_id' => $candidate->source_id,

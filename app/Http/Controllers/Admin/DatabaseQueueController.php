@@ -22,8 +22,11 @@ class DatabaseQueueController extends Controller
 {
     public function index(): View
     {
+        $waiting = CandidateQueue::waiting()->with('publication.workTopics')->paginate(30, ['*'], 'page')->withQueryString();
+
         return view('admin.database.queue', [
-            'waiting' => CandidateQueue::waiting()->with('publication.workTopics')->paginate(30, ['*'], 'page')->withQueryString(),
+            'waiting' => $waiting,
+            'inReview' => CandidateQueue::waitingForReview($waiting->items()),
             'decided' => CandidateQueue::decidedRecently()->paginate(30, ['*'], 'decided')->withQueryString(),
             'search' => SearchStatus::all(),
             'classifier' => ClassifierStatus::forAdmin(),

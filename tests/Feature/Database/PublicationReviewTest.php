@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Database\ReviewList;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
 use App\Models\Publication;
@@ -113,7 +114,7 @@ class PublicationReviewTest extends TestCase
             $entry = Publication::factory()->create();
             $entry->forceFill(['status' => Publication::HIDDEN, 'review' => $review, 'reviewed_by' => null, 'reviewed_at' => null])->save();
 
-            $this->actingAs($lead)->post('/admin/database/entries/'.$entry->id.'/show')->assertSessionHas('status', 'Shown in the database again.');
+            $this->actingAs($lead)->post('/admin/database/entries/'.$entry->id.'/show', ['seen_review' => ReviewList::stamp($entry->fresh())])->assertSessionHas('status', 'Shown in the database again.');
 
             $entry->refresh();
             $this->assertSame([Publication::PUBLISHED, $reviewed ? Publication::REVIEWED : Publication::OPEN, $reviewed ? $lead->id : null], [$entry->status, $entry->review, $entry->reviewed_by]);

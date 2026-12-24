@@ -1,6 +1,6 @@
 @extends('admin.layout', ['tab' => 'database', 'pageTitle' => 'Edit entry | Database | Admin area'])
 
-@php use App\Models\Publication; @endphp
+@php use App\Database\ReviewList; use App\Models\Publication; @endphp
 
 @section('panel')
     @include('admin.database._nav', ['part' => 'entries'])
@@ -20,7 +20,13 @@
                         <a class="x-link" href="{{ route('admin.database.entries') }}">Back to the entries</a>
                     </div>
                     @include('admin.database._fields', ['entry' => $publication])
-                    <div class="x-row"><button class="btn btn-primary" type="submit">Save</button></div>
+                    <div class="x-row">
+                        <button class="btn btn-primary" type="submit">Save</button>
+                        @if (ReviewList::waits($publication))
+                            <input type="hidden" name="seen_review" value="{{ is_string(old('seen_review')) ? old('seen_review') : ReviewList::stamp($publication) }}">
+                            <button class="btn btn-outline" type="submit" name="do" value="belongs">Save, this work belongs</button>
+                        @endif
+                    </div>
                 </form>
             @endif
         </div>
@@ -28,6 +34,9 @@
             <div class="x-card">
                 <h2 class="x-card-h">Status</h2>
                 <p class="x-small">{{ ucfirst($publication->status) }}. @if ($publication->status === Publication::PUBLISHED)<a href="{{ route('database.show', $publication->slug) }}">Open its public page</a>@endif</p>
+                @if ($publication->status !== Publication::MERGED)
+                    <p class="x-small">Review: {{ [Publication::REVIEWED => 'Reviewed', Publication::OPEN => 'Not reviewed yet', Publication::UNCLEAR => 'Unclear', Publication::OUT => 'Does not belong'][$publication->review] ?? 'Not reviewed yet' }}.</p>
+                @endif
                 @if ($publication->status === Publication::PUBLISHED)
                     <form method="POST" action="{{ route('admin.database.hide', $publication) }}">
                         @csrf
@@ -36,6 +45,7 @@
                 @elseif ($publication->status === Publication::HIDDEN)
                     <form method="POST" action="{{ route('admin.database.show', $publication) }}">
                         @csrf
+                        <input type="hidden" name="seen_review" value="{{ ReviewList::stamp($publication) }}">
                         <button class="btn btn-outline x-btn-sm" type="submit">Show again</button>
                     </form>
                 @endif

@@ -41,6 +41,13 @@ class DatabaseLog extends Model
     // Abstracts loaded by DOI (R2-27): the detail holds the number of abstracts found.
     public const ABSTRACTS_LOADED = 'abstracts_loaded';
 
+    // The review list (R9-12). An undo is `undone` with one of these words as the detail.
+    public const REVIEWED = 'reviewed';
+
+    public const REVIEW_OUT = 'review_out';
+
+    public const REVIEW_UNCLEAR = 'review_unclear';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 
