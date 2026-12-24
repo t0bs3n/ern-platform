@@ -31,7 +31,7 @@
                                 $changed = ! \App\Conference\AuthorClaims::unchanged($claim, $abstract);
                                 $mine = $claim->user_id === auth()->id();
                                 $field = 'reason-'.$claim->id;
-                                $mark = (string) old('claim') === (string) $claim->id;
+                                $mark = \App\Support\Input::text(old('claim')) === (string) $claim->id;
                             @endphp
                             <tr>
                                 <td><strong>{{ $member?->full_name }}</strong>@if (filled($member?->institution))<br><span class="x-small x-muted">{{ $member->institution }}</span>@endif</td>

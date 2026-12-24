@@ -1150,4 +1150,20 @@
             boxes[i].checked = false;
         }
     });
+
+    // A double click on a button sends a form only once (R1-81). The lock ends after three seconds, so that a download or a page
+    // that stays open can be used again, and at once when the page comes back from the browser's history.
+    var sentAt = new WeakMap();
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (event.defaultPrevented || form.method !== 'post') {
+            return;
+        }
+        if (Date.now() - (sentAt.get(form) || 0) < 3000) {
+            event.preventDefault();
+            return;
+        }
+        sentAt.set(form, Date.now());
+    });
+    window.addEventListener('pageshow', function () { sentAt = new WeakMap(); });
 })();

@@ -9,6 +9,7 @@ use App\Members\MailingRecipients;
 use App\Models\ContentLog;
 use App\Models\TeamMember;
 use App\Models\User;
+use App\Support\Input;
 use App\Support\SeenStamp;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -44,7 +45,7 @@ class TeamMemberController extends Controller
     public function edit(Request $request, TeamMember $person): View
     {
         $person->load('account');
-        $q = Str::limit(trim((string) $request->query('q', '')), 100, '');
+        $q = Str::limit(trim(Input::text($request->query('q', ''))), 100, '');
 
         return view('admin.content.team-form', [
             'person' => $person,

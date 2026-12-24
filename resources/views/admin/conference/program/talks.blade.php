@@ -71,7 +71,7 @@
                     <legend class="x-small x-muted">Abstracts without a place in the program{{ $foundTotal > $found->count() ? ' (the first '.$found->count().' of '.$foundTotal.', search to narrow down)' : '' }}</legend>
                     @foreach ($found as $abstract)
                         <label class="x-row" style="gap:.5rem;align-items:flex-start">
-                            <input type="radio" name="abstract_id" value="{{ $abstract->id }}" @checked($talkOld && (string) old('abstract_id') === (string) $abstract->id)>
+                            <input type="radio" name="abstract_id" value="{{ $abstract->id }}" @checked($talkOld && \App\Support\Input::text(old('abstract_id')) === (string) $abstract->id)>
                             <span>{{ $abstract->title }}
                                 @if ($abstract->status === \App\Models\ConferenceAbstract::DRAFT)
                                     <span class="x-tag x-grey">Draft</span>

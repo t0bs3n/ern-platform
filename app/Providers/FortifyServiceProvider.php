@@ -104,7 +104,7 @@ class FortifyServiceProvider extends ServiceProvider
                 return null;
             }
 
-            if (! Hash::check((string) $request->input('password'), $user->password)) {
+            if (! Hash::check(Input::text($request->input('password')), $user->password)) {
                 RateLimiter::hit($network, self::WRONG_TRIES_MINUTES * 60);
 
                 return null;

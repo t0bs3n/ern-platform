@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Calendar\CalendarEntry;
 use App\Models\LectureSeries;
 use App\Models\SeriesLecture;
+use App\Support\Input;
 use App\Teaching\Lines;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -103,13 +104,13 @@ class SeriesLectureRequest extends FormRequest
             if ($validator->errors()->hasAny(['date', 'time'])) {
                 return;
             }
-            $date = (string) $this->input('date');
+            $date = Input::text($this->input('date'));
             if ((int) substr($date, 0, 4) !== $series->year) {
                 $validator->errors()->add('date', 'Choose a date in '.$series->year.'.');
 
                 return;
             }
-            $this->startsAt = SeriesLecture::utcFrom($date, (string) $this->input('time'), $series->timezone);
+            $this->startsAt = SeriesLecture::utcFrom($date, Input::text($this->input('time')), $series->timezone);
             if ($this->startsAt === null) {
                 $validator->errors()->add('time', 'This time does not exist in '.CalendarEntry::zoneName($series->timezone).': the clocks change that night.');
             }

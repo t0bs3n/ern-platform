@@ -24,7 +24,7 @@ class NoticeRequest extends FormRequest
             'kind' => ['required', 'string', 'max:50'],
             'title' => ['required', 'string', 'max:200'],
             'body' => ['required', 'string', 'max:5000', function (string $attribute, mixed $value, \Closure $fail) {
-                if (Markdown::hasExternalImage($value)) {
+                if (is_string($value) && Markdown::hasExternalImage($value)) {
                     $fail('Images from other websites cannot be shown.');
                 }
             }],

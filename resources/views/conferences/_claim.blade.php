@@ -13,7 +13,7 @@
             <fieldset class="x-fieldset" id="claim-author" @error('author') aria-describedby="claim-author-err" @enderror>
                 <legend>I am</legend>
                 @foreach ($offered as $position => $name)
-                    <label class="x-check" for="claim-author-{{ $position }}"><input type="radio" id="claim-author-{{ $position }}" name="author" value="{{ $position }}" @checked((string) old('author') === (string) $position) @error('author') aria-invalid="true" @enderror><span>{{ $name }}</span></label>
+                    <label class="x-check" for="claim-author-{{ $position }}"><input type="radio" id="claim-author-{{ $position }}" name="author" value="{{ $position }}" @checked(\App\Support\Input::text(old('author')) === (string) $position) @error('author') aria-invalid="true" @enderror><span>{{ $name }}</span></label>
                 @endforeach
                 <x-field-error name="author" id="claim-author" />
             </fieldset>

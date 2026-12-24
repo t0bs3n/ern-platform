@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\PressSource;
 use App\Press\FeedAddress;
+use App\Support\Input;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -61,7 +62,7 @@ class PressSourceRequest extends FormRequest
                 return;
             }
             $current = $this->route('source');
-            $hash = PressSource::hashOf(FeedAddress::normalize((string) $this->input('feed_url')));
+            $hash = PressSource::hashOf(FeedAddress::normalize(Input::text($this->input('feed_url'))));
             $taken = PressSource::query()->where('feed_hash', $hash)
                 ->when($current instanceof PressSource, fn ($query) => $query->where('id', '!=', $current->id))
                 ->exists();

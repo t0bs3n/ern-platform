@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Publication;
 use App\Models\PublicationReport;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -36,7 +37,7 @@ class PublicationReportController extends Controller
         if (blank($request->input('website'))) {
             (new PublicationReport)->forceFill([
                 'publication_id' => $publication->id,
-                'note' => trim((string) $request->input('note')),
+                'note' => trim(Input::text($request->input('note'))),
                 'status' => PublicationReport::OPEN,
             ])->save();
         }

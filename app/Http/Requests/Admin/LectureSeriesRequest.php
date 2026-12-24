@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\LectureSeries;
+use App\Support\Input;
 use App\Teaching\Lines;
 use Closure;
 use DateTimeZone;
@@ -99,7 +100,7 @@ class LectureSeriesRequest extends FormRequest
                 return;
             }
             foreach (['year' => (string) $series->year, 'timezone' => $series->timezone] as $field => $stored) {
-                if ($this->has($field) && (! is_scalar($this->input($field)) || (string) $this->input($field) !== $stored)) {
+                if ($this->has($field) && (! is_scalar($this->input($field)) || Input::text($this->input($field)) !== $stored)) {
                     $validator->errors()->add($field, self::LOCKED);
                 }
             }
