@@ -48,6 +48,9 @@ class DatabaseLog extends Model
 
     public const REVIEW_UNCLEAR = 'review_unclear';
 
+    // The import of the literature database (R9-09): the detail holds the part and the counts.
+    public const LITERATURE_IMPORTED = 'literature_imported';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

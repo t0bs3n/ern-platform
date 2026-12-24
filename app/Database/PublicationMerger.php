@@ -145,10 +145,10 @@ final class PublicationMerger
         $fill = $this->filledFields($duplicate, $kept);
         $rows = $this->filledRows($duplicate, $kept);
         $duplicate->forceFill(array_fill_keys(array_keys(array_intersect_key($fill, ['doi' => true, 'literature_id' => true])), null) + ['status' => Publication::MERGED, 'merged_into_id' => $keptId, 'checked_at' => now(), 'review_before' => null])->save();
+        $people = $this->filledPeople($duplicate, $kept, lock: true); // Before the mark is set on the kept entry.
         // Undoing a decision of the review list would hide an entry that has just taken over saves and lists (R9-12).
         $kept->forceFill($fill + ['checked_at' => now(), 'review_before' => null])->save();
         $kept->setAtlasRows($rows);
-        $people = $this->filledPeople($duplicate, $kept, lock: true);
         if ($people !== []) {
             $kept->setPeople($people);
         }
@@ -185,6 +185,10 @@ final class PublicationMerger
         if ($kept->citations === null && $duplicate->citations !== null) {
             $fill += ['citations' => $duplicate->citations, 'citations_on' => $duplicate->citations_on];
         }
+        // A list of people that the team has set comes with its mark, also when it is empty (R9-09).
+        if ($duplicate->people_by_hand && ! $kept->people_by_hand && ! $kept->researchers()->exists()) {
+            $fill['people_by_hand'] = true;
+        }
         // A person has said that this work belongs here, and it is the same work.
         if ($kept->review !== Publication::REVIEWED && $duplicate->review === Publication::REVIEWED) {
             $fill += ['review' => Publication::REVIEWED, 'reviewed_by' => $duplicate->reviewed_by, 'reviewed_at' => $duplicate->reviewed_at];
@@ -214,7 +218,7 @@ final class PublicationMerger
      */
     private function filledPeople(Publication $duplicate, Publication $kept, bool $lock = false): array
     {
-        if ($kept->researchers()->exists()) {
+        if ($kept->people_by_hand || $kept->researchers()->exists()) {
             return [];
         }
 

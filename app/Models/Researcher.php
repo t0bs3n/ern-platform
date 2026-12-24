@@ -38,6 +38,8 @@ class Researcher extends Model
 
     public const STATES = [self::SHOWN, self::HELD, self::OBJECTED];
 
+    public const ORCID = '/\A\d{4}-\d{4}-\d{4}-\d{3}[\dX]\z/';
+
     /** A person without any work is deleted after this many days. Never one who objected. */
     public const KEEP_WITHOUT_WORKS_DAYS = 90;
 
@@ -53,24 +55,7 @@ class Researcher extends Model
     protected static function booted(): void
     {
         static::saving(function (self $person): void {
-            if (! in_array($person->state, self::STATES, true)) {
-                throw new InvalidArgumentException('This state of a person does not exist.');
-            }
-            // Every rule about an objection may read either mark, so there is never one without the other.
-            if (($person->state === self::OBJECTED) !== ($person->objected_at !== null)) {
-                throw new InvalidArgumentException('An objection needs the state and the time.');
-            }
-            // Without them the person could not be recognized again after an objection.
-            if (blank($person->name) || blank($person->family_name)) {
-                throw new InvalidArgumentException('A person needs a name and a family name.');
-            }
-            // Both are unique: an empty text would be taken after the first person.
-            $person->orcid = blank($person->orcid) ? null : $person->orcid;
-            $person->literature_key = blank($person->literature_key) ? null : $person->literature_key;
-            if ($person->orcid !== null && preg_match('/\A\d{4}-\d{4}-\d{4}-\d{3}[\dX]\z/', $person->orcid) !== 1) {
-                throw new InvalidArgumentException('This is not an ORCID.');
-            }
-            $person->match_name = PersonMatch::matchName((string) $person->name, (string) $person->family_name);
+            $person->prepare();
         });
         static::creating(function (self $person): void {
             $person->slug = $person->slug ?: self::uniqueSlug((string) $person->name);
@@ -80,6 +65,29 @@ class Researcher extends Model
                 throw new InvalidArgumentException('The address of a person never changes.');
             }
         });
+    }
+
+    /** The checks and the derived values of every save. The import calls it itself, because a bulk insert does not save models. */
+    public function prepare(): void
+    {
+        if (! in_array($this->state, self::STATES, true)) {
+            throw new InvalidArgumentException('This state of a person does not exist.');
+        }
+        // Every rule about an objection may read either mark, so there is never one without the other.
+        if (($this->state === self::OBJECTED) !== ($this->objected_at !== null)) {
+            throw new InvalidArgumentException('An objection needs the state and the time.');
+        }
+        // Without them the person could not be recognized again after an objection.
+        if (blank($this->name) || blank($this->family_name)) {
+            throw new InvalidArgumentException('A person needs a name and a family name.');
+        }
+        // Both are unique: an empty text would be taken after the first person.
+        $this->orcid = blank($this->orcid) ? null : $this->orcid;
+        $this->literature_key = blank($this->literature_key) ? null : $this->literature_key;
+        if ($this->orcid !== null && preg_match(self::ORCID, $this->orcid) !== 1) {
+            throw new InvalidArgumentException('This is not an ORCID.');
+        }
+        $this->match_name = PersonMatch::matchName((string) $this->name, (string) $this->family_name);
     }
 
     /** @return MorphToMany<Publication, $this> */
@@ -99,7 +107,18 @@ class Researcher extends Model
     {
         // After a clash the check must see what others saved since our transaction began: only a locking read does.
         $taken = fn (string $slug): bool => self::where('slug', $slug)->when($again, fn ($query) => $query->sharedLock())->exists();
-        $base = rtrim(Str::limit(Str::slug(PersonMatch::fold($name)), 110, ''), '-') ?: 'person';
+
+        return self::firstFree(self::slugBase($name), $taken);
+    }
+
+    public static function slugBase(string $name): string
+    {
+        return rtrim(Str::limit(Str::slug(PersonMatch::fold($name)), 110, ''), '-') ?: 'person';
+    }
+
+    /** @param  callable(string): bool  $taken */
+    public static function firstFree(string $base, callable $taken): string
+    {
         for ($slug = $base, $n = 2; $taken($slug); $n++) {
             $slug = $base.'-'.$n;
         }

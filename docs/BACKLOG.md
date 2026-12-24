@@ -3612,7 +3612,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Seeder: 40 invented people with institutions "(example)", among them two with the same name, one held and one who objected.
 - Test: three works are not public, four are; held and objected are not; hidden works do not count; the match table with at least 20 pairs; the clean-up keeps an objection; `toArray()` never holds ORCID, key, `match_name` or state; the author line of a work does not change when its people change.
 
-### [ ] R9-09 Import of people and works
+### [x] R9-09 Import of people and works (2026-12-24)
 - Model: opus
 - Needs: R9-05, R9-07, R9-08
 - Can: The table of the literature database comes into the platform in parts, with a trial run.
@@ -3635,6 +3635,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: none
 - Do: `ern:import-literature abstracts|links {--dry-run}`. Abstracts: matched by conference and folded title, or by literature id at a second run; a row without a match is listed by number and skipped; only empty kinds are filled, through the model; nothing of the printed abstract changes. Links: the whole table is replaced in one transaction, at most 150,000 rows and 5 MB; unknown ids are counted, not refused.
 - Test: match, no match, two matches; a hidden abstract stays hidden; no new publication appears; the withheld talks rule still holds; the links file replaces the old one or changes nothing; wrong kind is refused.
+  - From R9-09: use `PublicationCells::clean()`, `WorkRows`, `ReportsImportRows` and the command that is there; the mark `people_by_hand` counts for abstracts too. The id of an abstract may not be the id of a publication, as the other way round.
 
 ### [ ] R9-11 The button for the import
 - Model: opus
@@ -3665,7 +3666,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: none; wording listed here
 - Do:
   - `/admin/database/people`: search by name, the list "To check (N)" with the held people. A person's page: name, institution, works.
-  - "Take out of the people view": a confirmation page that says what happens and what stays. The effect as in the data model, the record line after the commit.
+  - "Take out of the people view": a confirmation page that says what happens and what stays. The effect as in the data model, the record line after the commit. From R9-09: `App\Atlas\Objection::store()` is the one place for it.
   - "A different person: show" and "The same person" for held people.
   - "These works are by somebody else": tick works, then "Remove from this person" or "Move to a new person". A later import does not undo it.
   - Editor of an entry: "People in the atlas" with suggestions by family name and initial, never ticked by themselves.
@@ -3679,6 +3680,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: Somebody who objected does not come back when an old backup is put back.
 - Mockup: none
 - Do: `researchers-YYYY-MM.txt` in `WithdrawalRecord`, `ReapplyObjections` in `ern:restore-backup` before the site opens, in the order and with the rules of R6-10. Delete the generated files before the restore ends. Counts, the number of lines without a person, and the warning for a backup older than the record. `docs/DEPLOY.md`: what is lost and done again.
+  - From R9-09: an objection that comes with the people file needs a record line too.
   - From R9-08: the objections are applied again before `ern:delete-old-researchers` runs in the restore.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 
@@ -3694,6 +3696,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - ERN abstracts with type "Conference abstract" and their own address. Links through merged entries.
   - The System page and `ern:check-launch`: "Atlas: made on <time>, N works". A run that failed two nights in a row shows on the admin overview.
   - From R9-12: call `BuildStatus` in `ReviewList::decideLocked()` and `undo()` and in `DatabaseAdminController::setStatus()`, so that the atlas follows a decision.
+  - From R9-09: an objection from the people file must delete the files at once, like one from the page.
   - From R9-08: rows of `work_researchers` without a work are removed with the others, and `updated_at` of these people is set, so that their 90 days begin then.
 - Test: the content for the invented seed, number by number; nothing from the list "Never in a file"; a failed run keeps the old build; two runs at once; stale after hide, merge, review, objection; the outdated folder goes; no works at all gives valid empty files; the scheduler has both entries.
 
