@@ -481,6 +481,9 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             ->middleware(['can:administer', 'password.confirm'])->name('admin.members.end');
         Route::post('members/{member}/end', [MembersAdminController::class, 'end'])->whereNumber('member')
             ->middleware(['can:administer', 'password.confirm'])->name('admin.members.end.store');
+        // Remove a wrong link to a person in the atlas (R9-35).
+        Route::delete('members/{member}/atlas', [MembersAdminController::class, 'removeAtlasLink'])->whereNumber('member')
+            ->middleware('can:administer')->name('admin.members.atlas.destroy');
         // "Mark as handled": a request to end the membership is closed, the membership continues.
         Route::delete('members/{member}/end-request', [MembersAdminController::class, 'closeEndRequest'])->whereNumber('member')
             ->name('admin.members.end-request.destroy');

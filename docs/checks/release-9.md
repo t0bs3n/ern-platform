@@ -36,7 +36,7 @@ Do not report any of these as broken. They are not built, on purpose.
 - A page for each method, a sitemap, a button "Copy the address of this view", a link to the atlas in the footer.
 - Joining two rows of one person, and deciding a whole page of works at once.
 - An e-mail for each objection. The overview shows it.
-- A link from a member's researcher page back to the atlas, and a button for admins that removes a member's link.
+- A link from a member's researcher page back to the atlas.
 - A judgment of people or works. The numbers are counts.
 - Ernie (the assistant).
 

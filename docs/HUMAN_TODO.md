@@ -9,12 +9,12 @@ Never type a password, a key or anything from the real member list into Claude C
 The details of each point are further down under its task number. Merge the open pull request first.
 
 **Can be done now, no other step needed**
-- **Atlas (release 9), three things that can start now:** answer question 2 (who reviews the works) in the section "Release 9" at the end of this file, let the other chat make the export (R9-02), and read `docs/privacy-release-9.md` with the board (R9-28). Everything else waits for staging.
+- **Atlas (release 9), three things that can start now:** find the two or three people who review the works, let the other chat make the export (R9-02), and read `docs/privacy-release-9.md` with the board (R9-28). Everything else waits for staging.
 - **Answers for all-inkl support, one ticket** (see "Questions for all-inkl support"): sent-mail copies, database logs (R8-25), SSH and dropped connections (R1-46), the Return-Path of the concern address (R1-17), the mailbox limit (R1-45; R6-17 is done).
 - **R6-16:** ask The Esports Advocate by e-mail for written permission to keep its headlines in the platform; name the editors who check the headlines. The Esports Radar and Esports Pulse only if they give written permission.
 - **R1-60 on staging (5 minutes):** before the next upload, open System, Logs, and write down the times of two lines. After the upload: System shows "Database clock: UTC. This is right.", and the same lines show exactly the same times. If one differs, change nothing and tell Claude.
 - **R1-35:** a separate SSH key for live, stored only in the `live` environment on GitHub; keep the WordPress of `alsob.de` updated.
-- **Second keeper of the backup key** (R1-33): name the board member who keeps the private key with you.
+- **Second keeper of the backup key** (R1-33): ask the second chair of the board whether they keep the private key with you, become the second admin and help on the day of the cutover (planned so on 24 December 2026).
 - **R4-25:** collect each ERNC27 sponsor's logo (PNG or JPEG) and agreement (an e-mail is enough).
 - **R4-26:** the registration details of the ERNC27 host.
 - **R8-26:** the board's list of ordinary and extraordinary members.
@@ -22,8 +22,6 @@ The details of each point are further down under its task number. Merge the open
 - **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` and import the list again (`docs/DEPLOY.md`, "Places in the program").
 - **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
 - **ERNC27 call on the current website, before 4 January 2027:** say in the call text that the deadline is the end of the day anywhere on Earth, and that revised abstracts go by e-mail to ernc@esportsresearch.net. Check that the form there stays open until 5 January, 12:59 German time.
-- **R1-72, three questions:** (1) How long is the record of a declined application kept (date and who decided, no name)? Built: 3 years. (2) Should the About Us entry of a member who has left disappear by itself? Built: the link to the member's page and the photo go, an editor removes the entry. (3) A teaching unit that was never published keeps the speaker's name and slides after the proposal is deleted. Suggestion: delete such a unit by hand when a speaker withdraws.
-- **R1-63, one question:** if a database is lost or the list of switches is damaged, nobody knows what members had switched off. Should the site then open as the backup has it (built so), or hide photo, directory entry and Discord name of all members until they switch them on again?
 
 **Waiting for answers from others**
 - **R5-25:** the ERNC28 dates, strands and the approved call text (until then the ERNC27 call text stands in).
@@ -429,9 +427,9 @@ The press part reads the public news feeds of press websites. No member data goe
 
 ## Release 9: Atlas of esports research
 
-The atlas becomes a part of the platform, with the works of the literature database behind it. One short question is still open.
+The atlas becomes a part of the platform, with the works of the literature database behind it. Both questions are answered.
 
-- **Question 2 (5 minutes).** Say "as recommended" or what you want instead. Question 1 (what an objection takes away) was answered on 24 December 2026.
+- **The questions were answered on 24 December 2026.** Question 1: what an objection takes away. Question 2, as recommended:
   2. Two or three people with the role "Database Lead" review the works, the unclear ones first.
 - **R9-02 The export from the literature database (in your other chat; can start now).**
   1. Give that chat the section "Importing the literature database" of `docs/DEPLOY.md` and the two files `resources/atlas/topics.json` and `resources/atlas/map.json` (the allowed topics, themes, methods and countries). It makes four kinds of files: people, works (in parts of at most 5,000 rows), ERN abstracts, links.

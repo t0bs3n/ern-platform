@@ -160,12 +160,12 @@ None new. The platform sends no name of a researcher anywhere.
 
    This point is closed. The board takes note of it, and the reason is kept in the ERN folder.
 2. **Legal basis.** Proposed: the legitimate interest of ERN and of research in an overview of the field, Art. 6 (1) (f) GDPR. It needs a short written weighing of interests. Points for it: only published works, only from four works on, no search engines on the pages of people, an easy objection without a reason. Points against: people did not ask for it, and the drawing shows who works with whom.
-3. **Who may object for whom.** The form asks for no proof. Recommended: honor every objection, and ask the board only if it looks as if somebody else sent it.
+3. **Who may object for whom.** The form asks for no proof. Answered by Tobi on 24 December 2026: every objection is honored, and the board is asked only if it looks as if somebody else sent it.
 4. **What stays after an objection.** The name in the citation, the family name in the short author line inside the atlas, and the closed row. Confirm all three, and that the row has no end date.
-5. **Somebody who wants the name out of the citation too.** The platform has no button for it. Recommended: the board decides such a request one by one, because a citation without its author is wrong.
-6. **Objections by e-mail or letter.** They come to the board's mailbox, not into the list of the platform. Name who passes them on to the Database Lead within the month.
+5. **Somebody who wants the name out of the citation too.** The platform has no button for it. Answered by Tobi on 24 December 2026: Tobi decides such a request, case by case. A citation without its author is normally wrong.
+6. **Objections by e-mail or letter.** They come to the board's mailbox, not into the list of the platform. Answered by Tobi on 24 December 2026: Tobi passes them on to the Database Lead within the month, until somebody else takes this over.
 7. **The people file on staging.** Allowed by Tobi on 24 December 2026: published names, with the marks of those who objected, behind a password. Confirm, and delete it there after the release check.
 8. **Members and the atlas.** A member who ends the membership or switches off the directory can still stand in the atlas as a researcher. Confirm the sentence in the policy.
-9. **"This is me" is not checked.** A wrong claim shows a link from one person's page to another person's researcher page, to members only. Confirm that the board handles this by e-mail.
+9. **"This is me" is not checked.** A wrong claim shows a link from one person's page to another person's researcher page, to members only. Since R9-35 an admin can remove the link. The member is told by e-mail.
 10. **The literature database outside the platform** (part 8): where it lies, who has it, which AI service has worked on it, and whether that needs a contract.
 11. **Accuracy.** Two people under one name, or one person under two, can happen. The form has a choice for it. Confirm that the database team corrects it in the same month.

@@ -826,6 +826,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: Style rules, two small blocks in `ern.js`, and one new line on the preview of an abstract: "Not submitted yet." No change to what is stored or who may do what.
 - Test: The preview says that nothing was sent; the style rules exist; a check in a browser at 320, 390, 640 and 1280 pixels and on paper.
 
+### [x] R1-75 When the switches are lost, everything stays hidden (2026-12-24)
+- Needs: R1-63, R9-25
+- Can: After a total loss of the database nobody is shown who had switched something off. Decided by Tobi on 24 December 2026.
+- Do: If the members of before or the list of their switches are lost, a restore hides the photo on About Us, the directory entry, the Discord name and the link to the atlas of all members, and says so. If the site was only down, for example after a stopped upload, the members of before are still there: then it warns as before and hides nothing more.
+- Test: A lost database, a missing list, a first try that fails, a stopped upload; what a member switches on again survives the next restore.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.
@@ -3848,6 +3854,13 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: all of the release
 - Do: `docs/checks/release-9.md` in the form of `docs/checks/release-6.md`, about 25 tasks: the four questions on a computer and a phone; an address shared by e-mail; without scripts; an earlier saved search and feed address; "Not reviewed yet" and the filter; ten works compared with their source; the review list; two people under one name; an objection from the form to the person being gone, also after importing the same file again; the member's link seen by a member and by a guest. A list of what is not part of the release.
 - Test: none. The person who checks it in R9-31 is the test.
+
+### [x] R9-35 An admin removes a wrong "This is me" (2026-12-24)
+- Needs: R9-25
+- Can: An admin takes away the link between a member and a person in the atlas. Decided by Tobi on 24 December 2026.
+- Mockup: none
+- Do: A card "Page in the atlas" on the member's page in the admin area, with "Remove the link". One line in the members log, with numbers only. The member can link again.
+- Test: An admin can, every other role and a guest cannot; no name in the log.
 
 ### [H] R9-31 Import and release check on staging
 - Needs: R9-02, R9-11, R9-30

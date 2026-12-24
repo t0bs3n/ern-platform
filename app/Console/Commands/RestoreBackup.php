@@ -156,7 +156,7 @@ class RestoreBackup extends Command
         // Before the safety copy, which may stop this run: what members had switched off (R1-63).
         $switches = app(MemberSwitches::class);
         try {
-            ['off' => $switchesOff, 'known' => $switchesKnown] = $switches->collect($marked, $closed);
+            ['off' => $switchesOff, 'state' => $switchesState] = $switches->collect($marked, $closed);
         } catch (\Throwable $e) {
             $this->reopen($wasDown);
             $this->error($this->listProblem($e, 'switches'));
@@ -201,7 +201,7 @@ class RestoreBackup extends Command
         // From here on the database is not whole until the end. The mark is written first, so that also a killed restore leaves it (R1-62).
         // If the site was down before without a mark, nobody knows whether the state saved now is a good one.
         try {
-            $switches->write($switchesOff, $switchesKnown);
+            $switches->write($switchesOff, $switchesState);
             app(BeforeRestore::class)->write($before);
             $mark->begin($wasDown ? null : $safety);
             // Once more, directly before the database is emptied: somebody can have opened the site by hand while the safety copy was written.
@@ -280,6 +280,7 @@ class RestoreBackup extends Command
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
             // After the ended memberships, whose switches are off already, and before the site comes back (R1-63).
             $switchedOff = $switches->apply($switchesOff);
+            $hidden = $switchesState === MemberSwitches::LOST ? $switches->hideAll() : 0;
             // The cursor of a mailing that was going out is as old as the backup: going on would send to many members a
             // second time. So every open e-mail to all members is stopped (R8-06, decided by Tobi on 9 December 2026).
             $stoppedMailings = MemberMailing::query()->whereIn('status', MemberMailing::ACTIVE)
@@ -325,8 +326,11 @@ class RestoreBackup extends Command
             $this->warn('The reference numbers and roles of before may not be known. Check every role on the System page, and tell Claude before new submissions come in.');
         }
         $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name, link to the atlas): '.$switchedOff.' members.');
-        if (! $switchesKnown) {
-            $this->warn('Not all switches that were off before may be known, so something hidden may be visible again. Ask the members to check "My profile".');
+        if ($switchesState === MemberSwitches::UNSURE) {
+            $this->warn('Not all switches that were off before may be known, so something hidden may be visible again. Ask the members to check "My details".');
+        }
+        if ($switchesState === MemberSwitches::LOST) {
+            $this->warn('What members had switched off is lost, so everything is hidden now: photo on About Us, directory, Discord name and link to the atlas. Members changed: '.$hidden.'. Tell the members today to switch on again under "My details" what they want to show.');
         }
         $this->warn('E-mail addresses that members changed after the backup are back to the old ones, and a new password link would go there. Ask the members today to check their address under "My profile".');
         $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');

@@ -74,7 +74,7 @@ Other places:
 
 `AnonymizeMember::CLEARED_COLUMNS` and `REPLACED_COLUMNS` together name every column of `users`, and `REFERENCES` names every foreign key to `users`. A test fails when a new column or key is in none of them, so whoever adds one has to decide what ending a membership does to it. Member ids without a foreign key are listed in `WITHOUT_FOREIGN_KEY` (`member_mailings.refused_user_id`); a test checks that they exist and have no key.
 
-The members log gets two action words, without a migration: `membership_ended` (actor: the admin, member: the id) and `end_request_closed` ("Mark as handled"). Ids only. A repeat request to end the membership keeps the first date and sends no second e-mail, so the one-month clock cannot be reset by the member.
+The members log also knows `atlas_link_removed` (R9-35, actor: the admin, member: the id). Before that it got two action words, without a migration: `membership_ended` (actor: the admin, member: the id) and `end_request_closed` ("Mark as handled"). Ids only. A repeat request to end the membership keeps the first date and sends no second e-mail, so the one-month clock cannot be reset by the member.
 
 ## Release 1: logs and the team sign-in record (R1-38)
 

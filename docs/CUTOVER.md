@@ -40,16 +40,16 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | The first upload to live brings everything at once: conferences, database, teaching, member area, General Assembly. There is no switch per release. Finish all release checks and the whole privacy policy first, or hide unfinished areas? | Finish them first. If time is short, Claude builds a task that hides an area |
-| 2 | Folder `ern-live` and the address `live.esportsresearch.net`, open to anybody for about a week? | Yes |
+| 1 | The first upload to live brings everything at once: conferences, database, teaching, member area, General Assembly. There is no switch per release. Finish all release checks and the whole privacy policy first, or hide unfinished areas? | Finish them first. If time is short, Claude builds a task that hides an area. **Answered 24 December 2026: finish everything first** |
+| 2 | Folder `ern-live` and the address `live.esportsresearch.net`, open to anybody for about a week? | **Answered 24 December 2026: yes** |
 | 3 | Which day? | See above |
-| 4 | Invitations on the same day or the next morning? | The next morning, after the first night's backup |
-| 5 | Who is the second admin, the second keeper of the backup key, and the helper on the day? | One person from the board for all three |
+| 4 | Invitations on the same day or the next morning? | **Answered 24 December 2026: the next morning,** after the first night's backup |
+| 5 | Who is the second admin, the second keeper of the backup key, and the helper on the day? | **Planned 24 December 2026: the second chair of the board for all three.** They still have to agree |
 | 6 | What do the forms of the old website store: applications, concern reports, reviews? | Look at the names of the forms only. **Concern reports are opened by the Ombudsperson only** |
 | 7 | How long is the copy of the old website kept, by whom, and encrypted? | Public pages without a limit. Personal data encrypted, only what is needed, with an end date set by the board, for example 90 days after ERNC27 |
-| 8 | What happens to applications that are open on the old website on the day? | Decide them before the export. Later ones apply again |
+| 8 | What happens to applications that are open on the old website on the day? | **Answered 24 December 2026: decide them before the export.** Later ones apply again |
 | 9 | Build the open tasks R1-46, R1-50 and R1-51 before the move, as the architecture review advises? | Yes |
-| 10 | One platform mailbox for staging and live? | Yes for now, and no large e-mails from staging |
+| 10 | One platform mailbox for staging and live? | **Answered 24 December 2026: yes for now,** and no large e-mails from staging |
 
 ## Weeks before
 

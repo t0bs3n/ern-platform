@@ -26,6 +26,8 @@ class RestoreSwitchesTest extends TestCase
 {
     use DatabaseMigrations;
 
+    private const OFF = ['show_photo_on_about' => false, 'listed_in_directory' => false, 'show_discord_in_directory' => false];
+
     private const ON = ['show_photo_on_about' => true, 'listed_in_directory' => true, 'show_discord_in_directory' => true];
 
     private User $member;
@@ -275,8 +277,9 @@ class RestoreSwitchesTest extends TestCase
         }
 
         unlink($path);
-        $this->assertStringContainsString('Not all switches that were off before may be known', $this->restore($file));
+        $this->assertStringContainsString('What members had switched off is lost', $this->restore($file));
         $this->assertFalse(app()->isDownForMaintenance());
+        $this->same(self::OFF, $this->member);
     }
 
     public function test_a_failure_while_switching_off_keeps_the_site_closed(): void
@@ -376,8 +379,9 @@ class RestoreSwitchesTest extends TestCase
 
         $this->app->bind(SqlDumper::class, fn () => new SqlDumper);
         $out = $this->restore($file);
-        $this->same(['show_photo_on_about' => false] + self::ON, $this->member);
-        $this->assertStringContainsString('Not all switches that were off before may be known', $out);
+        // The list of the first run is gone, so everything is hidden.
+        $this->same(self::OFF, $this->member);
+        $this->assertStringContainsString('What members had switched off is lost', $out);
     }
 
     public function test_a_list_that_cannot_be_written_stops_before_the_database_changes(): void
@@ -392,13 +396,46 @@ class RestoreSwitchesTest extends TestCase
         $this->assertFalse(app()->isDownForMaintenance());
     }
 
-    public function test_a_lost_database_says_that_the_switches_are_not_known(): void
+    public function test_after_a_lost_database_everything_is_hidden_because_the_switches_are_not_known(): void
     {
+        $this->link(Researcher::factory()->withWorks(4)->create());
+        $changed = DB::table('users')->where(fn ($query) => $query->where('show_photo_on_about', true)->orWhere('listed_in_directory', true)
+            ->orWhere('show_discord_in_directory', true))->count();
         $file = $this->backup();
         Artisan::call('db:wipe', ['--force' => true]);
 
-        $this->assertStringContainsString('Not all switches that were off before may be known', $this->restore($file));
-        $this->same(self::ON, $this->member);
+        $out = $this->restore($file);
+        $this->assertStringContainsString('everything is hidden now: photo on About Us, directory, Discord name and link to the atlas. Members changed: '.$changed.'.', $out);
+        $this->same(self::OFF, $this->member);
+        $this->assertNull($this->linked());
+
+        // Whoever switches something on again keeps it through the next restore.
+        DB::table('users')->where('id', $this->member->id)->update(['listed_in_directory' => true]);
+        $this->assertStringNotContainsString('everything is hidden now', $this->restore($this->backup()));
+        $this->same(['listed_in_directory' => true] + self::OFF, $this->member);
+    }
+
+    public function test_after_a_stopped_upload_the_members_are_still_there_and_nobody_is_hidden(): void
+    {
+        $file = $this->backup();
+        $this->member->forceFill(['show_photo_on_about' => false])->save();
+        Artisan::call('down');
+
+        $out = $this->restore($file);
+        $this->assertStringContainsString('Not all switches that were off before may be known', $out);
+        $this->assertStringNotContainsString('is lost', $out);
+        $this->same(['show_photo_on_about' => false] + self::ON, $this->member);
+    }
+
+    public function test_a_first_try_that_fails_after_a_lost_database_hides_everything_in_the_second(): void
+    {
+        $good = $this->backup();
+        $broken = $this->brokenBackup();
+        Artisan::call('db:wipe', ['--force' => true]);
+        $this->restore($broken, 1);
+
+        $this->assertStringContainsString('What members had switched off is lost', $this->restore($good));
+        $this->same(self::OFF, $this->member);
     }
 
     private function link(?Researcher $person): void
