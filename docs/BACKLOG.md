@@ -3644,7 +3644,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Workflow "Import the literature database" in the form of `import-publications.yml`: site, part (people, works, abstracts, links), step, the word `live` for live, branch main only. `scripts/deploy.sh import-literature` with fixed words. `docs/DEPLOY.md`: layout, order, what to do when it stops.
 - Test: the workflow tests of the other imports for the new file (pinned actions, no free text reaches the server, guard for live, `main` only); every part and step maps to one fixed command.
 
-### [ ] R9-12 The review list
+### [x] R9-12 The review list (2026-12-24)
 - Model: opus
 - Needs: R9-07
 - Can: The database team decides for each work whether it belongs, and corrects its topics in the same step.
@@ -3693,6 +3693,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Topic relations: shared works divided by all works of both topics. Topic circles grow with their number of works at the fixed places. Countries sorted by works.
   - ERN abstracts with type "Conference abstract" and their own address. Links through merged entries.
   - The System page and `ern:check-launch`: "Atlas: made on <time>, N works". A run that failed two nights in a row shows on the admin overview.
+  - From R9-12: call `BuildStatus` in `ReviewList::decideLocked()` and `undo()` and in `DatabaseAdminController::setStatus()`, so that the atlas follows a decision.
   - From R9-08: rows of `work_researchers` without a work are removed with the others, and `updated_at` of these people is set, so that their 90 days begin then.
 - Test: the content for the invented seed, number by number; nothing from the list "Never in a file"; a failed run keeps the old build; two runs at once; stale after hide, merge, review, objection; the outdated folder goes; no works at all gives valid empty files; the scheduler has both entries.
 
