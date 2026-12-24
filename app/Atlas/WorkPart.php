@@ -5,6 +5,7 @@ namespace App\Atlas;
 use App\Models\Publication;
 use App\Models\Researcher;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -60,10 +61,24 @@ final class WorkPart
      * How many of these works each topic, theme or country has.
      *
      * @param  'topic'|'theme'|'country'  $kind
-     * @return array<string, int> Most works first, then in the order of the list.
+     * @return array<string, int> Most works first, then in the order of the files.
      */
     public function count(string $kind): array
     {
+        if ($kind === 'country') {
+            // Equal numbers stand as in the drawing: the country with more works in all first. Both numbers come in one question.
+            [$table, $column] = self::TABLES[$this->kind];
+            $rows = DB::query()->fromSub(PublicWorks::rows('work_countries'), 'every')
+                ->leftJoin($table.' as own', fn (JoinClause $join) => $join->on('own.work_type', '=', 'every.work_type')->on('own.work_id', '=', 'every.work_id')->where('own.'.$column, $this->key))
+                ->groupBy('every.country')->selectRaw('every.country as country, count(*) as total, count(own.work_id) as n')->get()
+                ->sortBy([['total', 'desc'], ['country', 'asc']]);
+            $counts = $rows->where('n', '>', 0)->pluck('n', 'country');
+            if ($this->kind === 'country') {
+                $counts->forget($this->key);
+            }
+
+            return self::most($counts, $rows->pluck('country')->filter(Countries::exists(...))->all());
+        }
         [$table] = self::TABLES[$kind];
         $counts = $this->only(PublicWorks::rows($table), $table)->groupBy($kind)->selectRaw($kind.', count(*) as n')->pluck('n', $kind);
         if ($kind === $this->kind) {
@@ -73,7 +88,6 @@ final class WorkPart
         return self::most($counts, match ($kind) {
             'topic' => Topics::keys(),
             'theme' => Topics::themeKeys(),
-            'country' => collect(Countries::codes())->sort()->values()->all(),
         });
     }
 
@@ -108,6 +122,13 @@ final class WorkPart
         $works = $rows->map(fn ($row) => $found[$row->work_type][$row->work_id] ?? null)->filter()->values();
 
         return new LengthAwarePaginator($works, $total, self::PAGE, $page, ['path' => LengthAwarePaginator::resolveCurrentPath()]);
+    }
+
+    /** @return array<string, int> Every country with public works, in the order of the files: most works first, then by code. */
+    public static function countries(): array
+    {
+        return PublicWorks::rows('work_countries')->groupBy('country')->orderBy('country')->selectRaw('country, count(*) as n')->pluck('n', 'country')
+            ->filter(fn ($works, string $code) => Countries::exists($code))->map(fn ($works) => (int) $works)->sortDesc()->all();
     }
 
     private function only(Builder $query, string $table): Builder

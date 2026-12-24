@@ -3,8 +3,9 @@
     use App\Atlas\Methods;
     use App\Atlas\Topics;
     $count = number_format($numbers['works']).' '.($numbers['works'] === 1 ? 'work' : 'works');
-    $title = $kind === 'country' ? 'Esports research from '.$name : $name;
-    $summary = $count.' on esports '.($kind === 'country' ? 'by authors in '.$name : 'about “'.$name.'”').': main '.($kind === 'topic' ? 'themes' : 'topics').', methods, countries and people.';
+    $title = $kind === 'country' ? 'Esports research: '.$name : $name;
+    // No article is needed this way: "in the United States", but "in Germany".
+    $summary = $name.': '.$count.' on esports '.($kind === 'country' ? 'by authors in this country' : 'about this '.$kind).', with the main '.($kind === 'topic' ? 'themes' : 'topics').', methods, countries and people.';
     $page = $works->currentPage();
     $parent = $kind === 'theme' ? Topics::topicOfTheme($key) : null;
 @endphp
