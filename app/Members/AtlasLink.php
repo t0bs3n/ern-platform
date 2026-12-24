@@ -45,8 +45,13 @@ final class AtlasLink
                 if (! $member->isInDirectory()) {
                     return self::NOT_LISTED;
                 }
-                if (User::query()->where('researcher_id', $person->id)->exists()) {
+                $holder = User::query()->where('researcher_id', $person->id)->first();
+                if ($holder !== null && $holder->isInDirectory()) {
                     return self::TAKEN;
+                }
+                if ($holder !== null) {
+                    // A link left behind, for example by an earlier version of the site. "Already linked" would give the hidden member away.
+                    self::remove($holder->id);
                 }
                 self::write($member->id, $person->id);
 

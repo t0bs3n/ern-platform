@@ -27,6 +27,8 @@ use App\Models\TeamMember;
 use App\Models\TeamSignIn;
 use App\Models\User;
 use App\Teaching\ProposalStatus;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -94,12 +96,20 @@ class ProfileController extends Controller
             $member->show_photo_on_about = $request->boolean('show_photo_on_about');
         }
 
-        $unlinked = StillMember::save($member, function () use ($member): bool {
-            $member->save();
+        try {
+            $unlinked = StillMember::save($member, function () use ($member): bool {
+                $member->save();
 
-            // R9-25: a link from the atlas only while the member is in the directory. A query, because the loaded member can be older.
-            return ! $member->isInDirectory() && AtlasLink::remove($member->id);
-        });
+                // R9-25: a link from the atlas only while the member is in the directory. A query, because the loaded member can be older.
+                return ! $member->isInDirectory() && AtlasLink::remove($member->id);
+            });
+        } catch (QueryException|DeadlockException $e) {
+            // For example an objection to the same person of the atlas in this second. Class and code only: the message holds the details.
+            Log::warning('The details of a member could not be saved.', ['error' => $e::class, 'code' => $e->getCode()]);
+
+            return redirect()->route('members.profile')->withInput($request->safe()->all() + $request->only(['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'show_photo_on_about', 'invite_by_post']))
+                ->with('status', 'Not saved. Please press again.');
+        }
 
         // R8-04: read from the request on purpose, never through fill(). Only the signed-in member's own switch.
         $byPost(null, $member, $request->boolean('invite_by_post'));
@@ -263,9 +273,11 @@ class ProfileController extends Controller
             return redirect()->route('members.profile')->with('status', 'Your request could not be sent, so you are still a member. Please try again later, or write to board@esportsresearch.net.');
         }
 
-        $member->forceFill(['membership_end_requested_at' => now()])->save();
-        // R9-25: from here on the member is not in the directory, so no new link can be made.
-        AtlasLink::remove($member->id);
+        DB::transaction(function () use ($member): void {
+            $member->forceFill(['membership_end_requested_at' => now()])->save();
+            // R9-25: from here on the member is not in the directory, so no new link can be made. Both or neither.
+            AtlasLink::remove($member->id);
+        });
 
         return redirect()->route('members.profile')->with('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');
     }
