@@ -3,6 +3,7 @@
 namespace Tests\Feature\Atlas;
 
 use App\Atlas\Objection;
+use App\Atlas\PeopleDesk;
 use App\Enums\Role;
 use App\Http\Controllers\AtlasReportController;
 use App\Models\DatabaseLog;
@@ -330,6 +331,14 @@ class AtlasReportTest extends TestCase
         $this->assertSame(PublicationReport::OPEN, $report->fresh()->status);
         $this->actingAs($lead)->get('/admin/database/reports')->assertSee('I also stand there as Zed Other.')->assertSee('This person is taken out already.')->assertSee('Close: note read')->assertDontSee('Close without taking out');
         $this->actingAs($lead)->get(route('admin.database.people.show', $person->id))->assertSee('There is still a note to read');
+
+        // The row takes its notes along, so it stays until they are read.
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+        $this->assertSame(PeopleDesk::UNREAD, app(PeopleDesk::class)->delete($person->id, PeopleDesk::stamp($person->fresh()), $admin));
+        $this->assertNotNull($person->fresh());
+        $report->forceFill(['status' => PublicationReport::DONE])->save();
+        app(PeopleDesk::class)->delete($person->id, PeopleDesk::stamp($person->fresh()), $admin);
+        $this->assertNull($person->fresh());
     }
 
     public function test_a_held_person_who_objected_cannot_be_shown(): void
@@ -341,7 +350,7 @@ class AtlasReportTest extends TestCase
         $page = $this->actingAs($lead)->get(route('admin.database.people.show', $person->id))->assertSee('This person asked not to be listed')->getContent();
         preg_match('/name="seen" value="([^"]+)"/', $page, $seen);
         $release = fn () => $this->actingAs($lead)->post(route('admin.database.people.release', $person->id), ['seen' => $seen[1]]);
-        $release();
+        $release()->assertSessionHas('status', PeopleDesk::WANTS_OUT);
         $this->assertSame(Researcher::HELD, $person->fresh()->state);
         $wish->forceFill(['status' => PublicationReport::DONE])->save();
         $release();

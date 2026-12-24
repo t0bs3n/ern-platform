@@ -27,6 +27,8 @@ final class PeopleDesk
 {
     public const OLD_PAGE = 'Nothing changed: somebody else changed this person since you opened the page. Look again, then decide.';
 
+    public const UNREAD = 'Not deleted: there is an open note about this person. Read and close it under Reports first.';
+
     public const WANTS_OUT = 'Not shown: somebody asked that this person is not listed. Read the note under Reports first.';
 
     public const ALREADY_OUT = 'Nothing changed: this person was already taken out.';
@@ -228,6 +230,10 @@ final class PeopleDesk
             abort_unless(self::objected($person), 404);
             if (! self::same($seen, $person)) {
                 return self::OLD_PAGE;
+            }
+            // The notes go with the row, so somebody reads them first.
+            if (PublicationReport::open()->where('researcher_id', $person->id)->whereNotNull('note')->exists()) {
+                return self::UNREAD;
             }
             $person->delete();
             DatabaseLog::write(DatabaseLog::PERSON_DELETED, $user->id, detail: 'person '.$id);

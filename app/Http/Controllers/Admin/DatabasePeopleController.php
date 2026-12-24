@@ -96,7 +96,7 @@ class DatabasePeopleController extends Controller
             return $this->busy($person->id, $e);
         }
 
-        return $message === PeopleDesk::OLD_PAGE ? $this->to($person->id, $message) : redirect()->route('admin.database.people')->with('status', $message);
+        return in_array($message, [PeopleDesk::OLD_PAGE, PeopleDesk::UNREAD], true) ? $this->to($person->id, $message) : redirect()->route('admin.database.people')->with('status', $message);
     }
 
     /** @param  callable(): string  $step */
