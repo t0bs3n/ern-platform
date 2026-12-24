@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Atlas\Work;
 use Database\Factories\PublicationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -23,17 +24,31 @@ use Illuminate\Support\Str;
 ])]
 // The abstract of the publication is for signed-in members only (R2-06): it never leaves through toArray or JSON.
 // Where it came from and when it was asked for (R2-27) stay inside with it.
-#[Hidden(['abstract', 'abstract_source', 'abstract_loaded_at'])]
+// The same for the id in the literature database and for who reviewed the entry (R9-03).
+#[Hidden(['abstract', 'abstract_source', 'abstract_loaded_at', 'literature_id', 'reviewed_by'])]
 class Publication extends Model
 {
     /** @use HasFactory<PublicationFactory> */
     use HasFactory;
+
+    use Work;
 
     public const PUBLISHED = 'published';
 
     public const HIDDEN = 'hidden';
 
     public const MERGED = 'merged';
+
+    /** Where an entry stands in the review (R9-03). Works of the literature database start as `open` or `unclear`. */
+    public const REVIEWED = 'reviewed';
+
+    public const OPEN = 'open';
+
+    public const UNCLEAR = 'unclear';
+
+    public const OUT = 'out';
+
+    public const REVIEWS = [self::REVIEWED, self::OPEN, self::UNCLEAR, self::OUT];
 
     /** The kinds of publication, with the labels of the mockup (js/00-core.js, TYPE). */
     public const TYPES = [
@@ -44,6 +59,9 @@ class Publication extends Model
         'proceedings' => 'Conference paper',
         'thesis' => 'Thesis',
         'working_paper' => 'Working paper',
+        'preprint' => 'Preprint',
+        'abstract' => 'Conference abstract',
+        'other' => 'Other',
     ];
 
     /** The six topics of the mockup's database (data.json, pubs.field). */
@@ -68,7 +86,10 @@ class Publication extends Model
     public const ABSTRACT_SOURCES = ['table', 'crossref', 'openalex', 'editor'];
 
     /** Where the details of an entry came from (shown in "About this entry"). */
-    public const SOURCES = ['import', 'crossref', 'openalex', 'pubmed', 'manual'];
+    public const SOURCES = ['import', 'crossref', 'openalex', 'pubmed', 'manual', 'literature'];
+
+    /** @var array<string, mixed> As in the table, so a new entry says so before it is read again. */
+    protected $attributes = ['review' => self::OPEN];
 
     /**
      * @return array<string, string>
@@ -81,6 +102,9 @@ class Publication extends Model
             'added_at' => 'datetime',
             'checked_at' => 'datetime',
             'abstract_loaded_at' => 'datetime',
+            'reviewed_at' => 'datetime',
+            'citations' => 'integer',
+            'citations_on' => 'date',
         ];
     }
 
@@ -159,6 +183,20 @@ class Publication extends Model
         return $this->belongsTo(Publication::class, 'merged_into_id');
     }
 
+    /** Who reviewed the entry: for the team only, never shown on a public page. @return BelongsTo<User, $this> */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /** A person of the team has checked this entry (R9-03). The first review stays. The caller saves. */
+    public function markReviewed(?int $userId): void
+    {
+        if ($this->review !== self::REVIEWED) {
+            $this->forceFill(['review' => self::REVIEWED, 'reviewed_by' => $userId, 'reviewed_at' => now()]);
+        }
+    }
+
     /** @return BelongsToMany<ReadingList, $this> */
     public function readingLists(): BelongsToMany
     {
@@ -208,12 +246,16 @@ class Publication extends Model
      * is made again, so a clash never ends in an error page.
      *
      * @param  array<string, mixed>  $attributes
+     * @param  array<string, mixed>  $guarded  Fields that no form can set, for example the review.
      */
-    public static function createWithUniqueSlug(array $attributes): self
+    public static function createWithUniqueSlug(array $attributes, array $guarded = []): self
     {
         for ($try = 1; ; $try++) {
             try {
-                return self::create($attributes);
+                $publication = (new self)->fill($attributes)->forceFill($guarded);
+                $publication->save();
+
+                return $publication;
             } catch (UniqueConstraintViolationException $e) {
                 if ($try >= 3 || ! str_contains($e->getMessage(), 'slug')) {
                     throw $e;

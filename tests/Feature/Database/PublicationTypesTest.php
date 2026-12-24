@@ -71,7 +71,7 @@ class PublicationTypesTest extends TestCase
     public function test_the_chips_offer_theses_and_put_working_papers_under_reports_and_papers(): void
     {
         $this->assertSame([['thesis'], 'Theses'], PublicationQuery::TYPE_GROUPS['thesis']);
-        $this->assertSame([['report', 'proceedings', 'working_paper'], 'Reports and papers'], PublicationQuery::TYPE_GROUPS['other']);
+        $this->assertSame([['report', 'proceedings', 'working_paper', 'preprint', 'abstract', 'other'], 'Reports and papers'], PublicationQuery::TYPE_GROUPS['other']);
         Publication::factory()->create(['title' => 'An invented doctoral thesis', 'type' => 'thesis', 'venue' => 'Doctoral dissertation, University of Example (example)']);
         Publication::factory()->create(['title' => 'An invented working paper', 'type' => 'working_paper']);
         Publication::factory()->create(['title' => 'An invented article', 'type' => 'article']);
@@ -89,7 +89,7 @@ class PublicationTypesTest extends TestCase
             ->assertSee('Thesis, published');
     }
 
-    public function test_the_editor_offers_the_seven_kinds(): void
+    public function test_the_editor_offers_the_ten_kinds(): void
     {
         $entry = Publication::factory()->create();
         $lead = User::factory()->withRoles(Role::DatabaseLead)->create();
@@ -100,6 +100,51 @@ class PublicationTypesTest extends TestCase
             $this->assertStringContainsString('value="'.$key.'"', $html);
             $this->assertStringContainsString($label, $html);
         }
-        $this->assertCount(7, Publication::TYPES);
+        $this->assertCount(10, Publication::TYPES);
+    }
+
+    /** @param  array<string, mixed>  $change */
+    private function work(string $type, array $change = []): Publication
+    {
+        return Publication::factory()->make($change + ['type' => $type, 'authors' => 'Example, A.', 'year' => 2024, 'title' => 'A title', 'venue' => 'Venue V (example)', 'doi' => '10.1234/x', 'url' => null]);
+    }
+
+    public function test_citations_of_the_three_new_kinds_with_and_without_a_venue(): void
+    {
+        foreach (['preprint' => 'A title [Preprint].', 'abstract' => 'A title [Conference abstract].', 'other' => 'A title.'] as $type => $title) {
+            $this->assertSame('Example, A. (2024). '.$title.' Venue V (example). https://doi.org/10.1234/x', Citation::apa($this->work($type)));
+            $this->assertSame('Example, A. (2024). '.$title.' https://example.org/x', Citation::apa($this->work($type, ['venue' => '', 'doi' => null, 'url' => 'https://example.org/x'])));
+        }
+        $this->assertSame("@misc{example2024,\n  author = {Example, A.},\n  title = {A title},\n  howpublished = {Venue V (example)},\n  year = {2024},\n  note = {Preprint},\n  doi = {10.1234/x}\n}", Citation::bibtex($this->work('preprint')));
+        $this->assertSame("@inproceedings{example2024,\n  author = {Example, A.},\n  title = {A title},\n  booktitle = {Venue V (example)},\n  year = {2024},\n  note = {Conference abstract},\n  doi = {10.1234/x}\n}", Citation::bibtex($this->work('abstract')));
+        $this->assertSame("@misc{example2024,\n  author = {Example, A.},\n  title = {A title},\n  year = {2024},\n  note = {Conference abstract},\n  url = {https://example.org/x}\n}", Citation::bibtex($this->work('abstract', ['venue' => '', 'doi' => null, 'url' => 'https://example.org/x'])));
+        $this->assertStringNotContainsString('note', Citation::bibtex($this->work('other')));
+    }
+
+    public function test_an_empty_venue_leaves_no_double_point_and_no_empty_field_in_any_kind(): void
+    {
+        foreach (array_keys(Publication::TYPES) as $type) {
+            $this->assertStringNotContainsString('. .', Citation::apa($this->work($type, ['venue' => ''])), $type);
+            $this->assertStringNotContainsString('{}', Citation::bibtex($this->work($type, ['venue' => ''])), $type);
+        }
+        $this->assertSame('Example, A. (2024). Why? https://doi.org/10.1234/x', Citation::apa($this->work('article', ['venue' => '', 'title' => 'Why?'])));
+        $this->assertSame('Example, A. (2024). A title [Thesis]. https://doi.org/10.1234/x', Citation::apa($this->work('thesis', ['venue' => ''])));
+    }
+
+    public function test_a_thesis_of_an_unknown_degree_is_not_called_a_masters_thesis(): void
+    {
+        $bibtex = Citation::bibtex($this->work('thesis', ['venue' => 'Thesis, Sample College (example)']));
+        $this->assertStringStartsWith('@misc{', $bibtex);
+        $this->assertStringContainsString("howpublished = {Thesis, Sample College (example)},\n  year = {2024},\n  note = {Thesis}", $bibtex);
+        $this->assertStringStartsWith('@mastersthesis{', Citation::bibtex($this->work('thesis', ['venue' => 'Master’s thesis, Sample College (example)'])));
+    }
+
+    public function test_the_pages_leave_out_an_empty_venue(): void
+    {
+        $entry = Publication::factory()->withoutVenue()->create(['title' => 'An invented work without a venue', 'authors' => 'Example, A.', 'year' => 2024, 'summary' => null]);
+
+        $this->get('/database/'.$entry->slug)->assertOk()->assertSee('Journal article · 2024</p>', false);
+        // A filter, not a word: the full-text index of the server does not see rows of an open transaction.
+        $this->get('/database?type=article')->assertOk()->assertSee('An invented work without a venue')->assertDontSee(' · </span>', false);
     }
 }

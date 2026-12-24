@@ -194,7 +194,7 @@ One entry of the database. Never deleted by the application: hidden or merged in
 | id | bigint | |
 | slug | string(120), unique | The address `/database/{slug}`, made once from first author's surname and year (`thillier-2026`, then `thillier-2026-b` up to `-z`, then `-27`, `-28` and so on; `entry-<year>` when the surname has no Latin letters). Never changes after creation, not even when the author is corrected. |
 | legacy_id | string(64), nullable, unique | The id on papers.esportsresearch.net, for later redirects. Null for new entries. |
-| type | string(16) | `article`, `book`, `chapter`, `proceedings`, `report` (labels as in the mockup's `TYPE`), and since R2-06 `thesis` ("Thesis") and `working_paper` ("Working paper"): seven keys. |
+| type | string(16) | `article`, `book`, `chapter`, `proceedings`, `report` (labels as in the mockup's `TYPE`), and since R2-06 `thesis` ("Thesis") and `working_paper` ("Working paper"), since R9-03 `preprint` ("Preprint"), `abstract` ("Conference abstract") and `other` ("Other"): ten keys. |
 | title | text | |
 | authors | text | The author line in APA form, as in the mockup's `au` (`Thillier, C., Besombes, N., & Vitiello, D.`). |
 | year | smallint unsigned | |
@@ -1646,6 +1646,8 @@ Personal data in this release:
 - `publication_reports.researcher_id` and its note: who a note is about.
 
 Not stored anywhere: who opened the atlas or a person's page, what was searched in the atlas (it happens in the browser), who sent a note or an objection.
+
+**As built by R9-03** (migrations `2027_02_05_100000` to `2027_02_05_140000`): `work_topics`, `work_themes`, `work_countries`, `work_links` and the new columns of `publications`, `conference_abstracts` and `publication_candidates`. `App\Atlas\Work` is the one writer of the three work tables: it checks every key letter for letter and the limits (3 topics, 12 themes, 20 countries) before it writes. The types are the words `publication` and `abstract` (enforced morph map). The order of the topics of one work is not stored: they show in the order of the list. Entries from before have `review = reviewed` without a date and without a person. The queue, "Add" and the old import set `reviewed`; no form can set the review, the literature id or the citations.
 
 ### The fixed lists (no table)
 

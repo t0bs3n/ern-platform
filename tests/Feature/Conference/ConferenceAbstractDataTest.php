@@ -88,7 +88,7 @@ class ConferenceAbstractDataTest extends TestCase
             'id', 'conference_id', 'ref', 'position', 'title', 'byline', 'authors', 'sections', 'keywords', 'references',
             'format', 'book_page', 'status', 'recording_provider', 'recording_id', 'recording_minutes', 'recording_soon',
             'transcript', 'transcript_checked', 'recording_agreed', 'recording_agreed_source', 'recording_agreed_on',
-            'created_at', 'updated_at',
+            'literature_id', 'method', 'created_at', 'updated_at',
         ], Schema::getColumnListing('conference_abstracts'));
     }
 

@@ -113,6 +113,7 @@ class ImportPublicationsTest extends TestCase
         $this->assertStringContainsString('Twice in the file (skipped): rows 19, 20', $out);
         $this->assertStringContainsString('Imported 18 entries. Completed 0. Skipped 2. The file was deleted from the server. Next: the database team sorts the topics under Database, Entries.', $out);
         $this->assertSame(18, Publication::count());
+        $this->assertSame(18, Publication::where('review', Publication::REVIEWED)->count());
 
         $first = Publication::where('title', 'A study of invented players')->firstOrFail();
         $this->assertSame('import', $first->source);
@@ -252,7 +253,7 @@ class ImportPublicationsTest extends TestCase
             'year too early' => [['year' => '1949'], 'year before 1950 or after 2027'],
             'year too late' => [['year' => '2028'], 'year before 1950 or after 2027'],
             'type missing' => [['type' => ''], 'type missing'],
-            'unknown type' => [['type' => 'blog'], 'type not one of the seven'],
+            'unknown type' => [['type' => 'blog'], 'type not one of the ten'],
             'venue missing' => [['venue' => ''], 'venue missing'],
             'venue too long' => [['venue' => str_repeat('a', 501)], 'venue too long'],
             'thesis venue' => [['type' => 'thesis', 'venue' => 'University of Example (example)'], 'thesis venue not in the form Doctoral dissertation, Institution'],
@@ -343,7 +344,7 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame(1, $code);
         $this->assertStringContainsString('Problems: 2', $out);
         $this->assertStringContainsString('Row 2: year not four digits', $out);
-        $this->assertStringContainsString('Row 3: type not one of the seven', $out);
+        $this->assertStringContainsString('Row 3: type not one of the ten', $out);
         $this->assertStringContainsString('Fix the rows above in the spreadsheet, place the file again and start with a trial run.', $out);
         $this->assertSame(0, Publication::count());
         $this->assertTrue($this->fileIsThere());
@@ -388,7 +389,7 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('Trial run: nothing was written.', $out);
         $this->assertStringContainsString('Ready to import: 18', $out);
-        $this->assertStringContainsString('By type: Journal article 10, Book 1, Book chapter 1, Report 2, Conference paper 1, Thesis 2, Working paper 1', $out);
+        $this->assertStringContainsString('By type: Journal article 10, Book 1, Book chapter 1, Report 2, Conference paper 1, Thesis 2, Working paper 1, Preprint 0, Conference abstract 0, Other 0', $out);
         $this->assertStringContainsString('With an abstract: 2', $out);
         $this->assertStringContainsString('Problems: 0', $out);
         $this->assertSame(0, Publication::count());

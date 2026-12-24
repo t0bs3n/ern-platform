@@ -290,7 +290,7 @@ final class PublicationImportFile
         }
         $type = mb_strtolower($type);
         if (! array_key_exists($type, Publication::TYPES)) {
-            return 'type not one of the seven';
+            return 'type not one of the ten';
         }
 
         $venue = $cells['venue'] ?? null;

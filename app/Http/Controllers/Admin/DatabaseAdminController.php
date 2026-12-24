@@ -117,7 +117,7 @@ class DatabaseAdminController extends Controller
                 'source_id' => $fromCrossref ? $fetched['source_id'] : null,
                 'added_at' => now(),
                 'checked_at' => now(),
-            ]);
+            ], ['review' => Publication::REVIEWED, 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()]);
         } catch (UniqueConstraintViolationException) {
             // Somebody else added the same article between the check of the form and the save.
             return back()->withInput()->withErrors(['doi' => self::DOI_TAKEN]);
@@ -189,6 +189,10 @@ class DatabaseAdminController extends Controller
             return redirect()->route('admin.database.edit', $publication)->with('status', 'Nothing changed: the entry was already '.($to === Publication::HIDDEN ? 'hidden' : 'shown').'.');
         }
 
+        // Works sorted out as unclear or not about esports never stand on the site unmarked: showing one is the review (R9-03).
+        if ($to === Publication::PUBLISHED && in_array($publication->review, [Publication::UNCLEAR, Publication::OUT], true)) {
+            $publication->markReviewed($request->user()->id);
+        }
         $publication->forceFill(['status' => $to, 'checked_at' => now()])->save();
         DatabaseLog::write($action, $request->user()->id, $publication->id);
 

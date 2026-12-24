@@ -101,6 +101,7 @@ class DatabaseController extends Controller
             'pubmed' => 'PubMed',
             'manual' => 'Entered by hand',
             'import' => 'The earlier ERN database',
+            'literature' => 'The ERN literature database',
         ][$source] ?? 'Entered by hand';
     }
 }

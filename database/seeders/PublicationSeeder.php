@@ -33,7 +33,7 @@ class PublicationSeeder extends Seeder
             }
             $added = filled($pub['added'] ?? null) ? $pub['added'].' 09:00:00' : null;
 
-            Publication::create([
+            (new Publication)->fill([
                 'type' => $pub['type'],
                 'title' => $pub['t'],
                 'authors' => $pub['au'],
@@ -47,7 +47,7 @@ class PublicationSeeder extends Seeder
                 'source' => filled($pub['doi'] ?? null) ? 'crossref' : 'manual',
                 'added_at' => $added,
                 'checked_at' => $added,
-            ]);
+            ])->forceFill(['review' => Publication::REVIEWED])->save();
         }
     }
 }

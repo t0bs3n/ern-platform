@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Atlas\Work;
 use App\Casts\KeyedRows;
 use App\Teaching\Recording;
 use App\Teaching\WithheldTalkException;
 use App\Teaching\WithheldTalks;
 use Database\Factories\ConferenceAbstractFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -29,10 +31,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * enforces it. "Publish all drafts" (R4-04) must save each row through the model.
  */
 #[Fillable(['ref', 'position', 'title', 'byline', 'authors', 'sections', 'keywords', 'references', 'format', 'book_page'])]
+#[Hidden(['literature_id'])]
 class ConferenceAbstract extends Model
 {
     /** @use HasFactory<ConferenceAbstractFactory> */
     use HasFactory;
+
+    use Work;
 
     public const DRAFT = 'draft';
 

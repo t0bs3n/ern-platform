@@ -3520,7 +3520,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: none. Can start now.
 - Tobi: See `docs/HUMAN_TODO.md`, R9-02.
 
-### [ ] R9-03 Tables for topics, themes, countries and the review
+### [x] R9-03 Tables for topics, themes, countries and the review (2026-12-24)
 - Model: opus
 - Needs: R9-01
 - Can: Nothing visible yet. An entry can have several topics, themes, a method, countries and a review status.
@@ -3572,7 +3572,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `atlas/atlas.js` (`pWork`, "Found by machine, not yet reviewed by a person.")
 - Do:
   - The tag "Not reviewed yet" on database rows, reading lists, saved library and the publication page. On the page also the sentence "Found by machine, not yet reviewed by a person. Expect mistakes." with a link to "Report a problem with this entry".
-  - "About this entry": "Details from: The ERN literature database", "Added: With the literature database", "Reviewed: Not yet" or the month, never who; "Cited N times (as of December 2026)".
+  - "About this entry": "Details from: The ERN literature database", "Added: With the literature database", "Reviewed: Not yet" or the month, never who (the line is left out for an entry that is reviewed without a date, as all entries from before R9-03 are); "Cited N times (as of December 2026)".
   - `/database`: "N entries, M of them reviewed", with a link that sets the filter.
 - Test: the tag for `open` only; hidden, unclear and out answer 404 to a guest and a member; the page never holds the reviewer's name; counts with and without the filter; feeds and "New articles" hold no entry of the literature database.
 
@@ -3629,7 +3629,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A decision locks the row, reads the state again and refuses an old page ("Nothing changed: somebody else decided this work."). "Belongs" saves the ticked topics too. "Decided in the last 7 days" with "Undo" (back to the state before).
   - Nothing is decided for a whole page at once.
   - The daily queue: an article whose DOI is a hidden work says "This work waits in the review list." with a link.
-  - "Show" under Entries on an unclear or out work sets `reviewed`. Hiding or taking out marks the atlas files as old.
+  - "Show" under Entries on an unclear or out work sets `reviewed` (built with R9-03). Hiding or taking out marks the atlas files as old.
   - No line on the overview for all admins: the number would never be zero.
 - Test: each decision and its undo; two people at once; an unclear work becomes public with its address and stays out of feeds and e-mails; out answers 404; log line with ids only; guest, member, editor, lecture team and conference team are refused on every address.
 
@@ -3662,6 +3662,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `atlas/README.md` (the data files), `atlas/atlas.js` (what the page reads)
 - Do:
   - `ern:build-atlas {--if-stale}` and `App\Atlas\BuildStatus`. Files, times and rules as in the data model. Written into a new folder, checked by reading them back, then the pointer changes. One run at a time, 3 minutes at most, works read in portions.
+  - The nightly run removes rows in `work_topics`, `work_themes`, `work_countries` and `work_links` whose work no longer exists (as in the data model).
   - Topic relations: shared works divided by all works of both topics. Topic circles grow with their number of works at the fixed places. Countries sorted by works.
   - ERN abstracts with type "Conference abstract" and their own address. Links through merged entries.
   - The System page and `ern:check-launch`: "Atlas: made on <time>, N works". A run that failed two nights in a row shows on the admin overview.

@@ -15,7 +15,7 @@
                         <div><dt>Authors</dt><dd>{{ $entry->authors }}</dd></div>
                         <div><dt>Year</dt><dd>{{ $entry->year }}</dd></div>
                         <div><dt>Type</dt><dd>{{ $entry->typeLabel() }}</dd></div>
-                        <div><dt>Journal</dt><dd>{{ $entry->venue }}</dd></div>
+                        <div><dt>Journal</dt><dd>{{ $entry->venue !== '' ? $entry->venue : 'None' }}</dd></div>
                         <div><dt>DOI</dt><dd>{{ $entry->doi ?? 'None' }}</dd></div>
                         <div><dt>Address</dt><dd>{{ $entry->slug }}</dd></div>
                         <div><dt>Language</dt><dd>{{ \App\Models\Publication::LANGUAGES[$entry->language] ?? $entry->language }}</dd></div>

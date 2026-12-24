@@ -280,3 +280,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R1-71: 68 of the 69 public news posts of the old website are on the platform with their full texts. One was left out (decided by Tobi).
 - 2026-12-24 R9-01: The fixed lists of the atlas: topics, themes, methods and countries, with the dotted map of About Us.
 - 2026-12-24 Security update: spomky-labs/pki-framework 1.6.5 (part of the sign-in with passkeys).
+- 2026-12-24 R9-03: The tables of the atlas: topics, themes, countries, method and review status for publications and ERN abstracts, and three new kinds of publication.

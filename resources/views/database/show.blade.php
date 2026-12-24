@@ -1,4 +1,4 @@
-@extends('layouts.site', ['formerr' => 'sent', 'nav' => 'database', 'title' => $publication->title, 'description' => $publication->summary ?: \Illuminate\Support\Str::limit($publication->authors.' ('.$publication->year.'). '.$publication->venue, 150)])
+@extends('layouts.site', ['formerr' => 'sent', 'nav' => 'database', 'title' => $publication->title, 'description' => $publication->summary ?: \Illuminate\Support\Str::limit($publication->authors.' ('.$publication->year.').'.($publication->venue !== '' ? ' '.$publication->venue : ''), 150)])
 
 @php
     use App\Database\Citation;
@@ -18,7 +18,7 @@
         <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('database.index') }}">Database</a></li><li aria-current="page">{{ $publication->typeLabel() }}</li></ol></nav>
         <div class="x-cols">
             <article>
-                <p class="x-small x-muted" style="margin-bottom:.5rem">{{ $publication->typeLabel() }} · {{ $publication->year }} · {{ $publication->venue }}</p>
+                <p class="x-small x-muted" style="margin-bottom:.5rem">{{ $publication->typeLabel() }} · {{ $publication->year }}{{ $publication->venue !== '' ? ' · '.$publication->venue : '' }}</p>
                 <h1>{{ $publication->title }}</h1>
                 <p class="x-muted x-lead">{{ $publication->authors }}</p>
                 <div class="x-item-tags" style="margin-bottom:1.25rem">

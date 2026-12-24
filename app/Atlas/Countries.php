@@ -5,6 +5,9 @@ namespace App\Atlas;
 /** The countries of the atlas with their places on the dotted world map (R9-01), by ISO 3166-1 code. */
 final class Countries
 {
+    /** How many countries of authors one work can have. */
+    public const MAX_PER_WORK = 20;
+
     /** @var array<string, array{name: string, x: float, y: float}>|null */
     private static ?array $all = null;
 

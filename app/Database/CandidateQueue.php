@@ -133,13 +133,14 @@ final class CandidateQueue
             // Only what the form sent is written, so corrections made under Entries in between stay.
             $entry->fill(array_intersect_key($data, $input));
             // It is new again for readers (R2-29): with its old date, a saved search that looked in between would never find it.
+            $entry->markReviewed($user->id);
             $again = $entry->status === Publication::PUBLISHED ? [] : ['added_at' => now()];
             $entry->forceFill($again + ['status' => Publication::PUBLISHED, 'checked_at' => now()])->save();
         } else {
             $entry = Publication::createWithUniqueSlug($data + [
                 'source' => $candidate->source, 'source_id' => $candidate->source_id,
                 'added_at' => now(), 'checked_at' => now(),
-            ]);
+            ], ['review' => Publication::REVIEWED, 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
         }
 
         $candidate->forceFill(['status' => PublicationCandidate::PUBLISHED, 'publication_id' => $entry->id, 'decided_by' => $user->id, 'decided_at' => now()])->save();

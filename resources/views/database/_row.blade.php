@@ -11,7 +11,7 @@
             <span class="x-item-main">
                 <span class="x-item-meta">{{ $publication->typeLabel().' · '.$publication->year.($isNew ? ' · added '.$publication->added_at->format('j F Y') : '') }}</span>
                 <span class="x-item-title">{{ Highlight::mark($publication->title, $words) }}</span>
-                <span class="x-item-by">{{ Highlight::mark($publication->authors, $words) }} · {{ $publication->venue }}</span>
+                <span class="x-item-by">{{ Highlight::mark($publication->authors, $words) }}{{ $publication->venue !== '' ? ' · '.$publication->venue : '' }}</span>
                 <span class="x-item-tags">
                     @if ($isNew)
                         <span class="x-tag">New</span>

@@ -9,6 +9,8 @@ use App\Http\Controllers\AbstractClaimController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
+use App\Models\ConferenceAbstract;
+use App\Models\Publication;
 use App\Models\User;
 use App\Press\DnsHostResolver;
 use App\Press\HostResolver;
@@ -20,6 +22,7 @@ use App\Support\Input;
 use App\Support\LimitKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +60,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // The atlas tables name a work by one of these words, never by a class name (R9-03). Any other model in such a place is refused.
+        Relation::enforceMorphMap(['publication' => Publication::class, 'abstract' => ConferenceAbstract::class]);
+
         // The session table keeps no internet address and no browser details (R1-37). The driver
         // keeps its name `database`, so .env and EndSessions stay as they are.
         Session::extend('database', fn ($app) => new DatabaseSessionHandlerWithoutAddress(

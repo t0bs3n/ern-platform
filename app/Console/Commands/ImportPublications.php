@@ -156,7 +156,7 @@ class ImportPublications extends Command
                         'legacy_id' => null,
                         'added_at' => null,
                         'checked_at' => now(),
-                    ]);
+                    ], ['review' => Publication::REVIEWED]); // By the team, as every entry of the earlier database; nobody noted who and when.
                     $created++;
                     if ($values['doi'] !== null) {
                         $have['doi'][$values['doi']] = $publication->id;

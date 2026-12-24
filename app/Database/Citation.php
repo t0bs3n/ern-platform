@@ -11,19 +11,25 @@ use Normalizer;
  */
 final class Citation
 {
-    /** "Author, A., & Author, B. (2026). Title. Venue. https://doi.org/..." */
+    /** Kinds that APA 7 names in square brackets after the title (R2-06, R9-03). */
+    private const BRACKETS = ['working_paper' => 'Working paper', 'preprint' => 'Preprint', 'abstract' => 'Conference abstract'];
+
+    /** "Author, A., & Author, B. (2026). Title. Venue. https://doi.org/..." An empty venue is left out with its point (R9-03). */
     public static function apa(Publication $p): string
     {
-        // Theses and working papers follow APA 7: the kind stands in square brackets after the title (R2-06).
+        $venue = trim((string) $p->venue);
+        $start = $p->authors.' ('.$p->year.'). '.$p->title;
+        $place = $venue === '' ? '' : ' '.$venue.'.';
+
         if ($p->type === 'thesis') {
-            return $p->authors.' ('.$p->year.'). '.$p->title.' ['.$p->venue.'].'.self::link($p);
+            return $start.' ['.($venue === '' ? 'Thesis' : $venue).'].'.self::link($p);
         }
-        if ($p->type === 'working_paper') {
-            return $p->authors.' ('.$p->year.'). '.$p->title.' [Working paper]. '.$p->venue.'.'.self::link($p);
+        if (isset(self::BRACKETS[$p->type])) {
+            return $start.' ['.self::BRACKETS[$p->type].'].'.$place.self::link($p);
         }
 
-        return $p->authors.' ('.$p->year.'). '.$p->title.(preg_match('/[?!.]\z/u', $p->title) ? ' ' : '. ')
-            .$p->venue.'.'.($p->doi ? ' https://doi.org/'.$p->doi : '');
+        return $start.(preg_match('/[?!.]\z/u', $p->title) ? '' : '.').$place
+            .($p->type === 'other' || $p->doi ? self::link($p) : '');
     }
 
     /** The DOI as an address, or else the https address, with a space in front; empty when there is neither. */
@@ -38,18 +44,49 @@ final class Citation
 
     public static function bibtex(Publication $p): string
     {
-        $kind = ['article' => 'article', 'book' => 'book', 'chapter' => 'incollection', 'proceedings' => 'inproceedings', 'report' => 'techreport',
-            'thesis' => str_starts_with((string) $p->venue, 'Doctoral dissertation') ? 'phdthesis' : 'mastersthesis', 'working_paper' => 'techreport'][$p->type] ?? 'misc';
-        $venue = ['article' => 'journal', 'book' => 'publisher', 'chapter' => 'booktitle', 'proceedings' => 'booktitle', 'report' => 'institution',
-            'thesis' => 'school', 'working_paper' => 'institution'][$p->type] ?? 'howpublished';
-        // A thesis venue reads "Doctoral dissertation, University of X": the school is the part after the first comma.
-        $place = $p->type === 'thesis' && str_contains((string) $p->venue, ', ') ? explode(', ', (string) $p->venue, 2)[1] : $p->venue;
+        $venue = trim((string) $p->venue);
+        [$kind, $field, $place] = match ($p->type) {
+            'article' => ['article', 'journal', $venue],
+            'book' => ['book', 'publisher', $venue],
+            'chapter' => ['incollection', 'booktitle', $venue],
+            'proceedings' => ['inproceedings', 'booktitle', $venue],
+            'report', 'working_paper' => ['techreport', 'institution', $venue],
+            'thesis' => self::thesis($venue),
+            'abstract' => [$venue === '' ? 'misc' : 'inproceedings', 'booktitle', $venue],
+            default => ['misc', 'howpublished', $venue],
+        };
+        $note = match (true) {
+            $p->type === 'preprint' => 'Preprint',
+            $p->type === 'abstract' => 'Conference abstract',
+            $p->type === 'thesis' && $kind === 'misc' => 'Thesis',
+            default => null,
+        };
         $key = preg_replace('/[^a-z]/', '', self::fold(explode(',', $p->authors)[0])).$p->year;
         $authors = preg_replace('/\s*&\s*/u', ' and ', (string) preg_replace('/\.,\s*(&\s*)?/u', '. and ', $p->authors));
 
-        return '@'.$kind.'{'.$key.",\n  author = {".$authors."},\n  title = {".$p->title."},\n  ".$venue.' = {'.$place."},\n  year = {".$p->year.'}'
+        return '@'.$kind.'{'.$key.",\n  author = {".$authors."},\n  title = {".$p->title.'},'
+            .($place !== '' ? "\n  ".$field.' = {'.$place.'},' : '')."\n  year = {".$p->year.'}'
             .($p->type === 'working_paper' ? ",\n  type = {Working paper}" : '')
-            .($p->doi ? ",\n  doi = {".$p->doi.'}' : '')."\n}";
+            .($note !== null ? ",\n  note = {".$note.'}' : '')
+            .($p->doi ? ",\n  doi = {".$p->doi.'}' : '')
+            .(! $p->doi && $p->url && in_array($p->type, ['preprint', 'abstract', 'other'], true) ? ",\n  url = {".$p->url.'}' : '')."\n}";
+    }
+
+    /**
+     * "Doctoral dissertation, University of X" becomes a phdthesis of that school. A venue that names no degree
+     * ("Thesis, University of X", or none) is not called a master's thesis.
+     *
+     * @return array{string, string, string}
+     */
+    private static function thesis(string $venue): array
+    {
+        $kind = match (true) {
+            str_starts_with($venue, 'Doctoral dissertation') => 'phdthesis',
+            preg_match("/\A(Master|Bachelor)['’]s thesis/u", $venue) === 1 => 'mastersthesis',
+            default => null,
+        };
+
+        return $kind === null ? ['misc', 'howpublished', $venue] : [$kind, 'school', str_contains($venue, ', ') ? explode(', ', $venue, 2)[1] : $venue];
     }
 
     /**

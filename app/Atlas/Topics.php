@@ -10,6 +10,11 @@ use App\Models\Publication;
  */
 final class Topics
 {
+    /** How many topics and themes one work can have. */
+    public const MAX_PER_WORK = 3;
+
+    public const MAX_THEMES_PER_WORK = 12;
+
     /**
      * The six topics the database had before (Publication::TOPICS), each as a group of new ones. Saved searches and feed
      * addresses keep the earlier names and find these.

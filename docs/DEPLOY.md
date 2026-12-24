@@ -160,7 +160,7 @@ Going back only switches to a version that really was live. Uploads that stopped
 
 What going back does **not** undo:
 
-- changes to the database by the newer version (new tables or columns stay; data entered since stays). One case matters: R2-27 gives the database search index a sixth column (the keywords). Going back to a version from before R2-27 leaves that index in place, and the old search code then fails on words until the next upload brings R2-27 again.
+- changes to the database by the newer version (new tables or columns stay; data entered since stays). One case matters: R2-27 gives the database search index a sixth column (the keywords). Going back to a version from before R2-27 leaves that index in place, and the old search code then fails on words until the next upload brings R2-27 again. A second case: an entry published by a version from before R9-03 (after going back, or in the two minutes of an upload) counts as not reviewed afterwards. From R9-12 on, the Database Lead can mark it as reviewed.
   The change of the time columns (R1-60) needs nothing: the version before reads and writes them correctly.
 - a first-time content load
 - changes you made to `.env`
@@ -416,7 +416,7 @@ Saved as **CSV UTF-8**, named `publications.csv`. Comma or semicolon both work. 
 | title | yes | Up to 1,000 characters, one line, with letters or digits | `An invented study of players` |
 | authors | yes | APA form: `Surname, A., Surname, B. C., & Surname, D.` (initials only, a comma and `&` before the last author, at most 200 authors). Also accepted: `Example, A., et al.`, a suffix as in `Sample, J., Jr., & Test, C.`, a surname with a prefix or hyphen (`van der Example, J.`, `Example-Sample, A.-M.`), accented letters, and **one organization name** instead of persons (no comma, no semicolon, no `&`, up to 200 characters): `Example Esports Federation (example)`. Refused: `Example, A. and Sample, B.`, `Example, A.; Sample, B.`, `Example, A., Sample, B.` (no `&`), `Example, A. & Sample, B.`, `Example A., Sample, B., & Test, C.`, `Example, Alex` (a first name), a trailing comma, a digit. | `Example, A., Sample, S. B., & Test, C.` |
 | year | yes | Four digits, from 1950 to next year | `2023` |
-| type | yes | One of seven keys (capitals do not count): `article`, `book`, `chapter`, `proceedings`, `report`, `thesis`, `working_paper`. Help for the Omeka kinds: Journal Paper is `article`, Conference Paper is `proceedings`, Book Chapter is `chapter`, Book is `book`, Dissertation, Doctoral Dissertation, Master Thesis and Bachelor Thesis are `thesis`, Working Paper is `working_paper`. **Paper** has no clear kind: decide per row. | `article` |
+| type | yes | One of ten keys (capitals do not count): `article`, `book`, `chapter`, `proceedings`, `report`, `thesis`, `working_paper`, `preprint`, `abstract` (a conference abstract), `other`. Help for the Omeka kinds: Journal Paper is `article`, Conference Paper is `proceedings`, Book Chapter is `chapter`, Book is `book`, Dissertation, Doctoral Dissertation, Master Thesis and Bachelor Thesis are `thesis`, Working Paper is `working_paper`. **Paper** has no clear kind: decide per row. | `article` |
 | venue | yes | Up to 500 characters: journal with volume and issue, publisher, or book. For a **thesis** it must read `Doctoral dissertation, Institution`, `Master's thesis, Institution` or `Bachelor's thesis, Institution`. | `Journal of Invented Studies (example), 3(1)` and `Doctoral dissertation, University of Example (example)` |
 | doi | no | **Bare**: starts with `10.`, no `https://doi.org/` in front. Stored in lower case. | `10.1234/invented.one` |
 | url | no | `https://` only, and **only when there is no DOI** (both given stops the file). Up to 2,048 characters. | `https://example.org/papers/one` |
@@ -716,7 +716,7 @@ Without the 364 ERN conference abstracts, without the 88 that probably do not be
 | language | yes | Two-letter code (ISO 639-1), for example `en`, `de`, `id`. Unknown: `en`, and list the row for Tobi. |
 | open_access | no | `yes`, `no` or empty |
 | keywords | no | The authors' own words, at most 12, each at most 60 characters, no comma inside one |
-| topics | no | 0 to 3 topic keys (the `key` of each topic in `resources/atlas/topics.json`), the best first |
+| topics | no | 0 to 3 topic keys (the `key` of each topic in `resources/atlas/topics.json`). The order does not count |
 | themes | no | 0 to 12 theme keys |
 | method | no | One of `survey`, `qualitative`, `conceptual`, `experiment`, `machine-learning`, `review`, `system-design`, or empty |
 | countries | no | 0 to 20 two-letter codes in capitals (ISO 3166-1, plus `XK` for Kosovo; the list is `resources/atlas/map.json`), where the authors work |
