@@ -24,7 +24,11 @@ use Illuminate\Support\Facades\Log;
 final class PublicationMerger
 {
     /** The fields of the kept entry that are filled from the other entry when empty, with their labels. */
-    public const FILLED = ['doi' => 'DOI', 'topic' => 'Topic', 'summary' => 'Summary', 'keywords' => 'Keywords', 'abstract' => 'Abstract', 'url' => 'Publisher link'];
+    public const FILLED = [
+        'doi' => 'DOI', 'topics' => 'Topics', 'themes' => 'Themes', 'method' => 'Method', 'countries' => 'Countries of the authors',
+        'summary' => 'Summary', 'keywords' => 'Keywords', 'abstract' => 'Abstract', 'url' => 'Publisher link',
+        'citations' => 'Number of citations', 'review' => 'Review', 'literature_id' => 'Connection to the literature database',
+    ];
 
     public const DONE_MESSAGE = 'Merged. The address of the other entry now leads to the kept entry.';
 
@@ -72,7 +76,7 @@ final class PublicationMerger
             'reports' => DB::table('publication_reports')->where('publication_id', $duplicate->id)->count(),
             'units' => count($this->unitIds($duplicate->id)),
             'found' => PublicationCandidate::where('publication_id', $duplicate->id)->where('status', PublicationCandidate::DUPLICATE)->count(),
-            'filled' => array_values(array_intersect_key(self::FILLED, $this->filledFields($duplicate, $kept))),
+            'filled' => array_values(array_intersect_key(self::FILLED, $this->filledFields($duplicate, $kept) + $this->filledRows($duplicate, $kept))),
         ];
     }
 
@@ -136,10 +140,12 @@ final class PublicationMerger
         }
 
         // 9 and 10. Fields of the kept entry, then the duplicate becomes "merged". The duplicate gives up
-        // its DOI first, because a DOI is unique.
+        // its DOI and its id in the literature database first, because both are unique. Topics, themes and countries are copied (R9-05).
         $fill = $this->filledFields($duplicate, $kept);
-        $duplicate->forceFill(['doi' => array_key_exists('doi', $fill) ? null : $duplicate->doi, 'status' => Publication::MERGED, 'merged_into_id' => $keptId, 'checked_at' => now()])->save();
-        $kept->fill(array_intersect_key($fill, self::FILLED))->forceFill(array_diff_key($fill, self::FILLED) + ['checked_at' => now()])->save();
+        $rows = $this->filledRows($duplicate, $kept);
+        $duplicate->forceFill(array_fill_keys(array_keys(array_intersect_key($fill, ['doi' => true, 'literature_id' => true])), null) + ['status' => Publication::MERGED, 'merged_into_id' => $keptId, 'checked_at' => now()])->save();
+        $kept->forceFill($fill + ['checked_at' => now()])->save();
+        $kept->setAtlasRows($rows);
 
         // 11. One line, ids only.
         DatabaseLog::write(DatabaseLog::MERGED, $actor->id, $duplicateId, null, 'into entry '.$keptId);
@@ -155,7 +161,8 @@ final class PublicationMerger
     private function filledFields(Publication $duplicate, Publication $kept): array
     {
         $fill = [];
-        foreach (['doi', 'topic', 'summary', 'keywords'] as $field) {
+        // The earlier topic follows too, without a word in the preview: an old saved search still finds the work.
+        foreach (['doi', 'topic', 'method', 'summary', 'keywords', 'literature_id'] as $field) {
             if (blank($kept->{$field}) && filled($duplicate->{$field})) {
                 $fill[$field] = $duplicate->{$field};
             }
@@ -168,8 +175,30 @@ final class PublicationMerger
         if (blank($kept->url) && filled($duplicate->url) && blank($kept->doi) && ! array_key_exists('doi', $fill)) {
             $fill['url'] = $duplicate->url;
         }
+        // The number of citations comes with its day. 0 is a number.
+        if ($kept->citations === null && $duplicate->citations !== null) {
+            $fill += ['citations' => $duplicate->citations, 'citations_on' => $duplicate->citations_on];
+        }
+        // A person has said that this work belongs here, and it is the same work.
+        if ($kept->review !== Publication::REVIEWED && $duplicate->review === Publication::REVIEWED) {
+            $fill += ['review' => Publication::REVIEWED, 'reviewed_by' => $duplicate->reviewed_by, 'reviewed_at' => $duplicate->reviewed_at];
+        }
 
         return $fill;
+    }
+
+    /**
+     * Topics, themes and countries: each kind is taken over whole when the kept entry has none, and never mixed.
+     *
+     * @return array{topics?: list<string>, themes?: list<string>, countries?: string}
+     */
+    private function filledRows(Publication $duplicate, Publication $kept): array
+    {
+        return array_filter([
+            'topics' => $kept->topicKeys() === [] ? $duplicate->topicKeys() : [],
+            'themes' => $kept->themeKeys() === [] ? $duplicate->themeKeys() : [],
+            'countries' => $kept->countryCodes() === [] ? implode(',', $duplicate->countryCodes()) : '',
+        ]);
     }
 
     /** @return list<int> units with the duplicate as a published reading or in the draft, by id */

@@ -17,9 +17,9 @@
             <guid isPermaLink="true">{{ route('database.show', $entry->slug) }}</guid>
             <pubDate>{{ $entry->added_at->toRssString() }}</pubDate>
             <description>{{ Xml::text($entry->authors).($entry->venue !== '' ? ' · '.Xml::text($entry->venue) : '') }}</description>
-@if ($entry->topic)
-            <category>{{ Xml::text($entry->topic) }}</category>
-@endif
+@foreach ($entry->topicKeys() as $key)
+            <category>{{ Xml::text(\App\Atlas\Topics::label($key)) }}</category>
+@endforeach
         </item>
 @endforeach
     </channel>

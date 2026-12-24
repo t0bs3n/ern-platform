@@ -1,6 +1,6 @@
 {{-- One found article (R2-17): what the search brought, as outside text. Everything is escaped; the abstract is plain text, never Markdown. --}}
 @php
-    $knownTopic = in_array($candidate->suggested_topic, \App\Models\Publication::TOPICS, true);
+    $knownTopic = isset(\App\Atlas\Topics::EARLIER[$candidate->suggested_topic ?? '']);
     $publisher = $candidate->publisherUrl();
 @endphp
 <div class="x-item-main">
@@ -9,7 +9,7 @@
     <span class="x-item-by">{{ $candidate->authors }}</span>
     <span class="x-small x-muted">From {{ $candidate->sourceLabel() }}@if ($publisher) · <a href="{{ $publisher }}" rel="noopener noreferrer">Open at the publisher</a>@endif</span>
     @if ($candidate->esports === true)
-        <span class="x-small">Suggested: esports{{ $knownTopic ? ', '.$candidate->suggested_topic : '' }}</span>
+        <span class="x-small">Suggested: esports{{ $knownTopic ? ', '.$candidate->suggested_topic.' (earlier topic)' : '' }}</span>
     @elseif ($candidate->esports === false)
         <span class="x-small">Suggested: probably not esports @if ($candidate->classifier_note)<span class="x-muted">{{ $candidate->classifier_note }}</span>@endif</span>
     @endif

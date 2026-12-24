@@ -280,7 +280,7 @@
         var HASH = /^[0-9a-f]{64}$/;
         var SEARCH_LIMIT = 50;
         // The parameters of a saved search and the longest value of each (as the server cleans them).
-        var PARAMS = { q: 200, type: 20, topic: 20, years: 20, oa: 20, author: 80, lang: 20 };
+        var PARAMS = { q: 200, type: 20, topic: 40, years: 20, oa: 20, author: 80, lang: 20, theme: 60, reviewed: 20 };
         var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
         var one = function (selector) { return document.querySelector(selector); };
         var saveBoxes = all('[data-browser-save]');

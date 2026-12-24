@@ -181,7 +181,7 @@ class SearchTest extends TestCase
     public function test_the_label_reads_like_the_mockup(): void
     {
         $this->assertSame('Everything', PublicationQuery::fromArray([])->label());
-        $this->assertSame('“esports” · Journal articles · Psychology · 2020 to 2023 · open access · by Scholz',
+        $this->assertSame('“esports” · Journal articles · Psychology (earlier topic) · 2020 to 2023 · open access · by Scholz',
             PublicationQuery::fromArray(['q' => 'esports', 'type' => 'article', 'topic' => 'Psychology', 'years' => 'y20', 'oa' => '1', 'author' => 'Scholz'])->label());
         $this->assertSame(2, PublicationQuery::fromArray(['topic' => 'Psychology', 'oa' => '1', 'q' => 'x'])->filterCount());
     }

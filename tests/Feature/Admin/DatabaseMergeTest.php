@@ -168,7 +168,7 @@ class DatabaseMergeTest extends TestCase
         $candidate = PublicationCandidate::factory()->create(['source' => 'crossref', 'source_id' => 'invented-merged-1', 'doi' => null, 'esports' => true]);
 
         $this->assertNull($this->merge());
-        $outcome = app(CandidateQueue::class)->publish($candidate, ['topic' => 'Psychology'], $this->lead);
+        $outcome = app(CandidateQueue::class)->publish($candidate, ['topic' => 'mental-health'], $this->lead);
 
         $this->assertSame('Not published: the database has this article already.', $outcome->message);
         $this->assertSame($this->kept->id, $candidate->fresh()->publication_id);
@@ -405,5 +405,90 @@ class DatabaseMergeTest extends TestCase
 
         $kept = $this->kept->fresh();
         $this->assertSame(['mine', null, 'editor'], [$kept->keywords, $kept->abstract, $kept->abstract_source]);
+    }
+
+    public function test_empty_kinds_are_filled_whole_and_filled_ones_never_mix(): void
+    {
+        $this->dup->setTopics(['mental-health', 'education']);
+        $this->dup->setThemes(['burnout', 'dota-2']);
+        $this->dup->setCountries(['DE', 'KR']);
+        $this->dup->forceFill(['method' => 'survey'])->save();
+        $this->kept->setTopics(['integrity']);
+
+        $this->assertNull($this->merge());
+
+        $kept = $this->kept->fresh();
+        $this->assertSame([['integrity'], ['burnout', 'dota-2'], ['DE', 'KR'], 'survey'], [$kept->topicKeys(), collect($kept->themeKeys())->sort()->values()->all(), collect($kept->countryCodes())->sort()->values()->all(), $kept->method]);
+        // The merged entry keeps its own rows.
+        $this->assertCount(2, $this->dup->fresh()->topicKeys());
+    }
+
+    public function test_the_literature_id_moves_without_a_clash_and_two_ids_both_stay(): void
+    {
+        $this->dup->forceFill(['literature_id' => 'w1'])->save();
+        $third = Publication::factory()->create();
+        $third->forceFill(['literature_id' => 'w2'])->save();
+
+        $this->assertNull($this->merge());
+        $this->assertSame([null, 'w1'], [$this->dup->fresh()->literature_id, $this->kept->fresh()->literature_id]);
+
+        $this->assertNull($this->merge($third));
+        $this->assertSame(['w2', 'w1'], [$third->fresh()->literature_id, $this->kept->fresh()->literature_id]);
+    }
+
+    public function test_citations_move_with_their_day_and_zero_counts_as_a_number(): void
+    {
+        $this->dup->forceFill(['citations' => 7, 'citations_on' => '2026-12-01'])->save();
+        $third = Publication::factory()->create();
+        $third->forceFill(['citations' => 99, 'citations_on' => '2026-12-05'])->save();
+
+        $this->merge();
+        $this->assertSame([7, '2026-12-01'], [$this->kept->fresh()->citations, $this->kept->fresh()->citations_on->toDateString()]);
+        $this->kept->forceFill(['citations' => 0])->save();
+        $this->merge($third);
+        $this->assertSame(0, $this->kept->fresh()->citations);
+    }
+
+    public function test_a_review_is_carried_over_and_two_open_entries_stay_open(): void
+    {
+        $this->kept->forceFill(['review' => Publication::OPEN])->save();
+        $third = Publication::factory()->create();
+        $third->forceFill(['review' => Publication::OPEN])->save();
+
+        $this->merge($third);
+        $this->assertSame(Publication::OPEN, $this->kept->fresh()->review);
+
+        $this->dup->forceFill(['review' => Publication::REVIEWED, 'reviewed_by' => $this->lead->id, 'reviewed_at' => '2026-05-01 10:00:00'])->save();
+        $this->merge();
+        $kept = $this->kept->fresh();
+        $this->assertSame([Publication::REVIEWED, $this->lead->id, '2026-05-01'], [$kept->review, $kept->reviewed_by, $kept->reviewed_at->toDateString()]);
+    }
+
+    public function test_an_old_saved_search_still_finds_the_kept_entry(): void
+    {
+        $this->kept->forceFill(['topic' => null])->save();
+        $this->dup->forceFill(['topic' => 'Law and governance'])->save();
+
+        $this->assertNotContains('Topics', app(PublicationMerger::class)->preview($this->dup, $this->kept)['filled']);
+        $this->merge();
+
+        $this->assertSame([$this->kept->id], Publication::published()->aboutTopic('Law and governance')->pluck('id')->all());
+    }
+
+    public function test_a_failed_merge_changes_no_work_row(): void
+    {
+        $this->dup->setTopics(['mental-health']);
+        $this->dup->forceFill(['literature_id' => 'w1', 'citations' => 7])->save();
+        // The last step of the merge fails, after everything was written.
+        DatabaseLog::creating(fn () => throw new \RuntimeException('Stopped for the test.'));
+
+        try {
+            $this->merge();
+            $this->fail('The merge must stop.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Stopped for the test.', $e->getMessage());
+        }
+        $this->assertSame([[], null, null], [$this->kept->fresh()->topicKeys(), $this->kept->fresh()->literature_id, $this->kept->fresh()->citations]);
+        $this->assertSame([['mental-health'], 'w1', Publication::PUBLISHED], [$this->dup->fresh()->topicKeys(), $this->dup->fresh()->literature_id, $this->dup->fresh()->status]);
     }
 }

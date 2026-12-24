@@ -160,7 +160,7 @@ Going back only switches to a version that really was live. Uploads that stopped
 
 What going back does **not** undo:
 
-- changes to the database by the newer version (new tables or columns stay; data entered since stays). One case matters: R2-27 gives the database search index a sixth column (the keywords). Going back to a version from before R2-27 leaves that index in place, and the old search code then fails on words until the next upload brings R2-27 again.
+- changes to the database by the newer version (new tables or columns stay; data entered since stays). One case matters: R2-27 gives the database search index a sixth column (the keywords). Going back to a version from before R2-27 leaves that index in place, and the old search code then fails on words until the next upload brings R2-27 again. A second case: an entry published by a version from before R9-03 (after going back, or in the two minutes of an upload) counts as not reviewed afterwards. From R9-12 on, the Database Lead can mark it as reviewed.
   The change of the time columns (R1-60) needs nothing: the version before reads and writes them correctly.
 - a first-time content load
 - changes you made to `.env`
@@ -416,12 +416,12 @@ Saved as **CSV UTF-8**, named `publications.csv`. Comma or semicolon both work. 
 | title | yes | Up to 1,000 characters, one line, with letters or digits | `An invented study of players` |
 | authors | yes | APA form: `Surname, A., Surname, B. C., & Surname, D.` (initials only, a comma and `&` before the last author, at most 200 authors). Also accepted: `Example, A., et al.`, a suffix as in `Sample, J., Jr., & Test, C.`, a surname with a prefix or hyphen (`van der Example, J.`, `Example-Sample, A.-M.`), accented letters, and **one organization name** instead of persons (no comma, no semicolon, no `&`, up to 200 characters): `Example Esports Federation (example)`. Refused: `Example, A. and Sample, B.`, `Example, A.; Sample, B.`, `Example, A., Sample, B.` (no `&`), `Example, A. & Sample, B.`, `Example A., Sample, B., & Test, C.`, `Example, Alex` (a first name), a trailing comma, a digit. | `Example, A., Sample, S. B., & Test, C.` |
 | year | yes | Four digits, from 1950 to next year | `2023` |
-| type | yes | One of seven keys (capitals do not count): `article`, `book`, `chapter`, `proceedings`, `report`, `thesis`, `working_paper`. Help for the Omeka kinds: Journal Paper is `article`, Conference Paper is `proceedings`, Book Chapter is `chapter`, Book is `book`, Dissertation, Doctoral Dissertation, Master Thesis and Bachelor Thesis are `thesis`, Working Paper is `working_paper`. **Paper** has no clear kind: decide per row. | `article` |
+| type | yes | One of ten keys (capitals do not count): `article`, `book`, `chapter`, `proceedings`, `report`, `thesis`, `working_paper`, `preprint`, `abstract` (a conference abstract), `other`. Help for the Omeka kinds: Journal Paper is `article`, Conference Paper is `proceedings`, Book Chapter is `chapter`, Book is `book`, Dissertation, Doctoral Dissertation, Master Thesis and Bachelor Thesis are `thesis`, Working Paper is `working_paper`. **Paper** has no clear kind: decide per row. | `article` |
 | venue | yes | Up to 500 characters: journal with volume and issue, publisher, or book. For a **thesis** it must read `Doctoral dissertation, Institution`, `Master's thesis, Institution` or `Bachelor's thesis, Institution`. | `Journal of Invented Studies (example), 3(1)` and `Doctoral dissertation, University of Example (example)` |
 | doi | no | **Bare**: starts with `10.`, no `https://doi.org/` in front. Stored in lower case. | `10.1234/invented.one` |
 | url | no | `https://` only, and **only when there is no DOI** (both given stops the file). Up to 2,048 characters. | `https://example.org/papers/one` |
 | language | no | One of the 20 codes: `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `no`, `da`, `fi`, `pl`, `tr`, `ru`, `zh`, `ja`, `ko`, `id`, `hr`, `el`. Empty means `en`. More codes are added when Tobi names them. | `de` |
-| topic | no | **Leave it empty.** The database team sorts the topics later under Database, Entries ("Not sorted yet"). If filled, it must be exactly one of the six topics. | |
+| topic | no | **Leave it empty.** The database team sorts the topics later under Database, Entries ("Not sorted yet"). If filled, it must be exactly one of the 20 keys in `resources/atlas/topics.json`, for example `mental-health`. | |
 | open_access | no | `yes`, `no` or empty (capitals do not count) | `yes` |
 | abstract | no | The abstract of the publication as plain text. Separate paragraphs with an empty line. At most 10,000 characters. Shown to signed-in members only, under "Abstract from the publication". The Omeka export has none: leave the column out, and see "Loading abstracts by DOI" below. | `First paragraph.` then an empty line, then `Second paragraph.` |
 | keywords | no | The authors' own keywords, **separated by semicolons, never by commas** (a comma stops the file). At most 12, each at most 60 characters, with letters or digits. Take them from the Omeka tags and change the commas between them to semicolons. A tag that is on nearly every entry, like `esports`, adds nothing: leave it out. Spaces are folded, empty parts and repeats (capitals do not count) are dropped. Shown to everyone on the entry's page, and found by the search. | `motivation; team play; sleep` |
@@ -672,3 +672,92 @@ Never on staging. You need one key holder with the private key file and a comput
 6. Put `db-<date>.sql.gz` into `shared/storage/app/backups/` with the file manager.
 7. Start **Restore a backup** with that file name, as in "Restoring a backup", for live.
 8. Afterwards delete the unzipped files and the `.zip` from your computer. They hold personal data: never send them by e-mail and never put them into GitHub.
+
+## Importing the literature database (staging first, then live)
+
+Four kinds of files, all **CSV UTF-8**, comma or semicolon between the columns, the first row names the columns in small letters. Every column listed must be there, also when it is empty; any other column stops the file. Several values in one cell are separated by a **semicolon** and the cell stands in quotation marks. One wrong row stops the whole file. No cell holds a line break, HTML or a control character. **No abstracts in any file.**
+
+Order: people, works (all parts), abstracts, links. At most 5,000 rows and 10 MB per file (links: 150,000 rows, 5 MB). The ids (`literature_id`, `person`) must be the same in every later export.
+
+### 1. `literature-people.csv`
+
+One row per person with at least three works in the works and abstracts files together.
+
+| Column | Needed | Form |
+|---|---|---|
+| person | yes | 1 to 32 letters a to z, digits, hyphen. Unique. Never used again for somebody else. |
+| name | yes | As shown, given name first, at most 150 characters |
+| family_name | yes | For matching, at most 100 characters |
+| institution | no | The latest one known, at most 200 characters |
+| orcid | no | `0000-0000-0000-0000`, no web address. Unique in the file. |
+| objected | no | `yes` for a person who does not want to be named, otherwise empty |
+
+    person,name,family_name,institution,orcid,objected
+    p1001,Alex Example,Example,University of Example (example),,
+    p1002,Sam B. Sample,Sample,Sample Institute (example),,
+    p1003,Kim van der Test,van der Test,,,yes
+
+When it is not certain that two names are one person, make **two** people. Two people under one name do more harm than one person under two.
+
+### 2. `literature-works.csv` (part 1, 2, 3, each placed under this name)
+
+Without the 364 ERN conference abstracts, without the 88 that probably do not belong, with the 2,718 unclear ones: about 12,240 rows.
+
+| Column | Needed | Form |
+|---|---|---|
+| literature_id | yes | 1 to 32 letters a to z, digits, hyphen. Unique over all parts. |
+| title | yes | At most 1,000 characters |
+| authors | yes | The full APA line as in "Importing the old database": `Example, A., & Sample, S. B.`, up to 200 authors, or one organization. "et al." only when the source has no more names. |
+| year | yes | Four digits, 1950 to next year. A work without a year stays out. |
+| type | yes | `article`, `book`, `chapter`, `proceedings` (conference paper), `abstract` (conference abstract of another conference), `preprint`, `report`, `thesis`, `other`. `working_paper` exists too. |
+| venue | no | At most 500 characters. Empty when unknown, never "unknown" or "n/a". Thesis: `Doctoral dissertation, Institution`, `Master's thesis, Institution`, `Bachelor's thesis, Institution`, or `Thesis, Institution` when the degree is not known. |
+| doi | no | Starts with `10.`, small letters, no web address in front, at most 255 characters. Unique over all parts. |
+| url | no | `https://` only, only when there is no DOI, at most 2,048 characters. An `http` address: try `https`; if that does not open, leave it empty. |
+| language | yes | Two-letter code (ISO 639-1), for example `en`, `de`, `id`. Unknown: `en`, and list the row for Tobi. |
+| open_access | no | `yes`, `no` or empty |
+| keywords | no | The authors' own words, at most 12, each at most 60 characters, no comma inside one |
+| topics | no | 0 to 3 topic keys (the `key` of each topic in `resources/atlas/topics.json`). The order does not count |
+| themes | no | 0 to 12 theme keys |
+| method | no | One of `survey`, `qualitative`, `conceptual`, `experiment`, `machine-learning`, `review`, `system-design`, or empty |
+| countries | no | 0 to 20 two-letter codes in capitals (ISO 3166-1, plus `XK` for Kosovo; the list is `resources/atlas/map.json`), where the authors work |
+| people | no | The ids of the people file, in the order of the author line. Authors without an id are left out. |
+| citations | no | A whole number, or empty when unknown (not 0) |
+| citations_on | with citations | `YYYY-MM-DD`, the day the number was read |
+| review | yes | `reviewed` (the curated ERN collection), `open` (found by machine, looks right), `unclear` |
+
+**Theme keys** are the names of `topics.json` in small letters, without accents, everything else than letters and digits as one hyphen: `Match-fixing and corruption` is `match-fixing-and-corruption`. Eight names change to US spelling first: `sedentary-behavior`, `prize-money-and-labor-markets`, `consumer-behavior`, `toxic-behavior`, `teams-and-organizations-as-firms`, `labor-and-working-conditions`, `professionalization`, `visualization-and-dashboards`.
+
+    literature_id,title,authors,year,type,venue,doi,url,language,open_access,keywords,topics,themes,method,countries,people,citations,citations_on,review
+    w00001,An invented study of tired players,"Example, A., & Sample, S. B.",2025,article,"Journal of Invented Studies (example), 3(1)",10.1234/invented.one,,en,yes,"sleep; fatigue","health-and-exercise; mental-health","sleep; burnout",survey,"DE; SE","p1001; p1002",12,2026-12-24,open
+    w00002,Rules for an invented league,"Test, K.",2021,thesis,"Doctoral dissertation, University of Example (example)",,https://example.org/theses/2,de,no,,law-and-regulation,"regulation; tax",conceptual,DE,,,,reviewed
+    w00003,A report nobody can place,Example Esports Federation (example),2019,report,,,,en,,,,,,,,,,unclear
+
+### 3. `literature-abstracts.csv`
+
+The ERN conference abstracts, which the platform has already.
+
+| Column | Needed | Form |
+|---|---|---|
+| literature_id | yes | As above, unique over works and abstracts |
+| conference | yes | The short name in small letters, for example `ernc26` |
+| title | yes | Exactly as printed in the Book of Abstracts |
+| topics, themes, method, countries, people | no | As above |
+
+    literature_id,conference,title,topics,themes,method,countries,people
+    a00001,ernc26,An invented talk about coaches,teams-and-coaching,coaching,qualitative,DE,p1001
+
+### 4. `literature-links.csv`
+
+| Column | Needed | Form |
+|---|---|---|
+| from | yes | A `literature_id` of a work or an abstract |
+| to | yes | Another one |
+| kind | yes | `cites` (from cites to) or `similar` (at most 8 per work) |
+
+    from,to,kind
+    w00001,w00002,cites
+    w00001,a00001,similar
+
+### Before the files are handed over
+
+The other chat checks and reports: every id unique; every id in `people`, `from` and `to` exists; every topic, theme, method and country key is in the lists; no DOI twice; no row with both a DOI and an address; the number of rows by type and by review, next to the numbers of the pre-alpha (9,886 shown, 2,154 of them reviewed including the 364 ERN abstracts).

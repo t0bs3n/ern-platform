@@ -2,6 +2,10 @@
 
 namespace App\Models;
 
+use App\Atlas\Countries;
+use App\Atlas\Topics;
+use App\Atlas\Work;
+use App\Search\PublicationQuery;
 use Database\Factories\PublicationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -18,22 +22,36 @@ use Illuminate\Support\Str;
  * public. Entries are hidden or merged, never deleted, so shared links keep working.
  */
 #[Fillable([
-    'type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'topic', 'open_access',
+    'type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'open_access',
     'summary', 'abstract', 'keywords', 'source', 'source_id', 'legacy_id', 'added_at', 'checked_at',
 ])]
 // The abstract of the publication is for signed-in members only (R2-06): it never leaves through toArray or JSON.
 // Where it came from and when it was asked for (R2-27) stay inside with it.
-#[Hidden(['abstract', 'abstract_source', 'abstract_loaded_at'])]
+// The same for the id in the literature database and for who reviewed the entry (R9-03).
+#[Hidden(['abstract', 'abstract_source', 'abstract_loaded_at', 'literature_id', 'reviewed_by'])]
 class Publication extends Model
 {
     /** @use HasFactory<PublicationFactory> */
     use HasFactory;
+
+    use Work;
 
     public const PUBLISHED = 'published';
 
     public const HIDDEN = 'hidden';
 
     public const MERGED = 'merged';
+
+    /** Where an entry stands in the review (R9-03). Works of the literature database start as `open` or `unclear`. */
+    public const REVIEWED = 'reviewed';
+
+    public const OPEN = 'open';
+
+    public const UNCLEAR = 'unclear';
+
+    public const OUT = 'out';
+
+    public const REVIEWS = [self::REVIEWED, self::OPEN, self::UNCLEAR, self::OUT];
 
     /** The kinds of publication, with the labels of the mockup (js/00-core.js, TYPE). */
     public const TYPES = [
@@ -44,16 +62,9 @@ class Publication extends Model
         'proceedings' => 'Conference paper',
         'thesis' => 'Thesis',
         'working_paper' => 'Working paper',
-    ];
-
-    /** The six topics of the mockup's database (data.json, pubs.field). */
-    public const TOPICS = [
-        'Business and management',
-        'Health and performance',
-        'Law and governance',
-        'Media and culture',
-        'Methods and foundations',
-        'Psychology',
+        'preprint' => 'Preprint',
+        'abstract' => 'Conference abstract',
+        'other' => 'Other',
     ];
 
     /** Languages the language filter offers (ISO 639-1). The import may add more. */
@@ -68,7 +79,10 @@ class Publication extends Model
     public const ABSTRACT_SOURCES = ['table', 'crossref', 'openalex', 'editor'];
 
     /** Where the details of an entry came from (shown in "About this entry"). */
-    public const SOURCES = ['import', 'crossref', 'openalex', 'pubmed', 'manual'];
+    public const SOURCES = ['import', 'crossref', 'openalex', 'pubmed', 'manual', 'literature'];
+
+    /** @var array<string, mixed> As in the table, so a new entry says so before it is read again. */
+    protected $attributes = ['review' => self::OPEN];
 
     /**
      * @return array<string, string>
@@ -81,6 +95,9 @@ class Publication extends Model
             'added_at' => 'datetime',
             'checked_at' => 'datetime',
             'abstract_loaded_at' => 'datetime',
+            'reviewed_at' => 'datetime',
+            'citations' => 'integer',
+            'citations_on' => 'date',
         ];
     }
 
@@ -153,10 +170,77 @@ class Publication extends Model
         $query->where($query->qualifyColumn('status'), self::PUBLISHED);
     }
 
+    /**
+     * Entries with this topic. One of the six earlier names finds its group of new topics, and every entry that had the
+     * name before, also when it got other topics since: an old saved search finds what it always found.
+     * The brackets around "or" matter: without them a hidden entry could be found.
+     *
+     * @param  Builder<Publication>  $query
+     */
+    public function scopeAboutTopic(Builder $query, string $topic): void
+    {
+        $query->where(function (Builder $where) use ($topic): void {
+            $where->whereHas('workTopics', fn (Builder $row) => $row->whereIn('topic', PublicationQuery::topicKeys($topic)));
+            if (isset(Topics::EARLIER[$topic])) {
+                $where->orWhere($where->qualifyColumn('topic'), $topic);
+            }
+        });
+    }
+
+    /** @param  Builder<Publication>  $query */
+    public function scopeAboutTheme(Builder $query, string $theme): void
+    {
+        $query->whereHas('workThemes', fn (Builder $row) => $row->where('theme', $theme));
+    }
+
     /** @return BelongsTo<Publication, $this> */
     public function mergedInto(): BelongsTo
     {
         return $this->belongsTo(Publication::class, 'merged_into_id');
+    }
+
+    /** Who reviewed the entry: for the team only, never shown on a public page. @return BelongsTo<User, $this> */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /** A person of the team has checked this entry (R9-03). The first review stays. The caller saves. */
+    public function markReviewed(?int $userId): void
+    {
+        if ($this->review !== self::REVIEWED) {
+            $this->forceFill(['review' => self::REVIEWED, 'reviewed_by' => $userId, 'reviewed_at' => now()]);
+        }
+    }
+
+    /**
+     * What stands in the tables beside the entry, for the mark of a form (SeenStamp): only a page that showed the
+     * topics, themes and countries of now can save.
+     *
+     * @return array{list<string>, list<string>, list<string>}
+     */
+    public function atlasStamp(): array
+    {
+        return [$this->topicKeys(), $this->themeKeys(), $this->countryCodes()];
+    }
+
+    /**
+     * Writes the topics, themes and countries that checked form data holds (R9-05). A kind that is not in the data stays as
+     * it is. The entry is saved already and the caller holds its lock.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function setAtlasRows(array $data): void
+    {
+        if (array_key_exists('topics', $data)) {
+            $this->setTopics($data['topics'] ?? []);
+        }
+        if (array_key_exists('themes', $data)) {
+            $this->setThemes($data['themes'] ?? []);
+        }
+        if (array_key_exists('countries', $data)) {
+            $this->setCountries(Countries::parse((string) $data['countries'])['codes']);
+        }
     }
 
     /** @return BelongsToMany<ReadingList, $this> */
@@ -185,19 +269,21 @@ class Publication extends Model
      * "thillier-2026", then "thillier-2026-b" up to "-z" for further entries, and after that
      * "-27", "-28" and so on (docs/DATA_MODEL.md).
      */
-    public static function uniqueSlug(string $authors, int $year): string
+    public static function uniqueSlug(string $authors, int $year, bool $again = false): string
     {
+        // After a clash the check must see what others saved since our transaction began: only a locking read does.
+        $taken = fn (string $slug): bool => self::where('slug', $slug)->when($again, fn (Builder $query) => $query->sharedLock())->exists();
         $base = rtrim(Str::limit(Str::slug(Str::ascii(self::firstSurname($authors))), 100, ''), '-') ?: 'entry';
         $base .= '-'.$year;
 
         $candidates = array_merge([$base], array_map(fn ($l) => $base.'-'.$l, range('b', 'z')));
         foreach ($candidates as $slug) {
-            if (! self::where('slug', $slug)->exists()) {
+            if (! $taken($slug)) {
                 return $slug;
             }
         }
         for ($n = 27; ; $n++) {
-            if (! self::where('slug', $base.'-'.$n)->exists()) {
+            if (! $taken($base.'-'.$n)) {
                 return $base.'-'.$n;
             }
         }
@@ -208,12 +294,19 @@ class Publication extends Model
      * is made again, so a clash never ends in an error page.
      *
      * @param  array<string, mixed>  $attributes
+     * @param  array<string, mixed>  $guarded  Fields that no form can set, for example the review.
      */
-    public static function createWithUniqueSlug(array $attributes): self
+    public static function createWithUniqueSlug(array $attributes, array $guarded = []): self
     {
         for ($try = 1; ; $try++) {
             try {
-                return self::create($attributes);
+                $publication = (new self)->fill($attributes)->forceFill($guarded);
+                if ($try > 1) {
+                    $publication->slug = self::uniqueSlug($publication->authors, $publication->year, again: true);
+                }
+                $publication->save();
+
+                return $publication;
             } catch (UniqueConstraintViolationException $e) {
                 if ($try >= 3 || ! str_contains($e->getMessage(), 'slug')) {
                     throw $e;

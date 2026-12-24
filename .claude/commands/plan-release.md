@@ -1,6 +1,6 @@
 ---
 description: Turn the outline of a release into detailed tasks
-argument-hint: <release number, 2 to 8>
+argument-hint: <release number, 2 to 9>
 ---
 
 Plan release $ARGUMENTS. Write no application code.

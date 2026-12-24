@@ -278,7 +278,11 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R1-70: Old addresses lead to their new page in one step, and www leads to the address without www.
 - 2026-12-22 R1-23 (Claude's part): The plan for the move to the new platform, `docs/CUTOVER.md`. The move itself waits for Tobi.
 - 2026-12-22 R1-71: 68 of the 69 public news posts of the old website are on the platform with their full texts. One was left out (decided by Tobi).
+- 2026-12-24 R9-01: The fixed lists of the atlas: topics, themes, methods and countries, with the dotted map of About Us.
+- 2026-12-24 Security update: spomky-labs/pki-framework 1.6.5 (part of the sign-in with passkeys).
+- 2026-12-24 R9-03: The tables of the atlas: topics, themes, countries, method and review status for publications and ERN abstracts, and three new kinds of publication.
+- 2026-12-24 R9-04: The search of the database filters by the 20 new topics, by theme and by reviewed works. Saved searches and feeds with one of the six earlier topics keep working.
+- 2026-12-24 R9-05: The Database Lead gives an entry up to three topics, themes, a method and the countries of the authors, in the editor, in the queue and when adding by DOI. A merge carries them over.
 - 2026-12-24 R1-72: Repairs from the security and privacy reviews: private lecture links, limits, leaving the directory at once, deleting old records, and the draft of the privacy policy.
 - 2026-12-24 R1-73: The database search, the program editor and the duplicates page are faster.
 - 2026-12-24 R1-74: Repairs from the check of accessibility and use: menu in low windows, readable text on the banner, focus after a refused form, a clear preview, printing the program.
-- 2026-12-24 Security update: spomky-labs/pki-framework 1.6.5 (part of the sign-in with passkeys).

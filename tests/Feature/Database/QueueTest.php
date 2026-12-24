@@ -3,6 +3,7 @@
 namespace Tests\Feature\Database;
 
 use App\Admin\LogLines;
+use App\Atlas\Topics;
 use App\Database\ArticleSearch;
 use App\Database\Sources\FoundWork;
 use App\Database\Sources\Source;
@@ -36,7 +37,7 @@ class QueueTest extends TestCase
         return PublicationCandidate::factory()->create($attributes);
     }
 
-    private function publish(PublicationCandidate $c, array $input = ['topic' => 'Psychology'], ?User $as = null): TestResponse
+    private function publish(PublicationCandidate $c, array $input = ['topic' => 'mental-health'], ?User $as = null): TestResponse
     {
         return $this->actingAs($as ?? $this->lead)->post('/admin/database/queue/'.$c->id.'/publish', $input);
     }
@@ -103,18 +104,23 @@ class QueueTest extends TestCase
         $this->candidate(['title' => 'D-plain', 'esports' => null]);
 
         $page = $this->actingAs($this->lead)->get('/admin/database/queue')->assertOk();
-        $page->assertSee('Suggested: esports, Psychology')->assertSee('Suggested: probably not esports')->assertSee('It is about chess.');
+        $page->assertSee('Suggested: esports, Psychology (earlier topic)')->assertSee('Suggested: probably not esports')->assertSee('It is about chess.');
         $this->assertSame(3, substr_count($page->getContent(), 'Suggested: '));
     }
 
-    public function test_topic_select_is_preselected_with_the_suggestion(): void
+    public function test_the_short_form_offers_the_20_topics_and_preselects_nothing(): void
     {
         $c = $this->candidate(['esports' => true, 'suggested_topic' => 'Law and governance']);
 
-        $this->actingAs($this->lead)->get('/admin/database/queue')
+        $page = $this->actingAs($this->lead)->get('/admin/database/queue')
             ->assertSee('id="q-topic-'.$c->id.'"', false)
-            ->assertSee('<option value="Law and governance" selected>Law and governance</option>', false)
-            ->assertSee('Choose a topic');
+            ->assertSee('Choose a topic')->assertSee('Suggested: esports, Law and governance (earlier topic)')
+            ->assertSee('<option value="law-and-regulation">'.e(Topics::label('law-and-regulation')).'</option>', false)
+            ->assertDontSee('value="Law and governance"', false)->assertDontSee(' selected>', false)
+            ->getContent();
+        preg_match('/<select[^>]*name="topic".*?<\/select>/s', (string) $page, $select);
+        preg_match_all('/<option value="([^"]+)"/', $select[0] ?? '', $options);
+        $this->assertSame(Topics::keys(), $options[1]);
     }
 
     public function test_the_search_status_card_is_on_the_queue_page_not_on_entries(): void
@@ -155,10 +161,11 @@ class QueueTest extends TestCase
     {
         $c = $this->candidate(['source' => 'openalex', 'source_id' => 'W123', 'authors' => 'Thiel, A., & Roe, B.', 'year' => 2026, 'doi' => '10.9998/pub.1', 'abstract' => 'Not published.']);
 
-        $this->publish($c, ['topic' => 'Health and performance'])->assertRedirect('/admin/database/queue')->assertSessionHas('status', 'Published in the database.');
+        $this->publish($c, ['topic' => 'health-and-exercise'])->assertRedirect('/admin/database/queue')->assertSessionHas('status', 'Published in the database.');
 
         $entry = Publication::sole();
-        $this->assertSame('Health and performance', $entry->topic);
+        $this->assertSame(['health-and-exercise'], $entry->topicKeys());
+        $this->assertNull($entry->topic);
         $this->assertSame(Publication::PUBLISHED, $entry->status);
         $this->assertSame('openalex', $entry->source);
         $this->assertSame('W123', $entry->source_id);
@@ -257,7 +264,7 @@ class QueueTest extends TestCase
         $c = $this->candidate(['doi' => '10.9998/own.1']);
         Publication::factory()->create(['doi' => '10.9998/taken.1']);
 
-        $this->publish($c, ['topic' => 'Psychology', 'doi' => 'https://doi.org/10.9998/TAKEN.1'])
+        $this->publish($c, ['topic' => 'mental-health', 'doi' => 'https://doi.org/10.9998/TAKEN.1'])
             ->assertRedirect('/admin/database/queue/'.$c->id)->assertSessionHasErrors(['doi' => 'Another entry has this DOI already.']);
 
         $this->assertSame(PublicationCandidate::NEW, $c->fresh()->status);
@@ -268,11 +275,22 @@ class QueueTest extends TestCase
     {
         $c = $this->candidate();
 
-        $this->publish($c, ['topic' => ''])->assertRedirect('/admin/database/queue/'.$c->id)->assertSessionHasErrors(['topic' => 'Choose a topic.']);
+        $this->publish($c, ['topic' => ''])->assertRedirect('/admin/database/queue/'.$c->id)->assertSessionHasErrors(['topics' => 'Choose a topic.']);
 
         $this->assertSame(0, Publication::count());
         $this->assertSame(PublicationCandidate::NEW, $c->fresh()->status);
-        $this->actingAs($this->lead)->get('/admin/database/queue/'.$c->id)->assertOk()->assertSee('Choose a topic');
+        // In the same request chain, because the check above uses up the message.
+        $this->followingRedirects();
+        $this->publish($c, ['topic' => ''])->assertOk()->assertSee('id="f-topics-err">Choose a topic.', false);
+    }
+
+    public function test_an_earlier_topic_name_from_an_old_page_is_refused(): void
+    {
+        $c = $this->candidate();
+        foreach (['Psychology', 'nothing', ['mental-health']] as $topic) {
+            $this->publish($c, ['topic' => $topic])->assertSessionHasErrors(['topics' => 'Choose a topic.']);
+        }
+        $this->assertSame(0, Publication::count());
     }
 
     public function test_candidate_with_missing_venue_or_bad_year_goes_to_the_check_page(): void
@@ -292,11 +310,14 @@ class QueueTest extends TestCase
         $this->actingAs($this->lead)->get('/admin/database/queue/'.$c->id)->assertOk()
             ->assertSee('Check before publishing')->assertSee('Back to the queue')->assertSee('Original title (example)')
             ->assertDontSee('name="summary"', false)
-            ->assertSee('<option value="Psychology" selected>Psychology</option>', false);
+            ->assertSee('Suggested: esports, Psychology (earlier topic)');
+        $page = (string) $this->get('/admin/database/queue/'.$c->id)->getContent();
+        $this->assertSame(0, preg_match('/id="f-(topic|theme)-[a-z0-9-]+"[^>]* checked/', $page));
 
         $this->publish($c, [
             'type' => 'report', 'title' => 'Corrected title (example)', 'authors' => 'Fix, A.', 'year' => '2025', 'venue' => 'Corrected venue',
-            'doi' => $c->doi, 'url' => '', 'language' => 'de', 'open_access' => '0', 'topic' => 'Media and culture',
+            'doi' => $c->doi, 'url' => '', 'language' => 'de', 'open_access' => '0',
+            'topics' => ['', 'toxicity', 'audiences-and-streaming'], 'themes' => ['', 'dota-2'], 'method' => 'survey', 'countries' => 'de, KR',
         ])->assertRedirect('/admin/database/queue');
 
         $entry = Publication::sole();
@@ -305,10 +326,12 @@ class QueueTest extends TestCase
         $this->assertSame('de', $entry->language);
         $this->assertSame(2025, $entry->year);
         $this->assertFalse($entry->open_access);
-        $this->assertSame('Media and culture', $entry->topic);
+        $this->assertEqualsCanonicalizing(['toxicity', 'audiences-and-streaming'], $entry->topicKeys());
+        $this->assertSame([['dota-2'], 'survey'], [$entry->themeKeys(), $entry->method]);
+        $this->assertEqualsCanonicalizing(['DE', 'KR'], $entry->countryCodes());
 
         $c2 = $this->candidate(['open_access' => false]);
-        $this->publish($c2, ['open_access' => '1', 'topic' => 'Psychology']);
+        $this->publish($c2, ['open_access' => '1', 'topic' => 'mental-health']);
         $this->assertTrue(Publication::where('source_id', $c2->source_id)->sole()->open_access);
     }
 
@@ -346,11 +369,11 @@ class QueueTest extends TestCase
     public function test_publishing_again_after_undo_shows_the_same_entry(): void
     {
         $c = $this->candidate();
-        $this->publish($c, ['topic' => 'Psychology']);
+        $this->publish($c, ['topic' => 'mental-health']);
         $first = Publication::sole();
         $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/undo');
         $this->travel(14)->days();
-        $this->publish($c, ['topic' => 'Law and governance'])->assertSessionHas('status', 'Published in the database.');
+        $this->publish($c, ['topic' => 'mental-health'])->assertSessionHas('status', 'Published in the database.');
 
         $this->assertSame(1, Publication::count());
         $again = Publication::sole();
@@ -360,7 +383,7 @@ class QueueTest extends TestCase
         // New again for readers: a saved search that looked in between still finds it (R2-29).
         $this->assertSame(now()->toDateString(), $again->added_at->toDateString());
         $this->assertNotSame($first->added_at->toDateString(), $again->added_at->toDateString());
-        $this->assertSame('Law and governance', $again->topic);
+        $this->assertSame(['mental-health'], $again->topicKeys());
         $this->get('/database/'.$first->slug)->assertOk();
     }
 
@@ -510,7 +533,7 @@ class QueueTest extends TestCase
         $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/undo');
         Publication::sole()->forceFill(['title' => 'Corrected under Entries (example)'])->save();
 
-        $this->publish($c, ['topic' => 'Psychology']);
+        $this->publish($c);
 
         $this->assertSame('Corrected under Entries (example)', Publication::sole()->title);
         $this->assertSame(Publication::PUBLISHED, Publication::sole()->status);
@@ -535,7 +558,7 @@ class QueueTest extends TestCase
         $this->app->instance('env', 'staging');
 
         foreach (['publish', 'reject', 'undo'] as $action) {
-            $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/'.$action, ['topic' => 'Psychology'])->assertStatus(419);
+            $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/'.$action, ['topic' => 'mental-health'])->assertStatus(419);
         }
         $this->assertSame(0, Publication::count());
         $this->assertSame(PublicationCandidate::NEW, $c->fresh()->status);
@@ -603,15 +626,15 @@ class QueueTest extends TestCase
         $this->assertSame(1, preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m));
         Publication::sole()->update(['title' => 'A title that was corrected (example)']);
 
-        $old = ['title' => 'A title as it was found (example)', 'topic' => 'Psychology', 'seen' => $m[1]];
+        $old = ['title' => 'A title as it was found (example)', 'topics' => ['mental-health'], 'seen' => $m[1]];
         $this->publish($c, $old)->assertRedirect($url)->assertSessionHasErrors(['seen' => SeenStamp::STALE]);
         unset($old['seen']);
         $this->publish($c, $old)->assertSessionHasErrors('seen');
         // The short "Publish" without a topic leads to the entry as it was corrected.
-        $this->publish($c, ['topic' => ''])->assertSessionHasErrors('topic');
+        $this->publish($c, ['topic' => ''])->assertSessionHasErrors('topics');
         $this->get($url)->assertOk()->assertSee('A title that was corrected (example)');
         // A wrong field on a page without a mark does not give it a fresh one either.
-        $this->publish($c, ['topic' => ''] + $old)->assertSessionHasErrors('topic');
+        $this->publish($c, ['topics' => ['']] + $old)->assertSessionHasErrors('topics');
         $this->get($url)->assertOk()->assertSee('name="seen" value="none"', false);
         $this->publish($c, $old)->assertSessionHasErrors('seen');
         // A page without a mark does not get a fresh one, so the second press is refused too.
@@ -625,7 +648,97 @@ class QueueTest extends TestCase
 
         $page = $this->get($url)->assertOk()->getContent();
         preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m);
-        $this->publish($c, ['title' => 'A title that was corrected (example)', 'topic' => 'Psychology', 'seen' => $m[1]])->assertSessionHasNoErrors();
+        $this->publish($c, ['title' => 'A title that was corrected (example)', 'topics' => ['mental-health'], 'seen' => $m[1]])->assertSessionHasNoErrors();
         $this->assertSame(Publication::PUBLISHED, Publication::sole()->status);
+    }
+
+    /** An article that was published with all four kinds and undone. */
+    private function undone(): PublicationCandidate
+    {
+        $c = $this->candidate();
+        $this->publish($c);
+        $entry = Publication::sole();
+        $entry->setTopics(['mental-health', 'toxicity', 'integrity']);
+        $entry->setThemes(['burnout']);
+        $entry->setCountries(['DE']);
+        $entry->setMethod('survey');
+        $entry->save();
+        $this->post('/admin/database/queue/'.$c->id.'/undo');
+
+        return $c;
+    }
+
+    /** @return array<mixed> */
+    private function sorted(): array
+    {
+        $entry = Publication::sole();
+
+        return [$entry->topicKeys(), $entry->themeKeys(), $entry->countryCodes(), $entry->method];
+    }
+
+    public function test_undo_and_publish_again_keeps_all_topics_themes_countries_and_the_method(): void
+    {
+        $c = $this->undone();
+        $before = $this->sorted();
+        $this->assertCount(3, $before[0]);
+        $this->get('/admin/database/queue')->assertOk()->assertSee('Topics: ')->assertSee('Mental health')->assertDontSee('id="q-topic-'.$c->id.'"', false);
+
+        $this->publish($c, [])->assertSessionHasNoErrors()->assertSessionHas('status', 'Published in the database.');
+        $this->assertSame($before, $this->sorted());
+
+        // From a page that still had the select: one of its topics keeps them all too.
+        $this->post('/admin/database/queue/'.$c->id.'/undo');
+        $this->publish($c, ['topic' => 'toxicity'])->assertSessionHasNoErrors();
+        $this->assertSame([$before, Publication::PUBLISHED], [$this->sorted(), Publication::sole()->status]);
+    }
+
+    public function test_a_short_publish_with_another_topic_never_replaces_the_topics(): void
+    {
+        $c = $this->undone();
+        $before = $this->sorted();
+
+        foreach (['education' => 'This entry has topics already. Check them, then publish.', '' => 'Choose a topic.', 'Psychology' => 'Choose a topic.'] as $topic => $message) {
+            $this->publish($c, ['topic' => $topic])->assertRedirect('/admin/database/queue/'.$c->id)->assertSessionHasErrors(['topics' => $message]);
+            $this->followingRedirects();
+            $page = (string) $this->publish($c, ['topic' => $topic])->assertOk()->assertSee($message)->getContent();
+            foreach (['mental-health' => 1, 'toxicity' => 1, 'integrity' => 1, 'education' => 0] as $key => $ticked) {
+                $this->assertSame($ticked, preg_match('/id="f-topic-'.$key.'"[^>]* checked/', $page), $key);
+            }
+            $this->assertSame([$before, Publication::HIDDEN], [$this->sorted(), Publication::sole()->status]);
+        }
+    }
+
+    public function test_an_old_check_page_does_not_overwrite_changed_topics(): void
+    {
+        $c = $this->undone();
+        $page = (string) $this->get('/admin/database/queue/'.$c->id)->getContent();
+        preg_match('/name="seen" value="([0-9a-f]{64})"/', $page, $m);
+        Publication::sole()->setTopics(['education']);
+
+        $form = ['title' => 'A title (example)', 'topics' => ['mental-health'], 'seen' => $m[1]];
+        $this->publish($c, $form)->assertSessionHasErrors(['seen' => SeenStamp::STALE]);
+        $this->assertSame(['education'], Publication::sole()->topicKeys());
+    }
+
+    public function test_the_queue_list_makes_no_query_per_article(): void
+    {
+        $count = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($this->lead)->get('/admin/database/queue')->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        $add = function (): void {
+            $entry = Publication::factory()->hidden()->create();
+            $entry->setTopics(['mental-health']);
+            $this->candidate(['publication_id' => $entry->id]);
+        };
+        $add();
+        $count();
+        $before = $count();
+        array_map(fn () => $add(), range(1, 8));
+        $this->assertSame($before, $count());
     }
 }

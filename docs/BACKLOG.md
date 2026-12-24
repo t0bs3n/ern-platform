@@ -3491,6 +3491,358 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R6-20, R6-15, R6-16, R6-17, R1-23, R2-26, question 1, question 2, question 3, question 5
 - Tobi: See `docs/HUMAN_TODO.md`, R6-21. Upload to live with its button on GitHub. Give the editors of R6-16 the role "Editor" if they do not have it. An editor enters the press sources on live and checks the first headlines the next morning. Save one search with your own account, set it to "Every week", and check a week later that the e-mail arrives and that "Unsubscribe" works.
 
+## Release 9: Atlas of esports research
+
+Asked by Tobi on 24 December 2026. Built before release 7: Ernie answers from the same database and gains from the larger one.
+
+**What exists.** A pre-alpha of the atlas has been online at https://atlas.esportsresearch.net since 24 December 2026, as static files outside this repository. It is the mockup for this release in look, wording and behavior: four questions (What is studied? Who studies it? Where? What is missing?), circles from a topic to a theme to a single work, co-author network, world map, table of gaps, search, filters that stay when the question changes, a guided tour, and addresses that can be shared. The page is in `docs/mockup/atlas/` (read its `README.md` first); the data files are not, because they name real people.
+
+**The data behind it.** The ERN literature database (24 December 2026) holds 12,692 works. The atlas shows 9,886: the 1,790 entries of papers.esportsresearch.net, 364 abstracts of ERN conferences, and 7,732 works found by machine that look right and that nobody has reviewed. 2,718 unclear works and 88 that probably do not belong are left out.
+
+**What the platform does not have yet.** `publications` stores one author line, one of six topics, and no themes, methods, countries or review status. The atlas needs all of them.
+
+### Answered by Tobi on 24 December 2026
+
+1. The atlas is its own item in the main menu, at `/atlas`. atlas.esportsresearch.net forwards there once it is live.
+2. The 7,732 clear works that nobody has reviewed may be public, each marked "Not reviewed yet", with a filter for reviewed works only. The 2,718 unclear ones go into the queue and stay hidden.
+3. The 20 topics replace the six topics of the database everywhere, with the themes one level below. A work may have several topics. No saved search or feed address may break.
+4. The atlas names researchers, from public bibliographic data only and never from member data. Whoever objects disappears from the people view for good, also after a later import.
+5. d3 is allowed as a second large script, on the atlas page only (decided by Claude, on the recommendation in the outline: the drawings need it).
+
+The release is built now, before R2-26 (Tobi, 24 December 2026). Going live waits for the database on live.
+
+Data model: `docs/DATA_MODEL.md`, section "Release 9". Import table: `docs/DEPLOY.md`, "Importing the literature database".
+
+Applies to every task of this release:
+
+- Invented people, works and institutions only, institutions marked "(example)". The real atlas data, the export files and the pre-alpha's data files are never read, committed or pasted.
+- The mockup's scripts show what a screen does. The platform's scripts are written anew in readable form: plain deferred files in `public/js/atlas/` that share one object, no modules, no build step. Everything that comes from data is escaped before it goes into the page.
+- Numbers, years and shares are worked out from the data. The mockup has some written into the code: the years 2000 to 2026, "almost four in five since 2020", "9,886", the topic numbers of "Start here", the first 12 countries as the largest.
+- US spelling, also where the mockup has "colour", "recognised", "neighbours", "programme".
+- No request to an outside service from any page. No change to the site's security policy: d3 needs none.
+- Nothing about members is in a generated file.
+
+### Open questions for Tobi
+
+When Tobi answers a question, write under it `Answered <date>: <answer>` and record the decision in `docs/DECISIONS.md`. Never build on the recommended answer alone.
+
+1. **What does an objection take away?** Recommended: the person leaves the people view, its lists and their own page for good. Their name stays in the author line of their works, because it is part of the citation, as in a library catalog. (Needed by R9-13, R9-24.)
+2. **Who reviews the works?** 7,732 public works carry "Not reviewed yet" and 2,718 unclear ones are hidden. Recommended: two or three people with the role "Database Lead", no new role, the unclear works first. (Needed by R9-32.)
+
+### [x] R9-01 The topics, themes, methods and countries (2026-12-24)
+- Model: sonnet
+- Needs: none
+- Can: The platform knows the 20 topics, 179 themes, 7 methods and the countries of the atlas, each with a key that never changes.
+- Mockup: `atlas/topics.json`, `atlas/atlas.js` (`MS`, `MQ`, `slug`), `img/members.svg` (the map)
+- Do:
+  - `resources/atlas/topics.json` and `resources/atlas/map.json`, with the keys and the eight US spellings of `docs/DATA_MODEL.md`. Texts in US spelling. `App\Atlas\Topics`, `Methods`, `Countries` read them (once per request), with `label()`, `about()`, `themesOf()`, `exists()`, and `themeByEarlierKey()` for the old spellings.
+  - `Topics::EARLIER`: the six earlier topics with their groups.
+  - The map is the dotted world map of "About Us" (Tobi, 24 December 2026): the dots of `public/img/members.svg`, and a place for each country on it.
+- Test: 20 topics, 179 themes, 7 methods; every key unique and of the allowed letters; every theme points to a known topic or to none; every topic is in at least one earlier group; no UK spelling from a fixed list; the eight old theme keys lead to the new ones; the file has no key `people`.
+
+### [H] R9-02 The export from the literature database
+- Needs: none. Can start now.
+- Tobi: See `docs/HUMAN_TODO.md`, R9-02.
+
+### [x] R9-03 Tables for topics, themes, countries and the review (2026-12-24)
+- Model: opus
+- Needs: R9-01
+- Can: Nothing visible yet. An entry can have several topics, themes, a method, countries and a review status.
+- Mockup: none
+- Do:
+  - Migrations for `work_topics`, `work_themes`, `work_countries`, `work_links` and the new columns of `publications`, `conference_abstracts` and `publication_candidates`. Existing entries become `reviewed`. Venue stays NOT NULL (an empty text is allowed).
+  - `App\Atlas\Work` (a trait for both models): the relations, `setTopics()`, `setThemes()`, `setCountries()` with the limits, and the clean-up when an abstract is deleted. An enforced morph map; check that nothing stored so far uses class names.
+  - The three new types and the source `literature`, with their labels, citation forms and BibTeX kinds. An empty venue leaves no double point and no empty BibTeX field.
+  - `AnonymizeMember::REFERENCES` gets `publications.reviewed_by`.
+  - Seeder and factory: about 60 invented works with topics, themes, countries and all four review states. `Publication::TOPICS` stays until R9-05.
+- Test: migration up and down on filled tables; existing entries are `reviewed`, a new row without a word is `open`; four topics are refused; an unknown key is refused; deleting an abstract deletes its rows and no others; citation of each new type with and without venue; ending a membership keeps the review and drops nothing public.
+
+### [x] R9-04 Search, saved searches and feeds with the new topics (2026-12-24)
+- Model: opus
+- Needs: R9-03
+- Can: A visitor filters the database by one of 20 topics and by a theme. Every saved search and feed address from before still works.
+- Mockup: `js/30-db.js` (the filters)
+- Do:
+  - `PublicationQuery`: `topic` takes a new key or an earlier name, new `theme` and `reviewed`, both last in `toParams()`. Labels as in the data model. `BasePublicationSearch` filters with an EXISTS on the two tables; an earlier name uses its group or the old column.
+  - Search page: Topic select with the 20 topics and counts; a Theme select with the themes of the chosen topic; "Reviewed works only". A changed topic drops a theme that nothing fits. Tags in the rows, on the publication page and in the feed show up to three topics, each a link.
+  - Browser list (`ern.saved.v1`): the server reads the same parameters, so old items keep their key.
+- Test: fixed hashes of ten searches from before the release stay the same; a saved search "Psychology" finds an entry with `mental-health` and an old one without new topics; its e-mail lists a new matching entry and none from the literature database; the old feed address answers 200 with the right entries; an unknown topic is ignored; `reviewed=1` leaves open ones out; the select has no earlier names; moving an old browser search into the account works once.
+
+### [ ] R9-05 Topics in the Database tab
+- Model: opus
+- Needs: R9-04
+- Can: The Database Lead gives an entry up to three topics, themes, a method and countries, in the editor, in the queue and when adding by DOI.
+- Mockup: `js/65-admin.js` (Database tab)
+- Do:
+  - `_fields.blade.php`: "Topics (up to three)" as checkboxes; "Themes" as checkboxes grouped by topic in a `details` (without scripts all groups can be opened); "Method" select; "Countries of the authors" as codes separated by commas, with the names shown after saving.
+  - The queue's short form keeps one topic select ("Topic"). "Check and edit" has the full set. Publishing needs one topic. `SeenStamp` covers the new values.
+  - Venue may stay empty in the editor only when it is empty already.
+  - `PublicationMerger`, `DuplicateFinder` pages and the preview: as in the data model, including `literature_id` and `citations`.
+  - The old import (R2-06): column `topic` takes a new key. Remove `Publication::TOPICS`.
+- Test: save, more than three topics, unknown key; an old page saves nothing; publish without a topic is refused with "Choose a topic."; undo and publish again keeps the topics; a merge fills an empty kind and never mixes; a merge moves the literature id without a clash; guest, member, editor and lecture team are refused on every address; the old import with an earlier topic name is refused with a row number.
+
+### [ ] R9-06 The article check with twenty topics
+- Model: sonnet
+- Needs: R9-05
+- Can: When the article check is switched on, it suggests one to three of the 20 topics.
+- Mockup: none
+- Do: New prompt with the 20 names, keys and sentences. Answer `{"esports": bool, "topics": [keys], "reason": text}`, at most three, unknown keys dropped. Store in `suggested_topics`. The queue preselects the first; the check page ticks all. Still only title and abstract are sent, never people.
+- Test: a right answer, four topics (first three), an unknown key, the old answer form (counts as failed), not esports (no topics), no key set (no request); the request holds no author.
+
+### [ ] R9-07 "Not reviewed yet"
+- Model: sonnet
+- Needs: R9-04
+- Can: A visitor sees which works nobody has checked, and can leave them out.
+- Mockup: `atlas/atlas.js` (`pWork`, "Found by machine, not yet reviewed by a person.")
+- Do:
+  - The tag "Not reviewed yet" on database rows, reading lists, saved library and the publication page. On the page also the sentence "Found by machine, not yet reviewed by a person. Expect mistakes." with a link to "Report a problem with this entry".
+  - "About this entry": "Details from: The ERN literature database", "Added: With the literature database", "Reviewed: Not yet" or the month, never who (the line is left out for an entry that is reviewed without a date, as all entries from before R9-03 are); "Cited N times (as of December 2026)".
+  - `/database`: "N entries, M of them reviewed", with a link that sets the filter.
+- Test: the tag for `open` only; hidden, unclear and out answer 404 to a guest and a member; the page never holds the reviewer's name; counts with and without the filter; feeds and "New articles" hold no entry of the literature database.
+
+### [ ] R9-08 Researchers as records
+- Model: opus
+- Needs: R9-03
+- Can: Nothing visible yet. The platform knows who wrote which works, apart from the author line.
+- Mockup: none
+- Do:
+  - Migrations for `researchers` and `work_researchers`. Models with a guarded `state`. `App\Atlas\People`: the one query for who is public (shown, at least four public works), used by every page and by the files.
+  - `App\Atlas\PersonMatch`: same person by key or ORCID, perhaps the same by `match_name` or full name. Accents, hyphens, particles and names in other scripts.
+  - Clean-up of rows without works (90 days), never of rows with an objection.
+  - Seeder: 40 invented people with institutions "(example)", among them two with the same name, one held and one who objected.
+- Test: three works are not public, four are; held and objected are not; hidden works do not count; the match table with at least 20 pairs; the clean-up keeps an objection; `toArray()` never holds ORCID, key, `match_name` or state; the author line of a work does not change when its people change.
+
+### [ ] R9-09 Import of people and works
+- Model: opus
+- Needs: R9-05, R9-07, R9-08
+- Can: The table of the literature database comes into the platform in parts, with a trial run.
+- Mockup: none
+- Do:
+  - `ern:import-literature people|works {--dry-run}`, with `StrictCsv` and the rules of R2-06: fixed file names, one wrong row stops the file, all rows or none, output with counts and row numbers only, the file deleted afterwards. At most 5,000 rows and 10 MB per file; the works come in several files one after the other. Reuse the checks of `PublicationImportFile`, do not copy them.
+  - Layout in `docs/DEPLOY.md`, "Importing the literature database".
+  - Works: found again by literature id, then DOI, then title and year. An entry that is there keeps every filled field and its review. Only empty kinds are filled: topics, themes, method, countries, people, keywords, venue, literature id. Citations are always taken over with their day. Same title and year with another DOI is another work and is imported.
+  - People before works. An objection, a held person and a name that fits one as in the data model. `objected` in the file stores the objection at once.
+  - `added_at` null, `source` `literature`. `config/ern.php` `literature_first_import` (true): `open` works are published. When it is false, `open` counts as `unclear`.
+  - `Publication::LANGUAGES` gets further codes: cs, sk, hu, ro, bg, sr, sl, uk, lt, lv, et, ar, fa, he, hi, ur, bn, ta, vi, th, ms, ca, eu, gl, is, sq, mk, bs, ka, kk, az, uz, mn.
+  - Make many addresses at once without one query per try.
+- Test: a full invented import in two parts; the second run of a part changes nothing; each refusal reason; an old entry with a topic keeps it; an objected person does not come back by key, by ORCID or by name (held); a work whose people were corrected by hand stays; no name, title or DOI in the output or the log; a failure in the middle leaves nothing; 5,000 rows under 200 MB and under 5 minutes on MariaDB; with the switch off nothing unreviewed gets public.
+
+### [ ] R9-10 Import of the ERN abstracts' topics and of the links
+- Model: opus
+- Needs: R9-09
+- Can: The ERN conference abstracts get topics and people without becoming publications, and works know what they cite.
+- Mockup: none
+- Do: `ern:import-literature abstracts|links {--dry-run}`. Abstracts: matched by conference and folded title, or by literature id at a second run; a row without a match is listed by number and skipped; only empty kinds are filled, through the model; nothing of the printed abstract changes. Links: the whole table is replaced in one transaction, at most 150,000 rows and 5 MB; unknown ids are counted, not refused.
+- Test: match, no match, two matches; a hidden abstract stays hidden; no new publication appears; the withheld talks rule still holds; the links file replaces the old one or changes nothing; wrong kind is refused.
+
+### [ ] R9-11 The button for the import
+- Model: opus
+- Needs: R9-10
+- Can: Tobi starts each part of the import on GitHub, trial run first.
+- Mockup: none
+- Do: Workflow "Import the literature database" in the form of `import-publications.yml`: site, part (people, works, abstracts, links), step, the word `live` for live, branch main only. `scripts/deploy.sh import-literature` with fixed words. `docs/DEPLOY.md`: layout, order, what to do when it stops.
+- Test: the workflow tests of the other imports for the new file (pinned actions, no free text reaches the server, guard for live, `main` only); every part and step maps to one fixed command.
+
+### [ ] R9-12 The review list
+- Model: opus
+- Needs: R9-07
+- Can: The database team decides for each work whether it belongs, and corrects its topics in the same step.
+- Mockup: `js/65-admin.js` (Database tab, the queue) for the look; new wording listed here
+- Do:
+  - `/admin/database/review`, a new chip "Review" after "Queue". Two lists: "Unclear, hidden (N)" first, "Not reviewed yet, public (N)". Filters: topic, type, year, words. 20 a page. Each work: title, authors, venue, year, link to the source, topics, buttons "Belongs", "Does not belong", "Unclear", and a link "Check and edit".
+  - A decision locks the row, reads the state again and refuses an old page ("Nothing changed: somebody else decided this work."). "Belongs" saves the ticked topics too. "Decided in the last 7 days" with "Undo" (back to the state before).
+  - Nothing is decided for a whole page at once.
+  - The daily queue: an article whose DOI is a hidden work says "This work waits in the review list." with a link.
+  - "Show" under Entries on an unclear or out work sets `reviewed` (built with R9-03). Hiding or taking out marks the atlas files as old.
+  - No line on the overview for all admins: the number would never be zero.
+- Test: each decision and its undo; two people at once; an unclear work becomes public with its address and stays out of feeds and e-mails; out answers 404; log line with ids only; guest, member, editor, lecture team and conference team are refused on every address.
+
+### [ ] R9-13 People in the Database tab
+- Model: opus
+- Needs: R9-08, R9-12, question 1
+- Can: The Database Lead takes a person out of the atlas for good, separates two people under one name and links people to a new article.
+- Mockup: none; wording listed here
+- Do:
+  - `/admin/database/people`: search by name, the list "To check (N)" with the held people. A person's page: name, institution, works.
+  - "Take out of the people view": a confirmation page that says what happens and what stays. The effect as in the data model, the record line after the commit.
+  - "A different person: show" and "The same person" for held people.
+  - "These works are by somebody else": tick works, then "Remove from this person" or "Move to a new person". A later import does not undo it.
+  - Editor of an entry: "People in the atlas" with suggestions by family name and initial, never ticked by themselves.
+  - An admin with a fresh password check can delete the row of a person who objected, with the warning from the data model.
+- Test: an objection removes links, institution and place, unlinks the member and deletes the files in the same request; the person's address answers 404 at once; split keeps both author lines; a suggestion is never saved without a tick; the Database Lead cannot delete the row, an admin can after the password; wrong roles are refused on every address; no name in the log.
+
+### [ ] R9-14 An objection survives a restore
+- Model: opus
+- Needs: R9-13
+- Can: Somebody who objected does not come back when an old backup is put back.
+- Mockup: none
+- Do: `researchers-YYYY-MM.txt` in `WithdrawalRecord`, `ReapplyObjections` in `ern:restore-backup` before the site opens, in the order and with the rules of R6-10. Delete the generated files before the restore ends. Counts, the number of lines without a person, and the warning for a backup older than the record. `docs/DEPLOY.md`: what is lost and done again.
+- Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
+
+### [ ] R9-15 The files of the atlas, every night
+- Model: opus
+- Needs: R9-07, R9-08
+- Can: The atlas shows the state of last night, without any work by hand.
+- Mockup: `atlas/README.md` (the data files), `atlas/atlas.js` (what the page reads)
+- Do:
+  - `ern:build-atlas {--if-stale}` and `App\Atlas\BuildStatus`. Files, times and rules as in the data model. Written into a new folder, checked by reading them back, then the pointer changes. One run at a time, 3 minutes at most, works read in portions.
+  - The nightly run removes rows in `work_topics`, `work_themes`, `work_countries` and `work_links` whose work no longer exists (as in the data model).
+  - Topic relations: shared works divided by all works of both topics. Topic circles grow with their number of works at the fixed places. Countries sorted by works.
+  - ERN abstracts with type "Conference abstract" and their own address. Links through merged entries.
+  - The System page and `ern:check-launch`: "Atlas: made on <time>, N works". A run that failed two nights in a row shows on the admin overview.
+- Test: the content for the invented seed, number by number; nothing from the list "Never in a file"; a failed run keeps the old build; two runs at once; stale after hide, merge, review, objection; the outdated folder goes; no works at all gives valid empty files; the scheduler has both entries.
+
+### [ ] R9-16 The drawing of the co-authors
+- Model: sonnet
+- Needs: R9-15
+- Can: People who write together stand close together, and the picture stays nearly the same from night to night.
+- Mockup: `atlas/atlas.js` (`sPeople`)
+- Do: `App\Atlas\PeopleLayout`: a small spring model in PHP, run by the nightly build only. Starts from the stored places; a new person starts beside the co-authors; the same input gives the same output. 300 steps, 60 seconds at most, then it stops and stores what it has. (Tried on 24 December 2026: 1,297 people and 2,476 links took 1.5 seconds for 30 steps.) A quick build between nights uses the stored places.
+- Test: same input, same places; a new person changes the others by little; two people never share a place; no co-authors at all; the time limit; nobody who objected or is held gets a place.
+
+### [ ] R9-17 d3 and the addresses of the files
+- Model: sonnet
+- Needs: R9-15
+- Can: The page can load its files quickly and safely.
+- Mockup: none
+- Do:
+  - d3 7.9.0 into `public/vendor/d3/<version>/` with its license, as R4-32 did for pdf.js: from the npm registry, checked against the published checksum, `README.md`, `App\Atlas\D3::VERSION`, the update steps in `docs/DEPLOY.md`, the version in `docs/DECISIONS.md`.
+  - `GET /atlas/data/{build}/{file}` for the three names: no session, no cookie, `public, max-age=3600`, the `.gz` when the browser accepts it (`Vary: Accept-Encoding`), `noindex`. Only the current build and the one before it (15 minutes); everything else 404, never a path from the address.
+- Test: version, folder and README agree; the license is there; no outside address in the file's loading path; right headers; an old build answers 404 after an objection; `../` and unknown names answer 404; plain and packed content are the same.
+
+### [ ] R9-18 The atlas page and "What is studied?"
+- Model: sonnet
+- Needs: R9-17
+- Can: A visitor opens "Atlas" in the main menu and goes from a topic to a theme to a single work.
+- Mockup: `atlas/index.html`, `atlas/atlas.css`, `atlas/atlas.js` (`sTopics`, `sTerms`, `sWorks`, `bubbles`, `packed`)
+- Do:
+  - `GET /atlas` in the site's frame. Menu item "Atlas" after "Database" (it fits: 37 pixels free on each side at 1100 pixels). Title, sentence, the note "Pre-alpha" becomes: "N of M works are reviewed so far. Expect mistakes, duplicates and gaps in the rest." with "Tell us what you find" (R9-24, until then the entry pages' note).
+  - Without scripts: the 20 topics as a list with numbers and links (R9-22), the numbers of the atlas, "About the data". The script replaces the list by the drawing.
+  - Styles into `ern.css` with their own prefix, using the site's colors. d3 and our scripts only on this page.
+  - Load with progress. A file that is gone (404): "The atlas was updated. Reload the page." No files: "The drawings are being made. Try again in a few minutes." and the list stays.
+  - A work opens its panel, with "Open in the database" to its page.
+- Test: 200 for guest and member; the menu on every page has nine items and marks the current one; the list is in the HTML; scripts only here; the site's security policy unchanged; no files gives the plain page. In a browser: three levels, back, keyboard, an invented title with `<b>` and quotes shows as text.
+
+### [ ] R9-19 "Who studies it?" and "Where?"
+- Model: sonnet
+- Needs: R9-16, R9-18
+- Can: A visitor sees who writes with whom, and which countries publish together.
+- Mockup: `atlas/atlas.js` (`sPeople`, `sWorld`, `withZoom`)
+- Do: "Where?" uses the dotted world map of "About Us", all dots in the light color, with the circles of the countries on top (Tobi, 24 December 2026). Both views with zoom buttons, labels that do not overlap, partners of the chosen person or country. Text: "A dot is a person with at least four works". Filters stay when the question changes. The panel of a person: institution, "Publishes with", topics, works, "Open the page of this person", "Something is wrong, or you do not want to be listed?"
+- Test: in a browser with the invented seed: choosing a person keeps the topic filter, partners are right, the page can be scrolled with one finger over the map, zoom works with the buttons only, nobody below four works is named.
+
+### [ ] R9-20 "What is missing?", the years and the panel
+- Model: sonnet
+- Needs: R9-19
+- Can: A visitor finds combinations hardly anybody studied, chooses years and reads the list of works.
+- Mockup: `atlas/atlas.js` (`sGaps`, `years`, `panel`, `pWork`, `pGap`, `STARTS`)
+- Do: The three tables, "Surprise me with a gap", the bars with "Play the years", the panel with both sort orders, "Show more", "Copy reference" and "Copy all as references", "Reviewed works only" in place of the mockup's box. "Start here" finds its themes by key. Two number fields "From year" and "To year" next to the bars, because dragging does not work with a keyboard.
+- Test: in a browser: the gap rule against a table worked out by hand; years by keyboard; playing stops at any click and respects reduced motion; the copied reference; the review filter changes every number.
+
+### [ ] R9-21 Search, tour and addresses to share
+- Model: sonnet
+- Needs: R9-20
+- Can: A visitor searches the atlas, takes the tour, and sends somebody the address of a view. Addresses of the pre-alpha keep working.
+- Mockup: `atlas/atlas.js` (`suggest`, `TOUR`, `hash`, `route`)
+- Do: The search with suggestions (a proper combobox: `aria-activedescendant`, Escape, arrows). The tour in six steps, focus goes in and comes back. Addresses `#topic-`, `#theme-`, `#country-`, `#person-` and the four questions, the same form as the pre-alpha; old theme keys lead to the new ones; an unknown or removed person shows the people view without a word about that person. The search stays in the browser.
+- Test: in a browser: every address form, the eight old theme keys, an unknown person, two people of one name; the browser's Back button; no request while typing.
+
+### [ ] R9-22 Plain pages for topics, themes and countries
+- Model: sonnet
+- Needs: R9-07
+- Can: Everybody can read the atlas without scripts, with a screen reader, or from a search engine.
+- Mockup: `atlas/atlas.js` (the panel's content)
+- Do: `/atlas/topics/{key}`, `/atlas/themes/{key}`, `/atlas/countries/{code}` (small letters), `/atlas/gaps` (`?by=method`, `country`, `topic`, a real table with header cells). Each: one h1, the numbers, themes, methods, countries, top 10 people (`App\Atlas\People`), works by citations, 50 a page. Canonical address and description. Old theme keys redirect (301). A theme or country without works answers 404. Links back to the drawing.
+- Test: numbers agree with the files of R9-15; hidden works and private people never count or show; unknown keys 404; redirect; each page one h1; at most 12 queries; the menu marks Atlas.
+
+### [ ] R9-23 Plain pages for people
+- Model: opus
+- Needs: R9-13, R9-22
+- Can: A visitor finds a researcher's works and co-authors without the drawing.
+- Mockup: `atlas/atlas.js` (panel of a person)
+- Do: `/atlas/people` (A to Z, 100 a page, search field) and `/atlas/people/{slug}`: institution, topics, "Publishes with", works. "The number of works says nothing about quality. People with the same name can be mixed up." with the link to R9-24. Both send `noindex`, because the platform should not become the first search result for a name. No ORCID, no profile text, no picture.
+- Test: public from four works on; held, objected and unknown answer 404 alike; `noindex` on every answer, also on live; no member data in the page for a guest; the author's works that are hidden are not counted.
+
+### [ ] R9-24 "Report a problem" and "I do not want to be listed"
+- Model: opus
+- Needs: R9-13, R9-23, question 1
+- Can: Anybody tells the Database Lead about a mistake in the atlas or objects to being named.
+- Mockup: `atlas/index.html` (footer, "Report a mistake or a missing work"), `js/30-db.js` (the report form)
+- Do:
+  - `GET` and `POST /atlas/report`, with `?person=<slug>` or `?work=<slug>`. Choice: "Something is wrong", "A work is missing", "These works are by different people", "I do not want to be listed". A note is required except for the last one. The hidden field and the limiter of R2-14, CSRF on.
+  - Text at the objection: what goes, what stays, that no reason is needed, that nothing about the sender is stored and so there is no answer, and `board@esportsresearch.net` for an answer. Thanks: "Thank you. The Database Lead reads your note and takes the name out."
+  - Admin reports list: objections first, with a link to the person's page (R9-13). A waiting objection shows on the overview of the Database Lead and of the admins. Nothing happens to a person by itself, so nobody can take somebody else out unseen.
+- Test: each kind, with and without scripts; an unknown or hidden person gives the general form; nothing about the sender in the table, the log or the session; the limit; a robot's post stores nothing; the overview line; the note is escaped; only `manage-database` sees it; deleted 30 days after closing.
+
+### [ ] R9-25 "This is me" for members
+- Model: opus
+- Needs: R9-23
+- Can: A member links the person in the atlas to their researcher page, visible to members only.
+- Mockup: `js/60-members.js` (profile), new wording
+- Do:
+  - On a person's page, for signed-in members without a link: "This is me" with a confirmation. Under My details: "Your page in the atlas" with "Remove the link". One member per person: a person already linked says so and points to the admins.
+  - Members see "Member of ERN: open the researcher page" when the linked member is in the directory. Guests and search engines see nothing, the page's cache rules stay `no-store` for members.
+  - "Download my data", `AnonymizeMember`, `MemberSwitches` (word `atlas`), and the end at an objection.
+- Test: guest sees no trace; a member not in the directory is not shown; another member's link cannot be removed; two members at once; ended membership; restore keeps a removed link away; the generated files never change through a link; the import never writes it.
+
+### [ ] R9-26 Speed with 12,000 works
+- Model: sonnet
+- Needs: R9-11, R9-21, R9-23
+- Can: The database and the atlas stay quick with the real amounts.
+- Mockup: none
+- Do: A local seeder (never uploaded with data) for 12,300 invented works, 1,300 people and 95,000 links. Measure on MariaDB: search page, publication page, topic page, duplicates page, the build, the import, "Download my data". Targets: pages under half a second, the build under 60 seconds and 128 MB, the duplicates page under 2 seconds (its own comment says to look again at ten thousand entries; if needed, store the folded title). In a browser with a slowed processor: the first drawing within 5 seconds on a phone. Write the numbers into the hand-over note.
+- Test: query counts of the five pages; the duplicates page with 12,300 works; the build's memory.
+
+### [ ] R9-27 Privacy list for release 9
+- Model: sonnet
+- Needs: R9-14, R9-24, R9-25
+- Can: The board has a plain list of what the atlas stores about people.
+- Mockup: none
+- Do: `docs/privacy-release-9.md` in the form of `docs/privacy-release-6.md`: where the names come from, why, who sees them, the objection and what stays, how long, the member's link, notes, that nothing about visitors is stored. Sentences for `docs/privacy-policy-draft.md` with the marker "[applies once release 9 is live]". List what the board must decide, among it whether the people named have to be told.
+- Test: none. The reviewer compares it with the data model and the code.
+
+### [H] R9-28 Privacy policy for release 9
+- Needs: R9-27, question 1
+- Tobi: See `docs/HUMAN_TODO.md`, R9-28.
+
+### [ ] R9-29 Accessibility and phone pass
+- Model: sonnet
+- Needs: R9-06, R9-12, R9-21, R9-24, R9-25
+- Can: The atlas works on a phone, with the keyboard only, at 200% zoom, with a screen reader and without scripts.
+- Mockup: all of the release
+- Do:
+  - As in R6-18, for every template of this release and for the drawings: circles reachable in a sensible order (not 450 stops: arrow keys inside the drawing, one Tab stop), a name and number on each, visible focus, the tooltip's content also in the panel, "What changed" said once and not for every step of "Play the years", contrast of text on every shade, no meaning by color alone (a gap also has a sign), touch targets, the gaps table with its own scrolling, reduced motion.
+  - The menu at 1100 pixels, at 200% text size and in the mobile menu. The plain pages linked from the drawing ("Read this as a page").
+- Test: every new public address has one h1 and a title; no `{!!` in the new views; no outside script, style, font or image; the plain list and links stand in `/atlas` without scripts.
+
+### [ ] R9-30 Release notes and check sheet
+- Model: sonnet
+- Needs: R9-29, R9-26
+- Can: A person who did not build it can check it.
+- Mockup: all of the release
+- Do: `docs/checks/release-9.md` in the form of `docs/checks/release-6.md`, about 25 tasks: the four questions on a computer and a phone; an address shared by e-mail; without scripts; an earlier saved search and feed address; "Not reviewed yet" and the filter; ten works compared with their source; the review list; two people under one name; an objection from the form to the person being gone, also after importing the same file again; the member's link seen by a member and by a guest. A list of what is not part of the release.
+- Test: none. The person who checks it in R9-31 is the test.
+
+### [H] R9-31 Import and release check on staging
+- Needs: R9-02, R9-11, R9-30
+- Tobi: See `docs/HUMAN_TODO.md`, R9-31. Staging must be reachable again.
+
+### [H] R9-32 Going live
+- Needs: R9-28, R9-31, R1-23, R2-26, question 2
+- Tobi: See `docs/HUMAN_TODO.md`, R9-32.
+
+### [ ] R9-33 Close the first import
+- Model: opus
+- Needs: R9-32
+- Can: From now on no import can publish a work that nobody reviewed.
+- Mockup: none
+- Do: `literature_first_import` to false. `docs/DEPLOY.md` and the trial run's output say that new works go to the review list. This keeps the exception of 24 December 2026 to the one import.
+- Test: an `open` row comes in hidden and unclear; a known entry is still completed.
+
+### [H] R9-34 Forward the address of the pre-alpha
+- Needs: R9-32
+- Tobi: See `docs/HUMAN_TODO.md`, R9-34.
+
 ## Release 7: Ernie (outline)
 
 Do not start before releases 1 to 6 are live and the board has decided who may use Ernie. Run `/plan-release 7`. Mockup: `js/80-ask.js`.

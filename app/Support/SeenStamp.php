@@ -17,8 +17,11 @@ final class SeenStamp
 
     public const STALE = 'Somebody else changed this in the meantime. Nothing was saved. Copy what you typed, then reload the page.';
 
-    /** @param  list<string>  $columns  The columns that the form shows and saves. */
-    public static function of(Model $row, array $columns): string
+    /**
+     * @param  list<string>  $columns  The columns that the form shows and saves.
+     * @param  array<mixed>  $more  Values of the form that stand in other tables (R9-05). Without them the mark is the same as ever.
+     */
+    public static function of(Model $row, array $columns, array $more = []): string
     {
         $values = array_map(function (string $column) use ($row): ?string {
             $value = $row->getRawOriginal($column);
@@ -26,15 +29,15 @@ final class SeenStamp
             return $value === null ? null : (string) $value;
         }, $columns);
 
-        return hash('sha256', serialize($values));
+        return hash('sha256', serialize($more === [] ? $values : [$values, $more]));
     }
 
     /** The value for the hidden field: the one of the refused form, or the row as it is now. */
-    public static function field(Model $row, array $columns): string
+    public static function field(Model $row, array $columns, array $more = []): string
     {
         $old = old(self::FIELD);
 
-        return is_string($old) ? $old : self::of($row, $columns);
+        return is_string($old) ? $old : self::of($row, $columns, $more);
     }
 
     /**
@@ -44,14 +47,14 @@ final class SeenStamp
      * @param  Model  $row  Read under the lock and not changed yet.
      * @param  list<string>  $columns
      */
-    public static function isOld(Request $request, Model $row, array $columns, bool $required = false): bool
+    public static function isOld(Request $request, Model $row, array $columns, bool $required = false, array $more = []): bool
     {
         $sent = $request->input(self::FIELD);
         if ($sent === null) {
             return $required;
         }
 
-        return ! is_string($sent) || ! hash_equals(self::of($row, $columns), $sent);
+        return ! is_string($sent) || ! hash_equals(self::of($row, $columns, $more), $sent);
     }
 
     /**
@@ -59,9 +62,9 @@ final class SeenStamp
      *
      * @throws ValidationException
      */
-    public static function check(Request $request, Model $row, array $columns): void
+    public static function check(Request $request, Model $row, array $columns, array $more = []): void
     {
-        if (self::isOld($request, $row, $columns)) {
+        if (self::isOld($request, $row, $columns, more: $more)) {
             throw ValidationException::withMessages([self::FIELD => self::STALE]);
         }
     }

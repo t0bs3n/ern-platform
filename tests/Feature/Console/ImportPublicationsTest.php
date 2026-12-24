@@ -113,6 +113,7 @@ class ImportPublicationsTest extends TestCase
         $this->assertStringContainsString('Twice in the file (skipped): rows 19, 20', $out);
         $this->assertStringContainsString('Imported 18 entries. Completed 0. Skipped 2. The file was deleted from the server. Next: the database team sorts the topics under Database, Entries.', $out);
         $this->assertSame(18, Publication::count());
+        $this->assertSame(18, Publication::where('review', Publication::REVIEWED)->count());
 
         $first = Publication::where('title', 'A study of invented players')->firstOrFail();
         $this->assertSame('import', $first->source);
@@ -135,7 +136,8 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame(1, Publication::where('type', 'working_paper')->count());
         $this->assertSame(2, Publication::where('type', 'thesis')->count());
         $this->assertSame('de', Publication::where('title', 'Eine erfundene Studie')->value('language'));
-        $this->assertSame('Psychology', Publication::where('title', 'An invented study of the mind')->value('topic'));
+        $mind = Publication::where('title', 'An invented study of the mind')->sole();
+        $this->assertSame([['mental-health'], null], [$mind->topicKeys(), $mind->topic]);
         $this->assertSame('Example Esports Federation (example)', Publication::where('title', 'An invented study by an organization')->value('authors'));
         $this->assertFalse(Publication::where('title', 'An invented book about games')->firstOrFail()->open_access);
         $this->assertFalse($this->fileIsThere());
@@ -252,7 +254,7 @@ class ImportPublicationsTest extends TestCase
             'year too early' => [['year' => '1949'], 'year before 1950 or after 2027'],
             'year too late' => [['year' => '2028'], 'year before 1950 or after 2027'],
             'type missing' => [['type' => ''], 'type missing'],
-            'unknown type' => [['type' => 'blog'], 'type not one of the seven'],
+            'unknown type' => [['type' => 'blog'], 'type not one of the ten'],
             'venue missing' => [['venue' => ''], 'venue missing'],
             'venue too long' => [['venue' => str_repeat('a', 501)], 'venue too long'],
             'thesis venue' => [['type' => 'thesis', 'venue' => 'University of Example (example)'], 'thesis venue not in the form Doctoral dissertation, Institution'],
@@ -263,8 +265,9 @@ class ImportPublicationsTest extends TestCase
             'address and doi' => [['url' => 'https://example.org/a', 'doi' => '10.1234/abc'], 'address and DOI both given'],
             'address too long' => [['url' => 'https://example.org/'.str_repeat('a', 2040)], 'address too long'],
             'unknown language' => [['language' => 'xx'], 'language not a known two-letter code'],
-            'unknown topic' => [['topic' => 'Cooking'], 'topic not one of the six'],
-            'topic in other capitals' => [['topic' => 'psychology'], 'topic not one of the six'],
+            'unknown topic' => [['topic' => 'Cooking'], 'topic not one of the 20'],
+            'topic in other capitals' => [['topic' => 'Mental-Health'], 'topic not one of the 20'],
+            'an earlier topic' => [['topic' => 'Psychology'], 'topic not one of the 20'],
             'open access maybe' => [['open_access' => 'maybe'], 'open access not yes, no or empty'],
             'abstract too long' => [['abstract' => str_repeat('a', 10001)], 'abstract too long'],
             'keywords with a comma' => [['keywords' => 'esports, motivation'], 'comma in keywords (use semicolons)'],
@@ -343,7 +346,7 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame(1, $code);
         $this->assertStringContainsString('Problems: 2', $out);
         $this->assertStringContainsString('Row 2: year not four digits', $out);
-        $this->assertStringContainsString('Row 3: type not one of the seven', $out);
+        $this->assertStringContainsString('Row 3: type not one of the ten', $out);
         $this->assertStringContainsString('Fix the rows above in the spreadsheet, place the file again and start with a trial run.', $out);
         $this->assertSame(0, Publication::count());
         $this->assertTrue($this->fileIsThere());
@@ -388,7 +391,7 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('Trial run: nothing was written.', $out);
         $this->assertStringContainsString('Ready to import: 18', $out);
-        $this->assertStringContainsString('By type: Journal article 10, Book 1, Book chapter 1, Report 2, Conference paper 1, Thesis 2, Working paper 1', $out);
+        $this->assertStringContainsString('By type: Journal article 10, Book 1, Book chapter 1, Report 2, Conference paper 1, Thesis 2, Working paper 1, Preprint 0, Conference abstract 0, Other 0', $out);
         $this->assertStringContainsString('With an abstract: 2', $out);
         $this->assertStringContainsString('Problems: 0', $out);
         $this->assertSame(0, Publication::count());
@@ -613,7 +616,7 @@ class ImportPublicationsTest extends TestCase
         $entry = $this->there(['doi' => '10.1234/x', 'status' => Publication::HIDDEN, 'checked_at' => '2026-01-05 10:00:00']);
         Publication::query()->whereKey($entry->id)->toBase()->update(['updated_at' => '2026-01-06 10:00:00']);
         $before = $entry->fresh()->getAttributes();
-        $this->place($this->csv([$this->row(['doi' => '10.1234/x', 'title' => 'Another title in the file', 'authors' => 'Other, O.', 'year' => '2001', 'type' => 'book', 'venue' => 'Other Press', 'topic' => 'Psychology', 'language' => 'de', 'open_access' => 'yes', 'abstract' => 'Filled.', 'keywords' => 'filled'])]));
+        $this->place($this->csv([$this->row(['doi' => '10.1234/x', 'title' => 'Another title in the file', 'authors' => 'Other, O.', 'year' => '2001', 'type' => 'book', 'venue' => 'Other Press', 'topic' => 'mental-health', 'language' => 'de', 'open_access' => 'yes', 'abstract' => 'Filled.', 'keywords' => 'filled'])]));
 
         $this->importRun();
 

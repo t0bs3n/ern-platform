@@ -147,7 +147,6 @@ class ImportPublications extends Command
                         'doi' => $values['doi'],
                         'url' => $values['url'],
                         'language' => $values['language'],
-                        'topic' => $values['topic'],
                         'open_access' => $values['open_access'],
                         'abstract' => $values['abstract'],
                         'keywords' => $values['keywords'],
@@ -156,7 +155,10 @@ class ImportPublications extends Command
                         'legacy_id' => null,
                         'added_at' => null,
                         'checked_at' => now(),
-                    ]);
+                    ], ['review' => Publication::REVIEWED]); // By the team, as every entry of the earlier database; nobody noted who and when.
+                    if ($values['topic'] !== null) {
+                        $publication->setTopics([$values['topic']]);
+                    }
                     $created++;
                     if ($values['doi'] !== null) {
                         $have['doi'][$values['doi']] = $publication->id;

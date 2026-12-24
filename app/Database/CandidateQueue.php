@@ -2,6 +2,7 @@
 
 namespace App\Database;
 
+use App\Atlas\Topics;
 use App\Http\Requests\Admin\DatabaseEntryRequest;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
@@ -10,10 +11,10 @@ use App\Models\User;
 use App\Support\SeenStamp;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 
 /**
  * The queue of found articles (R2-17). Every rule is here; the controller only passes on. Nothing
@@ -29,8 +30,10 @@ final class CandidateQueue
     /** The entry fields a candidate brings, and the ones the check page may change. */
     private const TEXT_FIELDS = ['type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language'];
 
+    private const HAS_TOPICS = 'This entry has topics already. Check them, then publish.';
+
     /** The columns of an entry that the check page shows and saves (R2-30). */
-    public const FORM_COLUMNS = [...self::TEXT_FIELDS, 'topic', 'open_access'];
+    public const FORM_COLUMNS = [...self::TEXT_FIELDS, 'method', 'open_access'];
 
     /** How many articles wait. Counted once per request: the overview, its tile and the tab bar all show it. */
     public static function openCount(): int
@@ -71,12 +74,12 @@ final class CandidateQueue
     /**
      * "Publish": makes the entry, or finds that the database has it already, or says what must be checked first.
      *
-     * @param  array<string, mixed>  $input  What the form sent: any of the fields and the topic.
+     * @param  array<string, mixed>  $input  What the form sent: any of the fields, and `topic` (the list) or `topics` (the check page).
      */
     public function publish(PublicationCandidate $candidate, array $input, User $user): QueueOutcome
     {
         try {
-            return DB::transaction(fn () => $this->publishLocked($candidate->getKey(), $input, $user));
+            return DB::transaction(fn () => $this->publishLocked($candidate->getKey(), $input, $user), 3);
         } catch (UniqueConstraintViolationException $e) {
             // "Add by DOI" took the same DOI at the same moment. The next press marks this one as a duplicate.
             // The index is named in the message: MySQL and MariaDB give its key name, SQLite the column.
@@ -98,6 +101,8 @@ final class CandidateQueue
             return new QueueOutcome(self::ALREADY_DECIDED);
         }
 
+        // Locked before anything is read: a colleague's change of the topics in between is then seen below.
+        $entry = $candidate->publication_id ? Publication::query()->whereKey($candidate->publication_id)->lockForUpdate()->first() : null;
         $existing = $this->existingEntry($candidate);
         if ($existing !== null) {
             $candidate->forceFill(['status' => PublicationCandidate::DUPLICATE, 'publication_id' => $existing->id, 'decided_by' => $user->id, 'decided_at' => now()])->save();
@@ -107,40 +112,64 @@ final class CandidateQueue
         }
 
         $fields = $this->fields($candidate, $input) + array_intersect_key($input, [SeenStamp::FIELD => true]);
-        $rules = DatabaseEntryRequest::fieldRules($candidate->publication_id, withSummary: false);
-        $rules['topic'] = ['required', Rule::in(Publication::TOPICS)];
+        $rules = DatabaseEntryRequest::fieldRules($candidate->publication_id, withSummary: false, venueMayBeEmpty: $entry?->venue === '');
+        // The check page sends the whole form with `topics`. The short "Publish" in the list sends one `topic`, or none when the entry
+        // has topics from its first publishing: those are never replaced by one press.
+        $full = array_key_exists('title', $input);
+        if (! $full) {
+            $sent = in_array($input['topic'] ?? null, Topics::keys(), true) ? $input['topic'] : null;
+            $has = $entry?->topicKeys() ?? [];
+            if ($has !== [] && (! array_key_exists('topic', $input) || in_array($sent, $has, true))) {
+                unset($rules['topics']);
+            } elseif ($has !== [] && $sent !== null) {
+                return new QueueOutcome('Not published: check the marked fields first.', ['topics' => [self::HAS_TOPICS]], []);
+            } else {
+                $fields['topics'] = $sent === null ? [] : [$sent];
+            }
+        }
+        if (isset($rules['topics'])) {
+            $rules['topics'] = ['required', ...array_filter($rules['topics'], fn (mixed $rule) => $rule !== 'nullable')];
+        }
         $validator = Validator::make($fields, $rules, DatabaseEntryRequest::fieldMessages());
         if ($validator->fails()) {
             if ($candidate->publication_id !== null) {
                 // The entry may have been corrected since: the short "Publish" leads to a page that shows it as it is now,
-                // and a full form without a mark does not get a fresh one.
-                $fields = isset($input['title']) ? $fields + [SeenStamp::FIELD => 'none'] : ['topic' => $fields['topic'] ?? null];
+                // and a full form without a mark does not get a fresh one. Nothing of the short form comes along: one topic from it
+                // would stand ticked in place of the topics of the entry.
+                $fields = $full ? $fields + [SeenStamp::FIELD => 'none'] : [];
             }
 
             return new QueueOutcome('Not published: check the marked fields first.', $validator->errors()->toArray(), $fields);
         }
         $data = $validator->validated();
+        $data['venue'] = (string) ($data['venue'] ?? '');
+        $columns = Arr::except($data, DatabaseEntryRequest::ATLAS_FIELDS);
 
-        $entry = $candidate->publication_id ? Publication::query()->whereKey($candidate->publication_id)->lockForUpdate()->first() : null;
         // Corrected under Entries while the check page was open (R2-30). A check page from before the first publishing has no mark;
         // the short "Publish" in the list sends the topic only and is not refused.
-        if ($entry !== null && (isset($input[SeenStamp::FIELD]) || isset($input['title']))
-            && ($input[SeenStamp::FIELD] ?? null) !== SeenStamp::of($entry, self::FORM_COLUMNS)) {
+        if ($entry !== null && (isset($input[SeenStamp::FIELD]) || $full)
+            && ($input[SeenStamp::FIELD] ?? null) !== SeenStamp::of($entry, self::FORM_COLUMNS, $entry->atlasStamp())) {
             return new QueueOutcome('Not published.', [SeenStamp::FIELD => [SeenStamp::STALE]], $fields + [SeenStamp::FIELD => 'none']);
         }
         if ($entry !== null) {
             // Published once, undone, and published again: the same entry comes back with the same address.
             // Only what the form sent is written, so corrections made under Entries in between stay.
-            $entry->fill(array_intersect_key($data, $input));
+            $entry->fill(array_intersect_key($columns, $input));
+            if (array_key_exists('method', $input)) {
+                $entry->setMethod($data['method'] ?? null);
+            }
             // It is new again for readers (R2-29): with its old date, a saved search that looked in between would never find it.
+            $entry->markReviewed($user->id);
             $again = $entry->status === Publication::PUBLISHED ? [] : ['added_at' => now()];
             $entry->forceFill($again + ['status' => Publication::PUBLISHED, 'checked_at' => now()])->save();
         } else {
-            $entry = Publication::createWithUniqueSlug($data + [
+            $entry = Publication::createWithUniqueSlug($columns + [
                 'source' => $candidate->source, 'source_id' => $candidate->source_id,
                 'added_at' => now(), 'checked_at' => now(),
-            ]);
+            ], ['method' => $data['method'] ?? null, 'review' => Publication::REVIEWED, 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
         }
+
+        $entry->setAtlasRows($data);
 
         $candidate->forceFill(['status' => PublicationCandidate::PUBLISHED, 'publication_id' => $entry->id, 'decided_by' => $user->id, 'decided_at' => now()])->save();
         DatabaseLog::write(DatabaseLog::PUBLISHED, $user->id, $entry->id, $candidate->id);
@@ -237,9 +266,8 @@ final class CandidateQueue
             // A found address that is not https is dropped, as the entry model does.
             'url' => preg_match('#^https://[^\s<>"]+$#i', $url) ? $url : null,
             'language' => $candidate->language, 'open_access' => (bool) $candidate->open_access,
-            'topic' => null,
         ];
-        foreach ([...self::TEXT_FIELDS, 'topic'] as $key) {
+        foreach ([...self::TEXT_FIELDS, 'method', 'countries'] as $key) {
             if (array_key_exists($key, $input)) {
                 $value = is_scalar($input[$key]) ? trim((string) $input[$key]) : null;
                 $fields[$key] = $value === '' ? null : $value;
@@ -250,6 +278,6 @@ final class CandidateQueue
         }
         $fields['doi'] = Publication::normalizeDoi($fields['doi']);
 
-        return $fields;
+        return $fields + DatabaseEntryRequest::cleanAtlas($input);
     }
 }

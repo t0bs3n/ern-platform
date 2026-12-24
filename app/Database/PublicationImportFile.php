@@ -2,6 +2,7 @@
 
 namespace App\Database;
 
+use App\Atlas\Topics;
 use App\Members\MemberImportException;
 use App\Members\StrictCsv;
 use App\Models\Publication;
@@ -290,7 +291,7 @@ final class PublicationImportFile
         }
         $type = mb_strtolower($type);
         if (! array_key_exists($type, Publication::TYPES)) {
-            return 'type not one of the seven';
+            return 'type not one of the ten';
         }
 
         $venue = $cells['venue'] ?? null;
@@ -334,8 +335,8 @@ final class PublicationImportFile
         }
 
         $topic = $cells['topic'] ?? null;
-        if ($topic !== null && ! in_array($topic, Publication::TOPICS, true)) {
-            return 'topic not one of the six';
+        if ($topic !== null && ! in_array($topic, Topics::keys(), true)) {
+            return 'topic not one of the 20';
         }
 
         $access = mb_strtolower((string) ($cells['open_access'] ?? ''));

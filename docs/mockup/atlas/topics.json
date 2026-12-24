@@ -1,0 +1,345 @@
+{
+ "topics": [
+  {
+   "name": "Definition, sport status and philosophy",
+   "short": "Is it a sport?",
+   "about": "What esports are, whether they count as sport, and what follows from the answer.",
+   "themes": [
+    "Definition of esports",
+    "Esports as sport",
+    "Sportification",
+    "Traditional sport compared",
+    "Philosophy of sport",
+    "Physicality and embodiment",
+    "History of esports",
+    "Play and leisure"
+   ]
+  },
+  {
+   "name": "Health, injury and physical activity",
+   "short": "Health and exercise",
+   "about": "Pain, sleep, nutrition, sitting and moving: what playing does to the body.",
+   "themes": [
+    "Physical activity",
+    "Sedentary behaviour",
+    "Musculoskeletal pain and injury",
+    "Ergonomics and posture",
+    "Nutrition and diet",
+    "Caffeine and supplements",
+    "Sleep",
+    "Heart rate and physiology",
+    "Vision and eye strain",
+    "Weight and body composition",
+    "Fitness and training load",
+    "Health promotion",
+    "Older adults",
+    "Rehabilitation and physiotherapy"
+   ]
+  },
+  {
+   "name": "Mental health, stress and well-being",
+   "short": "Mental health",
+   "about": "Stress, burnout, anxiety and what helps players to cope.",
+   "themes": [
+    "Mental health",
+    "Well-being",
+    "Stress and coping",
+    "Anxiety and depression",
+    "Burnout",
+    "Emotion regulation and tilt",
+    "Mental toughness and resilience",
+    "Loneliness and social support",
+    "Self-efficacy and confidence",
+    "Psychological support"
+   ]
+  },
+  {
+   "name": "Gaming disorder and gambling",
+   "short": "Disorder and gambling",
+   "about": "Problematic gaming, betting on matches, loot boxes and skins.",
+   "themes": [
+    "Gaming disorder",
+    "Esports betting",
+    "Gambling",
+    "Loot boxes and skins",
+    "Harm prevention"
+   ]
+  },
+  {
+   "name": "Cognition and individual performance",
+   "short": "Cognition and performance",
+   "about": "Attention, reaction, expertise: what makes a player good.",
+   "themes": [
+    "Cognition",
+    "Reaction time",
+    "Attention",
+    "Working memory and executive function",
+    "Expertise and skill acquisition",
+    "Eye tracking and gaze",
+    "EEG and neuroscience",
+    "Motor and aiming skills",
+    "Decision making",
+    "Fatigue",
+    "Player performance",
+    "Personality"
+   ]
+  },
+  {
+   "name": "Teams, coaching and talent development",
+   "short": "Teams and coaching",
+   "about": "How teams work together, how they are coached and how talent grows.",
+   "themes": [
+    "Team performance",
+    "Team communication and coordination",
+    "Cohesion and leadership",
+    "Coaching",
+    "Training and practice",
+    "Talent identification",
+    "Parents and family",
+    "Dual careers"
+   ]
+  },
+  {
+   "name": "Audiences, fans and live streaming",
+   "short": "Audiences and streaming",
+   "about": "Who watches, why, and what happens on Twitch and in broadcasts.",
+   "themes": [
+    "Spectators and viewers",
+    "Viewing motives",
+    "Fans and fandom",
+    "Live streaming",
+    "Twitch",
+    "Broadcast and media coverage",
+    "Commentary and casting",
+    "Chat and viewer interaction",
+    "Donations and subscriptions"
+   ]
+  },
+  {
+   "name": "Marketing, brands and sponsorship",
+   "short": "Marketing and sponsors",
+   "about": "Sponsors, brands, advertising and what fans buy.",
+   "themes": [
+    "Sponsorship",
+    "Brands",
+    "Marketing strategy",
+    "Advertising",
+    "Consumer behaviour",
+    "Fan and customer engagement",
+    "Influencers and endorsement",
+    "In-game purchases",
+    "Generations"
+   ]
+  },
+  {
+   "name": "Business, industry and economics",
+   "short": "Business and economics",
+   "about": "Business models, publishers, investment, prize money and growth.",
+   "themes": [
+    "Esports industry",
+    "Business models",
+    "Ecosystem and stakeholders",
+    "Teams and organisations as firms",
+    "Game publishers",
+    "Finance and investment",
+    "Prize money and labour markets",
+    "Competitive balance and incentives",
+    "Strategy and management",
+    "Growth and digital transformation"
+   ]
+  },
+  {
+   "name": "Law, contracts and regulation",
+   "short": "Law and regulation",
+   "about": "Contracts, copyright, tax, visas and rules for the industry.",
+   "themes": [
+    "Sports and esports law",
+    "Regulation",
+    "Contracts and employment law",
+    "Intellectual property",
+    "Competition and antitrust law",
+    "Dispute resolution",
+    "Tax",
+    "Visas and mobility",
+    "Data protection",
+    "Child protection"
+   ]
+  },
+  {
+   "name": "Integrity: doping, cheating, corruption",
+   "short": "Integrity",
+   "about": "Doping, cheating, match-fixing and fair play.",
+   "themes": [
+    "Doping",
+    "Cheating",
+    "Match-fixing and corruption",
+    "Fair play and ethics"
+   ]
+  },
+  {
+   "name": "Governance, Olympics and politics",
+   "short": "Governance and politics",
+   "about": "Who runs esports: federations, the Olympics, states.",
+   "themes": [
+    "Governance",
+    "Federations and institutions",
+    "Olympic Games and IOC",
+    "Asian Games",
+    "Public policy",
+    "Soft power and geopolitics"
+   ]
+  },
+  {
+   "name": "Gender, diversity and inclusion",
+   "short": "Gender and inclusion",
+   "about": "Who is included, who is not, and why.",
+   "themes": [
+    "Women in esports",
+    "Gender differences",
+    "Masculinity and sexism",
+    "Race and ethnicity",
+    "LGBTQ+",
+    "Disability and accessibility",
+    "Inclusion and diversity"
+   ]
+  },
+  {
+   "name": "Toxicity, harassment and conduct",
+   "short": "Toxicity",
+   "about": "Insults, harassment and how communities deal with them.",
+   "themes": [
+    "Toxic behaviour",
+    "Harassment and hate speech",
+    "Aggression and violence",
+    "Moderation"
+   ]
+  },
+  {
+   "name": "Education and collegiate esports",
+   "short": "Education",
+   "about": "Esports at schools and universities, as programme and as subject.",
+   "themes": [
+    "Collegiate esports",
+    "School esports",
+    "Esports curricula",
+    "Learning and skills",
+    "Physical education",
+    "Student motivation",
+    "Youth work"
+   ]
+  },
+  {
+   "name": "Careers, skills and work",
+   "short": "Careers and work",
+   "about": "Professional players, working conditions and life after the game.",
+   "themes": [
+    "Professional players",
+    "Careers",
+    "Labour and working conditions",
+    "Human resources",
+    "Professionalisation"
+   ]
+  },
+  {
+   "name": "Analytics, AI and game data",
+   "short": "Analytics and AI",
+   "about": "Predicting matches, rating players, learning from game data.",
+   "themes": [
+    "Match outcome prediction",
+    "Machine learning",
+    "Artificial intelligence",
+    "Skill rating and matchmaking",
+    "Draft and hero selection",
+    "Game balance and metagame",
+    "Player and match statistics",
+    "Sentiment and text analysis",
+    "Visualisation and dashboards"
+   ]
+  },
+  {
+   "name": "Technology, hardware and interaction",
+   "short": "Technology and design",
+   "about": "Game design, virtual reality, sim racing, networks and devices.",
+   "themes": [
+    "Game design",
+    "Virtual and augmented reality",
+    "Virtual sport and exergames",
+    "Sim racing",
+    "Latency and networks",
+    "Hardware and interfaces",
+    "Apps and platforms"
+   ]
+  },
+  {
+   "name": "Community, culture and identity",
+   "short": "Community and culture",
+   "about": "Gaming cultures, identities, language and belonging.",
+   "themes": [
+    "Gaming communities",
+    "Gaming culture",
+    "Identity",
+    "Social interaction",
+    "Motivation to play",
+    "Sociology and capital",
+    "Language and discourse",
+    "Social media"
+   ]
+  },
+  {
+   "name": "Events, venues and tourism",
+   "short": "Events and places",
+   "about": "Tournaments, arenas, tourism and what cities gain.",
+   "themes": [
+    "Tournaments and events",
+    "Arenas and architecture",
+    "Event experience",
+    "Tourism",
+    "Cities and regions",
+    "Sustainability and environment",
+    "COVID-19"
+   ]
+  }
+ ],
+ "methods": [
+  "Survey and statistics",
+  "Interviews, ethnography and other qualitative",
+  "Conceptual, legal or policy analysis",
+  "Experiment or physiological measurement",
+  "Machine learning and data mining",
+  "Review or meta-analysis",
+  "Building a system or design"
+ ],
+ "types": [
+  "Article",
+  "Book",
+  "Book chapter",
+  "Conference abstract",
+  "Conference paper",
+  "Preprint",
+  "Report",
+  "Thesis",
+  "Other"
+ ],
+ "themes_without_topic": [
+  "League of Legends",
+  "Dota 2",
+  "Counter-Strike",
+  "Valorant",
+  "Overwatch",
+  "StarCraft",
+  "Mobile Legends",
+  "Honor of Kings",
+  "PUBG",
+  "Fortnite",
+  "Free Fire",
+  "Hearthstone",
+  "Rocket League",
+  "Rainbow Six",
+  "FIFA and football games",
+  "Fighting games",
+  "MOBA games",
+  "Shooter games",
+  "Strategy games",
+  "Mobile esports"
+ ]
+}

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Atlas\Topics;
 use App\Database\SavedLibrary;
 use App\Database\SavedSearches;
 use App\Models\Publication;
@@ -668,5 +669,39 @@ class BrowserListTest extends TestCase
         // Stored text is never put through innerHTML: the one use is the existing Twitch block.
         $this->assertSame(1, substr_count($script, 'innerHTML'));
         $this->assertStringContainsString("player.innerHTML = ''", $script);
+    }
+
+    public function test_an_old_topic_search_moves_into_the_account_once(): void
+    {
+        $params = ['topic' => 'Business and management'];
+        $send = ['searches' => [SavedSearches::hash($params) => http_build_query($params)]];
+
+        $this->actingAs($this->member)->post('/saved/move', $send);
+        $this->post('/saved/move', $send);
+
+        $row = SavedSearch::sole();
+        $this->assertSame([$params, '12e0d5c1c4031015c0396bdab4847f7b7d0ac9ebd90edfd60b3d43f10d1560fa'], [$row->params, $row->params_hash]);
+    }
+
+    public function test_a_guest_and_an_account_without_the_member_role_cannot_move_a_topic_search(): void
+    {
+        $send = ['searches' => [SavedSearches::hash(['topic' => 'mental-health']) => 'topic=mental-health']];
+
+        $this->post('/saved/move', $send)->assertRedirect('/members/sign-in');
+        $this->actingAs(User::factory()->unapproved()->create())->post('/saved/move', $send)->assertForbidden();
+        $this->assertDatabaseCount('saved_searches', 0);
+    }
+
+    /** A value longer than the script allows makes it drop the saved search without a word. */
+    public function test_the_script_accepts_every_topic_and_theme(): void
+    {
+        $this->assertSame(1, preg_match('/var PARAMS = \{([^}]+)\}/', (string) file_get_contents(public_path('js/ern.js')), $found));
+        preg_match_all('/(\w+): (\d+)/', $found[1], $pairs);
+        $limits = array_combine($pairs[1], array_map('intval', $pairs[2]));
+
+        $this->assertGreaterThanOrEqual(max(array_map('strlen', [...Topics::keys(), ...array_keys(Topics::EARLIER)])), $limits['topic']);
+        $this->assertGreaterThanOrEqual(max(array_map('strlen', Topics::themeKeys())), $limits['theme']);
+        $all = PublicationQuery::fromArray(['q' => 'x', 'type' => 'book', 'topic' => 'mental-health', 'years' => 'y20', 'oa' => '1', 'author' => 'x', 'lang' => 'en', 'theme' => 'burnout', 'reviewed' => '1'])->toParams();
+        $this->assertSame(array_keys($all), array_keys($limits));
     }
 }

@@ -25,13 +25,41 @@ class PublicationFactory extends Factory
             'venue' => 'Journal of Invented Studies, '.fake()->numberBetween(1, 20).'(1)',
             'doi' => '10.9999/invented.'.fake()->unique()->numberBetween(1000, 999999),
             'language' => 'en',
-            'topic' => fake()->randomElement(Publication::TOPICS),
+            'topic' => null,
             'open_access' => fake()->boolean(),
             'summary' => 'An invented summary.',
             'source' => 'manual',
             'added_at' => now()->subDays(fake()->numberBetween(1, 400)),
             'checked_at' => now(),
+            'review' => Publication::REVIEWED,
         ];
+    }
+
+    /** Found by machine, not checked by a person: public, marked "Not reviewed yet". */
+    public function open(): static
+    {
+        return $this->state(fn () => ['review' => Publication::OPEN]);
+    }
+
+    public function unclear(): static
+    {
+        return $this->state(fn () => ['review' => Publication::UNCLEAR, 'status' => Publication::HIDDEN]);
+    }
+
+    public function out(): static
+    {
+        return $this->state(fn () => ['review' => Publication::OUT, 'status' => Publication::HIDDEN]);
+    }
+
+    /** From the literature database: with its id there, and never "new" for readers. */
+    public function literature(): static
+    {
+        return $this->state(fn () => ['source' => 'literature', 'literature_id' => 'test-'.fake()->unique()->numberBetween(1, 999999), 'added_at' => null]);
+    }
+
+    public function withoutVenue(): static
+    {
+        return $this->state(fn () => ['venue' => '']);
     }
 
     public function hidden(): static

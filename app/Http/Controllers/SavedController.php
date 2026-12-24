@@ -105,7 +105,7 @@ class SavedController extends Controller
             if (preg_match('/\A[0-9a-f]{64}\z/', $key) !== 1 || ! is_string($value)) {
                 continue;
             }
-            // A search has at most 7 parameters: more is not from the script, and parse_str would warn at max_input_vars.
+            // A search has at most 9 parameters: more is not from the script, and parse_str would warn at max_input_vars.
             if (substr_count($value, '&') > 20) {
                 continue;
             }

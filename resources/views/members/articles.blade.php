@@ -14,7 +14,7 @@
             @else
                 <ul class="x-list">
                     @foreach ($articles as $publication)
-                        <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ url('/database/'.$publication->slug) }}"><span class="x-item-meta">{{ \Illuminate\Support\Str::before($publication->venue, ',') }} · added {{ $publication->added_at->format('j F Y') }}</span><span class="x-item-title">{{ $publication->title }}</span><span class="x-item-by">{{ $publication->authors }}</span>@if ($publication->open_access)<span class="x-item-tags"><span class="x-tag x-grey">Open access</span></span>@endif</a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
+                        <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ url('/database/'.$publication->slug) }}"><span class="x-item-meta">{{ $publication->venue !== '' ? \Illuminate\Support\Str::before($publication->venue, ',').' · ' : '' }}added {{ $publication->added_at->format('j F Y') }}</span><span class="x-item-title">{{ $publication->title }}</span><span class="x-item-by">{{ $publication->authors }}</span>@if ($publication->open_access)<span class="x-item-tags"><span class="x-tag x-grey">Open access</span></span>@endif</a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
                     @endforeach
                 </ul>
                 @if ($articles->hasPages())

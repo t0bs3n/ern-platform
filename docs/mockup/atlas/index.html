@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Atlas of esports research</title>
+<meta name="claude:search" content="Interactive atlas of the academic literature on esports by the Esports Research Network. People zoom from topics into single works, follow co-author networks, see which countries publish, play the years, and find research gaps with a gap finder. White page in the style of esportsresearch.net with pale purple circles and a side panel. Also called a science map, literature landscape or research gap map.">
+<meta name="description" content="Pre-alpha, a sneak peek: an interactive atlas of academic work on esports: who studies what, where they do it, and which questions hardly anyone has asked. By the Esports Research Network.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://atlas.esportsresearch.net/">
+<meta property="og:type" content="website"><meta property="og:title" content="Atlas of esports research"><meta property="og:url" content="https://atlas.esportsresearch.net/">
+<meta property="og:description" content="Pre-alpha, a sneak peek: who studies what in esports, where they do it, and which questions hardly anyone has asked."><meta property="og:image" content="https://atlas.esportsresearch.net/img/preview.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="atlas.css"></head><body>
+<div class="note" role="note"><div class="in"><b>Pre-alpha</b><p><strong>A sneak peek of what we are doing.</strong> The database behind this atlas is only partially reviewed and curated: 2,154 of 9,886 works so far. Expect mistakes, duplicates and gaps in the rest. <a href="mailto:board@esportsresearch.net?subject=Atlas%20of%20esports%20research%3A%20feedback">Tell us what you find</a></p></div></div>
+<header class="hero"><div class="in"><a class="logo" href="https://esportsresearch.net/"><img src="img/ern-logo.png" alt="Esports Research Network" width="150" height="67"></a><div class="ttl"><h1>Atlas of <em>esports research</em></h1><p>Who studies what in esports, where they do it, and which questions hardly anyone has asked.</p></div>
+<div class="acts0"><button id="tour" class="pri">Show me around</button><button id="src">About the data</button></div></div></header>
+<main class="in">
+<div id="tabs" role="group" aria-label="Questions"></div>
+<div class="bar"><div id="chips" aria-live="polite"></div>
+<div class="find"><input id="q" type="search" placeholder="Search a topic, person, country or word" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug" aria-label="Search the atlas"><div id="sug" role="listbox" hidden></div></div></div>
+<div class="app"><section class="stagewrap"><div class="top"><div id="crumb"></div><p id="hint"></p></div>
+<div id="stage"><svg id="svg" role="img" aria-label="Atlas"></svg><div id="gaps" hidden></div>
+<div class="zoom" id="zoom" hidden><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zr" aria-label="Show everything">⤢</button></div>
+<div id="load"><b>Loading the atlas</b><i><u id="pb"></u></i><span id="pt"></span></div></div>
+<div id="key"></div>
+<div class="time"><button id="play">Play the years</button><div id="years"></div><button id="allyears" hidden>All years</button></div></section>
+<aside id="panel" aria-live="polite"></aside></div>
+</main>
+<section class="about" id="data"><div class="in"><h2>Where the data comes from</h2><div id="about"></div></div></section>
+<footer><div class="in"><div><img src="img/ern-logo.png" alt="Esports Research Network" height="54"><p>An international network of researchers advancing interdisciplinary esports studies.</p></div>
+<div><h3>Contact</h3><a href="mailto:board@esportsresearch.net?subject=Atlas%20of%20esports%20research">board@esportsresearch.net</a><a href="mailto:board@esportsresearch.net?subject=Atlas%20of%20esports%20research%3A%20correction">Report a mistake or a missing work</a></div>
+<p class="end"><span>© Esports Research Network e.V. 2026</span><a href="https://esportsresearch.net/imprint">Imprint</a></p></div></footer>
+<div id="tip" role="status"></div><div id="guide" role="dialog" aria-label="Guided tour" hidden></div>
+<script src="d3.min.js"></script><script src="atlas.js"></script></body></html>

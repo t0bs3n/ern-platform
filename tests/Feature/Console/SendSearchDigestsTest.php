@@ -251,6 +251,19 @@ class SendSearchDigestsTest extends TestCase
         }
     }
 
+    public function test_a_search_for_an_earlier_topic_mails_a_new_entry_and_none_from_the_literature_database(): void
+    {
+        $new = $this->entry('Esports and sleep (example)', '2027-02-05 12:00:00', ['topic' => null]);
+        $new->setTopics(['mental-health']);
+        Publication::factory()->literature()->create(['title' => 'From the literature database (example)'])->setTopics(['mental-health']);
+        $this->search($this->member(), ['topic' => 'Psychology']);
+
+        $this->runJob();
+
+        $this->assertSame([$new->slug], $this->slugsIn(0));
+        $this->assertStringContainsString('Psychology (earlier topic)', $this->transport->messages[0]['text']);
+    }
+
     public function test_at_most_ten_per_search_and_and_k_more_with_the_search_link(): void
     {
         foreach (range(1, 13) as $n) {

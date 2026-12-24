@@ -2,7 +2,7 @@
 
 namespace App\Database;
 
-use App\Models\Publication;
+use App\Atlas\Topics;
 use App\Models\PublicationCandidate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -159,7 +159,7 @@ TXT;
 
         $topic = null;
         if ($data['esports'] && is_string($data['topic'])) {
-            foreach (Publication::TOPICS as $known) {
+            foreach (array_keys(Topics::EARLIER) as $known) {
                 if (mb_strtolower($known) === mb_strtolower(trim($data['topic']))) {
                     $topic = $known;
                 }

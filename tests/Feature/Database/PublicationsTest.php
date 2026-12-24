@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Atlas\Topics;
 use App\Database\Citation;
 use App\Models\Publication;
 use Database\Seeders\PublicationSeeder;
@@ -20,6 +21,7 @@ class PublicationsTest extends TestCase
         $this->assertSame(47, Publication::count());
         $this->assertSame(47, Publication::distinct()->count('slug'));
         $this->assertSame(47, Publication::published()->count());
+        $this->assertSame(47, Publication::where('review', Publication::REVIEWED)->count());
         $this->assertTrue(Publication::where('slug', 'thillier-2026')->exists());
         $this->assertTrue(Publication::where('slug', 'yalciner-2026')->exists());
         $this->assertTrue(Publication::where('slug', 'van-ruysevelt-2026')->exists());
@@ -33,7 +35,7 @@ class PublicationsTest extends TestCase
         $this->seed(PublicationSeeder::class);
         $pubs = json_decode((string) file_get_contents(base_path('docs/mockup/data.json')), true)['pubs'];
 
-        $this->assertEqualsCanonicalizing(Publication::TOPICS, array_values(array_unique(array_column($pubs, 'field'))));
+        $this->assertEqualsCanonicalizing(array_keys(Topics::EARLIER), array_values(array_unique(array_column($pubs, 'field'))));
         $this->assertSame(0, Publication::whereNull('topic')->count());
         foreach ($pubs as $pub) {
             $publication = Publication::where('title', $pub['t'])->sole();
@@ -173,7 +175,7 @@ class PublicationsTest extends TestCase
     public function test_each_type_has_its_mockup_label(): void
     {
         // js/00-core.js, TYPE
-        $this->assertSame(['article' => 'Journal article', 'book' => 'Book', 'chapter' => 'Book chapter', 'report' => 'Report', 'proceedings' => 'Conference paper', 'thesis' => 'Thesis', 'working_paper' => 'Working paper'], Publication::TYPES);
+        $this->assertSame(['article' => 'Journal article', 'book' => 'Book', 'chapter' => 'Book chapter', 'report' => 'Report', 'proceedings' => 'Conference paper', 'thesis' => 'Thesis', 'working_paper' => 'Working paper', 'preprint' => 'Preprint', 'abstract' => 'Conference abstract', 'other' => 'Other'], Publication::TYPES);
         $this->assertSame('Conference paper', Publication::factory()->make(['type' => 'proceedings'])->typeLabel());
     }
 }

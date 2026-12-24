@@ -47,7 +47,7 @@ class QueueAccessTest extends TestCase
 
     private function send(User $user, string $method, string $url): TestResponse
     {
-        return $this->actingAs($user)->{$method}(str_replace('{id}', (string) $this->candidate->id, $url), $method === 'post' ? ['topic' => 'Psychology'] : []);
+        return $this->actingAs($user)->{$method}(str_replace('{id}', (string) $this->candidate->id, $url), $method === 'post' ? ['topic' => 'mental-health'] : []);
     }
 
     #[DataProvider('addresses')]
@@ -65,7 +65,7 @@ class QueueAccessTest extends TestCase
     #[DataProvider('addresses')]
     public function test_a_guest_is_sent_to_sign_in(string $method, string $url): void
     {
-        $this->{$method}(str_replace('{id}', (string) $this->candidate->id, $url), $method === 'post' ? ['topic' => 'Psychology'] : [])
+        $this->{$method}(str_replace('{id}', (string) $this->candidate->id, $url), $method === 'post' ? ['topic' => 'mental-health'] : [])
             ->assertRedirect(route('login'));
         $this->assertNothingChanged();
     }

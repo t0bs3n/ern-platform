@@ -181,4 +181,25 @@ class DatabaseDuplicatesTest extends TestCase
             ->assertRedirect(route('admin.database.duplicates'))
             ->assertSessionHas('status', 'Not merged: the entry to keep was merged into another entry.');
     }
+
+    public function test_compare_and_confirm_show_the_new_kinds_but_no_literature_id_and_no_reviewer(): void
+    {
+        $keep = $this->entry('Stress in esports', 'Scholz, T.', 2022);
+        $dup = $this->entry('Stress in esports', 'Scholz, T.', 2022);
+        $reviewer = User::factory()->create(['first_name' => 'Zebulon', 'last_name' => 'Quillfeather']);
+        $dup->setTopics(['mental-health']);
+        $dup->setThemes(['burnout']);
+        $dup->setCountries(['KR']);
+        $dup->forceFill(['method' => 'survey', 'citations' => 0, 'citations_on' => '2026-12-01', 'literature_id' => 'w-secret-1', 'review' => Publication::REVIEWED, 'reviewed_by' => $reviewer->id, 'reviewed_at' => now()])->save();
+        $keep->forceFill(['review' => Publication::OPEN])->save();
+
+        $compare = $this->fresh()->actingAs($this->lead)->get(route('admin.database.duplicates.compare', [$dup->id, $keep->id]))->assertOk()
+            ->assertSee('Mental health, stress and well-being')->assertSee('Burnout')->assertSee('Survey and statistics')->assertSee('South Korea')
+            ->assertSee('<dt>Citations</dt><dd>0</dd>', false)->assertSee('<dd>Reviewed</dd>', false)->assertSee('<dd>Not reviewed yet</dd>', false);
+        $confirm = $this->fresh()->actingAs($this->lead)->get(route('admin.database.duplicates.confirm', [$dup->id, $keep->id]))->assertOk()
+            ->assertSee('Topics, Themes, Method, Countries of the authors, Number of citations, Review, Connection to the literature database');
+        foreach ([$compare, $confirm] as $page) {
+            $page->assertDontSee('w-secret-1')->assertDontSee('Quillfeather');
+        }
+    }
 }

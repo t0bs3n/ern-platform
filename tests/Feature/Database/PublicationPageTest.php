@@ -25,14 +25,14 @@ class PublicationPageTest extends TestCase
 
     public function test_a_published_entry_has_its_page_with_citation_and_facts(): void
     {
-        $this->entry();
+        $this->entry()->setTopics(['mental-health']);
 
         $response = $this->get('/database/scholz-2022')->assertOk()
             ->assertSee('<title>Esports psychology and stress | Esports Research Network</title>', false)
             ->assertSee('<link rel="canonical" href="'.route('database.show', 'scholz-2022').'">', false)
             ->assertSee('Journal article · 2022 · Journal of Invented Studies, 3(1)')
             ->assertSee('Scholz, T. M., &amp; Brandt, L.', false)
-            ->assertSee('Psychology')->assertSee('Open access')->assertSee('German')
+            ->assertSee('>Mental health</a>', false)->assertSee('Open access')->assertSee('German')
             ->assertSee('Stress among players.')
             ->assertSee('Cite this publication')
             ->assertSee('Scholz, T. M., &amp; Brandt, L. (2022). Esports psychology and stress. Journal of Invented Studies, 3(1). https://doi.org/10.9999/stress', false)

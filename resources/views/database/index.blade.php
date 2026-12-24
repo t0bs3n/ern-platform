@@ -1,6 +1,7 @@
 @extends('layouts.site', ['nav' => 'database', 'title' => 'Esports Research Database', 'description' => 'Journal articles, books and reports on esports.'])
 
 @php
+    use App\Atlas\Topics;
     use App\Models\Publication;
     use App\Search\PublicationQuery;
     $params = $query->toParams() + ($query->sort !== 'new' ? ['sort' => $query->sort] : []);
@@ -38,11 +39,28 @@
                     <label class="x-select" for="db-topic"><span>Topic</span>
                         <select id="db-topic" name="topic">
                             <option value="">All topics</option>
+                            @if ($query->earlierTopic())
+                                <option value="{{ $query->topic }}" selected>{{ $query->topicLabel() }}</option>
+                            @endif
                             @foreach ($topics as $topic => $n)
-                                <option value="{{ $topic }}" @selected($query->topic === $topic)>{{ $topic }} ({{ $n }})</option>
+                                <option value="{{ $topic }}" @selected($query->topic === $topic)>{{ Topics::label($topic) }} ({{ $n }})</option>
                             @endforeach
                         </select>
                     </label>
+                    @if ($query->topic !== null || $query->theme !== null)
+                        <label class="x-select" for="db-theme"><span>Theme</span>
+                            <select id="db-theme" name="theme">
+                                <option value="">All themes</option>
+                                @foreach ($themes as $group => $list)
+                                    <optgroup label="{{ $group }}">
+                                        @foreach ($list as $theme => $n)
+                                            <option value="{{ $theme }}" @selected($query->theme === $theme)>{{ Topics::themeLabel($theme) }} ({{ $n }})</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                        </label>
+                    @endif
                     <label class="x-select" for="db-years"><span>Years</span>
                         <select id="db-years" name="years">
                             <option value="">All years</option>
@@ -63,10 +81,14 @@
                         <input id="db-author" name="author" type="search" value="{{ $query->author }}" maxlength="{{ PublicationQuery::MAX_AUTHOR_LENGTH }}" placeholder="Surname" autocomplete="off">
                     </label>
                     <label class="x-check" for="db-oa"><input type="checkbox" id="db-oa" name="oa" value="1" @checked($query->openAccess)><span>Open access only</span></label>
+                    <label class="x-check" for="db-reviewed"><input type="checkbox" id="db-reviewed" name="reviewed" value="1" @checked($query->reviewed)><span>Reviewed works only</span></label>
                     @if ($member)
                         <label class="x-check" for="db-new"><input type="checkbox" id="db-new" name="new" value="1" @checked($query->new)><span><x-icon name="lock" /> New since {{ $newSince->format('j F') }}</span></label>
                     @endif
                 </div>
+                @if ($query->topic === null && $query->theme === null)
+                    <p class="x-small x-muted" style="margin:.75rem 0 0">Choose a topic and press “Search” to see its themes.</p>
+                @endif
             </details>
 
             <div class="x-filters x-between">

@@ -60,6 +60,8 @@ final class AnonymizeMember
         'database_log.actor_id' => 'keep',
         'publication_reports.closed_by' => 'keep',
         'publication_candidates.decided_by' => 'keep',
+        // R9-03: who reviewed an entry stays as an id (team work); no page shows it.
+        'publications.reviewed_by' => 'keep',
         'restore_role_differences.member_id' => 'keep',
         'content_log.actor_id' => 'keep',
         'team_sign_ins.member_id' => 'keep',

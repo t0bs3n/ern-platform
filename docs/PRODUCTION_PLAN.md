@@ -93,6 +93,7 @@ Each release is usable on its own. The order follows the ERN calendar, not the o
 | **4. Conference pages** | ERNC27 programme by day and session, personal agenda, sponsors, registration handoff, Books of Abstracts as pages with talks and transcripts | ERNC27 is on 9 to 11 November 2027 | September 2027 |
 | **5. Submissions and review** | Submission without account, drafts, reviewer assignment, feedback, one final editor, decision preview and sending, author's submission page | Must be ready when the ERNC28 call opens | Before the ERNC28 call |
 | **6. Feeds and calendar** | New-article list and press for members, events calendar, saved searches with e-mail | Needs the database and the member area in place | After ERNC27 |
+| **9. Atlas of esports research** | The research field as an interactive map inside the database: topics, researchers, countries and gaps, drawn from our own entries, with the larger literature database behind it | Online as a pre-alpha on its own address since December 2026. It needs the database on live and comes before Ernie, who answers from the same entries | To be decided, after the database is live |
 | **7. Ernie** | Ernie, the assistant that answers from our own database | The last feature. It is added only when everything else runs, because it depends on a complete database, has running costs and needs its own privacy text. The platform is complete without it. | 2028 |
 
 The dates are targets tied to ERN's own deadlines. They are not effort estimates. If a release slips, the old site carries on: nothing is switched off before its replacement works.
@@ -191,7 +192,7 @@ These block specific releases. Each needs an owner on the board.
 - **Member data.** A mistake here is the one that damages ERN. Member features get the stronger model, a second review and test data only.
 - **The cutover.** A bad cutover loses visitors and breaks links. It is rehearsed once on staging, done on a quiet day, and the old site stays ready to switch back for two weeks.
 - **Scope.** The mockup holds more than a first version needs. Each release ships the screens people need for a real task, and nothing is added because it would be nice.
-- **Automatic content.** Articles found automatically can be wrong. Nothing appears without a person approving it.
+- **Automatic content.** Articles found automatically can be wrong. Nothing appears without a person approving it. Exception: the first import of the literature database, see `docs/DECISIONS.md`, 24 December 2026.
 - **Not yet tested with users.** The mockup was reviewed by experts, not tried by newcomers. The four task sheets come before release 1 is built.
 
 ## 9. The next two weeks

@@ -2235,6 +2235,8 @@ textarea.x-input { min-height: 5.5rem; resize: vertical; }
 .x-person { display: flex; gap: .875rem; align-items: flex-start; }
 .x-person strong { display: block; font-family: 'Outfit', system-ui, sans-serif; }
 button.x-tag { border: 0; cursor: pointer; font-family: inherit; }
+a.x-tag { text-decoration: none; }
+a.x-tag:hover, a.x-tag:focus-visible { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 
 /* guide */
 .x-guide-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
@@ -2424,8 +2426,9 @@ div.action-card:hover .action-icon svg { color: hsl(var(--primary)); }
 
 /* database filters, lists, transcript */
 .x-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem 1rem; }
-.x-select { display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 500; color: hsl(var(--foreground) / .8); }
-.x-select select { min-height: 2.5rem; max-width: 100%; padding: .25rem .625rem; border: 1px solid hsl(var(--border)); border-radius: .5rem; background: hsl(var(--card)); font-weight: 400; }
+.x-select { max-width: 100%; display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; font-weight: 500; color: hsl(var(--foreground) / .8); }
+.x-select > span { flex: none; }
+.x-select select { min-height: 2.5rem; min-width: 0; max-width: 100%; padding: .25rem .625rem; border: 1px solid hsl(var(--border)); border-radius: .5rem; background: hsl(var(--card)); font-weight: 400; }
 .x-chips-label { font-size: .875rem; font-weight: 600; margin-right: .25rem; }
 .x-trbox { margin: 1.75rem 0 0; display: grid; gap: .875rem; }
 .x-trbox h3 { margin: 0; }
@@ -2473,6 +2476,8 @@ ol.x-numbered { list-style: none; margin: 0; padding: 0; }
 .x-formhead { font-size: 1.0625rem; margin: .75rem 0 0; padding-top: 1.25rem; border-top: 1px solid hsl(var(--border)); }
 .x-fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .x-fieldset legend { font-size: .9375rem; font-weight: 500; margin-bottom: .5rem; padding: 0; }
+.x-admrow > .x-stack, .x-admrow .x-select { min-width: 0; max-width: 100%; }
+.x-ticks { gap: .625rem 1.125rem; }
 .x-fieldset legend small { font-weight: 400; color: hsl(var(--muted-foreground)); }
 .x-over { color: hsl(0 70% 42%); }
 .x-halls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1.5rem; }
