@@ -799,8 +799,8 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 | "The database refused rows ..." | Nothing was imported. Start a trial run again. If the same comes twice, tell Claude. |
 | "... (WithheldTalkException) ..." | One of the two withheld talks has a recording, which must never be. Nothing was imported. Tell Claude: another trial run will not show it. |
 | "Imported. The file could not be deleted ..." or "Imported. A new file was placed ..." | The import is done. Do what the line says about the file. |
-| "STOPPED: The run broke off ...", or the run was canceled or took over 15 minutes | The server may have gone on. Wait ten minutes, then start the trial run of the same part. "There is no file" means that it was imported. When it finds nothing to do (nothing new, nothing completed, or "nothing to change"), it was imported too: delete the file. Otherwise start `import` again. |
-| "STOPPED: ..." before any numbers | Nothing was started. Tell Claude the line. |
+| "STOPPED: The run broke off ...", or the run was canceled or took over 15 minutes | The server may have gone on. Wait ten minutes, then start the trial run of the same part. "There is no file" means that it was imported. When it finds nothing to do (nothing new, nothing completed, no known people with changes, or "nothing to change"), it was imported too: delete the file. Otherwise start `import` again. If it breaks off twice, tell Claude. |
+| Any other line that begins with "STOPPED:" | Nothing was started. Tell Claude the line. |
 
 ### Before the files are handed over
 
