@@ -9,7 +9,7 @@ Never type a password, a key or anything from the real member list into Claude C
 The details of each point are further down under its task number. Merge the open pull request first.
 
 **Can be done now, no other step needed**
-- **Atlas (release 9), two questions and one export:** answer the two short questions in the section "Release 9" at the end of this file, and let the other chat make the export (R9-02).
+- **Atlas (release 9), one question and one export:** answer question 2 (who reviews the works) in the section "Release 9" at the end of this file, and let the other chat make the export (R9-02).
 - **Answers for all-inkl support, one ticket** (see "Questions for all-inkl support"): sent-mail copies, database logs (R8-25), SSH and dropped connections (R1-46), the Return-Path of the concern address (R1-17), the mailbox limit (R1-45; R6-17 is done).
 - **R6-16:** ask The Esports Advocate by e-mail for written permission to keep its headlines in the platform; name the editors who check the headlines. The Esports Radar and Esports Pulse only if they give written permission.
 - **R1-60 on staging (5 minutes):** before the next upload, open System, Logs, and write down the times of two lines. After the upload: System shows "Database clock: UTC. This is right.", and the same lines show exactly the same times. If one differs, change nothing and tell Claude.
@@ -429,10 +429,9 @@ The press part reads the public news feeds of press websites. No member data goe
 
 ## Release 9: Atlas of esports research
 
-The atlas becomes a part of the platform, with the works of the literature database behind it. Two short questions stand at the top of release 9 in `docs/BACKLOG.md`. Question 1 holds up part of the building, so answer it first.
+The atlas becomes a part of the platform, with the works of the literature database behind it. One short question is still open.
 
-- **Questions 1 and 2 (5 minutes).** Say "as recommended" or what you want instead.
-  1. Somebody who objects leaves the people view for good, but their name stays in the author line of their works.
+- **Question 2 (5 minutes).** Say "as recommended" or what you want instead. Question 1 (what an objection takes away) was answered on 24 December 2026.
   2. Two or three people with the role "Database Lead" review the works, the unclear ones first.
 - **R9-02 The export from the literature database (in your other chat; can start now).**
   1. Give that chat the section "Importing the literature database" of `docs/DEPLOY.md` and the two files `resources/atlas/topics.json` and `resources/atlas/map.json` (the allowed topics, themes, methods and countries). It makes four kinds of files: people, works (in parts of at most 5,000 rows), ERN abstracts, links.

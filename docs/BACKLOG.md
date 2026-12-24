@@ -3527,6 +3527,7 @@ Applies to every task of this release:
 When Tobi answers a question, write under it `Answered <date>: <answer>` and record the decision in `docs/DECISIONS.md`. Never build on the recommended answer alone.
 
 1. **What does an objection take away?** Recommended: the person leaves the people view, its lists and their own page for good. Their name stays in the author line of their works, because it is part of the citation, as in a library catalog. (Needed by R9-13, R9-24.)
+   Answered 2026-12-24: as recommended. The person disappears for good from "Who studies it?" and from the drawing of the co-authors. Their works stay in the database, with the name in the citation.
 2. **Who reviews the works?** 7,732 public works carry "Not reviewed yet" and 2,718 unclear ones are hidden. Recommended: two or three people with the role "Database Lead", no new role, the unclear works first. (Needed by R9-32.)
 
 ### [x] R9-01 The topics, themes, methods and countries (2026-12-24)
