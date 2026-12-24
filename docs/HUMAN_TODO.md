@@ -430,7 +430,7 @@ The press part reads the public news feeds of press websites. No member data goe
 The atlas becomes a part of the platform, with the works of the literature database behind it. Both questions are answered.
 
 - **The questions were answered on 24 December 2026.** Question 1: what an objection takes away. Question 2, as recommended:
-  2. Two or three people with the role "Database Lead" review the works, the unclear ones first.
+  - Two or three people with the role "Database Lead" review the works, the unclear ones first.
 - **R9-02 The export from the literature database (in your other chat; can start now).**
   1. Give that chat the section "Importing the literature database" of `docs/DEPLOY.md` and the two files `resources/atlas/topics.json` and `resources/atlas/map.json` (the allowed topics, themes, methods and countries). It makes four kinds of files: people, works (in parts of at most 5,000 rows), ERN abstracts, links.
   2. Ask it for these lists, for you and not for Claude Code: works without a year, works without an author, works without a venue, and works with an `http` address that has no `https` version. Works without a year or an author stay out until they are repaired.
