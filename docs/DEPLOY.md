@@ -543,9 +543,9 @@ Then do this, in this order:
    - They had been **separated from somebody else** after the backup ("These works are by somebody else"). Then their works are back with that other person, and this is public at once. Open that person under Database, People, separate the works again, and **take the new person out again at once**. The people file does not help here.
    - They **came in with an import** after the backup. Then step 2 protects them.
 2. **Always, before anybody imports the people file again:** everybody who objected must have `yes` in the column `objected` of it, also if M is 0. People who came into the platform already marked are not counted in M. If you are not sure, do not import, and tell Claude.
-3. **Do the imports made since the backup again,** people first. Then look under Database, People, "To check": decide again about people who had been released (K), and separate the other works again that were moved after the backup.
+3. **Do the imports made since the backup again,** people first. Then look under Database, People, "To check": decide again about people who had been released (K), and separate the other works again that were moved after the backup. If one of these separated people had objected, take the new person out again at once.
 4. **An admin deletes a row again** if it had been deleted after the backup. The person is still taken out in the meantime.
-5. **If the restore says that the backup is older than the record,** compare the people with the board's mailbox and take everybody out again who objected.
+5. **If the restore says that the backup is older than the record,** do this first, before step 1: compare the people with the board's mailbox and take everybody out again who objected.
 
 An objection also holds when its line could not be written. Then the technical log says "An objection to the atlas could not be recorded.": tell Claude before the next restore. After going back to an older version of the platform, upload the current version before you restore a backup: the older version does not know this list.
 
