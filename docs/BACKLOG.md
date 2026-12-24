@@ -3613,7 +3613,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Seeder: 40 invented people with institutions "(example)", among them two with the same name, one held and one who objected.
 - Test: three works are not public, four are; held and objected are not; hidden works do not count; the match table with at least 20 pairs; the clean-up keeps an objection; `toArray()` never holds ORCID, key, `match_name` or state; the author line of a work does not change when its people change.
 
-### [ ] R9-09 Import of people and works
+### [x] R9-09 Import of people and works (2026-12-24)
 - Model: opus
 - Needs: R9-05, R9-07, R9-08
 - Can: The table of the literature database comes into the platform in parts, with a trial run.
@@ -3646,7 +3646,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Workflow "Import the literature database" in the form of `import-publications.yml`: site, part (people, works, abstracts, links), step, the word `live` for live, branch main only. `scripts/deploy.sh import-literature` with fixed words. `docs/DEPLOY.md`: layout, order, what to do when it stops.
 - Test: the workflow tests of the other imports for the new file (pinned actions, no free text reaches the server, guard for live, `main` only); every part and step maps to one fixed command.
 
-### [ ] R9-12 The review list
+### [x] R9-12 The review list (2026-12-24)
 - Model: opus
 - Needs: R9-07
 - Can: The database team decides for each work whether it belongs, and corrects its topics in the same step.
