@@ -3,13 +3,17 @@
 namespace Tests\Feature\Database;
 
 use App\Atlas\BuildStatus;
+use App\Atlas\Objection;
 use App\Atlas\People;
 use App\Atlas\PeopleDesk;
 use App\Enums\Role;
 use App\Models\Researcher;
 use App\Models\User;
+use App\Teaching\WithdrawalRecord;
+use App\Teaching\WithdrawalRecordException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -148,6 +152,60 @@ class ObjectionTest extends TestCase
         $this->takeOut($person)->assertSessionHas('status', PeopleDesk::ALREADY_OUT);
         $this->assertSame('2026-12-24', $person->fresh()->objected_at->toDateString());
         $this->assertDatabaseCount('database_log', 1);
+    }
+
+    /** @return list<string> the word of each line, after the id and the creation time were compared */
+    private function recorded(Researcher $person): array
+    {
+        $entries = (new WithdrawalRecord)->researcherEntries();
+        foreach ($entries as $entry) {
+            $this->assertSame([$person->id, $person->created_at->getTimestamp(), now()->getTimestamp()], [$entry['id'], $entry['created'], $entry['time']]);
+        }
+
+        return array_column($entries, 'word');
+    }
+
+    public function test_a_decision_writes_one_line_to_the_record_and_an_old_page_none(): void
+    {
+        $person = $this->person('Alex Example');
+        $this->post('/admin/database/people/'.$person->id.'/objection', ['seen' => 'old']);
+        $this->assertSame([], $this->recorded($person));
+        $this->takeOut($person);
+        $this->takeOut($person);
+        $this->assertSame(['objected'], $this->recorded($person));
+    }
+
+    public function test_showing_a_held_person_writes_a_shown_line(): void
+    {
+        $held = Researcher::factory()->held()->create();
+        $this->post('/admin/database/people/'.$held->id.'/show', ['seen' => PeopleDesk::stamp($held->fresh())]);
+        $this->assertSame(['shown'], $this->recorded($held));
+    }
+
+    public function test_a_decision_that_is_rolled_back_writes_no_line(): void
+    {
+        $person = $this->person('Alex Example');
+        try {
+            DB::transaction(function () use ($person): void {
+                Objection::store($person);
+                throw new \RuntimeException('later');
+            });
+        } catch (\RuntimeException) {
+        }
+        $this->assertSame([], $this->recorded($person));
+        $this->assertSame(Researcher::SHOWN, $person->fresh()->state);
+    }
+
+    public function test_an_objection_holds_when_the_line_cannot_be_written(): void
+    {
+        $person = $this->person('Alex Example');
+        $folder = config('ern.withdrawal_folder');
+        config(['ern.withdrawal_folder' => __FILE__.'/no-folder']);
+        $log = Log::spy();
+        $this->takeOut($person)->assertSessionHas('status', 'Taken out. This person is no longer named in the atlas, also after a later import.');
+        config(['ern.withdrawal_folder' => $folder]);
+        $this->assertSame(Researcher::OBJECTED, $person->fresh()->state);
+        $log->shouldHaveReceived('warning')->once()->with('An objection to the atlas could not be recorded.', ['error' => WithdrawalRecordException::class]);
     }
 
     /** A new table that names people needs its own rule for an objection. It goes into this list only together with the rule. */

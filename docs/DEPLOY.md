@@ -516,6 +516,7 @@ What a restore does:
 - It applies the permissions that speakers or the lecture team withdrew after the backup again (see "Teaching after a restore"). It prints how many units and proposals.
 - It applies the take-downs on abstracts made after the backup again: presenters' agreements that were unticked, abstracts that were hidden, abstracts that an admin deleted (see "Abstracts after a restore"). It prints how many of each.
 - It deletes again the submissions that an admin deleted on request, and the drafts that authors deleted, after the backup, and prints how many.
+- It takes everybody out of the atlas again who objected after the backup (see "The atlas after a restore"). It prints how many.
 - It switches the saved-search e-mails off again that members stopped after the backup, and takes the press headlines down again that editors took down after it (see "Press and saved searches after a restore"). It prints how many.
 - It sets every saved search that has e-mails on to count "new" from the restore. Nobody gets an e-mail on the markers of the backup, and no entry is mailed twice.
 - It takes every decision out of the sending ("Send all saved decisions"), so that nothing goes out by itself, and prints how many decisions are saved and not sent.
@@ -533,6 +534,18 @@ After a restore, the conference team opens **Conference**, then **Author claims*
 - **What is repeated.** After the restore, before the site comes back, every line from the backup time on (with 5 minutes of margin) deletes its submission again. A line whose number or creation time does not match a row is ignored. The restore prints "Submissions deleted again: N." The daily rule of R5-18 runs again by itself, so submissions that ran out of their keeping period are not brought back either.
 - **What is lost, and the platform keeps no other copy of:** submissions, drafts and revisions sent after the backup date (the authors got a "received" e-mail for them). Also back as they were: reviews and hand-backs, declared conflicts, decisions saved after the backup date, renewed links (an old, possibly leaked, link works again) and changed addresses. A decision that was sent after the backup date is unsent again, and the link in its e-mail does not work anymore.
 - **Nothing is sent by the restore.** Every waiting decision is taken out of the sending, so the every-minute job sends nothing. The restore prints "Decisions waiting to be sent: M (press Send again after checking)." M is every saved decision that is not sent, also the ones that were sent after the backup date.
+
+**The atlas after a restore (R9-14).** The platform keeps `researchers-YYYY-MM.txt` in the same folder as the other lists: one line for every person who was taken out of the atlas (`objected`) and for every held person who was released (`shown`). A line holds a time, the number of the row, its creation time and the word, never a name. Before the site comes back, the restore takes everybody out again who objected after the backup. It never shows anybody. It prints "Objections to the atlas applied again: N. Objections that found nobody: M. People to check again: K."
+
+Then do this, in this order:
+
+1. **If M is not 0:** those people came in after the backup, so they are not in the database now. Before the next import, make sure that everybody who objected has `yes` in the column `objected` of your people file. The platform cannot say who they are: look into the board's mailbox and the reports. If you are not sure, do not import, and tell Claude.
+2. **Do the imports made since the backup again,** people first.
+3. **Look under Database, People, "To check".** Decide again about people who had been released (K), and separate works again that were moved after the backup.
+4. **An admin deletes a row again** if it had been deleted after the backup. The person is still taken out in the meantime.
+5. **If the restore says that the backup is older than the record,** compare the people with the board's mailbox and take everybody out again who objected.
+
+An objection also holds when its line could not be written. Then the technical log says "An objection to the atlas could not be recorded.": tell Claude before the next restore. After going back to an older version of the platform, upload the current version before you restore a backup: the older version does not know this list.
 
 **Press and saved searches after a restore (R6-10).** The platform keeps two more small records outside the database, in the same folder as the other lists: `searches-YYYY-MM.txt` and `press-YYYY-MM.txt`, one file per month. A line holds only a time, one word (`search`, `member` or `press`), a number, a creation time and one word (`emails-off` or `hidden`). No search word, title, link, source, name, address, token or member number. Never delete or edit these files. The encrypted copy of R1-34 carries them too. A nightly backup deletes month files whose month ended more than 45 days ago.
 
@@ -783,8 +796,8 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 5. Then the next file: people, all parts of the works, abstracts, links.
 
 - **Abstracts on staging: only an invented file.** The abstracts there are invented, and no real person may end up under one. Its ids begin with `test`, its column `people` stays empty. The word `invented` confirms it, for the trial run too. The real file goes to live only.
-- **Live is closed until R9-14 is built.** Before that, an objection could be lost when an old backup is put back. The workflow refuses, also with the word `live`.
-- **After a restore on staging,** place the people file again before anybody looks: an objection newer than the backup is gone.
+- **Live only as a step of R9-32** in `docs/HUMAN_TODO.md`. Type the word `live`, for the trial run too. On live, the real abstracts file is used.
+- **After a restore,** first follow "The atlas after a restore (R9-14)".
 - **One run at a time for each site,** together with uploads, going back and restoring. GitHub keeps only one more run waiting: a third one cancels it. A run on live that waits for your approval holds up uploads and restores: approve it or reject it.
 - **There is no undo button.** After a restore, the imports made since that backup are done again, people first.
 
@@ -796,6 +809,8 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 | "Row 12: ..." and "Fix the rows above ..." | Repair the table, place it again, start with a trial run. Tell Claude only the row number and the reason. |
 | "person not in the database (import the people first)" | Import the people file first. |
 | "No link connects two works that are in the database ..." | Import the works and the abstracts first. The old links are still there. |
+| "A restore, an upload or another import is still running ..." | Wait ten minutes, then start again. The file stays. |
+| "A restore has not finished ..." | Finish the restore first (see "Backups"). The file stays. |
 | "The database refused rows ..." | Nothing was imported. Start a trial run again. If the same comes twice, tell Claude. |
 | "... (WithheldTalkException) ..." | One of the two withheld talks has a recording, which must never be. Nothing was imported. Tell Claude: another trial run will not show it. |
 | "Imported. The file could not be deleted ..." or "Imported. A new file was placed ..." | The import is done. Do what the line says about the file. |

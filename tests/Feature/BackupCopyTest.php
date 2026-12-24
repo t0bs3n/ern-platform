@@ -190,6 +190,21 @@ class BackupCopyTest extends TestCase
         $this->assertFalse($zip->getFromName('erasures/press-2027-02.txt.bak'));
     }
 
+    public function test_the_copy_carries_the_researcher_files(): void
+    {
+        $this->useKeys();
+        $folder = config('ern.withdrawal_folder');
+        mkdir($folder, 0700, true);
+        $content = "1770000000 researcher 41 1767000000 objected\n";
+        file_put_contents($folder.'/researchers-2027-02.txt', $content);
+
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        $zip = new \ZipArchive;
+        $zip->open($this->open());
+        $this->assertSame($content, $zip->getFromName('erasures/researchers-2027-02.txt'));
+    }
+
     public function test_a_missing_list_is_simply_left_out(): void
     {
         $this->useKeys();

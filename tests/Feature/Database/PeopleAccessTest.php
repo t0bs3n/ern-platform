@@ -104,7 +104,7 @@ class PeopleAccessTest extends TestCase
         $this->assertNotNull($this->person->fresh());
 
         $this->withSession(['auth.password_confirmed_at' => time()]);
-        $this->send('get', '/{id}/delete', $admin)->assertOk()->assertSee('This row is the only thing that keeps them out.');
+        $this->send('get', '/{id}/delete', $admin)->assertOk()->assertSee('This row is the only thing that keeps them out.')->assertSee('If an older backup is put back, the row comes back too, still taken out');
         $this->delete('/admin/database/people/'.$this->person->id)->assertRedirect('/admin/database/people/'.$this->person->id)->assertSessionHas('status', PeopleDesk::OLD_PAGE);
         $this->assertNotNull($this->person->fresh());
         $this->send('delete', '/{id}', $admin)->assertRedirect(route('admin.database.people'))->assertSessionHas('status', 'The row is deleted.');

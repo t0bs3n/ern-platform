@@ -6,8 +6,10 @@ use App\Atlas\ImportPeople;
 use App\Atlas\LiteraturePeopleFile;
 use App\Atlas\Objection;
 use App\Atlas\People;
+use App\Backup\UnfinishedRestore;
 use App\Models\Publication;
 use App\Models\Researcher;
+use App\Teaching\WithdrawalRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -242,6 +244,37 @@ class ImportLiteraturePeopleTest extends TestCase
 
             $this->assertSame(['objected', 'held'], [$this->p('p1001')->state, $this->p('p2')->state]);
         }
+    }
+
+    /** R9-14: only a known person needs a line. A backup holds a person who came in as objected like that, or not at all. */
+    public function test_a_known_person_who_objects_in_the_file_gets_a_line_and_a_new_one_none(): void
+    {
+        $this->imported('people', [$this->person()]);
+        $known = $this->p('p1001');
+        $rows = [$this->person(['objected' => 'yes']), $this->person(['person' => 'p2', 'name' => 'Kim Sample', 'family_name' => 'Sample', 'objected' => 'yes'])];
+        $this->import('people', $rows, dry: true);
+        $this->import('people', [...$rows, $this->person(['person' => 'P3'])]);
+        $this->assertSame([], (new WithdrawalRecord)->researcherEntries());
+
+        $this->imported('people', $rows);
+        $this->assertSame([[$known->id, 'objected']], array_map(fn (array $entry) => [$entry['id'], $entry['word']], (new WithdrawalRecord)->researcherEntries()));
+    }
+
+    public function test_an_import_refuses_while_a_restore_runs_or_has_not_finished_and_keeps_the_file(): void
+    {
+        $lock = fopen(config('ern.restore_lock'), 'c');
+        flock($lock, LOCK_EX);
+        $this->assertSame([1, "A restore, an upload or another import is still running on the server. Wait ten minutes, then start again. Nothing was imported.\n"], $this->import('people', [$this->person()]));
+        $this->assertSame(0, $this->import('people', [$this->person()], dry: true)[0], 'A trial run needs no lock.');
+        fclose($lock);
+
+        app(UnfinishedRestore::class)->begin(null);
+        $this->assertSame([1, "A restore has not finished. Finish it first, see docs/DEPLOY.md. Nothing was imported.\n"], $this->import('people', [$this->person()]));
+        app(UnfinishedRestore::class)->finish();
+        $this->assertSame(0, Researcher::count());
+        Storage::disk('local')->assertExists(LiteraturePeopleFile::PATH);
+        $this->imported('people', [$this->person()]);
+        $this->assertSame(1, Researcher::count());
     }
 
     /** R9-15: from then on everybody who hides an abstract waits until the import has ended. */

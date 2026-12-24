@@ -564,7 +564,7 @@ As built by R3-26 (one migration, `step_changed_at`, filled for existing rows fr
 | teaching_log | Ids and action words only. Kept 2 years, like the other record tables (decided 7 December 2026, built by R1-39). |
 | Encrypted backup copy, on the server (R1-34) | `ern-backup-<date>.sealed` beside the backups. Made every night with the backup. Other copies are deleted after 2 days, the newest stays. Leftovers of a killed run (an unsealed zip, a half-written file) are deleted after a day. The server cannot open them. |
 | Encrypted backup copy, at the storage (R1-34) | Sent once a week to ERN's Koofr folder. After every successful send the server deletes its own copies there that are older than 30 days. Koofr keeps deleted files in its trash for 7 days, then deletes them for good (Tobi, 21 December 2026). If sending stops, the old copies stay until someone deletes them by hand. |
-| Record of withdrawn permissions (files, R3-32), of take-downs on abstracts (`abstracts-YYYY-MM.txt`, R4-37) of deleted submissions (`submissions-YYYY-MM.txt`, R5-13) of stopped saved-search e-mails (`searches-YYYY-MM.txt`, R6-06) and of press headlines an editor took down (`press-YYYY-MM.txt`, R6-04) | A month file is deleted by the nightly backup when its month ended more than 45 days ago (30 days of backups plus 15 days for the safety copies and the weekly off-site copy). |
+| Record of withdrawn permissions (files, R3-32), of take-downs on abstracts (`abstracts-YYYY-MM.txt`, R4-37) of deleted submissions (`submissions-YYYY-MM.txt`, R5-13) of stopped saved-search e-mails (`searches-YYYY-MM.txt`, R6-06) of press headlines an editor took down (`press-YYYY-MM.txt`, R6-04) and of objections to the atlas (`researchers-YYYY-MM.txt`, R9-14) | A month file is deleted by the nightly backup when its month ended more than 45 days ago (30 days of backups plus 15 days for the safety copies and the weekly off-site copy). |
 | A proposal spam-deleted by the lecture team | At once |
 
 Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. The proposal keeps its own name and address and follows the rules above.
@@ -1869,7 +1869,9 @@ The nightly run also removes rows in `work_topics`, `work_themes`, `work_countri
 
 ### The record after a restore
 
-`storage/app/erasures/researchers-YYYY-MM.txt`, the same folder, class and rules as the other records (R3-32, R4-37, R5-19, R6-10): `<unix seconds> researcher <id> <created_at, unix seconds> objected` or `shown`. No name. The restore applies the last line per person when it takes something away, deletes all generated files and makes them again. An objection made after the backup against a person who was imported after the backup is lost with the person; the output says how many lines found no person. Review decisions made after the backup are lost and made again.
+`storage/app/erasures/researchers-YYYY-MM.txt`, the same folder, class and rules as the other records (R3-32, R4-37, R5-19, R6-10): `<unix seconds> researcher <id> <created_at, unix seconds> objected` or `shown`. No name, ORCID, key or user id. Written after the commit by `Objection::store()` and `PeopleDesk::show()`. A person whom the people file brings in as objected gets no line: a backup holds either that row, objected, or none.
+
+The restore (`ReapplyObjections`) finds a person only by id and creation time. One `objected` line from the backup time on (5 minutes of margin) is enough, whatever came later: `objected_at` is the time of the first one. A `shown` line never shows anybody, it is only counted. An objection against a person who is not in the backup is counted too: the row comes back only with the next import, so the people file must carry the mark. Review decisions, imports and separated works made after the backup are lost and done again. The generated files are deleted and made again.
 
 ### Retention (release 9)
 

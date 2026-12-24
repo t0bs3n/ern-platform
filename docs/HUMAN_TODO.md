@@ -457,7 +457,7 @@ The atlas becomes a part of the platform, with the works of the literature datab
 - **R9-32 Going live (about one hour).** After the cutover (R1-23) and the database on live (R2-26).
   1. Give the people of question 2 the role "Database Lead".
   2. Look into the board's mailbox and the staging reports for new objections and add them to the people file.
-  3. Upload to live, then the same imports as on staging, typing the word `live` each time. The import on live opens with R9-14. Do them on one afternoon.
+  3. Upload to live, then the same imports as on staging, typing the word `live` each time. Do them on one afternoon.
   4. The next morning, open `/atlas`, look at each of the four questions, and check that nobody who objected is there.
   5. Type `/done R9-32`. Claude then closes the import, so that later files cannot publish unreviewed works.
 - **R9-34 Forward the pre-alpha (15 minutes).**
@@ -468,7 +468,7 @@ The atlas becomes a part of the platform, with the works of the literature datab
 
 ### Release 9 after the launch
 
-- **Every week:** the Database Lead looks at the reports. Objections come first and are done within a few days, at the latest within one month.
+- **Every week:** the Database Lead looks at the reports. Objections come first and are done within a few days, at the latest within one month. **After every objection, mark the person with `yes` in the column `objected` of your people file, the same day.** Then no later import can bring them back, also after a restore.
 - **The review:** 20 works take about half an hour. The atlas shows how many are done.
-- **After a restore:** the output says how many objections were applied again and how many found nobody. Follow `docs/DEPLOY.md`.
+- **After a restore:** the output says how many objections were applied again, how many found nobody, and how many people must be checked again. Follow "The atlas after a restore" in `docs/DEPLOY.md` before the next import.
 - **A new export:** new works wait in the review list. People who objected stay out.

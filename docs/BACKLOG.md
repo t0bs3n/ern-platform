@@ -3686,7 +3686,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-11: remove the stop for live from the guard of `import-literature.yml` and turn its test round. Take "Live is closed until R9-14 is built" out of `docs/DEPLOY.md` and the sentence about it out of R9-32 in `docs/HUMAN_TODO.md`.
   - From R9-08: the objections are applied again before `ern:delete-old-researchers` runs in the restore.
   - From R9-15: the restore drops the files already. The objections must still be applied before the site opens.
-  - From R9-13: record "objected" in `Objection::store()` after the commit, also for people whom the import inserts in bulk; "shown" in `PeopleDesk::show()`. A deleted row can come back as objected after a restore: then an admin deletes it again, and the texts must say so.
+  - From R9-13: record "objected" in `Objection::store()` after the commit (people whom the import inserts as objected need no line, see `docs/DECISIONS.md`); "shown" in `PeopleDesk::show()`. A deleted row can come back as objected after a restore: then an admin deletes it again, and the texts must say so.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 
 ### [ ] R9-15 The files of the atlas, every night
