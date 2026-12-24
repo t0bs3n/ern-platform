@@ -65,6 +65,7 @@ use App\Http\Controllers\Admin\TeachingUnitDeleteController;
 use App\Http\Controllers\Admin\TeachingUnitPermissionsController;
 use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
+use App\Http\Controllers\AtlasDataController;
 use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\ConferenceAgendaCalendarController;
@@ -393,6 +394,11 @@ Route::get('database/lists/{slug}', [ReadingListController::class, 'show'])->whe
 Route::post('database/{slug}/report', [PublicationReportController::class, 'store'])->where('slug', '[a-z0-9-]+')
     ->middleware('throttle:publication-report')->name('database.report');
 Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.show');
+
+// The generated files of the atlas (R9-17): public, no session and no cookie. Only an open build answers (App\Atlas\BuildStatus).
+Route::get('atlas/data/{build}/{file}', [AtlasDataController::class, 'show'])
+    ->where(['build' => '[0-9]{1,3}-[A-Za-z0-9]{24}', 'file' => '[a-z]+\.json'])->name('atlas.data')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
 // unless ERN_SCHEDULE_TOKEN is set to a long secret and the address carries it (docs/DEPLOY.md).
