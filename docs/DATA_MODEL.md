@@ -1649,7 +1649,7 @@ Personal data in this release:
 - `publications.reviewed_by`: who reviewed a work (team work, an id only).
 - `publication_reports.researcher_id` and its note: who a note is about.
 
-Not stored anywhere: who opened the atlas or a person's page, what was searched in the atlas (it happens in the browser), who sent a note or an objection.
+Not stored by the platform: who opened the atlas or a person's page, what was searched, who sent a note or an objection. The search in the drawing runs in the browser. The search on `/atlas/people` and the address of a person's page reach the server, so they can stand in an access log of the hosting if it keeps one.
 
 **As built by R9-03** (migrations `2027_02_05_100000` to `2027_02_05_140000`): `work_topics`, `work_themes`, `work_countries`, `work_links` and the new columns of `publications`, `conference_abstracts` and `publication_candidates`. `App\Atlas\Work` is the one writer of the three work tables: it checks every key letter for letter and the limits (3 topics, 12 themes, 20 countries) before it writes. The types are the words `publication` and `abstract` (enforced morph map). The order of the topics of one work is not stored: they show in the order of the list. Entries from before have `review = reviewed` without a date and without a person. The queue, "Add" and the old import set `reviewed`; no form can set the review, the literature id or the citations.
 
@@ -1800,11 +1800,11 @@ The import (`ern:import-literature people|works`, layout in `docs/DEPLOY.md`):
 
 ### publication_reports: changed
 
-`publication_id` becomes nullable. New: `about` (string(10), default `entry`): `entry`, `atlas`, `person`, `objection`. `researcher_id` (foreignId → researchers, nullable, cascadeOnDelete). Still no name, address or network address of the sender. Deleted 30 days after it was closed, as before.
+`publication_id` becomes nullable. New: `about` (string(10), default `entry`): `entry`, `wrong`, `missing`, `mixed`, `objection`. `researcher_id` (foreignId → researchers, nullable, cascadeOnDelete). Still no name, address or network address of the sender. Deleted 30 days after it was closed, as before.
 
 ### users: new column
 
-`researcher_id` (foreignId → researchers, nullable, unique, nullOnDelete). Set and emptied by the member only. Shown to signed-in members only, and only while the member is in the directory. Never in the generated files. In "Download my data" (`atlas_person`). Emptied when the membership ends (`AnonymizeMember`). A restore keeps it off for a member who had removed the link (`App\Members\MemberSwitches`, word `atlas`).
+`researcher_id` (foreignId → researchers, nullable, unique, nullOnDelete). Set by the member only (`App\Members\AtlasLink`), and only while the member is in the directory. Emptied when the member removes it, switches the directory off or asks to leave, at an objection, and when the person is deleted. Shown to signed-in members only. Never in the generated files. In "Download my data" (`atlas_person`). Emptied when the membership ends (`AnonymizeMember`). After a restore only the link that the member had before it may stay (`App\Members\MemberSwitches`: the word `atlas` means no link, `atlas-<person>-<creation time of the person>` means only this one).
 
 ### The review of works
 
@@ -1886,6 +1886,6 @@ The restore (`ReapplyObjections`) finds a person only by id and creation time. O
 | `work_*` rows of a conference abstract | with the abstract |
 | `work_researchers` rows | at an objection, or when the Database Lead removes a person from a work |
 | `researchers` | rows without a work and without an objection: by the nightly run, 90 days after the last change. Rows with an objection: kept, see above |
-| `users.researcher_id` | when the member removes it, at an objection, when the membership ends |
+| `users.researcher_id` | when the member removes it, switches the directory off or asks to leave, at an objection, when the membership ends, when the person is deleted |
 | Generated files | the older build after 15 minutes; all of them at once at an objection |
 | Record file | 45 days after its month ends |

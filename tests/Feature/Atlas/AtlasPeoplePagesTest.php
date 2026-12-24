@@ -78,6 +78,8 @@ class AtlasPeoplePagesTest extends TestCase
             $this->assertSame($unknown, $this->same($this->get('/atlas/people/'.$slug)->assertNotFound()), $slug);
         }
         $this->get('/atlas/people/'.strtoupper($shown->slug))->assertNotFound();
+        // The route refuses capitals already. MariaDB would not tell them apart.
+        $this->assertNull(People::find(strtoupper($shown->slug)));
         $this->get('/atlas/people/'.$shown->slug)->assertOk();
     }
 
@@ -230,6 +232,7 @@ class AtlasPeoplePagesTest extends TestCase
         $this->assertStringContainsString('q=ada&amp;page=2', $first);
         $this->get('/atlas/people?q=ada&page=2')->assertOk()->assertSee('Person100')->assertDontSee('Person099');
         $this->get('/atlas/people?q=ada&page=3')->assertNotFound();
+        $this->assertStringContainsString('letter=p&amp;page=2', $this->get('/atlas/people?letter=p')->assertOk()->getContent());
         // At most twenty co-authors, and no word about the others.
         $this->assertSame(20, substr_count($this->get('/atlas/people/'.$people[0]->slug)->assertOk()->getContent(), ' together</span>'));
     }

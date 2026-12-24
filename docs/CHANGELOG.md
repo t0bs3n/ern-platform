@@ -305,3 +305,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-22: The atlas can be read without its drawings: a page for each topic, theme and country, and tables of what is missing.
 - 2026-12-24 R9-23: Every researcher in the atlas has a plain page with topics, co-authors and works, and there is a list from A to Z with a search. Search engines are asked to leave these pages out.
 - 2026-12-24 R9-24: Anybody can report a mistake in the atlas or say "I do not want to be listed", without an account. The Database Lead sees objections first.
+- 2026-12-24 R9-25: A member can say "This is me" on their page in the atlas. Signed-in members get from there to the researcher page. Guests see nothing of it.

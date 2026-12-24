@@ -107,7 +107,8 @@ class BuildStatusTest extends TestCase
         $this->built();
         $reads = 0;
         DB::listen(function ($query) use (&$reads, $moment, $person): void {
-            if ($reads >= 0 && str_contains($query->sql, 'work_') && ++$reads === $moment) {
+            // The question whether there is a drawing comes before the files are read (next test).
+            if ($reads >= 0 && str_contains($query->sql, 'work_') && ! str_contains($query->sql, 'map_x') && ++$reads === $moment) {
                 $reads = -1;
                 Objection::store($person);
             }
@@ -122,6 +123,25 @@ class BuildStatusTest extends TestCase
         $this->assertNull(BuildStatus::failingSince(), 'That is no failure.');
 
         $this->build(quick: true);
+        $this->assertNotNull(BuildStatus::current());
+        $this->assertStringNotContainsString('alex-example', $this->everyByte());
+    }
+
+    public function test_an_objection_just_before_the_files_are_read_is_in_them_already(): void
+    {
+        $person = $this->person('Alex Example');
+        $this->built();
+        $done = false;
+        DB::listen(function ($query) use (&$done, $person): void {
+            if (! $done && str_contains($query->sql, 'work_') && str_contains($query->sql, 'map_x')) {
+                $done = true;
+                Objection::store($person);
+            }
+        });
+        [$code, $output] = $this->buildInTheDay();
+
+        $this->assertTrue($done);
+        $this->assertSame(0, $code, $output);
         $this->assertNotNull(BuildStatus::current());
         $this->assertStringNotContainsString('alex-example', $this->everyByte());
     }
