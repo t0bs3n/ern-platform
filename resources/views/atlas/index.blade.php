@@ -1,6 +1,7 @@
 @extends('layouts.site', ['nav' => 'atlas', 'title' => 'Atlas of esports research', 'description' => 'Who studies what in esports, where they do it, and which questions hardly anyone has asked.'])
 
 @php
+    use App\Atlas\Countries;
     use App\Atlas\D3;
     use App\Atlas\Topics;
 @endphp
@@ -94,12 +95,22 @@
             <ul class="x-atlas-topics">
                 @foreach (Topics::keys() as $key)
                     <li>
-                        <h3>@if ($topics[$key] ?? 0)<a href="{{ route('database.index', ['topic' => $key]) }}">{{ Topics::label($key) }}</a>@else{{ Topics::label($key) }}@endif</h3>
+                        <h3><a href="{{ route('atlas.topic', $key) }}">{{ Topics::label($key) }}</a></h3>
                         <p class="x-small x-muted">{{ number_format($topics[$key] ?? 0) }} {{ (int) ($topics[$key] ?? 0) === 1 ? 'work' : 'works' }}</p>
                         <p>{{ Topics::about($key) }}</p>
                     </li>
                 @endforeach
             </ul>
+            <h2 class="x-atlas-h" style="margin-top:2rem">More of the atlas</h2>
+            <p><a href="{{ route('atlas.gaps') }}">What is missing?</a> Combinations few have studied.</p>
+            @if ($countries->isNotEmpty())
+                <h3 style="font-size:1.0625rem">The countries</h3>
+                <ul class="x-atlas-counts x-atlas-wide">
+                    @foreach ($countries as $code => $n)
+                        <li><a href="{{ route('atlas.country', strtolower($code)) }}">{{ Countries::label($code) }}</a><span class="x-muted">{{ number_format($n) }}<span class="x-vh"> {{ (int) $n === 1 ? 'work' : 'works' }}</span></span></li>
+                    @endforeach
+                </ul>
+            @endif
         </section>
 
         <section id="about-the-data">

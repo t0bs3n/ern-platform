@@ -67,6 +67,7 @@ use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\AtlasController;
 use App\Http\Controllers\AtlasDataController;
+use App\Http\Controllers\AtlasPartController;
 use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\ConferenceAgendaCalendarController;
@@ -398,6 +399,11 @@ Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug'
 
 // The atlas (R9-18): public, readable without scripts.
 Route::get('atlas', [AtlasController::class, 'index'])->name('atlas');
+// The same as plain pages (R9-22), for people and search engines that read without the drawings.
+Route::get('atlas/topics/{key}', [AtlasPartController::class, 'topic'])->where('key', '[a-z0-9-]+')->name('atlas.topic');
+Route::get('atlas/themes/{key}', [AtlasPartController::class, 'theme'])->where('key', '[a-z0-9-]+')->name('atlas.theme');
+Route::get('atlas/countries/{code}', [AtlasPartController::class, 'country'])->where('code', '[a-z]{2}')->name('atlas.country');
+Route::get('atlas/gaps', [AtlasPartController::class, 'gaps'])->name('atlas.gaps');
 // The generated files of the atlas (R9-17): public, no session and no cookie. Only an open build answers (App\Atlas\BuildStatus).
 Route::get('atlas/data/{build}/{file}', [AtlasDataController::class, 'show'])
     ->where(['build' => '[0-9]{1,3}-[A-Za-z0-9]{24}', 'file' => '[a-z]+\.json'])->name('atlas.data')

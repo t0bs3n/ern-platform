@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Atlas\AtlasFiles;
 use App\Atlas\BuildStatus;
+use App\Atlas\Countries;
 use App\Atlas\PublicWorks;
 use App\Models\Publication;
 use Illuminate\View\View;
@@ -25,6 +26,8 @@ class AtlasController extends Controller
             'abstracts' => $abstracts,
             'reviewed' => $abstracts + $reviewed,
             'topics' => PublicWorks::rows('work_topics')->groupBy('topic')->selectRaw('topic, count(*) as n')->pluck('n', 'topic'),
+            'countries' => PublicWorks::rows('work_countries')->groupBy('country')->selectRaw('country, count(*) as n')->pluck('n', 'country')
+                ->filter(fn ($works, string $code) => Countries::exists($code))->sortKeysUsing(fn (string $a, string $b) => Countries::label($a) <=> Countries::label($b)),
             'withTopic' => $share(PublicWorks::rows('work_topics')->select('work_type', 'work_id')->distinct()->get()->count()),
             'withMethod' => $share(PublicWorks::publications()->whereNotNull('method')->count() + PublicWorks::abstracts()->whereNotNull('method')->count()),
             'withCountry' => $share(PublicWorks::rows('work_countries')->select('work_type', 'work_id')->distinct()->get()->count()),

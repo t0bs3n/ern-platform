@@ -1503,6 +1503,7 @@
             el('p', {}, el('span', { class: 'x-atlas-num' }, number(list.length)), (list.length === 1 ? ' work' : ' works')
                 + (inYears ? (/^\d/.test(inYears) ? (state.from === state.to ? ' in ' : ' from ') + inYears : ' ' + inYears.toLowerCase()) : list.length > 4 ? ', ' + Math.round(newShare(list) * 100) + '% since ' + recent : '')),
             person ? el('p', { class: 'x-small x-muted' }, 'Something is wrong, or you do not want to be listed? Write to board@esportsresearch.net.') : null,
+            plainPage(),
             gapPanel(),
             list.length ? null : el('p', {}, 'Nothing matches all of this. Remove one of the filters above.'),
             ...bars('Publishes with', top(coauthors(state.person), 6), 'person', institution),
@@ -1530,6 +1531,15 @@
             meta.counts.reviewed && meta.counts.reviewed < meta.counts.works ? el('label', { class: 'x-atlas-check' },
                 el('input', { type: 'checkbox', id: 'atlas-reviewed', ...(state.reviewed ? { checked: '' } : {}), change: (event) => choose({ reviewed: event.target.checked }) }), 'Reviewed works only') : null,
         ].filter(Boolean);
+    }
+
+    /** The same without a drawing, for a topic, a theme, a country or the gaps. */
+    function plainPage() {
+        const { person, theme, topic, country, view } = state;
+        const path = person >= 0 ? '' : theme >= 0 ? 'themes/' + meta.themes[theme][0] : topic >= 0 && view !== 'gaps' ? 'topics/' + meta.topics[topic][0]
+            : view === 'gaps' ? 'gaps' + { method: '', country: '?by=country', second: '?by=topic' }[state.table] : country >= 0 ? 'countries/' + meta.countries[country][0].toLowerCase() : '';
+
+        return path ? el('p', { class: 'x-small' }, el('a', { href: '/atlas/' + path }, view === 'gaps' ? 'Read the tables as a page' : 'Read this as a page')) : null;
     }
 
     /** The panel anew, scrolled to where it was. */
