@@ -111,4 +111,12 @@ class AboutPhotoTest extends TestCase
     {
         $this->get('/about/people/abc/photo')->assertNotFound();
     }
+
+    /** R1-72: gone as soon as the member asks to leave, not only when an admin confirms it. */
+    public function test_the_photo_goes_when_the_member_asks_to_leave(): void
+    {
+        $this->get('/about/people/'.$this->entry->id.'/photo')->assertOk();
+        $this->member->forceFill(['membership_end_requested_at' => now()])->save();
+        $this->get('/about/people/'.$this->entry->id.'/photo')->assertNotFound();
+    }
 }

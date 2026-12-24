@@ -65,7 +65,6 @@ class LimitKeyTest extends TestCase
         $request = Request::create('/', 'GET', server: ['REMOTE_ADDR' => $address]);
 
         $this->assertSame($expected, LimitKey::network($request));
-        $this->assertSame($address, LimitKey::address($request));
     }
 
     public function test_an_e_mail_address_has_one_spelling(): void

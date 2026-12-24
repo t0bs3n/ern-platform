@@ -21,6 +21,7 @@ The details of each point are further down under its task number. Merge the open
 - **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` and import the list again (`docs/DEPLOY.md`, "Places in the program").
 - **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
 - **ERNC27 call on the current website, before 4 January 2027:** say in the call text that the deadline is the end of the day anywhere on Earth, and that revised abstracts go by e-mail to ernc@esportsresearch.net. Check that the form there stays open until 5 January, 12:59 German time.
+- **R1-72, three questions:** (1) How long is the record of a declined application kept (date and who decided, no name)? Built: 3 years. (2) Should the About Us entry of a member who has left disappear by itself? Built: the link to the member's page and the photo go, an editor removes the entry. (3) A teaching unit that was never published keeps the speaker's name and slides after the proposal is deleted. Suggestion: delete such a unit by hand when a speaker withdraws.
 - **R1-63, one question:** if a database is lost or the list of switches is damaged, nobody knows what members had switched off. Should the site then open as the backup has it (built so), or hide photo, directory entry and Discord name of all members until they switch them on again?
 
 **Waiting for answers from others**

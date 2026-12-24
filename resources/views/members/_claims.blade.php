@@ -1,5 +1,5 @@
 {{-- "Abstracts I claimed" on My details (R4-35): the member's own claims only. $claims comes from AuthorClaims::forMember(). --}}
-@php $listedMe = $member->listed_in_directory && $member->approved_at !== null; @endphp
+@php $listedMe = $member->isInDirectory(); @endphp
 <div class="x-card" id="abstract-claims">
     <h2 class="x-card-h">Abstracts I claimed</h2>
     <x-field-error name="claim" id="claims-general" target="abstract-claims" />

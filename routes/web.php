@@ -409,6 +409,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('members', [MembersAdminController::class, 'index'])->name('admin.members.index');
         Route::post('members/applications/{application}/approve', [MembersAdminController::class, 'approve'])->name('admin.members.applications.approve');
         Route::post('members/applications/{application}/decline', [MembersAdminController::class, 'decline'])->name('admin.members.applications.decline');
+        // Somebody else typed the address (R1-72): deleted at once, no e-mail.
+        Route::delete('members/applications/{application}', [MembersAdminController::class, 'destroyApplication'])->middleware('password.confirm')->name('admin.members.applications.destroy');
         // Member list and rights editor (R1-15). Only admins change roles.
         Route::post('members/export', [MembersAdminController::class, 'export'])->middleware('password.confirm')->name('admin.members.export');
         // "Invite in writing" (R8-04): the members who excluded e-mail for assembly invitations.

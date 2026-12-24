@@ -40,12 +40,15 @@ final class ProgramWarnings
             }
         }
 
-        foreach ($all as $slot) {
-            foreach ($all as $other) {
-                if ($other->id === $slot->id || ! self::sameRoom($slot, $other)) {
+        // Plain numbers, read once per slot: reading a time from the model makes a new Carbon object each time.
+        $from = $all->map(fn ($slot) => $slot->starts_at->getTimestamp())->all();
+        $to = $all->map(fn ($slot) => $slot->ends_at->getTimestamp())->all();
+        foreach ($all as $i => $slot) {
+            foreach ($all as $j => $other) {
+                if ($i === $j || $from[$i] >= $to[$j] || $from[$j] >= $to[$i]) {
                     continue;
                 }
-                if ($slot->starts_at->lt($other->ends_at) && $other->starts_at->lt($slot->ends_at)) {
+                if (self::sameRoom($slot, $other)) {
                     $warnings[$slot->id][] = 'This overlaps with "'.$other->label().'" ('.$other->startsIn($zone)->format('H:i').' to '.$other->endsIn($zone)->format('H:i').($other->room ? ', '.$other->room->name : '').').';
                 }
             }

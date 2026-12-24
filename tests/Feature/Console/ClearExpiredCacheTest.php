@@ -53,4 +53,19 @@ class ClearExpiredCacheTest extends TestCase
         $this->assertNotNull($event);
         $this->assertSame('0 0 * * *', $event->expression);
     }
+
+    /** R1-72: an expired session record goes at the next run, not by chance. */
+    public function test_expired_session_records_are_deleted_and_running_ones_stay(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        config(['session.driver' => 'database', 'session.lifetime' => 120]);
+        $now = now()->getTimestamp();
+        foreach (['old' => $now - 7200, 'running' => $now - 7199] as $id => $last) {
+            DB::table('sessions')->insert(['id' => $id, 'payload' => '', 'last_activity' => $last]);
+        }
+
+        $this->artisan('ern:clear-expired-cache')->expectsOutput('Deleted 1 expired session record(s).')->assertSuccessful();
+
+        $this->assertSame(['running'], DB::table('sessions')->pluck('id')->all());
+    }
 }

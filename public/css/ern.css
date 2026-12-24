@@ -2694,3 +2694,21 @@ a.x-tr-seg { text-decoration: none; }
 @media (max-width: 639px) {
   .x-sponsorstrip .x-sp-name, .x-sprow .x-sp-name { height: auto; white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* Accessibility and phone pass (R1-74). */
+/* A low or zoomed window: the open menu scrolls by itself, so its last items can be reached. */
+@media (max-width: 1099px) { .mobile-menu.active, .mobile-menu:target { max-height: calc(100vh - 5rem); max-height: calc(100dvh - 5rem); overflow-y: auto; overscroll-behavior: contain; } }
+/* Small text on the banner photos: dark enough to read (at least 4.5:1). */
+.hero-section .x-crumbs, .hero-section .conference-info, .hero-section .conference-info-item, .hero-section .news-date, .hero-section p { color: hsl(var(--foreground) / .9); }
+.hero-section .btn-outline { background: hsl(var(--background) / .85); }
+.hero-section .btn-outline:hover { background: hsl(var(--background)); }
+/* "Edit" at the end of a list row stays one word on a phone. */
+.x-admlist li > a.x-link { flex: none; white-space: nowrap; }
+/* Space between the last choice and the button below it, so a slip of the finger does not press it. */
+.x-admrow form > .x-fieldset { margin-bottom: .75rem; }
+.news-pagination { flex-wrap: wrap; gap: .5rem 0; }
+@media print {
+  /* The program on paper: only the chosen day, in black. */
+  .x-daychips .x-chip:not([aria-current="page"]), .x-daychips .x-chip-sep, .x-agbtn { display: none !important; }
+  .x-daychips a.x-chip[aria-current="page"] { background: none; border-color: #000; color: #000; transition: none; }
+}

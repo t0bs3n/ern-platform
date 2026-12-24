@@ -281,6 +281,7 @@ class SubmitStoreTest extends TestCase
         $data = $this->valid(['sub_title' => 'A <b>bold</b> title', 'sub_s0' => "First paragraph, line one\nline two\n\nSecond paragraph", 'sub_days' => ['2027-11-10', '2027-11-11']]);
 
         $page = $this->send($data, 'preview')->assertOk()
+            ->assertSee('Not submitted yet.')
             ->assertSee('Check your abstract. This is how the reviewers will see it.')
             ->assertSee('Presentation, in person · Players and teams')->assertSee('A &lt;b&gt;bold&lt;/b&gt; title', false)
             ->assertSee('Ada Beispiel, Example University (example); Bo Beispiel, Other University (example); Cy Beispiel, Third University (example)')
@@ -574,5 +575,18 @@ class SubmitStoreTest extends TestCase
             $this->assertStringNotContainsString('203.0.113.77', (string) json_encode($session));
             $this->assertStringNotContainsString('zq7agent', (string) json_encode($session));
         }
+    }
+
+    public function test_the_site_cap_does_not_stop_a_signed_in_member(): void
+    {
+        Mail::fake();
+        for ($i = 0; $i < SubmissionLimits::PER_SITE_PER_DAY; $i++) {
+            RateLimiter::hit('submission-site', 86400);
+        }
+        $this->send($this->valid())->assertStatus(429);
+
+        $this->actingAs(User::factory()->create());
+        $this->send($this->valid())->assertOk();
+        $this->assertSame(1, Submission::count());
     }
 }

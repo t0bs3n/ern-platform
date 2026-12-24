@@ -5,16 +5,18 @@ namespace App\Console\Commands;
 use App\Models\ContentLog;
 use App\Models\DatabaseLog;
 use App\Models\MemberAdminLog;
+use App\Models\MembershipDecision;
 use App\Models\TeachingLog;
 use App\Models\TeamSignIn;
+use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
  * Deletes log lines after their keeping period and technical log files after their days (R1-39).
- * The list of tables is fixed on purpose: nothing else is ever touched (not the board's decisions,
- * not the backups, not the erasure list). `teaching_log` is on the list since R3-01. Reports numbers only.
+ * The list of tables is fixed on purpose: nothing else is ever touched (not the backups, not
+ * the erasure list). The record of a membership decision goes 3 years after the membership ended, or after a refusal (R1-72). `teaching_log` is on the list since R3-01. Reports numbers only.
  */
 #[Signature('ern:delete-old-logs')]
 #[Description('Delete log lines and technical log files after their keeping period')]
@@ -30,11 +32,22 @@ class DeleteOldLogs extends Command
         $content = ContentLog::where('created_at', '<', now()->subYears(ContentLog::KEEP_YEARS))->delete();
         $teaching = TeachingLog::where('created_at', '<', now()->subYears(TeachingLog::KEEP_YEARS))->delete();
         $signIns = TeamSignIn::where('created_at', '<', now()->subDays(TeamSignIn::KEEP_DAYS))->delete();
+        $decisions = $this->deleteOldDecisions();
         $files = $this->deleteOldFiles();
 
-        $this->info("Deleted {$members} line(s) of the members log, {$database} of the database log, {$content} of the content log, {$teaching} of the teaching log, {$signIns} sign-in(s) and {$files} log file(s).");
+        $this->info("Deleted {$members} line(s) of the members log, {$database} of the database log, {$content} of the content log, {$teaching} of the teaching log, {$signIns} sign-in(s), {$decisions} membership decision(s) and {$files} log file(s).");
 
         return self::SUCCESS;
+    }
+
+    /** An approval: while the membership lasts, plus 3 years. A refusal: 3 years. */
+    private function deleteOldDecisions(): int
+    {
+        $limit = now()->subYears(MembershipDecision::KEEP_YEARS);
+
+        return MembershipDecision::query()->where('decision', MembershipDecision::DECLINED)->where('created_at', '<', $limit)->delete()
+            + MembershipDecision::query()->where('decision', MembershipDecision::APPROVED)
+                ->whereIn('member_id', User::query()->where('membership_ended_at', '<', $limit)->select('id'))->delete();
     }
 
     /**

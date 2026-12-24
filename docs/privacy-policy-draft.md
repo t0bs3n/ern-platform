@@ -60,7 +60,7 @@ How to read it:
 9. **Online voting and its limits.** The board checks the voting rules and the limit of secrecy against the German statutes (R8-24). The paragraph "Limits of secrecy" in section 5 depends on that answer and on all-inkl's answer about database logs (R8-25, placeholder 30).
 10. **Teaching library.** Open points from `docs/privacy-release-3.md`, part 7: proof of a hand-added speaker's agreement, paper permissions, past lectures keeping the speaker's name, how guests ask for a copy of their data.
 11. **Hosting and processors.** Ask all-inkl for its own backup period and whether it keeps copies of sent e-mail. Check that a processing agreement (Auftragsverarbeitungsvertrag) with all-inkl exists. The same for the cloud storage of the encrypted copy.
-12. **Not built yet:** the switch "Members may write to me" (R1-47) and the role history in "Download my data" (R1-49). The policy marks these parts. Release 8 (General Assembly, profile photos, About Us links, the export with e-mail addresses) is built but not live; its parts carry "[applies once release 8 is live]".
+12. **Not built yet:** the switch "Members may write to me" (R1-47) and the role history in "Download my data" (R1-49; built since, live with the next upload). The policy marks these parts. Release 8 (General Assembly, profile photos, About Us links, the export with e-mail addresses) is built but not live; its parts carry "[applies once release 8 is live]".
 13. **Concern form wording. Settled (9 December 2026, built in R1-17).** The form keeps the text the board and the Ombudsperson approved on the current site, including "represented by its Chairperson" as controller and the sentence that in serious cases information may be shared with the "executive committee" or authorities. That sentence describes what the Ombudsperson may do later; the website sends a report only to the Ombudsperson's mailbox, which only the Ombudsperson reads. Section 9 follows what was built. Still open: points 10 and 28 (how long the Ombudsperson keeps reports, and when and with whom they may be shared).
 14. **Social media.** The old policy has a section "Social Media Presence". The platform only links to ERN's pages on X, LinkedIn, Twitch, Discord and YouTube. The board writes that section, or leaves it out.
 15. **E-mails to all members: keeping period (R8-23).** E-mails to all members are kept 2 years after sending and invitations as long as their assembly; both are proposals, and the board confirms them. The text an admin types may name people.
@@ -118,13 +118,13 @@ You can read the public pages without an account. We do not use analytics, track
 
 **Cookies.** The site sets one cookie: the session cookie. It is needed for the site to work, for example to protect forms against misuse (CSRF protection) and to keep you signed in. It contains a random identifier, not your name. It ends about two hours after your last page view or when you sign out. There is no "remember me" cookie and no separate CSRF cookie. Because only this technically necessary cookie is set, the site has no cookie banner.
 
-**The session record.** For each session the server keeps a short record (for example the protection code for forms and, if you are signed in, your account). It holds no internet address and no browser details. It is deleted after it expires.
+**The session record.** For each session the server keeps a short record (for example the protection code for forms, the address of the last page you opened on this site with its search words, the text of a form that was sent back to you for a correction and, if you are signed in, your account). It holds no internet address and no browser details. It expires about two hours after your last page view and is deleted within a day after that.
 
 **Limits against misuse.** To stop automated misuse, the site counts some requests, for example sign-in attempts and form sends, per network. These counters are kept only in coded form (a keyed code, not your address) and expire within hours, at most within a day.
 
 **Server logs.** Our hosting provider keeps no access logs for this site (checked on 8 December 2026). The site keeps its own technical error log. It records errors and warnings so we can fix them. It is deleted after 14 days. An entry can contain the values of a database request that failed, so in rare cases it can contain text that someone typed into a form.
 
-**Search and filters.** Search words and filters in the research database and the teaching library are part of the web address. The platform does not store or log them.
+**Search and filters.** Search words and filters in the research database and the teaching library are part of the web address. The platform does not log them. Only the short session record holds the last address you opened, until it is deleted.
 
 ### Saving publications without an account
 
@@ -191,7 +191,7 @@ The platform stores less than the statutes allow. It does not ask for your date 
 
 The form has a hidden field to catch spam robots. Your internet address is not stored. You get a confirmation e-mail with a fixed text that repeats nothing you typed.
 
-Only admins (board members hold this role) see applications. If the board confirms your application, the application becomes your member account and the application itself is deleted. If the board declines it, you get an e-mail and the application is deleted 30 days later. In both cases the platform keeps a short record of the decision: the date of the application, the time of your agreement, the time of the decision and which admin decided. It names nobody by itself. It is kept as long as the membership lasts, plus 3 years.
+Only admins (board members hold this role) see applications. If the board confirms your application, the application becomes your member account and the application itself is deleted. If the board declines it, you get an e-mail and the application is deleted 30 days later. In both cases the platform keeps a short record of the decision: the date of the application, the time of your agreement, the time of the decision and which admin decided. It names nobody by itself. It is kept as long as the membership lasts, plus 3 years; after a declined application 3 years [Tobi confirms the second period]. If someone else applied with your e-mail address, write to us: an admin deletes the open application without an e-mail. It stays in backups for the time given in section 11.
 
 **Your member account** holds the details from your application, plus what you add or change under "My details": your ORCID iD, your directory settings, your password (only as a code that cannot be turned back into the password), and, if you switch it on, two-factor sign-in. It also holds the dates when you became a member, confirmed your e-mail address and, if you came from the earlier member list, when you were imported and invited. Your city is seen only by you and the admins, never in the directory. [applies once release 8 is live] It also holds your kind of membership (ordinary or extraordinary) and whether you are an honorary member (section 5), your choice of invitations by post with the date you made it, and, if you add one, your photo.
 
@@ -231,7 +231,7 @@ The "About Us" page shows the names and roles of the board and the volunteers, w
 
 ### Leaving
 
-Leaving is your right (§ 6 of the statutes). You declare it to the board in writing; no notice period applies and the board does not have to agree. You can do this under "My details" with "End my membership"; sending it is your written declaration and ends your membership. The board confirms by e-mail. You can also do it by letter or e-mail to the board.
+Leaving is your right (§ 6 of the statutes). You declare it to the board in writing; no notice period applies and the board does not have to agree. You can do this under "My details" with "End my membership"; sending it is your written declaration and ends your membership. From that moment you are no longer in the member directory and nobody can write to you through it. Your photo and the link to your page on "About Us" go at once; a volunteer's entry itself goes when the board confirms. The board confirms by e-mail. You can also do it by letter or e-mail to the board.
 
 When you send the request on the platform, the admins receive an e-mail with your name, e-mail address and member-since date. The board keeps these e-mails for 3 years after the membership ends.
 
@@ -400,7 +400,7 @@ Registration and payment happen at the host of the conference, on its own page. 
 
 ### Visitors
 
-Reading the conference pages needs no account and sets no cookie beyond the session cookie. The Book of Abstracts viewer is part of our site and contacts no other server. Search words and filters are part of the web address and are not stored.
+Reading the conference pages needs no account and sets no cookie beyond the session cookie. The Book of Abstracts viewer is part of our site and contacts no other server. Search words and filters are part of the web address and are not stored, except in the short session record (the last address you opened).
 
 ### Sending an abstract and the review of it [applies once release 5 is live]
 
@@ -446,7 +446,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Encryption in transit.** The site is reached over HTTPS.
 - **Records of team accounts.** For accounts with a role beyond member, each sign-in is recorded with the time and a coded value of the network (no address), for 90 days. Role changes, exports and content changes are recorded for 2 years, with numbers and action words only.
 - **Backups.** The database is backed up every night. Backups are kept for 30 days, so deleted data stays in them for up to 30 more days. Backups lie in a private folder on the server that cannot be opened from the web. [applies once release 8 is live] The record of who has voted and the ballots are never in a backup. The list of members left out of a vote is in the backups like other data.
-- **Encrypted copy outside the hosting** [applies once this is live; built in R1-34]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr, on ISO 27001 certified servers in Germany [check the exact company name and address]). It also holds the coded list of ended memberships and the record of withdrawn permissions. It is kept 30 days, and a deleted copy stays in Koofr's trash for 7 more days before Koofr deletes it for good. The copy can be read only with a key that is kept offline by two members of the board.
+- **Encrypted copy outside the hosting** [applies once this is live; built in R1-34]: once a week an encrypted copy of the newest backup goes to ERN's cloud storage (Koofr, on ISO 27001 certified servers in Germany [check the exact company name and address]). It also holds the coded list of ended memberships and the record of withdrawn permissions. It is deleted at the next weekly run after 30 days, so it is kept for up to about 5 weeks, and a deleted copy stays in Koofr's trash for 7 more days before Koofr deletes it for good. The copy can be read only with a key that is kept offline by two members of the board.
 - **Restores** apply again every ended membership and every withdrawn speaker permission in the teaching library made after the backup, before the site comes back. [applies once release 8 is live] A photo, a directory entry or a Discord name that a member had switched off stays switched off. A restore also cancels votes that were open in the backup and confirms votes that were closed, with the counts stored at closing. A restore also applies again a presenters' agreement that was withdrawn, an abstract that was hidden on request and an abstract that was deleted after the backup. [applies once release 4 is live] A restore also deletes again a submission that an admin deleted on request, and a draft that its author deleted, after the backup, and sends no decision by itself. Submissions, drafts and revisions made after the backup are lost and must be sent again. [applies once release 5 is live] A restore also stops again the saved-search e-mails that a member stopped after the backup, takes down again the press headlines that an editor took down after it, and never switches e-mails on or shows a headline by itself. The links in saved-search e-mails sent after the backup no longer work; you can stop the e-mails after signing in. [applies once release 6 is live]
 - **The hosting provider** keeps its own backups: database copies for up to about 12 days, file copies for up to about 4 weeks. Profile photos and the signed minutes of assemblies are files and not in our backups (only their file names in the database are), but the hosting's own file backups may keep a deleted photo for that period.
 
@@ -454,14 +454,15 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 
 | Data | How long |
 |---|---|
-| Session cookie and session record | About two hours after your last page view, or until you sign out |
+| Session cookie | About two hours after your last page view, or until you sign out |
+| Session record on the server | Expires at the same time, deleted within a day after that |
 | Counters for limits (coded) | Hours, at most a day |
 | Technical error log | 14 days |
 | List of saved items in your browser (without account) | On your device, until you remove it |
 | Open membership application | Until the board decides |
 | Declined application | 30 days after the decision |
 | Confirmed application | Becomes your account; the application is deleted |
-| Record of the membership decision (no name) | As long as the membership lasts, plus 3 years |
+| Record of the membership decision (no name) | As long as the membership lasts, plus 3 years; after a declined application 3 years [Tobi confirms the second period] |
 | Member account | While you are a member; anonymized within one month after you leave |
 | Saved publications and searches | Until you remove them, or your membership ends |
 | Messages between members | Not stored by the platform |
@@ -501,7 +502,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 | Reviews and the final editor's decisions | With their submission [applies once release 5 is live] |
 | Restore record of deleted submissions (numbers only) | About 45 days after the end of its month [applies once release 5 is live] |
 | Nightly backups | 30 days |
-| Weekly encrypted copy | 30 days |
+| Weekly encrypted copy | Up to about 5 weeks, then 7 days in the storage's trash |
 | Hosting provider's backups | Database copies up to about 12 days, file copies up to about 4 weeks |
 | Sent e-mails at the hosting provider | [whether and how long the hosting keeps copies of sent e-mail] |
 
@@ -563,8 +564,10 @@ It does not contain:
 - the lecture team's internal notes, the "ERN owner" of a proposal, who wrote each piece of feedback, and your slides file itself (only the upload time). Ask the board for these;
 - short-lived technical data: the session record, the coded limit counters, the technical error log, and backups;
 - reviews of your own abstracts (except the comments the final editor copied into the feedback you received), who reviewed them, decisions that were not sent, who decided, and the final editor's own decisions [applies once release 5 is live];
-- the records of admin actions, and for team accounts the sign-in record [applies once this is live: the download adds your own role history];
-- anything about how you voted (the platform does not know it), your name in the results of assemblies, your entry on About Us, and the list of members an e-mail could not reach. The results are on the assembly pages; ask the board for the rest;
+- the records of admin actions (except your own role history, which the download holds), and for team accounts the coded network value of each sign-in (the times are in the download);
+- the record of a conflict of interest that the final editor declared for you as a reviewer, with its reason; ask the board for it [applies once release 5 is live];
+- lecture proposals and abstracts that you sent without signing in: they belong to an e-mail address, not to your account. Use the private link in the e-mails you received, or write to us;
+- anything about how you voted (the platform does not know it), your name in the results of assemblies, and the list of members an e-mail could not reach. The results are on the assembly pages; ask the board for the rest;
 - your password and two-factor codes (only the date two-factor was switched on).
 
 Speakers without an account, and anyone else, can ask for access by writing to board@esportsresearch.net, or to the lecture team for lecture proposals.

@@ -26,7 +26,7 @@ class ConferenceClaimController extends Controller
         $claims = ConferenceAbstractClaim::query()
             ->whereHas('conferenceAbstract', fn ($q) => $q->where('conference_id', $conference->id))
             ->where('status', $status)
-            ->with(['conferenceAbstract:id,conference_id,position,title,authors', 'member:id,first_name,last_name,institution,approved_at,listed_in_directory'])
+            ->with(['conferenceAbstract:id,conference_id,position,title,authors', 'member:id,first_name,last_name,institution,approved_at,membership_ended_at,membership_end_requested_at,listed_in_directory'])
             ->orderBy('created_at')->orderBy('id')
             ->get();
 

@@ -183,14 +183,21 @@ class User extends Authenticatable
         'photo_path',
     ];
 
+    /** The same rule as scopeInDirectory(), for one member. A link to the member's page may only show when this is true. */
+    public function isInDirectory(): bool
+    {
+        return $this->isApproved() && $this->membership_end_requested_at === null && (bool) $this->listed_in_directory;
+    }
+
     /**
-     * Approved members who chose to be listed (R1-13). Every directory query starts here.
+     * Approved members who chose to be listed (R1-13). Every directory query starts here. Whoever sent "End my membership"
+     * disappears at once, not only when an admin confirms it (R1-72).
      *
      * @param  Builder<User>  $query
      */
     public function scopeInDirectory(Builder $query): void
     {
-        $query->whereNotNull('approved_at')->where('listed_in_directory', true);
+        $query->whereNotNull('approved_at')->whereNull('membership_end_requested_at')->where('listed_in_directory', true);
     }
 
     /**

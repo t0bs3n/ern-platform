@@ -13,11 +13,11 @@ use Illuminate\Support\Str;
  *
  * Changing APP_KEY resets all counters once. That is harmless.
  *
- * The plain-value helpers (address, network, email) are meant only as input for for().
+ * The plain-value helpers (network, email) are meant only as input for for().
  */
 final class LimitKey
 {
-    /** The key for one purpose and the given values, for example for('join-ip', LimitKey::address($request)). */
+    /** The key for one purpose and the given values, for example for('join-ip', LimitKey::network($request)). */
     public static function for(string $purpose, string ...$parts): string
     {
         return $purpose.'|'.hash_hmac('sha256', implode("\n", $parts), (string) config('app.key'));
@@ -31,12 +31,6 @@ final class LimitKey
     public static function hash(string $purpose, string ...$parts): string
     {
         return hash_hmac('sha256', $purpose."\n".implode("\n", $parts), (string) config('app.key'));
-    }
-
-    /** The exact address of the request (only for for()). */
-    public static function address(Request $request): string
-    {
-        return (string) $request->ip();
     }
 
     /**
