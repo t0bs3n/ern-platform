@@ -19,7 +19,7 @@ The pre-alpha of the atlas as it stood online at https://atlas.esportsresearch.n
 | `terms` | list of `[theme, number of its topic, or -1]` |
 | `methods`, `types` | lists of names |
 | `countries` | list of `[code, name, x, y]`, x and y on the map |
-| `people` | list of `[name, institution, x, y]`, people with at least four works, with their place in the drawing |
+| `people` | list of `[name, institution, x, y]`, people with at least three works; those with at least four have a place in the drawing |
 | `links` | list of `[person, person, works together]` |
 | `rel` | list of `[topic, topic, strength]` |
 | `layout` | two drawings of the topics (wide and phone): `w`, `h`, and `p` with `[x, y, radius]` per topic |
@@ -30,3 +30,5 @@ The pre-alpha of the atlas as it stood online at https://atlas.esportsresearch.n
 `links.json` has one entry per work, in the same order: the works of the collection it cites, and the works most like it.
 
 Size on 24 December 2026: 9,886 works, 3.1 MB, about 1 MB compressed.
+
+`map.json` holds the places of the topics in the drawing (`layout`), the outlines (`world`) and the countries with their places (`countries`), taken from the pre-alpha. It holds no person. Where the outlines come from is not known yet: R9-01 finds out or replaces them.

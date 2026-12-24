@@ -192,7 +192,7 @@ These block specific releases. Each needs an owner on the board.
 - **Member data.** A mistake here is the one that damages ERN. Member features get the stronger model, a second review and test data only.
 - **The cutover.** A bad cutover loses visitors and breaks links. It is rehearsed once on staging, done on a quiet day, and the old site stays ready to switch back for two weeks.
 - **Scope.** The mockup holds more than a first version needs. Each release ships the screens people need for a real task, and nothing is added because it would be nice.
-- **Automatic content.** Articles found automatically can be wrong. Nothing appears without a person approving it.
+- **Automatic content.** Articles found automatically can be wrong. Nothing appears without a person approving it. Exception: the first import of the literature database, see `docs/DECISIONS.md`, 24 December 2026.
 - **Not yet tested with users.** The mockup was reviewed by experts, not tried by newcomers. The four task sheets come before release 1 is built.
 
 ## 9. The next two weeks

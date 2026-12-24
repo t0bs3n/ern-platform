@@ -1623,3 +1623,197 @@ Written by editors. No personal data is meant to be in them. No keeping period.
 | password_reset_tokens (personal data) | `email`, `token` (a hash), `created_at` | valid 60 minutes, deleted daily (`auth:clear-resets`) |
 | cache, cache_locks | limit counters under coded keys, locks of the jobs | expired rows are deleted daily |
 | jobs, job_batches, failed_jobs | empty: no part of the platform puts anything into the queue, every e-mail is sent at once or by its own job | nothing to delete |
+
+## Release 9: Atlas of esports research
+
+Planned on 24 December 2026 by `/plan-release 9`. Six new tables (`work_topics`, `work_themes`, `work_countries`, `researchers`, `work_researchers`, `work_links`), new columns on `publications`, `conference_abstracts`, `publication_candidates`, `publication_reports` and `users`, one new record file for a restore, generated files outside the database. All migrations run on SQLite, MySQL and MariaDB. New time columns use `dateTime()` (R1-60) and are explicitly nullable.
+
+### Overview
+
+    publications ─────────┐
+                          ├─(work_type, work_id)─< work_topics, work_themes, work_countries
+    conference_abstracts ─┘                      └< work_researchers >── researchers ──(researcher_id)── users
+    publications, conference_abstracts ──(literature_id)── work_links
+    all of it ── read by `ern:build-atlas` ──> generated files ──> /atlas
+
+A **work** is a published publication or a public ERN conference abstract. ERN abstracts stay in `conference_abstracts` and never become publications.
+
+Personal data in this release:
+
+- `researchers` and `work_researchers`: names of researchers with their works. Public bibliographic data from the literature database, never from member data. It is still data about living people, collected without asking them, so an objection must be possible and must last.
+- `users.researcher_id`: which researcher a member says they are. Member data.
+- `publications.reviewed_by`: who reviewed a work (team work, an id only).
+- `publication_reports.researcher_id` and its note: who a note is about.
+
+Not stored anywhere: who opened the atlas or a person's page, what was searched in the atlas (it happens in the browser), who sent a note or an objection.
+
+### The fixed lists (no table)
+
+`resources/atlas/topics.json` holds the 20 topics, the 179 themes (20 of them games and genres without a topic) and the 7 methods. `resources/atlas/map.json` holds the countries with their places, the outlines and the places of the topics in the drawing. Only `App\Atlas\Topics`, `App\Atlas\Methods` and `App\Atlas\Countries` read them. They are in files, like `Publication::TOPICS` before, because they change with a pull request and not in the admin area.
+
+The database stores **keys**, never labels. A key never changes, also when a label is reworded.
+
+| Kind | Key | Example |
+|---|---|---|
+| Topic | from the mockup's short name | `is-it-a-sport`, `health-and-exercise`, `mental-health`, `disorder-and-gambling`, `cognition-and-performance`, `teams-and-coaching`, `audiences-and-streaming`, `marketing-and-sponsors`, `business-and-economics`, `law-and-regulation`, `integrity`, `governance-and-politics`, `gender-and-inclusion`, `toxicity`, `education`, `careers-and-work`, `analytics-and-ai`, `technology-and-design`, `community-and-culture`, `events-and-places` |
+| Theme | from the theme's name in US spelling | `toxic-behavior`, `dual-careers`, `lgbtq` |
+| Method | fixed | `survey`, `qualitative`, `conceptual`, `experiment`, `machine-learning`, `review`, `system-design` |
+| Country | ISO 3166-1, two capital letters | `DE` |
+
+Seven theme names change from UK to US spelling: Sedentary behavior, Consumer behavior, Toxic behavior, Teams and organizations as firms, Labor and working conditions, Professionalization, Visualization and dashboards. The list keeps their old keys as `earlier`, so shared addresses of the pre-alpha keep working.
+
+### publications: new columns
+
+| Field | Type | Notes |
+|---|---|---|
+| literature_id | string(32), nullable, unique | The work's id in the ERN literature database. Never shown. Finds the entry again at a later import. A merge moves it to the kept entry when that one has none. |
+| review | string(10), default `open` | `reviewed` (a person decided that it belongs), `open` ("Not reviewed yet"), `unclear` (hidden, a person must look), `out` (hidden, does not belong). The migration sets every existing entry to `reviewed`. The queue, "Add a publication" and the old import (R2-06) set `reviewed`. The default is `open` on purpose: code that forgets it never claims a review. |
+| reviewed_by | foreignId → users, nullable, nullOnDelete | `AnonymizeMember::REFERENCES`: `keep`. Seen by the database team only. |
+| reviewed_at | dateTime, nullable | |
+| method | string(20), nullable | One key of `App\Atlas\Methods`, or null ("not known"). |
+| citations | unsigned int, nullable | From the import. Shown as "Cited N times (as of <month year>)". |
+| citations_on | date, nullable | The day the number was read. |
+
+Changed: `type` gets `preprint` ("Preprint"), `abstract` ("Conference abstract") and `other` ("Other"), so ten keys; all three are under the chip "Reports and papers". `source` gets `literature` ("The ERN literature database"). `venue` may be an empty text for an entry of the literature import; citations, feeds and rows leave it out. `topic` (one of the six earlier topics) is no longer written or shown. Only the filter for old addresses reads it.
+
+Rules: `review` `unclear` or `out` always goes with status `hidden`. "Show" on such an entry counts as "belongs" and sets `reviewed`. `added_at` stays null for everything from the literature database, also when an unclear work is accepted later. So no feed, no "New articles" tab and no saved-search e-mail is flooded with old works.
+
+Indexes: `(status, review)`, `(review, id)`.
+
+### conference_abstracts: new columns
+
+`literature_id` (string(32), nullable, unique) and `method` (string(20), nullable), set by the import only, through the model. An ERN abstract counts as reviewed. It is in the atlas only while it is public (`ConferenceAbstract::public()`).
+
+### work_topics, work_themes, work_countries
+
+| Table | Fields | Limit per work |
+|---|---|---|
+| work_topics | `work_type`, `work_id`, `topic` string(40) | 3 |
+| work_themes | `work_type`, `work_id`, `theme` string(60) | 12 |
+| work_countries | `work_type`, `work_id`, `country` char(2) | 20 |
+
+`work_type` is `publication` or `abstract` (the framework's enforced morph map). Primary key: the three fields. Second index: `(topic or theme or country, work_type, work_id)`. There is no foreign key on `work_id`, because it points to two tables. Publications are never deleted. Deleting a conference abstract removes its rows in the same transaction (`deleting` on the model). The nightly run removes rows without a work.
+
+A theme does not have to belong to one of the work's topics. No row in `work_topics` means "Not sorted yet".
+
+Read by everyone through the pages, the search and the atlas. Written by the import, by the editor, queue, review list and merge of the Database tab (`manage-database`).
+
+### From the six earlier topics to the twenty
+
+Nothing stored by a member or a feed reader is changed. An old address keeps its meaning as a **group**:
+
+| Earlier topic | Finds the new topics |
+|---|---|
+| Business and management | marketing-and-sponsors, business-and-economics, careers-and-work, events-and-places |
+| Health and performance | health-and-exercise, cognition-and-performance, teams-and-coaching |
+| Law and governance | law-and-regulation, integrity, governance-and-politics |
+| Media and culture | audiences-and-streaming, gender-and-inclusion, toxicity, community-and-culture |
+| Methods and foundations | is-it-a-sport, education, analytics-and-ai, technology-and-design |
+| Psychology | mental-health, disorder-and-gambling, cognition-and-performance |
+
+- `PublicationQuery` accepts `topic=` with a new key or with one of the six earlier names. An earlier name finds every entry with a topic of its group, and every entry without a new topic whose old column `topic` holds that name.
+- **Saved searches** (table and browser list): `params` and `params_hash` stay as they are. New parameters (`theme`, `reviewed`) stand at the end of `toParams()` and only when they are set, so the hash of an existing search never changes. A test holds fixed hashes from before the release.
+- **Feed addresses**: the same parameters, the same rule. The `<category>` of an item is the new label, one per topic.
+- **Label**: "Psychology (earlier topic)". The select offers the 20 topics only. An earlier topic stands in it only while it is active.
+- **Article check** (R2-18): the prompt names the 20 topics and answers with one to three keys. They go into `publication_candidates.suggested_topics` (string(130), keys joined by `;`). The column `suggested_topic` is no longer read or written.
+- **Queue**: "Publish" needs at least one topic. Articles that already wait show their old suggestion as text, not as a choice.
+- **Reading lists, saved publications, teaching readings**: they hold entry ids, not topics. Nothing changes.
+- **Merge**: topics, themes, countries, people and method of the kept entry stay. An empty kind is filled as a whole from the other entry.
+- **The old import** (R2-06): its column `topic` takes one of the 20 keys or stays empty.
+
+### researchers (personal data, public)
+
+One person who wrote works in the database. Not a member and not an account.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| slug | string(120), unique | `/atlas/people/{slug}`, made like the pre-alpha's addresses from the name (`alex-example`, then `alex-example-2`). Never changes. |
+| literature_key | string(32), nullable, unique | The person's id in the literature database. Matching only, never shown. |
+| name | string(150) | As shown: "Alex Example". |
+| match_name | string(150), index | Family name and first initial, small letters, without accents (`example a`). Matching only. |
+| institution | string(200), nullable | As the source gives it. Emptied by an objection. |
+| orcid | string(19), nullable, unique | Matching only, never shown. |
+| state | string(10), default `shown` | `shown`, `held` (perhaps a person who objected, a person must check), `objected` |
+| objected_at | dateTime, nullable | |
+| map_x, map_y | float, nullable | Place in the drawing. Emptied by an objection. |
+| created_at, updated_at | dateTime, nullable | |
+
+**work_researchers**: `work_type`, `work_id`, `researcher_id` (→ researchers, cascadeOnDelete), `position` (place in the author line). Primary key `(work_type, work_id, researcher_id)`, index on `researcher_id`.
+
+The APA line `publications.authors` stays the only source for citations, BibTeX, feeds and "More by". It is never built from `researchers`, and changing a person never changes a citation.
+
+Public: only people with state `shown` and at least four works in the atlas (`App\Atlas\People::MIN_WORKS`). Everybody below that is stored for counting only and is in no page and no file. Never public: ORCID, `match_name`, `literature_key`, `state`.
+
+Written by the import, by the nightly run (the place in the drawing only) and by the Database tab (`manage-database`). A newly published article gets its people by hand in the editor. The platform never guesses from "Example, A.", because two people can share that.
+
+### An objection and how it lasts
+
+The Database Lead presses "Take out of the people view". In one transaction: `state` `objected`, `objected_at` now, institution and place emptied, every `work_researchers` row of the person deleted, `users.researcher_id` of a linked member emptied. After the commit the generated files are deleted at once and made again within a minute.
+
+The row itself stays with name, `match_name`, ORCID and `literature_key`, because it is the only thing that can stop the person from coming back. It is read by the import and by the Database tab, and by nothing public. It has no end date. If the person asks for the row to go too, an admin deletes it, and the next import may then bring them back; the page says so.
+
+At every later import a person counts as the same when the key or the ORCID fits: skipped, no row is written. When only `match_name` fits, or the full name, the new person becomes `held`: not public until the Database Lead decides "A different person: show" or "The same person". In doubt a person stays hidden.
+
+What an objection does not change (question 1): the name in the author line of the works, in citations, and in the database search for an author.
+
+### work_links
+
+`from_id`, `to_id` (string(32), literature ids), `kind` (string(8): `cites` or `similar`). Primary key all three, index `(to_id, kind)`. At most 8 `similar` per work. Replaced as a whole by each import of the links file. Feeds "Builds on", "Taken up by" and "Reads like". An id without a public work is skipped when the files are made. Works from the daily search have no links.
+
+### publication_candidates: new column
+
+`suggested_topics` (string(130), nullable), see above.
+
+### publication_reports: changed
+
+`publication_id` becomes nullable. New: `about` (string(10), default `entry`): `entry`, `atlas`, `person`, `objection`. `researcher_id` (foreignId → researchers, nullable, cascadeOnDelete). Still no name, address or network address of the sender. Deleted 30 days after it was closed, as before.
+
+### users: new column
+
+`researcher_id` (foreignId → researchers, nullable, unique, nullOnDelete). Set and emptied by the member only. Shown to signed-in members only, and only while the member is in the directory. Never in the generated files. In "Download my data" (`atlas_person`). Emptied when the membership ends (`AnonymizeMember`). A restore keeps it off for a member who had removed the link (`App\Members\MemberSwitches`, word `atlas`).
+
+### The review of works
+
+| Decision | review | status | In the atlas |
+|---|---|---|---|
+| Belongs | `reviewed` | `published` | yes |
+| Does not belong | `out` | `hidden` | no |
+| Unclear | `unclear` | `hidden` | no |
+| (from the import, looks right) | `open` | `published` | yes, "Not reviewed yet" |
+| (from the import, unclear) | `unclear` | `hidden` | no |
+
+The 2,718 unclear works are hidden publications with a review list of their own (`/admin/database/review`), not rows in `publication_candidates`. Reasons: they already have topics, people and an id; the daily queue stays short; decided candidates are deleted after 180 days, and a rejected work would then come back with the next import.
+
+`database_log` gets the actions `reviewed`, `review_out`, `review_unclear`, `person_objected`, `person_shown`, `person_unlinked`, `literature_imported` (no name, ids and counts only).
+
+### The generated files
+
+Folder `storage/app/private/atlas/<build>/` (on the server in `shared/`), never in the repository, never in a backup: they can be made again at any time. `<build>` is a random word, new for every run.
+
+| File | Content |
+|---|---|
+| `meta.json` | topics, themes, methods, types, countries, people (name, institution, place, address), co-author links, topic relations, outlines, counts (all works, reviewed, by share), the day |
+| `works.json` | one short list per work: title, year, short authors, venue, address on this site, DOI, citations, type, reviewed, open access, topics, themes, method, countries, people |
+| `links.json` | per work: cites, similar |
+| each also as `.gz` | sent when the browser accepts it |
+
+Never in a file: an abstract, a summary, a hidden or unclear work, a person who objected or is held or has fewer than four works, an ORCID, any member data, any id of a team member.
+
+Made by `ern:build-atlas`: every night at 04:40 UTC; within a minute after an objection or after an abstract was hidden or deleted; at most every 15 minutes after a work was hidden, merged or judged "does not belong" or "unclear". A failed run keeps the last files, except after an objection: then there are none and the page shows its plain version. `system_values`: `atlas.build`, `atlas.built_at`, `atlas.works`, `atlas.reviewed`, `atlas.stale_at`, `atlas.last_error` (a fixed word). Only `App\Atlas\BuildStatus` reads and writes them.
+
+### The record after a restore
+
+`storage/app/erasures/researchers-YYYY-MM.txt`, the same folder, class and rules as the other records (R3-32, R4-37, R5-19, R6-10): `<unix seconds> researcher <id> <created_at, unix seconds> objected` or `shown`. No name. The restore applies the last line per person when it takes something away, deletes all generated files and makes them again. An objection made after the backup against a person who was imported after the backup is lost with the person; the output says how many lines found no person. Review decisions made after the backup are lost and made again.
+
+### Retention (release 9)
+
+| What | Deleted |
+|---|---|
+| `work_*` rows of a publication | never (they change with the entry) |
+| `work_*` rows of a conference abstract | with the abstract |
+| `work_researchers` rows | at an objection, or when the Database Lead removes a person from a work |
+| `researchers` | rows without a work and without an objection: by the nightly run, 90 days after the last change. Rows with an objection: kept, see above |
+| `users.researcher_id` | when the member removes it, at an objection, when the membership ends |
+| Generated files | the older build after 15 minutes; all of them at once at an objection |
+| Record file | 45 days after its month ends |
