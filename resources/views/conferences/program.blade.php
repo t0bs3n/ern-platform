@@ -61,7 +61,7 @@
                      data-text-more-one="1 more pair of talks in your agenda overlap on this day."
                      data-text-more="{n} more pairs of talks in your agenda overlap on this day."></div>
                 {{-- "Add my agenda to my calendar" (R4-16): a form a visitor's own press sends; the script puts the ids of this browser into it. No ids in the markup. --}}
-                <div class="x-row x-between x-small" hidden data-agenda-guest-line>
+                <div class="x-row x-between x-small x-noprint" hidden data-agenda-guest-line>
                     <span class="x-muted">Your agenda holds the talks you plan to attend. It is separate from your saved library. It is kept in this browser. <a class="x-link" href="{{ route('login') }}">Sign in</a> to keep it in your account. The file does not change when the program changes. Download it again after a change.</span>
                     <form method="POST" action="{{ route('conferences.agenda.ics.guest', $conference->slug) }}" data-agenda-ics data-conference="{{ $conference->slug }}" data-text-calendar-empty="{{ \App\Http\Controllers\ConferenceAgendaCalendarController::NOTHING }}">
                         @csrf
@@ -78,7 +78,7 @@
             @if ($agenda !== null)
                 @include('conferences._agenda-move', ['conference' => $conference])
                 {{-- "Add my agenda to my calendar" (R4-16): a plain link to the member's own file; the script only hides the row at 0 talks. --}}
-                <div class="x-row x-between x-small" data-agenda-line @if ($agenda['count'] === 0) hidden @endif>
+                <div class="x-row x-between x-small x-noprint" data-agenda-line @if ($agenda['count'] === 0) hidden @endif>
                     <span class="x-muted">Your agenda holds the talks you plan to attend. It is separate from your saved library. The file does not change when the program changes. Download it again after a change.</span>
                     <a class="btn btn-outline x-btn-sm" href="{{ route('conferences.agenda.ics', $conference->slug) }}{{ $day !== '' ? '?day='.$day : '' }}">Add my agenda to my calendar</a>
                 </div>

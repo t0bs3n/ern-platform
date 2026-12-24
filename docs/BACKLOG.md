@@ -820,6 +820,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The search sorts ids and then reads the shown rows. The warnings of the conference program read each time once. The duplicates page reads only entries whose title occurs twice. The results stay the same.
 - Test: The existing tests of the three places; the sorting query carries no abstracts.
 
+### [ ] R1-74 Repairs from the check of accessibility and use
+- Needs: R1-73
+- Can: The whole menu is reachable in a low or zoomed window, the small text on the banner photos is readable, and after a refused form the cursor stands in the first wrong field.
+- Do: Style rules, two small blocks in `ern.js`, and one new line on the preview of an abstract: "Not submitted yet." No change to what is stored or who may do what.
+- Test: The preview says that nothing was sent; the style rules exist; a check in a browser at 320, 390, 640 and 1280 pixels and on paper.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

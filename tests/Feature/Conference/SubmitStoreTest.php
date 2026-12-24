@@ -281,6 +281,7 @@ class SubmitStoreTest extends TestCase
         $data = $this->valid(['sub_title' => 'A <b>bold</b> title', 'sub_s0' => "First paragraph, line one\nline two\n\nSecond paragraph", 'sub_days' => ['2027-11-10', '2027-11-11']]);
 
         $page = $this->send($data, 'preview')->assertOk()
+            ->assertSee('Not submitted yet.')
             ->assertSee('Check your abstract. This is how the reviewers will see it.')
             ->assertSee('Presentation, in person · Players and teams')->assertSee('A &lt;b&gt;bold&lt;/b&gt; title', false)
             ->assertSee('Ada Beispiel, Example University (example); Bo Beispiel, Other University (example); Cy Beispiel, Third University (example)')

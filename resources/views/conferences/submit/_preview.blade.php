@@ -7,6 +7,7 @@
     $revision = $revision ?? false;
 @endphp
 <div class="x-card">
+    <p style="margin-bottom:.25rem"><strong>Not submitted yet.</strong> To send it, press "{{ $revision ? 'Submit the revision' : 'Submit now' }}" at the end of this page.</p>
     <p class="x-small x-muted" style="margin-bottom:.75rem">{{ $revision ? 'Check your revised abstract. This is how the final editor will see it.' : 'Check your abstract. This is how the reviewers will see it.' }}</p>
     @include('conferences.submit._abstract', ['abstract' => $abstract, 'level' => 2])
     <form method="POST" @if ($action !== null) action="{{ $action }}" @endif novalidate data-submit-form>
