@@ -3600,7 +3600,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `/database`: "N entries, M of them reviewed", with a link that sets the filter.
 - Test: the tag for `open` only; hidden, unclear and out answer 404 to a guest and a member; the page never holds the reviewer's name; counts with and without the filter; feeds and "New articles" hold no entry of the literature database.
 
-### [ ] R9-08 Researchers as records
+### [x] R9-08 Researchers as records (2026-12-24)
 - Model: opus
 - Needs: R9-03
 - Can: Nothing visible yet. The platform knows who wrote which works, apart from the author line.
