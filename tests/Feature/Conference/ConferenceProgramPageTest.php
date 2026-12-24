@@ -21,6 +21,8 @@ class ConferenceProgramPageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The invented conference has fixed days. Its agenda goes some months after it, so the clock stands still before it.
+        $this->travelTo(now()->setDateTime(2026, 6, 1, 12, 0));
         $this->conference = Conference::factory()->create([
             'slug' => 'exconf-prog', 'name' => 'EXCONFPROG', 'timezone' => 'America/New_York', 'time_label' => 'Raleigh time',
             'start_date' => '2026-11-09', 'end_date' => '2026-11-11', 'program_published_at' => now(),
