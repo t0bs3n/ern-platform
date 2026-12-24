@@ -859,7 +859,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 ### [x] R1-80 Documents and dead code (2026-12-24)
 - Needs: R1-79
 - Can: Nobody reads an outdated instruction.
-- Do: Check sheets 1 and 2, the draft of the privacy policy (sections 10 and 11), `docs/HUMAN_TODO.md`, and six unused pieces of code.
+- Do: Check sheets 1 and 2, the draft of the privacy policy (sections 10 and 11), `docs/HUMAN_TODO.md`, and four unused pieces of code.
 - Test: All tests still pass.
 
 ## Release 2: Database

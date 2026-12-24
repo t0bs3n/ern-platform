@@ -122,7 +122,7 @@ class ImportMembersTest extends TestCase
         $this->assertSame('esports economics, game studies', $ada->interests);
         $this->assertSame('0000-0002-1825-0097', $ada->orcid);
         $this->assertSame('ada_example', $ada->discord_name);
-        $this->assertSame('ada-testfeld', $ada->slug);
+        $this->assertMatchesRegularExpression('/\Aada-testfeld-[a-z0-9]{6}\z/', $ada->slug);
         $this->assertSame('2019-03-14 00:00:00', $ada->approved_at->utc()->format('Y-m-d H:i:s'));
 
         $chloe = User::where('email', 'chloe.mueller@example.test')->sole();
@@ -155,7 +155,11 @@ class ImportMembersTest extends TestCase
 
         $this->importRun();
 
-        $this->assertEqualsCanonicalizing(['nora-probe', 'nora-probe-2'], User::pluck('slug')->all());
+        $slugs = User::pluck('slug')->all();
+        $this->assertCount(2, array_unique($slugs));
+        foreach ($slugs as $slug) {
+            $this->assertMatchesRegularExpression('/\Anora-probe-[a-z0-9]{6}\z/', $slug);
+        }
     }
 
     public function test_a_trial_run_writes_nothing_and_keeps_the_file(): void

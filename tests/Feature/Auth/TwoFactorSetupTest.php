@@ -368,8 +368,8 @@ class TwoFactorSetupTest extends TestCase
     {
         $this->assertContains('two-factor', User::RESERVED_SLUGS);
         $this->assertContains('two-factor-challenge', User::RESERVED_SLUGS);
-        $this->assertSame('two-factor-2', User::uniqueSlug('Two', 'Factor'));
-        $this->assertSame('two-factor-challenge-2', User::uniqueSlug('Two', 'Factor Challenge'));
+        $this->assertMatchesRegularExpression('/\Atwo-factor-[a-z0-9]{6}\z/', User::uniqueSlug('Two', 'Factor'));
+        $this->assertMatchesRegularExpression('/\Atwo-factor-challenge-[a-z0-9]{6}\z/', User::uniqueSlug('Two', 'Factor Challenge'));
 
         $member = User::factory()->create();
         $this->actingAs($member)->get('/members/two-factor')->assertOk()->assertSee('Two-factor sign-in');

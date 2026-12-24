@@ -53,7 +53,7 @@ final class AnonymizeMember
         'saved_searches.user_id' => 'delete',
         // R6-07: the stop links of the saved-search e-mails (that and when an e-mail went to the member) go at once; also after a restore.
         'digest_stop_links.user_id' => 'delete',
-        // R5-43: a conflict of interest declared as the final editor. The mark on the submission stays.
+        // R5-43: a conflict of interest declared as the final editor or as a reviewer (R5-45). The mark on the submission stays.
         'submission_editor_conflicts.user_id' => 'delete',
         'member_admin_log.actor_id' => 'keep',
         'member_admin_log.member_id' => 'keep',

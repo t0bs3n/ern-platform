@@ -91,7 +91,7 @@ link_shared() {
 
 # The framework prints the broken value itself when a line of the settings file cannot be read, and the log of an upload is public
 # (R1-76). So the file is read once with its output caught, before any other command of the new release.
-UNREADABLE_SETTINGS="The settings file shared/.env cannot be read, so nothing was changed. Usually a value with a space, a # or a quote is not in quotation marks. Put it in quotation marks and start again."
+UNREADABLE_SETTINGS="The settings file shared/.env cannot be read, so nothing was changed. Usually a value with a space is not in quotation marks, a quotation mark is missing at the end, or a value holds a backslash. Correct it (docs/DEPLOY.md, \"cannot be read\") and start again."
 is_unreadable() { case "$1" in *"environment file is invalid"*) return 0 ;; esac; return 1; }
 
 check_settings() {

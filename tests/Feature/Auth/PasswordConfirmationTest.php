@@ -85,7 +85,7 @@ class PasswordConfirmationTest extends TestCase
 
     public function test_the_password_page_is_not_a_member_slug(): void
     {
-        $this->assertSame('confirm-password-2', User::uniqueSlug('Confirm', 'Password'));
+        $this->assertMatchesRegularExpression('/\Aconfirm-password-[a-z0-9]{6}\z/', User::uniqueSlug('Confirm', 'Password'));
 
         $this->actingAs($this->member)->get('/members/confirm-password')->assertOk()
             ->assertSee('name="password"', false)

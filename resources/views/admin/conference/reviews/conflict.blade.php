@@ -5,7 +5,7 @@
     <div class="x-card x-stack" style="gap:1rem;max-width:48rem">
         <h2 class="x-card-h" style="margin:0">Hand this review back?</h2>
         @if ($canChange)
-            <p style="margin:0">The conference team chooses someone else. You are not asked for a reason.</p>
+            <p style="margin:0">The conference team chooses someone else. You are not asked for a reason. Afterward you no longer see this submission, in any role.</p>
             <form class="x-row" method="POST" action="{{ route('admin.conference.reviews.conflict.store', $review) }}">
                 @csrf
                 <button class="btn btn-primary x-btn-sm" type="submit">Hand back the review</button>

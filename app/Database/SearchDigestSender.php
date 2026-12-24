@@ -39,6 +39,12 @@ final class SearchDigestSender
      */
     public const REFUSALS = 3;
 
+    /** While one member after the other is refused, so many minutes lie between two tries (R6-22). */
+    public const RETRY_MINUTES = 15;
+
+    /** Everything that is remembered about refusals. A sent e-mail and a restore forget all of it. */
+    public const REFUSAL_VALUES = [SystemValue::DIGESTS_PAUSED_AT, SystemValue::DIGESTS_REFUSED_USER, SystemValue::DIGESTS_REFUSED_RUNS, SystemValue::DIGESTS_LAST_SKIPPED, SystemValue::DIGESTS_TRIED_AT];
+
     public function __construct(private readonly SearchDigest $digest) {}
 
     /** The job waits while an e-mail to all members or a decision that was marked is going out. */
@@ -67,9 +73,17 @@ final class SearchDigestSender
         $limit = max(1, (int) config('ern.digests.max_members', 200));
         $began = now()->getTimestamp();
 
-        $candidates = $this->digest->candidates($start, $limit);
+        $candidates = $this->digest->candidates($start, $limit)->values();
+        if (self::isDoubtful()) {
+            // Perhaps a block of all our e-mails: few tries, each with the next member, so that nobody stands in the way of the others.
+            if (SystemValue::time(SystemValue::DIGESTS_TRIED_AT)?->gt($start->subMinutes(self::RETRY_MINUTES))) {
+                return ['stopped' => true] + $result;
+            }
+            $last = $candidates->search((int) SystemValue::query()->find(SystemValue::DIGESTS_REFUSED_USER)?->value, true);
+            $candidates = $last === false ? $candidates : $candidates->slice($last + 1)->concat($candidates->take($last + 1))->values();
+        }
         $attempts = 0;
-        foreach ($candidates->values() as $position => $userId) {
+        foreach ($candidates as $position => $userId) {
             // An attempt is an e-mail handed to the mail server, whether it was taken or refused: never more than `batch` of them.
             if ($attempts >= $batch || now()->getTimestamp() - $began >= $budget) {
                 break;
@@ -90,7 +104,7 @@ final class SearchDigestSender
                     $result['stopped'] = true;
                     break;
                 }
-                $result[$next === 'skipped' ? 'unusable' : 'errors']++;
+                $result['unusable']++;
                 $attempted = true;
             } catch (Throwable $e) {
                 // Anything else that goes wrong with one member (a bug, a broken row): their transaction has rolled back. Class only, never the
@@ -109,6 +123,12 @@ final class SearchDigestSender
         }
 
         return $result;
+    }
+
+    /** A member was skipped because of refusals and no e-mail went out since. */
+    private static function isDoubtful(): bool
+    {
+        return SystemValue::query()->find(SystemValue::DIGESTS_LAST_SKIPPED) !== null;
     }
 
     /**
@@ -184,7 +204,7 @@ final class SearchDigestSender
                 throw new DigestSendFailed($e::class, SmtpAnswer::code($e), $e instanceof MimeException || SmtpAnswer::refusesRecipient($e), SmtpAnswer::refusesForGood($e));
             }
 
-            SystemValue::forget(SystemValue::DIGESTS_PAUSED_AT, SystemValue::DIGESTS_REFUSED_USER, SystemValue::DIGESTS_REFUSED_RUNS, SystemValue::DIGESTS_LAST_SKIPPED);
+            SystemValue::forget(...self::REFUSAL_VALUES);
 
             return 'sent';
         });
@@ -193,7 +213,7 @@ final class SearchDigestSender
     /**
      * What a failed e-mail means for the run (outside the member's transaction, which has rolled back).
      *
-     * @return 'skipped'|'later'|'stop' skipped: this member's times moved on; later: this member waits, the next one is tried; stop: the run stops, paused
+     * @return 'skipped'|'stop' skipped: this member's times moved on; stop: the run stops, paused
      */
     private function handleFailure(int $userId, DigestSendFailed $failed, CarbonImmutable $start, CarbonImmutable $until): string
     {
@@ -206,17 +226,15 @@ final class SearchDigestSender
 
         // The count belongs to one member and only a refusal for good counts: a sign-in error at our own mailbox (530, 535), a connection
         // problem or a 4xx answer never does.
-        if ($failed->forGood) {
+        if ($failed->forGood && self::isDoubtful()) {
+            // The member before was skipped too, and nothing was sent since. Nobody loses anything: this member waits, and the next
+            // try, a quarter of an hour later, is with the one after. The first e-mail that goes out ends this.
+            SystemValue::forget(SystemValue::DIGESTS_REFUSED_RUNS);
+            SystemValue::put(SystemValue::DIGESTS_REFUSED_USER, (string) $userId);
+            SystemValue::put(SystemValue::DIGESTS_TRIED_AT, CarbonImmutable::now('UTC')->toIso8601String());
+        } elseif ($failed->forGood) {
             $same = (int) SystemValue::query()->find(SystemValue::DIGESTS_REFUSED_USER)?->value === $userId;
             $runs = ($same ? (int) SystemValue::query()->find(SystemValue::DIGESTS_REFUSED_RUNS)?->value : 0) + 1;
-            if ($runs >= self::REFUSALS && SystemValue::query()->find(SystemValue::DIGESTS_LAST_SKIPPED) !== null) {
-                // The member before was skipped too, and nothing was sent since: this may be a block of all our e-mails. Nobody loses
-                // anything. One try with the next member: if that e-mail goes out, this member is counted anew.
-                SystemValue::forget(SystemValue::DIGESTS_REFUSED_USER, SystemValue::DIGESTS_REFUSED_RUNS);
-                Log::warning('Saved-search e-mails of two members in a row were refused; the second one waits.', ['member' => $userId, 'error' => $failed->errorClass, 'code' => $failed->smtpCode]);
-
-                return 'later';
-            }
             if ($runs >= self::REFUSALS) {
                 $this->moveOn($userId, $start, $until);
                 SystemValue::forget(SystemValue::DIGESTS_REFUSED_USER, SystemValue::DIGESTS_REFUSED_RUNS);

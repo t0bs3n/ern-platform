@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\LogLines;
+use App\Conference\FinalDecision;
 use App\Conference\SubmissionConflicts;
 use App\Enums\Role;
 use App\Models\Conference;
@@ -48,7 +49,7 @@ class ReviewHandBackTest extends TestCase
 
         $this->actingAs($this->reviewer)->get($this->url())->assertOk()
             ->assertSee('Hand this review back?')
-            ->assertSee('The conference team chooses someone else. You are not asked for a reason.')
+            ->assertSee('The conference team chooses someone else. You are not asked for a reason. Afterward you no longer see this submission, in any role.')
             ->assertSee('Hand back the review')->assertSee('Cancel')
             ->assertSee('href="'.route('admin.conference.reviews.show', $this->row).'"', false)
             ->assertDontSee('name="reason"', false)->assertDontSee('<textarea', false);
@@ -107,6 +108,24 @@ class ReviewHandBackTest extends TestCase
         // Somebody else still decides.
         $this->flushSession();
         $this->actingAs(User::factory()->withRoles(Role::FinalEditor)->create())->get($page)->assertOk()->assertSee('Wombat Secret Words');
+    }
+
+    /** "Let the final editor decide again" is meant for the editor who set the mark, never for a reviewer who handed back. */
+    public function test_letting_the_final_editor_decide_again_does_not_bring_back_a_reviewer_with_a_conflict(): void
+    {
+        $page = '/admin/conference/ernc28/submissions/'.$this->submission->id;
+        $this->reviewer->roles()->create(['role' => Role::FinalEditor]);
+        $this->actingAs($this->reviewer->fresh())->post($this->url())->assertRedirect();
+        $editor = User::factory()->withRoles(Role::FinalEditor)->create();
+        $decisions = app(FinalDecision::class);
+        $this->assertTrue($decisions->declareConflict($this->submission->fresh(), $editor));
+
+        $this->assertTrue($decisions->clearConflict($this->submission->fresh(), User::factory()->withRoles(Role::Admin)->create()));
+
+        $this->assertFalse(SubmissionConflicts::declared($editor, $this->submission));
+        $this->assertTrue(SubmissionConflicts::declared($this->reviewer, $this->submission));
+        $this->flushSession();
+        $this->actingAs($this->reviewer->fresh())->get($page)->assertForbidden();
     }
 
     public function test_reviews_handed_back_before_the_update_count_too(): void

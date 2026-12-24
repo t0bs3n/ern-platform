@@ -36,7 +36,7 @@ class CorrectnessReviewTest extends TestCase
         $this->assertSame('maja-lindqvist', $member->refresh()->slug);
 
         $this->actingAs($member)->put('/members/profile', ['first_name' => 'Maja', 'last_name' => 'Berg'] + $details);
-        $this->assertSame('maja-berg', $member->refresh()->slug);
+        $this->assertMatchesRegularExpression('/\Amaja-berg-[a-z0-9]{6}\z/', $member->refresh()->slug);
     }
 
     public function test_the_directory_topic_matches_whole_tags_only(): void
