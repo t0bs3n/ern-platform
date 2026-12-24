@@ -3706,7 +3706,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-08: rows of `work_researchers` without a work are removed with the others, and `updated_at` of these people is set, so that their 90 days begin then.
 - Test: the content for the invented seed, number by number; nothing from the list "Never in a file"; a failed run keeps the old build; two runs at once; stale after hide, merge, review, objection; the outdated folder goes; no works at all gives valid empty files; the scheduler has both entries.
 
-### [ ] R9-16 The drawing of the co-authors
+### [x] R9-16 The drawing of the co-authors (2026-12-24)
 - Model: sonnet
 - Needs: R9-15
 - Can: People who write together stand close together, and the picture stays nearly the same from night to night.
@@ -3716,7 +3716,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: the drawing runs in the nightly command, before the snapshot is read.
 - Test: same input, same places; a new person changes the others by little; two people never share a place; no co-authors at all; the time limit; nobody who objected or is held gets a place.
 
-### [ ] R9-17 d3 and the addresses of the files
+### [x] R9-17 d3 and the addresses of the files (2026-12-24)
 - Model: sonnet
 - Needs: R9-15
 - Can: The page can load its files quickly and safely.
@@ -3727,7 +3727,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: ask `BuildStatus::isOpen()` at every request, and only then build the path. With a long `max-age` a browser keeps a removed name; choose `private` and a short time.
 - Test: version, folder and README agree; the license is there; no outside address in the file's loading path; right headers; an old build answers 404 after an objection; `../` and unknown names answer 404; plain and packed content are the same.
 
-### [ ] R9-18 The atlas page and "What is studied?"
+### [x] R9-18 The atlas page and "What is studied?" (2026-12-24)
 - Model: sonnet
 - Needs: R9-17
 - Can: A visitor opens "Atlas" in the main menu and goes from a topic to a theme to a single work.
@@ -3741,15 +3741,16 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: the total of the atlas includes the ERN abstracts, the total of the Database does not. Say so in "About the data".
 - Test: 200 for guest and member; the menu on every page has nine items and marks the current one; the list is in the HTML; scripts only here; the site's security policy unchanged; no files gives the plain page. In a browser: three levels, back, keyboard, an invented title with `<b>` and quotes shows as text.
 
-### [ ] R9-19 "Who studies it?" and "Where?"
+### [x] R9-19 "Who studies it?" and "Where?" (2026-12-24)
 - Model: sonnet
 - Needs: R9-16, R9-18
 - Can: A visitor sees who writes with whom, and which countries publish together.
 - Mockup: `atlas/atlas.js` (`sPeople`, `sWorld`, `withZoom`)
 - Do: "Where?" uses the dotted world map of "About Us", all dots in the light color, with the circles of the countries on top (Tobi, 24 December 2026). Both views with zoom buttons, labels that do not overlap, partners of the chosen person or country. Text: "A dot is a person with at least four works". Filters stay when the question changes. The panel of a person: institution, "Publishes with", topics, works, "Open the page of this person", "Something is wrong, or you do not want to be listed?"
+  - From R9-16: a person who became public in the daytime has no place yet (x and y are null) and is not drawn until the night, but stands in the lists.
 - Test: in a browser with the invented seed: choosing a person keeps the topic filter, partners are right, the page can be scrolled with one finger over the map, zoom works with the buttons only, nobody below four works is named.
 
-### [ ] R9-20 "What is missing?", the years and the panel
+### [x] R9-20 "What is missing?", the years and the panel (2026-12-24)
 - Model: sonnet
 - Needs: R9-19
 - Can: A visitor finds combinations hardly anybody studied, chooses years and reads the list of works.
@@ -3758,7 +3759,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-15: a work without a DOI has no link to its source in the files, only its page here.
 - Test: in a browser: the gap rule against a table worked out by hand; years by keyboard; playing stops at any click and respects reduced motion; the copied reference; the review filter changes every number.
 
-### [ ] R9-21 Search, tour and addresses to share
+### [x] R9-21 Search, tour and addresses to share (2026-12-24)
 - Model: sonnet
 - Needs: R9-20
 - Can: A visitor searches the atlas, takes the tour, and sends somebody the address of a view. Addresses of the pre-alpha keep working.
@@ -3767,7 +3768,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-08: the pre-alpha made other addresses for names with letters like "Ø". Compare the old form too, worked out from the names in the file.
 - Test: in a browser: every address form, the eight old theme keys, an unknown person, two people of one name; the browser's Back button; no request while typing.
 
-### [ ] R9-22 Plain pages for topics, themes and countries
+### [x] R9-22 Plain pages for topics, themes and countries (2026-12-24)
 - Model: sonnet
 - Needs: R9-07
 - Can: Everybody can read the atlas without scripts, with a screen reader, or from a search engine.
@@ -3775,16 +3776,17 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: `/atlas/topics/{key}`, `/atlas/themes/{key}`, `/atlas/countries/{code}` (small letters), `/atlas/gaps` (`?by=method`, `country`, `topic`, a real table with header cells). Each: one h1, the numbers, themes, methods, countries, top 10 people (`App\Atlas\People`), works by citations, 50 a page. Canonical address and description. Old theme keys redirect (301). A theme or country without works answers 404. Links back to the drawing.
 - Test: numbers agree with the files of R9-15; hidden works and private people never count or show; unknown keys 404; redirect; each page one h1; at most 12 queries; the menu marks Atlas.
 
-### [ ] R9-23 Plain pages for people
+### [x] R9-23 Plain pages for people (2026-12-24)
 - Model: opus
 - Needs: R9-13, R9-22
 - Can: A visitor finds a researcher's works and co-authors without the drawing.
 - Mockup: `atlas/atlas.js` (panel of a person)
 - Do: `/atlas/people` (A to Z, 100 a page, search field) and `/atlas/people/{slug}`: institution, topics, "Publishes with", works. "The number of works says nothing about quality. People with the same name can be mixed up." with the link to R9-24. Both send `noindex`, because the platform should not become the first search result for a name. No ORCID, no profile text, no picture.
   - From R9-13: test that the address of a person answers 404 right after "Take out for good".
+  - From R9-19: add "Open the page of this person" to the panel of a person in `public/js/atlas.js` (the address is the fifth place of a person in `meta.json`).
 - Test: public from four works on; held, objected and unknown answer 404 alike; `noindex` on every answer, also on live; no member data in the page for a guest; the author's works that are hidden are not counted.
 
-### [ ] R9-24 "Report a problem" and "I do not want to be listed"
+### [x] R9-24 "Report a problem" and "I do not want to be listed" (2026-12-24)
 - Model: opus
 - Needs: R9-13, R9-23, question 1
 - Can: Anybody tells the Database Lead about a mistake in the atlas or objects to being named.
@@ -3794,6 +3796,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Text at the objection: what goes, what stays, that no reason is needed, that nothing about the sender is stored and so there is no answer, and `board@esportsresearch.net` for an answer. Thanks: "Thank you. The Database Lead reads your note and takes the name out."
   - Admin reports list: objections first, with a link to the person's page (R9-13). A waiting objection shows on the overview of the Database Lead and of the admins. Nothing happens to a person by itself, so nobody can take somebody else out unseen.
   - From R9-13: the page of a person is `admin.database.people.show`. A new foreign key to `researchers` fails `ObjectionTest::test_every_table_that_points_to_a_person_is_known` until the table has its rule for an objection.
+  - From R9-19: the sentence "Something is wrong, or you do not want to be listed?" in the panel of a person in `public/js/atlas.js` names an e-mail address until then. Lead it to the form. The note at the top of `/atlas` too.
 - Test: each kind, with and without scripts; an unknown or hidden person gives the general form; nothing about the sender in the table, the log or the session; the limit; a robot's post stores nothing; the overview line; the note is escaped; only `manage-database` sees it; deleted 30 days after closing.
 
 ### [ ] R9-25 "This is me" for members

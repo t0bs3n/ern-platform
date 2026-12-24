@@ -296,3 +296,12 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-15: The platform makes the files for the atlas itself, every night and within minutes after a change. Somebody who objects disappears from them at once. The page that shows them follows in R9-17 and R9-18.
 - 2026-12-24 R9-13: The Database tab has a list of the people in the atlas. The Database Lead can take somebody out for good, decide about names that fit an objection, separate two people under one name, and connect people with an article.
 - 2026-12-24 R9-14: Somebody who objected to being named in the atlas stays out, also when an older backup is put back. The import of the literature database can now be started for the live site.
+- 2026-12-24 R9-16: Every night the platform works out where each person stands in the drawing of the co-authors. People who write together stand close together, and the picture stays nearly the same from night to night.
+- 2026-12-24 R9-17: The files of the atlas have addresses that its page can load. They close in the moment somebody objects. The drawing library d3 lies on our own server.
+- 2026-12-24 R9-18: The atlas has its page and its place in the main menu. Visitors go from a topic to a theme to a single work. Without scripts the page is a list of the topics.
+- 2026-12-24 R9-19: The atlas shows who writes with whom, and which countries publish together, on the dotted map of About Us. A chosen topic, person or country stays when the question changes.
+- 2026-12-24 R9-20: The atlas shows combinations hardly anybody has studied, lets a visitor choose or play the years, and copies references. "Reviewed works only" leaves out everything a person has not checked.
+- 2026-12-24 R9-21: The atlas has a search, a tour in six steps, and an address for every topic, theme, country and person that can be sent to somebody. Links to the old atlas keep their endings.
+- 2026-12-24 R9-22: The atlas can be read without its drawings: a page for each topic, theme and country, and tables of what is missing.
+- 2026-12-24 R9-23: Every researcher in the atlas has a plain page with topics, co-authors and works, and there is a list from A to Z with a search. Search engines are asked to leave these pages out.
+- 2026-12-24 R9-24: Anybody can report a mistake in the atlas or say "I do not want to be listed", without an account. The Database Lead sees objections first.

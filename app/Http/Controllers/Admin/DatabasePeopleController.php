@@ -7,6 +7,7 @@ use App\Atlas\PeopleDesk;
 use App\Atlas\SimilarPeople;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SeparateWorksRequest;
+use App\Models\PublicationReport;
 use App\Models\Researcher;
 use App\Support\SeenStamp;
 use Illuminate\Database\DeadlockException;
@@ -40,6 +41,7 @@ class DatabasePeopleController extends Controller
     {
         return view('admin.database.person', [
             'person' => $person, 'objected' => PeopleDesk::objected($person), 'public' => People::isPublic($person),
+            'wantsOut' => PeopleDesk::wantsOut($person),
             'similar' => $person->state === Researcher::HELD ? SimilarPeople::objectorsLike($person) : SimilarPeople::othersLike($person),
             'seen' => PeopleDesk::stamp($person),
         ] + PeopleDesk::works($person));
@@ -53,6 +55,8 @@ class DatabasePeopleController extends Controller
 
         return view('admin.database.person-objection', [
             'person' => $person, 'similar' => SimilarPeople::othersLike($person), 'seen' => PeopleDesk::stamp($person),
+            'notes' => PublicationReport::open()->where('researcher_id', $person->id)
+                ->where(fn ($either) => $either->where('about', '<>', PublicationReport::OBJECTION)->orWhereNotNull('note'))->count(),
         ] + PeopleDesk::works($person));
     }
 
@@ -92,7 +96,7 @@ class DatabasePeopleController extends Controller
             return $this->busy($person->id, $e);
         }
 
-        return $message === PeopleDesk::OLD_PAGE ? $this->to($person->id, $message) : redirect()->route('admin.database.people')->with('status', $message);
+        return in_array($message, [PeopleDesk::OLD_PAGE, PeopleDesk::UNREAD], true) ? $this->to($person->id, $message) : redirect()->route('admin.database.people')->with('status', $message);
     }
 
     /** @param  callable(): string  $step */

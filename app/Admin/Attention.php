@@ -21,6 +21,7 @@ use App\Models\SystemValue;
 use App\Models\User;
 use App\Teaching\ProposalQueue;
 use App\Teaching\TeachingAttention;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
@@ -74,7 +75,16 @@ final class Attention
             if ($queued > 0) {
                 $items[] = ['text' => $queued.' new '.($queued > 1 ? 'articles wait' : 'article waits').' for a check', 'owner' => 'Database Lead', 'action' => 'Check', 'url' => route('admin.database.queue')];
             }
-            $reports = PublicationReport::where('status', PublicationReport::OPEN)->count();
+            $objections = PublicationReport::open()->where('about', PublicationReport::OBJECTION)->selectRaw('count(*) as n, min(created_at) as oldest')->toBase()->first();
+            if ((int) $objections->n > 0) {
+                $late = Carbon::parse($objections->oldest)->lte(now()->subDays(PublicationReport::OBJECTION_WARN_DAYS));
+                array_unshift($items, [
+                    'text' => ((int) $objections->n === 1 ? '1 note says' : $objections->n.' notes say').' that somebody does not want to be listed in the atlas'
+                        .($late ? '. The oldest has waited more than '.PublicationReport::OBJECTION_WARN_DAYS.' days. Data protection law allows one month.' : ''),
+                    'owner' => 'Database Lead', 'action' => 'Read the notes', 'url' => route('admin.database.reports'),
+                ]);
+            }
+            $reports = PublicationReport::open()->where('about', '<>', PublicationReport::OBJECTION)->count();
             if ($reports > 0) {
                 $items[] = ['text' => $reports.' problem report'.($reports > 1 ? 's wait' : ' waits'), 'owner' => 'Database Lead', 'action' => 'Read the notes', 'url' => route('admin.database.reports')];
             }

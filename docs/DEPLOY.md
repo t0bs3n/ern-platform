@@ -195,6 +195,12 @@ Four dates a year (and at once for a security release), Claude does these steps.
    4. Run `composer check` and the browser check of the viewer (pages turn, search finds a word, the fallback shows when the worker is blocked).
    5. After the upload to staging, click through the "Book as PDF" tab there: the viewer must draw a page, not show the line "The viewer could not open this file."
    6. Do the same at once for a pdf.js security release (Mozilla's advisories, or the GitHub advisories for `pdfjs-dist`).
+3. **d3 (the drawings of the atlas), which no tool watches either.** It is a copy in `public/vendor/d3/`.
+   1. Take the newest `d3` release that is at least two weeks old. Read its release notes.
+   2. Fetch and check it as described in `public/vendor/d3/README.md`. Replace the version folder and delete the old one.
+   3. Update `App\Atlas\D3::VERSION`, the README and the version line in `docs/DECISIONS.md` section 1.
+   4. Run `composer check`, and look at all four questions of the atlas in a browser, also at phone width.
+   5. Do the same at once for a d3 security release (the GitHub advisories for `d3` and its parts, such as `d3-color`).
 
 ## Scheduled jobs (cron)
 
@@ -546,6 +552,7 @@ Then do this, in this order:
 3. **Do the imports made since the backup again,** people first. Then look under Database, People, "To check": decide again about people who had been released (K), and separate the other works again that were moved after the backup. If one of these separated people had objected, take the new person out again at once.
 4. **An admin deletes a row again** if it had been deleted after the backup. The person is still taken out in the meantime.
 5. **If the restore says that the backup is older than the record,** do this first, before step 1: compare the people with the board's mailbox and take everybody out again who objected.
+6. **Open Database, Reports.** A note that was closed after the backup is open again: close it again. A note or an objection that was sent after the backup is lost, and nobody can tell from whom it came.
 
 An objection also holds when its line could not be written. Then the technical log says "An objection to the atlas could not be recorded.": tell Claude before the next restore. After going back to an older version of the platform, upload the current version before you restore a backup: the older version does not know this list.
 

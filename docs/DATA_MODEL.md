@@ -267,14 +267,18 @@ Guests: saved publications and searches of a visitor without an account live in 
 | Field | Type | Notes |
 |---|---|---|
 | id | bigint | |
-| publication_id | foreignId → publications, cascadeOnDelete | |
-| note | text | At most 1,000 characters. |
+| publication_id | foreignId → publications, nullable, cascadeOnDelete | The entry, or null when the note is about the atlas or a person. |
+| about | string(10), default `entry` | Since R9-24. `entry` (from the page of an entry), `wrong`, `missing`, `mixed` (works of different people) or `objection` (does not want to be listed). |
+| researcher_id | foreignId → researchers, nullable, cascadeOnDelete | Since R9-24. The person the note is about, never the sender. |
+| note | text, nullable | At most 1,000 characters. Null only for an objection with a chosen person. |
 | status | string(8), default `open` | `open` or `done`. |
 | closed_by | foreignId → users, nullable, nullOnDelete | |
 | closed_at | timestamp, nullable | |
 | created_at | timestamp | |
 
 Index `(status, created_at)`. Deleted by a daily job 30 days after `closed_at`.
+
+Since R9-24: taking the person out (`App\Atlas\Objection`) closes their open `objection` notes without a text in the same step. One with a text and all other notes about them stay open until somebody has read them. A held person with an open objection cannot be shown. A person with an open note is not deleted by `ern:delete-old-researchers`. The log of a closed note holds the kind and ids, never the text or a name.
 
 ### publication_candidates (built in R2-16)
 
@@ -1645,7 +1649,7 @@ Personal data in this release:
 - `publications.reviewed_by`: who reviewed a work (team work, an id only).
 - `publication_reports.researcher_id` and its note: who a note is about.
 
-Not stored anywhere: who opened the atlas or a person's page, what was searched in the atlas (it happens in the browser), who sent a note or an objection.
+Not stored by the platform: who opened the atlas or a person's page, what was searched, who sent a note or an objection. The search in the drawing runs in the browser. The search on `/atlas/people` and the address of a person's page reach the server, so they can stand in an access log of the hosting if it keeps one.
 
 **As built by R9-03** (migrations `2027_02_05_100000` to `2027_02_05_140000`): `work_topics`, `work_themes`, `work_countries`, `work_links` and the new columns of `publications`, `conference_abstracts` and `publication_candidates`. `App\Atlas\Work` is the one writer of the three work tables: it checks every key letter for letter and the limits (3 topics, 12 themes, 20 countries) before it writes. The types are the words `publication` and `abstract` (enforced morph map). The order of the topics of one work is not stored: they show in the order of the list. Entries from before have `review = reviewed` without a date and without a person. The queue, "Add" and the old import set `reviewed`; no form can set the review, the literature id or the citations.
 
@@ -1746,7 +1750,7 @@ One person who wrote works in the database. Not a member and not an account.
 | orcid | string(19), nullable, unique | Matching only, never shown. |
 | state | string(10), default `shown` | `shown`, `held` (perhaps a person who objected, a person must check), `objected` |
 | objected_at | dateTime, nullable | |
-| map_x, map_y | float, nullable | Place in the drawing. Emptied by an objection. |
+| map_x, map_y | float, nullable | Place in the drawing, with one decimal. Written by the nightly run (`App\Atlas\PeopleLayout`, R9-16) without touching `updated_at`. Places change only when a public person or a work together was added or went away (checksum `atlas.people_drawn` in `system_values`). Empty for somebody new until the night. Emptied by an objection. |
 | created_at, updated_at | dateTime, nullable | |
 
 **work_researchers**: `work_type`, `work_id`, `researcher_id` (→ researchers, cascadeOnDelete), `position` (the order among the people of this work: 1, 2, 3. Not the place in the author line, because not every author has a record). Primary key `(work_type, work_id, researcher_id)`, index on `researcher_id`.
@@ -1835,7 +1839,7 @@ Folder `storage/app/private/atlas/<build>/` (on the server in `shared/`), never 
 | `methods` | `[key, name, short, phrase]` |
 | `types` | `[key, label]` |
 | `countries` | `[code, name, x, y, works]`, only those with works, most works first, then by code |
-| `people` | `[name, institution, x, y, address]`, only public ones, most works first, then by address. x and y are null until R9-16 |
+| `people` | `[name, institution, x, y, address]`, only public ones, most works first, then by address. x and y are null for somebody who became public since the last night: the page does not draw them yet |
 | `coauthors` | `[person, person, works together]` |
 | `relations` | `[topic, topic, strength]`: works with both topics divided by works with either |
 | `layouts` | the wide and the narrow drawing: `width`, `height`, `topics` with `[x, y, radius]`. The places are fixed; the circles are as large as they can be without touching |
@@ -1862,6 +1866,7 @@ A hidden work can stay in the files for up to 30 minutes: 15 until the next run,
 | `atlas.epoch` | a random word, new with every objection and with every abstract that is taken down |
 | `atlas.build`, `atlas.previous` | the folder and the epoch it was made in. A folder is open only while its epoch is the one of now |
 | `atlas.built_at`, `atlas.works`, `atlas.reviewed` | the last run that worked |
+| `atlas.people_drawn` | a checksum of the people and their works together, as the drawing of the co-authors was made last (R9-16) |
 | `atlas.stale_at` | something changed since |
 | `atlas.tried_at`, `atlas.failing_since`, `atlas.last_error` | the last attempt, and a fixed word: `stopped`, `time`, `disk`, `check`, `database`, `other` |
 

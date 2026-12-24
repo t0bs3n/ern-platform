@@ -22,6 +22,13 @@
                 @endif
             </div>
 
+            @if ($wantsOut)
+                <div class="x-card" role="note">
+                    <h2 class="x-card-h">{{ $objected ? 'There is still a note to read' : 'This person asked not to be listed' }}</h2>
+                    <p class="x-small" style="margin:0">Somebody sent this through the form of the atlas. <a href="{{ route('admin.database.reports') }}">Read the note under Reports</a>.</p>
+                </div>
+            @endif
+
             @if ($person->state === Researcher::HELD && ! $objected)
                 <div class="x-card">
                     <h2 class="x-card-h">Is this somebody who does not want to be listed?</h2>

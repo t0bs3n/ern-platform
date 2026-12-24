@@ -65,6 +65,11 @@ use App\Http\Controllers\Admin\TeachingUnitDeleteController;
 use App\Http\Controllers\Admin\TeachingUnitPermissionsController;
 use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
+use App\Http\Controllers\AtlasController;
+use App\Http\Controllers\AtlasDataController;
+use App\Http\Controllers\AtlasPartController;
+use App\Http\Controllers\AtlasPeopleController;
+use App\Http\Controllers\AtlasReportController;
 use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\ConferenceAgendaCalendarController;
@@ -393,6 +398,24 @@ Route::get('database/lists/{slug}', [ReadingListController::class, 'show'])->whe
 Route::post('database/{slug}/report', [PublicationReportController::class, 'store'])->where('slug', '[a-z0-9-]+')
     ->middleware('throttle:publication-report')->name('database.report');
 Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.show');
+
+// The atlas (R9-18): public, readable without scripts.
+Route::get('atlas', [AtlasController::class, 'index'])->name('atlas');
+// The same as plain pages (R9-22), for people and search engines that read without the drawings.
+Route::get('atlas/topics/{key}', [AtlasPartController::class, 'topic'])->where('key', '[a-z0-9-]+')->name('atlas.topic');
+Route::get('atlas/themes/{key}', [AtlasPartController::class, 'theme'])->where('key', '[a-z0-9-]+')->name('atlas.theme');
+Route::get('atlas/countries/{code}', [AtlasPartController::class, 'country'])->where('code', '[a-z]{2}')->name('atlas.country');
+// People (R9-23): noindex on every answer (SecurityHeaders), no address in the session (StartSessionWithoutPrivateLinks).
+Route::get('atlas/people', [AtlasPeopleController::class, 'index'])->name('atlas.people');
+Route::get('atlas/people/{slug}', [AtlasPeopleController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('atlas.person');
+// "Report a problem" and "I do not want to be listed" (R9-24): anybody, nothing about the sender is stored. One count with the form of the Database.
+Route::get('atlas/report', [AtlasReportController::class, 'show'])->name('atlas.report');
+Route::post('atlas/report', [AtlasReportController::class, 'send'])->middleware('throttle:publication-report')->name('atlas.report.send');
+Route::get('atlas/gaps', [AtlasPartController::class, 'gaps'])->name('atlas.gaps');
+// The generated files of the atlas (R9-17): public, no session and no cookie. Only an open build answers (App\Atlas\BuildStatus).
+Route::get('atlas/data/{build}/{file}', [AtlasDataController::class, 'show'])
+    ->where(['build' => '[0-9]{1,3}-[A-Za-z0-9]{24}', 'file' => '[a-z]+\.json'])->name('atlas.data')
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
 // The scheduler by web address (R0-11), only for a cron that cannot run commands. Answers 404
 // unless ERN_SCHEDULE_TOKEN is set to a long secret and the address carries it (docs/DEPLOY.md).

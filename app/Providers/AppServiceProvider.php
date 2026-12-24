@@ -7,6 +7,7 @@ use App\Auth\Permissions;
 use App\Database\SavedLibrary;
 use App\Enums\Role;
 use App\Http\Controllers\AbstractClaimController;
+use App\Http\Controllers\AtlasReportController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
@@ -25,6 +26,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -244,7 +246,9 @@ class AppServiceProvider extends ServiceProvider
 
         // "Report a problem with this entry" (R2-14): five notes an hour per network.
         // The key lives in the cache only and is never stored with a note.
-        RateLimiter::for('publication-report', fn (Request $request) => Limit::perHour(5)->by(LimitKey::for('report-ip', LimitKey::network($request))));
+        RateLimiter::for('publication-report', fn (Request $request) => Limit::perHour(5)->by(LimitKey::for('report-ip', LimitKey::network($request)))
+            // The form of the atlas (R9-24) keeps the text. The one of the Database answers with the plain page.
+            ->response(fn (Request $request, array $headers) => $request->routeIs('atlas.report.send') ? AtlasReportController::tooMany($request)->withHeaders($headers) : throw new ThrottleRequestsException('Too Many Attempts.', null, $headers)));
 
         // "Forgot your password?": per network, and per address asked for, so that
         // nobody can fill a member's inbox (all spellings that find one account count as one, R1-72). Per hour, so that nobody can block a member's reset for long.

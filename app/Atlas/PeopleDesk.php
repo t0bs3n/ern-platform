@@ -5,6 +5,7 @@ namespace App\Atlas;
 use App\Models\ConferenceAbstract;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
+use App\Models\PublicationReport;
 use App\Models\Researcher;
 use App\Models\User;
 use App\Support\Like;
@@ -25,6 +26,10 @@ use Illuminate\Validation\ValidationException;
 final class PeopleDesk
 {
     public const OLD_PAGE = 'Nothing changed: somebody else changed this person since you opened the page. Look again, then decide.';
+
+    public const UNREAD = 'Not deleted: there is an open note about this person. Read and close it under Reports first.';
+
+    public const WANTS_OUT = 'Not shown: somebody asked that this person is not listed. Read the note under Reports first.';
 
     public const ALREADY_OUT = 'Nothing changed: this person was already taken out.';
 
@@ -102,6 +107,12 @@ final class PeopleDesk
         return SeenStamp::of($person, ['name', 'family_name', 'institution', 'state'], [$works, SimilarPeople::objectorsLike($person)->pluck('id')->all()]);
     }
 
+    /** Is there an open objection from the form of the atlas (R9-24)? */
+    public static function wantsOut(Researcher $person): bool
+    {
+        return PublicationReport::open()->where('about', PublicationReport::OBJECTION)->where('researcher_id', $person->id)->exists();
+    }
+
     /** "Take out for good", also for "The same person". */
     public function takeOut(int $id, mixed $seen, User $user): string
     {
@@ -131,6 +142,9 @@ final class PeopleDesk
             }
             if ($person->state !== Researcher::HELD || ! self::same($seen, $person)) {
                 return self::OLD_PAGE;
+            }
+            if (self::wantsOut($person)) {
+                return self::WANTS_OUT;
             }
             $person->forceFill(['state' => Researcher::SHOWN])->save();
             DatabaseLog::write(DatabaseLog::PERSON_SHOWN, $user->id, detail: 'person '.$id);
@@ -216,6 +230,10 @@ final class PeopleDesk
             abort_unless(self::objected($person), 404);
             if (! self::same($seen, $person)) {
                 return self::OLD_PAGE;
+            }
+            // The notes go with the row, so somebody reads them first.
+            if (PublicationReport::open()->where('researcher_id', $person->id)->whereNotNull('note')->exists()) {
+                return self::UNREAD;
             }
             $person->delete();
             DatabaseLog::write(DatabaseLog::PERSON_DELETED, $user->id, detail: 'person '.$id);

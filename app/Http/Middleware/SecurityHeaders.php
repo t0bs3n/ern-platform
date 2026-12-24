@@ -67,6 +67,10 @@ class SecurityHeaders
         // Only the live site may appear in search engines; staging and local copies say so. "My lectures" never does.
         if (! app()->environment('production') || self::isPrivateLink($request)) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        } elseif ($request->is('atlas/people', 'atlas/people/*', 'atlas/report', 'atlas/report/*')) {
+            // R9-23: the platform should not become the first search result for a name. By path, so errors and redirects say it too.
+            // These paths must not stand in robots.txt: whoever may not open a page never sees this.
+            $response->headers->set('X-Robots-Tag', 'noindex');
         }
 
         if (app()->environment('production') && $request->isSecure()) {

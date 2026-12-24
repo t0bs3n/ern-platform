@@ -193,7 +193,11 @@ class ResearcherTest extends TestCase
                     // R9-13: only reads and counts. It writes through setPeople() and Objection.
                     'PeopleDesk.php',
                     // R9-14: only counts the works for the log, then calls Objection.
-                    'ReapplyObjections.php'], $name);
+                    'ReapplyObjections.php',
+                    // R9-16: only reads who wrote with whom.
+                    'PeopleLayout.php',
+                    // R9-22: only counts the works of public people for the plain pages.
+                    'WorkPart.php'], $name);
             }
         }
         $this->assertGreaterThanOrEqual(5, $checked);

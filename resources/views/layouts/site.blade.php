@@ -4,6 +4,7 @@
         ['news', 'News', '/news'],
         ['conferences', 'Conferences', '/conferences'],
         ['database', 'Database', '/database'],
+        ['atlas', 'Atlas', '/atlas'],
         ['live', 'Live', '/live'],
         ['teaching', 'Teaching', '/teaching'],
         ['podcast', 'Podcast', '/podcast'],
