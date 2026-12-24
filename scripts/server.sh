@@ -89,6 +89,17 @@ link_shared() {
     ln -sfn ../../shared/storage "$dir/storage"
 }
 
+# The framework prints the broken value itself when a line of the settings file cannot be read, and the log of an upload is public
+# (R1-76). So the file is read once with its output caught, before any other command of the new release.
+UNREADABLE_SETTINGS="The settings file shared/.env cannot be read, so nothing was changed. Usually a value with a space, a # or a quote is not in quotation marks. Put it in quotation marks and start again."
+is_unreadable() { case "$1" in *"environment file is invalid"*) return 0 ;; esac; return 1; }
+
+check_settings() {
+    local out
+    out="$(artisan env 2>&1)" || true
+    if is_unreadable "$out"; then stop "$UNREADABLE_SETTINGS"; fi
+}
+
 make_key_if_empty() {
     if grep -q '^APP_KEY=[[:space:]]*$' "$ROOT/shared/.env"; then
         artisan key:generate --force > /dev/null
@@ -268,6 +279,7 @@ activate() {
     take_the_lock
     prepare_shared
     link_shared
+    check_settings
     make_key_if_empty
     make_erasure_key_if_empty
 
@@ -328,7 +340,13 @@ rollback() {
     local previous; previous="$(activated_releases | awk -v now="$now" '$0 < now' | tail -n 1)"
     [ -n "$previous" ] || stop "No earlier release to go back to."
     RELEASE="$previous"
-    artisan config:cache > /dev/null
+    # Its settings are cached, so only this command reads shared/.env again. See check_settings.
+    local out
+    if ! out="$(artisan config:cache 2>&1)"; then
+        if is_unreadable "$out"; then stop "$UNREADABLE_SETTINGS"; fi
+        say "$out"
+        exit 1
+    fi
     artisan route:cache > /dev/null
     # The compiled templates are shared, so the switch happens behind the maintenance page, and the
     # site comes back up in any case.
