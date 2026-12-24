@@ -17,6 +17,9 @@ class MembershipDecision extends Model
 
     public const DECLINED = 'declined';
 
+    /** How long the record stays after the membership ended, or after a refusal (R1-72, `ern:delete-old-logs`). */
+    public const KEEP_YEARS = 3;
+
     protected $guarded = ['*'];
 
     /**

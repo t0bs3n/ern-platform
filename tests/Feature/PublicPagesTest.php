@@ -281,6 +281,19 @@ class PublicPagesTest extends TestCase
         $this->assertMatchesRegularExpression('/\.x-mail\s*\{[^}]*overflow-wrap:\s*anywhere/', $css);
     }
 
+    /** R1-74: the menu can be scrolled in a low window, and the text on the banner photos stays dark. */
+    public function test_the_stylesheet_keeps_the_menu_reachable_and_the_banner_readable(): void
+    {
+        $css = (string) file_get_contents(public_path('css/ern.css'));
+
+        $this->assertMatchesRegularExpression('/\.mobile-menu\.active, \.mobile-menu:target\s*\{[^}]*overflow-y:\s*auto/', $css);
+        $this->assertMatchesRegularExpression('/\.hero-section \.news-date, \.hero-section p\s*\{[^}]*--foreground\) \/ \.9\)/', $css);
+        // On paper only the row of days is thinned out: chips elsewhere are content (keywords, chapters).
+        $this->assertStringContainsString('.x-daychips .x-chip:not([aria-current="page"])', $css);
+        $this->assertStringNotContainsString('.x-chips .x-chip:not(', $css);
+        $this->assertStringContainsString("document.querySelector('.x-formerr a[href^=\"#\"]')", (string) file_get_contents(public_path('js/ern.js')));
+    }
+
     public function test_public_pages_use_us_spelling(): void
     {
         // docs/DECISIONS.md: US spelling everywhere. Proper names such as "... Centre (MMTC)" are allowed.

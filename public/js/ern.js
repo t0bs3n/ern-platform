@@ -1117,6 +1117,27 @@
         Array.prototype.forEach.call(fields, function (field) { field.addEventListener('input', show); });
     })();
     // End of the Submit count block.
+    // After a refused form (R1-74): when the browser has focused nothing itself (autofocus), the focus goes to the first marked
+    // field, the target of the link in the notice. A group of choices passes it on to its first choice.
+    (function () {
+        var link = document.querySelector('.x-formerr a[href^="#"]');
+        if (!link || (document.activeElement && document.activeElement !== document.body) || document.querySelector('[autofocus]')) { return; }
+        var target = document.getElementById(link.getAttribute('href').slice(1));
+        if (!target) { return; }
+        if (!target.matches('input, select, textarea, button, a[href], [tabindex]')) {
+            target = target.querySelector('input:not([type="hidden"]), select, textarea') || target;
+        }
+        target.focus();
+    })();
+
+    // A row of tabs that is wider than the phone (R1-74): it starts at the open tab. Only the row moves, never the page.
+    Array.prototype.forEach.call(document.querySelectorAll('.x-tabs'), function (row) {
+        var open = row.querySelector('[aria-current="page"], [aria-selected="true"]');
+        if (open && row.scrollWidth > row.clientWidth) {
+            row.scrollLeft += open.getBoundingClientRect().left - row.getBoundingClientRect().left - 16;
+        }
+    });
+
     // Voting (R8-13): when the page comes back from the browser's history (the back button), no choice stays ticked, so the next
     // person on a borrowed device sees nothing. Comfort only: the server also sends the page with no-store and autocomplete off.
     // Only the ballot boxes are cleared, so the page that shows a refusal with choices ticked again is cleared too.

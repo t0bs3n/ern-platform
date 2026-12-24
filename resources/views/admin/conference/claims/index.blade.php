@@ -27,7 +27,7 @@
                             @php
                                 $abstract = $claim->conferenceAbstract;
                                 $member = $claim->member;
-                                $listed = $member !== null && $member->approved_at !== null && $member->listed_in_directory;
+                                $listed = $member !== null && $member->isInDirectory();
                                 $changed = ! \App\Conference\AuthorClaims::unchanged($claim, $abstract);
                                 $mine = $claim->user_id === auth()->id();
                                 $field = 'reason-'.$claim->id;

@@ -613,7 +613,7 @@ Submissions, their reviews and decisions (release 5) are deleted by their own da
 
 Profile photo files that no account names (a restore can leave them) are deleted by the daily job `ern:delete-unnamed-photos` once they are 60 days old, and slides that no lecture proposal names by `ern:delete-leftover-slides`, also after 60 days (R1-59). Press headlines (release 6) are deleted by their own daily job `ern:delete-old-press`, and the stop links of saved-search e-mails by `ern:delete-old-stop-links`; both also run after a restore.
 
-The framework's daily log driver keeps the newest 14 files, not 14 days, so with rare errors a file could stay for months. The job therefore also deletes files of that name that are older than the days, in the configured log folder only (never `laravel.log`, never another file). `teaching_log` joined the job in release 3 (R3-01). Never touched by the job: `membership_decisions`, `restore_role_differences`, `publication_reports`, the erasure list and the backups.
+The framework's daily log driver keeps the newest 14 files, not 14 days, so with rare errors a file could stay for months. The job therefore also deletes files of that name that are older than the days, in the configured log folder only (never `laravel.log`, never another file). `teaching_log` joined the job in release 3 (R3-01). Since R1-72 the job also deletes rows of `membership_decisions`: an approval 3 years after the membership ended, a refusal 3 years after it. Never touched by the job: `restore_role_differences`, `publication_reports`, the erasure list and the backups.
 
 The Logs list (admin area, System, Logs, `/admin/system/logs/{log}`) is read-only and shows four lists: members, database, content and sign-ins, newest first, 50 a page. It shows the names of the people in the lines while their account exists, and "A member who has since left" afterwards. It never shows the network value of a sign-in.
 
@@ -1586,7 +1586,7 @@ Read by the member (all of it), by admins, and by signed-in members for whoever 
 
 ### membership_decisions
 
-`application_id` (no foreign key: the application is gone), `decision`, `decided_by` and `member_id` (users, nullable), `applied_at` (a date), `agreed_at`, `email_sent_at`. No name and no address. Admins only. Kept as the board's record.
+`application_id` (no foreign key: the application is gone), `decision`, `decided_by` and `member_id` (users, nullable), `applied_at` (a date), `agreed_at`, `email_sent_at`. No name and no address. Admins only. Kept as the board's record while the membership lasts plus 3 years, after a refusal 3 years (`ern:delete-old-logs`, R1-72). An application that an admin deletes without an e-mail (somebody else typed the address) leaves no row here, only `application_deleted` with `application:<id>` in the members log.
 
 ### member_admin_log
 

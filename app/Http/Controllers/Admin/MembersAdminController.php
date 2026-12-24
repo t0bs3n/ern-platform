@@ -160,6 +160,26 @@ class MembersAdminController extends Controller
         return back()->with('status', 'Declined.');
     }
 
+    /**
+     * Deletes an open application without an e-mail (R1-72). The confirmation e-mail promises this to people whose address
+     * somebody else typed. The log line holds the number of the application only. Backups keep the application for their time.
+     */
+    public function destroyApplication(Request $request, MembershipApplication $application): RedirectResponse
+    {
+        $deleted = DB::transaction(function () use ($request, $application): bool {
+            $row = MembershipApplication::whereKey($application->id)->lockForUpdate()->first();
+            if ($row === null || $row->status !== MembershipApplication::OPEN) {
+                return false;
+            }
+            $row->delete();
+            MemberAdminLog::write(MemberAdminLog::APPLICATION_DELETED, $request->user()->id, detail: 'application:'.$row->id);
+
+            return true;
+        });
+
+        return redirect()->route('admin.members.index')->with('status', $deleted ? 'Application deleted. No e-mail was sent.' : 'This application was already decided.');
+    }
+
     /** Notes on the decision that the e-mail to the applicant went out. */
     private function markSent(array $where): void
     {

@@ -103,7 +103,7 @@ class TeamMember extends Model
     {
         $query->with(['account' => fn ($q) => $q->select([
             'id', 'first_name', 'last_name', 'institution', 'slug', 'photo_path', 'show_photo_on_about',
-            'approved_at', 'membership_ended_at', 'listed_in_directory',
+            'approved_at', 'membership_ended_at', 'membership_end_requested_at', 'listed_in_directory',
         ])]);
     }
 
@@ -126,16 +126,17 @@ class TeamMember extends Model
         return filled($value) ? $value : null;
     }
 
-    /** The photo shows only while linked, with the member's own switch on and a stored file, and not for an ended board term. */
+    /** The photo shows only while linked, not after "End my membership" was sent (R1-72), with the member's own switch on and a stored file, and not for an ended board term. */
     public function showsPhoto(): bool
     {
-        return $this->isLinked() && ! ($this->group === 'board' && $this->hasEnded()) && $this->account->show_photo_on_about && $this->account->hasPhoto();
+        return $this->isLinked() && ! ($this->group === 'board' && $this->hasEnded()) && $this->account->membership_end_requested_at === null
+            && $this->account->show_photo_on_about && $this->account->hasPhoto();
     }
 
     /** The researcher page address, only for a linked account that is listed in the directory. */
     public function researcherSlug(): ?string
     {
-        return $this->isLinked() && $this->account->listed_in_directory && filled($this->account->slug) ? $this->account->slug : null;
+        return $this->isLinked() && $this->account->isInDirectory() && filled($this->account->slug) ? $this->account->slug : null;
     }
 
     /** The member is linked to any About Us entry. The profile shows the photo switch on this (R8-18) and reads it only then. */

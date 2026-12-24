@@ -47,7 +47,7 @@ class ConferenceGuestAgendaPageTest extends TestCase
         $this->assertStringContainsString('<form method="POST" action="'.route('conferences.agenda.ics.guest', 'exconfag').'" data-agenda-ics data-conference="exconfag"', $html);
         $this->assertSame(1, preg_match_all('/<form\b[^>]*data-agenda-ics/', $html));
         $this->assertSame(1, preg_match_all('/<form\b[^>]*action="[^"]*agenda/', $html));
-        $this->assertMatchesRegularExpression('/<div class="x-row x-between x-small" hidden data-agenda-guest-line>.*Add my agenda to my calendar/s', $html);
+        $this->assertMatchesRegularExpression('/<div class="x-row x-between x-small x-noprint" hidden data-agenda-guest-line>.*Add my agenda to my calendar/s', $html);
         $this->assertStringNotContainsString('agenda/', $html);
         $this->assertStringNotContainsString('ids[]', $html);
         $this->assertStringNotContainsString('data-agenda-form', $html);

@@ -8,6 +8,8 @@ use App\Calendar\CalendarEntry;
 use App\Conference\SubmissionAttention;
 use App\Database\CandidateQueue;
 use App\Database\SearchStatus;
+use App\Members\MemberImportFile;
+use App\Members\MembershipKindsFile;
 use App\Models\MembershipApplication;
 use App\Models\News;
 use App\Models\Notice;
@@ -19,6 +21,7 @@ use App\Models\User;
 use App\Teaching\ProposalQueue;
 use App\Teaching\TeachingAttention;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * "Needs attention" on the admin overview (R1-16): the open queues, each shown only to
@@ -100,7 +103,31 @@ final class Attention
             $items[] = ['text' => $overdue, 'owner' => 'Admin', 'action' => 'Open System', 'url' => route('admin.tab', 'system')];
         }
 
+        if (Gate::allows('administer')) {
+            array_push($items, ...$this->forgottenImportLines());
+        }
+
         return $items;
+    }
+
+    /** Import files that name members; the import deletes them after success, a trial run does not. */
+    private const MEMBER_FILES = [MemberImportFile::PATH, MembershipKindsFile::PATH];
+
+    /**
+     * R1-72: a list of members that lies on the server for more than a day.
+     *
+     * @return list<array{text: string, owner: string, action: string, url: string}>
+     */
+    private function forgottenImportLines(): array
+    {
+        $lines = [];
+        foreach (self::MEMBER_FILES as $path) {
+            if (Storage::disk('local')->exists($path) && Storage::disk('local')->lastModified($path) < now()->subDay()->getTimestamp()) {
+                $lines[] = ['text' => 'The file '.basename($path).' with details of members is still on the server. Import it or delete it there.', 'owner' => 'Admin', 'action' => 'Open System', 'url' => route('admin.tab', 'system')];
+            }
+        }
+
+        return $lines;
     }
 
     /** A source is warned about after this many days in a row with a failed collection (R6-11). */

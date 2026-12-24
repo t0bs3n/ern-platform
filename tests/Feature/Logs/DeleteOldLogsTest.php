@@ -6,6 +6,7 @@ use App\Console\Commands\DeleteOldLogs;
 use App\Models\ContentLog;
 use App\Models\DatabaseLog;
 use App\Models\MemberAdminLog;
+use App\Models\MembershipDecision;
 use App\Models\TeachingLog;
 use App\Models\TeamSignIn;
 use App\Models\User;
@@ -185,7 +186,7 @@ class DeleteOldLogsTest extends TestCase
         file_put_contents($this->folder.'/laravel-2020-01-01.log', 'x');
 
         $this->artisan('ern:delete-old-logs')
-            ->expectsOutput('Deleted 1 line(s) of the members log, 0 of the database log, 0 of the content log, 0 of the teaching log, 0 sign-in(s) and 1 log file(s).')
+            ->expectsOutput('Deleted 1 line(s) of the members log, 0 of the database log, 0 of the content log, 0 of the teaching log, 0 sign-in(s), 0 membership decision(s) and 1 log file(s).')
             ->assertSuccessful();
     }
 
@@ -215,5 +216,28 @@ class DeleteOldLogsTest extends TestCase
         $this->assertMatchesRegularExpression('/^LOG_DAILY_DAYS=14$/m', $example);
         $this->assertMatchesRegularExpression('/^LOG_DAILY_DAYS=14$/m', file_get_contents(base_path('.env.example')));
         $this->assertStringContainsString("env('LOG_DAILY_DAYS', 14)", file_get_contents(base_path('config/logging.php')));
+    }
+
+    /** R1-72: 3 years after the end of the membership, or after a refusal. */
+    public function test_membership_decisions_go_three_years_after_the_membership_ended_or_the_refusal(): void
+    {
+        $member = fn (?string $ended) => User::factory()->create(['membership_ended_at' => $ended])->id;
+        $row = function (string $decision, ?int $member, string $created): int {
+            $new = new MembershipDecision;
+            $new->forceFill(['application_id' => 1, 'decision' => $decision, 'member_id' => $member, 'applied_at' => '2015-01-01', 'created_at' => $created])->save();
+
+            return $new->id;
+        };
+        $keep = [
+            $row('approved', $member(null), '2015-01-01 12:00:00'),
+            $row('approved', $member('2023-12-08 12:01:00'), '2015-01-01 12:00:00'),
+            $row('declined', null, '2023-12-08 12:01:00'),
+        ];
+        $row('approved', $member('2023-12-08 11:59:00'), '2015-01-01 12:00:00');
+        $row('declined', null, '2023-12-08 11:59:00');
+
+        $this->run_();
+
+        $this->assertSame($keep, MembershipDecision::orderBy('id')->pluck('id')->all());
     }
 }

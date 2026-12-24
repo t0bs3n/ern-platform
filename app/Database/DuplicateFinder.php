@@ -7,9 +7,8 @@ use App\Teaching\WithheldTalks;
 
 /**
  * Finds published entries that may be the same publication (R2-20): the same folded title and year,
- * or the same folded title and first author's surname. Reads a few columns in PHP, because the
- * folding cannot be done the same way in SQL on every database. Fine at a few thousand entries;
- * revisit past about ten thousand. The page takes no input.
+ * or the same folded title and first author's surname. Folds every title in PHP, because the
+ * folding cannot be done the same way in SQL on every database, and then reads only the entries whose title occurs twice (R1-73). The page takes no input.
  */
 final class DuplicateFinder
 {
@@ -29,19 +28,29 @@ final class DuplicateFinder
      */
     public function pairs(): array
     {
+        $byTitle = [];
+        foreach (Publication::query()->published()->select(['id', 'title'])->orderBy('id')->toBase()->cursor() as $row) {
+            $title = WithheldTalks::fold((string) $row->title);
+            if ($title !== '') {
+                $byTitle[$title][] = $row->id;
+            }
+        }
+        $byTitle = array_filter($byTitle, fn ($ids) => count($ids) > 1);
+        $rows = collect(array_chunk(array_merge(...array_values($byTitle)), 1000))
+            ->flatMap(fn ($ids) => Publication::query()->published()->select(['id', 'slug', 'title', 'authors', 'year'])->whereKey($ids)->get())->keyBy('id');
         $byYear = [];
         $byAuthor = [];
-        $rows = Publication::query()->published()->select(['id', 'slug', 'title', 'authors', 'year'])->lazyById(1000);
-        foreach ($rows as $row) {
-            // The same folding as the withheld-talk check (App\Teaching\WithheldTalks), reused on purpose.
-            $title = WithheldTalks::fold((string) $row->title);
-            if ($title === '') {
-                continue;
-            }
-            $byYear[$title.'|'.$row->year][] = $row;
-            $surname = WithheldTalks::fold(Publication::firstSurname((string) $row->authors));
-            if ($surname !== '') {
-                $byAuthor[$title.'|'.$surname][] = $row;
+        foreach ($byTitle as $title => $ids) {
+            foreach ($ids as $id) {
+                $row = $rows->get($id);
+                if ($row === null) {
+                    continue; // Deleted or hidden in this moment.
+                }
+                $byYear[$title.'|'.$row->year][] = $row;
+                $surname = WithheldTalks::fold(Publication::firstSurname((string) $row->authors));
+                if ($surname !== '') {
+                    $byAuthor[$title.'|'.$surname][] = $row;
+                }
             }
         }
 

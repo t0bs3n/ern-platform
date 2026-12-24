@@ -39,7 +39,10 @@ final class ProposalLinkResender
 
             $sent = DB::transaction(function () use ($email): bool {
                 $proposals = LectureProposal::with('series')->where('email', $email)
-                    ->orderByDesc('created_at')->orderByDesc('id')->lockForUpdate()->get();
+                    ->orderByDesc('created_at')->orderByDesc('id')->lockForUpdate()->get()
+                    // The database ignores accents when it compares addresses. Without this line, a look-alike address
+                    // ("exämple.org") would receive the private links of another person (R1-72).
+                    ->filter(fn (LectureProposal $row) => $row->email === $email)->values();
                 if ($proposals->isEmpty()) {
                     return false;
                 }

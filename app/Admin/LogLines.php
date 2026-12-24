@@ -60,6 +60,7 @@ final class LogLines
             MemberAdminLog::TWO_FACTOR_RESET => 'Reset the two-factor sign-in from the server for {member}',
             MemberAdminLog::MEMBERSHIP_ENDED => 'Ended the membership of {member}',
             MemberAdminLog::END_REQUEST_CLOSED => 'Marked the request of {member} to end the membership as handled',
+            MemberAdminLog::APPLICATION_DELETED => 'Deleted an application without an e-mail',
             MemberAdminLog::MEMBERSHIP_ENDED_AGAIN => 'Ended the membership of {member} again after a restore',
             MemberAdminLog::ADMIN_CREATED => 'Created the first admin: {member}',
             MemberAdminLog::MEMBERS_IMPORTED => 'Imported members from the old member list',

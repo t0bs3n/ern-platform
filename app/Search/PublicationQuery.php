@@ -13,6 +13,9 @@ use Illuminate\Http\Request;
  */
 final class PublicationQuery
 {
+    /** Every word is one more condition on every entry, so a visitor cannot ask for a hundred of them (R1-72). */
+    public const MAX_WORDS = 10;
+
     /** Year bands of the mockup (js/30-db.js, YEARS): key => [from, to, label]. */
     public const YEARS = [
         'recent' => [2024, 9999, '2024 to 2026'],
@@ -170,7 +173,7 @@ final class PublicationQuery
     }
 
     /**
-     * The search words: small letters, without accents, letters and digits only.
+     * The search words: small letters, without accents, letters and digits only, the first ten.
      *
      * @return list<string>
      */
@@ -183,6 +186,8 @@ final class PublicationQuery
         $apart = (string) \Normalizer::normalize(mb_strtolower($this->q), \Normalizer::FORM_KD);
         $folded = str_replace('ß', 'ss', (string) \Normalizer::normalize((string) preg_replace('/([\p{Latin}\p{Greek}])[\x{0300}-\x{036f}]+/u', '$1', $apart), \Normalizer::FORM_KC));
 
-        return array_values(array_unique(array_filter(preg_split('/[^\p{L}\p{M}\p{N}]+/u', $folded) ?: [], fn ($w) => $w !== '')));
+        $words = array_values(array_unique(array_filter(preg_split('/[^\p{L}\p{M}\p{N}]+/u', $folded) ?: [], fn ($w) => $w !== '')));
+
+        return array_slice($words, 0, self::MAX_WORDS);
     }
 }

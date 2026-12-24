@@ -136,7 +136,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         return $id !== null
             ? 'user|'.$id
-            : LimitKey::for('net', LimitKey::address($request));
+            : LimitKey::for('net', LimitKey::network($request));
     }
 
     /**

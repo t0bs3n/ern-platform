@@ -802,6 +802,30 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Pictures: left out at first. A news post holds one picture, and for many of the old ones it is not known who owns them. The hand-over note lists them, and Tobi says which ones ERN may use.
 - Test: 69 posts, each with a body longer than its summary; every address of a post in `docs/old-site-addresses.txt` leads to its post; an edited post is not overwritten; a second run adds nothing; no post holds an `iframe` or a script; the News page with 69 posts on a phone.
 
+### [x] R1-72 Repairs from the security and privacy reviews of 24 December 2026 (2026-12-24)
+- Needs: R1-71
+- Can: The findings of the two reviews of 24 December 2026 are closed.
+- Do:
+  - "Send me my link again" for lectures never writes to a look-alike address (accents).
+  - Limits count an IPv6 block as one network. The reset limit counts all spellings of one account as one. Drafts cannot close the submission form, and the limits for the whole site do not stop members. A search uses the first ten words. The site answers for its own host name only.
+  - A member who sent "End my membership" leaves the directory, the photo address and the link on About Us at once.
+  - Records of membership decisions and expired session records are deleted in time. Admins see a line when a member list lies on the server for a day.
+  - "Delete without an e-mail" for an application that somebody else sent.
+  - The draft of the privacy policy says what the platform does.
+- Test: Each point; the address comparison and the reset limit on MariaDB; wrong roles refused for the new button.
+
+### [x] R1-73 Faster search, program editor and duplicates page (2026-12-24)
+- Needs: R1-72
+- Can: The three slowest places answer two to ten times as fast with 12,000 publications.
+- Do: The search sorts ids and then reads the shown rows. The warnings of the conference program read each time once. The duplicates page reads only entries whose title occurs twice. The results stay the same.
+- Test: The existing tests of the three places; the sorting query carries no abstracts.
+
+### [x] R1-74 Repairs from the check of accessibility and use (2026-12-24)
+- Needs: R1-73
+- Can: The whole menu is reachable in a low or zoomed window, the small text on the banner photos is readable, and after a refused form the cursor stands in the first wrong field.
+- Do: Style rules, two small blocks in `ern.js`, and one new line on the preview of an abstract: "Not submitted yet." No change to what is stored or who may do what.
+- Test: The preview says that nothing was sent; the style rules exist; a check in a browser at 320, 390, 640 and 1280 pixels and on paper.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

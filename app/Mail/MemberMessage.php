@@ -30,7 +30,7 @@ class MemberMessage extends Mailable
     {
         $this->senderName = $sender->full_name;
         $this->senderFirstName = $sender->first_name;
-        $this->senderPage = $sender->listed_in_directory && $sender->isApproved() ? route('members.show', $sender->slug) : null;
+        $this->senderPage = $sender->isInDirectory() ? route('members.show', $sender->slug) : null;
         $this->recipientFirstName = $recipient->first_name;
         $this->replyTo(new Address($sender->email, $sender->full_name));
     }

@@ -15,7 +15,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The framework's lock at sign-in (5 wrong tries a minute per account and internet address), with a
+ * The framework's lock at sign-in (5 wrong tries a minute per account and network), with a
  * keyed hash instead of a readable key (R1-37).
  *
  * The counter follows the account, not the spelling of the typed address (R1-55). Two typed addresses
@@ -61,7 +61,7 @@ class HashedLoginRateLimiter extends LoginRateLimiter
         [$cachedAddress, $key] = $request->attributes->get('ern.login_throttle_key', [null, null]);
 
         if (! is_string($key) || $cachedAddress !== $address) {
-            $key = LimitKey::for('login', ...[...$this->identity($address), (string) $request->ip()]);
+            $key = LimitKey::for('login', ...[...$this->identity($address), LimitKey::network($request)]);
             $request->attributes->set('ern.login_throttle_key', [$address, $key]);
         }
 
@@ -75,7 +75,7 @@ class HashedLoginRateLimiter extends LoginRateLimiter
      *
      * @return array{string, string}
      */
-    private function identity(string $address): array
+    public function identity(string $address): array
     {
         try {
             $connection = (new User)->getConnection();
