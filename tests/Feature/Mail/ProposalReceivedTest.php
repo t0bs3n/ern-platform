@@ -106,7 +106,7 @@ class ProposalReceivedTest extends TestCase
             $this->assertSame(['proposal' => $proposal->id, 'error' => RuntimeException::class], $context);
             $this->assertStringNotContainsString('@', $message);
             $this->assertStringNotContainsString('Ximena', $message);
-            $this->assertStringNotContainsString('teaching/my-lectures', $message.json_encode($context));
+            $this->assertStringNotContainsString('teaching/my-lectures', $message.json_encode($context, JSON_UNESCAPED_SLASHES));
 
             return true;
         });

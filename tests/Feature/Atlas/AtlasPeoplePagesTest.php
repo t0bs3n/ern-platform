@@ -195,7 +195,7 @@ class AtlasPeoplePagesTest extends TestCase
         $this->get('/atlas')->assertOk();
         foreach (['/atlas/people?q=ada', '/atlas/people/'.$person->slug, '/atlas/people/nobody'] as $address) {
             $this->withSession(['url.intended' => url($address)])->get($address);
-            $this->assertStringNotContainsString('atlas/people', json_encode(session()->all()), $address);
+            $this->assertStringNotContainsString('atlas/people', json_encode(session()->all(), JSON_UNESCAPED_SLASHES), $address);
             $this->assertSame(url('/atlas'), session('_previous.url'));
         }
     }

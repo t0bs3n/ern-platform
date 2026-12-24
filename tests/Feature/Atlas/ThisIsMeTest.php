@@ -97,7 +97,7 @@ class ThisIsMeTest extends TestCase
             $this->post('/atlas/people/'.$slug.'/this-is-me')->assertRedirect(route('login'));
         }
         $this->delete('/members/profile/atlas')->assertRedirect(route('login'));
-        $this->assertStringNotContainsString('atlas/people', json_encode(session()->all()));
+        $this->assertStringNotContainsString('atlas/people', json_encode(session()->all(), JSON_UNESCAPED_SLASHES));
     }
 
     public function test_an_account_that_is_no_member_is_refused_and_sees_the_page_of_a_guest(): void
