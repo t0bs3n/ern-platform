@@ -124,13 +124,31 @@ class AtlasPageTest extends TestCase
         $this->get('/atlas')->assertOk()->assertDontSee($build)->assertSee('The drawings are being made');
     }
 
+    public function test_the_page_holds_the_controls_that_work_by_keyboard(): void
+    {
+        $this->publication();
+        $this->built();
+        $page = $this->get('/atlas')->assertOk();
+        foreach (['topics', 'people', 'world', 'gaps'] as $question) {
+            $page->assertSee('data-view="'.$question.'"', false);
+        }
+        // The years can be typed, not only drawn with the mouse.
+        $page->assertSee('<label for="atlas-from">From year</label>', false)->assertSee('<label for="atlas-to">To year</label>', false)
+            ->assertSee('Play the years')->assertSee('id="atlas-said" role="status"', false);
+        foreach (['Zoom in', 'Zoom out', 'Show everything'] as $name) {
+            $page->assertSee('aria-label="'.$name.'"', false);
+        }
+    }
+
     public function test_the_script_writes_text_only_as_text_and_loads_from_here(): void
     {
         $script = (string) file_get_contents(public_path('js/atlas.js'));
         foreach (['innerHTML', 'outerHTML', 'insertAdjacentHTML', '.html(', 'eval(', 'document.write'] as $way) {
             $this->assertStringNotContainsString($way, $script);
         }
-        $this->assertDoesNotMatchRegularExpression('#https?://#', $script);
+        // The one other address is a link that a visitor clicks: the source of a work.
+        $this->assertSame(1, substr_count($script, "'https://doi.org/'"));
+        $this->assertDoesNotMatchRegularExpression('#https?://#', str_replace("'https://doi.org/'", '', $script));
     }
 
     public function test_the_page_needs_the_same_number_of_queries_for_many_works(): void

@@ -1,5 +1,5 @@
 /*
- * The drawings of the atlas (R9-18, R9-19), on the page /atlas only. Needs the platform's own copy of d3 (/vendor/d3/<version>/).
+ * The drawings of the atlas (R9-18 to R9-20), on the page /atlas only. Needs the platform's own copy of d3 (/vendor/d3/<version>/).
  * It reads the generated files of the build the page names (docs/DATA_MODEL.md, "The generated files"). Without scripts, or when
  * anything fails, the page keeps its list of topics. Titles and names reach the page only as text nodes, never as HTML.
  */
@@ -13,17 +13,22 @@
     }
 
     // The places in one work of works.json (App\Atlas\AtlasBuilder::FIELDS).
-    const TITLE = 0, YEAR = 1, AUTHORS = 2, VENUE = 3, ADDRESS = 4, CITED = 6, TYPE = 7, REVIEWED = 8, OPEN = 9, TOPICS = 10, THEMES = 11, COUNTRIES = 13, PEOPLE = 14;
+    const TITLE = 0, YEAR = 1, AUTHORS = 2, VENUE = 3, ADDRESS = 4, DOI = 5, CITED = 6, TYPE = 7, REVIEWED = 8, OPEN = 9, TOPICS = 10, THEMES = 11, METHOD = 12, COUNTRIES = 13, PEOPLE = 14;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const TIME = calm ? 0 : 650;
     // So many single works are drawn. Fewer on a phone, so that a finger can hit them.
     const most = () => (width < 620 ? 120 : 450);
     const FIRST = 2010;
+    // The bars begin here. Older works count in "until" and can be chosen with the fields.
+    const FIRST_BAR = 2000;
+    const SHOWN = 8, COPIED = 200;
 
-    const FREE = { topic: -1, theme: -1, country: -1, person: -1, work: -1 };
-    const QUESTIONS = { topics: 'What is studied?', people: 'Who studies it?', world: 'Where?' };
+    // "second" is another topic a work must have too. The years are 0 where nothing is set.
+    const FREE = { topic: -1, theme: -1, method: -1, second: -1, country: -1, person: -1, work: -1 };
+    const EVERYTHING = { ...FREE, from: 0, to: 0, reviewed: false };
+    const QUESTIONS = { topics: 'What is studied?', people: 'Who studies it?', world: 'Where?', gaps: 'What is missing?' };
 
-    const state = { view: 'topics', ...FREE };
+    const state = { view: 'topics', ...EVERYTHING, sort: 'cited', shown: SHOWN, table: 'method' };
     let meta, works, links = null, linksFailed = false;
     let width = 0, height = 0, kind = '', root = null, from = null, now = 0, recent = 0, color = null, zoomer = null, onZoom = null;
 
@@ -36,8 +41,8 @@
     function el(tag, attributes, ...content) {
         const node = document.createElement(tag);
         for (const [name, value] of Object.entries(attributes || {})) {
-            if (name === 'click') {
-                node.addEventListener('click', value);
+            if (typeof value === 'function') {
+                node.addEventListener(name, value);
             } else {
                 node.setAttribute(name, value);
             }
@@ -108,14 +113,19 @@
             clearTimeout(wait);
             wait = setTimeout(() => {
                 const stage = $('atlas-stage');
-                if (stage.clientWidth !== width || stage.clientHeight !== height) {
+                // The table is as high as its rows, so only its width counts.
+                if (stage.clientWidth !== width || (state.view !== 'gaps' && stage.clientHeight !== height)) {
                     kind = '';
                     from = null;
-                    keepFocus(scene);
+                    keepFocus(() => {
+                        scene();
+                        years();
+                    });
                 }
             }, 150);
         }).observe($('atlas-stage'));
         document.querySelectorAll('#atlas-tabs button').forEach((tab) => tab.addEventListener('click', () => choose({ view: tab.dataset.view })));
+        startYears();
         $('atlas-in').addEventListener('click', () => zoomer && svg.transition().duration(TIME / 2).call(zoomer.scaleBy, 1.7));
         $('atlas-out').addEventListener('click', () => zoomer && svg.transition().duration(TIME / 2).call(zoomer.scaleBy, 1 / 1.7));
         $('atlas-all').addEventListener('click', () => zoomer && svg.transition().duration(TIME).call(zoomer.transform, d3.zoomIdentity));
@@ -135,19 +145,23 @@
     /** Runs something that takes elements away. A focus that is lost by it goes to the same circle, or to the heading. */
     function keepFocus(run) {
         const before = document.activeElement;
-        const same = ['work', 'person', 'country'].filter((name) => before?.dataset?.[name] !== undefined).map((name) => '[data-' + name + '="' + before.dataset[name] + '"]')[0];
+        const id = before?.id;
+        const same = ['work', 'person', 'country', 'cell'].filter((name) => before?.dataset?.[name] !== undefined).map((name) => '[data-' + name + '="' + before.dataset[name] + '"]')[0];
         run();
         // An element that is hidden can keep the focus until the next frame.
         const lost = before !== document.body && (document.activeElement === document.body || before.closest('[hidden]'));
-        if (lost) {
-            ((same && $('atlas-svg').querySelector(same)) || $('atlas-crumb')).focus({ preventScroll: true });
+        if (lost && id && $(id) && !$(id).closest('[hidden]')) {
+            // A control of the panel that was made anew.
+            $(id).focus();
+        } else if (lost) {
+            ((same && $('atlas-stage').querySelector(same)) || $('atlas-crumb')).focus({ preventScroll: true });
         }
     }
 
     // ---------- what is chosen ----------
 
     function choose(change) {
-        Object.assign(state, { work: -1 }, change);
+        Object.assign(state, { work: -1, shown: SHOWN }, change);
         keepFocus(draw);
     }
 
@@ -170,12 +184,22 @@
         (circle || $('atlas-crumb')).focus({ preventScroll: window.innerWidth >= 1024 });
     }
 
-    /** The works that match everything chosen. "without" leaves one choice out: its own drawing shows all of them, not only the chosen one. */
+    /**
+     * The works that match everything chosen. "without" leaves one choice out: its own drawing shows all of them, not only the
+     * chosen one. Without "all" only the years and "Reviewed works only" count.
+     */
     function chosen(without) {
         const fits = (work, field, name) => state[name] < 0 || work[field].includes(state[name]);
+        const inYears = (year) => without === 'years' || !(state.from || state.to) || (year && year >= state.from && (!state.to || year <= state.to));
         const list = [];
         works.forEach((work, at) => {
-            if ((without === 'topic' || (fits(work, TOPICS, 'topic') && fits(work, THEMES, 'theme')))
+            if (!inYears(work[YEAR]) || (state.reviewed && !work[REVIEWED])) {
+                return;
+            }
+            if (without === 'all') {
+                list.push(at);
+            } else if ((without === 'topic' || (fits(work, TOPICS, 'topic') && fits(work, THEMES, 'theme')))
+                && fits(work, TOPICS, 'second') && (state.method < 0 || work[METHOD] === state.method)
                 && (without === 'country' || fits(work, COUNTRIES, 'country')) && (without === 'person' || fits(work, PEOPLE, 'person'))) {
                 list.push(at);
             }
@@ -198,14 +222,23 @@
 
     const top = (found, most) => [...found].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, most);
     const nameOf = {
-        topic: (at) => meta.topics[at][2], theme: (at) => meta.themes[at][1], country: (at) => meta.countries[at][1], person: (at) => meta.people[at][0],
+        topic: (at) => meta.topics[at][2], theme: (at) => meta.themes[at][1], method: (at) => meta.methods[at][2], second: (at) => meta.topics[at][2],
+        country: (at) => meta.countries[at][1], person: (at) => meta.people[at][0],
     };
 
     function draw() {
         document.querySelectorAll('#atlas-tabs button').forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.view === state.view)));
         chips();
         scene();
+        years();
         panel();
+    }
+
+    /** The chosen years in words, or nothing. */
+    function yearWords() {
+        const { from: a, to: b } = state;
+
+        return a && b ? (a === b ? String(a) : a + ' to ' + b) : a ? 'Since ' + a : b ? 'Until ' + b : '';
     }
 
     /** What narrows the atlas now. The topic and the theme stand in the heading of their own question. */
@@ -214,8 +247,15 @@
         const remove = (name) => (name === 'topic' ? { topic: -1, theme: -1 } : { [name]: -1 });
         const list = set.map((name) => el('button', { type: 'button', class: 'x-chip', 'aria-label': 'Remove ' + nameOf[name](state[name]), click: () => choose(remove(name)) },
             nameOf[name](state[name]) + ' ×'));
+        const chip = (name, change) => list.push(el('button', { type: 'button', class: 'x-chip', 'aria-label': 'Remove ' + name, click: () => choose(change) }, name + ' ×'));
+        if (yearWords()) {
+            chip(yearWords(), { from: 0, to: 0 });
+        }
+        if (state.reviewed) {
+            chip('Reviewed works only', { reviewed: false });
+        }
         if (list.length > 1) {
-            list.push(el('button', { type: 'button', class: 'x-chip', click: () => choose(FREE) }, 'Clear all'));
+            list.push(el('button', { type: 'button', class: 'x-chip', click: () => choose(EVERYTHING) }, 'Clear all'));
         }
         $('atlas-chips').replaceChildren(...(list.length ? list : [el('span', { class: 'x-small x-muted' }, 'No filters set. Whatever you click narrows the atlas, and the filter stays when you change the question.')]));
     }
@@ -247,7 +287,8 @@
 
     function scene() {
         $('atlas-stage').dataset.view = state.view;
-        $('atlas-zoom').hidden = state.view === 'topics';
+        $('atlas-zoom').hidden = state.view !== 'people' && state.view !== 'world';
+        $('atlas-gaps').hidden = state.view !== 'gaps';
         width = $('atlas-stage').clientWidth;
         height = $('atlas-stage').clientHeight;
         svg.attr('viewBox', '0 0 ' + width + ' ' + height);
@@ -256,6 +297,8 @@
             scenePeople();
         } else if (state.view === 'world') {
             sceneWorld();
+        } else if (state.view === 'gaps') {
+            sceneGaps();
         } else if (state.topic < 0) {
             sceneTopics();
         } else if (state.theme < 0) {
@@ -815,6 +858,294 @@
         zoomKey('The country is known for ' + Math.round(meta.counts.with_country / Math.max(1, meta.counts.works) * 100) + '% of the works');
     }
 
+    // ---------- what is missing ----------
+
+    // The three tables: the choice that a column stands for, its columns, and the columns a work belongs to.
+    const COUNTRIES_SHOWN = 12;
+    const TABLES = {
+        method: { title: 'Topics by method', columns: () => meta.methods.map((method) => method[2]), of: (work) => (work[METHOD] < 0 ? [] : [work[METHOD]]) },
+        country: { title: 'Topics by country', columns: () => meta.countries.slice(0, COUNTRIES_SHOWN).map((country) => country[1]), of: (work) => work[COUNTRIES].filter((at) => at < COUNTRIES_SHOWN) },
+        second: { title: 'Topics by second topic', columns: () => meta.topics.map((topic) => topic[2]), of: (work) => work[TOPICS] },
+    };
+    let lastGap = '';
+
+    /**
+     * How many works each pair has, and how many it would have if every topic were spread over the columns like all works
+     * together. Less than half of that is a gap, when at least 8 could be expected.
+     */
+    function pairs() {
+        const { columns, of } = TABLES[state.table];
+        const names = columns();
+        const cells = meta.topics.map(() => names.map(() => 0));
+        for (const at of chosen('all')) {
+            for (const column of of(works[at])) {
+                for (const topic of works[at][TOPICS]) {
+                    if (state.table !== 'second' || topic !== column) {
+                        cells[topic][column]++;
+                    }
+                }
+            }
+        }
+        const rows = cells.map((row) => d3.sum(row));
+        const all = d3.sum(rows) || 1;
+        const sums = names.map((_, column) => d3.sum(cells, (row) => row[column]));
+        const even = (topic, column) => rows[topic] * sums[column] / all;
+        const isGap = (topic, column) => !(state.table === 'second' && topic === column) && even(topic, column) >= 8 && cells[topic][column] < even(topic, column) / 2;
+
+        return { names, cells, rows, even, isGap };
+    }
+
+    function sceneGaps() {
+        fresh('gaps');
+        const { names, cells, rows, isGap } = pairs();
+        const most = names.map((_, column) => Math.max(1, ...cells.map((row) => row[column])));
+        const mix = d3.interpolateLab(style('--at-ring'), style('--at-grey'));
+        const order = d3.range(meta.topics.length).sort((a, b) => rows[b] - rows[a] || a - b);
+        const chosenCell = (topic, column) => state.topic === topic && state[state.table] === column;
+        let stop = null;
+        const cell = (topic, column) => {
+            if (state.table === 'second' && topic === column) {
+                return el('td', {});
+            }
+            const works = cells[topic][column];
+            const gap = isGap(topic, column);
+            const name = meta.topics[topic][2] + ', ' + names[column] + ': ' + count(works) + (gap ? ', a gap' : '');
+            const button = el('button', {
+                type: 'button', tabindex: -1, 'data-cell': topic + '-' + column, 'aria-label': name, 'aria-pressed': String(chosenCell(topic, column)), class: gap ? 'x-gap' : '',
+                click: () => choose({ ...FREE, topic, [state.table]: column }),
+                pointermove: (event) => event.pointerType === 'mouse' && tip(event, name),
+                pointerleave: hideTip,
+            }, number(works));
+            if (!gap) {
+                button.style.background = mix(Math.sqrt(works / most[column]));
+            }
+            stop = !stop || chosenCell(topic, column) ? button : stop;
+
+            return el('td', {}, button);
+        };
+        const table = el('table', { role: 'grid', 'aria-label': TABLES[state.table].title, keydown: moveInTable },
+            el('thead', {}, el('tr', {}, el('td', {}), names.map((name) => el('th', { scope: 'col' }, name)))),
+            el('tbody', {}, order.map((topic) => el('tr', {}, el('th', { scope: 'row' }, meta.topics[topic][2]), names.map((_, column) => cell(topic, column))))));
+        stop?.setAttribute('tabindex', 0);
+        const some = order.some((topic) => names.some((_, column) => isGap(topic, column)));
+        $('atlas-gaps').replaceChildren(
+            el('div', { class: 'x-atlas-tables' },
+                Object.entries(TABLES).map(([name, { title }]) => el('button', {
+                    type: 'button', id: 'atlas-table-' + name, class: 'x-chip', 'aria-pressed': String(name === state.table), click: () => choose({ ...FREE, table: name }),
+                }, title)),
+                some ? el('button', { type: 'button', id: 'atlas-luck', class: 'btn btn-primary x-btn-sm', click: anyGap }, 'Surprise me with a gap') : null),
+            el('div', { class: 'x-atlas-table' }, table));
+        head([['Where research is thin', null]], 'Numbers are works. A purple cell marks a gap: less than half of what an even mix would give. Click any cell.');
+        $('atlas-key').replaceChildren(el('span', {}, some ? 'Not every gap is worth filling. Some combinations simply make little sense.' : 'No combination counts as a gap here. There are too few works to say so.'));
+    }
+
+    /** One stop for the Tab key, the arrows go from cell to cell. */
+    function moveInTable(event) {
+        const step = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.key];
+        const here = event.target.closest('td');
+        if (!step || !here) {
+            return;
+        }
+        event.preventDefault();
+        const rows = [...event.currentTarget.tBodies[0].rows];
+        let column = here.cellIndex;
+        let row = rows.indexOf(here.parentNode);
+        let next = null;
+        do {
+            // The empty cells of a topic with itself are passed over.
+            column += step[0];
+            row += step[1];
+            next = rows[row]?.cells[column];
+        } while (next && next.tagName === 'TD' && !next.firstChild);
+        const button = next?.querySelector('button');
+        if (button) {
+            event.target.setAttribute('tabindex', -1);
+            button.setAttribute('tabindex', 0);
+            button.focus();
+            button.scrollIntoView({ block: 'nearest', inline: 'center' });
+        }
+    }
+
+    /** One of the 24 widest gaps, another one each time. */
+    function anyGap() {
+        const { names, cells, even, isGap } = pairs();
+        const gaps = [];
+        cells.forEach((row, topic) => names.forEach((_, column) => {
+            // A pair of topics stands in the table twice.
+            if (isGap(topic, column) && (state.table !== 'second' || topic < column)) {
+                gaps.push({ topic, column, name: topic + '-' + column, missing: even(topic, column) - row[column] });
+            }
+        }));
+        const widest = gaps.sort((a, b) => b.missing - a.missing).slice(0, 24);
+        const others = widest.filter((gap) => widest.length === 1 || gap.name !== lastGap);
+        if (!others.length) {
+            return;
+        }
+        const gap = others[Math.floor(Math.random() * others.length)];
+        lastGap = gap.name;
+        choose({ ...FREE, topic: gap.topic, [state.table]: gap.column });
+        $('atlas-gaps').querySelector('[data-cell="' + gap.name + '"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    /** What the chosen cell means, and who has worked on both sides of it. */
+    function gapPanel() {
+        const column = state[state.table];
+        if (state.view !== 'gaps' || state.topic < 0 || column < 0 || (state.table === 'second' && column === state.topic)) {
+            return null;
+        }
+        const { names, cells, even, isGap } = pairs();
+        if (column >= names.length) {
+            return null;
+        }
+        const number2 = cells[state.topic][column];
+        const gap = isGap(state.topic, column);
+        const how = { method: () => meta.methods[column][3], country: () => 'in ' + names[column], second: () => 'together with “' + names[column] + '”' }[state.table]();
+        const base = chosen('all');
+        const here = top(tally(base.filter((at) => works[at][TOPICS].includes(state.topic)), PEOPLE), 40).map(([person]) => person);
+        const there = tally(base.filter((at) => TABLES[state.table].of(works[at]).includes(column)), PEOPLE);
+        const both = here.filter((person) => there.has(person)).slice(0, 4);
+
+        return el('div', { class: 'x-atlas-gapnote' },
+            kindOf(gap ? 'A gap' : 'No gap'),
+            el('p', {}, el('b', {}, meta.topics[state.topic][2]), ', studied ' + how + ': ' + (gap ? 'only ' + count(number2) + '. An even mix would give about ' + number(Math.round(even(state.topic, column))) + '.'
+                : count(number2) + (even(state.topic, column) < 8 ? '. Too few works to call it a gap.' : ', about as many as you would expect or more.'))),
+            both.length ? el('h4', {}, gap ? 'They know both sides' : 'Active here') : null,
+            both.length ? el('div', { class: 'x-chips' }, both.map((person) => el('button', { type: 'button', class: 'x-chip', click: () => choose({ ...FREE, view: 'people', person }) }, nameOf.person(person)))) : null);
+    }
+
+    // ---------- the years ----------
+
+    let playing = 0;
+    let scales = null;
+    const lastYear = () => meta.years[1];
+    const firstBar = () => Math.max(meta.years[0], Math.min(FIRST_BAR, lastYear()));
+
+    /** The bars. With filters only the works that match them, whatever the years. */
+    function years() {
+        $('atlas-time').hidden = !meta.years;
+        if (!meta.years) {
+            return;
+        }
+        const w = $('atlas-years').clientWidth, h = $('atlas-years').clientHeight;
+        const list = d3.range(firstBar(), lastYear() + 1);
+        const found = new Map();
+        for (const at of chosen('years')) {
+            found.set(works[at][YEAR], (found.get(works[at][YEAR]) || 0) + 1);
+        }
+        const x = d3.scaleBand(list, [0, w]).padding(0.15);
+        const y = d3.scaleLinear([0, Math.max(1, ...list.map((year) => found.get(year) || 0))], [0, h - 20]);
+        const inside = (year) => year >= state.from && (!state.to || year <= state.to);
+        const area = d3.select('#atlas-years').attr('viewBox', '0 0 ' + w + ' ' + h);
+        area.selectAll('.x-atlas-year').data(list).join('rect').attr('class', 'x-atlas-year').attr('x', (year) => x(year)).attr('width', x.bandwidth()).attr('rx', 2)
+            .attr('y', (year) => h - 20 - y(found.get(year) || 0)).attr('height', (year) => y(found.get(year) || 0)).attr('fill', (year) => style(inside(year) ? '--at-mark' : '--at-grey'));
+        area.selectAll('text').data(list.filter((year) => year % 5 === 0)).join('text').attr('text-anchor', (year) => (year === list[0] ? 'start' : 'middle'))
+            .attr('x', (year) => (year === list[0] ? 0 : x(year) + x.bandwidth() / 2)).attr('y', h - 4).text((year) => year);
+        scales = { x, h };
+        for (const [id, value] of [['atlas-from', state.from || meta.years[0]], ['atlas-to', state.to || lastYear()]]) {
+            Object.assign($(id), { min: meta.years[0], max: lastYear(), value });
+        }
+        $('atlas-allyears').hidden = !(state.from || state.to);
+    }
+
+    /** The first and the last year there is mean "open", so that works without a year stay in. */
+    function chooseYears(a, b) {
+        const [first, last] = a <= b ? [a, b] : [b, a];
+        choose({ from: first <= meta.years[0] ? 0 : first, to: last >= lastYear() ? 0 : last });
+    }
+
+    function startYears() {
+        const play = $('atlas-play');
+        const area = $('atlas-years');
+        const mark = d3.select(area).append('rect').attr('class', 'x-atlas-span').attr('y', 0).attr('visibility', 'hidden');
+        let drag = null;
+        const yearAt = (event) => {
+            const list = scales.x.domain();
+
+            return list[Math.max(0, Math.min(list.length - 1, Math.floor((event.clientX - area.getBoundingClientRect().left) / scales.x.step())))];
+        };
+        const show = () => {
+            const [a, b] = drag ? d3.extent(drag) : [0, 0];
+            mark.attr('visibility', drag ? 'visible' : 'hidden');
+            if (drag) {
+                mark.raise().attr('x', scales.x(a)).attr('width', scales.x(b) + scales.x.bandwidth() - scales.x(a)).attr('height', scales.h - 20);
+            }
+        };
+        area.addEventListener('pointerdown', (event) => {
+            if (!event.button && event.isPrimary) {
+                area.setPointerCapture(event.pointerId);
+                drag = [yearAt(event), yearAt(event)];
+                show();
+            }
+        });
+        area.addEventListener('pointermove', (event) => {
+            if (drag && event.isPrimary) {
+                drag[1] = yearAt(event);
+                show();
+            }
+        });
+        area.addEventListener('pointerup', (event) => {
+            if (!drag || !event.isPrimary) {
+                return;
+            }
+            const [a, b] = d3.extent(drag);
+            drag = null;
+            show();
+            if (a !== b) {
+                // From the first bar on means everything before it too.
+                chooseYears(a === firstBar() ? meta.years[0] : a, b);
+            } else {
+                const again = state.from === a && state.to === a;
+                choose(again ? { from: 0, to: 0 } : { from: a, to: a });
+            }
+        });
+        // The finger went up or down: the browser scrolls the page instead.
+        area.addEventListener('pointercancel', () => {
+            drag = null;
+            show();
+        });
+
+        for (const id of ['atlas-from', 'atlas-to']) {
+            $(id).addEventListener('change', () => {
+                const read = (field, empty) => Math.max(meta.years[0], Math.min(lastYear(), Math.round(Number($(field).value)) || empty));
+                chooseYears(read('atlas-from', meta.years[0]), read('atlas-to', lastYear()));
+            });
+        }
+        $('atlas-allyears').addEventListener('click', () => {
+            choose({ from: 0, to: 0 });
+            $('atlas-from').focus({ preventScroll: true });
+        });
+
+        const stop = () => {
+            clearInterval(playing);
+            playing = 0;
+            play.textContent = 'Play the years';
+        };
+        play.addEventListener('click', () => {
+            if (playing) {
+                stop();
+
+                return;
+            }
+            let year = state.to && !state.from ? state.to : firstBar() - 1;
+            const step = () => {
+                year++;
+                choose({ from: 0, to: year >= lastYear() ? 0 : year });
+                if (year >= lastYear()) {
+                    stop();
+                }
+            };
+            playing = setInterval(step, calm ? 1200 : 850);
+            play.textContent = 'Pause';
+            step();
+        });
+        // Whatever somebody does elsewhere on the page ends it.
+        ['pointerdown', 'keydown', 'focusin'].forEach((name) => document.addEventListener(name, (event) => {
+            if (playing && !play.contains(event.target)) {
+                stop();
+            }
+        }, true));
+    }
+
     // ---------- the small box at the mouse ----------
 
     function tip(event, title, ...below) {
@@ -846,10 +1177,11 @@
     /** Rows with a bar: people, topics, themes or countries that narrow the atlas when they are pressed. */
     function bars(title, found, kindOfRow, below) {
         const most = found[0]?.[1] || 1;
+        const gaps = state.view === 'gaps';
         const press = {
-            person: (at) => choose({ ...(state.person >= 0 ? { topic: -1, theme: -1, country: -1 } : {}), person: at, view: state.view === 'topics' ? 'people' : state.view }),
-            topic: (at) => choose({ topic: at, theme: -1 }),
-            theme: (at) => choose({ theme: at }),
+            person: (at) => choose({ ...(state.person >= 0 || gaps ? FREE : {}), person: at, view: state.view === 'topics' || gaps ? 'people' : state.view }),
+            topic: (at) => choose({ topic: at, theme: -1, view: gaps ? 'topics' : state.view }),
+            theme: (at) => choose({ theme: at, view: gaps ? 'topics' : state.view }),
             country: (at) => choose({ country: at }),
         }[kindOfRow];
 
@@ -868,32 +1200,100 @@
     }
 
     function listPanel() {
-        const list = chosen().sort(byCitations);
+        const list = chosen().sort(state.sort === 'cited' ? byCitations : (a, b) => works[b][YEAR] - works[a][YEAR] || byCitations(a, b));
         const topic = meta.topics[state.topic];
         const theme = meta.themes[state.theme];
         const person = meta.people[state.person];
         const country = meta.countries[state.country];
-        const free = !topic && !theme && !person && !country;
-        const [sort, name] = person ? ['Person', person[0]] : theme ? ['Theme', theme[1]] : topic ? ['Topic', topic[1]] : country ? ['Country', country[1]]
-            : ['Overview', state.view === 'topics' ? 'All works' : QUESTIONS[state.view]];
+        const method = meta.methods[state.method];
+        const second = meta.topics[state.second];
+        const free = !topic && !theme && !person && !country && !method && !second;
+        const begin = free && state.view === 'topics';
+        const [sort, name] = person ? ['Person', person[0]] : theme ? ['Theme', theme[1]] : topic ? ['Topic', topic[1]] : country ? ['Country', country[1]] : method ? ['Method', method[1]] : second ? ['Topic', second[1]]
+            : begin ? ['Start here', 'What do you want to know?'] : ['Overview', QUESTIONS[state.view]];
+        const inYears = yearWords();
+        const more = Math.min(20, list.length - state.shown);
         const institution = (at) => meta.people[at][1];
 
         return [
             kindOf(sort),
             el('h3', { tabindex: -1 }, name),
             person ? (person[1] ? el('p', {}, person[1]) : null) : topic && !theme ? el('p', {}, topic[3]) : null,
+            begin ? el('div', { class: 'x-atlas-start' }, starts().map(([title, below, change]) => el('button', { type: 'button', click: change }, title, el('small', {}, below)))) : null,
             el('p', {}, el('span', { class: 'x-atlas-num' }, number(list.length)), (list.length === 1 ? ' work' : ' works')
-                + (list.length > 4 ? ', ' + Math.round(newShare(list) * 100) + '% since ' + recent : '')),
+                + (inYears ? (/^\d/.test(inYears) ? (state.from === state.to ? ' in ' : ' from ') + inYears : ' ' + inYears.toLowerCase()) : list.length > 4 ? ', ' + Math.round(newShare(list) * 100) + '% since ' + recent : '')),
             person ? el('p', { class: 'x-small x-muted' }, 'Something is wrong, or you do not want to be listed? Write to board@esportsresearch.net.') : null,
+            gapPanel(),
             list.length ? null : el('p', {}, 'Nothing matches all of this. Remove one of the filters above.'),
             ...bars('Publishes with', top(coauthors(state.person), 6), 'person', institution),
             ...(free || topic ? [] : bars('Main topics', top(tally(list, TOPICS), 6), 'topic')),
             ...(topic && !theme && state.view !== 'topics' ? bars('Main themes', top(tally(list, THEMES), 6), 'theme') : []),
             ...(person ? [] : bars('Most works by', top(tally(list, PEOPLE), 6), 'person', institution)),
             ...(country ? [] : bars('Countries', top(tally(list, COUNTRIES), 5), 'country')),
-            list.length ? el('h4', {}, 'Most cited') : null,
-            ...list.slice(0, 8).map(row),
+            ...(list.length ? [
+                el('div', { class: 'x-atlas-sort' }, el('h4', {}, 'Works'), el('select', { id: 'atlas-sort', class: 'x-input', 'aria-label': 'Sort works', change: (event) => {
+                    Object.assign(state, { sort: event.target.value, shown: SHOWN });
+                    panelAgain();
+                } }, [['cited', 'Most cited'], ['newest', 'Newest']].map(([value, name]) => el('option', { value, ...(value === state.sort ? { selected: '' } : {}) }, name)))),
+                ...list.slice(0, state.shown).map(row),
+                el('div', { class: 'x-atlas-acts' },
+                    more > 0 ? el('button', { type: 'button', class: 'btn btn-outline x-btn-sm', click: () => {
+                        const first = state.shown;
+                        state.shown += 20;
+                        panelAgain();
+                        $('atlas-panel').querySelectorAll('.x-atlas-w')[first].focus({ preventScroll: true });
+                    } }, 'Show more') : null,
+                    el('button', { type: 'button', class: 'btn btn-outline x-btn-sm', click: (event) => copy(event.target, list.slice(0, COPIED).map(reference).join('\n')) },
+                        'Copy ' + (list.length > COPIED ? 'first ' + COPIED : 'all') + ' as references')),
+            ] : []),
+            meta.counts.reviewed && meta.counts.reviewed < meta.counts.works ? el('label', { class: 'x-atlas-check' },
+                el('input', { type: 'checkbox', id: 'atlas-reviewed', ...(state.reviewed ? { checked: '' } : {}), change: (event) => choose({ reviewed: event.target.checked }) }), 'Reviewed works only') : null,
         ].filter(Boolean);
+    }
+
+    /** The panel anew, scrolled to where it was. */
+    function panelAgain() {
+        const place = $('atlas-panel').scrollTop;
+        keepFocus(panel);
+        $('atlas-panel').scrollTop = place;
+    }
+
+    /** Four ways to begin. One whose topic or country has no work is left out. */
+    function starts() {
+        const theme = meta.themes.findIndex(([name]) => name === 'burnout');
+        const law = meta.topics.findIndex(([name]) => name === 'law-and-regulation');
+        const country = meta.countries.findIndex(([code]) => code === 'ID');
+
+        return [
+            theme >= 0 && meta.themes[theme][2] >= 0 && works.some((work) => work[THEMES].includes(theme)) ? ['Burnout among players', 'Jump into one theme', () => choose({ topic: meta.themes[theme][2], theme })] : null,
+            law >= 0 && meta.topics[law][4] ? ['Who works on law?', 'See the network of people', () => choose({ view: 'people', topic: law })] : null,
+            country >= 0 ? ['Research from Indonesia', 'Topics, people and partners', () => choose({ view: 'world', country })] : null,
+            ['Show me a gap', 'A question hardly anyone has asked', () => {
+                choose({ ...FREE, view: 'gaps', table: 'method' });
+                anyGap();
+            }],
+        ].filter(Boolean);
+    }
+
+    const source = (at) => (works[at][DOI] ? 'https://doi.org/' + works[at][DOI].split('/').map(encodeURIComponent).join('/') : '');
+
+    /** One work as a line of text. Without a DOI it leads to the page here. */
+    function reference(at) {
+        const work = works[at];
+        const title = work[TITLE] + (/[.?!]$/.test(work[TITLE]) ? '' : '.');
+
+        return (work[AUTHORS] || 'No author') + ' (' + (work[YEAR] || 'n.d.') + '). ' + title + (work[VENUE] ? ' ' + work[VENUE] + '.' : '') + ' ' + (source(at) || window.location.origin + work[ADDRESS]);
+    }
+
+    async function copy(button, text) {
+        let said = 'Copied';
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            said = 'Copying is blocked here';
+        }
+        button.textContent = said;
+        $('atlas-said').textContent = said;
     }
 
     function workPanel(at) {
@@ -905,7 +1305,10 @@
             el('p', {}, work[AUTHORS] || 'No author recorded'),
             work[VENUE] ? el('p', { class: 'x-muted' }, work[VENUE]) : null,
             // An abstract of a conference has its page there.
-            el('p', {}, el('a', { class: 'btn btn-primary x-btn-sm', href: work[ADDRESS] }, work[ADDRESS].startsWith('/database/') ? 'Open in the database' : 'Open the abstract')),
+            el('div', { class: 'x-atlas-acts' },
+                el('a', { class: 'btn btn-primary x-btn-sm', href: work[ADDRESS] }, work[ADDRESS].startsWith('/database/') ? 'Open in the database' : 'Open the abstract'),
+                source(at) ? el('a', { class: 'btn btn-outline x-btn-sm', href: source(at), target: '_blank', rel: 'noopener' }, 'Read at the source') : null,
+                el('button', { type: 'button', class: 'btn btn-outline x-btn-sm', click: (event) => copy(event.target, reference(at)) }, 'Copy reference')),
             el('p', { class: 'x-small x-muted' }, (work[CITED] ? 'Cited ' + number(work[CITED]) + (work[CITED] === 1 ? ' time' : ' times') + ' worldwide. ' : '')
                 + (work[OPEN] ? 'A free version is known. ' : '') + (work[REVIEWED] ? 'Reviewed.' : 'Found by machine, not yet reviewed by a person.')),
             ...tags('What it is about', work[TOPICS], 'topic', (topic) => ({ view: 'topics', topic })),

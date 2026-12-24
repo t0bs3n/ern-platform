@@ -300,3 +300,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-17: The files of the atlas have addresses that its page can load. They close in the moment somebody objects. The drawing library d3 lies on our own server.
 - 2026-12-24 R9-18: The atlas has its page and its place in the main menu. Visitors go from a topic to a theme to a single work. Without scripts the page is a list of the topics.
 - 2026-12-24 R9-19: The atlas shows who writes with whom, and which countries publish together, on the dotted map of About Us. A chosen topic, person or country stays when the question changes.
+- 2026-12-24 R9-20: The atlas shows combinations hardly anybody has studied, lets a visitor choose or play the years, and copies references. "Reviewed works only" leaves out everything a person has not checked.

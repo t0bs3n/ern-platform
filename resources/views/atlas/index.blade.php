@@ -35,6 +35,7 @@
                     <button type="button" data-view="topics" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="5"/><circle cx="17" cy="15" r="4"/><circle cx="17" cy="5.5" r="2"/></svg><span><b>What is studied?</b><small>Topics, themes, single works</small></span></button>
                     <button type="button" data-view="people" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.7 3.5 5.5"/></svg><span><b>Who studies it?</b><small>People and their co-authors</small></span></button>
                     <button type="button" data-view="world" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span><b>Where?</b><small>Countries and partners</small></span></button>
+                    <button type="button" data-view="gaps" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h6v6h-6z" stroke-dasharray="2.5 2.5"/></svg><span><b>What is missing?</b><small>Combinations few have studied</small></span></button>
                 </div>
                 <div class="x-chips x-atlas-chips" id="atlas-chips" role="group" aria-label="Filters"></div>
                 <div class="x-atlas-top">
@@ -45,6 +46,7 @@
                     <div class="x-atlas-draw">
                         <div class="x-atlas-stage" id="atlas-stage">
                             <svg id="atlas-svg" role="group" aria-labelledby="atlas-crumb"></svg>
+                            <div class="x-atlas-gaps" id="atlas-gaps" hidden></div>
                             <div class="x-atlas-zoom" id="atlas-zoom" hidden>
                                 <button type="button" id="atlas-in" aria-label="Zoom in">+</button>
                                 <button type="button" id="atlas-out" aria-label="Zoom out">−</button>
@@ -53,9 +55,20 @@
                             <div class="x-atlas-load" id="atlas-load"><b>Loading the atlas</b><span class="x-atlas-bar" aria-hidden="true"><i id="atlas-bar"></i></span><span id="atlas-got"></span></div>
                         </div>
                         <p class="x-atlas-key" id="atlas-key"></p>
+                        <div class="x-atlas-time" id="atlas-time" role="group" aria-label="Years" hidden>
+                            {{-- The two fields do the same by keyboard. --}}
+                            <svg id="atlas-years" role="img" aria-label="Works per year. Drag to choose years."></svg>
+                            <div class="x-atlas-years">
+                                <button type="button" class="btn btn-outline x-btn-sm" id="atlas-play">Play the years</button>
+                                <label for="atlas-from">From year</label><input class="x-input" type="number" id="atlas-from" inputmode="numeric" step="1">
+                                <label for="atlas-to">To year</label><input class="x-input" type="number" id="atlas-to" inputmode="numeric" step="1">
+                                <button type="button" class="btn btn-outline x-btn-sm" id="atlas-allyears" hidden>All years</button>
+                            </div>
+                        </div>
                     </div>
                     <div class="x-atlas-panel" id="atlas-panel" role="region" aria-label="Details"></div>
                 </div>
+                <p class="x-vh" id="atlas-said" role="status"></p>
                 <div class="x-atlas-tip" id="atlas-tip" aria-hidden="true"></div>
             </section>
             <p class="x-empty" id="atlas-gone" role="alert" hidden></p>

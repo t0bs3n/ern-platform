@@ -2737,7 +2737,7 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-b:focus { outline: none; }
 .x-atlas-b:hover .x-atlas-o { stroke: hsl(var(--primary)); stroke-width: 2.5; }
 .x-atlas-b:focus-visible .x-atlas-o, circle.x-atlas-b:focus-visible { stroke: var(--at-sel); stroke-width: 4; }
-.x-atlas-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.x-atlas-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .x-atlas-tabs button { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding: .75rem 1rem; border: 1px solid hsl(var(--border)); border-radius: .75rem; background: hsl(var(--background)); text-align: left; cursor: pointer; }
 .x-atlas-tabs button:hover { border-color: hsl(var(--primary)); }
 .x-atlas-tabs button[aria-pressed="true"] { border-color: hsl(var(--primary)); box-shadow: inset 0 0 0 1px hsl(var(--primary)); }
@@ -2750,16 +2750,58 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-zoom[hidden] { display: none; }
 .x-atlas-zoom button { width: 2.75rem; height: 2.75rem; border: 1px solid hsl(var(--border)); border-radius: .5rem; background: hsl(var(--background)); color: hsl(var(--primary)); font-size: 1.25rem; line-height: 1; cursor: pointer; }
 .x-atlas-zoom button:hover { background: hsl(var(--accent)); }
+.x-atlas-stage[data-view="gaps"] > svg { display: none; }
+.x-atlas-gaps { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 1.125rem; }
+.x-atlas-table { min-height: 0; overflow: auto; }
+.x-atlas-gaps[hidden], .x-atlas-time[hidden] { display: none; }
+.x-atlas-tables { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .875rem; }
+.x-atlas-tables [aria-pressed="true"] { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: #fff; }
+.x-atlas-gaps table { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: .875rem; }
+.x-atlas-gaps th { padding: .125rem .375rem; font-weight: 500; line-height: 1.2; text-align: left; }
+.x-atlas-gaps thead th { min-width: 3.625rem; font-size: .8125rem; text-align: center; vertical-align: bottom; color: hsl(var(--muted-foreground)); }
+/* The names of the rows and the columns stay in sight. */
+.x-atlas-gaps thead th, .x-atlas-gaps thead td { position: sticky; top: 0; z-index: 2; background: hsl(var(--background)); }
+.x-atlas-gaps thead td { left: 0; z-index: 3; }
+.x-atlas-gaps tbody th { position: sticky; left: 0; z-index: 1; white-space: nowrap; background: hsl(var(--background)); }
+.x-atlas-gaps td { padding: 0; }
+.x-atlas-gaps td button { width: 100%; min-height: 2.25rem; padding: 0 .125rem; border: 0; border-radius: .375rem; color: var(--at-ink); font-size: inherit; font-variant-numeric: tabular-nums; }
+.x-atlas-gaps td button.x-gap { background: hsl(var(--accent)); box-shadow: inset 0 0 0 2px hsl(var(--primary)); color: hsl(var(--primary)); font-weight: 600; }
+.x-atlas-gaps td button:hover { outline: 2px solid hsl(var(--primary)); }
+.x-atlas-gaps td button[aria-pressed="true"], .x-atlas-gaps td button:focus-visible { outline: 3px solid var(--at-sel); }
+.x-atlas-gapnote { margin: .75rem 0; padding: .875rem 1rem; border-radius: .75rem; background: hsl(var(--accent)); }
+.x-atlas-gapnote h4 { margin-top: .75rem; font-size: .9375rem; }
+.x-atlas-gapnote .x-chip { background: hsl(var(--background)); }
+.x-atlas-time { margin-top: .75rem; }
+.x-atlas-time > svg { display: block; width: 100%; height: 4.75rem; cursor: pointer; touch-action: pan-y; user-select: none; }
+.x-atlas-time text { font-size: .8125rem; fill: hsl(var(--muted-foreground)); }
+.x-atlas-span { fill: var(--at-sel); fill-opacity: .1; stroke: var(--at-sel); }
+.x-atlas-years { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .625rem; margin-top: .5rem; font-size: .875rem; }
+.x-atlas-years .x-input { width: 5.5rem; }
+.x-atlas-start { display: grid; gap: .5rem; margin: .75rem 0 1rem; }
+.x-atlas-start button { min-height: 2.75rem; padding: .625rem 1rem; border: 1px solid hsl(var(--border)); border-radius: .75rem; background: hsl(var(--background)); text-align: left; font-weight: 600; }
+.x-atlas-start button:hover { border-color: hsl(var(--primary)); }
+.x-atlas-start small { display: block; font-size: .875rem; font-weight: 400; color: hsl(var(--muted-foreground)); }
+.x-atlas-sort { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 1.5rem 0 .5rem; }
+.x-atlas-panel .x-atlas-sort h4 { margin: 0; }
+.x-atlas-sort .x-input { width: auto; }
+.x-atlas-acts { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.x-atlas-panel .x-atlas-acts button.btn { margin-bottom: 0; }
+.x-atlas-check { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; font-size: .875rem; }
 .x-atlas-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .125rem .625rem; width: 100%; min-height: 2.75rem; padding: .375rem 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .x-atlas-row:hover span:first-child { color: hsl(var(--primary)); }
 .x-atlas-row small { display: block; font-size: .8125rem; color: hsl(var(--muted-foreground)); }
 .x-atlas-row span + span { color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
 .x-atlas-row i { grid-column: 1 / 3; height: .25rem; border-radius: 2px; background: var(--at-mark); }
 @media (max-width: 639px) {
-  .x-atlas-tabs { gap: .5rem; }
-  .x-atlas-tabs button { flex-direction: column; gap: .375rem; padding: .625rem .25rem; text-align: center; font-size: .875rem; }
+  .x-atlas-tabs { gap: .375rem; }
+  .x-atlas-tabs button { flex-direction: column; gap: .375rem; padding: .625rem .25rem; text-align: center; font-size: .8125rem; }
   .x-atlas-tabs small { display: none; }
   .x-atlas-stage[data-view="world"] { height: 19rem; }
+  /* The table is as high as it is, so that a finger scrolls the page and moves the table sideways only. */
+  .x-atlas-stage[data-view="gaps"] { height: auto; }
+  .x-atlas-stage .x-atlas-gaps { position: static; padding: .75rem; }
+  .x-atlas-gaps tbody th { max-width: 7.5rem; white-space: normal; }
+  .x-atlas-gaps td button { scroll-margin-left: 8rem; }
   .x-atlas-zoom { top: auto; bottom: .625rem; grid-auto-flow: column; }
 }
 .x-atlas-key { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .5rem 0 0; font-size: .875rem; color: hsl(var(--muted-foreground)); }
