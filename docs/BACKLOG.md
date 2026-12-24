@@ -3799,7 +3799,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-19: the sentence "Something is wrong, or you do not want to be listed?" in the panel of a person in `public/js/atlas.js` names an e-mail address until then. Lead it to the form. The note at the top of `/atlas` too.
 - Test: each kind, with and without scripts; an unknown or hidden person gives the general form; nothing about the sender in the table, the log or the session; the limit; a robot's post stores nothing; the overview line; the note is escaped; only `manage-database` sees it; deleted 30 days after closing.
 
-### [ ] R9-25 "This is me" for members
+### [x] R9-25 "This is me" for members (2026-12-24)
 - Model: opus
 - Needs: R9-23
 - Can: A member links the person in the atlas to their researcher page, visible to members only.

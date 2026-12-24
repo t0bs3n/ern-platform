@@ -464,6 +464,17 @@ class RestoreSwitchesTest extends TestCase
         $this->assertNull($this->linked());
     }
 
+    public function test_a_backup_from_before_the_link_existed_is_restored_without_a_link(): void
+    {
+        $file = $this->backup();
+        $text = (string) gzdecode((string) Storage::disk('backups')->get($file));
+        $this->assertStringContainsString('researcher_id', $text);
+        $this->link(Researcher::factory()->withWorks(1)->create());
+        // Nothing in this backup knows a link: the column is empty in every row.
+        $this->assertStringContainsString('link to the atlas): 0 members.', $this->restore($file));
+        $this->assertNull($this->linked());
+    }
+
     public function test_an_old_list_without_the_word_changes_no_link_and_a_reused_number_is_another_person(): void
     {
         $person = Researcher::factory()->withWorks(1)->create();
