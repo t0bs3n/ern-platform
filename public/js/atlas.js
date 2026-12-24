@@ -6,6 +6,7 @@
 (function () {
     'use strict';
 
+    const SCRIPT = document.currentScript?.src;
     const $ = (id) => document.getElementById(id);
     const box = $('atlas');
     if (!box || !window.d3) {
@@ -633,7 +634,7 @@
                 if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
                     open(d);
-                } else if (step) {
+                } else if (step && !event.altKey && !event.ctrlKey && !event.metaKey) {
                     event.preventDefault();
                     const nodes = dots.nodes();
                     const next = nodes[(nodes.indexOf(event.currentTarget) + step + nodes.length) % nodes.length];
@@ -955,13 +956,18 @@
             el('tbody', {}, order.map((topic) => el('tr', {}, el('th', { scope: 'row' }, meta.topics[topic][2]), names.map((_, column) => cell(topic, column))))));
         stop?.setAttribute('tabindex', 0);
         const some = order.some((topic) => names.some((_, column) => isGap(topic, column)));
+        // The new table stands where the old one was scrolled to, so that a clicked cell does not run away.
+        const before = $('atlas-gaps').querySelector('[data-table="' + state.table + '"]');
+        const place = before ? [before.scrollLeft, before.scrollTop] : [0, 0];
+        const sheet = el('div', { class: 'x-atlas-table', 'data-table': state.table }, table);
         $('atlas-gaps').replaceChildren(
             el('div', { class: 'x-atlas-tables' },
                 Object.entries(TABLES).map(([name, { title }]) => el('button', {
                     type: 'button', id: 'atlas-table-' + name, class: 'x-chip', 'aria-pressed': String(name === state.table), click: () => choose({ ...FREE, table: name }),
                 }, title)),
                 some ? el('button', { type: 'button', id: 'atlas-luck', class: 'btn btn-primary x-btn-sm', click: anyGap }, 'Surprise me with a gap') : null),
-            el('div', { class: 'x-atlas-table' }, table));
+            sheet);
+        [sheet.scrollLeft, sheet.scrollTop] = place;
         head([['Where research is thin', null]], 'Numbers are works. A purple cell marks a gap: less than half of what an even mix would give. Click any cell.');
         $('atlas-key').replaceChildren(el('span', {}, some ? 'Not every gap is worth filling. Some combinations simply make little sense.' : 'No combination counts as a gap here. There are too few works to say so.'));
     }
@@ -970,7 +976,7 @@
     function moveInTable(event) {
         const step = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.key];
         const here = event.target.closest('td');
-        if (!step || !here) {
+        if (!step || !here || event.altKey || event.ctrlKey || event.metaKey) {
             return;
         }
         event.preventDefault();
@@ -1140,7 +1146,10 @@
         for (const id of ['atlas-from', 'atlas-to']) {
             $(id).addEventListener('change', () => {
                 const read = (field, empty) => Math.max(meta.years[0], Math.min(lastYear(), Math.round(Number($(field).value)) || empty));
-                chooseYears(read('atlas-from', meta.years[0]), read('atlas-to', lastYear()));
+                const from = read('atlas-from', meta.years[0]);
+                const to = read('atlas-to', lastYear());
+                // A field that passes the other one takes it along.
+                chooseYears(id === 'atlas-to' ? Math.min(from, to) : from, id === 'atlas-from' ? Math.max(from, to) : to);
             });
         }
         $('atlas-allyears').addEventListener('click', () => {
@@ -1155,9 +1164,10 @@
                 return;
             }
             let year = state.to && !state.from ? state.to : firstBar() - 1;
+            const show = chain();
             const step = () => {
                 year++;
-                choose({ from: 0, to: year >= lastYear() ? 0 : year }, true);
+                show({ from: 0, to: year >= lastYear() ? 0 : year });
                 if (year >= lastYear()) {
                     stopPlaying();
                 }
@@ -1220,14 +1230,15 @@
         const open = (option) => {
             field.value = '';
             close();
-            choose({ ...FREE, ...option.change });
+            // A search starts anew. Only "Reviewed works only" stays, and the numbers of the list know it.
+            choose({ ...EVERYTHING, reviewed: state.reviewed, ...option.change });
             // On a phone the keyboard would cover the answer.
             field.blur();
             $('atlas-crumb').focus({ preventScroll: true });
         };
         const suggest = () => {
             const typed = field.value.trim();
-            const wanted = plain(typed).replace(/\s+/g, ' ');
+            const wanted = plain(typed).replace(/[\s-]+/g, ' ');
             if (wanted.length < 2) {
                 close();
 
@@ -1237,8 +1248,8 @@
             const begins = (name) => plain(name).split(/[\s-]+/).some((_, at, words) => words.slice(at).join(' ').startsWith(wanted));
             const some = (names, most, kindOfOption, change) => names.map((name, at) => ({ name, at })).filter(({ name }) => name && begins(name)).slice(0, most)
                 .map(({ name, at }) => ({ name, kind: kindOfOption(at), change: change(at) }));
-            const words = wanted.split(/[\s,]+/).filter(Boolean);
-            const found = works.reduce((sum, _, at) => sum + (words.every((word) => searchText(at).includes(word)) ? 1 : 0), 0);
+            const words = plain(typed).split(/[\s,]+/).filter(Boolean);
+            const found = works.reduce((sum, _, at) => sum + ((!state.reviewed || works[at][REVIEWED]) && words.every((word) => searchText(at).includes(word)) ? 1 : 0), 0);
             options = [
                 ...some(meta.topics.map((topic) => topic[2]), 3, () => 'Topic', (topic) => ({ view: 'topics', topic })),
                 ...some(meta.themes.map((theme, at) => (used.has(at) ? theme[1] : '')), 5, () => 'Theme', intoTheme),
@@ -1261,7 +1272,8 @@
         field.addEventListener('focus', suggest);
         field.addEventListener('blur', close);
         field.addEventListener('keydown', (event) => {
-            if (event.isComposing) {
+            // 229: Safari says so when Enter ends the input of Japanese or Chinese.
+            if (event.isComposing || event.keyCode === 229) {
                 return;
             }
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -1305,15 +1317,16 @@
             ['Find a gap', 'Purple cells are combinations that few people have studied. The button suggests one to you.', { view: 'gaps', table: 'method' }],
             ['Travel in time', 'Drag across the bars to choose years, or play them and watch the field grow. Your turn.', { view: 'topics' }],
         ];
+        let show = null;
         const end = () => {
             guide.hidden = true;
-            choose({ ...EVERYTHING, view: 'topics' }, true);
-            button.focus({ preventScroll: true });
+            show({ ...EVERYTHING, view: 'topics' });
+            button.focus();
         };
         const go = (at) => {
             const [title, text, change] = stops[at];
             const last = at === stops.length - 1;
-            choose({ ...EVERYTHING, ...change }, true);
+            show({ ...EVERYTHING, ...change });
             const next = el('button', { type: 'button', class: 'btn btn-primary x-btn-sm', 'aria-describedby': 'atlas-guide-title atlas-guide-text', click: () => (last ? end() : go(at + 1)) }, last ? 'Start exploring' : 'Next');
             guide.replaceChildren(
                 kindOf('Step ' + (at + 1) + ' of ' + stops.length),
@@ -1331,9 +1344,13 @@
             }
         };
         button.hidden = false;
-        button.addEventListener('click', () => go(0));
-        guide.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') {
+        button.addEventListener('click', () => {
+            show = chain();
+            go(0);
+        });
+        document.addEventListener('keydown', (event) => {
+            // The list of the search closes first.
+            if (event.key === 'Escape' && !guide.hidden && !event.defaultPrevented) {
                 end();
             }
         });
@@ -1363,7 +1380,8 @@
         const find = (list, key, ...names) => {
             const at = list.findIndex((entry) => String(entry[key]).toLowerCase() === wanted);
 
-            return at >= 0 ? at : list.findIndex((entry) => names.some((place) => old(entry[place]) === wanted));
+            // "-2" stands for a namesake: the plain address may belong to somebody who is not public any more.
+            return at >= 0 || wanted === '' ? at : list.findIndex((entry) => (name !== 'person' || !/-\d+$/.test(entry[key])) && names.some((place) => old(entry[place]) === wanted));
         };
         if (name === 'topic') {
             return { view: 'topics', topic: find(meta.topics, 0, 2, 1) };
@@ -1381,8 +1399,9 @@
     }
 
     const page = () => window.location.pathname + window.location.search;
-    // The places of works and people are those of one build. After the next one only the address counts.
-    const kept = () => ({ atlas: { ...state, shown: SHOWN }, build: box.dataset.works });
+    // The places of works and people are those of one build and one script. After the next one only the address counts.
+    const BUILD = box.dataset.works + ' ' + SCRIPT;
+    const kept = () => ({ atlas: { ...state, shown: SHOWN }, build: BUILD });
 
     function remember(quiet) {
         const now = JSON.stringify(kept());
@@ -1392,10 +1411,21 @@
         }
     }
 
+    /** For things that change the view many times: together they make one step for the Back button, unless somebody else changed it between. */
+    function chain() {
+        let own = null;
+
+        return (change) => {
+            const before = written;
+            choose(change, own !== null && own === written);
+            own = written !== before ? written : own;
+        };
+    }
+
     /** Takes over what the browser kept for this entry, or else what the address says. */
     function arrive(entry) {
         const hash = window.location.hash.slice(1);
-        if (entry?.atlas && entry.build === box.dataset.works) {
+        if (entry?.atlas && entry.build === BUILD) {
             Object.assign(state, entry.atlas);
             written = JSON.stringify(kept());
 
@@ -1421,7 +1451,11 @@
         window.addEventListener('popstate', (event) => {
             stopPlaying();
             if (arrive(event.state)) {
-                keepFocus(draw);
+                keepFocus(() => {
+                    // The tour speaks of another view.
+                    $('atlas-guide').hidden = true;
+                    draw();
+                });
             }
         });
     }
@@ -1561,9 +1595,9 @@
     /** One work as a line of text. Without a DOI it leads to the page here. */
     function reference(at) {
         const work = works[at];
-        const title = work[TITLE] + (/[.?!]$/.test(work[TITLE]) ? '' : '.');
+        const ended = (text) => text.replace(/\s+/g, ' ').trim().replace(/[^.?!…]$/, '$&.');
 
-        return (work[AUTHORS] || 'No author') + ' (' + (work[YEAR] || 'n.d.') + '). ' + title + (work[VENUE] ? ' ' + work[VENUE] + '.' : '') + ' ' + (source(at) || window.location.origin + work[ADDRESS]);
+        return (work[AUTHORS] || 'No author') + ' (' + (work[YEAR] || 'n.d.') + '). ' + ended(work[TITLE]) + (work[VENUE] ? ' ' + ended(work[VENUE]) : '') + ' ' + (source(at) || window.location.origin + work[ADDRESS]);
     }
 
     async function copy(button, text) {
