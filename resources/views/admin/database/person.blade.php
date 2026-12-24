@@ -70,14 +70,16 @@
                         <h2 class="x-card-h" style="margin:0">These works are by somebody else</h2>
                         <p class="x-small" style="margin:0">Tick the works that are not by this person. Citations do not change. A later import does not undo it, and it no longer adds people to these works.</p>
                         <p class="x-small" style="margin:0">Does one of the two not want to be listed? Then move away the works of the <strong>other</strong> person and take this one out. New works from an import always come to this row.</p>
-                        <div class="x-row"><button class="btn btn-outline" type="submit" name="do" value="remove">Remove from this person</button></div>
-                        <h3 class="x-h3" style="margin:0">Or give them to a new person</h3>
+                        <h3 class="x-h3" style="margin:0">Give them to a new person</h3>
                         <div class="x-two">
                             <x-field name="name" label="Name" :value="old('name', $person->name)" />
                             <x-field name="family_name" label="Family name" :value="old('family_name', $person->family_name)" />
                         </div>
                         <x-field name="institution" label="Institution" :value="old('institution')" mark="optional" />
                         <div class="x-row"><button class="btn btn-outline" type="submit" name="do" value="move">Move to a new person</button></div>
+                        {{-- Last: the Enter key in a field above presses the first button. --}}
+                        <h3 class="x-h3" style="margin:0">Or only take them away</h3>
+                        <div class="x-row"><button class="btn btn-outline" type="submit" name="do" value="remove">Remove from this person</button></div>
                     @endif
                 </form>
             @endunless

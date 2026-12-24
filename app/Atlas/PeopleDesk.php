@@ -34,6 +34,12 @@ final class PeopleDesk
     /** Under load MariaDB ends some of two clashing changes; then the whole step runs again. */
     private const TRIES = 5;
 
+    /** @return array<int|string, mixed> For withCount(): a merged entry is no work of its own. */
+    public static function counted(): array
+    {
+        return ['publications' => fn (Builder $works) => $works->where('status', '!=', Publication::MERGED), 'abstracts'];
+    }
+
     /** @return array{check: int, all: int} */
     public static function counts(): array
     {
@@ -47,7 +53,7 @@ final class PeopleDesk
      */
     public static function people(string $list, string $q): LengthAwarePaginator
     {
-        $query = Researcher::query()->withCount(['publications' => fn (Builder $works) => $works->where('status', '!=', Publication::MERGED), 'abstracts']);
+        $query = Researcher::query()->withCount(self::counted());
         if ($q === '') {
             $list === 'check' ? $query->where('state', Researcher::HELD) : $query->whereNull('objected_at');
         }
@@ -145,22 +151,24 @@ final class PeopleDesk
      */
     public function separate(int $id, array $works, ?array $new, mixed $seen, User $user): array
     {
-        return DB::transaction(function () use ($id, $works, $new, $seen, $user): array {
-            $ids = ['publication' => [], 'abstract' => []];
-            foreach ($works as $key) {
-                [$type, $work] = explode('-', $key);
-                $ids[$type][] = (int) $work;
+        $ids = ['publication' => [], 'abstract' => []];
+        foreach ($works as $key) {
+            [$type, $work] = explode('-', $key);
+            $ids[$type][] = (int) $work;
+        }
+        // Everybody of these works is locked at once and by id: setPeople() below then waits for nobody. Read before the transaction,
+        // because its first plain read fixes what it sees: that must come after the locks.
+        $around = DB::table('work_researchers')->where(function ($query) use ($ids): void {
+            foreach ($ids as $type => $list) {
+                $query->orWhere(fn ($part) => $part->where('work_type', $type)->whereIn('work_id', $list));
             }
+        })->pluck('researcher_id')->all();
+
+        return DB::transaction(function () use ($id, $ids, $around, $works, $new, $seen, $user): array {
             $locked = collect([
                 ...Publication::query()->whereKey($ids['publication'])->orderBy('id')->lockForUpdate()->get(),
                 ...ConferenceAbstract::query()->whereKey($ids['abstract'])->orderBy('id')->lockForUpdate()->get(),
             ]);
-            // Everybody of these works at once and by id: setPeople() below then waits for nobody.
-            $around = DB::table('work_researchers')->where(function ($query) use ($ids): void {
-                foreach ($ids as $type => $list) {
-                    $query->orWhere(fn ($part) => $part->where('work_type', $type)->whereIn('work_id', $list));
-                }
-            })->pluck('researcher_id')->all();
             $person = Researcher::query()->whereKey(array_unique([$id, ...$around]))->orderBy('id')->lockForUpdate()->get()->find($id);
             abort_if($person === null, 404);
             if (self::objected($person)) {
@@ -184,7 +192,7 @@ final class PeopleDesk
                 $other = Researcher::createWithUniqueSlug($new, ['state' => $held ? Researcher::HELD : Researcher::SHOWN]);
             }
             foreach ($locked as $work) {
-                $people = array_map(intval(...), $work->researchers()->pluck('researchers.id')->all());
+                $people = array_map(intval(...), $work->researchers()->lockForUpdate()->pluck('researchers.id')->all());
                 $people = $other === null ? array_values(array_diff($people, [$id])) : array_map(fn (int $one) => $one === $id ? $other->id : $one, $people);
                 $work->forceFill(['people_by_hand' => true])->save();
                 $work->setPeople($people);

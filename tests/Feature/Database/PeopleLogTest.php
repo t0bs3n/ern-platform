@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** R9-13: what the logs say about people. Never a name. */
@@ -47,14 +48,21 @@ class PeopleLogTest extends TestCase
             ->assertSee('Separated works from a person')->assertSee('Deleted the row of a person who was taken out')->assertDontSee('Secretname');
     }
 
-    public function test_a_refusal_by_the_database_says_so_without_a_name(): void
+    /** @return array<string, array{string}> */
+    public static function refusals(): array
+    {
+        return ['an error' => ['Alex Secretname'], 'a deadlock that five tries did not solve' => ['Alex Secretname Deadlock found when trying to get lock']];
+    }
+
+    #[DataProvider('refusals')]
+    public function test_a_refusal_by_the_database_says_so_without_a_name(string $message): void
     {
         $person = Researcher::factory()->withWorks(1)->create(['name' => 'Alex Secretname', 'family_name' => 'Secretname']);
         $seen = PeopleDesk::stamp($person);
         $log = Log::spy();
-        DB::listen(function ($query): void {
+        DB::listen(function ($query) use ($message): void {
             if (str_starts_with($query->sql, 'delete from')) {
-                throw new QueryException('mysql', 'delete Alex Secretname', [], new \PDOException('Alex Secretname'));
+                throw new QueryException('mysql', 'delete Alex Secretname', [], new \PDOException($message));
             }
         });
         $this->post('/admin/database/people/'.$person->id.'/objection', ['seen' => $seen])->assertRedirect()->assertSessionHas('status', DatabasePeopleController::BUSY);

@@ -31,9 +31,9 @@ final class EntryPeople
     {
         $current = array_map(intval(...), $entry->researchers()->pluck('researchers.id')->all());
         $names = self::matchNames((string) $entry->authors);
-        $found = $names === [] ? collect() : Researcher::query()->whereIn('match_name', array_keys($names))->orderBy('id')->limit(self::MOST)->get();
+        $found = $names === [] ? collect() : Researcher::query()->withCount(PeopleDesk::counted())->whereIn('match_name', array_keys($names))->orderBy('id')->limit(self::MOST)->get();
         $missing = array_diff($current, $found->pluck('id')->all());
-        $people = $found->concat($missing === [] ? [] : Researcher::query()->whereKey($missing)->get())->keyBy('id');
+        $people = $found->concat($missing === [] ? [] : Researcher::query()->withCount(PeopleDesk::counted())->whereKey($missing)->get())->keyBy('id');
 
         $place = fn (Researcher $person): array => [
             // Somebody connected by hand can have another name than the line: after the others, in the order of before.
