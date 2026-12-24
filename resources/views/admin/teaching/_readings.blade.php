@@ -16,6 +16,7 @@
                             <span class="x-item-meta">
                                 @if ($publication){{ $publication->year }} · {{ $publication->authors }}@else Unknown entry @endif
                                 @if (! $publication || $publication->status !== \App\Models\Publication::PUBLISHED) <span class="x-tag x-grey">No longer in the database</span>@endif
+                                @if ($publication?->awaitsReview()) <span class="x-tag x-grey">Not reviewed yet</span>@endif
                             </span>
                             <span class="x-item-title" style="font-size:.9375rem">{{ $publication?->title ?? 'This entry does not exist any more' }}</span>
                         </div>
@@ -60,7 +61,7 @@
                     <li class="x-item x-slim">
                         <div class="x-item-row x-admrow">
                             <div class="x-item-main">
-                                <span class="x-item-meta">{{ $candidate->year }} · {{ $candidate->authors }}</span>
+                                <span class="x-item-meta">{{ $candidate->year }} · {{ $candidate->authors }}@if ($candidate->awaitsReview()) <span class="x-tag x-grey">Not reviewed yet</span>@endif</span>
                                 <span class="x-item-title" style="font-size:.9375rem">{{ $candidate->title }}</span>
                             </div>
                             <form method="POST" action="{{ route('admin.teaching.units.readings.add', $unit) }}">

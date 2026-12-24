@@ -205,6 +205,12 @@ class Publication extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
+    /** Found by machine and public, but no person has checked it: marked "Not reviewed yet" (R9-07). */
+    public function awaitsReview(): bool
+    {
+        return $this->review === self::OPEN;
+    }
+
     /** A person of the team has checked this entry (R9-03). The first review stays. The caller saves. */
     public function markReviewed(?int $userId): void
     {

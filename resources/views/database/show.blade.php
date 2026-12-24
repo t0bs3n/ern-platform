@@ -23,6 +23,9 @@
                 <h1>{{ $publication->title }}</h1>
                 <p class="x-muted x-lead">{{ $publication->authors }}</p>
                 <div class="x-item-tags" style="margin-bottom:1.25rem">
+                    @if ($publication->awaitsReview())
+                        <span class="x-tag x-grey">Not reviewed yet</span>
+                    @endif
                     @foreach ($publication->topicKeys() as $key)
                         <a class="x-tag x-grey" href="{{ route('database.index', ['topic' => $key]) }}">{{ Topics::short($key) }}</a>
                     @endforeach
@@ -31,6 +34,9 @@
                     @endif
                     <span class="x-tag x-grey">{{ Publication::LANGUAGES[$publication->language] ?? strtoupper($publication->language) }}</span>
                 </div>
+                @if ($publication->awaitsReview())
+                    <p class="x-small">Found by machine, not yet reviewed by a person. Expect mistakes. <a href="#report">Report a problem with this entry</a></p>
+                @endif
                 @if ($publication->keywordList() !== [])
                     <p class="x-small"><strong>Keywords:</strong> {{ implode(', ', $publication->keywordList()) }}</p>
                 @endif
@@ -95,8 +101,18 @@
                         <div><dt>Type</dt><dd>{{ $publication->typeLabel() }}, published</dd></div>
                         <div><dt>Details from</dt><dd>{{ DatabaseController::sourceLabel($publication->source) }}</dd></div>
                         <div><dt>Summary</dt><dd>{{ $publication->summary ? 'Written by the ERN database team' : 'None' }}</dd></div>
-                        <div><dt>Added</dt><dd>{{ $publication->added_at ? $publication->added_at->format('j F Y') : 'With the first import' }}</dd></div>
-                        @if ($publication->checked_at)
+                        <div><dt>Added</dt><dd>{{ $publication->added_at ? $publication->added_at->format('j F Y') : ($publication->source === 'literature' ? 'With the literature database' : 'With the first import') }}</dd></div>
+                        {{-- Never who. Entries from before the review existed are reviewed without a date: no line. --}}
+                        @if ($publication->awaitsReview())
+                            <div><dt>Reviewed</dt><dd>Not yet</dd></div>
+                        @elseif ($publication->reviewed_at)
+                            <div><dt>Reviewed</dt><dd>{{ $publication->reviewed_at->format('F Y') }}</dd></div>
+                        @endif
+                        @if ($publication->citations > 0)
+                            <div><dt>Cited</dt><dd>{{ number_format($publication->citations) }} {{ $publication->citations === 1 ? 'time' : 'times' }}{{ $publication->citations_on ? ' (as of '.$publication->citations_on->format('F Y').')' : '' }}</dd></div>
+                        @endif
+                        {{-- "Last checked" would contradict "Reviewed: Not yet". --}}
+                        @if ($publication->checked_at && ! $publication->awaitsReview())
                             <div><dt>Last checked</dt><dd>{{ $publication->checked_at->format('F Y') }}</dd></div>
                         @endif
                     </dl>

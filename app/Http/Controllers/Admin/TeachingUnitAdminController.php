@@ -372,9 +372,9 @@ class TeachingUnitAdminController extends Controller
                 ->where(fn ($w) => $w->whereRaw("title LIKE ? ESCAPE '!'", [$pattern])
                     ->orWhereRaw("authors LIKE ? ESCAPE '!'", [$pattern])
                     ->orWhereRaw("doi LIKE ? ESCAPE '!'", [$pattern]))
-                ->orderByDesc('year')->orderBy('id')->limit(10)->get(['id', 'title', 'authors', 'year']);
+                ->orderByDesc('year')->orderBy('id')->limit(10)->get(['id', 'title', 'authors', 'year', 'review']);
         }
-        $known = Publication::query()->whereIn('id', $ids)->get(['id', 'title', 'authors', 'year', 'status'])->keyBy('id');
+        $known = Publication::query()->whereIn('id', $ids)->get(['id', 'title', 'authors', 'year', 'status', 'review'])->keyBy('id');
 
         return [
             'q' => $q,

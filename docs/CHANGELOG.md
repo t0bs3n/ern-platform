@@ -287,3 +287,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R1-73: The database search, the program editor and the duplicates page are faster.
 - 2026-12-24 R1-74: Repairs from the check of accessibility and use: menu in low windows, readable text on the banner, focus after a refused form, a clear preview, printing the program.
 - 2026-12-24 R9-06: When the article check is switched on, it suggests one to three of the 20 topics. The queue preselects the first, the check page ticks all. The check is still switched off.
+- 2026-12-24 R9-07: Works that no person has checked carry "Not reviewed yet" in the database, in reading lists, in the saved library, in teaching units and on their page. The search says how many of the found works are reviewed.

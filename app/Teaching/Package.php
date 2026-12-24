@@ -313,7 +313,7 @@ final class Package
     private static function readings(TeachingUnit $unit)
     {
         return $unit->publications()->published()
-            ->get(['publications.id', 'publications.slug', 'publications.type', 'publications.title', 'publications.authors', 'publications.year', 'publications.venue', 'publications.doi', 'publications.url'])
+            ->get(['publications.id', 'publications.slug', 'publications.type', 'publications.title', 'publications.authors', 'publications.year', 'publications.venue', 'publications.doi', 'publications.url', 'publications.review'])
             ->map(function (Publication $p): Publication {
                 // The citation helpers get the same values with tags removed.
                 $copy = $p->replicate(['id']);
@@ -329,7 +329,7 @@ final class Package
     private static function readingList(TeachingUnit $unit, $readings): string
     {
         return self::one($unit->title)."\n\nEssential\n"
-            .($readings->isEmpty() ? 'None set.' : $readings->map(fn (Publication $p): string => '- '.Citation::apa($p))->implode("\n"))
+            .($readings->isEmpty() ? 'None set.' : $readings->map(fn (Publication $p): string => '- '.Citation::apa($p).($p->awaitsReview() ? "\n  (Not reviewed yet: found by machine, expect mistakes.)" : ''))->implode("\n"))
             ."\n\nBibTeX of the essential readings\n\n"
             .($readings->isEmpty() ? 'None set.' : $readings->map(fn (Publication $p): string => Citation::bibtex($p))->implode("\n\n"))."\n";
     }

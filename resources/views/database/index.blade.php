@@ -104,7 +104,7 @@
 
         <div class="x-stack" style="gap:.875rem">
             <p class="x-filterline" aria-live="polite">
-                <span>{{ ($active ? $found.' of '.$total.' entries' : 'All '.$total.' entries').($query->author !== '' ? ' by '.$query->author : '') }}</span>
+                <span>{{ ($active ? $found.' of '.$total.' entries' : 'All '.$total.' entries').($query->author !== '' ? ' by '.$query->author : '') }}@if ($foundReviewed === 0), none of them reviewed yet @elseif ($foundReviewed !== null && $foundReviewed < $found), <a href="{{ route('database.index', $params + ['reviewed' => 1]) }}">{{ $foundReviewed }} of them reviewed</a>@endif</span>
                 @if ($active)
                     <span class="x-row">
                         @include('database._save_search')
@@ -137,7 +137,7 @@
             <summary>What is in the database, and how current it is</summary>
             <dl class="x-facts x-small" style="margin-top:.75rem">
                 <div><dt>Holds</dt><dd>{{ $total }} publications.</dd></div>
-                <div><dt>Comes from</dt><dd>New articles are found through Crossref, OpenAlex and PubMed and checked by the Database Lead before they appear.</dd></div>
+                <div><dt>Comes from</dt><dd>New articles are found through Crossref, OpenAlex and PubMed and checked by the Database Lead before they appear.@if ($unreviewed) Works marked “Not reviewed yet” come from the ERN literature database: they were found by machine, and no person has checked them.@endif</dd></div>
                 <div><dt>Coverage</dt><dd>Esports research in English from 2006 on. It is a selection, not a complete record of the field.</dd></div>
                 @if ($lastUpdated)
                     <div><dt>Last updated</dt><dd>{{ \Illuminate\Support\Carbon::parse($lastUpdated)->format('j F Y') }}</dd></div>
