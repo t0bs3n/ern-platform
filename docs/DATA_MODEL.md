@@ -1649,7 +1649,7 @@ Not stored anywhere: who opened the atlas or a person's page, what was searched 
 
 ### The fixed lists (no table)
 
-`resources/atlas/topics.json` holds the 20 topics, the 179 themes (20 of them games and genres without a topic) and the 7 methods. `resources/atlas/map.json` holds the countries with their places, the outlines and the places of the topics in the drawing. Only `App\Atlas\Topics`, `App\Atlas\Methods` and `App\Atlas\Countries` read them. They are in files, like `Publication::TOPICS` before, because they change with a pull request and not in the admin area.
+`resources/atlas/topics.json` holds the 20 topics, the 179 themes (20 of them games and genres without a topic) and the 7 methods. `resources/atlas/map.json` holds the countries with their places, the dots of the world map (the same map as on About Us) and the places of the topics in the drawing. Only `App\Atlas\Topics`, `App\Atlas\Methods` and `App\Atlas\Countries` read them. They are in files, like `Publication::TOPICS` before, because they change with a pull request and not in the admin area.
 
 The database stores **keys**, never labels. A key never changes, also when a label is reworded.
 
@@ -1660,7 +1660,7 @@ The database stores **keys**, never labels. A key never changes, also when a lab
 | Method | fixed | `survey`, `qualitative`, `conceptual`, `experiment`, `machine-learning`, `review`, `system-design` |
 | Country | ISO 3166-1, two capital letters | `DE` |
 
-Seven theme names change from UK to US spelling: Sedentary behavior, Consumer behavior, Toxic behavior, Teams and organizations as firms, Labor and working conditions, Professionalization, Visualization and dashboards. The list keeps their old keys as `earlier`, so shared addresses of the pre-alpha keep working.
+Eight theme names change from UK to US spelling: Sedentary behavior, Consumer behavior, Toxic behavior, Prize money and labor markets, Teams and organizations as firms, Labor and working conditions, Professionalization, Visualization and dashboards. The list keeps their old keys as `earlier`, so shared addresses of the pre-alpha keep working.
 
 ### publications: new columns
 
@@ -1793,7 +1793,7 @@ Folder `storage/app/private/atlas/<build>/` (on the server in `shared/`), never 
 
 | File | Content |
 |---|---|
-| `meta.json` | topics, themes, methods, types, countries, people (name, institution, place, address), co-author links, topic relations, outlines, counts (all works, reviewed, by share), the day |
+| `meta.json` | topics, themes, methods, types, countries, people (name, institution, place, address), co-author links, topic relations, the dots of the map, counts (all works, reviewed, by share), the day |
 | `works.json` | one short list per work: title, year, short authors, venue, address on this site, DOI, citations, type, reviewed, open access, topics, themes, method, countries, people |
 | `links.json` | per work: cites, similar |
 | each also as `.gz` | sent when the browser accepts it |

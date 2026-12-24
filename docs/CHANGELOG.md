@@ -278,3 +278,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-22 R1-70: Old addresses lead to their new page in one step, and www leads to the address without www.
 - 2026-12-22 R1-23 (Claude's part): The plan for the move to the new platform, `docs/CUTOVER.md`. The move itself waits for Tobi.
 - 2026-12-22 R1-71: 68 of the 69 public news posts of the old website are on the platform with their full texts. One was left out (decided by Tobi).
+- 2026-12-24 R9-01: The fixed lists of the atlas: topics, themes, methods and countries, with the dotted map of About Us.

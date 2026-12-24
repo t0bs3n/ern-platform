@@ -716,16 +716,16 @@ Without the 364 ERN conference abstracts, without the 88 that probably do not be
 | language | yes | Two-letter code (ISO 639-1), for example `en`, `de`, `id`. Unknown: `en`, and list the row for Tobi. |
 | open_access | no | `yes`, `no` or empty |
 | keywords | no | The authors' own words, at most 12, each at most 60 characters, no comma inside one |
-| topics | no | 0 to 3 topic keys (`docs/DATA_MODEL.md`, "The fixed lists"), the best first |
+| topics | no | 0 to 3 topic keys (the `key` of each topic in `resources/atlas/topics.json`), the best first |
 | themes | no | 0 to 12 theme keys |
 | method | no | One of `survey`, `qualitative`, `conceptual`, `experiment`, `machine-learning`, `review`, `system-design`, or empty |
-| countries | no | 0 to 20 two-letter codes in capitals (ISO 3166-1), where the authors work |
+| countries | no | 0 to 20 two-letter codes in capitals (ISO 3166-1, plus `XK` for Kosovo; the list is `resources/atlas/map.json`), where the authors work |
 | people | no | The ids of the people file, in the order of the author line. Authors without an id are left out. |
 | citations | no | A whole number, or empty when unknown (not 0) |
 | citations_on | with citations | `YYYY-MM-DD`, the day the number was read |
 | review | yes | `reviewed` (the curated ERN collection), `open` (found by machine, looks right), `unclear` |
 
-**Theme keys** are the names of `topics.json` in small letters, without accents, everything else than letters and digits as one hyphen: `Match-fixing and corruption` is `match-fixing-and-corruption`. Seven names change to US spelling first: `sedentary-behavior`, `consumer-behavior`, `toxic-behavior`, `teams-and-organizations-as-firms`, `labor-and-working-conditions`, `professionalization`, `visualization-and-dashboards`.
+**Theme keys** are the names of `topics.json` in small letters, without accents, everything else than letters and digits as one hyphen: `Match-fixing and corruption` is `match-fixing-and-corruption`. Eight names change to US spelling first: `sedentary-behavior`, `prize-money-and-labor-markets`, `consumer-behavior`, `toxic-behavior`, `teams-and-organizations-as-firms`, `labor-and-working-conditions`, `professionalization`, `visualization-and-dashboards`.
 
     literature_id,title,authors,year,type,venue,doi,url,language,open_access,keywords,topics,themes,method,countries,people,citations,citations_on,review
     w00001,An invented study of tired players,"Example, A., & Sample, S. B.",2025,article,"Journal of Invented Studies (example), 3(1)",10.1234/invented.one,,en,yes,"sleep; fatigue","health-and-exercise; mental-health","sleep; burnout",survey,"DE; SE","p1001; p1002",12,2026-12-24,open

@@ -434,7 +434,7 @@ The atlas becomes a part of the platform, with the works of the literature datab
   1. Somebody who objects leaves the people view for good, but their name stays in the author line of their works.
   2. Two or three people with the role "Database Lead" review the works, the unclear ones first.
 - **R9-02 The export from the literature database (in your other chat; can start now).**
-  1. Give that chat the section "Importing the literature database" of `docs/DEPLOY.md` and the file `docs/mockup/atlas/topics.json`. It makes four kinds of files: people, works (in parts of at most 5,000 rows), ERN abstracts, links.
+  1. Give that chat the section "Importing the literature database" of `docs/DEPLOY.md` and the two files `resources/atlas/topics.json` and `resources/atlas/map.json` (the allowed topics, themes, methods and countries). It makes four kinds of files: people, works (in parts of at most 5,000 rows), ERN abstracts, links.
   2. Ask it for these lists, for you and not for Claude Code: works without a year, works without an author, works without a venue, and works with an `http` address that has no `https` version. Works without a year or an author stay out until they are repaired.
   3. Ask it for one page on the sources: for each source (OpenAlex, Crossref, OpenAIRE, CiNii, DOAJ, Europe PMC, ERIC, HAL, DataCite, Semantic Scholar, arXiv, NVA), under which terms its data may be shown publicly, whether it must be named, and where that is written. If a source does not allow it, its works stay out or come from another source.
   4. **Has anybody objected to being named in the pre-alpha?** Look into the board's mailbox. Mark each of them in the people file with `yes` in the column `objected`. Do not send their names to Claude Code.

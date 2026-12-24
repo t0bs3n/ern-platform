@@ -3505,16 +3505,16 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 1. **What does an objection take away?** Recommended: the person leaves the people view, its lists and their own page for good. Their name stays in the author line of their works, because it is part of the citation, as in a library catalog. (Needed by R9-13, R9-24.)
 2. **Who reviews the works?** 7,732 public works carry "Not reviewed yet" and 2,718 unclear ones are hidden. Recommended: two or three people with the role "Database Lead", no new role, the unclear works first. (Needed by R9-32.)
 
-### [ ] R9-01 The topics, themes, methods and countries
+### [x] R9-01 The topics, themes, methods and countries (2026-12-24)
 - Model: sonnet
 - Needs: none
 - Can: The platform knows the 20 topics, 179 themes, 7 methods and the countries of the atlas, each with a key that never changes.
-- Mockup: `atlas/topics.json`, `atlas/map.json`, `atlas/atlas.js` (`MS`, `MQ`, `slug`)
+- Mockup: `atlas/topics.json`, `atlas/atlas.js` (`MS`, `MQ`, `slug`), `img/members.svg` (the map)
 - Do:
-  - `resources/atlas/topics.json` and `resources/atlas/map.json` from the mockup, with the keys and the seven US spellings of `docs/DATA_MODEL.md`. Texts in US spelling. `App\Atlas\Topics`, `Methods`, `Countries` read them (once per request), with `label()`, `about()`, `themesOf()`, `exists()`, and `themeByEarlierKey()` for the old spellings.
+  - `resources/atlas/topics.json` and `resources/atlas/map.json`, with the keys and the eight US spellings of `docs/DATA_MODEL.md`. Texts in US spelling. `App\Atlas\Topics`, `Methods`, `Countries` read them (once per request), with `label()`, `about()`, `themesOf()`, `exists()`, and `themeByEarlierKey()` for the old spellings.
   - `Topics::EARLIER`: the six earlier topics with their groups.
-  - The outlines: find out where they come from. If that cannot be shown, replace them with the public domain outlines of Natural Earth in the same projection. Source and terms go into `resources/atlas/README.md`. A country without an outline still has a place.
-- Test: 20 topics, 179 themes, 7 methods; every key unique and of the allowed letters; every theme points to a known topic or to none; every topic is in at least one earlier group; no UK spelling from a fixed list; the seven old theme keys lead to the new ones; the file has no key `people`.
+  - The map is the dotted world map of "About Us" (Tobi, 24 December 2026): the dots of `public/img/members.svg`, and a place for each country on it.
+- Test: 20 topics, 179 themes, 7 methods; every key unique and of the allowed letters; every theme points to a known topic or to none; every topic is in at least one earlier group; no UK spelling from a fixed list; the eight old theme keys lead to the new ones; the file has no key `people`.
 
 ### [H] R9-02 The export from the literature database
 - Needs: none. Can start now.
@@ -3703,7 +3703,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Needs: R9-16, R9-18
 - Can: A visitor sees who writes with whom, and which countries publish together.
 - Mockup: `atlas/atlas.js` (`sPeople`, `sWorld`, `withZoom`)
-- Do: Both views with zoom buttons, labels that do not overlap, partners of the chosen person or country. Text: "A dot is a person with at least four works". Filters stay when the question changes. A country without a place on the map is in the lists only. The panel of a person: institution, "Publishes with", topics, works, "Open the page of this person", "Something is wrong, or you do not want to be listed?"
+- Do: "Where?" uses the dotted world map of "About Us", all dots in the light color, with the circles of the countries on top (Tobi, 24 December 2026). Both views with zoom buttons, labels that do not overlap, partners of the chosen person or country. Text: "A dot is a person with at least four works". Filters stay when the question changes. The panel of a person: institution, "Publishes with", topics, works, "Open the page of this person", "Something is wrong, or you do not want to be listed?"
 - Test: in a browser with the invented seed: choosing a person keeps the topic filter, partners are right, the page can be scrolled with one finger over the map, zoom works with the buttons only, nobody below four works is named.
 
 ### [ ] R9-20 "What is missing?", the years and the panel
@@ -3720,7 +3720,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor searches the atlas, takes the tour, and sends somebody the address of a view. Addresses of the pre-alpha keep working.
 - Mockup: `atlas/atlas.js` (`suggest`, `TOUR`, `hash`, `route`)
 - Do: The search with suggestions (a proper combobox: `aria-activedescendant`, Escape, arrows). The tour in six steps, focus goes in and comes back. Addresses `#topic-`, `#theme-`, `#country-`, `#person-` and the four questions, the same form as the pre-alpha; old theme keys lead to the new ones; an unknown or removed person shows the people view without a word about that person. The search stays in the browser.
-- Test: in a browser: every address form, the seven old theme keys, an unknown person, two people of one name; the browser's Back button; no request while typing.
+- Test: in a browser: every address form, the eight old theme keys, an unknown person, two people of one name; the browser's Back button; no request while typing.
 
 ### [ ] R9-22 Plain pages for topics, themes and countries
 - Model: sonnet

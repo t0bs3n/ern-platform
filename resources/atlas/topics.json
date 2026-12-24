@@ -1,0 +1,934 @@
+{
+ "topics": [
+  {
+   "key": "is-it-a-sport",
+   "name": "Definition, sport status and philosophy",
+   "short": "Is it a sport?",
+   "about": "What esports are, whether they count as sport, and what follows from the answer.",
+   "themes": [
+    {
+     "key": "definition-of-esports",
+     "name": "Definition of esports"
+    },
+    {
+     "key": "esports-as-sport",
+     "name": "Esports as sport"
+    },
+    {
+     "key": "sportification",
+     "name": "Sportification"
+    },
+    {
+     "key": "traditional-sport-compared",
+     "name": "Traditional sport compared"
+    },
+    {
+     "key": "philosophy-of-sport",
+     "name": "Philosophy of sport"
+    },
+    {
+     "key": "physicality-and-embodiment",
+     "name": "Physicality and embodiment"
+    },
+    {
+     "key": "history-of-esports",
+     "name": "History of esports"
+    },
+    {
+     "key": "play-and-leisure",
+     "name": "Play and leisure"
+    }
+   ]
+  },
+  {
+   "key": "health-and-exercise",
+   "name": "Health, injury and physical activity",
+   "short": "Health and exercise",
+   "about": "Pain, sleep, nutrition, sitting and moving: what playing does to the body.",
+   "themes": [
+    {
+     "key": "physical-activity",
+     "name": "Physical activity"
+    },
+    {
+     "key": "sedentary-behavior",
+     "name": "Sedentary behavior",
+     "earlier": "sedentary-behaviour"
+    },
+    {
+     "key": "musculoskeletal-pain-and-injury",
+     "name": "Musculoskeletal pain and injury"
+    },
+    {
+     "key": "ergonomics-and-posture",
+     "name": "Ergonomics and posture"
+    },
+    {
+     "key": "nutrition-and-diet",
+     "name": "Nutrition and diet"
+    },
+    {
+     "key": "caffeine-and-supplements",
+     "name": "Caffeine and supplements"
+    },
+    {
+     "key": "sleep",
+     "name": "Sleep"
+    },
+    {
+     "key": "heart-rate-and-physiology",
+     "name": "Heart rate and physiology"
+    },
+    {
+     "key": "vision-and-eye-strain",
+     "name": "Vision and eye strain"
+    },
+    {
+     "key": "weight-and-body-composition",
+     "name": "Weight and body composition"
+    },
+    {
+     "key": "fitness-and-training-load",
+     "name": "Fitness and training load"
+    },
+    {
+     "key": "health-promotion",
+     "name": "Health promotion"
+    },
+    {
+     "key": "older-adults",
+     "name": "Older adults"
+    },
+    {
+     "key": "rehabilitation-and-physiotherapy",
+     "name": "Rehabilitation and physiotherapy"
+    }
+   ]
+  },
+  {
+   "key": "mental-health",
+   "name": "Mental health, stress and well-being",
+   "short": "Mental health",
+   "about": "Stress, burnout, anxiety and what helps players to cope.",
+   "themes": [
+    {
+     "key": "mental-health",
+     "name": "Mental health"
+    },
+    {
+     "key": "well-being",
+     "name": "Well-being"
+    },
+    {
+     "key": "stress-and-coping",
+     "name": "Stress and coping"
+    },
+    {
+     "key": "anxiety-and-depression",
+     "name": "Anxiety and depression"
+    },
+    {
+     "key": "burnout",
+     "name": "Burnout"
+    },
+    {
+     "key": "emotion-regulation-and-tilt",
+     "name": "Emotion regulation and tilt"
+    },
+    {
+     "key": "mental-toughness-and-resilience",
+     "name": "Mental toughness and resilience"
+    },
+    {
+     "key": "loneliness-and-social-support",
+     "name": "Loneliness and social support"
+    },
+    {
+     "key": "self-efficacy-and-confidence",
+     "name": "Self-efficacy and confidence"
+    },
+    {
+     "key": "psychological-support",
+     "name": "Psychological support"
+    }
+   ]
+  },
+  {
+   "key": "disorder-and-gambling",
+   "name": "Gaming disorder and gambling",
+   "short": "Disorder and gambling",
+   "about": "Problematic gaming, betting on matches, loot boxes and skins.",
+   "themes": [
+    {
+     "key": "gaming-disorder",
+     "name": "Gaming disorder"
+    },
+    {
+     "key": "esports-betting",
+     "name": "Esports betting"
+    },
+    {
+     "key": "gambling",
+     "name": "Gambling"
+    },
+    {
+     "key": "loot-boxes-and-skins",
+     "name": "Loot boxes and skins"
+    },
+    {
+     "key": "harm-prevention",
+     "name": "Harm prevention"
+    }
+   ]
+  },
+  {
+   "key": "cognition-and-performance",
+   "name": "Cognition and individual performance",
+   "short": "Cognition and performance",
+   "about": "Attention, reaction, expertise: what makes a player good.",
+   "themes": [
+    {
+     "key": "cognition",
+     "name": "Cognition"
+    },
+    {
+     "key": "reaction-time",
+     "name": "Reaction time"
+    },
+    {
+     "key": "attention",
+     "name": "Attention"
+    },
+    {
+     "key": "working-memory-and-executive-function",
+     "name": "Working memory and executive function"
+    },
+    {
+     "key": "expertise-and-skill-acquisition",
+     "name": "Expertise and skill acquisition"
+    },
+    {
+     "key": "eye-tracking-and-gaze",
+     "name": "Eye tracking and gaze"
+    },
+    {
+     "key": "eeg-and-neuroscience",
+     "name": "EEG and neuroscience"
+    },
+    {
+     "key": "motor-and-aiming-skills",
+     "name": "Motor and aiming skills"
+    },
+    {
+     "key": "decision-making",
+     "name": "Decision making"
+    },
+    {
+     "key": "fatigue",
+     "name": "Fatigue"
+    },
+    {
+     "key": "player-performance",
+     "name": "Player performance"
+    },
+    {
+     "key": "personality",
+     "name": "Personality"
+    }
+   ]
+  },
+  {
+   "key": "teams-and-coaching",
+   "name": "Teams, coaching and talent development",
+   "short": "Teams and coaching",
+   "about": "How teams work together, how they are coached and how talent grows.",
+   "themes": [
+    {
+     "key": "team-performance",
+     "name": "Team performance"
+    },
+    {
+     "key": "team-communication-and-coordination",
+     "name": "Team communication and coordination"
+    },
+    {
+     "key": "cohesion-and-leadership",
+     "name": "Cohesion and leadership"
+    },
+    {
+     "key": "coaching",
+     "name": "Coaching"
+    },
+    {
+     "key": "training-and-practice",
+     "name": "Training and practice"
+    },
+    {
+     "key": "talent-identification",
+     "name": "Talent identification"
+    },
+    {
+     "key": "parents-and-family",
+     "name": "Parents and family"
+    },
+    {
+     "key": "dual-careers",
+     "name": "Dual careers"
+    }
+   ]
+  },
+  {
+   "key": "audiences-and-streaming",
+   "name": "Audiences, fans and live streaming",
+   "short": "Audiences and streaming",
+   "about": "Who watches, why, and what happens on Twitch and in broadcasts.",
+   "themes": [
+    {
+     "key": "spectators-and-viewers",
+     "name": "Spectators and viewers"
+    },
+    {
+     "key": "viewing-motives",
+     "name": "Viewing motives"
+    },
+    {
+     "key": "fans-and-fandom",
+     "name": "Fans and fandom"
+    },
+    {
+     "key": "live-streaming",
+     "name": "Live streaming"
+    },
+    {
+     "key": "twitch",
+     "name": "Twitch"
+    },
+    {
+     "key": "broadcast-and-media-coverage",
+     "name": "Broadcast and media coverage"
+    },
+    {
+     "key": "commentary-and-casting",
+     "name": "Commentary and casting"
+    },
+    {
+     "key": "chat-and-viewer-interaction",
+     "name": "Chat and viewer interaction"
+    },
+    {
+     "key": "donations-and-subscriptions",
+     "name": "Donations and subscriptions"
+    }
+   ]
+  },
+  {
+   "key": "marketing-and-sponsors",
+   "name": "Marketing, brands and sponsorship",
+   "short": "Marketing and sponsors",
+   "about": "Sponsors, brands, advertising and what fans buy.",
+   "themes": [
+    {
+     "key": "sponsorship",
+     "name": "Sponsorship"
+    },
+    {
+     "key": "brands",
+     "name": "Brands"
+    },
+    {
+     "key": "marketing-strategy",
+     "name": "Marketing strategy"
+    },
+    {
+     "key": "advertising",
+     "name": "Advertising"
+    },
+    {
+     "key": "consumer-behavior",
+     "name": "Consumer behavior",
+     "earlier": "consumer-behaviour"
+    },
+    {
+     "key": "fan-and-customer-engagement",
+     "name": "Fan and customer engagement"
+    },
+    {
+     "key": "influencers-and-endorsement",
+     "name": "Influencers and endorsement"
+    },
+    {
+     "key": "in-game-purchases",
+     "name": "In-game purchases"
+    },
+    {
+     "key": "generations",
+     "name": "Generations"
+    }
+   ]
+  },
+  {
+   "key": "business-and-economics",
+   "name": "Business, industry and economics",
+   "short": "Business and economics",
+   "about": "Business models, publishers, investment, prize money and growth.",
+   "themes": [
+    {
+     "key": "esports-industry",
+     "name": "Esports industry"
+    },
+    {
+     "key": "business-models",
+     "name": "Business models"
+    },
+    {
+     "key": "ecosystem-and-stakeholders",
+     "name": "Ecosystem and stakeholders"
+    },
+    {
+     "key": "teams-and-organizations-as-firms",
+     "name": "Teams and organizations as firms",
+     "earlier": "teams-and-organisations-as-firms"
+    },
+    {
+     "key": "game-publishers",
+     "name": "Game publishers"
+    },
+    {
+     "key": "finance-and-investment",
+     "name": "Finance and investment"
+    },
+    {
+     "key": "prize-money-and-labor-markets",
+     "name": "Prize money and labor markets",
+     "earlier": "prize-money-and-labour-markets"
+    },
+    {
+     "key": "competitive-balance-and-incentives",
+     "name": "Competitive balance and incentives"
+    },
+    {
+     "key": "strategy-and-management",
+     "name": "Strategy and management"
+    },
+    {
+     "key": "growth-and-digital-transformation",
+     "name": "Growth and digital transformation"
+    }
+   ]
+  },
+  {
+   "key": "law-and-regulation",
+   "name": "Law, contracts and regulation",
+   "short": "Law and regulation",
+   "about": "Contracts, copyright, tax, visas and rules for the industry.",
+   "themes": [
+    {
+     "key": "sports-and-esports-law",
+     "name": "Sports and esports law"
+    },
+    {
+     "key": "regulation",
+     "name": "Regulation"
+    },
+    {
+     "key": "contracts-and-employment-law",
+     "name": "Contracts and employment law"
+    },
+    {
+     "key": "intellectual-property",
+     "name": "Intellectual property"
+    },
+    {
+     "key": "competition-and-antitrust-law",
+     "name": "Competition and antitrust law"
+    },
+    {
+     "key": "dispute-resolution",
+     "name": "Dispute resolution"
+    },
+    {
+     "key": "tax",
+     "name": "Tax"
+    },
+    {
+     "key": "visas-and-mobility",
+     "name": "Visas and mobility"
+    },
+    {
+     "key": "data-protection",
+     "name": "Data protection"
+    },
+    {
+     "key": "child-protection",
+     "name": "Child protection"
+    }
+   ]
+  },
+  {
+   "key": "integrity",
+   "name": "Integrity: doping, cheating, corruption",
+   "short": "Integrity",
+   "about": "Doping, cheating, match-fixing and fair play.",
+   "themes": [
+    {
+     "key": "doping",
+     "name": "Doping"
+    },
+    {
+     "key": "cheating",
+     "name": "Cheating"
+    },
+    {
+     "key": "match-fixing-and-corruption",
+     "name": "Match-fixing and corruption"
+    },
+    {
+     "key": "fair-play-and-ethics",
+     "name": "Fair play and ethics"
+    }
+   ]
+  },
+  {
+   "key": "governance-and-politics",
+   "name": "Governance, Olympics and politics",
+   "short": "Governance and politics",
+   "about": "Who runs esports: federations, the Olympics, states.",
+   "themes": [
+    {
+     "key": "governance",
+     "name": "Governance"
+    },
+    {
+     "key": "federations-and-institutions",
+     "name": "Federations and institutions"
+    },
+    {
+     "key": "olympic-games-and-ioc",
+     "name": "Olympic Games and IOC"
+    },
+    {
+     "key": "asian-games",
+     "name": "Asian Games"
+    },
+    {
+     "key": "public-policy",
+     "name": "Public policy"
+    },
+    {
+     "key": "soft-power-and-geopolitics",
+     "name": "Soft power and geopolitics"
+    }
+   ]
+  },
+  {
+   "key": "gender-and-inclusion",
+   "name": "Gender, diversity and inclusion",
+   "short": "Gender and inclusion",
+   "about": "Who is included, who is not, and why.",
+   "themes": [
+    {
+     "key": "women-in-esports",
+     "name": "Women in esports"
+    },
+    {
+     "key": "gender-differences",
+     "name": "Gender differences"
+    },
+    {
+     "key": "masculinity-and-sexism",
+     "name": "Masculinity and sexism"
+    },
+    {
+     "key": "race-and-ethnicity",
+     "name": "Race and ethnicity"
+    },
+    {
+     "key": "lgbtq",
+     "name": "LGBTQ+"
+    },
+    {
+     "key": "disability-and-accessibility",
+     "name": "Disability and accessibility"
+    },
+    {
+     "key": "inclusion-and-diversity",
+     "name": "Inclusion and diversity"
+    }
+   ]
+  },
+  {
+   "key": "toxicity",
+   "name": "Toxicity, harassment and conduct",
+   "short": "Toxicity",
+   "about": "Insults, harassment and how communities deal with them.",
+   "themes": [
+    {
+     "key": "toxic-behavior",
+     "name": "Toxic behavior",
+     "earlier": "toxic-behaviour"
+    },
+    {
+     "key": "harassment-and-hate-speech",
+     "name": "Harassment and hate speech"
+    },
+    {
+     "key": "aggression-and-violence",
+     "name": "Aggression and violence"
+    },
+    {
+     "key": "moderation",
+     "name": "Moderation"
+    }
+   ]
+  },
+  {
+   "key": "education",
+   "name": "Education and collegiate esports",
+   "short": "Education",
+   "about": "Esports at schools and universities, as program and as subject.",
+   "themes": [
+    {
+     "key": "collegiate-esports",
+     "name": "Collegiate esports"
+    },
+    {
+     "key": "school-esports",
+     "name": "School esports"
+    },
+    {
+     "key": "esports-curricula",
+     "name": "Esports curricula"
+    },
+    {
+     "key": "learning-and-skills",
+     "name": "Learning and skills"
+    },
+    {
+     "key": "physical-education",
+     "name": "Physical education"
+    },
+    {
+     "key": "student-motivation",
+     "name": "Student motivation"
+    },
+    {
+     "key": "youth-work",
+     "name": "Youth work"
+    }
+   ]
+  },
+  {
+   "key": "careers-and-work",
+   "name": "Careers, skills and work",
+   "short": "Careers and work",
+   "about": "Professional players, working conditions and life after the game.",
+   "themes": [
+    {
+     "key": "professional-players",
+     "name": "Professional players"
+    },
+    {
+     "key": "careers",
+     "name": "Careers"
+    },
+    {
+     "key": "labor-and-working-conditions",
+     "name": "Labor and working conditions",
+     "earlier": "labour-and-working-conditions"
+    },
+    {
+     "key": "human-resources",
+     "name": "Human resources"
+    },
+    {
+     "key": "professionalization",
+     "name": "Professionalization",
+     "earlier": "professionalisation"
+    }
+   ]
+  },
+  {
+   "key": "analytics-and-ai",
+   "name": "Analytics, AI and game data",
+   "short": "Analytics and AI",
+   "about": "Predicting matches, rating players, learning from game data.",
+   "themes": [
+    {
+     "key": "match-outcome-prediction",
+     "name": "Match outcome prediction"
+    },
+    {
+     "key": "machine-learning",
+     "name": "Machine learning"
+    },
+    {
+     "key": "artificial-intelligence",
+     "name": "Artificial intelligence"
+    },
+    {
+     "key": "skill-rating-and-matchmaking",
+     "name": "Skill rating and matchmaking"
+    },
+    {
+     "key": "draft-and-hero-selection",
+     "name": "Draft and hero selection"
+    },
+    {
+     "key": "game-balance-and-metagame",
+     "name": "Game balance and metagame"
+    },
+    {
+     "key": "player-and-match-statistics",
+     "name": "Player and match statistics"
+    },
+    {
+     "key": "sentiment-and-text-analysis",
+     "name": "Sentiment and text analysis"
+    },
+    {
+     "key": "visualization-and-dashboards",
+     "name": "Visualization and dashboards",
+     "earlier": "visualisation-and-dashboards"
+    }
+   ]
+  },
+  {
+   "key": "technology-and-design",
+   "name": "Technology, hardware and interaction",
+   "short": "Technology and design",
+   "about": "Game design, virtual reality, sim racing, networks and devices.",
+   "themes": [
+    {
+     "key": "game-design",
+     "name": "Game design"
+    },
+    {
+     "key": "virtual-and-augmented-reality",
+     "name": "Virtual and augmented reality"
+    },
+    {
+     "key": "virtual-sport-and-exergames",
+     "name": "Virtual sport and exergames"
+    },
+    {
+     "key": "sim-racing",
+     "name": "Sim racing"
+    },
+    {
+     "key": "latency-and-networks",
+     "name": "Latency and networks"
+    },
+    {
+     "key": "hardware-and-interfaces",
+     "name": "Hardware and interfaces"
+    },
+    {
+     "key": "apps-and-platforms",
+     "name": "Apps and platforms"
+    }
+   ]
+  },
+  {
+   "key": "community-and-culture",
+   "name": "Community, culture and identity",
+   "short": "Community and culture",
+   "about": "Gaming cultures, identities, language and belonging.",
+   "themes": [
+    {
+     "key": "gaming-communities",
+     "name": "Gaming communities"
+    },
+    {
+     "key": "gaming-culture",
+     "name": "Gaming culture"
+    },
+    {
+     "key": "identity",
+     "name": "Identity"
+    },
+    {
+     "key": "social-interaction",
+     "name": "Social interaction"
+    },
+    {
+     "key": "motivation-to-play",
+     "name": "Motivation to play"
+    },
+    {
+     "key": "sociology-and-capital",
+     "name": "Sociology and capital"
+    },
+    {
+     "key": "language-and-discourse",
+     "name": "Language and discourse"
+    },
+    {
+     "key": "social-media",
+     "name": "Social media"
+    }
+   ]
+  },
+  {
+   "key": "events-and-places",
+   "name": "Events, venues and tourism",
+   "short": "Events and places",
+   "about": "Tournaments, arenas, tourism and what cities gain.",
+   "themes": [
+    {
+     "key": "tournaments-and-events",
+     "name": "Tournaments and events"
+    },
+    {
+     "key": "arenas-and-architecture",
+     "name": "Arenas and architecture"
+    },
+    {
+     "key": "event-experience",
+     "name": "Event experience"
+    },
+    {
+     "key": "tourism",
+     "name": "Tourism"
+    },
+    {
+     "key": "cities-and-regions",
+     "name": "Cities and regions"
+    },
+    {
+     "key": "sustainability-and-environment",
+     "name": "Sustainability and environment"
+    },
+    {
+     "key": "covid-19",
+     "name": "COVID-19"
+    }
+   ]
+  }
+ ],
+ "themes_without_topic": [
+  {
+   "key": "league-of-legends",
+   "name": "League of Legends"
+  },
+  {
+   "key": "dota-2",
+   "name": "Dota 2"
+  },
+  {
+   "key": "counter-strike",
+   "name": "Counter-Strike"
+  },
+  {
+   "key": "valorant",
+   "name": "Valorant"
+  },
+  {
+   "key": "overwatch",
+   "name": "Overwatch"
+  },
+  {
+   "key": "starcraft",
+   "name": "StarCraft"
+  },
+  {
+   "key": "mobile-legends",
+   "name": "Mobile Legends"
+  },
+  {
+   "key": "honor-of-kings",
+   "name": "Honor of Kings"
+  },
+  {
+   "key": "pubg",
+   "name": "PUBG"
+  },
+  {
+   "key": "fortnite",
+   "name": "Fortnite"
+  },
+  {
+   "key": "free-fire",
+   "name": "Free Fire"
+  },
+  {
+   "key": "hearthstone",
+   "name": "Hearthstone"
+  },
+  {
+   "key": "rocket-league",
+   "name": "Rocket League"
+  },
+  {
+   "key": "rainbow-six",
+   "name": "Rainbow Six"
+  },
+  {
+   "key": "fifa-and-football-games",
+   "name": "FIFA and football games"
+  },
+  {
+   "key": "fighting-games",
+   "name": "Fighting games"
+  },
+  {
+   "key": "moba-games",
+   "name": "MOBA games"
+  },
+  {
+   "key": "shooter-games",
+   "name": "Shooter games"
+  },
+  {
+   "key": "strategy-games",
+   "name": "Strategy games"
+  },
+  {
+   "key": "mobile-esports",
+   "name": "Mobile esports"
+  }
+ ],
+ "methods": [
+  {
+   "key": "survey",
+   "name": "Survey and statistics",
+   "short": "Surveys",
+   "phrase": "with surveys"
+  },
+  {
+   "key": "qualitative",
+   "name": "Interviews, ethnography and other qualitative",
+   "short": "Interviews and ethnography",
+   "phrase": "with interviews or ethnography"
+  },
+  {
+   "key": "conceptual",
+   "name": "Conceptual, legal or policy analysis",
+   "short": "Concepts and law",
+   "phrase": "through concepts or law"
+  },
+  {
+   "key": "experiment",
+   "name": "Experiment or physiological measurement",
+   "short": "Experiments",
+   "phrase": "with experiments"
+  },
+  {
+   "key": "machine-learning",
+   "name": "Machine learning and data mining",
+   "short": "Machine learning",
+   "phrase": "with machine learning"
+  },
+  {
+   "key": "review",
+   "name": "Review or meta-analysis",
+   "short": "Reviews",
+   "phrase": "in a review"
+  },
+  {
+   "key": "system-design",
+   "name": "Building a system or design",
+   "short": "Systems and design",
+   "phrase": "by building a system"
+  }
+ ]
+}

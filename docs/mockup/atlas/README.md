@@ -23,12 +23,10 @@ The pre-alpha of the atlas as it stood online at https://atlas.esportsresearch.n
 | `links` | list of `[person, person, works together]` |
 | `rel` | list of `[topic, topic, strength]` |
 | `layout` | two drawings of the topics (wide and phone): `w`, `h`, and `p` with `[x, y, radius]` per topic |
-| `world` | country code to the outline of the country (SVG path) |
+| `world` | country code to the outline of the country (SVG path). The platform shows the dotted map of "About Us" instead (Tobi, 24 December 2026) |
 
 `works.json` is a list. One work is a list of: title, year, authors (short), venue, address, citations, type, reviewed (1 no, 2 yes), open access (0 or 1), topics, themes, method (-1 if unknown), countries, people.
 
 `links.json` has one entry per work, in the same order: the works of the collection it cites, and the works most like it.
 
 Size on 24 December 2026: 9,886 works, 3.1 MB, about 1 MB compressed.
-
-`map.json` holds the places of the topics in the drawing (`layout`), the outlines (`world`) and the countries with their places (`countries`), taken from the pre-alpha. It holds no person. Where the outlines come from is not known yet: R9-01 finds out or replaces them.
