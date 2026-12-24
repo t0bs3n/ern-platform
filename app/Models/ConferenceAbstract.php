@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * enforces it. "Publish all drafts" (R4-04) must save each row through the model.
  */
 #[Fillable(['ref', 'position', 'title', 'byline', 'authors', 'sections', 'keywords', 'references', 'format', 'book_page'])]
-#[Hidden(['literature_id'])]
+#[Hidden(['literature_id', 'researchers'])]
 class ConferenceAbstract extends Model
 {
     /** @use HasFactory<ConferenceAbstractFactory> */

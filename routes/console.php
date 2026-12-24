@@ -84,6 +84,9 @@ Schedule::command('ern:delete-old-press')->daily();
 // Delete the stop links of saved-search e-mails 180 days after they were sent (R6-09, question 5 of release 6).
 Schedule::command('ern:delete-old-stop-links')->daily();
 
+// Delete researchers who have had no work for 90 days, never one who objected (R9-08).
+Schedule::command('ern:delete-old-researchers')->daily();
+
 // Photo files that no account names, for example after a restore, after 60 days (R1-59).
 Schedule::command('ern:delete-unnamed-photos')->daily();
 
