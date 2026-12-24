@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SeparateWorksRequest;
 use App\Models\Researcher;
 use App\Support\SeenStamp;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,7 +70,7 @@ class DatabasePeopleController extends Controller
     {
         try {
             $done = $desk->separate($person->id, $request->works(), $request->newPerson(), $request->post(SeenStamp::FIELD), $request->user());
-        } catch (QueryException $e) {
+        } catch (QueryException|DeadlockException $e) {
             return $this->busy($person->id, $e)->withInput();
         }
 
@@ -87,7 +88,7 @@ class DatabasePeopleController extends Controller
     {
         try {
             $message = $desk->delete($person->id, $request->post(SeenStamp::FIELD), $request->user());
-        } catch (QueryException $e) {
+        } catch (QueryException|DeadlockException $e) {
             return $this->busy($person->id, $e);
         }
 
@@ -99,12 +100,12 @@ class DatabasePeopleController extends Controller
     {
         try {
             return $this->to($id, $step());
-        } catch (QueryException $e) {
+        } catch (QueryException|DeadlockException $e) {
             return $this->busy($id, $e);
         }
     }
 
-    private function busy(int $id, QueryException $e): RedirectResponse
+    private function busy(int $id, QueryException|DeadlockException $e): RedirectResponse
     {
         // Never the message: it holds the name.
         Log::error('A change under People was refused by the database ('.class_basename($e).', '.($e->errorInfo[1] ?? 0).').');

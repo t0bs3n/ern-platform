@@ -11,6 +11,7 @@ use App\Models\Publication;
 use App\Models\Researcher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -53,8 +54,13 @@ class EntryPeopleTest extends TestCase
 
     public function test_a_suggestion_is_never_ticked_and_never_saved_without_a_tick(): void
     {
-        $this->get('/admin/database/entries/'.$this->work->id)->assertOk()->assertSee('People in the atlas')
-            ->assertSee('Alex Example, University of Harbor Lights (example), 0 works')->assertSee('id="f-person-'.$this->alex->id.'" name="people[]" value="'.$this->alex->id.'" >', false);
+        Researcher::factory()->held()->create(['name' => 'Kim Sample', 'family_name' => 'Sample']);
+        $merged = Publication::factory()->create(['status' => Publication::MERGED]);
+        foreach ([$merged, Publication::factory()->create()] as $work) {
+            $work->setPeople([$this->alex->id]);
+        }
+        $this->get('/admin/database/entries/'.$this->work->id)->assertOk()->assertSee('People in the atlas')->assertSee('0 works, to check, not public')
+            ->assertSee('Alex Example, University of Harbor Lights (example), 1 work')->assertSee('id="f-person-'.$this->alex->id.'" name="people[]" value="'.$this->alex->id.'" >', false);
         $this->save(['people' => ['']])->assertSessionHasNoErrors();
         $this->assertSame([], $this->ids());
         $this->assertFalse((bool) $this->work->fresh()->people_by_hand);
@@ -120,6 +126,18 @@ class EntryPeopleTest extends TestCase
             ->assertSee('A name in this author line fits somebody who does not want to be listed. That person is not offered here.');
         $this->save(['people' => [(string) $this->alex->id]])->assertSessionHasErrors(['people' => EntryPeople::NOT_OFFERED]);
         $this->assertSame([], $this->ids());
+    }
+
+    public function test_an_objection_between_the_look_and_the_lock_wins(): void
+    {
+        $seen = 0;
+        DB::listen(function ($query) use (&$seen): void {
+            if (preg_match('/from .researchers. where .match_name. in/', $query->sql) && $seen++ === 0) {
+                Objection::store($this->alex);
+            }
+        });
+        $this->save(['people' => ['', (string) $this->alex->id]])->assertSessionHasErrors(['people' => EntryPeople::NOT_OFFERED]);
+        $this->assertSame([1, []], [$seen, $this->ids()]);
     }
 
     public function test_an_unusual_author_line_does_not_break_the_page(): void
