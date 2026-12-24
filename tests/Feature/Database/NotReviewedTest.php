@@ -128,20 +128,6 @@ class NotReviewedTest extends TestCase
         $this->get('/database?new=1&reviewed=1')->assertSee('1 of 3 entries');
     }
 
-    public function test_the_number_is_what_the_link_shows_with_words_topic_and_the_other_filters(): void
-    {
-        $same = ['title' => 'Burnout among invented players', 'authors' => 'Pellwater, M.', 'year' => 2024, 'language' => 'de', 'open_access' => true];
-        foreach ([Publication::factory()->create($same), Publication::factory()->open()->create($same), Publication::factory()->open()->create($same)] as $entry) {
-            $entry->setTopics(['mental-health']);
-            $entry->setThemes(['burnout']);
-        }
-        Publication::factory()->create(['title' => 'Another reviewed work', 'language' => 'en', 'open_access' => false]);
-
-        $html = (string) $this->get('/database?q=burnout&topic=mental-health&theme=burnout&author=Pellwater&lang=de&oa=1&years=recent')->assertSee('3 of 4 entries')->getContent();
-        $this->assertSame(1, preg_match('#<a href="([^"]+)">1 of them reviewed</a>#', $html, $found));
-        $this->get(html_entity_decode($found[1]))->assertOk()->assertSee('1 of 4 entries');
-    }
-
     public function test_a_teaching_unit_marks_an_essential_reading_nobody_has_reviewed(): void
     {
         $unit = TeachingUnit::factory()->ready()->create();

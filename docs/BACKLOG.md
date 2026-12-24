@@ -3589,7 +3589,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: New prompt with the 20 names, keys and sentences. Answer `{"esports": bool, "topics": [keys], "reason": text}`, at most three, unknown keys dropped. Store in `suggested_topics`. The queue preselects the first; the check page ticks all. Still only title and abstract are sent, never people.
 - Test: a right answer, four topics (first three), an unknown key, the old answer form (counts as failed), not esports (no topics), no key set (no request); the request holds no author.
 
-### [ ] R9-07 "Not reviewed yet"
+### [x] R9-07 "Not reviewed yet" (2026-12-24)
 - Model: sonnet
 - Needs: R9-04
 - Can: A visitor sees which works nobody has checked, and can leave them out.
