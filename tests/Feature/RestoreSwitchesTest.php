@@ -369,6 +369,18 @@ class RestoreSwitchesTest extends TestCase
         $this->same(['show_photo_on_about' => false] + self::ON, $this->member);
     }
 
+    public function test_a_half_filled_database_makes_nobody_known_who_is_not_on_the_list(): void
+    {
+        $file = $this->backup();
+        $other = $this->person('Other', self::ON);
+        app(MemberSwitches::class)->write([$other->id.' '.$other->created_at->getTimestamp() => ['on']]);
+        app(UnfinishedRestore::class)->begin($file);
+
+        // The site is open, and the row of the member came out of a backup.
+        $this->restore($file);
+        $this->same(self::OFF, $this->member);
+    }
+
     public function test_a_switch_changed_while_the_site_was_open_survives_a_run_that_stops_early(): void
     {
         $file = $this->backup();

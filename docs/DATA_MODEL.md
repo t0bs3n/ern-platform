@@ -1804,7 +1804,7 @@ The import (`ern:import-literature people|works`, layout in `docs/DEPLOY.md`):
 
 ### users: new column
 
-`researcher_id` (foreignId → researchers, nullable, unique, nullOnDelete). Set by the member only (`App\Members\AtlasLink`), and only while the member is in the directory. Emptied when the member removes it, switches the directory off or asks to leave, at an objection, and when the person is deleted. Shown to signed-in members only. Never in the generated files. In "Download my data" (`atlas_person`). Emptied when the membership ends (`AnonymizeMember`). After a restore only the link that the member had before it may stay (`App\Members\MemberSwitches`: the word `atlas` means no link, `atlas-<person>-<creation time of the person>` means only this one).
+`researcher_id` (foreignId → researchers, nullable, unique, nullOnDelete). Set by the member only (`App\Members\AtlasLink`), and only while the member is in the directory. Emptied when the member removes it, switches the directory off or asks to leave, at an objection, when the person is deleted, when an admin removes a wrong link (R9-35), and after a restore that does not know the member (R1-75). Shown to signed-in members, and to admins on the member's page in the admin area. Never in the generated files. In "Download my data" (`atlas_person`). Emptied when the membership ends (`AnonymizeMember`). After a restore only the link that the member had before it may stay (`App\Members\MemberSwitches`: the word `atlas` means no link, `atlas-<person>-<creation time of the person>` means only this one).
 
 ### The review of works
 

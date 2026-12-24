@@ -122,7 +122,7 @@ The key of the form is coded with the platform's secret key. The key of "This is
 
 ## 5. What a backup restore does
 
-An objection made after the backup is applied again, from a small record file that holds numbers and times only, no name. If that record could not be written, the person is still taken out, and the technical log says so. But a later restore of an older backup would then not know of the objection, and the Database Lead has to take the person out again. A link "This is me" that was removed after the backup does not come back, as far as the database of before the restore can still be read. While the restore runs, a list outside the database pairs the number of a member with the number of the linked person.
+An objection made after the backup is applied again, from a small record file that holds numbers and times only, no name. If that record could not be written, the person is still taken out, and the technical log says so. But a later restore of an older backup would then not know of the objection, and the Database Lead has to take the person out again. A link "This is me" that was removed after the backup does not come back, as far as the database of before the restore can still be read. While the restore runs, a list outside the database names every member by number and creation time and, for a linked member, the number of the person. A member who is not on it loses the link.
 
 Lost by a restore: notes and objections that came in after the backup and were not yet dealt with. The form therefore says: write to the board if the name is still there after a month. A person who came into the platform after the backup and objected is not in the backup; that is why the mark in the literature database is needed too.
 
