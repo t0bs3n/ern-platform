@@ -123,7 +123,8 @@ abstract class Source
             $this->requests++;
 
             try {
-                $response = Http::connectTimeout(10)->timeout($timeout)->withUserAgent($this->userAgent())->get($url, $query);
+                $response = Http::connectTimeout(10)->timeout($timeout)->withUserAgent($this->userAgent())
+                    ->withOptions($this->followsRedirects() ? [] : ['allow_redirects' => false])->get($url, $query);
             } catch (ConnectionException|TransferException) {
                 throw SourceError::timeout($this->name());
             }
@@ -153,6 +154,12 @@ abstract class Source
             }
             Sleep::for($wait)->seconds();
         }
+    }
+
+    /** Whether an answer may lead to another address. Without it a redirect is a refusal. */
+    protected function followsRedirects(): bool
+    {
+        return true;
     }
 
     /** Retry-After in seconds, as a number or an HTTP date; null when missing or unreadable. */

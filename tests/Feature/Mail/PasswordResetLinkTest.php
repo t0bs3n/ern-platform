@@ -34,6 +34,9 @@ class PasswordResetLinkTest extends TestCase
 
         $mail->assertSeeInHtml('Hello Ada');
         $mail->assertSeeInHtml('/members/reset-password/token-123');
+        // R1-51: the address of a page can land in a log, so the link holds the token only.
+        $this->assertStringEndsWith('/members/reset-password/token-123', $mail->url);
+        $mail->assertDontSeeInHtml('ada@example.test');
         $mail->assertSeeInHtml('60 minutes');
         $mail->assertSeeInText('/members/reset-password/token-123');
         $mail->assertDontSeeInHtml('Somewhere University');

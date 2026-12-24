@@ -22,7 +22,8 @@ class PasswordResetLink extends Mailable
 
     public function __construct(public User $user, string $token)
     {
-        $this->url = route('password.reset', ['token' => $token, 'email' => $user->email]);
+        // Without the e-mail address (R1-51): the hosting could write the address of a page into a log.
+        $this->url = route('password.reset', ['token' => $token]);
         $this->minutes = (int) config('auth.passwords.users.expire', 60);
     }
 

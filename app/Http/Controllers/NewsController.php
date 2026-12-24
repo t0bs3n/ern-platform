@@ -32,7 +32,9 @@ class NewsController extends Controller
 
         return response()
             ->view('news.feed', ['news' => $news], 200)
-            ->header('Content-Type', 'application/rss+xml; charset=UTF-8');
+            ->header('Content-Type', 'application/rss+xml; charset=UTF-8')
+            // The same for everyone and without cookies: feed readers may keep it for 15 minutes (R1-51).
+            ->header('Cache-Control', 'public, max-age=900');
     }
 
     /** An old news address such as /2026/08/10/post-name/ (R1-18): the post of the same name, permanently. */
