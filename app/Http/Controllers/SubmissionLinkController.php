@@ -3,10 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Conference\SubmissionLinkResender;
+use App\Support\OneAddress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -28,20 +27,13 @@ class SubmissionLinkController extends Controller
 
         // A robot: any value in the hidden field, also a list. The same answer, nothing else.
         if (! filled($request->input('website'))) {
-            $validator = Validator::make($request->only('email'), [
-                'email' => ['required', 'string', 'max:255', 'email:rfc'],
-            ], [
-                'email.required' => 'This field is needed.',
-                'email.string' => 'Enter an e-mail address, for example you@university.edu.',
-                'email.max' => 'Enter an e-mail address, for example you@university.edu.',
-                'email.email' => 'Enter an e-mail address, for example you@university.edu.',
-            ]);
+            $validator = OneAddress::check($request);
             if ($validator->fails()) {
                 // No withInput(): the address is not put into the session.
                 return $page->withErrors($validator);
             }
 
-            $email = Str::lower(trim((string) $validator->validated()['email']));
+            $email = OneAddress::from($validator);
             defer(fn () => SubmissionLinkResender::send($email));
         }
 

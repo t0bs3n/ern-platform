@@ -868,6 +868,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: Broken characters get "Bad request", null characters are taken out of pasted text, a list where a text belongs never breaks a page. A form is sent once, also when somebody clicks twice. If two people in the admin area save the same new thing at the same moment, the second one is told so and keeps what they typed (not in forms about members, submissions and reviews).
 - Test: Every one of these cases, on public pages, for members and in the admin area.
 
+### [x] R1-82 Clean-up of repeated code (2026-12-24)
+- Needs: R1-81
+- Can: A rule that two forms or files share is written once, so a later change cannot forget one of them.
+- Do: One place for the limits of the two open forms, for the address in "Send me my link again", and for "twice in the file" in the imports of the literature. Nothing a visitor sees changes.
+- Test: All tests still pass.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

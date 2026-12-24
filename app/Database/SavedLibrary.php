@@ -104,10 +104,4 @@ final class SavedLibrary
 
         return isset($this->savedIds[$user->id][$publicationId]);
     }
-
-    /** For merging duplicates (R2-20): every member who saved $from now has $kept saved instead (a member who saved both keeps one row). */
-    public function moveTo(Publication $from, Publication $kept): void
-    {
-        DB::transaction(fn () => MoveRows::move('saved_publications', 'user_id', $from->id, $kept->id));
-    }
 }

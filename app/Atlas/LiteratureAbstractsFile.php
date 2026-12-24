@@ -25,20 +25,7 @@ final class LiteratureAbstractsFile
      */
     public static function read(): array
     {
-        $seen = [];
-
-        return self::csv()->read(function (array $cells) use (&$seen): array|string {
-            $row = self::check($cells);
-            if (is_string($row)) {
-                return $row;
-            }
-            if (isset($seen['k'.$row['literature_id']])) {
-                return 'literature id twice in the file';
-            }
-            $seen['k'.$row['literature_id']] = true;
-
-            return $row;
-        });
+        return self::csv()->readUnique(self::check(...), ['literature_id' => 'literature id twice in the file']);
     }
 
     public static function csv(): StrictCsv

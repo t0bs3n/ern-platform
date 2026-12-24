@@ -28,25 +28,7 @@ final class LiteraturePeopleFile
      */
     public static function read(): array
     {
-        $seen = ['person' => [], 'orcid' => []];
-
-        return self::csv()->read(function (array $cells) use (&$seen): array|string {
-            $row = self::check($cells);
-            if (is_string($row)) {
-                return $row;
-            }
-            foreach (['person' => 'person twice in the file', 'orcid' => 'ORCID twice in the file'] as $column => $word) {
-                if ($row[$column] === null) {
-                    continue;
-                }
-                if (isset($seen[$column][$row[$column]])) {
-                    return $word;
-                }
-                $seen[$column][$row[$column]] = true;
-            }
-
-            return $row;
-        });
+        return self::csv()->readUnique(self::check(...), ['person' => 'person twice in the file', 'orcid' => 'ORCID twice in the file']);
     }
 
     public static function csv(): StrictCsv

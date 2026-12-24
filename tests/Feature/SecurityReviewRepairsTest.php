@@ -115,6 +115,6 @@ class SecurityReviewRepairsTest extends TestCase
         $this->assertTrue(ProposalLimits::siteReached(null));
 
         Log::shouldHaveReceived('warning')->with('The daily limit of the site for abstracts was reached.', ['kind' => 'submissions'])->once();
-        Log::shouldHaveReceived('warning')->with('The daily limit of the site for lecture proposals was reached.')->once();
+        Log::shouldHaveReceived('warning')->with('The daily limit of the site for lecture proposals was reached.', [])->once();
     }
 }
