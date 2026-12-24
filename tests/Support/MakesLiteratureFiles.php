@@ -2,6 +2,8 @@
 
 namespace Tests\Support;
 
+use App\Atlas\LiteratureAbstractsFile;
+use App\Atlas\LiteratureLinksFile;
 use App\Atlas\LiteraturePeopleFile;
 use App\Atlas\LiteratureWorksFile;
 use App\Models\DatabaseLog;
@@ -37,6 +39,16 @@ trait MakesLiteratureFiles
         ];
     }
 
+    /**
+     * @param  array<string, string>  $change
+     * @return array<string, string>
+     */
+    private function abstractRow(array $change = []): array
+    {
+        return $change + ['literature_id' => 'a00001', 'conference' => 'ernc91', 'title' => 'An invented talk about coaches', 'topics' => 'teams-and-coaching',
+            'themes' => 'coaching', 'method' => 'qualitative', 'countries' => 'DE', 'people' => ''];
+    }
+
     /** @param  list<array<string, string>>  $rows */
     private function csv(array $rows, ?array $header = null): string
     {
@@ -59,7 +71,7 @@ trait MakesLiteratureFiles
      */
     private function import(string $part, array $rows, bool $dry = false): array
     {
-        $columns = $part === 'people' ? LiteraturePeopleFile::COLUMNS : LiteratureWorksFile::COLUMNS;
+        $columns = $this->reader($part)::COLUMNS;
         Storage::disk('local')->put($this->path($part), $this->csv($rows, $columns));
 
         return $this->start($part, $dry);
@@ -84,13 +96,24 @@ trait MakesLiteratureFiles
 
     private function path(string $part): string
     {
-        return $part === 'people' ? LiteraturePeopleFile::PATH : LiteratureWorksFile::PATH;
+        return $this->reader($part)::PATH;
+    }
+
+    /** @return class-string */
+    private function reader(string $part): string
+    {
+        return match ($part) {
+            'people' => LiteraturePeopleFile::class,
+            'works' => LiteratureWorksFile::class,
+            'abstracts' => LiteratureAbstractsFile::class,
+            'links' => LiteratureLinksFile::class,
+        };
     }
 
     /** @return array<string, list<mixed>> every row the import could touch */
     private function everything(): array
     {
-        $tables = ['publications', 'conference_abstracts', 'researchers', 'work_researchers', 'work_topics', 'work_themes', 'work_countries', 'database_log'];
+        $tables = ['publications', 'conference_abstracts', 'researchers', 'work_researchers', 'work_topics', 'work_themes', 'work_countries', 'work_links', 'database_log'];
 
         return array_map(fn (string $table) => DB::table($table)->get()->map(fn ($row) => json_encode($row))->sort()->values()->all(), array_combine($tables, $tables));
     }

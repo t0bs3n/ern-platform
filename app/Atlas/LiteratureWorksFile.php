@@ -84,27 +84,9 @@ final class LiteratureWorksFile
             return $problem;
         }
 
-        $lists = [];
-        foreach (self::lists() as $column => [$allowed, $max, $unknown, $tooMany]) {
-            $lists[$column] = self::split($cells[$column]);
-            if (array_diff($lists[$column], $allowed) !== []) {
-                return $unknown;
-            }
-            if (count($lists[$column]) > $max) {
-                return $tooMany;
-            }
-        }
-        if ($cells['method'] !== null && ! Methods::exists($cells['method'])) {
-            return 'method not one of the seven';
-        }
-        $people = self::split($cells['people']);
-        foreach ($people as $person) {
-            if (preg_match(LiteraturePeopleFile::ID, $person) !== 1) {
-                return 'person id not in the form';
-            }
-        }
-        if (count($people) > ApaAuthors::MAX_AUTHORS) {
-            return 'more than '.ApaAuthors::MAX_AUTHORS.' people';
+        $atlas = self::atlas($cells);
+        if (is_string($atlas)) {
+            return $atlas;
         }
 
         $citations = $cells['citations'];
@@ -130,15 +112,47 @@ final class LiteratureWorksFile
             return 'review not reviewed, open or unclear';
         }
 
-        return ['literature_id' => $cells['literature_id'], 'venue' => (string) $work['venue']] + $work + $lists + [
+        return ['literature_id' => $cells['literature_id'], 'venue' => (string) $work['venue']] + $work + $atlas + [
             'open_access' => $access,
             'keywords' => $keywords,
-            'method' => $cells['method'],
-            'people' => $people,
             'citations' => $citations === null ? null : (int) $citations,
             'citations_on' => $day,
             'review' => $cells['review'],
         ];
+    }
+
+    /**
+     * Topics, themes, countries, method and people of a row. The abstracts file (R9-10) has the same columns.
+     *
+     * @param  array<string, ?string>  $cells
+     * @return array{topics: list<string>, themes: list<string>, countries: list<string>, method: ?string, people: list<string>}|string
+     */
+    public static function atlas(array $cells): array|string
+    {
+        $lists = [];
+        foreach (self::lists() as $column => [$allowed, $max, $unknown, $tooMany]) {
+            $lists[$column] = self::split($cells[$column]);
+            if (array_diff($lists[$column], $allowed) !== []) {
+                return $unknown;
+            }
+            if (count($lists[$column]) > $max) {
+                return $tooMany;
+            }
+        }
+        if ($cells['method'] !== null && ! Methods::exists($cells['method'])) {
+            return 'method not one of the seven';
+        }
+        $people = self::split($cells['people']);
+        foreach ($people as $person) {
+            if (preg_match(LiteraturePeopleFile::ID, $person) !== 1) {
+                return 'person id not in the form';
+            }
+        }
+        if (count($people) > ApaAuthors::MAX_AUTHORS) {
+            return 'more than '.ApaAuthors::MAX_AUTHORS.' people';
+        }
+
+        return $lists + ['method' => $cells['method'], 'people' => $people];
     }
 
     /** @return array<string, array{list<string>, int, string, string}> */

@@ -66,6 +66,41 @@ final class WorkRows
     }
 
     /**
+     * Puts the id of the record in place of the key that the file has for a person.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  array<int, string>  $skip  rows with a problem already
+     * @return array<int, string> the rows that name somebody who is not there
+     */
+    public static function nameToId(array &$rows, array $skip = []): array
+    {
+        // The key with a letter in front: PHP would make "12" and "012" numbers.
+        $people = Researcher::query()->whereNotNull('literature_key')->get(['id', 'literature_key'])->mapWithKeys(fn (Researcher $p) => ['k'.$p->literature_key => $p->id])->all();
+        $problems = [];
+        foreach (array_diff_key($rows, $skip) as $number => $row) {
+            $ids = array_map(fn (string $key) => $people['k'.$key] ?? null, $row['people']);
+            if (in_array(null, $ids, true)) {
+                $problems[$number] = 'person not in the database (import the people first)';
+
+                continue;
+            }
+            $rows[$number]['people'] = $ids;
+        }
+
+        return $problems;
+    }
+
+    /**
+     * Everybody who objected, for the counts of a trial run. people() decides itself, under a lock.
+     *
+     * @return array<int, true>
+     */
+    public static function objected(): array
+    {
+        return Researcher::query()->where(fn ($query) => $query->where('state', Researcher::OBJECTED)->orWhereNotNull('objected_at'))->pluck('id')->mapWithKeys(fn ($id) => [(int) $id => true])->all();
+    }
+
+    /**
      * Connects people. Somebody who objected is left out, always: the state is read here under a lock, in the order
      * in which an objection takes it.
      *

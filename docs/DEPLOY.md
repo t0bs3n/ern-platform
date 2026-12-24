@@ -751,16 +751,16 @@ The ERN conference abstracts, which the platform has already.
 | Column | Needed | Form |
 |---|---|---|
 | from | yes | A `literature_id` of a work or an abstract |
-| to | yes | Another one |
-| kind | yes | `cites` (from cites to) or `similar` (at most 8 per work) |
+| to | yes | Another one, never the same |
+| kind | yes | `cites` (from cites to) or `similar` (at most 8 per work). The same link twice counts once |
 
     from,to,kind
     w00001,w00002,cites
     w00001,a00001,similar
 
-### What the import does (people and works, R9-09)
+### What the import does (R9-09, R9-10)
 
-The commands are `ern:import-literature people` and `ern:import-literature works`, each with `--dry-run` for the trial run. Tobi starts them on GitHub once R9-11 is built. The files lie in `shared/storage/app/private/imports/`.
+The command is `ern:import-literature` with `people`, `works`, `abstracts` or `links`, each with `--dry-run` for the trial run. Tobi starts them on GitHub once R9-11 is built. The files lie in `shared/storage/app/private/imports/`.
 
 - **Trial run first, for every file.** It says what the import would do and writes nothing. The trial run of the works only makes sense after the people are imported: a works row that names an unknown person refuses the file.
 - **All rows or none.** A wrong row is named by its number and a fixed word, never by its content. Correct the table, place the file again, start with a trial run.
@@ -768,6 +768,9 @@ The commands are `ern:import-literature people` and `ern:import-literature works
 - **People:** found by id, then by ORCID. A new person whose name could be somebody who objected is held: nobody sees them until the Database Lead has looked. "Same id or ORCID, but not the same name and ORCID" is listed for a check by hand. Clear these rows up before the works import: their works go to the person who is there.
 - **Works:** found by id, then by DOI, then by title, year and the first author's family name and initial. An entry that is there keeps everything it has, also its review. Only what is empty is filled. The number of citations follows the newer day.
 - **Nobody reviews while an import runs.** A decision in the review list would have to wait for it.
+- **Abstracts:** found by id, then by conference and title. Capitals, accents and punctuation in the title do not count. Nothing is created, and nothing that is printed changes: only empty topics, themes, countries, people, method and id are filled. A row without an abstract, with several, whose abstract has another id, or whose id and title belong to two different abstracts is listed and skipped. The platform has only the abstracts somebody entered or imported, so many rows of older conferences find nothing at first.
+- **Links:** the file replaces all links that are there. A link with an id the database does not know is left out and counted. If no link is left, the file is refused and the old links stay.
+- **Works or abstracts added later:** place the abstracts file and then the links file again, because both only find what is there.
 - **What becomes public:** `reviewed` works, and `open` works with the mark "Not reviewed yet" as long as `literature_first_import` in `config/ern.php` is true. `unclear` works stay hidden.
 - **The file is deleted after a successful import.** After a trial run or a refusal it stays. It holds real names: delete it with the file manager if you do not go on.
 

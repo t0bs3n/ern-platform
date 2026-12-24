@@ -184,13 +184,18 @@ final class PublicationImportFile
      */
     public static function titleKey(array $values): ?string
     {
-        $title = (string) $values['title'];
-        // Two different titles in Chinese would fold to the same rest, so those are compared as they are.
-        $fold = self::losesLetters($title)
-            ? mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $title)))
-            : WithheldTalks::fold($title);
+        $fold = self::foldedTitle((string) $values['title']);
 
         return $fold === '' ? null : $fold.'|'.$values['year'];
+    }
+
+    /** The title as it is compared with others. */
+    public static function foldedTitle(string $title): string
+    {
+        // Two different titles in Chinese would fold to the same rest, so those are compared as they are.
+        return self::losesLetters($title)
+            ? mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $title)))
+            : WithheldTalks::fold($title);
     }
 
     /** Whether the title has letters of a script that folding drops (Chinese, Japanese, Korean). */
