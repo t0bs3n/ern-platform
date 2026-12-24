@@ -829,8 +829,8 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 ### [x] R1-75 When the switches are lost, everything stays hidden (2026-12-24)
 - Needs: R1-63, R9-25
 - Can: After a total loss of the database nobody is shown who had switched something off. Decided by Tobi on 24 December 2026.
-- Do: If the members of before or the list of their switches are lost, a restore hides the photo on About Us, the directory entry, the Discord name and the link to the atlas of all members, and says so. If the site was only down, for example after a stopped upload, the members of before are still there: then it warns as before and hides nothing more.
-- Test: A lost database, a missing list, a first try that fails, a stopped upload; what a member switches on again survives the next restore.
+- Do: The list a restore keeps names every member of before, by number and creation time. Whoever is in the restored backup but not on the list is hidden: photo on About Us, directory entry, Discord name and link to the atlas. The restore says how many. After a stopped upload the members of before are still there: then it warns as before and hides nothing more.
+- Test: A lost database, a missing list, a list of the version before, a first try that fails, an older and then a newer backup, a new admin on an empty server, a stopped upload; what a member switches on again survives the next restore.
 
 ## Release 2: Database
 

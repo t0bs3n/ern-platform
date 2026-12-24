@@ -67,6 +67,13 @@ class RemoveAtlasLinkTest extends TestCase
         $this->assertTrue($this->linked());
     }
 
+    public function test_an_account_that_is_not_a_member_yet_is_not_found(): void
+    {
+        $open = User::factory()->unapproved()->create();
+
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->delete('/admin/members/'.$open->id.'/atlas')->assertNotFound();
+    }
+
     public function test_a_guest_is_sent_to_the_sign_in(): void
     {
         $this->delete('/admin/members/'.$this->member->id.'/atlas')->assertRedirect();

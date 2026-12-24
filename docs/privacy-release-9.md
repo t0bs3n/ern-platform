@@ -66,7 +66,7 @@ A new person whose name is close to that of somebody who objected is not shown u
 
 | What | Why | Who sees it | Public? |
 |---|---|---|---|
-| Which person in the atlas a member says they are | So that other members get from the atlas to the researcher page | Signed-in members, as a link on the person's page. The member under "My details" | No |
+| Which person in the atlas a member says they are | So that other members get from the atlas to the researcher page | Signed-in members, as a link on the person's page. The member under "My details". Admins on the member's page in the admin area, also when the person has no page at the moment | No |
 
 - Only a member who is in the member directory can set it, only the member themselves sets it, and it can be removed at any time.
 - The platform does not check the claim and proposes nobody by name.
@@ -128,7 +128,7 @@ Lost by a restore: notes and objections that came in after the backup and were n
 
 ## 6. Log lines
 
-`database_log` holds the team member's account number (none for an import and a restore), an action word (reviewed, taken out, shown, separated, deleted, imported) and the number of the work or person. Never a name. A note, an objection by the form and "This is me" write no line.
+`database_log` holds the team member's account number (none for an import and a restore), an action word (reviewed, taken out, shown, separated, deleted, imported) and the number of the work or person. Never a name. A note, an objection by the form and "This is me" write no line. When an admin removes a "This is me", the members log gets one line with the number of the member (R9-35).
 
 ## 7. Who sees what, in one table
 
@@ -166,6 +166,6 @@ None new. The platform sends no name of a researcher anywhere.
 6. **Objections by e-mail or letter.** They come to the board's mailbox, not into the list of the platform. Answered by Tobi on 24 December 2026: Tobi passes them on to the Database Lead within the month, until somebody else takes this over.
 7. **The people file on staging.** Allowed by Tobi on 24 December 2026: published names, with the marks of those who objected, behind a password. Confirm, and delete it there after the release check.
 8. **Members and the atlas.** A member who ends the membership or switches off the directory can still stand in the atlas as a researcher. Confirm the sentence in the policy.
-9. **"This is me" is not checked.** A wrong claim shows a link from one person's page to another person's researcher page, to members only. Since R9-35 an admin can remove the link. The member is told by e-mail.
+9. **"This is me" is not checked.** A wrong claim shows a link from one person's page to another person's researcher page, to members only. Since R9-35 an admin can remove the link. The platform sends no e-mail about it: the board writes to the member.
 10. **The literature database outside the platform** (part 8): where it lies, who has it, which AI service has worked on it, and whether that needs a contract.
 11. **Accuracy.** Two people under one name, or one person under two, can happen. The form has a choice for it. Confirm that the database team corrects it in the same month.

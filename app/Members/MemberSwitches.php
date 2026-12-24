@@ -14,10 +14,12 @@ use RuntimeException;
  *
  * While the restore runs, the list also lies outside the database (shared/storage/app/restore-switches.txt), because a second restore after
  * a failed one starts from a half-filled database. It counts only together with the mark of an unfinished restore (UnfinishedRestore).
- * One line per member who has something off: the id, the creation time, the words of the switches. No name and no address.
+ * One line per member: the id, the creation time, the words of what is off, or "on" when nothing is. No name and no address. So the list
+ * also says whom it knows: a member of the restored backup without a line is hidden, because nobody knows what they had switched off, for
+ * example after the loss of the database (R1-75, decided by Tobi on 24 December 2026).
  *
  * A second file beside it (…-kept.txt) holds the lines of members who are missing in the restored backup: if a newer backup is restored
- * next, they are back, and what they had off is off. It counts with and without the mark, and goes after 31 days: no backup is older.
+ * next, they are back, and what they had off is off. Without it, or after its 31 days, they are hidden like everybody unknown. It counts with and without the mark, and goes after 31 days: no backup is older.
  */
 class MemberSwitches
 {
@@ -27,57 +29,48 @@ class MemberSwitches
     /** The word for "no link to the atlas". With a link it is "atlas-<person>-<creation time of the person>": only this one may stay. */
     private const ATLAS = 'atlas';
 
+    /** The word for a member who has nothing off. */
+    private const ON = 'on';
+
     private const HEAD = 'ern-restore-switches v1';
 
-    /** The members and their switches of before are there. */
-    public const KNOWN = 'known';
-
-    /** The site was down for an unknown reason, for example a stopped upload: the list is probably complete, but nobody can be sure. */
-    public const UNSURE = 'unsure';
-
-    /** The members of before or the list are gone: then everything is hidden (hideAll, R1-75). */
-    public const LOST = 'lost';
-
-    /** The first line of the file for each. */
-    private const HEADS = [self::KNOWN => self::HEAD, self::UNSURE => self::HEAD.' not-known', self::LOST => self::HEAD.' lost'];
+    /** The first line when the site was down for an unknown reason: the lines may be of a half-changed database. */
+    private const HEAD_NOT_KNOWN = 'ern-restore-switches v1 not-known';
 
     private const END = 'end';
 
-    private const WORD = 'photo|directory|discord|atlas(?:-\d+-\d+)?';
+    private const WORD = 'on|photo|directory|discord|atlas(?:-\d+-\d+)?';
 
     private const KEEP_DAYS = 31;
 
     /**
-     * What has to be off after this restore, and how sure that is. Called while the maintenance page is up. With the mark
+     * What was off before this restore, and whether that is known for sure. Called while the maintenance page is up. With the mark
      * the database is half filled, so the list of the first run counts. If something opened the site in between ($closed is false),
-     * members may have changed a switch, so the database counts too, and the result is written at once: this run may stop early.
+     * members may have changed a switch, so the database counts too, and the result is written at once: this run may stop early. Whom the
+     * list does not know stays unknown: their row came out of a backup.
      *
-     * @return array{off: array<string, list<string>>, state: string}
+     * @return array{off: array<string, list<string>>, known: bool}
      */
     public function collect(bool $marked, bool $closed): array
     {
         $kept = $this->read($this->keptPath())['off'] ?? [];
         if (! $marked) {
-            $state = match (true) {
-                ! Schema::hasTable('users') || DB::table('users')->doesntExist() => self::LOST,
-                $closed => self::UNSURE,
-                default => self::KNOWN,
-            };
+            $now = $this->snapshot();
 
-            return ['off' => $this->merge($this->snapshot(), $kept), 'state' => $state];
+            return ['off' => $this->merge($now, $kept), 'known' => ! $closed || $now === []];
         }
-        $list = $this->read($this->path()) ?? ['off' => [], 'state' => self::LOST];
+        $list = $this->read($this->path()) ?? ['off' => [], 'known' => true];
         $list['off'] = $this->merge($list['off'], $kept);
         if (! $closed) {
-            $list['off'] = $this->merge($list['off'], $this->snapshot());
-            $this->write($list['off'], $list['state']);
+            $list['off'] = $this->merge($list['off'], array_intersect_key($this->snapshot(), $list['off']));
+            $this->write($list['off'], $list['known']);
         }
 
         return $list;
     }
 
     /**
-     * Every member with something off, from the database as it is now. A table or column that does not exist yet has nothing to hide.
+     * Every member with what is off, from the database as it is now. A table or column that does not exist yet has nothing to hide.
      *
      * @return array<string, list<string>> "<id> <creation time>" => words
      */
@@ -104,18 +97,16 @@ class MemberSwitches
             if ($links !== []) {
                 $words[] = $leaves ? self::ATLAS : self::link($row->researcher_id, $people);
             }
-            if ($words !== []) {
-                $off[self::key($row)] = $words;
-            }
+            $off[self::key($row)] = $words === [] ? [self::ON] : $words;
         }
 
         return $off;
     }
 
     /** @param array<string, list<string>> $off */
-    public function write(array $off, string $state = self::KNOWN): void
+    public function write(array $off, bool $known = true): void
     {
-        $this->save($this->path(), $off, $state);
+        $this->save($this->path(), $off, $known);
     }
 
     /**
@@ -128,13 +119,13 @@ class MemberSwitches
         foreach (DB::table('users')->select(['id', 'created_at'])->orderBy('id')->cursor() as $row) {
             unset($off[self::key($row)]);
         }
-        $off === [] ? $this->remove($this->keptPath()) : $this->save($this->keptPath(), $off, self::KNOWN);
+        $off === [] ? $this->remove($this->keptPath()) : $this->save($this->keptPath(), $off, true);
     }
 
     /** @param array<string, list<string>> $off */
-    private function save(string $path, array $off, string $state): void
+    private function save(string $path, array $off, bool $known): void
     {
-        $lines = [self::HEADS[$state]];
+        $lines = [$known ? self::HEAD : self::HEAD_NOT_KNOWN];
         foreach ($off as $key => $words) {
             $lines[] = $key.' '.implode(',', $words);
         }
@@ -151,7 +142,7 @@ class MemberSwitches
         }
     }
 
-    /** @return array{off: array<string, list<string>>, state: string}|null null when there is no file. A damaged one throws. */
+    /** @return array{off: array<string, list<string>>, known: bool}|null null when there is no file. A damaged one throws. */
     private function read(string $path): ?array
     {
         clearstatcache(true, $path);
@@ -159,8 +150,8 @@ class MemberSwitches
             return null;
         }
         $lines = explode("\n", rtrim((string) @file_get_contents($path), "\n"));
-        $state = array_search(array_shift($lines), self::HEADS, true);
-        if ($state === false || array_pop($lines) !== self::END) {
+        $head = array_shift($lines);
+        if (! in_array($head, [self::HEAD, self::HEAD_NOT_KNOWN], true) || array_pop($lines) !== self::END) {
             throw new MemberSwitchesException('The list '.basename($path).', with the switches that members had turned off, could not be read. See docs/DEPLOY.md, "If a restore fails".');
         }
         $off = [];
@@ -171,7 +162,7 @@ class MemberSwitches
             $off[$m[1]] = explode(',', $m[2]);
         }
 
-        return ['off' => $off, 'state' => $state];
+        return ['off' => $off, 'known' => $head === self::HEAD];
     }
 
     /**
@@ -206,6 +197,9 @@ class MemberSwitches
             foreach ($rows as $row) {
                 $values = [];
                 foreach ($off[self::key($row)] ?? [] as $word) {
+                    if ($word === self::ON) {
+                        continue;
+                    }
                     if (str_starts_with($word, self::ATLAS)) {
                         // Two different words, from two lists, leave no link.
                         if ($row->researcher_id !== null && $word !== self::link($row->researcher_id, $people)) {
@@ -226,21 +220,26 @@ class MemberSwitches
     }
 
     /**
-     * When what members had switched off is lost: hides the photo, the directory entry, the Discord name and the link to the atlas
-     * of everybody. Each member switches on again what should be seen (R1-75, decided by Tobi on 24 December 2026).
+     * Hides every member whom the list does not know: photo, directory, Discord name and link to the atlas. Each of them switches on again
+     * what should be seen. After apply() and before the site opens.
      *
+     * @param  array<string, list<string>>  $off
      * @return int the number of members changed
      */
-    public function hideAll(): int
+    public function hideUnknown(array $off): int
     {
-        return DB::table('users')
-            ->where(function ($query): void {
-                $query->whereNotNull('researcher_id');
-                foreach (self::COLUMNS as $column) {
-                    $query->orWhere($column, true);
+        return DB::transaction(function () use ($off): int {
+            $changed = 0;
+            foreach (DB::table('users')->select(['id', 'created_at', 'researcher_id', ...array_values(self::COLUMNS)])->orderBy('id')->get() as $row) {
+                $shows = $row->researcher_id !== null || array_filter(self::COLUMNS, fn (string $column) => (bool) $row->{$column}) !== [];
+                if ($shows && ! isset($off[self::key($row)])) {
+                    DB::table('users')->where('id', $row->id)->update([...array_fill_keys(array_values(self::COLUMNS), false), 'researcher_id' => null]);
+                    $changed++;
                 }
-            })
-            ->update([...array_fill_keys(array_values(self::COLUMNS), false), 'researcher_id' => null]);
+            }
+
+            return $changed;
+        });
     }
 
     public function delete(): void
