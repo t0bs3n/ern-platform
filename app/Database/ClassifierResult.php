@@ -8,19 +8,21 @@ namespace App\Database;
  */
 final readonly class ClassifierResult
 {
+    /** @param  list<string>  $topics  Keys of `Topics`, the best one first. */
     public function __construct(
         public bool $ok,
         public ?bool $esports = null,
-        public ?string $topic = null,
+        public array $topics = [],
         public ?string $reason = null,
         public bool $stopRun = false,
         public bool $countsAsAttempt = false,
         public ?string $error = null,
     ) {}
 
-    public static function valid(bool $esports, ?string $topic, ?string $reason): self
+    /** @param  list<string>  $topics */
+    public static function valid(bool $esports, array $topics, ?string $reason): self
     {
-        return new self(true, $esports, $topic, $reason, countsAsAttempt: true);
+        return new self(true, $esports, $topics, $reason, countsAsAttempt: true);
     }
 
     public static function failed(?string $error, bool $stopRun, bool $countsAsAttempt): self

@@ -38,9 +38,10 @@ class ClassifyCandidatesTest extends TestCase
         return ['content' => [['type' => 'text', 'text' => $text]], 'stop_reason' => $stop];
     }
 
-    private static function good(string $topic = 'Psychology', bool $esports = true): string
+    /** @param  list<string>  $topics */
+    private static function good(array $topics = ['mental-health'], bool $esports = true): string
     {
-        return json_encode(['esports' => $esports, 'topic' => $topic, 'reason' => 'About players.']);
+        return json_encode(['esports' => $esports, 'topics' => $topics, 'reason' => 'About players.']);
     }
 
     private function candidate(array $attributes = []): PublicationCandidate
@@ -82,14 +83,16 @@ class ClassifyCandidatesTest extends TestCase
     public function test_a_valid_answer_is_stored_and_the_status_stays(): void
     {
         $this->on();
-        Http::fake(['api.anthropic.com/*' => Http::response(self::answer(self::good()))]);
+        Http::fake(['api.anthropic.com/*' => Http::response(self::answer(self::good(['mental-health', 'toxicity', 'education', 'integrity'])))]);
         $c = $this->candidate();
 
         $this->artisan('ern:classify-candidates')->expectsOutput('Checked 1 articles: 1 esports, 0 probably not, 0 failed.')->assertSuccessful();
 
         $c->refresh();
         $this->assertTrue($c->esports);
-        $this->assertSame('Psychology', $c->suggested_topic);
+        $this->assertSame('mental-health;toxicity;education', $c->suggested_topics);
+        $this->assertSame(['mental-health', 'toxicity', 'education'], $c->suggestedTopics());
+        $this->assertNull($c->suggested_topic);
         $this->assertSame('About players.', $c->classifier_note);
         $this->assertNotNull($c->classified_at);
         $this->assertSame(1, $c->classify_attempts);
@@ -100,34 +103,36 @@ class ClassifyCandidatesTest extends TestCase
     public function test_not_esports_stores_no_topic(): void
     {
         $this->on();
-        Http::fake(['api.anthropic.com/*' => Http::response(self::answer(self::good('Psychology', false)))]);
+        Http::fake(['api.anthropic.com/*' => Http::response(self::answer(self::good(['mental-health'], false)))]);
         $c = $this->candidate();
 
         $this->artisan('ern:classify-candidates')->expectsOutput('Checked 1 articles: 0 esports, 1 probably not, 0 failed.');
 
         $c->refresh();
         $this->assertFalse($c->esports);
-        $this->assertNull($c->suggested_topic);
+        $this->assertNull($c->suggested_topics);
+        $this->assertSame([], $c->suggestedTopics());
     }
 
-    public function test_answer_in_a_code_fence_and_other_case_topic(): void
+    public function test_an_answer_in_a_code_fence_and_in_capitals(): void
     {
         $this->on();
-        Http::fake(['api.anthropic.com/*' => Http::response(self::answer("```json\n".self::good('MEDIA and culture')."\n```"))]);
+        Http::fake(['api.anthropic.com/*' => Http::response(self::answer("```json\n".self::good(['TOXICITY'])."\n```"))]);
         $c = $this->candidate();
         $this->artisan('ern:classify-candidates');
-        $this->assertSame('Media and culture', $c->refresh()->suggested_topic);
+        $this->assertSame('toxicity', $c->refresh()->suggested_topics);
     }
 
-    public function test_unknown_topic_becomes_null_and_reason_is_cut(): void
+    public function test_an_unknown_topic_is_dropped_and_the_reason_is_cut(): void
     {
         $this->on();
         $reason = "one\x07 ".implode(' ', array_fill(0, 40, 'word'));
-        Http::fake(['api.anthropic.com/*' => Http::response(self::answer(json_encode(['esports' => true, 'topic' => 'Cooking', 'reason' => $reason])))]);
+        Http::fake(['api.anthropic.com/*' => Http::response(self::answer(json_encode(['esports' => true, 'topics' => ['cooking'], 'reason' => $reason])))]);
         $c = $this->candidate();
         $this->artisan('ern:classify-candidates');
         $c->refresh();
-        $this->assertNull($c->suggested_topic);
+        $this->assertTrue($c->esports);
+        $this->assertNull($c->suggested_topics);
         $this->assertSame(20, count(explode(' ', $c->classifier_note)));
         $this->assertStringNotContainsString("\x07", $c->classifier_note);
     }
@@ -155,6 +160,7 @@ class ClassifyCandidatesTest extends TestCase
         $this->on();
         $bodies = [
             self::answer(self::good(), 'max_tokens'),
+            self::answer('{"esports": true, "topic": "Psychology", "reason": "The form of before R9-06."}'),
             ['content' => [], 'stop_reason' => 'end_turn'],
             ['content' => [['type' => 'tool_use']], 'stop_reason' => 'end_turn'],
             ['unexpected' => true],
@@ -461,7 +467,7 @@ class ClassifyCandidatesTest extends TestCase
             sort($keys);
             $this->assertSame(['max_tokens', 'messages', 'model', 'system', 'temperature'], $keys);
             $this->assertSame('claude-haiku-5-5', $body['model']);
-            $this->assertSame(Classifier::SYSTEM, $body['system']);
+            $this->assertSame(Classifier::system(), $body['system']);
             $this->assertCount(1, $body['messages']);
             $this->assertSame('user', $body['messages'][0]['role']);
             $user = json_decode($body['messages'][0]['content'], true);

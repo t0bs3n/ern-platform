@@ -104,7 +104,7 @@ class QueueTest extends TestCase
         $this->candidate(['title' => 'D-plain', 'esports' => null]);
 
         $page = $this->actingAs($this->lead)->get('/admin/database/queue')->assertOk();
-        $page->assertSee('Suggested: esports, Psychology (earlier topic)')->assertSee('Suggested: probably not esports')->assertSee('It is about chess.');
+        $page->assertSee('Suggested: esports. Psychology (earlier topic)')->assertSee('Suggested: probably not esports')->assertSee('It is about chess.');
         $this->assertSame(3, substr_count($page->getContent(), 'Suggested: '));
     }
 
@@ -114,8 +114,8 @@ class QueueTest extends TestCase
 
         $page = $this->actingAs($this->lead)->get('/admin/database/queue')
             ->assertSee('id="q-topic-'.$c->id.'"', false)
-            ->assertSee('Choose a topic')->assertSee('Suggested: esports, Law and governance (earlier topic)')
-            ->assertSee('<option value="law-and-regulation">'.e(Topics::label('law-and-regulation')).'</option>', false)
+            ->assertSee('Choose a topic')->assertSee('Suggested: esports. Law and governance (earlier topic)')
+            ->assertSee('<option value="law-and-regulation" >'.e(Topics::label('law-and-regulation')).'</option>', false)
             ->assertDontSee('value="Law and governance"', false)->assertDontSee(' selected>', false)
             ->getContent();
         preg_match('/<select[^>]*name="topic".*?<\/select>/s', (string) $page, $select);
@@ -310,7 +310,7 @@ class QueueTest extends TestCase
         $this->actingAs($this->lead)->get('/admin/database/queue/'.$c->id)->assertOk()
             ->assertSee('Check before publishing')->assertSee('Back to the queue')->assertSee('Original title (example)')
             ->assertDontSee('name="summary"', false)
-            ->assertSee('Suggested: esports, Psychology (earlier topic)');
+            ->assertSee('Suggested: esports. Psychology (earlier topic)');
         $page = (string) $this->get('/admin/database/queue/'.$c->id)->getContent();
         $this->assertSame(0, preg_match('/id="f-(topic|theme)-[a-z0-9-]+"[^>]* checked/', $page));
 
@@ -740,5 +740,71 @@ class QueueTest extends TestCase
         $before = $count();
         array_map(fn () => $add(), range(1, 8));
         $this->assertSame($before, $count());
+    }
+
+    /** R9-06: the first suggested topic stands in the select, all of them are ticked on the check page. */
+    public function test_the_suggested_topics_are_preselected(): void
+    {
+        $c = $this->candidate(['esports' => true, 'suggested_topics' => 'toxicity;education;integrity']);
+
+        $page = (string) $this->actingAs($this->lead)->get('/admin/database/queue')->assertOk()
+            ->assertSee('Suggested: esports. '.implode('; ', array_map(Topics::label(...), ['toxicity', 'education', 'integrity'])))->getContent();
+        $this->assertSame(1, substr_count($page, ' selected>'));
+        $this->assertStringContainsString('<option value="toxicity" selected>', $page);
+
+        $page = (string) $this->get('/admin/database/queue/'.$c->id)->assertOk()->getContent();
+        preg_match_all('/id="f-topic-([a-z-]+)"[^>]* checked/', $page, $ticked);
+        $this->assertEqualsCanonicalizing(['toxicity', 'education', 'integrity'], $ticked[1]);
+        // Nothing is saved before a person presses "Publish".
+        $this->assertSame(0, Publication::count());
+        $this->assertDatabaseCount('work_topics', 0);
+    }
+
+    public function test_a_suggestion_never_overrules_a_person(): void
+    {
+        $c = $this->undone();
+        $c->forceFill(['esports' => true, 'suggested_topics' => 'education'])->save();
+        $this->get('/admin/database/queue')->assertDontSee('id="q-topic-'.$c->id.'"', false);
+        $page = (string) $this->get('/admin/database/queue/'.$c->id)->assertOk()->getContent();
+        $this->assertSame(0, preg_match('/id="f-topic-education"[^>]* checked/', $page));
+        $this->assertSame(1, preg_match('/id="f-topic-mental-health"[^>]* checked/', $page));
+
+        // Everything unticked by the person stays unticked after a refused "Publish".
+        $new = $this->candidate(['esports' => true, 'suggested_topics' => 'education']);
+        $this->followingRedirects();
+        $page = (string) $this->publish($new, ['title' => 'A title (example)', 'topics' => ['']])->assertOk()->assertSee('Choose a topic.')->getContent();
+        $this->assertSame(0, preg_match('/id="f-topic-[a-z-]+"[^>]* checked/', $page));
+    }
+
+    public function test_no_topic_is_suggested_for_an_article_that_is_not_esports_or_with_an_unknown_key(): void
+    {
+        $this->candidate(['esports' => false, 'suggested_topics' => 'education']);
+        $this->candidate(['esports' => true, 'suggested_topics' => 'cooking;Psychology']);
+
+        $this->actingAs($this->lead)->get('/admin/database/queue')->assertOk()->assertDontSee(' selected>', false)->assertDontSee('cooking');
+    }
+
+    public function test_after_a_refused_short_publish_the_choice_of_the_person_stands_not_the_suggestion(): void
+    {
+        $ticked = function (PublicationCandidate $c, string $topic): array {
+            $this->followingRedirects();
+            $page = (string) $this->publish($c, ['topic' => $topic])->assertOk()->assertSee('Check before publishing')->getContent();
+            preg_match_all('/id="f-topic-([a-z-]+)"[^>]* checked/', $page, $m);
+
+            return $m[1];
+        };
+        $suggestion = ['esports' => true, 'suggested_topics' => 'toxicity;education'];
+
+        // A new article whose year is wrong.
+        $new = $this->candidate($suggestion + ['year' => 1200]);
+        $this->assertSame(['integrity'], $ticked($new, 'integrity'));
+        $this->assertSame([], $ticked($new, ''));
+
+        // Published once, undone, and the topics removed under Entries.
+        $entry = Publication::factory()->hidden()->create(['year' => 1200]);
+        $undone = $this->candidate($suggestion + ['publication_id' => $entry->id, 'year' => 1200]);
+        $this->assertSame(['integrity'], $ticked($undone, 'integrity'));
+        $this->assertSame([], $ticked($undone, ''));
+        $this->assertDatabaseCount('work_topics', 0);
     }
 }

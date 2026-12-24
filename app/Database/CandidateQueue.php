@@ -134,9 +134,10 @@ final class CandidateQueue
         if ($validator->fails()) {
             if ($candidate->publication_id !== null) {
                 // The entry may have been corrected since: the short "Publish" leads to a page that shows it as it is now,
-                // and a full form without a mark does not get a fresh one. Nothing of the short form comes along: one topic from it
-                // would stand ticked in place of the topics of the entry.
-                $fields = $full ? $fields + [SeenStamp::FIELD => 'none'] : [];
+                // and a full form without a mark does not get a fresh one. Of the short form only the topic comes along, and only when
+                // the entry has none: otherwise it would stand ticked in place of the topics of the entry. An empty choice comes along
+                // too, so that the suggestion of the article check (R9-06) never stands in place of what the person chose.
+                $fields = $full ? $fields + [SeenStamp::FIELD => 'none'] : ($has === [] ? ['topics' => $fields['topics']] : []);
             }
 
             return new QueueOutcome('Not published: check the marked fields first.', $validator->errors()->toArray(), $fields);

@@ -290,7 +290,7 @@ The queue of articles found automatically. Nothing here is public.
 | abstract | text, nullable | The source's abstract, for the Database Lead and the classifier only. Never published. |
 | status | string(12), default `new` | `new`, `published`, `rejected`, `duplicate` |
 | esports | boolean, nullable | Classifier's answer. Null: not classified. |
-| suggested_topic | string(40), nullable | One of the six earlier topics (`Topics::EARLIER`), otherwise null. |
+| suggested_topic | string(40), nullable | One of the six earlier topics (`Topics::EARLIER`), otherwise null. Not written since R9-06: see `suggested_topics` under "Release 9". |
 | classifier_note | string(255), nullable | One short reason from the classifier. |
 | classify_attempts | unsigned tinyint, default 0 | Stops after 3. |
 | classified_at | timestamp, nullable | |
@@ -323,7 +323,7 @@ Kept 2 years (R1-39).
 
 `system_values` also holds the keys of the encrypted backup copy (R1-34, no migration): `backup_copy_sent_at` and `backup_copy_sent_file` (the last successful send: ISO time and the copy's file name, which holds only a date), `backup_copy_send_problem` and `backup_copy_seal_problem` (a fixed word such as `sign-in` or `answer-502`, never a message), their `_at` times, and `backup_copy_cleanup_problem_at`. Never the address, user or password of the storage. Not kept across a restore: the restore brings back the values of the backup, which at worst causes one extra send.
 
-`system_values` also holds the article check's keys (R2-18): `classifier.day` (UTC date of the count), `classifier.calls` (requests sent that day), `classifier.last_error` (one fixed text, never an answer, an address or a key), `classifier.last_run` (time). Only `App\Database\ClassifierStatus` reads and writes them. The check writes `esports`, `suggested_topic`, `classifier_note`, `classified_at` and `classify_attempts` of a candidate and nothing else. `suggested_topic` is filled only when the answer is esports.
+`system_values` also holds the article check's keys (R2-18): `classifier.day` (UTC date of the count), `classifier.calls` (requests sent that day), `classifier.last_error` (one fixed text, never an answer, an address or a key), `classifier.last_run` (time). Only `App\Database\ClassifierStatus` reads and writes them. The check writes `esports`, `suggested_topics`, `classifier_note`, `classified_at` and `classify_attempts` of a candidate and nothing else. `suggested_topics` is filled only when the answer is esports.
 
 `system_values` also holds three keys of the saved-search e-mails (R6-08, no migration): `digests_paused_at` (ISO time of the first refusal of a run that has not been followed by a sent e-mail), `digests_refused_user` and `digests_refused_runs` (the member whose e-mail the mail server refused with an SMTP 5xx answer and in how many runs in a row; numbers only). Only `App\Database\SearchDigestSender` writes them.
 
@@ -1717,7 +1717,7 @@ Nothing stored by a member or a feed reader is changed. An old address keeps its
 - **Saved searches** (table and browser list): `params` and `params_hash` stay as they are. New parameters (`theme`, `reviewed`) stand at the end of `toParams()` and only when they are set, so the hash of an existing search never changes. A test holds fixed hashes from before the release.
 - **Feed addresses**: the same parameters, the same rule. The `<category>` of an item is the new label, one per topic.
 - **Label**: "Psychology (earlier topic)". The select offers the 20 topics only. An earlier topic stands in it only while it is active.
-- **Article check** (R2-18): the prompt names the 20 topics and answers with one to three keys. They go into `publication_candidates.suggested_topics` (string(130), keys joined by `;`). The column `suggested_topic` is no longer written then; the queue still shows it as text for articles that wait.
+- **Article check** (R2-18): the prompt names the 20 topics and answers with one to three keys. They go into `publication_candidates.suggested_topics` (string(130), keys joined by `;`). The column `suggested_topic` is no longer written; the queue still shows it as text for articles that were checked before. *As built by R9-06:* `App\Database\Classifier::system()` builds the prompt from `resources/atlas/topics.json`; `PublicationCandidate::suggestedTopics()` reads the suggestion. The first one is preselected in the queue, all are ticked on the check page. Topics of an entry that was published before always come first.
 - **Queue**: "Publish" needs at least one topic. Articles that already wait show their old suggestion as text, not as a choice.
 - **Reading lists, saved publications, teaching readings**: they hold entry ids, not topics. Nothing changes.
 - **Merge**: topics, themes, countries, people and method of the kept entry stay. An empty kind is filled as a whole from the other entry.

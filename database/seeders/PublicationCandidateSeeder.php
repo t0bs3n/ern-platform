@@ -18,7 +18,7 @@ class PublicationCandidateSeeder extends Seeder
 
         $rows = [
             ['title' => 'Stress and recovery among invented esports players', 'esports' => true, 'suggested_topic' => 'Psychology', 'classifier_note' => null],
-            ['title' => 'Prize money rules in an invented tournament circuit', 'esports' => true, 'suggested_topic' => 'Law and governance', 'classifier_note' => null],
+            ['title' => 'Prize money rules in an invented tournament circuit', 'esports' => true, 'suggested_topics' => 'law-and-regulation;business-and-economics', 'classifier_note' => null],
             ['title' => 'An invented study that only mentions esports once', 'esports' => null, 'suggested_topic' => null, 'classifier_note' => null],
             ['title' => 'Invented chess clubs and their members', 'esports' => false, 'suggested_topic' => null, 'classifier_note' => 'About chess, not esports.'],
         ];

@@ -35,8 +35,8 @@ class PublicationCandidateFactory extends Factory
         ];
     }
 
-    public function esports(?string $topic = null, bool $esports = true): static
+    public function esports(?string $topics = null, bool $esports = true): static
     {
-        return $this->state(fn () => ['esports' => $esports, 'suggested_topic' => $topic]);
+        return $this->state(fn () => ['esports' => $esports, 'suggested_topics' => $topics]);
     }
 }
