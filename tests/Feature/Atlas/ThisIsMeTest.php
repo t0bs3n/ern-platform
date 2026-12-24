@@ -10,6 +10,7 @@ use App\Members\AnonymizeMember;
 use App\Members\AtlasLink;
 use App\Models\Researcher;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Support\MakesAtlas;
 use Tests\TestCase;
 
@@ -135,12 +137,74 @@ class ThisIsMeTest extends TestCase
     public function test_a_member_outside_the_directory_cannot_link_and_a_hidden_member_is_never_shown(): void
     {
         $hidden = $this->listed('Hana', false);
-        $this->actingAs($hidden)->get($this->page().'/this-is-me')->assertOk()->assertSee('You are not in the member directory')->assertDontSee('name="_token" value="x', false)->assertDontSee('>Cancel<', false);
+        $this->actingAs($hidden)->get($this->page().'/this-is-me')->assertOk()->assertSee('You are not in the member directory')->assertDontSee('action="'.url($this->page().'/this-is-me').'"', false)->assertDontSee('>Cancel<', false);
+        $this->actingAs($this->member)->get($this->page().'/this-is-me')->assertSee('action="'.url($this->page().'/this-is-me').'"', false);
         $this->claim($hidden)->assertSessionHas('status', AtlasLink::NOT_LISTED);
         $this->assertNull($this->linked($hidden));
         // Never made by the site: a second lock.
         $this->force($hidden, $this->person);
         $this->actingAs($this->member)->get($this->page())->assertDontSee('Member of ERN')->assertDontSee('already linked')->assertDontSee($hidden->slug);
+        // The question does not give the hidden member away either: the link left behind goes.
+        $this->claim($this->member)->assertSessionHas('status', AtlasLink::LINKED);
+        $this->assertSame([$this->person->id, null], [$this->linked($this->member), $this->linked($hidden)]);
+    }
+
+    public function test_somebody_who_left_or_was_hidden_after_the_link_blocks_nobody(): void
+    {
+        foreach (['membership_end_requested_at' => now(), 'approved_at' => null] as $column => $value) {
+            $gone = $this->listed('Gone');
+            $this->force($gone, $this->person);
+            DB::table('users')->where('id', $gone->id)->update([$column => $value]);
+            $this->claim($this->member->fresh())->assertSessionHas('status', AtlasLink::LINKED);
+            $this->assertNull($this->linked($gone));
+            $this->force($this->member, null);
+        }
+    }
+
+    public function test_asking_to_leave_and_the_removal_happen_both_or_not_at_all(): void
+    {
+        Mail::fake();
+        User::factory()->withRoles(Role::Admin)->create();
+        $this->force($this->member, $this->person);
+        $this->failAt('/^update .users. set .researcher_id/');
+        $this->actingAs($this->member->fresh())->post('/members/profile/end-membership', ['confirm' => '1'])->assertStatus(500);
+        $this->assertNull($this->member->fresh()->membership_end_requested_at);
+        $this->assertSame($this->person->id, $this->linked($this->member));
+    }
+
+    public function test_a_failed_save_says_press_again_and_logs_no_ids(): void
+    {
+        $lines = [];
+        Log::listen(function ($line) use (&$lines): void {
+            $lines[] = $line->message.json_encode($line->context);
+        });
+        $this->failAt('/^update .users. set .researcher_id/');
+        $this->claim($this->member)->assertRedirect($this->page())->assertSessionHas('status', 'Not saved. Please press again.');
+        $this->assertNull($this->linked($this->member));
+
+        $this->force($this->member, $this->person);
+        $details = ['first_name' => 'Maja', 'last_name' => 'Sample', 'institution' => 'New University (example)', 'country' => 'Germany', 'career_stage' => User::CAREER_STAGES[0]];
+        $this->failAt('/^update .users. set .researcher_id/');
+        $this->actingAs($this->member->fresh())->put('/members/profile', $details)->assertRedirect('/members/profile')->assertSessionHas('status', 'Not saved. Please press again.');
+        $this->assertTrue($this->member->fresh()->listed_in_directory);
+        $this->assertSame($this->person->id, $this->linked($this->member));
+        $this->get('/members/profile')->assertSee('New University (example)');
+        $this->assertCount(2, $lines);
+        foreach ([$this->person->slug, 'Maja', 'New University', 'researcher_id'] as $personal) {
+            $this->assertStringNotContainsString($personal, implode("\n", $lines));
+        }
+    }
+
+    /** The next statement of this kind fails once, as in a deadlock. */
+    private function failAt(string $pattern): void
+    {
+        $done = false;
+        DB::listen(function ($query) use (&$done, $pattern): void {
+            if (! $done && preg_match($pattern, $query->sql)) {
+                $done = true;
+                throw new QueryException('testing', $query->sql, [], new RuntimeException('Invented failure'));
+            }
+        });
     }
 
     // ---------- the ends of a link ----------
@@ -218,7 +282,7 @@ class ThisIsMeTest extends TestCase
         $done = false;
         // Another member is quicker, right after the look whether the person is free.
         DB::listen(function ($query) use (&$done): void {
-            if (! $done && preg_match('/^select exists.*users.*researcher_id/', $query->sql)) {
+            if (! $done && preg_match('/^select \* .*users.*where .*researcher_id/', $query->sql)) {
                 $done = true;
                 $this->force($this->member, $this->person);
             }

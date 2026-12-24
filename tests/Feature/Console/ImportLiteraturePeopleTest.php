@@ -10,6 +10,7 @@ use App\Backup\UnfinishedRestore;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\Researcher;
+use App\Models\User;
 use App\Teaching\WithdrawalRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,20 @@ class ImportLiteraturePeopleTest extends TestCase
         $this->assertStringContainsString('Objections in this file that are new: 1', $output);
         $this->assertSame('people: 2 new, 1 objected', $this->logged());
         Storage::disk('local')->assertMissing(LiteraturePeopleFile::PATH);
+    }
+
+    /** R9-25: the link is the member's own. Only an objection empties it. */
+    public function test_the_link_of_a_member_stays_through_an_import(): void
+    {
+        $this->imported('people', [$this->person()]);
+        $member = User::factory()->create(['listed_in_directory' => true]);
+        $other = User::factory()->create(['first_name' => 'Alex', 'last_name' => 'Example', 'listed_in_directory' => true]);
+        $link = fn (User $user) => DB::table('users')->where('id', $user->id)->value('researcher_id');
+        DB::table('users')->where('id', $member->id)->update(['researcher_id' => $this->p('p1001')->id]);
+        $this->imported('people', [$this->person(['institution' => 'Another Institute (example)']), $this->person(['person' => 'p1002', 'name' => 'Sam Sample', 'family_name' => 'Sample'])]);
+        $this->assertSame([$this->p('p1001')->id, null], [$link($member), $link($other)]);
+        $this->imported('people', [$this->person(['objected' => 'yes'])]);
+        $this->assertNull($link($member));
     }
 
     /** @return array<string, array{array<string, string>, string}> */

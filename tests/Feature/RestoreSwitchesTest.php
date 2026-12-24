@@ -451,6 +451,32 @@ class RestoreSwitchesTest extends TestCase
         $this->assertNull($this->linked());
     }
 
+    public function test_two_lists_that_contradict_each_other_leave_no_link(): void
+    {
+        [$a, $b] = [Researcher::factory()->withWorks(1)->create(), Researcher::factory()->withWorks(1)->create()];
+        $this->link($a);
+        $file = $this->backup();
+        $this->link($b);
+        app(MemberSwitches::class)->write([$this->member->id.' '.$this->member->created_at->getTimestamp() => ['atlas-'.$a->id.'-'.$a->created_at->getTimestamp()]]);
+        app(UnfinishedRestore::class)->begin($file);
+        // Something opened the site in between: the list of the first run says A, the database says B.
+        $this->restore($file);
+        $this->assertNull($this->linked());
+    }
+
+    public function test_an_old_list_without_the_word_changes_no_link_and_a_reused_number_is_another_person(): void
+    {
+        $person = Researcher::factory()->withWorks(1)->create();
+        $this->link($person);
+        $key = $this->member->id.' '.$this->member->created_at->getTimestamp();
+        $switches = app(MemberSwitches::class);
+        $this->assertSame(1, $switches->apply([$key => ['photo']]));
+        $this->assertSame($person->id, $this->linked());
+        $this->assertSame(0, $switches->apply([$key => ['atlas-'.$person->id.'-'.$person->created_at->getTimestamp()]]));
+        $this->assertSame(1, $switches->apply([$key => ['atlas-'.$person->id.'-'.($person->created_at->getTimestamp() - 60)]]));
+        $this->assertNull($this->linked());
+    }
+
     public function test_an_objection_after_the_backup_and_a_request_to_leave_take_the_link_too(): void
     {
         $person = Researcher::factory()->withWorks(1)->create();
