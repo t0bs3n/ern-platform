@@ -201,4 +201,14 @@ class ProposeLectureLimitsTest extends TestCase
         $this->assertSame(1, RateLimiter::attempts(LimitKey::for('proposal-net', $this->net(7))));
         $this->assertSame(1, RateLimiter::attempts(LimitKey::for('proposal-mail', 'nora@example.test')));
     }
+
+    public function test_the_site_cap_does_not_stop_a_signed_in_member(): void
+    {
+        for ($n = 0; $n < 30; $n++) {
+            RateLimiter::hit('proposal-site', 86400);
+        }
+        $this->send($this->net(1), $this->valid())->assertSessionHasErrors('limit');
+        $this->send($this->net(2), $this->valid(), User::factory()->create())->assertSessionHasNoErrors();
+        $this->assertSame(1, LectureProposal::count());
+    }
 }

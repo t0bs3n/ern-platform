@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Auth\HashedLoginRateLimiter;
 use App\Auth\Permissions;
 use App\Database\SavedLibrary;
 use App\Enums\Role;
@@ -120,7 +121,7 @@ class AppServiceProvider extends ServiceProvider
             ->response(fn (Request $request, array $headers) => AbstractClaimController::tooMany($request)));
 
         RateLimiter::for('join', fn (Request $request) => [
-            Limit::perHour(5)->by(LimitKey::for('join-ip', LimitKey::address($request))),
+            Limit::perHour(5)->by(LimitKey::for('join-ip', LimitKey::network($request))),
             Limit::perDay(3)->by(LimitKey::for('join-mail', LimitKey::email($request->input('email')))),
         ]);
 
@@ -232,23 +233,23 @@ class AppServiceProvider extends ServiceProvider
             Limit::perDay(3)->by(LimitKey::for('contact-pair', (string) $request->user()?->id, Input::text($request->route('slug')))),
         ]);
 
-        // The activation link (R1-11): ten requests a minute from one internet address.
-        RateLimiter::for('activation', fn (Request $request) => Limit::perMinute(10)->by(LimitKey::for('activation', LimitKey::address($request))));
+        // The activation link (R1-11): ten requests a minute from one network.
+        RateLimiter::for('activation', fn (Request $request) => Limit::perMinute(10)->by(LimitKey::for('activation', LimitKey::network($request))));
 
-        // "Report a problem with this entry" (R2-14): five notes an hour per internet address.
+        // "Report a problem with this entry" (R2-14): five notes an hour per network.
         // The key lives in the cache only and is never stored with a note.
-        RateLimiter::for('publication-report', fn (Request $request) => Limit::perHour(5)->by(LimitKey::for('report-ip', LimitKey::address($request))));
+        RateLimiter::for('publication-report', fn (Request $request) => Limit::perHour(5)->by(LimitKey::for('report-ip', LimitKey::network($request))));
 
-        // "Forgot your password?": per internet address, and per address asked for, so that
-        // nobody can fill a member's inbox. Per hour, so that nobody can block a member's reset for long.
+        // "Forgot your password?": per network, and per address asked for, so that
+        // nobody can fill a member's inbox (all spellings that find one account count as one, R1-72). Per hour, so that nobody can block a member's reset for long.
         RateLimiter::for('password-reset', fn (Request $request) => [
-            Limit::perHour(10)->by(LimitKey::for('reset-ip', LimitKey::address($request))),
-            Limit::perHour(3)->by(LimitKey::for('reset-mail', LimitKey::email($request->input('email')))),
+            Limit::perHour(10)->by(LimitKey::for('reset-ip', LimitKey::network($request))),
+            Limit::perHour(3)->by(LimitKey::for('reset-mail', ...resolve(HashedLoginRateLimiter::class)->identity(HashedLoginRateLimiter::address($request)))),
         ]);
 
-        // The scheduler by web address (R0-11): ten calls a minute per internet address. The route has
-        // no session, so the address is the only thing to count by (keyed hash, R1-37).
-        RateLimiter::for('run-schedule', fn (Request $request) => Limit::perMinute(10)->by(LimitKey::for('run-schedule', LimitKey::address($request))));
+        // The scheduler by web address (R0-11): ten calls a minute per network. The route has
+        // no session, so the network is the only thing to count by (keyed hash, R1-37).
+        RateLimiter::for('run-schedule', fn (Request $request) => Limit::perMinute(10)->by(LimitKey::for('run-schedule', LimitKey::network($request))));
 
         // The code at sign-in (R1-29): per account that typed the right password, 5 a minute and 50 a day.
         // A guessed code needs about 330,000 tries; 50 a day keeps that out of reach. Someone who knows the

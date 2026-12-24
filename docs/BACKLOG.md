@@ -802,6 +802,18 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Pictures: left out at first. A news post holds one picture, and for many of the old ones it is not known who owns them. The hand-over note lists them, and Tobi says which ones ERN may use.
 - Test: 69 posts, each with a body longer than its summary; every address of a post in `docs/old-site-addresses.txt` leads to its post; an edited post is not overwritten; a second run adds nothing; no post holds an `iframe` or a script; the News page with 69 posts on a phone.
 
+### [x] R1-72 Repairs from the security and privacy reviews of 24 December 2026 (2026-12-24)
+- Needs: R1-71
+- Can: The findings of the two reviews of 24 December 2026 are closed.
+- Do:
+  - "Send me my link again" for lectures never writes to a look-alike address (accents).
+  - Limits count an IPv6 block as one network. The reset limit counts all spellings of one account as one. Drafts cannot close the submission form, and the limits for the whole site do not stop members. A search uses the first ten words. The site answers for its own host name only.
+  - A member who sent "End my membership" leaves the directory, the photo address and the link on About Us at once.
+  - Records of membership decisions and expired session records are deleted in time. Admins see a line when a member list lies on the server for a day.
+  - "Delete without an e-mail" for an application that somebody else sent.
+  - The draft of the privacy policy says what the platform does.
+- Test: Each point; the address comparison and the reset limit on MariaDB; wrong roles refused for the new button.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

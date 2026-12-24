@@ -59,7 +59,7 @@ class LectureProposalController extends Controller
             return redirect()->route('teaching.propose')->with('proposed', $title);
         }
 
-        if (ProposalLimits::siteReached()) {
+        if (ProposalLimits::siteReached($member)) {
             return $this->refused('We received many proposals today. Please try again tomorrow.');
         }
 

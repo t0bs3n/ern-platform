@@ -295,7 +295,7 @@ class SubmitDraftTest extends TestCase
         $this->assertSame(substr_count($real->getContent(), 'Your draft is saved'), substr_count($robot->getContent(), 'Your draft is saved'));
         // The robot used a personal limit, and no site cap.
         $this->assertSame(1, RateLimiter::attempts(LimitKey::for('submission-mail', 'robot@example.test')));
-        $this->assertSame(1, RateLimiter::attempts('submission-site'));
+        $this->assertSame(1, RateLimiter::attempts('submission-draft-site'));
     }
 
     public function test_drafts_and_submits_share_the_network_and_address_limits(): void
@@ -335,18 +335,24 @@ class SubmitDraftTest extends TestCase
         $this->assertSame(SubmissionLimits::PER_MEMBER_PER_DAY, Submission::count());
     }
 
-    public function test_drafts_count_against_the_site_cap_and_a_robot_does_not(): void
+    public function test_drafts_have_their_own_site_cap_and_a_robot_does_not_count(): void
     {
         Mail::fake();
         $this->send(['sub_email' => 'one@example.test'], 'draft')->assertOk();
-        $this->assertSame(1, RateLimiter::attempts('submission-site'));
-        for ($i = 0; $i < SubmissionLimits::PER_SITE_PER_DAY; $i++) {
-            RateLimiter::hit('submission-site', 86400);
+        $this->assertSame(1, RateLimiter::attempts('submission-draft-site'));
+        $this->assertSame(0, RateLimiter::attempts('submission-site'));
+        for ($i = 0; $i < SubmissionLimits::DRAFTS_PER_SITE_PER_DAY; $i++) {
+            RateLimiter::hit('submission-draft-site', 86400);
         }
         $this->send(['sub_email' => 'late@example.test', 'sub_title' => 'Refused'], 'draft')->assertStatus(429)
             ->assertSee('We received many abstracts today. Please try again tomorrow.')->assertSee('Refused');
         $this->send(['sub_email' => 'robot2@example.test', 'website' => 'x'], 'draft')->assertOk()->assertSee('Your draft is saved');
         $this->assertSame(0, Submission::where('email', 'late@example.test')->count());
+
+        // Full drafts never close "Submit now" (R1-72).
+        $this->assertFalse(SubmissionLimits::siteReached(null));
+        // A signed-in member is not stopped by what strangers did.
+        $this->assertFalse(SubmissionLimits::draftsReached(User::factory()->create()));
     }
 
     public function test_typing_mistakes_use_no_limit(): void

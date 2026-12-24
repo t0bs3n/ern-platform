@@ -220,8 +220,14 @@ class EndMembershipTest extends TestCase
     public function test_the_ended_member_is_gone_from_the_directory_and_their_page_answers_404(): void
     {
         $viewer = User::factory()->create(['slug' => 'viewer-one']);
+        $this->member->forceFill(['membership_end_requested_at' => null])->save();
         $this->actingAs($viewer)->get('/members/directory')->assertOk()->assertSee('Lukas Brandt');
         $this->actingAs($viewer)->get('/members/lukas-brandt')->assertOk();
+
+        // R1-72: gone as soon as the member asked for it, before an admin confirms the ending.
+        $this->member->forceFill(['membership_end_requested_at' => now()])->save();
+        $this->actingAs($viewer)->get('/members/directory')->assertOk()->assertDontSee('Lukas')->assertDontSee('Brandt');
+        $this->actingAs($viewer)->get('/members/lukas-brandt')->assertNotFound();
 
         $this->end();
 

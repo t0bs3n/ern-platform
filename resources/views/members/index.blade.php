@@ -113,7 +113,7 @@
                             'Member since' => $me->approved_at?->format('F Y'),
                             'Status' => $me->career_stage ?: 'Not given',
                             'Listed as' => collect([$me->institution, $me->country])->filter()->implode(', ') ?: 'Not given',
-                            'Directory' => $me->listed_in_directory ? 'Visible to members' : 'Hidden',
+                            'Directory' => $me->isInDirectory() ? 'Visible to members' : 'Hidden',
                             'Discord name' => $me->discord_name ?: 'Not given',
                         ] as $label => $value)
                             <div style="grid-template-columns:7rem minmax(0,1fr)"><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>

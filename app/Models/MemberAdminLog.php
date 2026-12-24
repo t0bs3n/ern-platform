@@ -25,6 +25,9 @@ class MemberAdminLog extends Model
 
     public const END_REQUEST_CLOSED = 'end_request_closed';
 
+    // An application deleted without an e-mail (R1-72): the actor, no member, detail `application:<id>`.
+    public const APPLICATION_DELETED = 'application_deleted';
+
     // After a restore (R1-32): the restored account was ended again from the list of ended memberships.
     public const MEMBERSHIP_ENDED_AGAIN = 'ended_again';
 

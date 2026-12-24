@@ -319,4 +319,20 @@ class DirectoryTest extends TestCase
         $this->me->update(['listed_in_directory' => false]);
         (new MemberMessage($this->me->fresh(), $this->listed, 'Hi'))->assertDontSeeInHtml('/members/ada-viewer');
     }
+
+    /** R1-72: whoever sent "End my membership" is no longer shown and cannot be written to. */
+    public function test_a_member_who_asked_to_leave_is_gone_at_once(): void
+    {
+        $this->actingAs($this->me)->get('/members/directory')->assertSee('Rafael Monteiro');
+        $this->listed->forceFill(['membership_end_requested_at' => now()])->save();
+
+        $this->get('/members/directory')->assertOk()->assertDontSee('Rafael Monteiro');
+        $this->get('/members/rafael-monteiro')->assertNotFound();
+        $this->get('/members/rafael-monteiro/photo')->assertNotFound();
+        $this->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hi']);
+        Mail::assertNothingSent();
+        $this->assertFalse($this->listed->fresh()->isInDirectory());
+        $this->assertTrue($this->me->isInDirectory());
+        $this->assertFalse($this->hidden->isInDirectory());
+    }
 }

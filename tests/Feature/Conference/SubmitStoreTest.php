@@ -575,4 +575,17 @@ class SubmitStoreTest extends TestCase
             $this->assertStringNotContainsString('zq7agent', (string) json_encode($session));
         }
     }
+
+    public function test_the_site_cap_does_not_stop_a_signed_in_member(): void
+    {
+        Mail::fake();
+        for ($i = 0; $i < SubmissionLimits::PER_SITE_PER_DAY; $i++) {
+            RateLimiter::hit('submission-site', 86400);
+        }
+        $this->send($this->valid())->assertStatus(429);
+
+        $this->actingAs(User::factory()->create());
+        $this->send($this->valid())->assertOk();
+        $this->assertSame(1, Submission::count());
+    }
 }

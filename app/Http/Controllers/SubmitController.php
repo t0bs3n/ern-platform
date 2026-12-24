@@ -117,7 +117,7 @@ class SubmitController extends Controller
 
             return self::saved($conference, $email);
         }
-        if (SubmissionLimits::siteReached()) {
+        if (SubmissionLimits::draftsReached($member)) {
             return self::render($conference, 'form', $typed, $member, 429, self::notice('We received many abstracts today. Please try again tomorrow.'));
         }
 
@@ -127,7 +127,7 @@ class SubmitController extends Controller
         $token = SubmissionLink::issue($submission);
 
         SubmissionLimits::hitPersonal($request, $email, $member);
-        SubmissionLimits::hitSite();
+        SubmissionLimits::hitDrafts();
 
         // Sent at once, inside the deferred callback and never through the queue, so the link is not written into the jobs table.
         $name = (string) $conference->name;
@@ -170,7 +170,7 @@ class SubmitController extends Controller
             return self::done($conference, $typed, $email, $known->reference);
         }
 
-        if (SubmissionLimits::siteReached()) {
+        if (SubmissionLimits::siteReached($member)) {
             return self::render($conference, 'form', $typed, $member, 429, self::notice('We received many abstracts today. Please try again tomorrow.'));
         }
 

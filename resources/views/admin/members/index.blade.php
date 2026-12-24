@@ -38,6 +38,15 @@
                                 <button class="btn btn-outline x-btn-sm" type="submit">Decline<span class="x-vh"> {{ $application->first_name }} {{ $application->last_name }}</span></button>
                             </form>
                         </div>
+                        <details class="x-small">
+                            <summary>Someone else used this address<span class="x-vh"> ({{ $application->first_name }} {{ $application->last_name }})</span></summary>
+                            <p class="x-muted">If the person writes that they did not apply, delete the application. No e-mail goes out, and it cannot be undone.</p>
+                            <form method="POST" action="{{ route('admin.members.applications.destroy', $application) }}">
+                                @csrf
+                                @method('DELETE')
+                                <button class="btn btn-outline x-btn-sm" type="submit">Delete without an e-mail<span class="x-vh">: {{ $application->first_name }} {{ $application->last_name }}</span></button>
+                            </form>
+                        </details>
                     </li>
                 @endforeach
             </ul>

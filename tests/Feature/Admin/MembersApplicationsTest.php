@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Enums\Role;
 use App\Mail\ApplicationDeclined;
 use App\Mail\WelcomeMember;
+use App\Models\MemberAdminLog;
 use App\Models\MembershipApplication;
 use App\Models\MembershipDecision;
 use App\Models\User;
@@ -298,5 +299,50 @@ class MembersApplicationsTest extends TestCase
     public function test_an_unknown_application_answers_404(): void
     {
         $this->actingAs($this->admin)->post('/admin/members/applications/999999/approve')->assertNotFound();
+    }
+
+    private function deleteUrl(): string
+    {
+        return '/admin/members/applications/'.$this->application->id;
+    }
+
+    /** R1-72: somebody else typed the address. */
+    public function test_an_admin_deletes_an_application_without_an_email(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/members')->assertSee('Delete without an e-mail');
+
+        $this->withSession(['auth.password_confirmed_at' => time()])->delete($this->deleteUrl())
+            ->assertRedirect('/admin/members')->assertSessionHas('status', 'Application deleted. No e-mail was sent.');
+
+        $this->assertSame(0, MembershipApplication::count());
+        $this->assertSame(0, MembershipDecision::count());
+        Mail::assertNothingSent();
+        $line = MemberAdminLog::sole();
+        $this->assertSame(['application_deleted', $this->admin->id, null, 'application:'.$this->application->id], [$line->action, $line->actor_id, $line->member_id, $line->detail]);
+    }
+
+    public function test_deleting_an_application_needs_a_fresh_password(): void
+    {
+        $this->actingAs($this->admin)->delete($this->deleteUrl())->assertRedirect('/members/confirm-password');
+        $this->assertSame(1, MembershipApplication::count());
+    }
+
+    public function test_a_decided_application_is_not_deleted_by_hand(): void
+    {
+        $this->application->forceFill(['status' => MembershipApplication::DECLINED, 'decided_at' => now()])->save();
+        $this->actingAs($this->admin)->withSession(['auth.password_confirmed_at' => time()])->delete($this->deleteUrl())
+            ->assertSessionHas('status', 'This application was already decided.');
+        $this->assertSame(1, MembershipApplication::count());
+        $this->assertSame(0, MemberAdminLog::count());
+    }
+
+    public function test_only_admins_delete_an_application(): void
+    {
+        $this->delete($this->deleteUrl())->assertRedirect('/members/sign-in');
+        foreach ([Role::Member, Role::Editor, Role::ConferenceTeam, Role::FinalEditor, Role::Reviewer, Role::LectureTeam, Role::DatabaseLead] as $role) {
+            $this->actingAs(User::factory()->withRoles($role)->create())->withSession(['auth.password_confirmed_at' => time()])
+                ->delete($this->deleteUrl())->assertForbidden();
+        }
+        $this->assertSame(1, MembershipApplication::count());
     }
 }

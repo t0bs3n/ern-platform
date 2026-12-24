@@ -103,7 +103,7 @@ class TeamMember extends Model
     {
         $query->with(['account' => fn ($q) => $q->select([
             'id', 'first_name', 'last_name', 'institution', 'slug', 'photo_path', 'show_photo_on_about',
-            'approved_at', 'membership_ended_at', 'listed_in_directory',
+            'approved_at', 'membership_ended_at', 'membership_end_requested_at', 'listed_in_directory',
         ])]);
     }
 
@@ -135,7 +135,7 @@ class TeamMember extends Model
     /** The researcher page address, only for a linked account that is listed in the directory. */
     public function researcherSlug(): ?string
     {
-        return $this->isLinked() && $this->account->listed_in_directory && filled($this->account->slug) ? $this->account->slug : null;
+        return $this->isLinked() && $this->account->isInDirectory() && filled($this->account->slug) ? $this->account->slug : null;
     }
 
     /** The member is linked to any About Us entry. The profile shows the photo switch on this (R8-18) and reads it only then. */

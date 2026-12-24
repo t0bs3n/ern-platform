@@ -1,6 +1,6 @@
 {{-- "Is this your abstract?" (R4-35): the card of a signed-in member on an abstract page. $claim is the member's own claim or null. --}}
 @php
-    $listed = auth()->user()?->listed_in_directory && auth()->user()?->approved_at !== null;
+    $listed = (bool) auth()->user()?->isInDirectory();
 @endphp
 <div class="x-card" id="author-claim">
     <h2 class="x-card-h">Is this your abstract?</h2>
