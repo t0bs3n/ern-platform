@@ -13,8 +13,8 @@
         <h2 class="x-h2">Works waiting for a review</h2>
         <p class="x-small x-muted" style="margin:-.5rem 0 1rem">From the literature database. Decide for each work whether it belongs in the database, and correct its topics in the same step.</p>
         <nav class="x-chips" aria-label="Review lists" style="margin-bottom:1rem">
-            <a class="x-chip" href="{{ route('admin.database.review', ['list' => 'unclear']) }}"{!! $filters['list'] === 'unclear' ? ' aria-current="page"' : '' !!}>Unclear, hidden ({{ number_format($counts['unclear']) }})</a>
-            <a class="x-chip" href="{{ route('admin.database.review', ['list' => 'open']) }}"{!! $filters['list'] === 'open' ? ' aria-current="page"' : '' !!}>Not reviewed yet, public ({{ number_format($counts['open']) }})</a>
+            <a class="x-chip" href="{{ route('admin.database.review', ['list' => 'unclear']) }}"@if ($filters['list'] === 'unclear') aria-current="page" @endif>Unclear, hidden ({{ number_format($counts['unclear']) }})</a>
+            <a class="x-chip" href="{{ route('admin.database.review', ['list' => 'open']) }}"@if ($filters['list'] === 'open') aria-current="page" @endif>Not reviewed yet, public ({{ number_format($counts['open']) }})</a>
         </nav>
         <form method="GET" action="{{ route('admin.database.review') }}" class="x-filters" role="search" style="margin-bottom:1rem">
             <input type="hidden" name="list" value="{{ $filters['list'] }}">

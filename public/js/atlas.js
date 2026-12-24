@@ -250,7 +250,27 @@
         scene();
         years();
         panel();
+        announce();
     }
+
+    let saying = 0;
+
+    /** For screen readers: what is shown now, once, when nothing changes any more. Playing years and the tour stay silent. */
+    function announce() {
+        clearTimeout(saying);
+        if (!drawnOnce) {
+            drawnOnce = true;
+
+            return;
+        }
+        saying = setTimeout(() => {
+            if (!playing && state.work < 0 && $('atlas-guide').hidden) {
+                $('atlas-said').textContent = [$('atlas-crumb').textContent, yearWords(), count(chosen().length)].filter(Boolean).join(', ');
+            }
+        }, 700);
+    }
+
+    let drawnOnce = false;
 
     /** The chosen years in words, or nothing. */
     function yearWords() {
@@ -402,30 +422,15 @@
         const start = from || [width / 2, height / 2];
         const old = root.selectAll('g.x-atlas-b').data(circles, (d) => d.id);
         old.exit().remove();
-        const added = old.enter().append('g').attr('class', 'x-atlas-b').attr('tabindex', 0).attr('role', 'button')
+        const added = old.enter().append('g').attr('class', 'x-atlas-b').attr('role', 'button')
             .attr('transform', (d) => 'translate(' + (isNew ? start : [d.x, d.y]) + ')');
         added.append('circle').attr('class', 'x-atlas-o').attr('r', 0);
         added.append('circle').attr('class', 'x-atlas-f').attr('r', 0).style('pointer-events', 'none');
         added.append('g').attr('class', 'x-atlas-t');
-        const all = added.merge(old).attr('aria-label', (d) => d.name + ', ' + matches(d))
-            .on('click', (event, d) => open(d))
-            .on('keydown', (event, d) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    open(d);
-                }
-            })
-            .on('pointermove', (event, d) => {
-                if (event.pointerType === 'mouse') {
-                    tip(event, d.name, matches(d) + (d.list.length ? ', ' + Math.round(newShare(d.list) * 100) + '% since ' + recent : ''), d.about);
-                }
-                over?.(d);
-            })
-            .on('focus', (event, d) => over?.(d))
-            .on('pointerleave blur', () => {
-                hideTip();
-                over?.(null);
-            });
+        const all = added.merge(old);
+        manyDots(all, circles[0]?.id, (d) => d.name + ', ' + matches(d), open,
+            (event, d) => tip(event, d.name, matches(d) + (d.list.length ? ', ' + Math.round(newShare(d.list) * 100) + '% since ' + recent : ''), d.about));
+        all.on('pointermove.over focus.over', (event, d) => over?.(d)).on('pointerleave.over blur.over', () => over?.(null));
         all.transition().duration(TIME).attr('transform', (d) => 'translate(' + d.x + ',' + d.y + ')');
         all.select('.x-atlas-o').attr('stroke', style('--at-edge')).attr('fill', style('--at-ring')).transition().duration(TIME).attr('r', (d) => d.r);
         all.select('.x-atlas-f').attr('fill', (d) => shareColor(d.list)).transition().duration(TIME).attr('r', inner);
@@ -623,7 +628,7 @@
     }
 
     /**
-     * What many circles have in common. One stop for the Tab key, the arrows go from circle to circle in the order of the
+     * What all circles have in common. One stop for the Tab key, the arrows go from circle to circle in the order of the
      * list: hundreds of stops would be a trap.
      */
     function manyDots(dots, stop, name, open, tell) {
@@ -750,6 +755,7 @@
         const dots = root.select('.x-atlas-dots').selectAll('circle').data(drawn, (d) => d.id).join((enter) => enter.append('circle').attr('class', 'x-atlas-b').attr('role', 'button').attr('data-person', (d) => d.id))
             .attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('aria-pressed', (d) => String(d.id === me))
             .attr('fill', (d) => style(d.id === me ? '--at-sel' : d.works ? '--at-mark' : '--at-grey'))
+            .attr('stroke', (d) => (d.works || d.id === me ? null : style('--at-rim')))
             .attr('vector-effect', 'non-scaling-stroke').attr('fill-opacity', (d) => (me >= 0 && d.id !== me && !partners.has(d.id) ? 0.25 : d.works ? 0.72 : 0.5));
         const matches = (d) => (narrowed ? number(d.works) + ' of ' + count(everything.get(d.id) || 0) + (d.works === 1 ? ' matches' : ' match') : count(d.works));
         manyDots(dots, places.has(me) ? me : drawn[0]?.id, (d) => d.name + ', ' + matches(d), (d) => choose({ person: d.id === me ? -1 : d.id }),
@@ -857,7 +863,7 @@
 
         const dots = root.select('.x-atlas-dots').selectAll('circle').data(drawn, (d) => d.id).join((enter) => enter.append('circle').attr('class', 'x-atlas-b').attr('role', 'button').attr('data-country', (d) => d.id))
             .order().attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('aria-pressed', (d) => String(d.id === me))
-            .attr('fill', (d) => style(d.id === me ? '--at-sel' : d.works ? '--at-mark' : '--at-grey')).attr('stroke', '#fff').attr('stroke-width', 1.5).attr('vector-effect', 'non-scaling-stroke')
+            .attr('fill', (d) => style(d.id === me ? '--at-sel' : d.works ? '--at-mark' : '--at-grey')).attr('stroke', (d) => (d.works || d.id === me ? '#fff' : style('--at-rim'))).attr('stroke-width', 1.5).attr('vector-effect', 'non-scaling-stroke')
             .attr('fill-opacity', (d) => (mine && d.id !== me && !together.has(d.id) ? 0.25 : 0.85));
         const joint = (d) => (mine && together.has(d.id) ? number(together.get(d.id)) + ' together with ' + mine.name : '');
         const matches = (d) => (narrowed ? number(d.works) + ' of ' + count(d.all) + (d.works === 1 ? ' matches' : ' match') : count(d.all));
@@ -968,7 +974,7 @@
                 some ? el('button', { type: 'button', id: 'atlas-luck', class: 'btn btn-primary x-btn-sm', click: anyGap }, 'Surprise me with a gap') : null),
             sheet);
         [sheet.scrollLeft, sheet.scrollTop] = place;
-        head([['Where research is thin', null]], 'Numbers are works. A purple cell marks a gap: less than half of what an even mix would give. Click any cell.');
+        head([['Where research is thin', null]], 'Numbers are works. A purple cell with ▽ marks a gap: less than half of what an even mix would give. Click any cell.');
         $('atlas-key').replaceChildren(el('span', {}, some ? 'Not every gap is worth filling. Some combinations simply make little sense.' : 'No combination counts as a gap here. There are too few works to say so.'));
     }
 
@@ -1090,6 +1096,7 @@
         clearInterval(playing);
         playing = 0;
         $('atlas-play').textContent = 'Play the years';
+        announce();
     }
 
     function startYears() {
