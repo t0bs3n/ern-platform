@@ -132,6 +132,9 @@ class AtlasPageTest extends TestCase
         foreach (['topics', 'people', 'world', 'gaps'] as $question) {
             $page->assertSee('data-view="'.$question.'"', false);
         }
+        foreach (['tabs', 'chips', 'crumb', 'hint', 'stage', 'svg', 'gaps', 'zoom', 'in', 'out', 'all', 'key', 'panel', 'tip', 'load', 'list', 'gone', 'time', 'years', 'play', 'from', 'to', 'allyears'] as $id) {
+            $page->assertSee('id="atlas-'.$id.'"', false);
+        }
         // The years can be typed, not only drawn with the mouse.
         $page->assertSee('<label for="atlas-from">From year</label>', false)->assertSee('<label for="atlas-to">To year</label>', false)
             ->assertSee('Play the years')->assertSee('id="atlas-said" role="status"', false);

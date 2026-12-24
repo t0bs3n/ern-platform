@@ -16,8 +16,10 @@
     const TITLE = 0, YEAR = 1, AUTHORS = 2, VENUE = 3, ADDRESS = 4, DOI = 5, CITED = 6, TYPE = 7, REVIEWED = 8, OPEN = 9, TOPICS = 10, THEMES = 11, METHOD = 12, COUNTRIES = 13, PEOPLE = 14;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const TIME = calm ? 0 : 650;
+    // The same width as in ern.css, where the zoom buttons change their corner.
+    const phone = window.matchMedia('(max-width: 639px)');
     // So many single works are drawn. Fewer on a phone, so that a finger can hit them.
-    const most = () => (width < 620 ? 120 : 450);
+    const most = () => (phone.matches ? 120 : 450);
     const FIRST = 2010;
     // The bars begin here. Older works count in "until" and can be chosen with the fields.
     const FIRST_BAR = 2000;
@@ -442,7 +444,7 @@
             from = [circle.x, circle.y];
             choose({ topic: circle.id, theme: -1 });
         }, relatives);
-        head([[QUESTIONS.topics, null]], width < 620 ? 'Tap a circle to go inside.' : 'Each circle is a topic, sized by its number of works. Neighbors are related. Click a circle to go inside.');
+        head([[QUESTIONS.topics, null]], phone.matches ? 'Tap a circle to go inside.' : 'Each circle is a topic, sized by its number of works. Neighbors are related. Click a circle to go inside.');
         shareKey(narrowed);
     }
 
@@ -661,7 +663,7 @@
     /** Names that do not cover each other, the first ones win. Each has a box [left, top, right, bottom] and what to write. */
     function spread(names, most, factor) {
         // The zoom buttons keep their corner.
-        const boxes = factor > 1 ? [] : [width < 620 ? [width - 170, height - 64, width, height] : [width - 68, 0, width, 170]];
+        const boxes = factor > 1 ? [] : [phone.matches ? [width - 170, height - 64, width, height] : [width - 68, 0, width, 170]];
         const shown = [];
         for (const name of names) {
             if (shown.length >= most) {
@@ -729,7 +731,7 @@
         const dots = root.select('.x-atlas-dots').selectAll('circle').data(drawn, (d) => d.id).join((enter) => enter.append('circle').attr('class', 'x-atlas-b').attr('role', 'button').attr('data-person', (d) => d.id))
             .attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('aria-pressed', (d) => String(d.id === me))
             .attr('fill', (d) => style(d.id === me ? '--at-sel' : d.works ? '--at-mark' : '--at-grey'))
-            .attr('fill-opacity', (d) => (me >= 0 && d.id !== me && !partners.has(d.id) ? 0.25 : d.works ? 0.72 : 0.5));
+            .attr('vector-effect', 'non-scaling-stroke').attr('fill-opacity', (d) => (me >= 0 && d.id !== me && !partners.has(d.id) ? 0.25 : d.works ? 0.72 : 0.5));
         const matches = (d) => (narrowed ? number(d.works) + ' of ' + count(everything.get(d.id) || 0) + (d.works === 1 ? ' matches' : ' match') : count(d.works));
         manyDots(dots, places.has(me) ? me : drawn[0]?.id, (d) => d.name + ', ' + matches(d), (d) => choose({ person: d.id === me ? -1 : d.id }),
             (event, d) => tip(event, d.name, meta.people[d.id][1], matches(d)));
@@ -759,16 +761,21 @@
                 const factor = Math.max(1, Math.min(5, (width - 150) / (b - a + 60), (height - 110) / (e - c + 40)));
                 view = d3.zoomIdentity.translate(width / 2, height / 2).scale(factor).translate(-(a + b) / 2, -(c + e) / 2);
             }
-            svg.transition().duration(TIME).call(zoomer.transform, view);
+            // Inside the limits of the zoom, otherwise the drawing would jump at the first drag.
+            const stage = [[0, 0], [width, height]];
+            svg.transition().duration(TIME).call(zoomer.transform, zoomer.constrain()(view, stage, stage));
         }
 
         let hint = 'A dot is a person with at least four works, a line means they published together. Click someone.';
-        if (!drawn.length) {
+        const lines = [...partners].filter((at) => places.has(at)).length;
+        if (!meta.people.length) {
+            hint = 'Nobody has four works in the atlas yet.';
+        } else if (!drawn.length) {
             hint = 'The drawing of the people is made every night. Come back tomorrow.';
         } else if (me >= 0 && !places.has(me)) {
             hint = 'This person gets a place in the drawing tonight.';
         } else if (me >= 0) {
-            hint = partners.size ? 'Lines lead to ' + partners.size + (partners.size === 1 ? ' co-author' : ' co-authors') + ' in the atlas.' : 'No co-author with four or more works in the atlas.';
+            hint = partners.size ? 'Lines lead to ' + lines + (lines === 1 ? ' co-author' : ' co-authors') + ' in the atlas.' + (lines < partners.size ? ' The others get a place tonight.' : '') : 'No co-author with four or more works in the atlas.';
         }
         head([[me >= 0 ? nameOf.person(me) : 'People and who they write with', null]], hint);
         zoomKey(narrowed ? 'Bigger = more works that match your filters' : 'Bigger = more works');
@@ -833,9 +840,10 @@
             .order().attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('aria-pressed', (d) => String(d.id === me))
             .attr('fill', (d) => style(d.id === me ? '--at-sel' : d.works ? '--at-mark' : '--at-grey')).attr('stroke', '#fff').attr('stroke-width', 1.5).attr('vector-effect', 'non-scaling-stroke')
             .attr('fill-opacity', (d) => (mine && d.id !== me && !together.has(d.id) ? 0.25 : 0.85));
+        const joint = (d) => (mine && together.has(d.id) ? number(together.get(d.id)) + ' together with ' + mine.name : '');
         const matches = (d) => (narrowed ? number(d.works) + ' of ' + count(d.all) + (d.works === 1 ? ' matches' : ' match') : count(d.all));
-        manyDots(dots, mine ? me : drawn[0]?.id, (d) => d.name + ', ' + matches(d), (d) => choose({ country: d.id === me ? -1 : d.id }),
-            (event, d) => tip(event, d.name, matches(d), together.has(d.id) ? number(together.get(d.id)) + ' together with ' + mine.name : ''));
+        manyDots(dots, mine ? me : drawn[0]?.id, (d) => [d.name, matches(d), joint(d)].filter(Boolean).join(', '), (d) => choose({ country: d.id === me ? -1 : d.id }),
+            (event, d) => tip(event, d.name, matches(d), joint(d)));
 
         const rank = drawn.filter((d) => (mine ? d.id === me || together.has(d.id) : d.works)).sort((a, b) => (b.id === me) - (a.id === me));
         onZoom = (factor) => {
@@ -854,7 +862,8 @@
         onZoom(d3.zoomTransform(svg.node()).k);
 
         head([[mine ? mine.name : 'Where the authors work', null]], !mine ? 'The circle grows with the number of works. Click a country to see its topics, people and partners.'
-            : together.size === 1 ? 'The line shows the country it publishes with.' : together.size ? 'Lines show the ' + together.size + ' countries it publishes with.' : 'No joint work with another country yet.');
+            : together.size === 1 ? 'The line shows the country it publishes with' + (narrowed ? ' in these works.' : '.') : together.size ? 'Lines show the ' + together.size + ' countries it publishes with' + (narrowed ? ' in these works.' : '.')
+                : narrowed ? 'No joint work with another country matches your filters.' : 'No joint work with another country yet.');
         zoomKey('The country is known for ' + Math.round(meta.counts.with_country / Math.max(1, meta.counts.works) * 100) + '% of the works');
     }
 
@@ -1179,7 +1188,7 @@
         const most = found[0]?.[1] || 1;
         const gaps = state.view === 'gaps';
         const press = {
-            person: (at) => choose({ ...(state.person >= 0 || gaps ? FREE : {}), person: at, view: state.view === 'topics' || gaps ? 'people' : state.view }),
+            person: (at) => choose({ ...(gaps ? FREE : state.person >= 0 ? { topic: -1, theme: -1 } : {}), person: at, view: state.view === 'topics' || gaps ? 'people' : state.view }),
             topic: (at) => choose({ topic: at, theme: -1, view: gaps ? 'topics' : state.view }),
             theme: (at) => choose({ theme: at, view: gaps ? 'topics' : state.view }),
             country: (at) => choose({ country: at }),
@@ -1226,6 +1235,7 @@
             gapPanel(),
             list.length ? null : el('p', {}, 'Nothing matches all of this. Remove one of the filters above.'),
             ...bars('Publishes with', top(coauthors(state.person), 6), 'person', institution),
+            ...(country && !person ? bars('Publishes with', top(tally(list, COUNTRIES), 7).filter(([at]) => at !== state.country).slice(0, 6), 'country') : []),
             ...(free || topic ? [] : bars('Main topics', top(tally(list, TOPICS), 6), 'topic')),
             ...(topic && !theme && state.view !== 'topics' ? bars('Main themes', top(tally(list, THEMES), 6), 'theme') : []),
             ...(person ? [] : bars('Most works by', top(tally(list, PEOPLE), 6), 'person', institution)),
