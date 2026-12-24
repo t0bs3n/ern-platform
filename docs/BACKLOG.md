@@ -3841,7 +3841,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - The menu at 1100 pixels, at 200% text size and in the mobile menu. The plain pages linked from the drawing ("Read this as a page").
 - Test: every new public address has one h1 and a title; no `{!!` in the new views; no outside script, style, font or image; the plain list and links stand in `/atlas` without scripts.
 
-### [ ] R9-30 Release notes and check sheet
+### [x] R9-30 Release notes and check sheet (2026-12-24)
 - Model: sonnet
 - Needs: R9-29, R9-26
 - Can: A person who did not build it can check it.

@@ -309,3 +309,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-26: The pages, the import and the atlas were measured with 12,300 invented works. All but the longest list of the Database are well within the targets, and that one is close. A test keeps watch.
 - 2026-12-24 R9-27: `docs/privacy-release-9.md` lists for the board what the atlas stores about people, with eleven points to decide. The draft of the privacy policy has the matching sentences.
 - 2026-12-24 R9-29: The atlas works with the keyboard alone, with large text and on a narrow phone. The menu of the whole site no longer runs off the screen with large text. Gaps have a sign, not only a color.
+- 2026-12-24 R9-30: The check sheet for release 9: 27 tasks for a tester on staging.
