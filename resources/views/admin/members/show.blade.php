@@ -69,6 +69,21 @@
         </form>
         @endcan
 
+        @can('administer')
+            @if ($atlasPerson ?? null)
+                <div class="x-card">
+                    <h2 class="x-card-h">Page in the atlas</h2>
+                    <p class="x-small">The member said "This is me" on the page of {{ $atlasPerson->name }}@if (filled($atlasPerson->institution)), {{ $atlasPerson->institution }}@endif. Nobody checked it.</p>
+                    <form method="POST" action="{{ route('admin.members.atlas.destroy', $member) }}">
+                        @csrf
+                        @method('DELETE')
+                        <p class="x-small x-muted">Remove the link if it is the wrong person, and write to the member. The member can link again.</p>
+                        <button class="btn btn-outline" type="submit">Remove the link</button>
+                    </form>
+                </div>
+            @endif
+        @endcan
+
         <div class="x-card">
             <h2 class="x-card-h">End of membership</h2>
             @if ($errors->first('end'))

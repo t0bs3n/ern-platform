@@ -5,8 +5,8 @@
     <div>
         <h2 class="x-h2">People in the atlas</h2>
         <nav class="x-chips" aria-label="Lists of people" style="margin-bottom:1rem">
-            <a class="x-chip" href="{{ route('admin.database.people', ['list' => 'check']) }}"{!! $q === '' && $list === 'check' ? ' aria-current="page"' : '' !!}>To check ({{ number_format($counts['check']) }})</a>
-            <a class="x-chip" href="{{ route('admin.database.people', ['list' => 'all']) }}"{!! $q === '' && $list === 'all' ? ' aria-current="page"' : '' !!}>All people ({{ number_format($counts['all']) }})</a>
+            <a class="x-chip" href="{{ route('admin.database.people', ['list' => 'check']) }}"@if ($q === '' && $list === 'check') aria-current="page" @endif>To check ({{ number_format($counts['check']) }})</a>
+            <a class="x-chip" href="{{ route('admin.database.people', ['list' => 'all']) }}"@if ($q === '' && $list === 'all') aria-current="page" @endif>All people ({{ number_format($counts['all']) }})</a>
         </nav>
         <form method="GET" action="{{ route('admin.database.people') }}" class="x-filters" role="search" style="margin-bottom:.5rem">
             <label class="x-select" for="people-q"><span>Find a person</span>

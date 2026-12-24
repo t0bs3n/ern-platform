@@ -9,33 +9,45 @@ use RuntimeException;
 
 /**
  * The switches with which members hide themselves, kept through a restore (R1-63): the photo on About Us, the entry in the directory and
- * the Discord name in it. What was off before the restore is off after it. Nothing is ever switched on.
+ * the Discord name in it. What was off before the restore is off after it. Nothing is ever switched on. The link to the atlas (R9-25) is
+ * kept in the same way: a link comes back only if it is the one the member had before the restore.
  *
  * While the restore runs, the list also lies outside the database (shared/storage/app/restore-switches.txt), because a second restore after
  * a failed one starts from a half-filled database. It counts only together with the mark of an unfinished restore (UnfinishedRestore).
- * One line per member who has something off: the id, the creation time, the words of the switches. No name and no address.
+ * One line per member: the id, the creation time, the words of what is off, or "on" when nothing is. No name and no address. So the list
+ * also says whom it knows: a member of the restored backup without a line is hidden, because nobody knows what they had switched off, for
+ * example after the loss of the database (R1-75, decided by Tobi on 24 December 2026).
  *
  * A second file beside it (…-kept.txt) holds the lines of members who are missing in the restored backup: if a newer backup is restored
- * next, they are back, and what they had off is off. It counts with and without the mark, and goes after 31 days: no backup is older.
+ * next, they are back, and what they had off is off. Without it, or after its 31 days, they are hidden like everybody unknown. It counts with and without the mark, and goes after 31 days: no backup is older.
  */
 class MemberSwitches
 {
     /** The word in the file and its column. */
     private const COLUMNS = ['photo' => 'show_photo_on_about', 'directory' => 'listed_in_directory', 'discord' => 'show_discord_in_directory'];
 
+    /** The word for "no link to the atlas". With a link it is "atlas-<person>-<creation time of the person>": only this one may stay. */
+    private const ATLAS = 'atlas';
+
+    /** The word for a member who has nothing off. */
+    private const ON = 'on';
+
     private const HEAD = 'ern-restore-switches v1';
 
-    /** The first line when it is not known whether the list is complete. */
+    /** The first line when the site was down for an unknown reason: the lines may be of a half-changed database. */
     private const HEAD_NOT_KNOWN = 'ern-restore-switches v1 not-known';
 
     private const END = 'end';
 
+    private const WORD = 'on|photo|directory|discord|atlas(?:-\d+-\d+)?';
+
     private const KEEP_DAYS = 31;
 
     /**
-     * What has to be off after this restore, and whether that is known for sure. Called while the maintenance page is up. With the mark
+     * What was off before this restore, and whether that is known for sure. Called while the maintenance page is up. With the mark
      * the database is half filled, so the list of the first run counts. If something opened the site in between ($closed is false),
-     * members may have changed a switch, so the database counts too, and the result is written at once: this run may stop early.
+     * members may have changed a switch, so the database counts too, and the result is written at once: this run may stop early. Whom the
+     * list does not know stays unknown: their row came out of a backup.
      *
      * @return array{off: array<string, list<string>>, known: bool}
      */
@@ -43,13 +55,14 @@ class MemberSwitches
     {
         $kept = $this->read($this->keptPath())['off'] ?? [];
         if (! $marked) {
-            // Without tables, or over a site that was down for an unknown reason, nobody knows what is missing.
-            return ['off' => $this->merge($this->snapshot(), $kept), 'known' => ! $closed && Schema::hasTable('users')];
+            $now = $this->snapshot();
+
+            return ['off' => $this->merge($now, $kept), 'known' => ! $closed || $now === []];
         }
-        $list = $this->read($this->path()) ?? ['off' => [], 'known' => false];
+        $list = $this->read($this->path()) ?? ['off' => [], 'known' => true];
         $list['off'] = $this->merge($list['off'], $kept);
         if (! $closed) {
-            $list['off'] = $this->merge($list['off'], $this->snapshot());
+            $list['off'] = $this->merge($list['off'], array_intersect_key($this->snapshot(), $list['off']));
             $this->write($list['off'], $list['known']);
         }
 
@@ -57,7 +70,7 @@ class MemberSwitches
     }
 
     /**
-     * Every member with something off, from the database as it is now. A table or column that does not exist yet has nothing to hide.
+     * Every member with what is off, from the database as it is now. A table or column that does not exist yet has nothing to hide.
      *
      * @return array<string, list<string>> "<id> <creation time>" => words
      */
@@ -70,16 +83,21 @@ class MemberSwitches
         if ($columns === []) {
             return [];
         }
+        // A database from before R9-25 has no links, so nothing can come back that somebody removed.
+        $links = Schema::hasColumn('users', 'researcher_id') && Schema::hasTable('researchers') ? ['researcher_id'] : [];
+        $people = $links === [] ? [] : self::people();
         $off = [];
         // Whoever sent "End my membership" is shown nowhere (R1-72). A backup from before does not know it, so everything counts as off.
         $left = Schema::hasColumn('users', 'membership_end_requested_at') ? ['membership_end_requested_at'] : [];
-        foreach (DB::table('users')->select(['id', 'created_at', ...$left, ...array_values($columns)])->orderBy('id')->cursor() as $row) {
-            $words = $left !== [] && $row->membership_end_requested_at !== null
+        foreach (DB::table('users')->select(['id', 'created_at', ...$left, ...$links, ...array_values($columns)])->orderBy('id')->cursor() as $row) {
+            $leaves = $left !== [] && $row->membership_end_requested_at !== null;
+            $words = $leaves
                 ? array_keys($columns)
                 : array_keys(array_filter($columns, fn (string $column) => ! $row->{$column}));
-            if ($words !== []) {
-                $off[self::key($row)] = $words;
+            if ($links !== []) {
+                $words[] = $leaves ? self::ATLAS : self::link($row->researcher_id, $people);
             }
+            $off[self::key($row)] = $words === [] ? [self::ON] : $words;
         }
 
         return $off;
@@ -138,7 +156,7 @@ class MemberSwitches
         }
         $off = [];
         foreach ($lines as $line) {
-            if (! preg_match('/^(\d+ \d+) ((?:photo|directory|discord)(?:,(?:photo|directory|discord))*)$/', $line, $m)) {
+            if (! preg_match('/^(\d+ \d+) ((?:'.self::WORD.')(?:,(?:'.self::WORD.'))*)$/', $line, $m)) {
                 throw new MemberSwitchesException('The list '.basename($path).', with the switches that members had turned off, could not be read. See docs/DEPLOY.md, "If a restore fails".');
             }
             $off[$m[1]] = explode(',', $m[2]);
@@ -174,16 +192,48 @@ class MemberSwitches
     {
         return DB::transaction(function () use ($off): int {
             $changed = 0;
-            $rows = DB::table('users')->select(['id', 'created_at', ...array_values(self::COLUMNS)])->orderBy('id')->get();
+            $rows = DB::table('users')->select(['id', 'created_at', 'researcher_id', ...array_values(self::COLUMNS)])->orderBy('id')->get();
+            $people = self::people();
             foreach ($rows as $row) {
                 $values = [];
                 foreach ($off[self::key($row)] ?? [] as $word) {
-                    if ($row->{self::COLUMNS[$word]}) {
+                    if ($word === self::ON) {
+                        continue;
+                    }
+                    if (str_starts_with($word, self::ATLAS)) {
+                        // Two different words, from two lists, leave no link.
+                        if ($row->researcher_id !== null && $word !== self::link($row->researcher_id, $people)) {
+                            $values['researcher_id'] = null;
+                        }
+                    } elseif ($row->{self::COLUMNS[$word]}) {
                         $values[self::COLUMNS[$word]] = false;
                     }
                 }
                 if ($values !== []) {
                     DB::table('users')->where('id', $row->id)->update($values);
+                    $changed++;
+                }
+            }
+
+            return $changed;
+        });
+    }
+
+    /**
+     * Hides every member whom the list does not know: photo, directory, Discord name and link to the atlas. Each of them switches on again
+     * what should be seen. After apply() and before the site opens.
+     *
+     * @param  array<string, list<string>>  $off
+     * @return int the number of members changed
+     */
+    public function hideUnknown(array $off): int
+    {
+        return DB::transaction(function () use ($off): int {
+            $changed = 0;
+            foreach (DB::table('users')->select(['id', 'created_at', 'researcher_id', ...array_values(self::COLUMNS)])->orderBy('id')->get() as $row) {
+                $shows = $row->researcher_id !== null || array_filter(self::COLUMNS, fn (string $column) => (bool) $row->{$column}) !== [];
+                if ($shows && ! isset($off[self::key($row)])) {
+                    DB::table('users')->where('id', $row->id)->update([...array_fill_keys(array_values(self::COLUMNS), false), 'researcher_id' => null]);
                     $changed++;
                 }
             }
@@ -214,6 +264,19 @@ class MemberSwitches
         if (is_file($path) && ! @unlink($path)) {
             throw new RuntimeException('The list of the switches could not be deleted.');
         }
+    }
+
+    /** @return array<int, int> the people somebody is linked to => creation time: ids can be used again after a restore */
+    private static function people(): array
+    {
+        return DB::table('researchers')->whereIn('id', DB::table('users')->whereNotNull('researcher_id')->select('researcher_id'))
+            ->pluck('created_at', 'id')->map(fn ($at) => $at === null ? 0 : CarbonImmutable::parse($at, 'UTC')->getTimestamp())->all();
+    }
+
+    /** @param  array<int, int>  $people */
+    private static function link(mixed $id, array $people): string
+    {
+        return $id === null || ! isset($people[$id]) ? self::ATLAS : self::ATLAS.'-'.$id.'-'.$people[$id];
     }
 
     private static function key(object $row): string

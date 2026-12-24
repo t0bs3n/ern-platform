@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Atlas\People;
 use App\Atlas\PersonMatch;
 use App\Atlas\WorkPart;
+use App\Members\AtlasLink;
 use App\Models\Researcher;
 use App\Support\Input;
 use App\Support\Like;
@@ -52,14 +53,18 @@ class AtlasPeopleController extends Controller
         return view('atlas.people', ['people' => $people, 'q' => $q, 'letter' => $letter, 'letters' => $letters]);
     }
 
-    public function show(string $slug): View
+    public function show(Request $request, string $slug): View
     {
         $person = People::find($slug);
         abort_if(! $person instanceof Researcher, 404);
         $part = new WorkPart('person', $person->id);
         $numbers = $part->numbers();
 
+        // For signed-in members only (R9-25). A guest's page is made without a look at the members.
+        $member = $request->user()?->can('use-member-area') ? $request->user() : null;
+
         return view('atlas.person', [
+            'member' => $member, 'linked' => $member === null ? null : AtlasLink::memberOf($person),
             'person' => $person, 'numbers' => $numbers, 'recent' => WorkPart::recent(), 'works' => $part->paged($numbers['works']),
             'topics' => $part->count('topic'), 'people' => $part->people(20),
         ]);

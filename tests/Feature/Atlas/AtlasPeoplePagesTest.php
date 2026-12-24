@@ -182,7 +182,9 @@ class AtlasPeoplePagesTest extends TestCase
                 }
             }
         }
+        // Members see their own line on the page of a person (R9-25, ThisIsMeTest). The rest is the same for all.
         foreach ($seen as $pages) {
+            $pages = array_map(fn (string $page) => preg_replace('#\s*<p><a [^>]*>This is me</a></p>#', '', $page), $pages);
             $this->assertCount(1, array_unique($pages));
         }
     }

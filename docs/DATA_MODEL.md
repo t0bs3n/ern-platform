@@ -74,7 +74,7 @@ Other places:
 
 `AnonymizeMember::CLEARED_COLUMNS` and `REPLACED_COLUMNS` together name every column of `users`, and `REFERENCES` names every foreign key to `users`. A test fails when a new column or key is in none of them, so whoever adds one has to decide what ending a membership does to it. Member ids without a foreign key are listed in `WITHOUT_FOREIGN_KEY` (`member_mailings.refused_user_id`); a test checks that they exist and have no key.
 
-The members log gets two action words, without a migration: `membership_ended` (actor: the admin, member: the id) and `end_request_closed` ("Mark as handled"). Ids only. A repeat request to end the membership keeps the first date and sends no second e-mail, so the one-month clock cannot be reset by the member.
+The members log also knows `atlas_link_removed` (R9-35, actor: the admin, member: the id). Before that it got two action words, without a migration: `membership_ended` (actor: the admin, member: the id) and `end_request_closed` ("Mark as handled"). Ids only. A repeat request to end the membership keeps the first date and sends no second e-mail, so the one-month clock cannot be reset by the member.
 
 ## Release 1: logs and the team sign-in record (R1-38)
 
@@ -118,7 +118,7 @@ The admin role alert (a fixed e-mail to every approved admin and to the person) 
 
 `shared/storage/app/restore-before.txt` (`ern.restore_before`, `App\Backup\BeforeRestore`, R1-65): JSON with the next submission number per conference (id, creation time) and the watched roles per member id, for a second restore after a failed one. Counts only together with the mark. Deleted when the restore succeeds, or by the nightly backup after a day. No name, no address.
 
-`ern:restore-backup` reads `users.show_photo_on_about`, `users.listed_in_directory` and `users.show_discord_in_directory` before it empties the database, and switches off afterwards what was off, only where id and creation time both match, after the ended memberships and before the site comes back. It never switches anything on and leaves `updated_at` alone. In between, the list lies in `shared/storage/app/restore-switches.txt` (`ern.restore_switches`, `App\Members\MemberSwitches`): one line per member with something off, `<id> <creation time> <photo,directory,discord>`. No name and no address, readable by the owner only, not in the off-site copy. It counts only together with the mark of an unfinished restore, so that a second restore after a failed one does not believe the half-filled database. Deleted by the restore that succeeds, after the mark, or by the nightly backup when it is older than a day and no mark is there. `restore-switches-kept.txt` beside it holds the same lines for members who are missing in the restored backup: the next restore uses them, the nightly backup deletes the file after 31 days.
+`ern:restore-backup` reads `users.show_photo_on_about`, `users.listed_in_directory` and `users.show_discord_in_directory` before it empties the database, and switches off afterwards what was off, only where id and creation time both match, after the ended memberships and before the site comes back. It never switches anything on and leaves `updated_at` alone. In between, the list lies in `shared/storage/app/restore-switches.txt` (`ern.restore_switches`, `App\Members\MemberSwitches`): one line per member, `<id> <creation time> <photo,directory,discord,atlas>`, or `on` for a member with nothing off. A member of the restored backup who is not on the list is hidden: the three columns off, `researcher_id` null (R1-75). No name and no address, readable by the owner only, not in the off-site copy. It counts only together with the mark of an unfinished restore, so that a second restore after a failed one does not believe the half-filled database. Deleted by the restore that succeeds, after the mark, or by the nightly backup when it is older than a day and no mark is there. `restore-switches-kept.txt` beside it holds the same lines for members who are missing in the restored backup: the next restore uses them, the nightly backup deletes the file after 31 days.
 
 ## Release 3: withdrawn permissions after a restore (R3-32)
 
@@ -1781,7 +1781,7 @@ What an objection does not change (question 1): the name in the author line of t
 
 **As built by R9-10.** The abstracts file fills `literature_id`, `method`, topics, themes, countries and people of ERN abstracts, only where they are empty, never the status or a date, and creates nothing. The mark `people_by_hand` counts here too. The links file replaces `work_links` as a whole. The ids are stored as the file gives them, also those of hidden and merged entries: R9-15 follows the merges and leaves out what is not public.
 
-**As built by R9-13.** No migration. `/admin/database/people` (Database Lead and admins) lists the people. `App\Atlas\PeopleDesk` holds the rules, `App\Atlas\EntryPeople` the choice in the editor of an entry. Every decision carries a mark of what the page showed (name, institution, state, works, similar people who objected), and an older page changes nothing. Somebody who objected is found by a search only. ERN abstracts that are not public are counted but not named. Separating works sets `people_by_hand` on each work, and at least one work stays, because the row keeps the id of the literature database. An admin deletes the row of a person who objected after the password check. The linked member (`users.researcher_id`) does not exist yet: R9-25 adds it with its rule.
+**As built by R9-13.** No migration. `/admin/database/people` (Database Lead and admins) lists the people. `App\Atlas\PeopleDesk` holds the rules, `App\Atlas\EntryPeople` the choice in the editor of an entry. Every decision carries a mark of what the page showed (name, institution, state, works, similar people who objected), and an older page changes nothing. Somebody who objected is found by a search only. ERN abstracts that are not public are counted but not named. Separating works sets `people_by_hand` on each work, and at least one work stays, because the row keeps the id of the literature database. An admin deletes the row of a person who objected after the password check. The link of a member (`users.researcher_id`) came with R9-25: an objection empties it, separated works leave it where it is.
 
 **As built by R9-09.** Migration `2027_02_07_100000_add_people_by_hand.php`: `people_by_hand` (boolean, false) on `publications` and `conference_abstracts`. The Database Lead's changes by hand set it (R9-13). The import never adds people to a marked work, also when it has none, and never sets the mark. In a merge a marked kept entry keeps its list; a kept entry without mark and without people takes the list and the mark of the other one.
 
@@ -1800,11 +1800,11 @@ The import (`ern:import-literature people|works`, layout in `docs/DEPLOY.md`):
 
 ### publication_reports: changed
 
-`publication_id` becomes nullable. New: `about` (string(10), default `entry`): `entry`, `atlas`, `person`, `objection`. `researcher_id` (foreignId → researchers, nullable, cascadeOnDelete). Still no name, address or network address of the sender. Deleted 30 days after it was closed, as before.
+`publication_id` becomes nullable. New: `about` (string(10), default `entry`): `entry`, `wrong`, `missing`, `mixed`, `objection`. `researcher_id` (foreignId → researchers, nullable, cascadeOnDelete). Still no name, address or network address of the sender. Deleted 30 days after it was closed, as before.
 
 ### users: new column
 
-`researcher_id` (foreignId → researchers, nullable, unique, nullOnDelete). Set and emptied by the member only. Shown to signed-in members only, and only while the member is in the directory. Never in the generated files. In "Download my data" (`atlas_person`). Emptied when the membership ends (`AnonymizeMember`). A restore keeps it off for a member who had removed the link (`App\Members\MemberSwitches`, word `atlas`).
+`researcher_id` (foreignId → researchers, nullable, unique, nullOnDelete). Set by the member only (`App\Members\AtlasLink`), and only while the member is in the directory. Emptied when the member removes it, switches the directory off or asks to leave, at an objection, when the person is deleted, when an admin removes a wrong link (R9-35), and after a restore that does not know the member (R1-75). Shown to signed-in members, and to admins on the member's page in the admin area. Never in the generated files. In "Download my data" (`atlas_person`). Emptied when the membership ends (`AnonymizeMember`). After a restore only the link that the member had before it may stay (`App\Members\MemberSwitches`: the word `atlas` means no link, `atlas-<person>-<creation time of the person>` means only this one).
 
 ### The review of works
 
@@ -1886,6 +1886,6 @@ The restore (`ReapplyObjections`) finds a person only by id and creation time. O
 | `work_*` rows of a conference abstract | with the abstract |
 | `work_researchers` rows | at an objection, or when the Database Lead removes a person from a work |
 | `researchers` | rows without a work and without an objection: by the nightly run, 90 days after the last change. Rows with an objection: kept, see above |
-| `users.researcher_id` | when the member removes it, at an objection, when the membership ends |
+| `users.researcher_id` | when the member removes it, switches the directory off or asks to leave, at an objection, when the membership ends, when the person is deleted |
 | Generated files | the older build after 15 minutes; all of them at once at an objection |
 | Record file | 45 days after its month ends |

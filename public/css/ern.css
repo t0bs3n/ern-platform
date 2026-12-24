@@ -961,6 +961,9 @@ img {
   border-color: hsl(var(--primary) / 0.3);
 }
 
+/* Long words break before they run off a small screen with large text (R9-29). */
+.goals-list > *, .goal-item-content > * { min-width: 0; overflow-wrap: anywhere; }
+
 .goal-item-content {
   display: flex;
   align-items: flex-start;
@@ -1978,13 +1981,16 @@ h1[tabindex="-1"]:focus, main:focus { outline: none; }
 .main-navigation, .x-nav-right { display: none; }
 .mobile-menu-toggle { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: .5rem; }
 .main-navigation a { display: flex; align-items: center; padding: .5rem .75rem; white-space: nowrap; }
-@media (max-width: 1099px) { .site-header .container-ern { flex-direction: column; align-items: stretch; } }
-@media (min-width: 1100px) {
+/* The menu's widths are in em (1100 and 1260 pixels at the usual text size): with large text set in the browser the menu button comes earlier (R9-29). */
+@media (max-width: 68.74em) { .site-header .container-ern { flex-direction: column; align-items: stretch; } }
+@media (min-width: 68.75em) {
   .main-navigation, .x-nav-right { display: flex; }
   .mobile-menu-toggle, .mobile-menu.active { display: none; }
 }
-/* between 1024 and 1119px the seven items sit a little closer, and a mark shrinks to a dot */
-@media (min-width: 1100px) and (max-width: 1259px) {
+/* The bar grows with the text too, so that the full menu fits into it (R9-29). */
+.site-header .container-ern { max-width: max(1280px, 80rem); }
+/* up to 1259 pixels at the usual text size the items sit a little closer, and a mark shrinks to a dot */
+@media (min-width: 68.75em) and (max-width: 78.74em) {
   .site-navigation { gap: 1rem; }
   .main-navigation a { padding: .5rem .5rem; }
   .main-navigation .x-mark { font-size: 0; line-height: 0; padding: 0; width: .5rem; height: .5rem; border-radius: 50%; margin-left: .375rem; }
@@ -2583,7 +2589,7 @@ a.x-skip { color: #fff; text-decoration: none; }
 a.x-skip:hover { color: #fff; opacity: 1; }
 /* The mobile menu opens without JavaScript: the menu button is a link to #mobile-menu. */
 .mobile-menu:target { display: block; }
-@media (min-width: 1100px) { .mobile-menu:target { display: none; } }
+@media (min-width: 68.75em) { .mobile-menu:target { display: none; } }
 /* Footer headings are h2 for a correct heading order, styled like the theme's footer h4. */
 .footer-section .x-footer-h { font-size: .875rem; font-weight: 600; margin-bottom: 1rem; }
 /* Card headings are h2 for a correct heading order, styled like the mockup's card h3. */
@@ -2702,7 +2708,7 @@ a.x-tr-seg { text-decoration: none; }
 
 /* Accessibility and phone pass (R1-74). */
 /* A low or zoomed window: the open menu scrolls by itself, so its last items can be reached. */
-@media (max-width: 1099px) { .mobile-menu.active, .mobile-menu:target { max-height: calc(100vh - 5rem); max-height: calc(100dvh - 5rem); overflow-y: auto; overscroll-behavior: contain; } }
+@media (max-width: 68.74em) { .mobile-menu.active, .mobile-menu:target { max-height: calc(100vh - 5rem); max-height: calc(100dvh - 5rem); overflow-y: auto; overscroll-behavior: contain; } }
 /* Small text on the banner photos: dark enough to read (at least 4.5:1). */
 .hero-section .x-crumbs, .hero-section .conference-info, .hero-section .conference-info-item, .hero-section .news-date, .hero-section p { color: hsl(var(--foreground) / .9); }
 .hero-section .btn-outline { background: hsl(var(--background) / .85); }
@@ -2719,7 +2725,7 @@ a.x-tr-seg { text-decoration: none; }
 }
 
 /* The atlas (R9-18). The colors of the drawings: pale to strong is old to new, dark blue is what was chosen. */
-.x-atlas { --at-lo: #fbf4f9; --at-hi: #d3a0c5; --at-edge: #b9689f; --at-ring: #f3f4f7; --at-sel: #093166; --at-ink: #21242c; --at-mark: #8d3a77; --at-grey: #c3c8d2; --at-land: #eae1e8; }
+.x-atlas { --at-lo: #fbf4f9; --at-hi: #d3a0c5; --at-edge: #b9689f; --at-ring: #f3f4f7; --at-sel: #093166; --at-ink: #21242c; --at-mark: #8d3a77; --at-grey: #c3c8d2; --at-rim: #6f7888; --at-land: #eae1e8; }
 .x-atlas-note { margin: 0; padding: .75rem 1rem; border-radius: .75rem; background: hsl(var(--accent)); color: hsl(var(--foreground)); }
 .x-atlas-h { font-size: 1.5rem; margin-bottom: .5rem; }
 .x-atlas-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; margin-bottom: .75rem; }
@@ -2744,6 +2750,9 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-tabs svg { flex: none; width: 2.5rem; height: 2.5rem; padding: .625rem; border-radius: 50%; background: hsl(var(--accent)); color: hsl(var(--primary)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .x-atlas-tabs button[aria-pressed="true"] svg { background: hsl(var(--primary)); color: #fff; }
 .x-atlas-tabs b, .x-atlas-tabs small { display: block; line-height: 1.25; }
+.x-atlas-tabs span { min-width: 0; overflow-wrap: break-word; }
+@media (min-width: 640px) and (max-width: 63.99em) { .x-atlas-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 21.5em) { .x-atlas .x-atlas-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .x-atlas-tabs small { margin-top: .125rem; font-size: .8125rem; color: hsl(var(--muted-foreground)); }
 .x-atlas-chips { flex: 1 1 20rem; align-items: center; min-height: 2.75rem; }
 .x-atlas-find { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem 1.5rem; margin-bottom: .75rem; }
@@ -2794,9 +2803,12 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-start button { min-height: 2.75rem; padding: .625rem 1rem; border: 1px solid hsl(var(--border)); border-radius: .75rem; background: hsl(var(--background)); text-align: left; font-weight: 600; }
 .x-atlas-start button:hover { border-color: hsl(var(--primary)); }
 .x-atlas-start small { display: block; font-size: .875rem; font-weight: 400; color: hsl(var(--muted-foreground)); }
-.x-atlas-sort { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 1.5rem 0 .5rem; }
+.x-atlas-sort { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin: 1.5rem 0 .5rem; }
 .x-atlas-panel .x-atlas-sort h4 { margin: 0; }
-.x-atlas-sort .x-input { width: auto; }
+.x-atlas-sort .x-input { width: auto; max-width: 100%; }
+/* Long words break before they run off a small screen with large text (R9-29). */
+.x-atlas-part h1, .x-atlas-part h2, .x-atlas-part p, .x-atlas-part li, .x-atlas-part .x-check span { overflow-wrap: anywhere; min-width: 0; }
+.x-atlas-part .x-fieldset { min-width: 0; }
 .x-atlas-acts { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 .x-atlas-panel .x-atlas-acts button.btn { margin-bottom: 0; }
 .x-atlas-check { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; font-size: .875rem; }
@@ -2860,6 +2872,8 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-sheet th, .x-atlas-sheet td { padding: .375rem .5rem; border-bottom: 1px solid hsl(var(--border)); text-align: right; font-variant-numeric: tabular-nums; }
 .x-atlas-sheet thead th { vertical-align: bottom; font-weight: 500; }
 .x-atlas-sheet th:first-child { position: sticky; left: 0; min-width: 8rem; background: hsl(var(--background)); text-align: left; font-weight: 500; }
+/* A gap has a sign too, not only a color (R9-29). Screen readers hear "a gap" instead of the sign. */
+.x-atlas-gaps .x-gap::before, .x-atlas-sheet .x-gap::before { content: "▽ "; content: "▽ " / ""; font-size: .75em; }
 .x-atlas-sheet .x-gap { background: hsl(var(--accent)); color: hsl(var(--primary)); font-weight: 600; }
 .x-atlas-about { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.5rem; margin-top: 1rem; }
 @media (min-width: 1024px) {

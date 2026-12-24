@@ -31,7 +31,7 @@ use Throwable;
     'career_stage', 'interests', 'orcid', 'discord_name', 'listed_in_directory',
     'open_to_collaboration', 'show_discord_in_directory',
 ])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'photo_path'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'photo_path', 'researcher_id'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */

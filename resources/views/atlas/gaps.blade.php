@@ -47,7 +47,7 @@
             <h2 class="x-atlas-h">{{ GapTable::BY[$table->by] }}</h2>
             <div class="x-atlas-sheet" tabindex="0" role="region" aria-label="{{ GapTable::BY[$table->by] }}, table">
                 <table>
-                    <caption class="x-small x-muted">Numbers are works. Gaps stand in purple.</caption>
+                    <caption class="x-small x-muted">Numbers are works. Gaps stand in purple, with the sign ▽.</caption>
                     <thead><tr><th scope="col">Topic</th>@foreach ($table->columns as $name)<th scope="col">{{ $name }}</th>@endforeach</tr></thead>
                     <tbody>
                         @foreach ($table->cells as $topic => $row)

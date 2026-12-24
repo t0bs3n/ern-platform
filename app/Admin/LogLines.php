@@ -62,6 +62,7 @@ final class LogLines
             MemberAdminLog::TWO_FACTOR_REMOVED => 'Removed the two-factor sign-in of {member}',
             MemberAdminLog::TWO_FACTOR_RESET => 'Reset the two-factor sign-in from the server for {member}',
             MemberAdminLog::MEMBERSHIP_ENDED => 'Ended the membership of {member}',
+            MemberAdminLog::ATLAS_LINK_REMOVED => 'Removed the link of {member} to a page in the atlas',
             MemberAdminLog::END_REQUEST_CLOSED => 'Marked the request of {member} to end the membership as handled',
             MemberAdminLog::APPLICATION_DELETED => 'Deleted an application without an e-mail',
             MemberAdminLog::MEMBERSHIP_ENDED_AGAIN => 'Ended the membership of {member} again after a restore',

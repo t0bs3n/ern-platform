@@ -9,12 +9,12 @@ Never type a password, a key or anything from the real member list into Claude C
 The details of each point are further down under its task number. Merge the open pull request first.
 
 **Can be done now, no other step needed**
-- **Atlas (release 9), one question and one export:** answer question 2 (who reviews the works) in the section "Release 9" at the end of this file, and let the other chat make the export (R9-02).
+- **Atlas (release 9), three things that can start now:** find the two or three people who review the works, let the other chat make the export (R9-02), and read `docs/privacy-release-9.md` with the board (R9-28). Everything else waits for staging.
 - **Answers for all-inkl support, one ticket** (see "Questions for all-inkl support"): sent-mail copies, database logs (R8-25), SSH and dropped connections (R1-46), the Return-Path of the concern address (R1-17), the mailbox limit (R1-45; R6-17 is done).
 - **R6-16:** ask The Esports Advocate by e-mail for written permission to keep its headlines in the platform; name the editors who check the headlines. The Esports Radar and Esports Pulse only if they give written permission.
 - **R1-60 on staging (5 minutes):** before the next upload, open System, Logs, and write down the times of two lines. After the upload: System shows "Database clock: UTC. This is right.", and the same lines show exactly the same times. If one differs, change nothing and tell Claude.
 - **R1-35:** a separate SSH key for live, stored only in the `live` environment on GitHub; keep the WordPress of `alsob.de` updated.
-- **Second keeper of the backup key** (R1-33): name the board member who keeps the private key with you.
+- **Second keeper of the backup key** (R1-33): ask the second chair of the board whether they keep the private key with you, become the second admin and help on the day of the cutover (planned so on 24 December 2026).
 - **R4-25:** collect each ERNC27 sponsor's logo (PNG or JPEG) and agreement (an e-mail is enough).
 - **R4-26:** the registration details of the ERNC27 host.
 - **R8-26:** the board's list of ordinary and extraordinary members.
@@ -22,8 +22,6 @@ The details of each point are further down under its task number. Merge the open
 - **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` and import the list again (`docs/DEPLOY.md`, "Places in the program").
 - **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
 - **ERNC27 call on the current website, before 4 January 2027:** say in the call text that the deadline is the end of the day anywhere on Earth, and that revised abstracts go by e-mail to ernc@esportsresearch.net. Check that the form there stays open until 5 January, 12:59 German time.
-- **R1-72, three questions:** (1) How long is the record of a declined application kept (date and who decided, no name)? Built: 3 years. (2) Should the About Us entry of a member who has left disappear by itself? Built: the link to the member's page and the photo go, an editor removes the entry. (3) A teaching unit that was never published keeps the speaker's name and slides after the proposal is deleted. Suggestion: delete such a unit by hand when a speaker withdraws.
-- **R1-63, one question:** if a database is lost or the list of switches is damaged, nobody knows what members had switched off. Should the site then open as the backup has it (built so), or hide photo, directory entry and Discord name of all members until they switch them on again?
 
 **Waiting for answers from others**
 - **R5-25:** the ERNC28 dates, strands and the approved call text (until then the ERNC27 call text stands in).
@@ -429,10 +427,10 @@ The press part reads the public news feeds of press websites. No member data goe
 
 ## Release 9: Atlas of esports research
 
-The atlas becomes a part of the platform, with the works of the literature database behind it. One short question is still open.
+The atlas becomes a part of the platform, with the works of the literature database behind it. Both questions are answered.
 
-- **Question 2 (5 minutes).** Say "as recommended" or what you want instead. Question 1 (what an objection takes away) was answered on 24 December 2026.
-  2. Two or three people with the role "Database Lead" review the works, the unclear ones first.
+- **The questions were answered on 24 December 2026.** Question 1: what an objection takes away. Question 2, as recommended:
+  - Two or three people with the role "Database Lead" review the works, the unclear ones first.
 - **R9-02 The export from the literature database (in your other chat; can start now).**
   1. Give that chat the section "Importing the literature database" of `docs/DEPLOY.md` and the two files `resources/atlas/topics.json` and `resources/atlas/map.json` (the allowed topics, themes, methods and countries). It makes four kinds of files: people, works (in parts of at most 5,000 rows), ERN abstracts, links.
   2. Ask it for these lists, for you and not for Claude Code: works without a year, works without an author, works without a venue, and works with an `http` address that has no `https` version. Works without a year or an author stay out until they are repaired.
@@ -441,18 +439,18 @@ The atlas becomes a part of the platform, with the works of the literature datab
   5. Keep the files in the ERN folder. Never put them into Claude Code, GitHub or an e-mail: they hold real names.
   6. Tell Claude only the number of files and rows, the language codes in use, and the one page about the sources. Type `/done R9-02`.
 - **R9-28 Privacy policy (about 45 minutes, plus the board).**
-  1. When R9-27 is built, read `docs/privacy-release-9.md`.
+  1. Read `docs/privacy-release-9.md`. It is ready, with eleven points to decide. The draft of the policy (`docs/privacy-policy-draft.md`) already has the matching sentences, marked.
   2. The board adds to the policy: that the atlas names researchers from public sources, which ones, why, what is shown, how to object and what an objection changes.
-  3. Someone with data protection experience answers three questions: Is ERN's interest in the atlas a sufficient reason to name people? Do the people have to be told one by one, or is the public notice enough? Is it right that the name stays in the citation after an objection? Keep the written answer in the ERN folder.
+  3. Someone with data protection experience answers two questions: Is ERN's interest in the atlas a sufficient reason to name people? Is it right that the name stays in the citation after an objection? Keep the written answer in the ERN folder, together with your confirmation of 24 December 2026 that the public notice is enough (`docs/privacy-release-9.md`, part 9, point 1).
   4. The pre-alpha already names people today. Ask the same person whether its short note is enough until then.
-  5. Type `/done R9-28`.
+  5. Type `/done R9-28`. Claude then links the section "Researchers in the atlas" from the atlas page. This must be there before release 9 goes live.
 - **R9-31 Import and release check on staging (about two hours, plus the tester).** Staging must be reachable again.
   1. Upload to staging.
   2. In the hosting's file manager, open `ern-next/shared/storage/app/private/imports/`. Place `literature-people.csv` there: the real one, with the column `objected` filled in for everybody who objected. On GitHub: Actions, "Import the literature database", staging, people, "trial run", then "import". The file is deleted afterwards.
   3. The same with works: rename the first part to `literature-works.csv`, trial run, import. Then the next part, until all are in. Then `literature-abstracts.csv`, then `literature-links.csv`. Wait for the green tick before each next start. On staging use a small invented abstracts file (ask Claude for it) and type the word `invented`: the abstracts there are invented, and no real person may end up under one. The real file goes to live only.
   4. If a trial run names rows, repair them in the other chat and start that file again. Tell Claude only the row numbers and the short reason.
   5. The next morning, open the System page: "Atlas: made on ..." with the number of works. It should be about 9,500: the 9,886 of the old atlas without its 364 ERN abstracts. On live the abstracts that are in the platform by then come on top.
-  6. Someone who did not build it works through `docs/checks/release-9.md`. Look at ten people you know yourself: are their works really theirs?
+  6. Someone who did not build it works through `docs/checks/release-9.md`. For part 5 you choose one person together and import the people file and the first part of the works a second time: keep copies, the server deletes the files after an import. Do **not** mark this person in your people file, or they will be missing on live too. Look at ten people you know yourself: are their works really theirs?
   7. Type `/done R9-31`.
 - **R9-32 Going live (about one hour).** After the cutover (R1-23) and the database on live (R2-26).
   1. Give the people of question 2 the role "Database Lead".

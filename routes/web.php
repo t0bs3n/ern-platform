@@ -67,6 +67,7 @@ use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\AtlasController;
 use App\Http\Controllers\AtlasDataController;
+use App\Http\Controllers\AtlasMeController;
 use App\Http\Controllers\AtlasPartController;
 use App\Http\Controllers\AtlasPeopleController;
 use App\Http\Controllers\AtlasReportController;
@@ -317,6 +318,7 @@ Route::prefix('members')->group(function () {
 
     // The member's own profile (R1-12): never another member's id in these addresses.
     Route::middleware(['auth', 'can:use-member-area'])->prefix('profile')->name('members.profile')->group(function () {
+        Route::delete('atlas', [AtlasMeController::class, 'destroy'])->name('.atlas.destroy');
         Route::get('/', [ProfileController::class, 'show']);
         Route::put('/', [ProfileController::class, 'update'])->name('.update');
         Route::post('email', [ProfileController::class, 'requestEmailChange'])->middleware('throttle:5,60,email-change')->name('.email');
@@ -408,6 +410,11 @@ Route::get('atlas/countries/{code}', [AtlasPartController::class, 'country'])->w
 // People (R9-23): noindex on every answer (SecurityHeaders), no address in the session (StartSessionWithoutPrivateLinks).
 Route::get('atlas/people', [AtlasPeopleController::class, 'index'])->name('atlas.people');
 Route::get('atlas/people/{slug}', [AtlasPeopleController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('atlas.person');
+// "This is me" (R9-25), for members only. A guest is sent to the sign-in before anything is looked up.
+Route::middleware(['auth', 'can:use-member-area'])->prefix('atlas/people/{slug}/this-is-me')->where(['slug' => '[a-z0-9-]+'])->group(function () {
+    Route::get('/', [AtlasMeController::class, 'show'])->name('atlas.person.me');
+    Route::post('/', [AtlasMeController::class, 'store'])->middleware('throttle:10,60,atlas-link')->name('atlas.person.me.store');
+});
 // "Report a problem" and "I do not want to be listed" (R9-24): anybody, nothing about the sender is stored. One count with the form of the Database.
 Route::get('atlas/report', [AtlasReportController::class, 'show'])->name('atlas.report');
 Route::post('atlas/report', [AtlasReportController::class, 'send'])->middleware('throttle:publication-report')->name('atlas.report.send');
@@ -474,6 +481,9 @@ Route::prefix('admin')->middleware('admin')->group(function () {
             ->middleware(['can:administer', 'password.confirm'])->name('admin.members.end');
         Route::post('members/{member}/end', [MembersAdminController::class, 'end'])->whereNumber('member')
             ->middleware(['can:administer', 'password.confirm'])->name('admin.members.end.store');
+        // Remove a wrong link to a person in the atlas (R9-35).
+        Route::delete('members/{member}/atlas', [MembersAdminController::class, 'removeAtlasLink'])->whereNumber('member')
+            ->middleware('can:administer')->name('admin.members.atlas.destroy');
         // "Mark as handled": a request to end the membership is closed, the membership continues.
         Route::delete('members/{member}/end-request', [MembersAdminController::class, 'closeEndRequest'])->whereNumber('member')
             ->name('admin.members.end-request.destroy');

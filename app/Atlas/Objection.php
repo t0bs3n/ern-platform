@@ -31,6 +31,9 @@ final class Objection
                 'institution' => null, 'map_x' => null, 'map_y' => null,
             ])->save();
             DB::table('work_researchers')->where('researcher_id', $person->id)->delete();
+            // The link of a member (R9-25). Not read first: in an import a plain read here can be too old. The member after the person, as in
+            // App\Members\AtlasLink.
+            DB::table('users')->where('researcher_id', $person->id)->update(['researcher_id' => null]);
             // The wish is done. One with a text stays open until somebody has read it ("I also stand there as ..."), and so do other notes.
             PublicationReport::open()->where('about', PublicationReport::OBJECTION)->where('researcher_id', $person->id)->whereNull('note')
                 ->update(['status' => PublicationReport::DONE, 'closed_at' => now()]);

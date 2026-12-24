@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\UpdateRolesRequest;
 use App\Mail\ApplicationDeclined;
 use App\Mail\WelcomeMember;
 use App\Members\ApproveApplication;
+use App\Members\AtlasLink;
 use App\Members\ChangeRoles;
 use App\Members\DecisionException;
 use App\Members\DeclineApplication;
@@ -195,7 +196,7 @@ class MembersAdminController extends Controller
         // the ordinary membership (statutes § 9 (2)). Nothing changes by itself.
         $onBoard = $member->membership_kind !== MembershipKind::Ordinary && TeamMember::boardEntryOf($member);
 
-        return view('admin.members.show', ['member' => $member->load('roles'), 'onBoard' => $onBoard, 'ordinarySince' => ApplyMakeOrdinary::since($member)]);
+        return view('admin.members.show', ['member' => $member->load('roles'), 'onBoard' => $onBoard, 'ordinarySince' => ApplyMakeOrdinary::since($member), 'atlasPerson' => AtlasLink::personOf($member)]);
     }
 
     /** An admin sets the kind of membership and the honorary mark (R8-01). Gate and fresh password check are on the route. */
@@ -285,6 +286,23 @@ class MembersAdminController extends Controller
         }
 
         return redirect()->route('admin.members.index')->with('status', 'The membership has ended. The account is anonymized and signed out everywhere.');
+    }
+
+    /** An admin removes a wrong "This is me" (R9-35). Gate on the route. The member can link again. */
+    public function removeAtlasLink(Request $request, User $member): RedirectResponse
+    {
+        abort_unless($member->isApproved(), 404);
+
+        $removed = DB::transaction(function () use ($request, $member): bool {
+            $removed = AtlasLink::remove($member->id);
+            if ($removed) {
+                MemberAdminLog::write(MemberAdminLog::ATLAS_LINK_REMOVED, $request->user()->id, $member->id);
+            }
+
+            return $removed;
+        });
+
+        return redirect()->route('admin.members.show', $member)->with('status', $removed ? 'The link to the atlas is removed.' : 'There is no link to the atlas.');
     }
 
     /** Clears a request to end the membership without ending it (the request was sent by mistake and the member withdrew it). Logged. */

@@ -50,7 +50,7 @@ class ObjectionTest extends TestCase
     {
         $person = $this->person('Alex Example');
         $this->get('/admin/database/people/'.$person->id.'/objection')->assertOk()->assertSeeInOrder([
-            'Take this person out of the people view?', 'Alex Example', '4 works.', 'What happens', 'A later import does not bring them back.',
+            'Take this person out of the people view?', 'Alex Example', '4 works.', 'What happens', 'If a member linked this page to their account, that link is removed.', 'A later import does not bring them back.',
             'What stays', 'with the name in the citation', 'Before you go on', 'This cannot be undone here.', 'separate them first', 'Take out for good', 'Cancel',
         ]);
         $this->assertSame(Researcher::SHOWN, $person->fresh()->state);
@@ -220,7 +220,7 @@ class ObjectionTest extends TestCase
             }
         }
         sort($found);
-        // An open objection is closed, other notes stay (R9-24, AtlasReportTest).
-        $this->assertSame(['publication_reports.researcher_id', 'work_researchers.researcher_id'], $found);
+        // An open objection is closed, other notes stay (R9-24, AtlasReportTest). The link of a member is emptied (R9-25, ThisIsMeTest).
+        $this->assertSame(['publication_reports.researcher_id', 'users.researcher_id', 'work_researchers.researcher_id'], $found);
     }
 }

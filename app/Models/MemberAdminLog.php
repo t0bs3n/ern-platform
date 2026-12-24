@@ -25,6 +25,8 @@ class MemberAdminLog extends Model
 
     public const END_REQUEST_CLOSED = 'end_request_closed';
 
+    public const ATLAS_LINK_REMOVED = 'atlas_link_removed';
+
     // An application deleted without an e-mail (R1-72): the actor, no member, detail `application:<id>`.
     public const APPLICATION_DELETED = 'application_deleted';
 

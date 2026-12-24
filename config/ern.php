@@ -144,7 +144,7 @@ return [
     'restore_mark' => storage_path('app/restore-unfinished.txt'),
     // Held by a restore for its whole run, and by an upload and going back (scripts/server.sh). Only one of them works at a time.
     'restore_lock' => storage_path('app/restore.lock'),
-    // The switches that members had turned off, while a restore runs (R1-63, App\Members\MemberSwitches). Ids only, deleted at its end.
+    // Every member and the switches they had turned off, while a restore runs (R1-63, R1-75, App\Members\MemberSwitches). Ids only, deleted at its end.
     'restore_switches' => storage_path('app/restore-switches.txt'),
     // The number counters and roles of before a restore, while it runs (R1-65, App\Backup\BeforeRestore). No names, deleted at its end.
     'restore_before' => storage_path('app/restore-before.txt'),

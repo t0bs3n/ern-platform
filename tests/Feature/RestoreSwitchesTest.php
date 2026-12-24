@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Atlas\Objection;
 use App\Backup\SqlDumper;
 use App\Backup\UnfinishedRestore;
+use App\Enums\Role;
 use App\Members\EndMembership;
 use App\Members\MemberSwitches;
 use App\Members\ProfilePhoto;
+use App\Models\Researcher;
 use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -23,6 +26,8 @@ use Tests\TestCase;
 class RestoreSwitchesTest extends TestCase
 {
     use DatabaseMigrations;
+
+    private const OFF = ['show_photo_on_about' => false, 'listed_in_directory' => false, 'show_discord_in_directory' => false];
 
     private const ON = ['show_photo_on_about' => true, 'listed_in_directory' => true, 'show_discord_in_directory' => true];
 
@@ -111,7 +116,7 @@ class RestoreSwitchesTest extends TestCase
         $out = $this->restore($file);
 
         $this->same([$column => false] + self::ON, $this->member);
-        $this->assertStringContainsString('Switches that members had turned off are off again (photo on About Us, directory, Discord name): 1 members.', $out);
+        $this->assertStringContainsString('Switches that members had turned off are off again (photo on About Us, directory, Discord name, link to the atlas): 1 members.', $out);
         $this->assertFileDoesNotExist(config('ern.restore_switches'));
     }
 
@@ -140,10 +145,10 @@ class RestoreSwitchesTest extends TestCase
 
         $this->same($off, $hidden);
         $this->same(self::ON, $this->member);
-        $this->assertStringContainsString('Discord name): 0 members.', $out);
+        $this->assertStringContainsString('Discord name, link to the atlas): 0 members.', $out);
     }
 
-    public function test_a_member_made_after_the_backup_and_a_reused_number_change_nothing(): void
+    public function test_a_member_made_after_the_backup_and_a_reused_number_tell_nothing_about_others(): void
     {
         $file = $this->backup();
         $late = $this->person('Late', array_fill_keys(array_keys(self::ON), false));
@@ -153,7 +158,8 @@ class RestoreSwitchesTest extends TestCase
         $this->restore($file);
 
         $this->assertNull(User::find($late->id));
-        $this->same(self::ON, $this->member);
+        // What that account had off is not taken for theirs. Their own row was gone, so nobody knows what they had off.
+        $this->same(self::OFF, $this->member);
     }
 
     public function test_an_ended_member_stays_ended_and_is_not_counted(): void
@@ -167,7 +173,7 @@ class RestoreSwitchesTest extends TestCase
 
         $this->same(array_fill_keys(array_keys(self::ON), false), $this->member);
         $this->assertStringContainsString('Ended memberships applied again: 1.', $out);
-        $this->assertStringContainsString('Discord name): 0 members.', $out);
+        $this->assertStringContainsString('Discord name, link to the atlas): 0 members.', $out);
     }
 
     public function test_the_photo_address_and_the_directory_do_not_come_back(): void
@@ -197,7 +203,7 @@ class RestoreSwitchesTest extends TestCase
         $this->restore($this->brokenBackup(), 1);
 
         $text = (string) file_get_contents($path);
-        $this->assertSame("ern-restore-switches v1\n".$this->member->id.' '.$this->member->created_at->getTimestamp()." photo\nend\n", $text);
+        $this->assertSame("ern-restore-switches v1\n".$this->member->id.' '.$this->member->created_at->getTimestamp()." photo,atlas\nend\n", $text);
         $this->assertSame('0600', substr(sprintf('%o', fileperms($path)), -4));
         $this->assertTrue(app(UnfinishedRestore::class)->exists());
         $this->restore($this->brokenBackup(), 1);
@@ -273,8 +279,9 @@ class RestoreSwitchesTest extends TestCase
         }
 
         unlink($path);
-        $this->assertStringContainsString('Not all switches that were off before may be known', $this->restore($file));
+        $this->assertStringContainsString('What some members had switched off is lost', $this->restore($file));
         $this->assertFalse(app()->isDownForMaintenance());
+        $this->same(self::OFF, $this->member);
     }
 
     public function test_a_failure_while_switching_off_keeps_the_site_closed(): void
@@ -362,6 +369,18 @@ class RestoreSwitchesTest extends TestCase
         $this->same(['show_photo_on_about' => false] + self::ON, $this->member);
     }
 
+    public function test_a_half_filled_database_makes_nobody_known_who_is_not_on_the_list(): void
+    {
+        $file = $this->backup();
+        $other = $this->person('Other', self::ON);
+        app(MemberSwitches::class)->write([$other->id.' '.$other->created_at->getTimestamp() => ['on']]);
+        app(UnfinishedRestore::class)->begin($file);
+
+        // The site is open, and the row of the member came out of a backup.
+        $this->restore($file);
+        $this->same(self::OFF, $this->member);
+    }
+
     public function test_a_switch_changed_while_the_site_was_open_survives_a_run_that_stops_early(): void
     {
         $file = $this->backup();
@@ -374,8 +393,9 @@ class RestoreSwitchesTest extends TestCase
 
         $this->app->bind(SqlDumper::class, fn () => new SqlDumper);
         $out = $this->restore($file);
-        $this->same(['show_photo_on_about' => false] + self::ON, $this->member);
-        $this->assertStringContainsString('Not all switches that were off before may be known', $out);
+        // The list of the first run is gone, so everything is hidden.
+        $this->same(self::OFF, $this->member);
+        $this->assertStringContainsString('What some members had switched off is lost', $out);
     }
 
     public function test_a_list_that_cannot_be_written_stops_before_the_database_changes(): void
@@ -390,13 +410,217 @@ class RestoreSwitchesTest extends TestCase
         $this->assertFalse(app()->isDownForMaintenance());
     }
 
-    public function test_a_lost_database_says_that_the_switches_are_not_known(): void
+    public function test_after_a_lost_database_everything_is_hidden_because_the_switches_are_not_known(): void
     {
+        $this->link(Researcher::factory()->withWorks(4)->create());
+        $changed = DB::table('users')->where(fn ($query) => $query->where('show_photo_on_about', true)->orWhere('listed_in_directory', true)
+            ->orWhere('show_discord_in_directory', true))->count();
         $file = $this->backup();
         Artisan::call('db:wipe', ['--force' => true]);
 
-        $this->assertStringContainsString('Not all switches that were off before may be known', $this->restore($file));
+        $out = $this->restore($file);
+        $this->assertStringContainsString('everything of theirs is hidden now: photo on About Us, directory, Discord name and link to the atlas. Members changed: '.$changed.'.', $out);
+        $this->same(self::OFF, $this->member);
+        $this->assertNull($this->linked());
+
+        // Whoever switches something on again keeps it through the next restore.
+        DB::table('users')->where('id', $this->member->id)->update(['listed_in_directory' => true]);
+        $this->assertStringNotContainsString('is hidden now', $this->restore($this->backup()));
+        $this->same(['listed_in_directory' => true] + self::OFF, $this->member);
+    }
+
+    public function test_after_a_stopped_upload_the_members_are_still_there_and_nobody_is_hidden(): void
+    {
+        $file = $this->backup();
+        $this->member->forceFill(['show_photo_on_about' => false])->save();
+        Artisan::call('down');
+
+        $out = $this->restore($file);
+        $this->assertStringContainsString('Not all switches that were off before may be known', $out);
+        $this->assertStringNotContainsString('is lost', $out);
+        $this->same(['show_photo_on_about' => false] + self::ON, $this->member);
+    }
+
+    public function test_a_first_try_that_fails_after_a_lost_database_hides_everything_in_the_second(): void
+    {
+        $good = $this->backup();
+        $broken = $this->brokenBackup();
+        Artisan::call('db:wipe', ['--force' => true]);
+        $this->restore($broken, 1);
+
+        $this->assertStringContainsString('What some members had switched off is lost', $this->restore($good));
+        $this->same(self::OFF, $this->member);
+    }
+
+    public function test_after_a_loss_an_older_and_then_a_newer_backup_show_nobody_who_is_unknown(): void
+    {
+        $old = $this->backup();
+        $late = $this->person('Late', self::ON);
+        $newer = $this->backup();
+        $late->forceFill(['show_photo_on_about' => false])->save();
+        Artisan::call('db:wipe', ['--force' => true]);
+
+        $this->restore($old);
+        DB::table('users')->where('id', $this->member->id)->update(['listed_in_directory' => true]);
+        $this->assertStringContainsString('What some members had switched off is lost', $this->restore($newer));
+
+        $this->same(self::OFF, $late);
+        $this->same(['listed_in_directory' => true] + self::OFF, $this->member);
+    }
+
+    public function test_a_new_admin_on_an_empty_server_does_not_make_the_others_known(): void
+    {
+        $file = $this->backup();
+        Artisan::call('db:wipe', ['--force' => true]);
+        Artisan::call('migrate', ['--force' => true]);
+        $this->travel(1)->minutes();
+        User::factory()->withRoles(Role::Admin)->create();
+
+        $this->assertStringContainsString('What some members had switched off is lost', $this->restore($file));
+        $this->same(self::OFF, $this->member);
+    }
+
+    public function test_a_list_of_the_version_before_that_knows_nobody_hides_everybody(): void
+    {
+        $file = $this->backup();
+        $this->restore($this->brokenBackup(), 1);
+        file_put_contents(config('ern.restore_switches'), "ern-restore-switches v1 not-known\nend\n");
+
+        $this->restore($file);
+        $this->same(self::OFF, $this->member);
+    }
+
+    public function test_a_newer_backup_after_an_older_one_hides_nobody_who_is_known(): void
+    {
+        $old = $this->backup();
+        $late = $this->person('Late', self::ON);
+        $newer = $this->backup();
+
+        $this->restore($old);
+        $this->assertStringNotContainsString('is hidden now', $this->restore($newer));
+        $this->same(self::ON, $late);
         $this->same(self::ON, $this->member);
+    }
+
+    public function test_a_failure_while_hiding_keeps_the_site_closed(): void
+    {
+        $file = $this->backup();
+        $this->app->instance(MemberSwitches::class, new class extends MemberSwitches
+        {
+            public function hideUnknown(array $off): int
+            {
+                throw new \RuntimeException('no');
+            }
+        });
+
+        $this->restore($file, 1);
+        $this->assertTrue(app()->isDownForMaintenance());
+        $this->assertTrue(app(UnfinishedRestore::class)->exists());
+    }
+
+    private function link(?Researcher $person): void
+    {
+        DB::table('users')->where('id', $this->member->id)->update(['researcher_id' => $person?->id]);
+    }
+
+    private function linked(): ?int
+    {
+        return DB::table('users')->where('id', $this->member->id)->value('researcher_id');
+    }
+
+    public function test_a_link_to_the_atlas_that_was_removed_after_the_backup_stays_away(): void
+    {
+        $this->link(Researcher::factory()->withWorks(1)->create());
+        $file = $this->backup();
+        $this->link(null);
+
+        $this->assertStringContainsString('link to the atlas): 1 members.', $this->restore($file));
+        $this->assertNull($this->linked());
+        $this->same(self::ON, $this->member);
+    }
+
+    public function test_a_changed_link_does_not_bring_the_old_one_back_and_an_unchanged_one_stays(): void
+    {
+        [$a, $b] = [Researcher::factory()->withWorks(1)->create(), Researcher::factory()->withWorks(1)->create()];
+        $this->link($a);
+        $file = $this->backup();
+        $this->assertStringContainsString('link to the atlas): 0 members.', $this->restore($file));
+        $this->assertSame($a->id, $this->linked());
+
+        $this->link($b);
+        $this->restore($file);
+        $this->assertNull($this->linked());
+    }
+
+    public function test_a_link_removed_before_a_failed_restore_stays_away_after_the_next_one(): void
+    {
+        $person = Researcher::factory()->withWorks(1)->create();
+        $this->link($person);
+        $file = $this->backup();
+        $this->restore($this->brokenBackup(), 1);
+        $this->assertStringContainsString(' atlas-'.$person->id.'-'.$person->created_at->getTimestamp()."\n", (string) file_get_contents(config('ern.restore_switches')));
+        $this->restore($file);
+        $this->assertSame($person->id, $this->linked());
+
+        $this->link(null);
+        $this->restore($this->brokenBackup(), 1);
+        $this->restore($file);
+        $this->assertNull($this->linked());
+    }
+
+    public function test_two_lists_that_contradict_each_other_leave_no_link(): void
+    {
+        [$a, $b] = [Researcher::factory()->withWorks(1)->create(), Researcher::factory()->withWorks(1)->create()];
+        $this->link($a);
+        $file = $this->backup();
+        $this->link($b);
+        app(MemberSwitches::class)->write([$this->member->id.' '.$this->member->created_at->getTimestamp() => ['atlas-'.$a->id.'-'.$a->created_at->getTimestamp()]]);
+        app(UnfinishedRestore::class)->begin($file);
+        // Something opened the site in between: the list of the first run says A, the database says B.
+        $this->restore($file);
+        $this->assertNull($this->linked());
+    }
+
+    public function test_a_backup_from_before_the_link_existed_is_restored_without_a_link(): void
+    {
+        $file = $this->backup();
+        $text = (string) gzdecode((string) Storage::disk('backups')->get($file));
+        $this->assertStringContainsString('researcher_id', $text);
+        $this->link(Researcher::factory()->withWorks(1)->create());
+        // Nothing in this backup knows a link: the column is empty in every row.
+        $this->assertStringContainsString('link to the atlas): 0 members.', $this->restore($file));
+        $this->assertNull($this->linked());
+    }
+
+    public function test_an_old_list_without_the_word_changes_no_link_and_a_reused_number_is_another_person(): void
+    {
+        $person = Researcher::factory()->withWorks(1)->create();
+        $this->link($person);
+        $key = $this->member->id.' '.$this->member->created_at->getTimestamp();
+        $switches = app(MemberSwitches::class);
+        $this->assertSame(1, $switches->apply([$key => ['photo']]));
+        $this->assertSame($person->id, $this->linked());
+        $this->assertSame(0, $switches->apply([$key => ['atlas-'.$person->id.'-'.$person->created_at->getTimestamp()]]));
+        $this->assertSame(1, $switches->apply([$key => ['atlas-'.$person->id.'-'.($person->created_at->getTimestamp() - 60)]]));
+        $this->assertNull($this->linked());
+    }
+
+    public function test_an_objection_after_the_backup_and_a_request_to_leave_take_the_link_too(): void
+    {
+        $person = Researcher::factory()->withWorks(1)->create();
+        $this->link($person);
+        $file = $this->backup();
+        Objection::store($person);
+        $this->assertNull($this->linked());
+        $this->restore($file);
+        $this->assertNull($this->linked());
+
+        $other = Researcher::factory()->withWorks(1)->create();
+        $this->link($other);
+        $file = $this->backup();
+        $this->member->forceFill(['membership_end_requested_at' => now()])->save();
+        $this->restore($file);
+        $this->assertNull($this->linked());
     }
 
     public function test_the_output_says_that_addresses_are_old_and_names_nobody(): void

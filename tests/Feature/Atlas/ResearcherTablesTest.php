@@ -24,6 +24,7 @@ class ResearcherTablesTest extends TestCase
         $file = ['--path' => [
             'database/migrations/2027_02_06_100000_create_researcher_tables.php',
             'database/migrations/2027_02_09_100000_add_atlas_to_publication_reports.php',
+            'database/migrations/2027_02_10_100000_add_researcher_id_to_users.php',
         ], '--force' => true];
 
         Artisan::call('migrate:rollback', $file);

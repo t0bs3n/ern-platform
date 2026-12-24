@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Atlas\People;
 use App\Conference\AuthorClaims;
 use App\Conference\MemberAgenda;
 use App\Conference\MemberSubmissions;
@@ -11,6 +12,7 @@ use App\Http\Requests\ProfileRequest;
 use App\Mail\ConfirmNewEmail;
 use App\Mail\EmailChanged;
 use App\Mail\MembershipEndRequested;
+use App\Members\AtlasLink;
 use App\Members\EmailChangeLink;
 use App\Members\EndSessions;
 use App\Members\InviteByPost;
@@ -25,6 +27,8 @@ use App\Models\TeamMember;
 use App\Models\TeamSignIn;
 use App\Models\User;
 use App\Teaching\ProposalStatus;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,7 +57,11 @@ class ProfileController extends Controller
 
     public function show(Request $request): View
     {
-        $view = view('members.profile', ['member' => $request->user(), 'claims' => AuthorClaims::forMember($request->user())]);
+        $person = AtlasLink::personOf($request->user());
+        $view = view('members.profile', [
+            'member' => $request->user(), 'claims' => AuthorClaims::forMember($request->user()),
+            'atlasPerson' => $person, 'atlasPublic' => $person !== null && People::isPublic($person),
+        ]);
 
         // A photo above the hosting's upload size never reaches the photo address (the framework refuses it first), so the
         // refusal comes back as this fixed address (R8-17). Only this one word is read.
@@ -88,12 +96,27 @@ class ProfileController extends Controller
             $member->show_photo_on_about = $request->boolean('show_photo_on_about');
         }
 
-        StillMember::save($member, fn () => $member->save());
+        try {
+            $unlinked = StillMember::save($member, function () use ($member): bool {
+                $member->save();
+
+                // R9-25: a link from the atlas only while the member is in the directory. A query, because the loaded member can be older.
+                return ! $member->isInDirectory() && AtlasLink::remove($member->id);
+            });
+        } catch (QueryException|DeadlockException $e) {
+            // For example an objection to the same person of the atlas in this second. Class and code only: the message holds the details.
+            Log::warning('The details of a member could not be saved.', ['error' => $e::class, 'code' => $e->getCode()]);
+
+            return redirect()->route('members.profile')->withInput($request->safe()->all() + $request->only(['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'show_photo_on_about', 'invite_by_post']))
+                ->with('status', 'Not saved. Please press again.');
+        }
 
         // R8-04: read from the request on purpose, never through fill(). Only the signed-in member's own switch.
         $byPost(null, $member, $request->boolean('invite_by_post'));
 
-        return redirect()->route('members.profile')->with('status', 'Your details are saved.');
+        return redirect()->route('members.profile')->with('status', $unlinked
+            ? 'Your details are saved. Your link to the atlas is removed, because you are not in the member directory.'
+            : 'Your details are saved.');
     }
 
     /**
@@ -250,7 +273,12 @@ class ProfileController extends Controller
             return redirect()->route('members.profile')->with('status', 'Your request could not be sent, so you are still a member. Please try again later, or write to board@esportsresearch.net.');
         }
 
-        $member->forceFill(['membership_end_requested_at' => now()])->save();
+        // R9-25: from here on the member is not in the directory, so the link to the atlas goes in the same step. One query and not save(),
+        // so that it can be tried again: the board already has the e-mail.
+        $now = now();
+        DB::transaction(fn () => DB::table('users')->where('id', $member->id)
+            ->update(['membership_end_requested_at' => $now, 'updated_at' => $now, 'researcher_id' => null]), 3);
+        $member->refresh();
 
         return redirect()->route('members.profile')->with('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');
     }
@@ -309,6 +337,8 @@ class ProfileController extends Controller
                 'claimed_at' => $time($claim->created_at),
                 'decided_at' => $time($claim->decided_at),
             ])->values()->all(),
+            // R9-25: the person of the atlas the member is linked to. Never an id, a state or an ORCID of that person.
+            'atlas_person' => ($person = AtlasLink::personOf($member)) === null ? null : ['name' => $person->name, 'page' => $person->slug],
             'kind_of_membership' => MembershipKind::labelOf($member->membership_kind),
             'honorary_member' => (bool) $member->honorary,
             'assembly_invitations_by_post' => (bool) $member->invite_by_post,
