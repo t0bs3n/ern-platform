@@ -3638,7 +3638,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: match, no match, two matches; a hidden abstract stays hidden; no new publication appears; the withheld talks rule still holds; the links file replaces the old one or changes nothing; wrong kind is refused.
   - From R9-09: use `PublicationCells::clean()`, `WorkRows`, `ReportsImportRows` and the command that is there; the mark `people_by_hand` counts for abstracts too. The id of an abstract may not be the id of a publication, as the other way round.
 
-### [ ] R9-11 The button for the import
+### [x] R9-11 The button for the import (2026-12-24)
 - Model: opus
 - Needs: R9-10
 - Can: Tobi starts each part of the import on GitHub, trial run first.
