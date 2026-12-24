@@ -420,7 +420,7 @@ Saved as **CSV UTF-8**, named `publications.csv`. Comma or semicolon both work. 
 | venue | yes | Up to 500 characters: journal with volume and issue, publisher, or book. For a **thesis** it must read `Doctoral dissertation, Institution`, `Master's thesis, Institution` or `Bachelor's thesis, Institution`. | `Journal of Invented Studies (example), 3(1)` and `Doctoral dissertation, University of Example (example)` |
 | doi | no | **Bare**: starts with `10.`, no `https://doi.org/` in front. Stored in lower case. | `10.1234/invented.one` |
 | url | no | `https://` only, and **only when there is no DOI** (both given stops the file). Up to 2,048 characters. | `https://example.org/papers/one` |
-| language | no | One of the 53 codes: `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `no`, `da`, `fi`, `pl`, `tr`, `ru`, `zh`, `ja`, `ko`, `id`, `hr`, `el`, `ar`, `az`, `bg`, `bn`, `bs`, `ca`, `cs`, `et`, `eu`, `fa`, `gl`, `he`, `hi`, `hu`, `is`, `ka`, `kk`, `lt`, `lv`, `mk`, `mn`, `ms`, `ro`, `sk`, `sl`, `sq`, `sr`, `ta`, `th`, `uk`, `ur`, `uz`, `vi`. Empty means `en`. More codes are added when Tobi names them. | `de` |
+| language | no | One of the 20 codes: `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `sv`, `no`, `da`, `fi`, `pl`, `tr`, `ru`, `zh`, `ja`, `ko`, `id`, `hr`, `el`. Empty means `en`. More codes are added when Tobi names them. | `de` |
 | topic | no | **Leave it empty.** The database team sorts the topics later under Database, Entries ("Not sorted yet"). If filled, it must be exactly one of the 20 keys in `resources/atlas/topics.json`, for example `mental-health`. | |
 | open_access | no | `yes`, `no` or empty (capitals do not count) | `yes` |
 | abstract | no | The abstract of the publication as plain text. Separate paragraphs with an empty line. At most 10,000 characters. Shown to signed-in members only, under "Abstract from the publication". The Omeka export has none: leave the column out, and see "Loading abstracts by DOI" below. | `First paragraph.` then an empty line, then `Second paragraph.` |
@@ -681,12 +681,12 @@ Order: people, works (all parts), abstracts, links. At most 5,000 rows and 10 MB
 
 ### 1. `literature-people.csv`
 
-One row per person with at least three works in the works and abstracts files together. Somebody who objected always gets a row, also with fewer works.
+One row per person with at least three works in the works and abstracts files together.
 
 | Column | Needed | Form |
 |---|---|---|
 | person | yes | 1 to 32 letters a to z, digits, hyphen. Unique. Never used again for somebody else. |
-| name | yes | As shown, given name first, at most 150 characters, no comma, no title ("Dr.") |
+| name | yes | As shown, given name first, at most 150 characters |
 | family_name | yes | For matching, at most 100 characters |
 | institution | no | The latest one known, at most 200 characters |
 | orcid | no | `0000-0000-0000-0000`, no web address. Unique in the file. |
@@ -707,13 +707,13 @@ Without the 364 ERN conference abstracts, without the 88 that probably do not be
 |---|---|---|
 | literature_id | yes | 1 to 32 letters a to z, digits, hyphen. Unique over all parts. |
 | title | yes | At most 1,000 characters |
-| authors | yes | The full APA line as in "Importing the old database": `Example, A., & Sample, S. B.`, up to 200 authors and 2,000 characters, or one organization. A longer line uses the APA form with the first 19 authors, an ellipsis and the last one. "et al." only when the source has no more names. |
+| authors | yes | The full APA line as in "Importing the old database": `Example, A., & Sample, S. B.`, up to 200 authors, or one organization. "et al." only when the source has no more names. |
 | year | yes | Four digits, 1950 to next year. A work without a year stays out. |
 | type | yes | `article`, `book`, `chapter`, `proceedings` (conference paper), `abstract` (conference abstract of another conference), `preprint`, `report`, `thesis`, `other`. `working_paper` exists too. |
 | venue | no | At most 500 characters. Empty when unknown, never "unknown" or "n/a". Thesis: `Doctoral dissertation, Institution`, `Master's thesis, Institution`, `Bachelor's thesis, Institution`, or `Thesis, Institution` when the degree is not known. |
 | doi | no | Starts with `10.`, small letters, no web address in front, at most 255 characters. Unique over all parts. |
 | url | no | `https://` only, only when there is no DOI, at most 2,048 characters. An `http` address: try `https`; if that does not open, leave it empty. |
-| language | yes | One of the 53 two-letter codes listed in "Importing the old database", for example `en`, `de`, `id`. Unknown: `en`, and list the row for Tobi. |
+| language | yes | Two-letter code (ISO 639-1), for example `en`, `de`, `id`. Unknown: `en`, and list the row for Tobi. |
 | open_access | no | `yes`, `no` or empty |
 | keywords | no | The authors' own words, at most 12, each at most 60 characters, no comma inside one |
 | topics | no | 0 to 3 topic keys (the `key` of each topic in `resources/atlas/topics.json`). The order does not count |
@@ -757,18 +757,6 @@ The ERN conference abstracts, which the platform has already.
     from,to,kind
     w00001,w00002,cites
     w00001,a00001,similar
-
-### What the import does (people and works, R9-09)
-
-The commands are `ern:import-literature people` and `ern:import-literature works`, each with `--dry-run` for the trial run. Tobi starts them on GitHub once R9-11 is built. The files lie in `shared/storage/app/private/imports/`.
-
-- **Trial run first, for every file.** It says what the import would do and writes nothing. The trial run of the works only makes sense after the people are imported: a works row that names an unknown person refuses the file.
-- **All rows or none.** A wrong row is named by its number and a fixed word, never by its content. Correct the table, place the file again, start with a trial run.
-- **The same file can come again.** The second time nothing changes.
-- **People:** found by id, then by ORCID. A new person whose name could be somebody who objected is held: nobody sees them until the Database Lead has looked. "Same id or ORCID, but not the same name and ORCID" is listed for a check by hand. Clear these rows up before the works import: their works go to the person who is there.
-- **Works:** found by id, then by DOI, then by title, year and the first author's family name. An entry that is there keeps everything it has, also its review. Only what is empty is filled. The number of citations follows the newer day.
-- **What becomes public:** `reviewed` works, and `open` works with the mark "Not reviewed yet" as long as `literature_first_import` in `config/ern.php` is true. `unclear` works stay hidden.
-- **The file is deleted after a successful import.** After a trial run or a refusal it stays. It holds real names: delete it with the file manager if you do not go on.
 
 ### Before the files are handed over
 

@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
 // The abstract of the publication is for signed-in members only (R2-06): it never leaves through toArray or JSON.
 // Where it came from and when it was asked for (R2-27) stay inside with it.
 // The same for the id in the literature database and for who reviewed the entry (R9-03), and for the people, held ones among them (R9-08).
-#[Hidden(['abstract', 'abstract_source', 'abstract_loaded_at', 'literature_id', 'reviewed_by', 'researchers', 'people_by_hand'])]
+#[Hidden(['abstract', 'abstract_source', 'abstract_loaded_at', 'literature_id', 'reviewed_by', 'researchers'])]
 class Publication extends Model
 {
     /** @use HasFactory<PublicationFactory> */
@@ -73,14 +73,6 @@ class Publication extends Model
         'pt' => 'Portuguese', 'nl' => 'Dutch', 'sv' => 'Swedish', 'no' => 'Norwegian', 'da' => 'Danish',
         'fi' => 'Finnish', 'pl' => 'Polish', 'tr' => 'Turkish', 'ru' => 'Russian', 'zh' => 'Chinese',
         'ja' => 'Japanese', 'ko' => 'Korean', 'id' => 'Indonesian', 'hr' => 'Croatian', 'el' => 'Greek',
-        // R9-09: the literature database.
-        'ar' => 'Arabic', 'az' => 'Azerbaijani', 'bg' => 'Bulgarian', 'bn' => 'Bengali',
-        'bs' => 'Bosnian', 'ca' => 'Catalan', 'cs' => 'Czech', 'et' => 'Estonian', 'eu' => 'Basque',
-        'fa' => 'Persian', 'gl' => 'Galician', 'he' => 'Hebrew', 'hi' => 'Hindi', 'hu' => 'Hungarian',
-        'is' => 'Icelandic', 'ka' => 'Georgian', 'kk' => 'Kazakh', 'lt' => 'Lithuanian',
-        'lv' => 'Latvian', 'mk' => 'Macedonian', 'mn' => 'Mongolian', 'ms' => 'Malay', 'ro' => 'Romanian',
-        'sk' => 'Slovak', 'sl' => 'Slovenian', 'sq' => 'Albanian', 'sr' => 'Serbian', 'th' => 'Thai',
-        'uk' => 'Ukrainian', 'ur' => 'Urdu', 'uz' => 'Uzbek', 'ta' => 'Tamil', 'vi' => 'Vietnamese',
     ];
 
     /** Where the abstract of an entry came from (R2-27): the import table, a source, or the team. */
@@ -100,7 +92,6 @@ class Publication extends Model
         return [
             'year' => 'integer',
             'open_access' => 'boolean',
-            'people_by_hand' => 'boolean',
             'added_at' => 'datetime',
             'checked_at' => 'datetime',
             'abstract_loaded_at' => 'datetime',
@@ -288,18 +279,9 @@ class Publication extends Model
     {
         // After a clash the check must see what others saved since our transaction began: only a locking read does.
         $taken = fn (string $slug): bool => self::where('slug', $slug)->when($again, fn (Builder $query) => $query->sharedLock())->exists();
+        $base = rtrim(Str::limit(Str::slug(Str::ascii(self::firstSurname($authors))), 100, ''), '-') ?: 'entry';
+        $base .= '-'.$year;
 
-        return self::firstFree(self::slugBase($authors, $year), $taken);
-    }
-
-    public static function slugBase(string $authors, int $year): string
-    {
-        return (rtrim(Str::limit(Str::slug(Str::ascii(self::firstSurname($authors))), 100, ''), '-') ?: 'entry').'-'.$year;
-    }
-
-    /** @param  callable(string): bool  $taken */
-    public static function firstFree(string $base, callable $taken): string
-    {
         $candidates = array_merge([$base], array_map(fn ($l) => $base.'-'.$l, range('b', 'z')));
         foreach ($candidates as $slug) {
             if (! $taken($slug)) {

@@ -88,26 +88,26 @@ trait Work
     /** @param  array<mixed>  $keys */
     public function setTopics(array $keys): void
     {
-        $this->replaceWorkRows('work_topics', 'topic', $keys);
+        $this->replaceWorkRows('work_topics', 'topic', $keys, Topics::keys(), Topics::MAX_PER_WORK);
         $this->unsetRelation('workTopics');
     }
 
     /** @param  array<mixed>  $keys */
     public function setThemes(array $keys): void
     {
-        $this->replaceWorkRows('work_themes', 'theme', $keys);
+        $this->replaceWorkRows('work_themes', 'theme', $keys, Topics::themeKeys(), Topics::MAX_THEMES_PER_WORK);
         $this->unsetRelation('workThemes');
     }
 
     /** @param  array<mixed>  $codes */
     public function setCountries(array $codes): void
     {
-        $this->replaceWorkRows('work_countries', 'country', $codes);
+        $this->replaceWorkRows('work_countries', 'country', $codes, Countries::codes(), Countries::MAX_PER_WORK);
         $this->unsetRelation('workCountries');
     }
 
     /**
-     * The only way to connect people with a work, besides its bulk form for the import (WorkRows). Somebody who objected is refused, always. The author line of the work
+     * The only way to connect people with a work. Somebody who objected is refused, always. The author line of the work
      * is not touched: citations never come from here.
      *
      * @param  array<mixed>  $ids  Researcher ids in their order. Not every author has one, so this is no place in the author line.
@@ -183,13 +183,23 @@ trait Work
 
     /**
      * @param  array<mixed>  $values
+     * @param  list<string>  $allowed
      */
-    private function replaceWorkRows(string $table, string $column, array $values): void
+    private function replaceWorkRows(string $table, string $column, array $values, array $allowed, int $max): void
     {
         if (! $this->exists) {
             throw new LogicException('Save the work first.');
         }
-        $values = WorkRows::checked($column, $values);
+        // Compared in PHP, letter for letter: the database of the server does not tell capitals and accents apart.
+        foreach ($values as $value) {
+            if (! is_string($value) || ! in_array($value, $allowed, true)) {
+                throw new InvalidArgumentException('A '.$column.' is not in the list.');
+            }
+        }
+        $values = array_values(array_unique($values));
+        if (count($values) > $max) {
+            throw new InvalidArgumentException('At most '.$max.' per work ('.$column.').');
+        }
 
         $work = ['work_type' => $this->getMorphClass(), 'work_id' => $this->getKey()];
         DB::transaction(function () use ($table, $column, $values, $work): void {

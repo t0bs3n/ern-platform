@@ -185,7 +185,7 @@ class ResearcherTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/(researchers\(\)|\$(person|researcher)\w*->(publications|abstracts)\(\))[^;]*->(attach|sync|syncWithoutDetaching|syncWithPivotValues|toggle|save|saveMany|create|createMany|updateExistingPivot)\(/s', $code, $name);
             // Whoever names the table directly must be looked at first: these only read it, except Work.
             if (str_contains($code, 'work_researchers')) {
-                $this->assertContains(basename($name), ['Work.php', 'WorkRows.php', 'ImportWorks.php', 'Objection.php', 'People.php', 'Researcher.php', 'DeleteOldResearchers.php'], $name);
+                $this->assertContains(basename($name), ['Work.php', 'People.php', 'Researcher.php', 'DeleteOldResearchers.php'], $name);
             }
         }
         $this->assertGreaterThanOrEqual(5, $checked);

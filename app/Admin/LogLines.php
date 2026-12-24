@@ -109,7 +109,6 @@ final class LogLines
             DatabaseLog::MERGED => 'Merged {entry} into another entry',
             DatabaseLog::IMPORTED => 'Imported entries',
             DatabaseLog::COMPLETED => 'Completed entries with abstracts and keywords from the table',
-            DatabaseLog::LITERATURE_IMPORTED => 'Imported from the literature database',
             DatabaseLog::ABSTRACTS_LOADED => 'Loaded abstracts by DOI',
             default => (string) $row->action,
         };

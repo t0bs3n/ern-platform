@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Console\Concerns\ReportsImportRows;
 use App\Database\PublicationImportFile;
 use App\Members\MemberImportException;
 use App\Models\DatabaseLog;
@@ -26,7 +25,7 @@ use Throwable;
 #[Description('Import the entries of the earlier database from the CSV file on the server')]
 class ImportPublications extends Command
 {
-    use ReportsImportRows;
+    private const LIST_CAP = 50;
 
     public function handle(): int
     {
@@ -96,7 +95,21 @@ class ImportPublications extends Command
         $this->line('With an abstract: '.count(array_filter($file['rows'], fn (array $row) => $row['abstract'] !== null)));
         $this->line('With keywords: '.count(array_filter($file['rows'], fn (array $row) => $row['keywords'] !== null)));
 
-        $this->problems($file['problems']);
+        $this->line('Problems: '.count($file['problems']));
+        foreach (array_slice($file['problems'], 0, self::LIST_CAP, true) as $row => $reason) {
+            $this->line('Row '.$row.': '.$reason);
+        }
+        if (count($file['problems']) > self::LIST_CAP) {
+            $this->line('and '.(count($file['problems']) - self::LIST_CAP).' more');
+        }
+    }
+
+    /** @param  list<int>  $rows */
+    private function numbers(array $rows): string
+    {
+        $text = implode(', ', array_slice($rows, 0, self::LIST_CAP));
+
+        return count($rows) > self::LIST_CAP ? $text.' and '.(count($rows) - self::LIST_CAP).' more' : $text;
     }
 
     /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, empty: int, records: int}  $file */
