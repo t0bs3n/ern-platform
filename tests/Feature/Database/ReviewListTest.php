@@ -71,7 +71,7 @@ class ReviewListTest extends TestCase
     public function test_unknown_filter_values_are_ignored(): void
     {
         Publication::factory()->unclear()->create();
-        foreach ([['list' => 'x'], ['topic' => 'x'], ['type' => 'x'], ['year' => 'x'], ['list' => ['a']], ['q' => ['a']], ['topic' => ['a']], ['page' => 'x'], ['decided' => '-1']] as $query) {
+        foreach ([['list' => 'x'], ['topic' => 'x'], ['type' => 'x'], ['year' => 'x'], ['year' => '0000'], ['list' => ['a']], ['q' => ['a']], ['topic' => ['a']], ['page' => 'x'], ['decided' => '-1']] as $query) {
             $this->assertCount(1, $this->titles($query), json_encode($query));
         }
     }
@@ -82,6 +82,15 @@ class ReviewListTest extends TestCase
         $this->assertCount(20, $this->titles([]));
         $this->page(['year' => '2020'])->assertSee('year=2020&amp;page=2', false);
         $this->get('/admin/database/review?year=2020&page=9')->assertRedirect(route('admin.database.review', ['list' => 'unclear', 'year' => 2020, 'page' => 2]));
+    }
+
+    public function test_a_page_of_decided_works_that_is_gone_leads_to_the_last(): void
+    {
+        Publication::factory()->out()->count(20)->create(['review_before' => null])->each(fn (Publication $work) => $work->forceFill(['reviewed_at' => now(), 'review_before' => ['decision' => 'out']])->save());
+        $this->get('/admin/database/review?decided=2')->assertRedirect(route('admin.database.review', ['list' => 'unclear']));
+        $this->page()->assertSee('Decided in the last 7 days');
+        Publication::factory()->unclear()->count(21)->create();
+        $this->get('/admin/database/review?page=2&decided=9')->assertRedirect(route('admin.database.review', ['list' => 'unclear', 'page' => 2]));
     }
 
     public function test_works_a_person_marked_unclear_come_last(): void

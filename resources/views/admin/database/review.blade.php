@@ -84,6 +84,7 @@
                                 <a class="x-link" href="{{ route('admin.database.edit', $work) }}">Edit the entry<span class="x-vh">: {{ $work->title }}</span></a>
                                 <form method="POST" action="{{ route('admin.database.review.undo', [$work->id] + $query + $pages) }}">
                                     @csrf
+                                    <input type="hidden" name="seen" value="{{ ReviewList::stamp($work) }}">
                                     <button class="x-link" type="submit">Undo<span class="x-vh">: {{ $work->title }}</span></button>
                                 </form>
                             </div>

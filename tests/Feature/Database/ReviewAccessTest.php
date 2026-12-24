@@ -56,6 +56,7 @@ class ReviewAccessTest extends TestCase
     {
         foreach ([Role::DatabaseLead, Role::Admin] as $role) {
             $user = User::factory()->withRoles($role)->create();
+            $this->travel(1)->minutes();
             $this->send('get', '/admin/database/review', $user)->assertOk()->assertSee('Access test work (example)');
             $this->send('post', '/admin/database/review/{id}', $user)->assertRedirect()->assertSessionHas('status', 'Does not belong. The work is hidden.');
             $this->send('post', '/admin/database/review/{id}/undo', $user)->assertRedirect()->assertSessionHas('status', 'Undone. The work is as it was before.');

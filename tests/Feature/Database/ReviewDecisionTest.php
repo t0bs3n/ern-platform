@@ -9,6 +9,8 @@ use App\Enums\Role;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\User;
+use App\Search\PublicationQuery;
+use App\Search\PublicationSearch;
 use App\Support\SeenStamp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -57,7 +59,7 @@ class ReviewDecisionTest extends TestCase
 
     private function undo(Publication $work): TestResponse
     {
-        return $this->post('/admin/database/review/'.$work->id.'/undo')->assertRedirect();
+        return $this->post('/admin/database/review/'.$work->id.'/undo', ['seen' => ReviewList::stamp($work->fresh())])->assertRedirect();
     }
 
     private function assertState(string $review, string $status, Publication $work): void
@@ -247,6 +249,39 @@ class ReviewDecisionTest extends TestCase
         $this->assertSame('2026-12-01 10:00:00', $work->fresh()->reviewed_at->toDateTimeString());
     }
 
+    /** An old page must not undo the later decision of a colleague. */
+    public function test_an_old_undo_is_refused(): void
+    {
+        $work = $this->work('open');
+        $this->decide($work, 'unclear');
+        $old = ReviewList::stamp($work->fresh());
+        $this->travel(1)->minutes();
+        $this->undo($work);
+        $this->decide($work, 'out');
+        foreach ([$old, null, ['x']] as $seen) {
+            $this->post('/admin/database/review/'.$work->id.'/undo', ['seen' => $seen])->assertSessionHas('status', 'Not undone: the entry was changed since. Open it under Entries.');
+        }
+        $this->assertState('out', 'hidden', $work);
+        $this->get('/admin/database/review')->assertSee('name="seen" value="'.ReviewList::stamp($work->fresh()).'"', false);
+    }
+
+    /** Unclear and out are both hidden: "Show again" on an old page must not publish what a colleague took out. */
+    public function test_an_old_show_again_publishes_nothing(): void
+    {
+        $work = $this->work();
+        $old = ReviewList::stamp($work);
+        $this->get('/admin/database/entries/'.$work->id)->assertSee('name="seen_review" value="'.$old.'"', false);
+        $this->decide($work, 'out');
+        foreach ([$old, null] as $seen) {
+            $this->post('/admin/database/entries/'.$work->id.'/show', ['seen_review' => $seen])
+                ->assertSessionHas('status', 'Nothing changed: somebody else decided this work since you opened the page. Look at its review below, then press again.');
+        }
+        $this->assertState('out', 'hidden', $work);
+        $this->assertNotNull($work->fresh()->review_before);
+        $this->post('/admin/database/entries/'.$work->id.'/show', ['seen_review' => ReviewList::stamp($work->fresh())])->assertSessionHas('status', 'Shown in the database again.');
+        $this->assertState('reviewed', 'published', $work);
+    }
+
     public function test_undo_keeps_topics_changed_since(): void
     {
         $work = $this->work();
@@ -269,13 +304,13 @@ class ReviewDecisionTest extends TestCase
         $hidden = $this->work();
         $this->decide($hidden, 'belongs');
         $this->post('/admin/database/entries/'.$hidden->id.'/hide');
-        $this->post('/admin/database/entries/'.$hidden->id.'/show');
+        $this->post('/admin/database/entries/'.$hidden->id.'/show', ['seen_review' => ReviewList::stamp($hidden->fresh())]);
         $this->undo($hidden)->assertSessionHas('status', $changed);
         $this->assertState('reviewed', 'published', $hidden);
 
         $shown = $this->work();
         $this->decide($shown, 'out');
-        $this->post('/admin/database/entries/'.$shown->id.'/show');
+        $this->post('/admin/database/entries/'.$shown->id.'/show', ['seen_review' => ReviewList::stamp($shown->fresh())]);
         $this->undo($shown)->assertSessionHas('status', $changed);
         $this->assertState('reviewed', 'published', $shown);
 
@@ -290,13 +325,18 @@ class ReviewDecisionTest extends TestCase
         $this->assertSame(Publication::MERGED, $duplicate->fresh()->status);
     }
 
-    public function test_an_accepted_work_is_in_no_feed_and_not_new(): void
+    public function test_an_accepted_work_is_in_no_feed_no_mail_and_not_new(): void
     {
         $work = $this->work();
         $this->decide($work, 'belongs');
         $this->assertNull($work->fresh()->added_at);
         $this->get('/feed/database.xml')->assertOk()->assertDontSee('Review test work (example)');
         $this->get('/database?reviewed=1')->assertOk()->assertSee('Review test work (example)');
+
+        // The e-mails about saved searches ask this.
+        $search = app(PublicationSearch::class);
+        $this->assertCount(0, $search->addedBetween(PublicationQuery::fromArray([]), now()->subYear(), now()->addDay(), 50));
+        $this->assertSame(0, $search->count(PublicationQuery::fromArray(['new' => '1'], member: true)));
     }
 
     public function test_filters_and_page_stay_after_a_decision(): void

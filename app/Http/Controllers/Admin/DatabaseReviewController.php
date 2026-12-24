@@ -21,11 +21,13 @@ class DatabaseReviewController extends Controller
     {
         $filters = ReviewList::filters($request);
         $works = ReviewList::works($filters)->appends($this->query($filters));
-        // The last work of the last page was just decided.
-        if ($works->currentPage() > $works->lastPage()) {
+        $decided = ReviewList::decidedRecently()->withQueryString();
+        // The last work of the last page was just decided or undone.
+        if ($works->currentPage() > $works->lastPage() || $decided->currentPage() > $decided->lastPage()) {
             $request->session()->reflash();
+            $pages = ['page' => min($works->currentPage(), $works->lastPage()), 'decided' => min($decided->currentPage(), $decided->lastPage())];
 
-            return redirect()->route('admin.database.review', $this->query($filters) + ['page' => $works->lastPage()]);
+            return redirect()->route('admin.database.review', $this->query($filters) + array_filter($pages, fn (int $page) => $page > 1));
         }
 
         return view('admin.database.review', [
@@ -33,7 +35,7 @@ class DatabaseReviewController extends Controller
             'query' => $this->query($filters),
             'counts' => ReviewList::counts(),
             'works' => $works,
-            'decided' => ReviewList::decidedRecently()->withQueryString(),
+            'decided' => $decided,
         ]);
     }
 
@@ -46,7 +48,7 @@ class DatabaseReviewController extends Controller
 
     public function undo(Request $request, Publication $publication, ReviewList $list): RedirectResponse
     {
-        return $this->done($request, $list->undo($publication->id, $request->user()), $publication->id);
+        return $this->done($request, $list->undo($publication->id, $request->post(SeenStamp::FIELD), $request->user()), $publication->id);
     }
 
     /** Back to the same list, filters and page. The address is made again from checked values. */

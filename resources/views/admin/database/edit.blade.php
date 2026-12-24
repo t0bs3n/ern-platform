@@ -45,6 +45,7 @@
                 @elseif ($publication->status === Publication::HIDDEN)
                     <form method="POST" action="{{ route('admin.database.show', $publication) }}">
                         @csrf
+                        <input type="hidden" name="seen_review" value="{{ ReviewList::stamp($publication) }}">
                         <button class="btn btn-outline x-btn-sm" type="submit">Show again</button>
                     </form>
                 @endif

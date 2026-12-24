@@ -158,7 +158,7 @@ class DatabaseAdminController extends Controller
                 $row = Publication::query()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
                 abort_if($row->status === Publication::MERGED, 404);
                 SeenStamp::check($request, $row, self::FORM_COLUMNS, $row->atlasStamp());
-                if ($belongs && (! ReviewList::waits($row) || $request->post(ReviewList::SEEN_REVIEW) !== ReviewList::stamp($row))) {
+                if ($belongs && (! ReviewList::waits($row) || ! ReviewList::seen($request->post(ReviewList::SEEN_REVIEW), $row))) {
                     throw ValidationException::withMessages([SeenStamp::FIELD => SeenStamp::STALE]);
                 }
                 $topics = $row->topicKeys();
@@ -214,11 +214,15 @@ class DatabaseAdminController extends Controller
     private function setStatus(Request $request, Publication $publication, string $from, string $to, string $action, string $message): RedirectResponse
     {
         // Read again under the lock: a colleague may have decided or merged the entry since the page was opened (R9-12).
-        $changed = DB::transaction(function () use ($request, $publication, $from, $to, $action): bool {
+        $changed = DB::transaction(function () use ($request, $publication, $from, $to, $action): ?bool {
             $row = Publication::query()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
             abort_if($row->status === Publication::MERGED, 404);
             if ($row->status !== $from) {
                 return false;
+            }
+            // Unclear and "does not belong" are both hidden: a colleague may have decided since the page was opened.
+            if ($to === Publication::PUBLISHED && ! ReviewList::seen($request->post(ReviewList::SEEN_REVIEW), $row)) {
+                return null;
             }
 
             // Works sorted out as unclear or not about esports never stand on the site unmarked: showing one is the review (R9-03).
@@ -233,7 +237,11 @@ class DatabaseAdminController extends Controller
         }, 3);
 
         return redirect()->route('admin.database.edit', $publication)
-            ->with('status', $changed ? $message : 'Nothing changed: the entry was already '.($to === Publication::HIDDEN ? 'hidden' : 'shown').'.');
+            ->with('status', match ($changed) {
+                true => $message,
+                false => 'Nothing changed: the entry was already '.($to === Publication::HIDDEN ? 'hidden' : 'shown').'.',
+                null => 'Nothing changed: somebody else decided this work since you opened the page. Look at its review below, then press again.',
+            });
     }
 
     /** The open problem reports (R2-14), oldest first. */

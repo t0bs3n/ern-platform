@@ -75,7 +75,7 @@ final class ReviewList
             'q' => $text('q'),
             'topic' => in_array($text('topic'), [...Topics::keys(), self::NO_TOPIC], true) ? $text('topic') : null,
             'type' => array_key_exists($text('type'), Publication::TYPES) ? $text('type') : null,
-            'year' => preg_match('/\A\d{4}\z/', $year) === 1 ? (int) $year : null,
+            'year' => preg_match('/\A[1-9]\d{3}\z/', $year) === 1 ? (int) $year : null,
         ];
     }
 
@@ -150,6 +150,12 @@ final class ReviewList
         return in_array([$work->review, $work->status], self::LISTS, true);
     }
 
+    /** Whether the mark of a page shows the review as it is now. */
+    public static function seen(mixed $sent, Publication $work): bool
+    {
+        return self::same($sent, self::stamp($work));
+    }
+
     /** The marks of a page: only one that showed the work as it is now can decide. */
     public static function stamp(Publication $work): string
     {
@@ -217,14 +223,18 @@ final class ReviewList
         DatabaseLog::write($action, $user->id, $work->id);
     }
 
-    /** Back to what the work was before the last decision in the list. Texts corrected since stay. */
-    public function undo(int $id, User $user): QueueOutcome
+    /**
+     * Back to what the work was before the last decision in the list. Texts corrected since stay.
+     *
+     * @param  mixed  $seen  The mark of the page: an old one belongs to an earlier decision, not to the one a colleague made since.
+     */
+    public function undo(int $id, mixed $seen, User $user): QueueOutcome
     {
-        return DB::transaction(function () use ($id, $user): QueueOutcome {
+        return DB::transaction(function () use ($id, $seen, $user): QueueOutcome {
             $work = Publication::query()->whereKey($id)->lockForUpdate()->first();
             $before = $work?->review_before;
             // Hiding, showing and merging end the undo.
-            if ($work === null || $before === null || [$work->review, $work->status] !== array_slice(self::DECISIONS[$before['decision']], 0, 2)) {
+            if ($work === null || $before === null || ! self::same($seen, self::stamp($work)) || [$work->review, $work->status] !== array_slice(self::DECISIONS[$before['decision']], 0, 2)) {
                 return new QueueOutcome('Not undone: the entry was changed since. Open it under Entries.');
             }
             if ($work->reviewed_at === null || $work->reviewed_at->lt(now()->subDays(self::UNDO_DAYS))) {

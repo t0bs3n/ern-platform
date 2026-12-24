@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Database\ReviewList;
 use App\Enums\Role;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
@@ -144,7 +145,7 @@ class DatabaseEntriesTest extends TestCase
 
         $this->actingAs($admin)->post('/admin/database/entries/'.$this->entry->id.'/hide');
         $this->assertSame(Publication::HIDDEN, $this->entry->fresh()->status);
-        $this->actingAs($admin)->post('/admin/database/entries/'.$this->entry->id.'/show');
+        $this->actingAs($admin)->post('/admin/database/entries/'.$this->entry->id.'/show', ['seen_review' => ReviewList::stamp($this->entry->fresh())]);
         $this->assertSame(Publication::PUBLISHED, $this->entry->fresh()->status);
     }
 
@@ -160,7 +161,7 @@ class DatabaseEntriesTest extends TestCase
 
         $this->actingAs($lead)->post('/admin/database/entries/'.$this->entry->id.'/hide')->assertSessionHas('status', 'Nothing changed: the entry was already hidden.');
 
-        $this->actingAs($lead)->post('/admin/database/entries/'.$this->entry->id.'/show')->assertSessionHas('status', 'Shown in the database again.');
+        $this->actingAs($lead)->post('/admin/database/entries/'.$this->entry->id.'/show', ['seen_review' => ReviewList::stamp($this->entry->fresh())])->assertSessionHas('status', 'Shown in the database again.');
         $this->assertSame(Publication::PUBLISHED, $this->entry->fresh()->status);
         $this->get('/database/scholz-2022')->assertOk();
 
@@ -298,7 +299,7 @@ class DatabaseEntriesTest extends TestCase
         $this->entry->forceFill(['review' => Publication::OPEN])->save();
         $this->actingAs($this->lead())->post('/admin/database/entries/'.$this->entry->id.'/hide');
         $this->assertSame(['open', 'hidden'], [$this->entry->fresh()->review, $this->entry->fresh()->status]);
-        $this->post('/admin/database/entries/'.$this->entry->id.'/show');
+        $this->post('/admin/database/entries/'.$this->entry->id.'/show', ['seen_review' => ReviewList::stamp($this->entry->fresh())]);
         $this->assertSame(['open', 'published'], [$this->entry->fresh()->review, $this->entry->fresh()->status]);
     }
 }
