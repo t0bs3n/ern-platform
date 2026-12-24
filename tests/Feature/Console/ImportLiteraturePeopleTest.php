@@ -342,6 +342,6 @@ class ImportLiteraturePeopleTest extends TestCase
     {
         [$code, $output] = $this->start('quarkfield');
         $this->assertSame(1, $code);
-        $this->assertSame("This part does not exist. Use people or works.\n", $output);
+        $this->assertSame("This part does not exist. Use people, works, abstracts or links.\n", $output);
     }
 }

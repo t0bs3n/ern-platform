@@ -1775,6 +1775,8 @@ At every later import a person counts as the same when the key or the ORCID fits
 
 What an objection does not change (question 1): the name in the author line of the works, in citations, and in the database search for an author.
 
+**As built by R9-10.** The abstracts file fills `literature_id`, `method`, topics, themes, countries and people of ERN abstracts, only where they are empty, never the status or a date, and creates nothing. The mark `people_by_hand` counts here too. The links file replaces `work_links` as a whole. The ids are stored as the file gives them, also those of hidden and merged entries: R9-15 follows the merges and leaves out what is not public.
+
 **As built by R9-09.** Migration `2027_02_07_100000_add_people_by_hand.php`: `people_by_hand` (boolean, false) on `publications` and `conference_abstracts`. The Database Lead's changes by hand set it (R9-13). The import never adds people to a marked work, also when it has none, and never sets the mark. In a merge a marked kept entry keeps its list; a kept entry without mark and without people takes the list and the mark of the other one.
 
 The import (`ern:import-literature people|works`, layout in `docs/DEPLOY.md`):

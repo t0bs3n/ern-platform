@@ -2,8 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Atlas\ImportErnAbstracts;
+use App\Atlas\ImportLinks;
 use App\Atlas\ImportPeople;
 use App\Atlas\ImportWorks;
+use App\Atlas\LiteratureAbstractsFile;
+use App\Atlas\LiteratureLinksFile;
 use App\Atlas\LiteraturePeopleFile;
 use App\Atlas\LiteratureWorksFile;
 use App\Console\Concerns\ReportsImportRows;
@@ -18,14 +22,14 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Brings the people and the works of the literature database into the platform (R9-09), against the files Tobi placed on
- * the server himself. All rows or none; the same file can come again and changes nothing the second time.
+ * Brings the literature database into the platform: people and works (R9-09), what the ERN abstracts are about, and the
+ * links between works (R9-10). It reads the files Tobi placed on the server himself. All rows or none; the same file can come again and changes nothing the second time.
  *
  * The output can be read by anybody: it holds counts, row numbers and fixed words, never a name, a title or a DOI. Whoever
  * is held or objected is only counted, without a row number.
  */
-#[Signature('ern:import-literature {part : people or works} {--dry-run : Check the file and report, write nothing}')]
-#[Description('Import the people or the works of the literature database from the CSV file on the server')]
+#[Signature('ern:import-literature {part : people, works, abstracts or links} {--dry-run : Check the file and report, write nothing}')]
+#[Description('Import one part of the literature database from the CSV file on the server')]
 class ImportLiterature extends Command
 {
     use ReportsImportRows;
@@ -33,17 +37,23 @@ class ImportLiterature extends Command
     public function handle(): int
     {
         $part = $this->argument('part');
-        if (! in_array($part, ['people', 'works'], true)) {
-            $this->error('This part does not exist. Use people or works.');
+        [$reader, $import] = match ($part) {
+            'people' => [LiteraturePeopleFile::class, new ImportPeople],
+            'works' => [LiteratureWorksFile::class, new ImportWorks],
+            'abstracts' => [LiteratureAbstractsFile::class, new ImportErnAbstracts],
+            'links' => [LiteratureLinksFile::class, new ImportLinks],
+            default => [null, null],
+        };
+        if ($reader === null) {
+            $this->error('This part does not exist. Use people, works, abstracts or links.');
 
             return self::FAILURE;
         }
-        $csv = $part === 'people' ? LiteraturePeopleFile::csv() : LiteratureWorksFile::csv();
-        $import = $part === 'people' ? new ImportPeople : new ImportWorks;
+        $csv = $reader::csv();
 
         // A database error would print the values of the query, so only fixed texts and the class name are shown.
         try {
-            $file = $part === 'people' ? LiteraturePeopleFile::read() : LiteratureWorksFile::read();
+            $file = $reader::read();
         } catch (MemberImportException $e) {
             $this->error($e->getMessage());
 
@@ -68,7 +78,7 @@ class ImportLiterature extends Command
             // One try only: after a clash the whole run starts again by hand, with a trial run.
             $plan = DB::transaction(function () use ($import, $file, $dry, $part, &$done): array {
                 $plan = $import->plan($file['rows']);
-                if (! $dry && $file['problems'] === [] && $plan['problems'] === []) {
+                if (! $dry && $file['problems'] === [] && $plan['problems'] === [] && ($plan['refused'] ?? null) === null) {
                     $done = $import->write($plan);
                     $this->log($part, $done);
                 }
@@ -84,12 +94,22 @@ class ImportLiterature extends Command
             return $this->stays($csv);
         }
 
-        $part === 'people' ? $this->people($plan) : $this->works($plan);
+        match ($part) {
+            'people' => $this->people($plan),
+            'works' => $this->works($plan),
+            'abstracts' => $this->abstracts($plan),
+            'links' => $this->links($plan, $file['twice']),
+        };
         $problems = $file['problems'] + $plan['problems'];
         ksort($problems);
         $this->problems($problems);
         if ($problems !== []) {
             $this->error('Fix the rows above in the table, place the file again and start with a trial run. Nothing was imported.');
+
+            return $this->stays($csv);
+        }
+        if (($plan['refused'] ?? null) !== null) {
+            $this->error($plan['refused']);
 
             return $this->stays($csv);
         }
@@ -112,7 +132,7 @@ class ImportLiterature extends Command
     private function stays(StrictCsv $csv): int
     {
         if ($csv->exists()) {
-            $this->line('The file is still on the server and holds real names. Delete it with the file manager if you do not go on.');
+            $this->line('The file is still on the server'.($this->argument('part') === 'links' ? '' : ' and holds real names').'. Delete it with the file manager if you do not go on.');
         }
 
         return self::FAILURE;
@@ -121,9 +141,12 @@ class ImportLiterature extends Command
     /** @param  array<string, int>  $done */
     private function log(string $part, array $done): void
     {
-        $words = $part === 'people'
-            ? ['new' => $done['new'] + $done['held'], 'updated' => $done['updated'], 'objected' => $done['objected']]
-            : ['new' => $done['new'], 'completed' => $done['completed']];
+        $words = match ($part) {
+            'people' => ['new' => $done['new'] + $done['held'], 'updated' => $done['updated'], 'objected' => $done['objected']],
+            'works' => ['new' => $done['new'], 'completed' => $done['completed']],
+            'abstracts' => ['completed' => $done['completed']],
+            'links' => ['stored' => $done['stored']],
+        };
         $words = array_filter($words);
         if ($words !== []) {
             DatabaseLog::write(DatabaseLog::LITERATURE_IMPORTED, null, null, null, $part.': '.implode(', ', array_map(fn (string $word, int $number) => $number.' '.$word, array_keys($words), $words)));
@@ -176,5 +199,34 @@ class ImportLiterature extends Command
                 $this->line($words.': rows '.$this->numbers($plan[$list]));
             }
         }
+    }
+
+    /** @param  array<string, mixed>  $plan */
+    private function abstracts(array $plan): void
+    {
+        $counts = $plan['counts'];
+        $this->line('ERN abstracts found: '.count($plan['known']).' (by id '.$counts['how']['id'].', by title '.$counts['how']['title'].')');
+        $this->line('Of these completed: '.$counts['completed'].' ('.implode(', ', array_map(fn (string $kind, int $number) => ImportErnAbstracts::FILLS[$kind].' '.$number, array_keys($counts['filled']), $counts['filled'])).'), unchanged: '.$counts['unchanged']);
+        $this->line('People connected with abstracts: '.$counts['connected']);
+        $this->line('Left out because somebody objected: '.$counts['left_out']);
+        foreach ([
+            'none' => 'No abstract with this conference and title (skipped)',
+            'several' => 'Several abstracts for one row, or several rows for one abstract (skipped, check by hand)',
+            'other_id' => 'The id and the title belong to two abstracts, or the abstract has another id (skipped, check by hand)',
+            'retitled' => 'Found by id, but the title is another one (imported, check by hand)',
+        ] as $list => $words) {
+            if ($plan[$list] !== []) {
+                $this->line($words.': '.count($plan[$list]).', rows '.$this->numbers($plan[$list]));
+            }
+        }
+    }
+
+    /** @param  array<string, mixed>  $plan */
+    private function links(array $plan, int $twice): void
+    {
+        $this->line('Links to store: '.count($plan['links']).' (cites '.$plan['kinds']['cites'].', similar '.$plan['kinds']['similar'].')');
+        $this->line('The same link twice (kept once): '.$twice);
+        $this->line('Left out, because an id is not in the database: '.$plan['unknown']);
+        $this->line($plan['same'] && $plan['links'] !== [] ? 'The links are the same as before: nothing to change.' : 'Links stored until now: '.$plan['before']);
     }
 }

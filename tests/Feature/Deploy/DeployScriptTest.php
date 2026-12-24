@@ -42,7 +42,7 @@ class DeployScriptTest extends TestCase
             if [ -n "${STUB_SSH_OK:-}" ]; then
               echo "ssh-ok: $*" >> "$STUB_LOG"
               case "$*" in *"mkdir -p"*) [ -n "${STUB_SSH_EXISTS:-}" ] && exit 17; cat > "$STUB_STDIN";; *) cat > /dev/null;; esac
-              exit 0
+              exit "${STUB_SSH_ANSWER:-0}"
             fi
             echo 'REAL SSH WAS CALLED'; exit 99
             BASH);
@@ -552,6 +552,43 @@ class DeployScriptTest extends TestCase
             $this->assertSame(1, $code, $bad);
             $this->assertStringContainsString('Name the step: trial or import.', $out);
             $this->assertStringNotContainsString('artisan', $out);
+        }
+    }
+
+    public function test_deploy_script_maps_every_literature_part_and_step_to_one_command(): void
+    {
+        foreach (['staging', 'live'] as $target) {
+            foreach (['people', 'works', 'abstracts', 'links'] as $part) {
+                foreach (['trial' => ' --dry-run', 'import' => ''] as $step => $flag) {
+                    [$code, $out] = $this->deploy("--dry-run import-literature $target $part $step");
+                    $this->assertSame(0, $code, $out);
+                    $this->assertStringContainsString(" -d memory_limit=256M artisan ern:import-literature $part$flag --no-interaction\n", $out);
+                    $this->assertSame(1, substr_count($out, 'artisan'));
+                }
+            }
+        }
+    }
+
+    public function test_deploy_script_refuses_a_bad_literature_part_or_step(): void
+    {
+        foreach ([
+            'people;id trial' => 'Name the part: people, works, abstracts or links.', 'WORKS import' => 'Name the part: people, works, abstracts or links.',
+            'all import' => 'Name the part: people, works, abstracts or links.', '' => 'Name the part: people, works, abstracts or links.',
+            'people trial;id' => 'Name the step: trial or import.', 'people IMPORT' => 'Name the step: trial or import.', 'people' => 'Name the step: trial or import.',
+        ] as $bad => $words) {
+            [$code, $out] = $this->deploy(trim('--dry-run import-literature staging '.$bad));
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString($words, $out);
+            $this->assertStringNotContainsString('artisan', $out);
+        }
+    }
+
+    public function test_a_literature_import_that_breaks_off_says_so(): void
+    {
+        foreach ([['255', 1, true], ['137', 1, true], ['1', 1, false], ['0', 0, false]] as [$answer, $expected, $said]) {
+            [$code, $out] = $this->deploy('import-literature staging works import', ['STUB_SSH_OK' => '1', 'STUB_SSH_ANSWER' => $answer]);
+            $this->assertSame($expected, $code, $out);
+            $this->assertSame($said, str_contains($out, 'STOPPED: The run broke off (answer '.$answer.')'), $out);
         }
     }
 

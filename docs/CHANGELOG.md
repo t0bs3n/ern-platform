@@ -291,3 +291,5 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-08: The platform can store who wrote which works, and knows who may be shown in the atlas. Nothing is visible yet.
 - 2026-12-24 R9-12: The database team has a review list. For each work of the literature database it decides "Belongs", "Does not belong" or "Unclear", corrects the topics in the same step, and can undo a decision for 7 days.
 - 2026-12-24 R9-09: The people and works of the literature database can be imported from two files, with a trial run. Somebody who objected does not come back. The button on GitHub follows in R9-11.
+- 2026-12-24 R9-10: The import of the literature database also brings the topics and people of the ERN conference abstracts, and which works cite each other. The button on GitHub follows in R9-11.
+- 2026-12-24 R9-11: On GitHub, Tobi can start each part of the import of the literature database, trial run first. Live stays closed until objections survive a restore (R9-14).

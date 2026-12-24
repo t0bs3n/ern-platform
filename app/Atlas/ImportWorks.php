@@ -5,7 +5,6 @@ namespace App\Atlas;
 use App\Database\PublicationImportFile;
 use App\Models\ConferenceAbstract;
 use App\Models\Publication;
-use App\Models\Researcher;
 use App\Teaching\WithheldTalks;
 use Illuminate\Support\Facades\DB;
 
@@ -53,24 +52,14 @@ final class ImportWorks
         $problems = [];
 
         $abstracts = ConferenceAbstract::query()->whereNotNull('literature_id')->pluck('literature_id')->mapWithKeys(fn ($id) => ['k'.$id => true])->all();
-        $people = Researcher::query()->whereNotNull('literature_key')->get(['id', 'literature_key'])->mapWithKeys(fn (Researcher $p) => ['k'.$p->literature_key => $p->id])->all();
         foreach ($rows as $number => $row) {
             if (isset($abstracts['k'.$row['literature_id']])) {
                 $problems[$number] = 'literature id belongs to an ERN abstract';
 
                 continue;
             }
-            $ids = [];
-            foreach ($row['people'] as $key) {
-                if (! isset($people['k'.$key])) {
-                    $problems[$number] = 'person not in the database (import the people first)';
-
-                    continue 2;
-                }
-                $ids[] = $people['k'.$key];
-            }
-            $rows[$number]['people'] = $ids;
         }
+        $problems += WorkRows::nameToId($rows, $problems);
 
         $plan = ['rows' => $rows, 'problems' => $problems] + $this->match($rows);
         $plan['counts'] = $this->numbers($plan);
@@ -449,7 +438,7 @@ final class ImportWorks
      */
     private function free(array $people): array
     {
-        $this->objected ??= Researcher::query()->where(fn ($query) => $query->where('state', Researcher::OBJECTED)->orWhereNotNull('objected_at'))->pluck('id')->mapWithKeys(fn ($id) => [(int) $id => true])->all();
+        $this->objected ??= WorkRows::objected();
 
         return array_values(array_filter($people, fn (int $id) => ! isset($this->objected[$id])));
     }

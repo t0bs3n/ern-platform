@@ -3527,6 +3527,7 @@ Applies to every task of this release:
 When Tobi answers a question, write under it `Answered <date>: <answer>` and record the decision in `docs/DECISIONS.md`. Never build on the recommended answer alone.
 
 1. **What does an objection take away?** Recommended: the person leaves the people view, its lists and their own page for good. Their name stays in the author line of their works, because it is part of the citation, as in a library catalog. (Needed by R9-13, R9-24.)
+   Answered 2026-12-24: as recommended. The person disappears for good from "Who studies it?" and from the drawing of the co-authors. Their works stay in the database, with the name in the citation.
 2. **Who reviews the works?** 7,732 public works carry "Not reviewed yet" and 2,718 unclear ones are hidden. Recommended: two or three people with the role "Database Lead", no new role, the unclear works first. (Needed by R9-32.)
 
 ### [x] R9-01 The topics, themes, methods and countries (2026-12-24)
@@ -3628,7 +3629,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-08: look for the key and the ORCID first. Compare names (`PersonMatch`) only for a new person and only against people who objected, otherwise somebody the Database Lead has released would be held again. The trial run says how many people would be held. Refuse or clean a title ("Dr.") in a name. Prepare the names of the people who objected once, not once per new person (one comparison takes about 0.2 ms, so 5,000 new people against 200 objections would take over 3 minutes). A mark "people set by hand" on both kinds of work, which the import and a merge respect, so that a wrong person who was taken away does not come back.
 - Test: a full invented import in two parts; the second run of a part changes nothing; each refusal reason; an old entry with a topic keeps it; an objected person does not come back by key, by ORCID or by name (held); a work whose people were corrected by hand stays; no name, title or DOI in the output or the log; a failure in the middle leaves nothing; 5,000 rows under 200 MB and under 5 minutes on MariaDB; with the switch off nothing unreviewed gets public.
 
-### [ ] R9-10 Import of the ERN abstracts' topics and of the links
+### [x] R9-10 Import of the ERN abstracts' topics and of the links (2026-12-24)
 - Model: opus
 - Needs: R9-09
 - Can: The ERN conference abstracts get topics and people without becoming publications, and works know what they cite.
@@ -3637,7 +3638,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: match, no match, two matches; a hidden abstract stays hidden; no new publication appears; the withheld talks rule still holds; the links file replaces the old one or changes nothing; wrong kind is refused.
   - From R9-09: use `PublicationCells::clean()`, `WorkRows`, `ReportsImportRows` and the command that is there; the mark `people_by_hand` counts for abstracts too. The id of an abstract may not be the id of a publication, as the other way round.
 
-### [ ] R9-11 The button for the import
+### [x] R9-11 The button for the import (2026-12-24)
 - Model: opus
 - Needs: R9-10
 - Can: Tobi starts each part of the import on GitHub, trial run first.
@@ -3681,6 +3682,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: none
 - Do: `researchers-YYYY-MM.txt` in `WithdrawalRecord`, `ReapplyObjections` in `ern:restore-backup` before the site opens, in the order and with the rules of R6-10. Delete the generated files before the restore ends. Counts, the number of lines without a person, and the warning for a backup older than the record. `docs/DEPLOY.md`: what is lost and done again.
   - From R9-09: an objection that comes with the people file needs a record line too.
+  - From R9-11: remove the stop for live from the guard of `import-literature.yml` and turn its test round. Take "Live is closed until R9-14 is built" out of `docs/DEPLOY.md` and the sentence about it out of R9-32 in `docs/HUMAN_TODO.md`.
   - From R9-08: the objections are applied again before `ern:delete-old-researchers` runs in the restore.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 
@@ -3696,6 +3698,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - ERN abstracts with type "Conference abstract" and their own address. Links through merged entries.
   - The System page and `ern:check-launch`: "Atlas: made on <time>, N works". A run that failed two nights in a row shows on the admin overview.
   - From R9-12: call `BuildStatus` in `ReviewList::decideLocked()` and `undo()` and in `DatabaseAdminController::setStatus()`, so that the atlas follows a decision.
+  - From R9-10: `work_links` holds the ids as the file gave them. Follow `merged_into_id`, then leave out links to itself and doubles, and apply the limit of 8 `similar` again.
   - From R9-09: an objection from the people file must delete the files at once, like one from the page.
   - From R9-08: rows of `work_researchers` without a work are removed with the others, and `updated_at` of these people is set, so that their 90 days begin then.
 - Test: the content for the invented seed, number by number; nothing from the list "Never in a file"; a failed run keeps the old build; two runs at once; stale after hide, merge, review, objection; the outdated folder goes; no works at all gives valid empty files; the scheduler has both entries.
