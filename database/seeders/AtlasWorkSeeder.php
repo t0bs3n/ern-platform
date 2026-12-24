@@ -17,37 +17,10 @@ class AtlasWorkSeeder extends Seeder
 {
     use LocalOnly;
 
-    /**
-     * The 40 invented people (R9-08): name, family name, as the author line writes them. The first 14 write most of the
-     * works. ResearcherSeeder makes a record of each and connects it with the works that authorsOf() names.
-     */
-    public const PEOPLE = [
-        ['Alva Quillmere', 'Quillmere', 'Quillmere, A.'], ['Bram C. Tarnbrook', 'Tarnbrook', 'Tarnbrook, B. C.'],
-        ['Daria Osterhazel', 'Osterhazel', 'Osterhazel, D.'], ['Emre Fenwillow', 'Fenwillow', 'Fenwillow, E.'],
-        ['Farah Marrowby', 'Marrowby', 'Marrowby, F.'], ['Goran Ilvermoor', 'Ilvermoor', 'Ilvermoor, G.'],
-        ['Hedda I. Sandhollow', 'Sandhollow', 'Sandhollow, H. I.'], ['Jonne Brackenridge-Vale', 'Brackenridge-Vale', 'Brackenridge-Vale, J.'],
-        ['Kerstin Lindenquay', 'Lindenquay', 'Lindenquay, K.'], ['Luca Oakmantle', 'Oakmantle', 'Oakmantle, L.'],
-        ['Mirela Pellwater', 'Pellwater', 'Pellwater, M.'], ['Noor Rushforde', 'Rushforde', 'Rushforde, N.'],
-        ['Ondine Thornabel', 'Thornabel', 'Thornabel, O.'], ['Piet Wexlight', 'Wexlight', 'Wexlight, P.'],
-        // 14 has four works, one of them hidden. 15 has exactly three.
-        ['Robin Fernhollow', 'Fernhollow', 'Fernhollow, R.'], ['Robin Fernhollow', 'Fernhollow', 'Fernhollow, R.'],
-        ['Søren Ørbekk', 'Ørbekk', 'Ørbekk, S.'], ['Kim van der Mistel', 'van der Mistel', 'van der Mistel, K.'],
-        ['Ji-ho Baekrim', 'Baekrim', 'Baekrim, J.-h.'], ['見本 花子', '見本', '見本, 花.'],
-        ['Tilda Ashgrove', 'Ashgrove', 'Ashgrove, T.'], ['Ugo Bellmarsh', 'Bellmarsh', 'Bellmarsh, U.'],
-        ['Vesna Copperfield-Moss', 'Copperfield-Moss', 'Copperfield-Moss, V.'], ['Wim Dunmeadow', 'Dunmeadow', 'Dunmeadow, W.'],
-        ['Xenia Elderquist', 'Elderquist', 'Elderquist, X.'], ['Yusuf Foxhaven', 'Foxhaven', 'Foxhaven, Y.'],
-        ['Zoë Glimmerstedt', 'Glimmerstedt', 'Glimmerstedt, Z.'], ['Aino Hollowbeck', 'Hollowbeck', 'Hollowbeck, A.'],
-        ['Benno Ironwick', 'Ironwick', 'Ironwick, B.'], ['Celia Juniperus', 'Juniperus', 'Juniperus, C.'],
-        ['Dov Kestrelman', 'Kestrelman', 'Kestrelman, D.'], ['Edda Larkspire', 'Larkspire', 'Larkspire, E.'],
-        ['Finn Mossgarten', 'Mossgarten', 'Mossgarten, F.'], ['Greta Nettlefold', 'Nettlefold', 'Nettlefold, G.'],
-        ['Hugo Otterbourne', 'Otterbourne', 'Otterbourne, H.'], ['Ines Plumhurst', 'Plumhurst', 'Plumhurst, I.'],
-        ['Jaro Quenthorpe', 'Quenthorpe', 'Quenthorpe, J.'], ['Kaja Ravensholt', 'Ravensholt', 'Ravensholt, K.'],
-        // 38 is held, because 39 objected.
-        ['R. Silverquist', 'Silverquist', 'Silverquist, R.'], ['Rowan Silverquist', 'Silverquist', 'Silverquist, R.'],
+    private const PEOPLE = [
+        'Quillmere, A.', 'Tarnbrook, B. C.', 'Osterhazel, D.', 'Fenwillow, E.', 'Marrowby, F.', 'Ilvermoor, G.', 'Sandhollow, H. I.',
+        'Brackenridge-Vale, J.', 'Lindenquay, K.', 'Oakmantle, L.', 'Pellwater, M.', 'Rushforde, N.', 'Thornabel, O.', 'Wexlight, P.',
     ];
-
-    /** Which works the people have that the seeder needs with exact numbers. Works from number 48 on are hidden. */
-    private const EXACT = [14 => [0, 1, 24, 48], 15 => [2, 12, 36], 38 => [3, 4, 5, 6], 39 => [7, 8, 9, 10, 11]];
 
     private const COUNTRIES = ['DE', 'US', 'GB', 'KR', 'JP', 'SE', 'BR', 'AU', 'CA', 'ES', 'FI', 'CN', 'ZA', 'PL'];
 
@@ -73,24 +46,6 @@ class AtlasWorkSeeder extends Seeder
         }
     }
 
-    /**
-     * Who wrote work number $i, as places in PEOPLE. The first author gives the work its address.
-     *
-     * @return list<int>
-     */
-    public static function authorsOf(int $i): array
-    {
-        $people = array_slice(array_values(array_unique([$i % 14, ($i + 1) % 14, ($i * 3 + 5) % 14])), 0, 1 + $i % 3);
-        foreach (self::EXACT as $person => $works) {
-            if (in_array($i, $works, true)) {
-                $people[] = $person;
-            }
-        }
-        $people[] = 16 + $i % 22;
-
-        return $people;
-    }
-
     private function work(int $i): void
     {
         $id = sprintf('seed-w%03d', $i + 1);
@@ -107,7 +62,8 @@ class AtlasWorkSeeder extends Seeder
             $i < 56 => Publication::UNCLEAR,
             default => Publication::OUT,
         };
-        $people = array_map(fn (int $n) => self::PEOPLE[$n][2], self::authorsOf($i));
+        $people = array_map(fn (int $n) => self::PEOPLE[$n % 14], [$i, $i + 1, $i * 3 + 5]);
+        $people = array_slice(array_values(array_unique($people)), 0, 1 + $i % 3);
         $last = array_pop($people);
 
         $work = Publication::createWithUniqueSlug([

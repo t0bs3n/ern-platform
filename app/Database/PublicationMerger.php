@@ -5,7 +5,6 @@ namespace App\Database;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\PublicationCandidate;
-use App\Models\Researcher;
 use App\Models\TeachingUnit;
 use App\Models\User;
 use App\Teaching\WithheldTalks;
@@ -26,7 +25,7 @@ final class PublicationMerger
 {
     /** The fields of the kept entry that are filled from the other entry when empty, with their labels. */
     public const FILLED = [
-        'doi' => 'DOI', 'topics' => 'Topics', 'themes' => 'Themes', 'method' => 'Method', 'countries' => 'Countries of the authors', 'people' => 'People in the atlas',
+        'doi' => 'DOI', 'topics' => 'Topics', 'themes' => 'Themes', 'method' => 'Method', 'countries' => 'Countries of the authors',
         'summary' => 'Summary', 'keywords' => 'Keywords', 'abstract' => 'Abstract', 'url' => 'Publisher link',
         'citations' => 'Number of citations', 'review' => 'Review', 'literature_id' => 'Connection to the literature database',
     ];
@@ -77,7 +76,7 @@ final class PublicationMerger
             'reports' => DB::table('publication_reports')->where('publication_id', $duplicate->id)->count(),
             'units' => count($this->unitIds($duplicate->id)),
             'found' => PublicationCandidate::where('publication_id', $duplicate->id)->where('status', PublicationCandidate::DUPLICATE)->count(),
-            'filled' => array_values(array_intersect_key(self::FILLED, $this->filledFields($duplicate, $kept) + $this->filledRows($duplicate, $kept) + array_filter(['people' => $this->filledPeople($duplicate, $kept)]))),
+            'filled' => array_values(array_intersect_key(self::FILLED, $this->filledFields($duplicate, $kept) + $this->filledRows($duplicate, $kept))),
         ];
     }
 
@@ -141,16 +140,12 @@ final class PublicationMerger
         }
 
         // 9 and 10. Fields of the kept entry, then the duplicate becomes "merged". The duplicate gives up
-        // its DOI and its id in the literature database first, because both are unique. Topics, themes and countries are copied (R9-05), and the people (R9-08).
+        // its DOI and its id in the literature database first, because both are unique. Topics, themes and countries are copied (R9-05).
         $fill = $this->filledFields($duplicate, $kept);
         $rows = $this->filledRows($duplicate, $kept);
         $duplicate->forceFill(array_fill_keys(array_keys(array_intersect_key($fill, ['doi' => true, 'literature_id' => true])), null) + ['status' => Publication::MERGED, 'merged_into_id' => $keptId, 'checked_at' => now()])->save();
         $kept->forceFill($fill + ['checked_at' => now()])->save();
         $kept->setAtlasRows($rows);
-        $people = $this->filledPeople($duplicate, $kept, lock: true);
-        if ($people !== []) {
-            $kept->setPeople($people);
-        }
 
         // 11. One line, ids only.
         DatabaseLog::write(DatabaseLog::MERGED, $actor->id, $duplicateId, null, 'into entry '.$keptId);
@@ -204,22 +199,6 @@ final class PublicationMerger
             'themes' => $kept->themeKeys() === [] ? $duplicate->themeKeys() : [],
             'countries' => $kept->countryCodes() === [] ? implode(',', $duplicate->countryCodes()) : '',
         ]);
-    }
-
-    /**
-     * The people of the duplicate in their order when the kept entry has none, never mixed. Without anybody who objected.
-     *
-     * @return list<int>
-     */
-    private function filledPeople(Publication $duplicate, Publication $kept, bool $lock = false): array
-    {
-        if ($kept->researchers()->exists()) {
-            return [];
-        }
-
-        // The merge reads under a lock: a person who objected a moment ago must not be offered to setPeople(), which refuses them.
-        return $duplicate->researchers()->where('researchers.state', '<>', Researcher::OBJECTED)->whereNull('researchers.objected_at')
-            ->when($lock, fn ($query) => $query->lockForUpdate())->pluck('researchers.id')->map(fn ($id) => (int) $id)->all();
     }
 
     /** @return list<int> units with the duplicate as a published reading or in the draft, by id */

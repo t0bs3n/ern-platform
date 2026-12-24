@@ -263,8 +263,6 @@ class RestoreBackup extends Command
             // The reapply steps for stopped e-mails and taken-down headlines (R6-10) run earlier, before every clean-up.
             $this->cleanUp('ern:delete-old-press');
             $this->cleanUp('ern:delete-old-stop-links');
-            // Researchers who had lost their last work 90 days ago do not come back (R9-08).
-            $this->cleanUp('ern:delete-old-researchers');
             // Every saved decision that is not sent, as the final editor will find it (R5-19).
             $unsent = DecisionSender::unsentCount();
 

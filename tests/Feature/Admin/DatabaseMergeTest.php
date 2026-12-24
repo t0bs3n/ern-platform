@@ -10,7 +10,6 @@ use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\PublicationCandidate;
 use App\Models\ReadingList;
-use App\Models\Researcher;
 use App\Models\TeachingUnit;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -422,25 +421,6 @@ class DatabaseMergeTest extends TestCase
         $this->assertSame([['integrity'], ['burnout', 'dota-2'], ['DE', 'KR'], 'survey'], [$kept->topicKeys(), collect($kept->themeKeys())->sort()->values()->all(), collect($kept->countryCodes())->sort()->values()->all(), $kept->method]);
         // The merged entry keeps its own rows.
         $this->assertCount(2, $this->dup->fresh()->topicKeys());
-    }
-
-    /** R9-08: a merge never loses the people of the works, never mixes them and never brings back somebody who objected. */
-    public function test_the_people_come_along_only_when_the_kept_entry_has_none(): void
-    {
-        [$a, $b, $c] = Researcher::factory()->count(3)->create()->all();
-        $gone = Researcher::factory()->create();
-        $this->dup->setPeople([$b->id, $gone->id, $a->id]);
-        $gone->forceFill(['state' => Researcher::OBJECTED, 'objected_at' => now()])->save();
-        $this->assertContains('People in the atlas', app(PublicationMerger::class)->preview($this->dup, $this->kept)['filled']);
-
-        $this->assertNull($this->merge());
-        $this->assertSame([$b->id, $a->id], $this->kept->fresh()->researchers->pluck('id')->all());
-
-        $third = Publication::factory()->create();
-        $third->setPeople([$c->id]);
-        $this->assertNotContains('People in the atlas', app(PublicationMerger::class)->preview($third, $this->kept)['filled']);
-        $this->assertNull($this->merge($third));
-        $this->assertSame([$b->id, $a->id], $this->kept->fresh()->researchers->pluck('id')->all());
     }
 
     public function test_the_literature_id_moves_without_a_clash_and_two_ids_both_stay(): void
