@@ -805,3 +805,12 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 ### Before the files are handed over
 
 The other chat checks and reports: every id unique; every id in `people`, `from` and `to` exists; every topic, theme, method and country key is in the lists; no DOI twice; no row with both a DOI and an address; the number of rows by type and by review, next to the numbers of the pre-alpha (9,886 shown, 2,154 of them reviewed including the 364 ERN abstracts).
+
+## The files of the atlas
+
+The atlas page reads files that the platform makes itself, in `storage/app/private/atlas/` (on the server in `shared/`). Nothing has to be done by hand. "System" in the admin area says when they were made and how many works they hold.
+
+- They are made every night at 04:30 UTC, and within minutes after an import, an objection or a hidden work. This needs the scheduled job (see "Scheduled jobs (cron)").
+- They are not in the backup. The folder can be deleted at any time: the next minute makes new files.
+- A restore deletes them before the site opens again.
+- If the overview says "The files of the atlas could not be made since ...", look into the log for the word in that line: `disk` (the web space is full), `time` (longer than 3 minutes), `stopped` (the server ended the run, usually for memory), `database`, `check` or `other`.

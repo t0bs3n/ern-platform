@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Atlas\BuildStatus;
 use App\Atlas\ImportErnAbstracts;
 use App\Atlas\ImportLinks;
 use App\Atlas\ImportPeople;
@@ -149,6 +150,8 @@ class ImportLiterature extends Command
         };
         $words = array_filter($words);
         if ($words !== []) {
+            // Bulk writes tell no model (R9-15).
+            BuildStatus::stale();
             DatabaseLog::write(DatabaseLog::LITERATURE_IMPORTED, null, null, null, $part.': '.implode(', ', array_map(fn (string $word, int $number) => $number.' '.$word, array_keys($words), $words)));
         }
     }

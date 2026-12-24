@@ -22,6 +22,8 @@ final class Objection
                 'institution' => null, 'map_x' => null, 'map_y' => null,
             ])->save();
             DB::table('work_researchers')->where('researcher_id', $person->id)->delete();
+            // Last, so that nobody waits for it longer than needed: no file with the name can be read from the commit on.
+            BuildStatus::close();
 
             return $person;
         }, 3);

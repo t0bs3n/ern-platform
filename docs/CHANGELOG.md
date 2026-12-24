@@ -293,3 +293,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-09: The people and works of the literature database can be imported from two files, with a trial run. Somebody who objected does not come back. The button on GitHub follows in R9-11.
 - 2026-12-24 R9-10: The import of the literature database also brings the topics and people of the ERN conference abstracts, and which works cite each other. The button on GitHub follows in R9-11.
 - 2026-12-24 R9-11: On GitHub, Tobi can start each part of the import of the literature database, trial run first. Live stays closed until objections survive a restore (R9-14).
+- 2026-12-24 R9-15: The platform makes the files for the atlas itself, every night and within minutes after a change. Somebody who objects disappears from them at once. The page that shows them follows in R9-17 and R9-18.

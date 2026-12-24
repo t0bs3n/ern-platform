@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Atlas\BuildStatus;
 use App\Atlas\Work;
 use App\Casts\KeyedRows;
 use App\Teaching\Recording;
@@ -107,6 +108,17 @@ class ConferenceAbstract extends Model
                 if (self::isSet($abstract->getAttribute($field))) {
                     throw new WithheldTalkException(WithheldTalks::RECORDING_MESSAGE);
                 }
+            }
+        });
+        // R9-15: an abstract that was taken down must not be readable in the files of the atlas any longer.
+        static::updated(function (self $abstract): void {
+            if ($abstract->wasChanged('status')) {
+                $abstract->getOriginal('status') === self::PUBLISHED ? BuildStatus::close() : BuildStatus::stale();
+            }
+        });
+        static::deleted(function (self $abstract): void {
+            if ($abstract->getOriginal('status') === self::PUBLISHED) {
+                BuildStatus::close();
             }
         });
     }

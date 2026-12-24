@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Atlas\BuildStatus;
 use App\Atlas\Countries;
 use App\Atlas\Topics;
 use App\Atlas\Work;
@@ -117,6 +118,12 @@ class Publication extends Model
         static::creating(function (Publication $publication) {
             $publication->slug ??= self::uniqueSlug($publication->authors, $publication->year);
             $publication->status ??= self::PUBLISHED;
+        });
+        // Hidden, merged or judged: the files of the atlas are out of date (R9-15).
+        static::updated(function (Publication $publication) {
+            if ($publication->wasChanged(['status', 'review'])) {
+                BuildStatus::stale();
+            }
         });
     }
 

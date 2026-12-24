@@ -101,3 +101,11 @@ Schedule::command('ern:fetch-press')->dailyAt('05:30')->withoutOverlapping(30);
 // Send the saved-search e-mails that are due, in small batches (R6-08). A run takes 30 seconds at most. It waits while an e-mail to all
 // members or a decision is going out. Without the smtp mailer and a from address the command does nothing.
 Schedule::command('ern:send-search-digests')->everyMinute()->withoutOverlapping(10);
+
+// Make the files that the atlas page reads (R9-15). 04:30 UTC, between the article search and the press, and on the half hour so
+// that a cron job of 15 or 30 minutes meets it too. Both entries share one lock inside the command.
+Schedule::command('ern:build-atlas')->dailyAt('04:30');
+
+// Within a minute after somebody or an abstract was taken out, and at most every 15 minutes after another change. Nothing to do
+// takes one look at the stored values.
+Schedule::command('ern:build-atlas --if-stale')->everyMinute();

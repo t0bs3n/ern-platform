@@ -23,6 +23,7 @@
                     @endif
                 </dd></div>
                 <div><dt>Database clock</dt><dd>{{ $databaseClock['text'] }}</dd></div>
+                <div><dt>Atlas</dt><dd>{{ ucfirst($atlas) }}</dd></div>
                 <div><dt>Encrypted copy</dt><dd>
                     @if ($backupCopy['sealedAt'])
                         {{ $backupCopy['sealedAt']->utc()->format('j F Y, H:i') }} UTC

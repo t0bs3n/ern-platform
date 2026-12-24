@@ -1818,18 +1818,52 @@ As built by R9-12 (migration `2027_02_08_100000`): `App\Database\ReviewList` hol
 
 ### The generated files
 
-Folder `storage/app/private/atlas/<build>/` (on the server in `shared/`), never in the repository, never in a backup: they can be made again at any time. `<build>` is a random word, new for every run.
+Folder `storage/app/private/atlas/<build>/` (on the server in `shared/`), never in the repository, never in a backup: they can be made again at any time. `<build>` is the number of the form (`1`), a dash and 24 random letters, new for every run. Only the owner of the files can read them.
 
-| File | Content |
+**`meta.json`**, one object (as built by R9-15):
+
+| Key | Content |
 |---|---|
-| `meta.json` | topics, themes, methods, types, countries, people (name, institution, place, address), co-author links, topic relations, the dots of the map, counts (all works, reviewed, by share), the day |
-| `works.json` | one short list per work: title, year, short authors, venue, address on this site, DOI, citations, type, reviewed, open access, topics, themes, method, countries, people |
-| `links.json` | per work: cites, similar |
-| each also as `.gz` | sent when the browser accepts it |
+| `format`, `day` | the form of the files; the day in UTC |
+| `counts` | `works`, `reviewed`, `with_topic`, `with_method`, `with_country`, `with_year` |
+| `years` | `[first, last]`, or null |
+| `topics` | `[key, name, short, about, works]`, all 20 in the order of the list |
+| `themes` | `[key, name, topic or -1]`, all 179 in the order of the list |
+| `earlier` | theme keys of the pre-alpha and the place of the theme of today |
+| `methods` | `[key, name, short, phrase]` |
+| `types` | `[key, label]` |
+| `countries` | `[code, name, x, y, works]`, only those with works, most works first, then by code |
+| `people` | `[name, institution, x, y, address]`, only public ones, most works first, then by address. x and y are null until R9-16 |
+| `coauthors` | `[person, person, works together]` |
+| `relations` | `[topic, topic, strength]`: works with both topics divided by works with either |
+| `layouts` | the wide and the narrow drawing: `width`, `height`, `topics` with `[x, y, radius]`. The places are fixed; the circles are as large as they can be without touching |
+| `map` | `width`, `height`, `radius` and `dots` of the world map |
 
-Never in a file: an abstract, a summary, a hidden or unclear work, a person who objected or is held or has fewer than four works, an ORCID, any member data, any id of a team member.
+**`works.json`**, one work per line: `[title, year, short authors, venue, address on this site, DOI or null, citations, type, reviewed 0/1, open access 0/1, topics, themes, method or -1, countries, people]`. Publications by id, then ERN abstracts by id. Types, topics and so on are places in the lists of `meta.json`. People stand in the order of the authors.
 
-Made by `ern:build-atlas`: every night at 04:40 UTC; within a minute after an objection or after an abstract was hidden or deleted; at most every 15 minutes after a work was hidden, merged or judged "does not belong" or "unclear". A failed run keeps the last files, except after an objection: then there are none and the page shows its plain version. `system_values`: `atlas.build`, `atlas.built_at`, `atlas.works`, `atlas.reviewed`, `atlas.stale_at`, `atlas.last_error` (a fixed word). Only `App\Atlas\BuildStatus` reads and writes them.
+**`links.json`**, one line per work in the same order: `[[cites], [similar]]`, at most 8 similar. Links of a merged entry belong to the entry that was kept, after its own ones.
+
+Each file also as `.gz`, sent when the browser accepts it.
+
+Which works are in: `App\Atlas\PublicWorks`, the one rule for the files, the people and every count.
+
+Never in a file: an abstract, a summary, a hidden or unclear work, an ORCID, an id of the literature database, any member data, any id of a team member. A person who objected or is held or has fewer than four works is never among the people. The short authors of a work come from its author line, as on every page of the database, so a family name can stand there.
+
+Made by `ern:build-atlas`: every night at 04:30 UTC; within a minute after an objection or after an ERN abstract was hidden or deleted; at most every 15 minutes after a work was hidden, shown, merged or judged, after an import, and after a conference or an abstract was published. A corrected title or topic waits for the night. A failed run keeps the last files, except after an objection: then there are none and the page shows its plain version.
+
+A hidden work can stay in the files for up to 30 minutes: 15 until the next run, and 15 more for a page that was opened before. An objection and a hidden ERN abstract close both builds at once.
+
+`system_values`, read and written by `App\Atlas\BuildStatus` only:
+
+| Key | Content |
+|---|---|
+| `atlas.epoch` | a random word, new with every objection and with every abstract that is taken down |
+| `atlas.build`, `atlas.previous` | the folder and the epoch it was made in. A folder is open only while its epoch is the one of now |
+| `atlas.built_at`, `atlas.works`, `atlas.reviewed` | the last run that worked |
+| `atlas.stale_at` | something changed since |
+| `atlas.tried_at`, `atlas.failing_since`, `atlas.last_error` | the last attempt, and a fixed word: `stopped`, `time`, `disk`, `check`, `database`, `other` |
+
+The nightly run also removes rows in `work_topics`, `work_themes`, `work_countries`, `work_researchers` and `work_links` whose work does not exist any more.
 
 ### The record after a restore
 

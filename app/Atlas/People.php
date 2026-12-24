@@ -2,12 +2,8 @@
 
 namespace App\Atlas;
 
-use App\Models\ConferenceAbstract;
-use App\Models\Publication;
 use App\Models\Researcher;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Who is public in the atlas (R9-08). The one rule for every page and every file: state `shown` and at least four
@@ -20,11 +16,8 @@ final class People
     /** @return Builder<Researcher> The public people, each with the number `public_works`. */
     public static function public(): Builder
     {
-        $counted = DB::table('work_researchers')
+        $counted = PublicWorks::rows('work_researchers')
             ->select('researcher_id')->selectRaw('count(*) as public_works')
-            ->where(fn (QueryBuilder $works) => $works
-                ->where(fn (QueryBuilder $part) => $part->where('work_type', 'publication')->whereIn('work_id', Publication::published()->select('publications.id')))
-                ->orWhere(fn (QueryBuilder $part) => $part->where('work_type', 'abstract')->whereIn('work_id', ConferenceAbstract::public()->select('conference_abstracts.id'))))
             ->groupBy('researcher_id')
             ->havingRaw('count(*) >= ?', [self::MIN_WORKS]);
 

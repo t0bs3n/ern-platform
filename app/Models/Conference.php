@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Atlas\BuildStatus;
 use App\Casts\KeyedRows;
 use App\Conference\BookPdf;
 use App\Conference\SubmissionWindow;
@@ -64,6 +65,18 @@ class Conference extends Model
             'book_pdf_bytes' => 'integer',
             'registration_facts' => KeyedRows::class.':label,text',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // R9-15: the files of the atlas name the conference and hold its abstracts, never those of a draft.
+        static::updated(function (self $conference): void {
+            if ($conference->wasChanged('status') && $conference->status === self::DRAFT) {
+                BuildStatus::close();
+            } elseif ($conference->wasChanged(['status', 'name', 'slug', 'start_date'])) {
+                BuildStatus::stale();
+            }
+        });
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Atlas\BuildStatus;
 use App\Backup\BeforeRestore;
 use App\Backup\BeforeRestoreException;
 use App\Backup\SqlDumper;
@@ -228,6 +229,8 @@ class RestoreBackup extends Command
             // migration would read them in the server's own zone, and every time would move by an hour or two.
             config(['database.stored_times_zone' => '+00:00']);
             $this->mustRun('migrate');
+            // R9-15: the files of the atlas belong to the database of before. New ones are made after the site has opened.
+            BuildStatus::close();
             // Before the clean-ups, so that a proposal deleted by rule leaves a unit that is already offline (R3-32).
             $backupTime = CarbonImmutable::createFromFormat('Y-m-d-His', substr($file, 3, 17), 'UTC');
             $withdrawn = app(ReapplyWithdrawals::class)($withdrawals, $backupTime);

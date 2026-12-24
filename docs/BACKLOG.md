@@ -3673,6 +3673,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Editor of an entry: "People in the atlas" with suggestions by family name and initial, never ticked by themselves.
   - An admin with a fresh password check can delete the row of a person who objected, with the warning from the data model.
   - From R9-08: every change of people by hand sets the mark "people set by hand". Say on the page what the comparison of names does not find: names in other scripts (Arabic, Chinese, Greek, Hebrew, Japanese, Korean and more) in Latin letters. An objection locks the person first and then their rows, like `setPeople()`. It runs in a transaction with several tries: under load MariaDB ended about 3 in 100 with a deadlock.
+  - From R9-15: call `BuildStatus::stale()` when the people of a work or the state of a person change by hand. `Objection::store()` closes the files already.
 - Test: an objection removes links, institution and place, unlinks the member and deletes the files in the same request; the person's address answers 404 at once; split keeps both author lines; a suggestion is never saved without a tick; the Database Lead cannot delete the row, an admin can after the password; wrong roles are refused on every address; no name in the log.
 
 ### [ ] R9-14 An objection survives a restore
@@ -3684,6 +3685,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-09: an objection that comes with the people file needs a record line too.
   - From R9-11: remove the stop for live from the guard of `import-literature.yml` and turn its test round. Take "Live is closed until R9-14 is built" out of `docs/DEPLOY.md` and the sentence about it out of R9-32 in `docs/HUMAN_TODO.md`.
   - From R9-08: the objections are applied again before `ern:delete-old-researchers` runs in the restore.
+  - From R9-15: the restore drops the files already. The objections must still be applied before the site opens.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 
 ### [ ] R9-15 The files of the atlas, every night
@@ -3710,6 +3712,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `atlas/atlas.js` (`sPeople`)
 - Do: `App\Atlas\PeopleLayout`: a small spring model in PHP, run by the nightly build only. Starts from the stored places; a new person starts beside the co-authors; the same input gives the same output. 300 steps, 60 seconds at most, then it stops and stores what it has. (Tried on 24 December 2026: 1,297 people and 2,476 links took 1.5 seconds for 30 steps.) A quick build between nights uses the stored places.
   - From R9-08: store the place in the drawing without changing `updated_at`, because the 90 days of the clean-up count from there.
+  - From R9-15: the drawing runs in the nightly command, before the snapshot is read.
 - Test: same input, same places; a new person changes the others by little; two people never share a place; no co-authors at all; the time limit; nobody who objected or is held gets a place.
 
 ### [ ] R9-17 d3 and the addresses of the files
@@ -3720,6 +3723,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - d3 7.9.0 into `public/vendor/d3/<version>/` with its license, as R4-32 did for pdf.js: from the npm registry, checked against the published checksum, `README.md`, `App\Atlas\D3::VERSION`, the update steps in `docs/DEPLOY.md`, the version in `docs/DECISIONS.md`.
   - `GET /atlas/data/{build}/{file}` for the three names: no session, no cookie, `public, max-age=3600`, the `.gz` when the browser accepts it (`Vary: Accept-Encoding`), `noindex`. Only the current build and the one before it (15 minutes); everything else 404, never a path from the address.
+  - From R9-15: ask `BuildStatus::isOpen()` at every request, and only then build the path. With a long `max-age` a browser keeps a removed name; choose `private` and a short time.
 - Test: version, folder and README agree; the license is there; no outside address in the file's loading path; right headers; an old build answers 404 after an objection; `../` and unknown names answer 404; plain and packed content are the same.
 
 ### [ ] R9-18 The atlas page and "What is studied?"
@@ -3733,6 +3737,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Styles into `ern.css` with their own prefix, using the site's colors. d3 and our scripts only on this page.
   - Load with progress. A file that is gone (404): "The atlas was updated. Reload the page." No files: "The drawings are being made. Try again in a few minutes." and the list stays.
   - A work opens its panel, with "Open in the database" to its page.
+  - From R9-15: the total of the atlas includes the ERN abstracts, the total of the Database does not. Say so in "About the data".
 - Test: 200 for guest and member; the menu on every page has nine items and marks the current one; the list is in the HTML; scripts only here; the site's security policy unchanged; no files gives the plain page. In a browser: three levels, back, keyboard, an invented title with `<b>` and quotes shows as text.
 
 ### [ ] R9-19 "Who studies it?" and "Where?"
@@ -3749,6 +3754,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor finds combinations hardly anybody studied, chooses years and reads the list of works.
 - Mockup: `atlas/atlas.js` (`sGaps`, `years`, `panel`, `pWork`, `pGap`, `STARTS`)
 - Do: The three tables, "Surprise me with a gap", the bars with "Play the years", the panel with both sort orders, "Show more", "Copy reference" and "Copy all as references", "Reviewed works only" in place of the mockup's box. "Start here" finds its themes by key. Two number fields "From year" and "To year" next to the bars, because dragging does not work with a keyboard.
+  - From R9-15: a work without a DOI has no link to its source in the files, only its page here.
 - Test: in a browser: the gap rule against a table worked out by hand; years by keyboard; playing stops at any click and respects reduced motion; the copied reference; the review filter changes every number.
 
 ### [ ] R9-21 Search, tour and addresses to share

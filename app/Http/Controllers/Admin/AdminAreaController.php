@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Admin\Attention;
+use App\Atlas\BuildStatus;
 use App\Backup\BackupCopy;
 use App\Backup\NewestBackup;
 use App\Calendar\EventCalendar;
@@ -90,6 +91,8 @@ class AdminAreaController extends Controller
             $data['backupCopy'] = BackupCopy::status();
             // Whether the database connection runs in UTC (R1-60). Bind another DatabaseClock in a test to set the clocks.
             $data['databaseClock'] = app(DatabaseClock::class)->status();
+            // The generated files of the atlas (R9-15).
+            $data['atlas'] = BuildStatus::sentence();
             // The PHP limits in effect for this web request (R4-38). Bind another PhpLimits in a test to set the values.
             $data['phpLimits'] = app(PhpLimits::class)->rows();
             $data['roleDifferences'] = RestoreRoleDifference::with('member')->orderBy('member_id')->get();
