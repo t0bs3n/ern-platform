@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * columns stay empty except the title, so nothing is public until the lecture team publishes.
  *
  * What is copied: the title, the speaker line (the name only, no institution), the level and the outcomes into the
- * draft; the three permissions with their source `online`, time, text version and the withdrawal time. The proposal's
+ * draft; the three permissions with their source (R3-36), time, text version and the withdrawal time. The proposal's
  * description is not copied. Nothing is written to the log but ids and fixed words.
  */
 final class UnitFromProposal
@@ -68,7 +68,7 @@ final class UnitFromProposal
                 $held = $proposal->permissions_at !== null;
                 if ($held) {
                     $forced += [
-                        'permissions_source' => TeachingUnit::SOURCE_ONLINE,
+                        'permissions_source' => $proposal->permissions_source ?? TeachingUnit::SOURCE_ONLINE,
                         'permissions_at' => $proposal->permissions_at,
                         'permissions_text_version' => $proposal->permissions_text_version,
                     ];

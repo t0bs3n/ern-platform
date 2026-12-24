@@ -169,7 +169,7 @@ final class SpeakerPermissions
                 $values[$column] = ($wanted[$key] ?? false) === true;
             }
             if ($gives) {
-                $values += ['permissions_at' => $moment, 'permissions_text_version' => PermissionTexts::VERSION];
+                $values += ['permissions_at' => $moment, 'permissions_text_version' => PermissionTexts::VERSION, 'permissions_source' => TeachingUnit::SOURCE_ONLINE];
             }
             if ($takes) {
                 $values['permission_withdrawn_at'] = $moment;
@@ -205,9 +205,6 @@ final class SpeakerPermissions
                         unset($unitValues[$column]);
                     }
                     unset($unitValues['slides_path'], $unitValues['slides_ext'], $unitValues['slides_uploaded_at']);
-                    if ($gives) {
-                        $unitValues['permissions_source'] = TeachingUnit::SOURCE_ONLINE;
-                    }
                     $unit->forceFill($unitValues);
                     if (! $share) {
                         UnitPermissions::dropSlides($unit);
@@ -237,6 +234,7 @@ final class SpeakerPermissions
             'perm_slides_adapt' => (bool) $unit->permission_slides_adapt,
             'permissions_at' => $unit->permissions_at,
             'permissions_text_version' => $unit->permissions_text_version,
+            'permissions_source' => $unit->permissions_source,
         ];
         $files = [];
         if (! $unit->permission_slides_share) {

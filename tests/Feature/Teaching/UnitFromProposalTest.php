@@ -118,6 +118,23 @@ class UnitFromProposalTest extends TestCase
         $this->assertSame(1, TeachingLog::where('action', TeachingLog::PERMISSIONS)->count());
     }
 
+    /** R3-36: a permission the lecture team recorded from a paper never turns into one given in "My lectures". */
+    public function test_a_permission_on_paper_stays_one_when_the_unit_is_made_again(): void
+    {
+        $proposal = $this->proposalAtMaterials(['perm_recording' => false, 'perm_slides_share' => false]);
+        $unit = $this->unitFor($proposal);
+        $wanted = ['permission_recording' => true, 'permission_slides_share' => true, 'permission_slides_adapt' => false];
+        $this->assertSame([], UnitPermissions::change($unit, $wanted, now()->toDateString(), false)['errors']);
+        SpeakerPermissions::mirrorFromUnit($proposal->refresh(), $unit->refresh());
+        $this->assertSame(TeachingUnit::SOURCE_PAPER, $proposal->refresh()->permissions_source);
+        TeachingUnit::query()->whereKey($unit->id)->delete();
+
+        $again = $this->unitFor($proposal);
+
+        $this->assertTrue($again->permission_recording);
+        $this->assertSame(TeachingUnit::SOURCE_PAPER, $again->permissions_source);
+    }
+
     public function test_creating_copies_the_withdrawal_time_so_the_team_cannot_give_it_back(): void
     {
         $proposal = $this->proposalAtMaterials(['perm_recording' => false, 'perm_slides_share' => false, 'permission_withdrawn_at' => '2026-12-05 10:00:00']);
