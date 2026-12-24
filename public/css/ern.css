@@ -1987,7 +1987,9 @@ h1[tabindex="-1"]:focus, main:focus { outline: none; }
   .main-navigation, .x-nav-right { display: flex; }
   .mobile-menu-toggle, .mobile-menu.active { display: none; }
 }
-/* between 1024 and 1119px the seven items sit a little closer, and a mark shrinks to a dot */
+/* The bar grows with the text too, so that the full menu fits into it (R9-29). */
+.site-header .container-ern { max-width: max(1280px, 80rem); }
+/* up to 1259 pixels at the usual text size the items sit a little closer, and a mark shrinks to a dot */
 @media (min-width: 68.75em) and (max-width: 78.74em) {
   .site-navigation { gap: 1rem; }
   .main-navigation a { padding: .5rem .5rem; }
@@ -2748,7 +2750,9 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-tabs svg { flex: none; width: 2.5rem; height: 2.5rem; padding: .625rem; border-radius: 50%; background: hsl(var(--accent)); color: hsl(var(--primary)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .x-atlas-tabs button[aria-pressed="true"] svg { background: hsl(var(--primary)); color: #fff; }
 .x-atlas-tabs b, .x-atlas-tabs small { display: block; line-height: 1.25; }
-.x-atlas-tabs span { min-width: 0; overflow-wrap: anywhere; }
+.x-atlas-tabs span { min-width: 0; overflow-wrap: break-word; }
+@media (min-width: 640px) and (max-width: 63.99em) { .x-atlas-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 21.5em) { .x-atlas .x-atlas-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .x-atlas-tabs small { margin-top: .125rem; font-size: .8125rem; color: hsl(var(--muted-foreground)); }
 .x-atlas-chips { flex: 1 1 20rem; align-items: center; min-height: 2.75rem; }
 .x-atlas-find { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem 1.5rem; margin-bottom: .75rem; }

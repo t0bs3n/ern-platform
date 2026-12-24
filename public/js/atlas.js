@@ -159,7 +159,7 @@
     function keepFocus(run) {
         const before = document.activeElement;
         const id = before?.id;
-        const same = ['work', 'person', 'country', 'cell'].filter((name) => before?.dataset?.[name] !== undefined).map((name) => '[data-' + name + '="' + before.dataset[name] + '"]')[0];
+        const same = ['circle', 'work', 'person', 'country', 'cell'].filter((name) => before?.dataset?.[name] !== undefined).map((name) => '[data-' + name + '="' + before.dataset[name] + '"]')[0];
         run();
         // An element that is hidden can keep the focus until the next frame.
         const lost = before !== document.body && (document.activeElement === document.body || before.closest('[hidden]'));
@@ -264,7 +264,10 @@
             return;
         }
         saying = setTimeout(() => {
-            if (!playing && state.work < 0 && $('atlas-guide').hidden) {
+            if (state.work >= 0) {
+                // Whoever opens a work stands on its title. After "Back" and "Forward" of the browser nobody does.
+                $('atlas-said').textContent = $('atlas-panel').contains(document.activeElement) ? '' : works[state.work][TITLE];
+            } else if (!playing && $('atlas-guide').hidden) {
                 $('atlas-said').textContent = [$('atlas-crumb').textContent, yearWords(), count(chosen().length)].filter(Boolean).join(', ');
             }
         }, 700);
@@ -427,7 +430,7 @@
         added.append('circle').attr('class', 'x-atlas-o').attr('r', 0);
         added.append('circle').attr('class', 'x-atlas-f').attr('r', 0).style('pointer-events', 'none');
         added.append('g').attr('class', 'x-atlas-t');
-        const all = added.merge(old);
+        const all = added.merge(old).attr('data-circle', (d) => d.id);
         manyDots(all, circles[0]?.id, (d) => d.name + ', ' + matches(d), open,
             (event, d) => tip(event, d.name, matches(d) + (d.list.length ? ', ' + Math.round(newShare(d.list) * 100) + '% since ' + recent : ''), d.about));
         all.on('pointermove.over focus.over', (event, d) => over?.(d)).on('pointerleave.over blur.over', () => over?.(null));
@@ -1076,7 +1079,7 @@
         const inside = (year) => year >= state.from && (!state.to || year <= state.to);
         const area = d3.select('#atlas-years').attr('viewBox', '0 0 ' + w + ' ' + h);
         area.selectAll('.x-atlas-year').data(list).join('rect').attr('class', 'x-atlas-year').attr('x', (year) => x(year)).attr('width', x.bandwidth()).attr('rx', 2)
-            .attr('y', (year) => h - 20 - y(found.get(year) || 0)).attr('height', (year) => y(found.get(year) || 0)).attr('fill', (year) => style(inside(year) ? '--at-mark' : '--at-grey'));
+            .attr('y', (year) => h - 20 - y(found.get(year) || 0)).attr('height', (year) => y(found.get(year) || 0)).attr('fill', (year) => style(inside(year) ? '--at-mark' : '--at-grey')).attr('stroke', (year) => (inside(year) ? null : style('--at-rim')));
         area.selectAll('text').data(list.filter((year) => year % 5 === 0)).join('text').attr('text-anchor', (year) => (year === list[0] ? 'start' : 'middle'))
             .attr('x', (year) => (year === list[0] ? 0 : x(year) + x.bandwidth() / 2)).attr('y', h - 4).text((year) => year);
         scales = { x, h };
@@ -1093,10 +1096,13 @@
     }
 
     function stopPlaying() {
+        const played = playing;
         clearInterval(playing);
         playing = 0;
         $('atlas-play').textContent = 'Play the years';
-        announce();
+        if (played) {
+            announce();
+        }
     }
 
     function startYears() {
@@ -1321,7 +1327,7 @@
             ['Go inside', 'A click opens a topic. This is mental health, with its themes. The next click leads to the single works.', { view: 'topics', topic: mind }],
             ['Follow the people', 'Lines connect people who publish together. The filter stays on, so you now see who works on mental health.', { view: 'people', topic: mind }],
             ['Look around the world', 'The same works by country. Pick a country and its partners light up.', { view: 'world', topic: mind }],
-            ['Find a gap', 'Purple cells are combinations that few people have studied. The button suggests one to you.', { view: 'gaps', table: 'method' }],
+            ['Find a gap', 'Purple cells with ▽ are combinations that few people have studied. The button suggests one to you.', { view: 'gaps', table: 'method' }],
             ['Travel in time', 'Drag across the bars to choose years, or play them and watch the field grow. Your turn.', { view: 'topics' }],
         ];
         let show = null;

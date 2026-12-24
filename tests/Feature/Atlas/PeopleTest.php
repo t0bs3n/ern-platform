@@ -7,12 +7,20 @@ use App\Models\ConferenceAbstract;
 use App\Models\Publication;
 use App\Models\Researcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** R9-08: who is public in the atlas. */
 class PeopleTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // An objection throws the files of the atlas away.
+        Storage::fake('local');
+    }
 
     public function test_three_public_works_are_not_public_and_four_are(): void
     {

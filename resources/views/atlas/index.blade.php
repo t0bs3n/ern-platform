@@ -58,7 +58,7 @@
                     <div class="x-atlas-draw">
                         <div class="x-atlas-stage" id="atlas-stage">
                             <svg id="atlas-svg" role="group" aria-labelledby="atlas-crumb" aria-describedby="atlas-keys"></svg>
-                            <p class="x-vh" id="atlas-keys">The arrow keys go from circle to circle. Enter opens one.</p>
+                            <p id="atlas-keys" hidden>The arrow keys go from circle to circle. Enter opens one.</p>
                             <div class="x-atlas-gaps" id="atlas-gaps" hidden></div>
                             <div class="x-atlas-zoom" id="atlas-zoom" hidden>
                                 <button type="button" id="atlas-in" aria-label="Zoom in">+</button>

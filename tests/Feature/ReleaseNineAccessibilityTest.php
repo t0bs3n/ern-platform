@@ -94,7 +94,8 @@ class ReleaseNineAccessibilityTest extends TestCase
         // Only manyDots() and the table of the gaps give a circle or a cell the 0. The browser checks are in docs/briefs/R9-29.md.
         $this->assertStringNotContainsString("attr('tabindex', 0)", $script);
         $this->assertSame(5, substr_count($script, 'manyDots('));
-        $this->assertStringContainsString('if (!playing && state.work < 0', $script);
+        $this->assertStringContainsString('else if (!playing && ', $script);
+        $this->assertMatchesRegularExpression('/if \(played\) \{\s+announce\(\);/', $script);
         $this->get('/atlas')->assertOk();
         $this->built();
         $this->get('/atlas')->assertSee('id="atlas-said" role="status"', false)->assertSee('aria-describedby="atlas-keys"', false);
@@ -104,6 +105,8 @@ class ReleaseNineAccessibilityTest extends TestCase
     {
         $css = (string) file_get_contents(public_path('css/ern.css'));
         $this->assertStringContainsString('.x-atlas-gaps .x-gap::before, .x-atlas-sheet .x-gap::before { content: "▽ "', $css);
+        $this->assertStringContainsString('@media (min-width: 68.75em) {', $css);
+        $this->assertStringContainsString('@media (max-width: 68.74em) {', $css);
         $this->assertStringNotContainsString('1100px', $css);
         $this->assertStringNotContainsString('1099px', $css);
     }
