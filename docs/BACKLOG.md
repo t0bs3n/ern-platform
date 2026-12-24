@@ -3783,6 +3783,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `atlas/atlas.js` (panel of a person)
 - Do: `/atlas/people` (A to Z, 100 a page, search field) and `/atlas/people/{slug}`: institution, topics, "Publishes with", works. "The number of works says nothing about quality. People with the same name can be mixed up." with the link to R9-24. Both send `noindex`, because the platform should not become the first search result for a name. No ORCID, no profile text, no picture.
   - From R9-13: test that the address of a person answers 404 right after "Take out for good".
+  - From R9-19: add "Open the page of this person" to the panel of a person in `public/js/atlas.js` (the address is the fifth place of a person in `meta.json`).
 - Test: public from four works on; held, objected and unknown answer 404 alike; `noindex` on every answer, also on live; no member data in the page for a guest; the author's works that are hidden are not counted.
 
 ### [ ] R9-24 "Report a problem" and "I do not want to be listed"
@@ -3795,6 +3796,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Text at the objection: what goes, what stays, that no reason is needed, that nothing about the sender is stored and so there is no answer, and `board@esportsresearch.net` for an answer. Thanks: "Thank you. The Database Lead reads your note and takes the name out."
   - Admin reports list: objections first, with a link to the person's page (R9-13). A waiting objection shows on the overview of the Database Lead and of the admins. Nothing happens to a person by itself, so nobody can take somebody else out unseen.
   - From R9-13: the page of a person is `admin.database.people.show`. A new foreign key to `researchers` fails `ObjectionTest::test_every_table_that_points_to_a_person_is_known` until the table has its rule for an objection.
+  - From R9-19: the sentence "Something is wrong, or you do not want to be listed?" in the panel of a person in `public/js/atlas.js` names an e-mail address until then. Lead it to the form. The note at the top of `/atlas` too.
 - Test: each kind, with and without scripts; an unknown or hidden person gives the general form; nothing about the sender in the table, the log or the session; the limit; a robot's post stores nothing; the overview line; the note is escaped; only `manage-database` sees it; deleted 30 days after closing.
 
 ### [ ] R9-25 "This is me" for members

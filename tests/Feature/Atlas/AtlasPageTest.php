@@ -3,6 +3,7 @@
 namespace Tests\Feature\Atlas;
 
 use App\Atlas\BuildStatus;
+use App\Atlas\Countries;
 use App\Atlas\D3;
 use App\Atlas\Topics;
 use App\Http\Middleware\SecurityHeaders;
@@ -67,7 +68,26 @@ class AtlasPageTest extends TestCase
         ConferenceAbstract::factory()->create(['status' => ConferenceAbstract::PUBLISHED]);
         $abstracts = ConferenceAbstract::public()->count();
         $this->assertSame(1, $abstracts);
-        $this->get('/atlas')->assertSee('2 works from the ERN literature database.')->assertSee('includes 1 abstract from ERN conferences, which the Database does not count.');
+        $this->get('/atlas')->assertSee('2 works from the ERN literature database.')->assertSee('includes 1 abstract from ERN conferences, which the Database does not count.')
+            // An abstract was accepted by the conference: it counts as reviewed.
+            ->assertDontSee('reviewed so far');
+
+        ConferenceAbstract::factory()->create(['status' => ConferenceAbstract::DRAFT]);
+        $this->get('/atlas')->assertSee('2 works from the ERN literature database.')->assertSee('includes 1 abstract from');
+    }
+
+    public function test_the_shares_count_public_works_only(): void
+    {
+        $code = Countries::codes()[0];
+        $this->publication(['method' => 'survey'])->setTopics([Topics::keys()[0], Topics::keys()[1]]);
+        $this->publication(['method' => 'survey'])->setCountries([$code]);
+        $this->publication();
+        $this->publication();
+        $hidden = $this->publication(['method' => 'survey'], ['status' => Publication::HIDDEN]);
+        $hidden->setTopics([Topics::keys()[0]]);
+        $hidden->setCountries([$code]);
+
+        $this->get('/atlas')->assertSee('25% of the works have a topic, 50% a recognized method, 25% a known country.');
     }
 
     public function test_an_empty_atlas_shows_its_page(): void

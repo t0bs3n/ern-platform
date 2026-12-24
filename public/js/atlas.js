@@ -16,7 +16,8 @@
     const TITLE = 0, YEAR = 1, AUTHORS = 2, VENUE = 3, ADDRESS = 4, CITED = 6, TYPE = 7, REVIEWED = 8, OPEN = 9, TOPICS = 10, THEMES = 11, COUNTRIES = 13, PEOPLE = 14;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const TIME = calm ? 0 : 650;
-    const MOST = 450;
+    // So many single works are drawn. Fewer on a phone, so that a finger can hit them.
+    const most = () => (width < 620 ? 120 : 450);
     const FIRST = 2010;
 
     const FREE = { topic: -1, theme: -1, country: -1, person: -1, work: -1 };
@@ -99,14 +100,20 @@
         color = d3.interpolateLab(style('--at-lo'), style('--at-hi'));
         draw();
         $('atlas-load').remove();
-        $('atlas-list').hidden = true;
+        keepFocus(() => {
+            $('atlas-list').hidden = true;
+        });
+        let wait = 0;
         new ResizeObserver(() => {
-            const stage = $('atlas-stage');
-            if (stage.clientWidth !== width || stage.clientHeight !== height) {
-                kind = '';
-                from = null;
-                scene();
-            }
+            clearTimeout(wait);
+            wait = setTimeout(() => {
+                const stage = $('atlas-stage');
+                if (stage.clientWidth !== width || stage.clientHeight !== height) {
+                    kind = '';
+                    from = null;
+                    keepFocus(scene);
+                }
+            }, 150);
         }).observe($('atlas-stage'));
         document.querySelectorAll('#atlas-tabs button').forEach((tab) => tab.addEventListener('click', () => choose({ view: tab.dataset.view })));
         $('atlas-in').addEventListener('click', () => zoomer && svg.transition().duration(TIME / 2).call(zoomer.scaleBy, 1.7));
@@ -118,20 +125,30 @@
             linksFailed = true;
         }).then(() => {
             if (state.work >= 0) {
-                draw();
+                scene();
+                // Only this part, so that the focus in the panel stays where it is.
+                $('atlas-links').replaceChildren(...linkParts(state.work));
             }
         });
+    }
+
+    /** Runs something that takes elements away. A focus that is lost by it goes to the same circle, or to the heading. */
+    function keepFocus(run) {
+        const before = document.activeElement;
+        const same = ['work', 'person', 'country'].filter((name) => before?.dataset?.[name] !== undefined).map((name) => '[data-' + name + '="' + before.dataset[name] + '"]')[0];
+        run();
+        // An element that is hidden can keep the focus until the next frame.
+        const lost = before !== document.body && (document.activeElement === document.body || before.closest('[hidden]'));
+        if (lost) {
+            ((same && $('atlas-svg').querySelector(same)) || $('atlas-crumb')).focus({ preventScroll: true });
+        }
     }
 
     // ---------- what is chosen ----------
 
     function choose(change) {
         Object.assign(state, { work: -1 }, change);
-        draw();
-        if (document.activeElement === document.body) {
-            // What was pressed is gone: the heading takes the focus, so a keyboard stays where it was.
-            $('atlas-crumb').focus({ preventScroll: true });
-        }
+        keepFocus(draw);
     }
 
     function openWork(at) {
@@ -391,6 +408,23 @@
      * drawn back to it; the others start in a spiral, the first ones in the middle.
      */
     function packed(items, gap) {
+        // Opening a work or setting a filter leaves the circles where they are: worked out once, used again.
+        const name = [kind, width, height, items.map((item) => item.id + ':' + item.size)].join('|');
+        let places = known.get(name);
+        if (!places) {
+            places = new Map(pack(items, gap).map(({ id, r, x, y }) => [id, { r, x, y }]));
+            known.set(name, places);
+            if (known.size > 12) {
+                known.delete(known.keys().next().value);
+            }
+        }
+
+        return items.map((item) => ({ ...item, ...places.get(item.id) }));
+    }
+
+    const known = new Map();
+
+    function pack(items, gap) {
         const total = d3.sum(items, (d) => d.size);
         const largest = Math.sqrt(d3.max(items, (d) => d.size));
         let nodes = [];
@@ -467,7 +501,7 @@
     function sceneWorks() {
         const isNew = fresh('works' + state.topic + '-' + state.theme);
         const all = chosen().sort(byCitations);
-        const list = all.slice(0, MOST);
+        const list = all.slice(0, most());
         if (state.work >= 0 && !list.includes(state.work)) {
             list.push(state.work);
         }
@@ -516,7 +550,7 @@
                 text.append('tspan').attr('x', d.x).attr('y', d.y + (size >= 10 ? 14 : 4)).style('font-size', '12px').text(works[d.id][YEAR] || '');
             });
 
-        let hint = 'Each circle is one work' + (all.length > MOST ? ', the ' + MOST + ' most cited of ' + number(all.length) : '') + '. Bigger means more citations. Click one to follow its links.';
+        let hint = 'Each circle is one work' + (all.length > most() ? ', the ' + most() + ' most cited of ' + number(all.length) : '') + '. Bigger means more citations. Click one to follow its links.';
         if (me && links) {
             hint = near.size === 1 ? '1 linked work here cites it or is cited by it.' : near.size ? near.size + ' linked works here cite it or are cited by it.' : 'No citation link to another work in this circle.';
         }
@@ -864,8 +898,6 @@
 
     function workPanel(at) {
         const work = works[at];
-        const section = (title, list, most) => (list.length ? [el('h4', {}, title), ...list.slice(0, most).map(row),
-            ...(list.length > most ? [el('p', { class: 'x-small x-muted' }, 'and ' + number(list.length - most) + ' more')] : [])] : []);
         const parts = [
             el('button', { type: 'button', class: 'btn btn-outline x-btn-sm', click: closeWork }, 'Back to the list'),
             kindOf(meta.types[work[TYPE]][1] + (work[YEAR] ? ', ' + work[YEAR] : '')),
@@ -880,6 +912,15 @@
             ...tags('People', work[PEOPLE], 'person', (person) => ({ view: 'people', person })),
             ...tags('Countries', work[COUNTRIES], 'country', (country) => ({ view: 'world', country })),
         ].filter(Boolean);
+        parts.push(el('div', { id: 'atlas-links' }, linkParts(at)));
+
+        return parts;
+    }
+
+    /** The works a work is linked with. They come last, because their file is loaded last. */
+    function linkParts(at) {
+        const section = (title, list, limit) => (list.length ? [el('h4', {}, title), ...list.slice(0, limit).map(row),
+            ...(list.length > limit ? [el('p', { class: 'x-small x-muted' }, 'and ' + number(list.length - limit) + ' more')] : [])] : []);
         if (links) {
             const citing = [];
             links.forEach((entry, other) => {
@@ -887,12 +928,11 @@
                     citing.push(other);
                 }
             });
-            parts.push(...section('Builds on', [...links[at][0]].sort(byCitations), 5), ...section('Taken up by', citing.sort(byCitations), 5), ...section('Reads like', links[at][1], 4));
-        } else {
-            parts.push(el('p', { class: 'x-small x-muted' }, linksFailed ? 'Its links could not be loaded.' : 'Loading its links'));
+
+            return [...section('Builds on', [...links[at][0]].sort(byCitations), 5), ...section('Taken up by', citing.sort(byCitations), 5), ...section('Reads like', links[at][1], 4)];
         }
 
-        return parts;
+        return [el('p', { class: 'x-small x-muted' }, linksFailed ? 'Its links could not be loaded.' : 'Loading its links')];
     }
 
     start().catch(failed);
