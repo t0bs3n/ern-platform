@@ -443,7 +443,7 @@ The atlas becomes a part of the platform, with the works of the literature datab
 - **R9-28 Privacy policy (about 45 minutes, plus the board).**
   1. Read `docs/privacy-release-9.md`. It is ready, with eleven points to decide. The draft of the policy (`docs/privacy-policy-draft.md`) already has the matching sentences, marked.
   2. The board adds to the policy: that the atlas names researchers from public sources, which ones, why, what is shown, how to object and what an objection changes.
-  3. Someone with data protection experience answers three questions: Is ERN's interest in the atlas a sufficient reason to name people? Is the public notice enough, as you decided on 24 December 2026? The reason is written in `docs/privacy-release-9.md`, part 9, point 1. Is it right that the name stays in the citation after an objection? Keep the written answer in the ERN folder.
+  3. Someone with data protection experience answers two questions: Is ERN's interest in the atlas a sufficient reason to name people? Is it right that the name stays in the citation after an objection? Keep the written answer in the ERN folder, together with your confirmation of 24 December 2026 that the public notice is enough (`docs/privacy-release-9.md`, part 9, point 1).
   4. The pre-alpha already names people today. Ask the same person whether its short note is enough until then.
   5. Type `/done R9-28`. Claude then links the section "Researchers in the atlas" from the atlas page. This must be there before release 9 goes live.
 - **R9-31 Import and release check on staging (about two hours, plus the tester).** Staging must be reachable again.
