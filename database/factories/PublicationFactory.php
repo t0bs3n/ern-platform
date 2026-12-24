@@ -15,7 +15,8 @@ class PublicationFactory extends Factory
     /** @return array<string, mixed> */
     public function definition(): array
     {
-        $surname = fake()->unique()->lastName();
+        // Three letters more: the British list has too few family names for a test with hundreds.
+        $surname = fake()->lastName().fake()->unique()->lexify('???');
 
         return [
             'type' => 'article',

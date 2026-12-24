@@ -16,7 +16,8 @@ class ResearcherFactory extends Factory
     /** @return array<string, mixed> */
     public function definition(): array
     {
-        $family = fake()->unique()->lastName();
+        // Three letters more: the British list has too few family names for a test with hundreds.
+        $family = fake()->lastName().fake()->unique()->lexify('???');
 
         return ['name' => fake()->firstName().' '.$family, 'family_name' => $family, 'institution' => 'University of Harbor Lights (example)'];
     }
