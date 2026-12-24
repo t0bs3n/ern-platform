@@ -3629,7 +3629,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-08: look for the key and the ORCID first. Compare names (`PersonMatch`) only for a new person and only against people who objected, otherwise somebody the Database Lead has released would be held again. The trial run says how many people would be held. Refuse or clean a title ("Dr.") in a name. Prepare the names of the people who objected once, not once per new person (one comparison takes about 0.2 ms, so 5,000 new people against 200 objections would take over 3 minutes). A mark "people set by hand" on both kinds of work, which the import and a merge respect, so that a wrong person who was taken away does not come back.
 - Test: a full invented import in two parts; the second run of a part changes nothing; each refusal reason; an old entry with a topic keeps it; an objected person does not come back by key, by ORCID or by name (held); a work whose people were corrected by hand stays; no name, title or DOI in the output or the log; a failure in the middle leaves nothing; 5,000 rows under 200 MB and under 5 minutes on MariaDB; with the switch off nothing unreviewed gets public.
 
-### [ ] R9-10 Import of the ERN abstracts' topics and of the links
+### [x] R9-10 Import of the ERN abstracts' topics and of the links (2026-12-24)
 - Model: opus
 - Needs: R9-09
 - Can: The ERN conference abstracts get topics and people without becoming publications, and works know what they cite.
@@ -3638,7 +3638,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Test: match, no match, two matches; a hidden abstract stays hidden; no new publication appears; the withheld talks rule still holds; the links file replaces the old one or changes nothing; wrong kind is refused.
   - From R9-09: use `PublicationCells::clean()`, `WorkRows`, `ReportsImportRows` and the command that is there; the mark `people_by_hand` counts for abstracts too. The id of an abstract may not be the id of a publication, as the other way round.
 
-### [ ] R9-11 The button for the import
+### [x] R9-11 The button for the import (2026-12-24)
 - Model: opus
 - Needs: R9-10
 - Can: Tobi starts each part of the import on GitHub, trial run first.
