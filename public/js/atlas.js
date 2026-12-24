@@ -615,7 +615,7 @@
                 if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
                     open(d);
-                } else if (step) {
+                } else if (step && !event.altKey && !event.ctrlKey && !event.metaKey) {
                     event.preventDefault();
                     const nodes = dots.nodes();
                     const next = nodes[(nodes.indexOf(event.currentTarget) + step + nodes.length) % nodes.length];
@@ -937,13 +937,18 @@
             el('tbody', {}, order.map((topic) => el('tr', {}, el('th', { scope: 'row' }, meta.topics[topic][2]), names.map((_, column) => cell(topic, column))))));
         stop?.setAttribute('tabindex', 0);
         const some = order.some((topic) => names.some((_, column) => isGap(topic, column)));
+        // The new table stands where the old one was scrolled to, so that a clicked cell does not run away.
+        const before = $('atlas-gaps').querySelector('[data-table="' + state.table + '"]');
+        const place = before ? [before.scrollLeft, before.scrollTop] : [0, 0];
+        const sheet = el('div', { class: 'x-atlas-table', 'data-table': state.table }, table);
         $('atlas-gaps').replaceChildren(
             el('div', { class: 'x-atlas-tables' },
                 Object.entries(TABLES).map(([name, { title }]) => el('button', {
                     type: 'button', id: 'atlas-table-' + name, class: 'x-chip', 'aria-pressed': String(name === state.table), click: () => choose({ ...FREE, table: name }),
                 }, title)),
                 some ? el('button', { type: 'button', id: 'atlas-luck', class: 'btn btn-primary x-btn-sm', click: anyGap }, 'Surprise me with a gap') : null),
-            el('div', { class: 'x-atlas-table' }, table));
+            sheet);
+        [sheet.scrollLeft, sheet.scrollTop] = place;
         head([['Where research is thin', null]], 'Numbers are works. A purple cell marks a gap: less than half of what an even mix would give. Click any cell.');
         $('atlas-key').replaceChildren(el('span', {}, some ? 'Not every gap is worth filling. Some combinations simply make little sense.' : 'No combination counts as a gap here. There are too few works to say so.'));
     }
@@ -952,7 +957,7 @@
     function moveInTable(event) {
         const step = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.key];
         const here = event.target.closest('td');
-        if (!step || !here) {
+        if (!step || !here || event.altKey || event.ctrlKey || event.metaKey) {
             return;
         }
         event.preventDefault();
@@ -1116,7 +1121,10 @@
         for (const id of ['atlas-from', 'atlas-to']) {
             $(id).addEventListener('change', () => {
                 const read = (field, empty) => Math.max(meta.years[0], Math.min(lastYear(), Math.round(Number($(field).value)) || empty));
-                chooseYears(read('atlas-from', meta.years[0]), read('atlas-to', lastYear()));
+                const from = read('atlas-from', meta.years[0]);
+                const to = read('atlas-to', lastYear());
+                // A field that passes the other one takes it along.
+                chooseYears(id === 'atlas-to' ? Math.min(from, to) : from, id === 'atlas-from' ? Math.max(from, to) : to);
             });
         }
         $('atlas-allyears').addEventListener('click', () => {
@@ -1290,9 +1298,9 @@
     /** One work as a line of text. Without a DOI it leads to the page here. */
     function reference(at) {
         const work = works[at];
-        const title = work[TITLE] + (/[.?!]$/.test(work[TITLE]) ? '' : '.');
+        const ended = (text) => text.replace(/\s+/g, ' ').trim().replace(/[^.?!…]$/, '$&.');
 
-        return (work[AUTHORS] || 'No author') + ' (' + (work[YEAR] || 'n.d.') + '). ' + title + (work[VENUE] ? ' ' + work[VENUE] + '.' : '') + ' ' + (source(at) || window.location.origin + work[ADDRESS]);
+        return (work[AUTHORS] || 'No author') + ' (' + (work[YEAR] || 'n.d.') + '). ' + ended(work[TITLE]) + (work[VENUE] ? ' ' + ended(work[VENUE]) : '') + ' ' + (source(at) || window.location.origin + work[ADDRESS]);
     }
 
     async function copy(button, text) {

@@ -2764,7 +2764,7 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-gaps thead td { left: 0; z-index: 3; }
 .x-atlas-gaps tbody th { position: sticky; left: 0; z-index: 1; white-space: nowrap; background: hsl(var(--background)); }
 .x-atlas-gaps td { padding: 0; }
-.x-atlas-gaps td button { width: 100%; min-height: 2.25rem; padding: 0 .125rem; border: 0; border-radius: .375rem; color: var(--at-ink); font-size: inherit; font-variant-numeric: tabular-nums; }
+.x-atlas-gaps td button { scroll-margin: 5rem 0 .5rem 13rem; width: 100%; min-height: 2.25rem; padding: 0 .125rem; border: 0; border-radius: .375rem; color: var(--at-ink); font-size: inherit; font-variant-numeric: tabular-nums; }
 .x-atlas-gaps td button.x-gap { background: hsl(var(--accent)); box-shadow: inset 0 0 0 2px hsl(var(--primary)); color: hsl(var(--primary)); font-weight: 600; }
 .x-atlas-gaps td button:hover { outline: 2px solid hsl(var(--primary)); }
 .x-atlas-gaps td button[aria-pressed="true"], .x-atlas-gaps td button:focus-visible { outline: 3px solid var(--at-sel); }
@@ -2801,7 +2801,7 @@ a.x-tr-seg { text-decoration: none; }
   .x-atlas-stage[data-view="gaps"] { height: auto; }
   .x-atlas-stage .x-atlas-gaps { position: static; padding: .75rem; }
   .x-atlas-gaps tbody th { max-width: 7.5rem; white-space: normal; }
-  .x-atlas-gaps td button { scroll-margin-left: 8rem; }
+  .x-atlas-gaps td button { scroll-margin: calc(var(--hh, 4.5rem) + 1rem) 0 1rem 8rem; }
   .x-atlas-zoom { top: auto; bottom: .625rem; grid-auto-flow: column; }
 }
 .x-atlas-key { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .5rem 0 0; font-size: .875rem; color: hsl(var(--muted-foreground)); }
