@@ -1746,7 +1746,7 @@ One person who wrote works in the database. Not a member and not an account.
 | orcid | string(19), nullable, unique | Matching only, never shown. |
 | state | string(10), default `shown` | `shown`, `held` (perhaps a person who objected, a person must check), `objected` |
 | objected_at | dateTime, nullable | |
-| map_x, map_y | float, nullable | Place in the drawing. Emptied by an objection. |
+| map_x, map_y | float, nullable | Place in the drawing, with one decimal. Written by the nightly run (`App\Atlas\PeopleLayout`, R9-16) without touching `updated_at`. Empty for somebody new until the night. Emptied by an objection. |
 | created_at, updated_at | dateTime, nullable | |
 
 **work_researchers**: `work_type`, `work_id`, `researcher_id` (→ researchers, cascadeOnDelete), `position` (the order among the people of this work: 1, 2, 3. Not the place in the author line, because not every author has a record). Primary key `(work_type, work_id, researcher_id)`, index on `researcher_id`.
@@ -1835,7 +1835,7 @@ Folder `storage/app/private/atlas/<build>/` (on the server in `shared/`), never 
 | `methods` | `[key, name, short, phrase]` |
 | `types` | `[key, label]` |
 | `countries` | `[code, name, x, y, works]`, only those with works, most works first, then by code |
-| `people` | `[name, institution, x, y, address]`, only public ones, most works first, then by address. x and y are null until R9-16 |
+| `people` | `[name, institution, x, y, address]`, only public ones, most works first, then by address. x and y are null for somebody who became public since the last night: the page does not draw them yet |
 | `coauthors` | `[person, person, works together]` |
 | `relations` | `[topic, topic, strength]`: works with both topics divided by works with either |
 | `layouts` | the wide and the narrow drawing: `width`, `height`, `topics` with `[x, y, radius]`. The places are fixed; the circles are as large as they can be without touching |

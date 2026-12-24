@@ -3747,6 +3747,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor sees who writes with whom, and which countries publish together.
 - Mockup: `atlas/atlas.js` (`sPeople`, `sWorld`, `withZoom`)
 - Do: "Where?" uses the dotted world map of "About Us", all dots in the light color, with the circles of the countries on top (Tobi, 24 December 2026). Both views with zoom buttons, labels that do not overlap, partners of the chosen person or country. Text: "A dot is a person with at least four works". Filters stay when the question changes. The panel of a person: institution, "Publishes with", topics, works, "Open the page of this person", "Something is wrong, or you do not want to be listed?"
+  - From R9-16: a person who became public in the daytime has no place yet (x and y are null) and is not drawn until the night, but stands in the lists.
 - Test: in a browser with the invented seed: choosing a person keeps the topic filter, partners are right, the page can be scrolled with one finger over the map, zoom works with the buttons only, nobody below four works is named.
 
 ### [ ] R9-20 "What is missing?", the years and the panel

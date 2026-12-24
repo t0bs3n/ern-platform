@@ -86,7 +86,8 @@ class BuildAtlasTest extends TestCase
         $meta = $this->file('meta');
         // Both have five works: the address decides.
         $this->assertSame(['ada-sample', 'zoe-example', 'bo-example'], array_column($meta['people'], 4));
-        $this->assertSame(['Zoe Example', 'University of Harbor Lights (example)', null, null, $four->slug], $meta['people'][1]);
+        $this->assertSame(['Zoe Example', 'University of Harbor Lights (example)', $four->fresh()->map_x, $four->fresh()->map_y, $four->slug], $meta['people'][1]);
+        $this->assertNotNull($meta['people'][1][2]);
         $this->assertSame([[0, 1, 1]], $meta['coauthors']);
         $work = collect($this->file('works'))->firstWhere(4, '/database/'.$shared->slug);
         $this->assertSame([1, 0], $work[14], 'In the order of the authors, without a person of three works.');

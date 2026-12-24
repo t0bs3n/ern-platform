@@ -296,3 +296,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-15: The platform makes the files for the atlas itself, every night and within minutes after a change. Somebody who objects disappears from them at once. The page that shows them follows in R9-17 and R9-18.
 - 2026-12-24 R9-13: The Database tab has a list of the people in the atlas. The Database Lead can take somebody out for good, decide about names that fit an objection, separate two people under one name, and connect people with an article.
 - 2026-12-24 R9-14: Somebody who objected to being named in the atlas stays out, also when an older backup is put back. The import of the literature database can now be started for the live site.
+- 2026-12-24 R9-16: Every night the platform works out where each person stands in the drawing of the co-authors. People who write together stand close together, and the picture stays nearly the same from night to night.
