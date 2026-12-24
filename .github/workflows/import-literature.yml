@@ -64,12 +64,9 @@ jobs:
           case "$STEP" in "trial run"|import) ;; *) echo "Choose one of the steps in the list."; exit 1 ;; esac
           if [ "$TARGET" = "live" ]; then
             [ "$CONFIRM" = "live" ] || { echo "To import on the live site, type the word live."; exit 1; }
-            # R9-14 removes the next two lines.
-            echo "The import on live is still closed: it opens with task R9-14, so that an objection survives a restore. Nothing was started."
-            exit 1
           fi
           # The abstracts on staging are invented: no real person may end up under one.
-          if [ "$PART" = "abstracts" ]; then
+          if [ "$TARGET" = "staging" ] && [ "$PART" = "abstracts" ]; then
             [ "$CONFIRM" = "invented" ] || { echo "On staging, use the small invented abstracts file only, never the real one. If the file on the server is the invented one, type the word invented."; exit 1; }
           fi
 

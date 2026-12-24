@@ -3,6 +3,8 @@
 namespace App\Atlas;
 
 use App\Models\Researcher;
+use App\Teaching\WithdrawalRecord;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -11,21 +13,36 @@ use Illuminate\Support\Facades\DB;
  */
 final class Objection
 {
-    /** Once stored, the time of the objection never changes. */
-    public static function store(Researcher $person): Researcher
+    /**
+     * Once stored, the time of the objection never changes. Each one is written to the record outside the database (R9-14), so that
+     * a restore applies it again.
+     *
+     * @param  CarbonInterface|null  $restoredAt  Only for that restore: the time in the record, which is not written a second time.
+     */
+    public static function store(Researcher $person, ?CarbonInterface $restoredAt = null): Researcher
     {
-        return DB::transaction(function () use ($person): Researcher {
+        return DB::transaction(function () use ($person, $restoredAt): Researcher {
             // The person first, then the rows: the order of App\Atlas\Work::setPeople().
             $person = Researcher::query()->lockForUpdate()->findOrFail($person->getKey());
+            $isNew = $person->objected_at === null;
             $person->forceFill([
-                'state' => Researcher::OBJECTED, 'objected_at' => $person->objected_at ?? now(),
+                'state' => Researcher::OBJECTED, 'objected_at' => $person->objected_at ?? $restoredAt ?? now(),
                 'institution' => null, 'map_x' => null, 'map_y' => null,
             ])->save();
             DB::table('work_researchers')->where('researcher_id', $person->id)->delete();
+            if ($isNew && $restoredAt === null) {
+                DB::afterCommit(fn () => WithdrawalRecord::appendResearcherSafely([[$person->id, self::createdAt($person), 'objected']]));
+            }
             // Last, so that nobody waits for it longer than needed: no file with the name can be read from the commit on.
             BuildStatus::close();
 
             return $person;
         }, 3);
+    }
+
+    /** With the id it tells a person apart in the record: ids can be used again after a restore. */
+    public static function createdAt(Researcher $person): int
+    {
+        return (int) $person->created_at?->getTimestamp();
     }
 }

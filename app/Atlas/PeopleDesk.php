@@ -9,6 +9,7 @@ use App\Models\Researcher;
 use App\Models\User;
 use App\Support\Like;
 use App\Support\SeenStamp;
+use App\Teaching\WithdrawalRecord;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -127,6 +128,7 @@ final class PeopleDesk
             }
             $person->forceFill(['state' => Researcher::SHOWN])->save();
             DatabaseLog::write(DatabaseLog::PERSON_SHOWN, $user->id, detail: 'person '.$id);
+            DB::afterCommit(fn () => WithdrawalRecord::appendResearcherSafely([[$id, Objection::createdAt($person), 'shown']]));
             BuildStatus::stale();
 
             return 'Shown. The person appears in the atlas when they have at least four public works.';

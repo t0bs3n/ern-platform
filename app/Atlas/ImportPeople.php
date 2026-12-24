@@ -133,6 +133,7 @@ final class ImportPeople
                 $insert[] = $person->getAttributes();
                 $counts[[Researcher::OBJECTED => 'objected', Researcher::HELD => 'held', Researcher::SHOWN => 'new'][$state]]++;
             }
+            // Whoever comes in as objected needs no line in the record of R9-14: a backup holds either this row, objected, or none.
             Researcher::query()->insert($insert);
         }
 

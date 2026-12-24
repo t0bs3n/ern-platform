@@ -39,6 +39,11 @@ use Illuminate\Support\Facades\Log;
  *   <unix seconds> press <id> <found_at of the row, unix seconds> hidden
  * No title, link, source, name or editor id. This class writes them, reads them with pressEntries() and prunes them; R6-10 takes the headline
  * down again after a restore. Never written for "Leave out" (a headline nobody could see) or for the daily deletion.
+ *
+ * R9-14: `researchers-YYYY-MM.txt`, one line per decision about a person of the atlas:
+ *   <unix seconds> researcher <id> <created_at of the row, unix seconds> <objected|shown>
+ * No name, ORCID, id of the literature database or user id. This class writes them, reads them with researcherEntries() and
+ * prunes them; App\Atlas\ReapplyObjections takes the people out again after a restore.
  */
 class WithdrawalRecord
 {
@@ -81,6 +86,13 @@ class WithdrawalRecord
     private const PRESS_FILE = '/^press-(\d{4})-(\d{2})\.txt$/';
 
     private const PRESS_RECORD = '/^(\d{1,12}) press (\d{1,10}) (\d{1,12}) hidden$/';
+
+    /** The words of a line about a person of the atlas (R9-14). */
+    public const RESEARCHER_WORDS = ['objected', 'shown'];
+
+    private const RESEARCHER_FILE = '/^researchers-(\d{4})-(\d{2})\.txt$/';
+
+    private const RESEARCHER_RECORD = '/^(\d{1,12}) researcher (\d{1,10}) (\d{1,12}) (objected|shown)$/';
 
     public function folder(): string
     {
@@ -316,6 +328,44 @@ class WithdrawalRecord
     }
 
     /**
+     * Adds the line of a decision about a person of the atlas, after the commit (R9-14). A failure never blocks the objection, the
+     * person would stay named: it is reported with the exception class only, and the caller goes on.
+     *
+     * @param  list<array{0: int, 1: int, 2: string}>  $items  id, created_at (unix seconds), word
+     */
+    public static function appendResearcherSafely(array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+        try {
+            (new self)->appendResearcher($items);
+        } catch (\Throwable $e) {
+            Log::warning('An objection to the atlas could not be recorded.', ['error' => $e::class]);
+        }
+    }
+
+    /**
+     * @param  list<array{0: int, 1: int, 2: string}>  $items  id, created_at (unix seconds), word
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function appendResearcher(array $items): void
+    {
+        $failed = new WithdrawalRecordException('The record of objections to the atlas could not be written.');
+        $time = CarbonImmutable::now('UTC');
+        $lines = [];
+        foreach ($items as [$id, $created, $word]) {
+            $line = $time->getTimestamp().' researcher '.$id.' '.$created.' '.$word;
+            if (preg_match(self::RESEARCHER_RECORD, $line) !== 1) {
+                throw $failed;
+            }
+            $lines[] = $line;
+        }
+        $this->write('researchers-', $time, $lines, $failed);
+    }
+
+    /**
      * One write under a lock: only ever added at the end, never a mode that truncates.
      *
      * @param  list<string>  $lines
@@ -477,7 +527,24 @@ class WithdrawalRecord
     }
 
     /**
-     * @param  'withdrawal'|'abstract'|'submission'|'search'|'press'  $shape
+     * All lines about people of the atlas (R9-14), in record order.
+     *
+     * @return list<array{time: int, id: int, created: int, word: string}>
+     *
+     * @throws WithdrawalRecordException
+     */
+    public function researcherEntries(): array
+    {
+        $entries = [];
+        foreach ($this->lines(self::RESEARCHER_FILE, self::RESEARCHER_RECORD, 'researcher') as $m) {
+            $entries[] = ['time' => (int) $m[1], 'id' => (int) $m[2], 'created' => (int) $m[3], 'word' => $m[4]];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * @param  'withdrawal'|'abstract'|'submission'|'search'|'press'|'researcher'  $shape
      * @return list<list<string>> the regex matches of every line
      *
      * @throws WithdrawalRecordException
@@ -531,6 +598,9 @@ class WithdrawalRecord
         } elseif ($shape === 'press') {
             $whole = ['/^\d{1,12}$/', ['press'], '/^\d{1,10}$/', '/^\d{1,12}$/', ['hidden']];
             $start = ['/^\d{0,12}$/', ['press'], '/^\d{0,10}$/', '/^\d{0,12}$/', ['hidden']];
+        } elseif ($shape === 'researcher') {
+            $whole = ['/^\d{1,12}$/', ['researcher'], '/^\d{1,10}$/', '/^\d{1,12}$/', self::RESEARCHER_WORDS];
+            $start = ['/^\d{0,12}$/', ['researcher'], '/^\d{0,10}$/', '/^\d{0,12}$/', self::RESEARCHER_WORDS];
         } elseif ($shape === 'submission') {
             $whole = ['/^\d{1,12}$/', ['submission'], '/^\d{1,10}$/', '/^\d{1,12}$/', ['deleted']];
             $start = ['/^\d{0,12}$/', ['submission'], '/^\d{0,10}$/', '/^\d{0,12}$/', ['deleted']];
@@ -581,7 +651,7 @@ class WithdrawalRecord
     {
         $limit = CarbonImmutable::now('UTC')->subDays(self::KEEP_DAYS);
         $deleted = 0;
-        foreach ([self::FILE, self::ABSTRACT_FILE, self::SUBMISSION_FILE, self::SEARCH_FILE, self::PRESS_FILE] as $pattern) {
+        foreach ([self::FILE, self::ABSTRACT_FILE, self::SUBMISSION_FILE, self::SEARCH_FILE, self::PRESS_FILE, self::RESEARCHER_FILE] as $pattern) {
             foreach ($this->files($pattern) as $path) {
                 if (preg_match($pattern, basename($path), $m) !== 1) {
                     continue;
