@@ -128,6 +128,17 @@ class ReviewHandBackTest extends TestCase
         $this->actingAs($this->reviewer->fresh())->get($page)->assertForbidden();
     }
 
+    /** An editor with an open review hands it back by declaring the conflict. The admin is told that this editor stays out. */
+    public function test_the_admin_is_told_when_no_final_editor_can_come_back(): void
+    {
+        $this->reviewer->roles()->create(['role' => Role::FinalEditor]);
+        $this->assertTrue(app(FinalDecision::class)->declareConflict($this->submission->fresh(), $this->reviewer->fresh()));
+
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->delete('/admin/conference/ernc28/submissions/'.$this->submission->id.'/editor-conflict')
+            ->assertSessionHas('status', 'The final editor handed back a review of this submission because of a conflict, so an admin or another final editor decides.');
+        $this->assertTrue(SubmissionConflicts::declared($this->reviewer, $this->submission));
+    }
+
     public function test_reviews_handed_back_before_the_update_count_too(): void
     {
         $this->row->forceFill(['status' => 'conflict'])->save();

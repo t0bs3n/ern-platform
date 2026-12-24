@@ -70,6 +70,11 @@ class BuildStatusTest extends TestCase
         $abstract->forceFill(['authors' => ['Alexandra Q. Example']])->save();
 
         $this->assertSame([$people[0]->id, $people[2]->id], $abstract->fresh()->researchers->modelKeys());
+        $this->assertTrue($abstract->fresh()->people_by_hand);
+
+        // The same family name and first letter, but another first name: somebody else.
+        $abstract->forceFill(['authors' => ['Anna Example']])->save();
+        $this->assertSame([$people[2]->id], $abstract->fresh()->researchers->modelKeys());
     }
 
     public function test_an_objection_closes_the_files_at_once_and_the_next_minute_makes_new_ones(): void

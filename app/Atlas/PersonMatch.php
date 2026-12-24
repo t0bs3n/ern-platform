@@ -82,6 +82,22 @@ final class PersonMatch
         return self::DIFFERENT;
     }
 
+    /** Can this line of a list of authors be this person? Stricter than `compare`: two different first names in full are two people. */
+    public static function isWrittenAs(Researcher $person, string $name): bool
+    {
+        $other = (new Researcher)->forceFill(['name' => $name, 'family_name' => '']);
+        if (self::fold($name) !== '' && self::fold($name) === self::fold((string) $person->name)) {
+            return true;
+        }
+        if (self::compare($person, $other) === self::DIFFERENT) {
+            return false;
+        }
+        $a = self::parts((string) $person->name, (string) $person->family_name)['given'];
+        $b = self::parts($name, '')['given'];
+
+        return $a === [] || $b === [] || array_filter($a, fn (string $x) => array_filter($b, fn (string $y) => str_starts_with($x, $y) || str_starts_with($y, $x)) !== []) !== [];
+    }
+
     /** Family name and first initial: "example a". */
     public static function matchName(string $name, string $familyName): string
     {

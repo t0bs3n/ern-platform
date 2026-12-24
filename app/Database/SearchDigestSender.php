@@ -54,7 +54,7 @@ final class SearchDigestSender
             || SubmissionDecision::query()->whereNotNull('send_requested_at')->whereNull('sent_at')->exists();
     }
 
-    /** @return array{state: 'off'|'busy'|'ran', sent: int, quiet: int, unusable: int, errors: int, stopped: bool} Counts for this run only. */
+    /** @return array{state: 'off'|'busy'|'waiting'|'ran', sent: int, quiet: int, unusable: int, errors: int, stopped: bool} Counts for this run only. */
     public function run(): array
     {
         $result = ['state' => 'ran', 'sent' => 0, 'quiet' => 0, 'unusable' => 0, 'errors' => 0, 'stopped' => false];
@@ -77,7 +77,7 @@ final class SearchDigestSender
         if (self::isDoubtful()) {
             // Perhaps a block of all our e-mails: few tries, each with the next member, so that nobody stands in the way of the others.
             if (SystemValue::time(SystemValue::DIGESTS_TRIED_AT)?->gt($start->subMinutes(self::RETRY_MINUTES))) {
-                return ['stopped' => true] + $result;
+                return ['state' => 'waiting'] + $result;
             }
             $last = $candidates->search((int) SystemValue::query()->find(SystemValue::DIGESTS_REFUSED_USER)?->value, true);
             $candidates = $last === false ? $candidates : $candidates->slice($last + 1)->concat($candidates->take($last + 1))->values();
@@ -226,7 +226,7 @@ final class SearchDigestSender
 
         // The count belongs to one member and only a refusal for good counts: a sign-in error at our own mailbox (530, 535), a connection
         // problem or a 4xx answer never does.
-        if ($failed->forGood && self::isDoubtful()) {
+        if (self::isDoubtful()) {
             // The member before was skipped too, and nothing was sent since. Nobody loses anything: this member waits, and the next
             // try, a quarter of an hour later, is with the one after. The first e-mail that goes out ends this.
             SystemValue::forget(SystemValue::DIGESTS_REFUSED_RUNS);
