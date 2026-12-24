@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Atlas\Topics;
 use App\Models\Publication;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -69,7 +70,7 @@ class DatabaseFeedTest extends TestCase
 
         $feed = $this->feed('?q=doping&topic=Psychology');
         $this->assertSame(['Doping in esports'], $this->titles($feed));
-        $this->assertSame('ERN Database: “doping” · Psychology', (string) $feed->channel->title);
+        $this->assertSame('ERN Database: “doping” · Psychology (earlier topic)', (string) $feed->channel->title);
         $this->assertSame(['Doping and law', 'Doping in esports'], $this->titles($this->feed('?q=doping')));
     }
 
@@ -119,5 +120,21 @@ class DatabaseFeedTest extends TestCase
     {
         $this->assertStringContainsString('max-age=900', (string) $this->get('/feed/database.xml')->headers->get('Cache-Control'));
         $this->assertStringContainsString('public', (string) $this->get('/feed/database.xml')->headers->get('Cache-Control'));
+    }
+
+    public function test_an_old_feed_address_finds_new_entries_and_each_topic_is_a_category(): void
+    {
+        $new = Publication::factory()->create(['title' => 'With new topics', 'topic' => null, 'added_at' => '2026-11-03']);
+        $new->setTopics(['mental-health', 'education']);
+        Publication::factory()->create(['title' => 'With the old one', 'topic' => 'Psychology', 'added_at' => '2026-11-02']);
+        Publication::factory()->create(['title' => 'About law', 'topic' => 'Law and governance', 'added_at' => '2026-11-04']);
+        Publication::factory()->literature()->create(['title' => 'From the literature database'])->setTopics(['mental-health']);
+
+        $feed = $this->feed('?topic=Psychology');
+
+        $this->assertSame(['With new topics', 'With the old one'], $this->titles($feed));
+        $this->assertSame(['Mental health, stress and well-being', Topics::label('education')], array_map('strval', iterator_to_array($feed->channel->item[0]->category, false)));
+        $this->assertCount(0, $feed->channel->item[1]->category);
+        $this->assertNotContains('From the literature database', $this->titles($this->feed()));
     }
 }

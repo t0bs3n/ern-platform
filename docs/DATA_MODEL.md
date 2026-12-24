@@ -252,13 +252,13 @@ Primary key `(user_id, publication_id)`. At most 500 per member. Seen only by th
 |---|---|---|
 | id | bigint | |
 | user_id | foreignId → users, cascadeOnDelete | |
-| params | json | The normalized `PublicationQuery` (q, type, topic, years, oa, author, lang). Never a page number or sort. |
+| params | json | The normalized `PublicationQuery` (q, type, topic, years, oa, author, lang, theme, reviewed). Never a page number or sort. |
 | params_hash | char(64) | sha256 of the normalized params. Unique with `user_id`, so the same search is saved once. |
 | created_at, updated_at | timestamps | |
 
 At most 50 per member. Seen only by the member. In "Download my data". Deleted on "Remove" and with the user row. The search terms never go into a log line. The saved-search e-mail of release 6 names a member's own search in its body, sent only to the member's account address, never in the subject (question 2 of release 6). Release 6 adds `email_frequency` and `digest_checked_at` (see "Release 6"). Built by R2-12: the label is made from the parameters each time and is not stored; the hash is made from the cleaned parameters in a fixed order (never from JSON read back from the database); a member can also be refused at 50 ("Your library is full"); a membership that ends deletes the rows (`AnonymizeMember`).
 
-Guests: saved publications and searches of a visitor without an account live in the browser's local storage only (key `ern.saved.v1`, written only when the visitor presses a save button; the value is `{"publications":[{"slug","title","authors","meta","reference"}],"searches":[{"key","label","params"}]}`, newest first, publications at most 200, searches at most 50 (`key` is the 64-character hash of the cleaned parameters, `params` holds only q, type, topic, years, oa, author, lang), public data only). The server never stores them until a signed-in member presses "Move the N items saved in this browser into your account".
+Guests: saved publications and searches of a visitor without an account live in the browser's local storage only (key `ern.saved.v1`, written only when the visitor presses a save button; the value is `{"publications":[{"slug","title","authors","meta","reference"}],"searches":[{"key","label","params"}]}`, newest first, publications at most 200, searches at most 50 (`key` is the 64-character hash of the cleaned parameters, `params` holds only q, type, topic, years, oa, author, lang, theme, reviewed), public data only). The server never stores them until a signed-in member presses "Move the N items saved in this browser into your account".
 
 ### publication_reports (may hold personal data in the text)
 
@@ -330,7 +330,7 @@ Kept 2 years (R1-39).
 ### Code that connects it
 
 - `App\Search\PublicationSearch` (interface), `App\Search\FulltextPublicationSearch` (MySQL, MATCH ... AGAINST in boolean mode), `App\Search\LikePublicationSearch` (SQLite, uses `App\Support\Like`). Bound by database driver in `AppServiceProvider`. Release 4 adds ERNC abstracts behind the same interface. Release 6 (R6-08) adds `addedBetween()` and `countAddedBetween()`: the published entries matching a search that were added after one time and up to and including another, newest first (the saved-search e-mail); both drivers share them, only the word search differs.
-- `App\Search\PublicationQuery`: one validated value object for the search page, the saved searches and the feeds. URL parameters: `q`, `type`, `topic`, `years`, `oa`, `author`, `lang`, `sort`, `new`, `more`.
+- `App\Search\PublicationQuery`: one validated value object for the search page, the saved searches and the feeds. URL parameters: `q`, `type`, `topic`, `years`, `oa`, `author`, `lang`, `theme`, `reviewed`, `sort`, `new`, `more`.
 - `App\Database\Citation`: APA line and BibTeX entry, as `apa()` and `bibtex()` in `js/30-db.js`.
 - `App\Database\ArticleSearch` (the nightly search, R2-16) and the commands `ern:find-new-articles` and `ern:prune-candidates`.
 - `App\Database\Sources\{Crossref,OpenAlex,PubMed}`: the framework's HTTP client with timeouts and polite headers. `App\Database\Classifier` (R2-18): Haiku through the framework's HTTP client, no extra package.
@@ -1713,7 +1713,7 @@ Nothing stored by a member or a feed reader is changed. An old address keeps its
 | Methods and foundations | is-it-a-sport, education, analytics-and-ai, technology-and-design |
 | Psychology | mental-health, disorder-and-gambling, cognition-and-performance |
 
-- `PublicationQuery` accepts `topic=` with a new key or with one of the six earlier names. An earlier name finds every entry with a topic of its group, and every entry without a new topic whose old column `topic` holds that name.
+- `PublicationQuery` accepts `topic=` with a new key or with one of the six earlier names. An earlier name finds every entry with a topic of its group, and every entry whose old column `topic` holds that name, also when it got other topics since: an old saved search never loses an entry. *As built by R9-04.*
 - **Saved searches** (table and browser list): `params` and `params_hash` stay as they are. New parameters (`theme`, `reviewed`) stand at the end of `toParams()` and only when they are set, so the hash of an existing search never changes. A test holds fixed hashes from before the release.
 - **Feed addresses**: the same parameters, the same rule. The `<category>` of an item is the new label, one per topic.
 - **Label**: "Psychology (earlier topic)". The select offers the 20 topics only. An earlier topic stands in it only while it is active.

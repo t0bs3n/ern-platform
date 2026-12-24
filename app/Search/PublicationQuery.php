@@ -2,6 +2,7 @@
 
 namespace App\Search;
 
+use App\Atlas\Topics;
 use App\Models\Publication;
 use Illuminate\Http\Request;
 
@@ -45,6 +46,8 @@ final class PublicationQuery
         public readonly string $author,
         public readonly ?string $language,
         public readonly string $sort,
+        public readonly ?string $theme,
+        public readonly bool $reviewed,
     ) {}
 
     /**
@@ -63,22 +66,61 @@ final class PublicationQuery
         $pick = fn (string $key, array $allowed) => is_string($input[$key] ?? null) && in_array($input[$key], $allowed, true) ? $input[$key] : null;
         $flag = fn (string $key) => in_array($input[$key] ?? null, ['1', 1, true, 'true', 'on'], true);
 
+        $topic = $pick('topic', [...Topics::keys(), ...array_keys(Topics::EARLIER)]);
+        $theme = $pick('theme', Topics::themeKeys());
+
         return new self(
             q: $text('q', self::MAX_WORDS_LENGTH),
             type: $pick('type', array_keys(self::TYPE_GROUPS)) ?? 'all',
-            topic: $pick('topic', Publication::TOPICS),
+            topic: $topic,
             years: $pick('years', array_keys(self::YEARS)),
             openAccess: $flag('oa'),
             new: $member && $flag('new'),
             author: $text('author', self::MAX_AUTHOR_LENGTH),
             language: $pick('lang', array_keys(Publication::LANGUAGES)),
             sort: $pick('sort', ['new', 'old']) ?? 'new',
+            theme: $theme !== null && self::themeFits($topic, $theme) ? $theme : null,
+            reviewed: $flag('reviewed'),
         );
     }
 
     /**
+     * A theme that stands under another topic than the chosen one is dropped, so a changed topic is not left with nothing
+     * to find. A fixed rule from the lists, never from the data: the hash of a saved search depends on it. For the same
+     * reason a theme must not be moved to another topic later.
+     */
+    private static function themeFits(?string $topic, string $theme): bool
+    {
+        $of = Topics::topicOfTheme($theme);
+
+        return $topic === null || $of === null || in_array($of, self::topicKeys($topic), true);
+    }
+
+    /** @return list<string> The topics a name in an address stands for: itself, or the group of one of the six earlier names. */
+    public static function topicKeys(string $topic): array
+    {
+        return Topics::EARLIER[$topic] ?? [$topic];
+    }
+
+    /** One of the six names from before release 9, in an old address or an old saved search. */
+    public function earlierTopic(): bool
+    {
+        return $this->topic !== null && isset(Topics::EARLIER[$this->topic]);
+    }
+
+    public function topicLabel(): string
+    {
+        return match (true) {
+            $this->topic === null => '',
+            $this->earlierTopic() => $this->topic.' (earlier topic)',
+            default => (string) Topics::label($this->topic),
+        };
+    }
+
+    /**
      * The search as address parameters, in a fixed order and without sorting or paging,
-     * so the same search always gives the same parameters (saved searches, feeds).
+     * so the same search always gives the same parameters (saved searches, feeds). New parameters stand last and are left
+     * out when empty, and an earlier topic keeps its name: searches saved before release 9 keep their hash.
      *
      * @return array<string, string>
      */
@@ -93,6 +135,8 @@ final class PublicationQuery
             'new' => $this->new ? '1' : '',
             'author' => $this->author,
             'lang' => (string) $this->language,
+            'theme' => (string) $this->theme,
+            'reviewed' => $this->reviewed ? '1' : '',
         ], fn ($v) => $v !== '');
     }
 
@@ -104,7 +148,7 @@ final class PublicationQuery
     /** The number of filters behind "More filters" that are switched on. */
     public function filterCount(): int
     {
-        return count(array_filter([$this->topic, $this->years, $this->openAccess, $this->new, $this->author, $this->language]));
+        return count(array_filter([$this->topic, $this->years, $this->openAccess, $this->new, $this->author, $this->language, $this->theme, $this->reviewed]));
     }
 
     /** "“esports” · Journal articles · Psychology · 2020 to 2023 · open access · by Scholz", or "Everything". */
@@ -113,9 +157,11 @@ final class PublicationQuery
         $parts = array_filter([
             $this->q !== '' ? '“'.$this->q.'”' : '',
             self::TYPE_GROUPS[$this->type][1] ?? '',
-            (string) $this->topic,
+            $this->topicLabel(),
+            $this->theme !== null ? (string) Topics::themeLabel($this->theme) : '',
             $this->years ? self::YEARS[$this->years][2] : '',
             $this->openAccess ? 'open access' : '',
+            $this->reviewed ? 'reviewed works only' : '',
             $this->author !== '' ? 'by '.$this->author : '',
             $this->language !== null ? 'in '.(Publication::LANGUAGES[$this->language] ?? $this->language) : '',
         ]);

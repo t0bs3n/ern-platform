@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Atlas\Topics;
 use App\Models\Publication;
 use App\Search\PublicationQuery;
 use App\Search\PublicationSearch;
+use App\Search\TopicCounts;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -44,7 +47,7 @@ class DatabaseController extends Controller
 
         return view('database.index', [
             'query' => $query,
-            'results' => $search->search($query, $limit),
+            'results' => EloquentCollection::make($search->search($query, $limit))->load('workTopics'),
             'found' => $found,
             'total' => $total,
             'more' => $more,
@@ -52,10 +55,35 @@ class DatabaseController extends Controller
             'nextCount' => min(self::MORE_STEP, $found - $limit),
             'member' => $member,
             'newSince' => now()->subDays(PublicationQuery::NEW_DAYS),
-            'topics' => Publication::published()->whereNotNull('topic')->selectRaw('topic, count(*) as n')->groupBy('topic')->orderBy('topic')->pluck('n', 'topic'),
+            'topics' => TopicCounts::topics(),
+            'themes' => self::themeGroups($query),
             'languages' => Publication::published()->selectRaw('language, count(*) as n')->groupBy('language')->orderBy('language')->pluck('n', 'language'),
             'lastUpdated' => Publication::published()->max('checked_at'),
         ]);
+    }
+
+    /**
+     * The choices of the "Theme" filter (R9-04): the themes that entries of the chosen topic have, under the name of their
+     * topic; games and genres last. A chosen theme always stands in it. Empty without a topic and a theme.
+     *
+     * @return array<string, array<string, int>>
+     */
+    private static function themeGroups(PublicationQuery $query): array
+    {
+        $counts = $query->topic !== null ? TopicCounts::themes($query->topic) : [];
+        if ($query->theme !== null && ! isset($counts[$query->theme])) {
+            $counts[$query->theme] = $query->topic !== null ? 0 : Publication::published()->aboutTheme($query->theme)->count();
+        }
+
+        $groups = [];
+        foreach ([...($query->topic !== null ? PublicationQuery::topicKeys($query->topic) : Topics::keys()), null] as $topic) {
+            $themes = array_filter($counts, fn (string $key) => Topics::topicOfTheme($key) === $topic, ARRAY_FILTER_USE_KEY);
+            if ($themes !== []) {
+                $groups[$topic === null ? 'Games and genres' : (string) Topics::label($topic)] = $themes;
+            }
+        }
+
+        return $groups;
     }
 
     /**
@@ -67,7 +95,7 @@ class DatabaseController extends Controller
         $query = PublicationQuery::fromRequest($request);
 
         return response()
-            ->view('database.feed', ['query' => $query, 'entries' => $search->newest($query, 30)], 200)
+            ->view('database.feed', ['query' => $query, 'entries' => EloquentCollection::make($search->newest($query, 30))->load('workTopics')], 200)
             ->header('Content-Type', 'application/rss+xml; charset=UTF-8')
             // The same for everyone and without cookies: feed readers may keep it for 15 minutes.
             ->header('Cache-Control', 'public, max-age=900');

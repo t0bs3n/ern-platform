@@ -348,4 +348,18 @@ class SavedSearchesTest extends TestCase
         $this->assertSame(['q' => 'Киберспорт', 'author' => 'Müller'], $row->params);
         $this->assertSame(['q' => 'Киберспорт', 'author' => 'Müller'], $row->toQuery()->toParams());
     }
+
+    public function test_theme_and_reviewed_are_saved(): void
+    {
+        $this->save(['topic' => 'mental-health', 'theme' => 'burnout', 'reviewed' => '1']);
+
+        $this->assertEquals(['topic' => 'mental-health', 'theme' => 'burnout', 'reviewed' => '1'], SavedSearch::sole()->params);
+    }
+
+    public function test_a_guest_and_an_account_without_the_member_role_cannot_save_a_topic_search(): void
+    {
+        $this->post('/saved/searches', ['topic' => 'mental-health'])->assertRedirect('/members/sign-in');
+        $this->save(['topic' => 'mental-health'], User::factory()->unapproved()->create())->assertForbidden();
+        $this->assertDatabaseCount('saved_searches', 0);
+    }
 }

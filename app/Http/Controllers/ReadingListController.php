@@ -25,7 +25,7 @@ class ReadingListController extends Controller
 
         return view('database.list', [
             'list' => $list,
-            'entries' => $list->entries(),
+            'entries' => $list->entries()->load('workTopics'),
             'member' => (bool) $request->user()?->can('use-member-area'),
             'newSince' => now()->subDays(PublicationQuery::NEW_DAYS),
         ]);

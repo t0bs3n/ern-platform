@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Atlas\Topics;
 use App\Atlas\Work;
+use App\Search\PublicationQuery;
 use Database\Factories\PublicationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -175,6 +177,29 @@ class Publication extends Model
     public function scopePublished(Builder $query): void
     {
         $query->where($query->qualifyColumn('status'), self::PUBLISHED);
+    }
+
+    /**
+     * Entries with this topic. One of the six earlier names finds its group of new topics, and every entry that had the
+     * name before, also when it got other topics since: an old saved search finds what it always found.
+     * The brackets around "or" matter: without them a hidden entry could be found.
+     *
+     * @param  Builder<Publication>  $query
+     */
+    public function scopeAboutTopic(Builder $query, string $topic): void
+    {
+        $query->where(function (Builder $where) use ($topic): void {
+            $where->whereHas('workTopics', fn (Builder $row) => $row->whereIn('topic', PublicationQuery::topicKeys($topic)));
+            if (isset(Topics::EARLIER[$topic])) {
+                $where->orWhere($where->qualifyColumn('topic'), $topic);
+            }
+        });
+    }
+
+    /** @param  Builder<Publication>  $query */
+    public function scopeAboutTheme(Builder $query, string $theme): void
+    {
+        $query->whereHas('workThemes', fn (Builder $row) => $row->where('theme', $theme));
     }
 
     /** @return BelongsTo<Publication, $this> */

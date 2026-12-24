@@ -90,7 +90,7 @@ abstract class BasePublicationSearch implements PublicationSearch
             $builder->whereIn('type', PublicationQuery::TYPE_GROUPS[$query->type][0]);
         }
         if ($query->topic !== null) {
-            $builder->where('topic', $query->topic);
+            $builder->aboutTopic($query->topic);
         }
         if ($query->years !== null) {
             [$from, $to] = PublicationQuery::YEARS[$query->years];
@@ -107,6 +107,12 @@ abstract class BasePublicationSearch implements PublicationSearch
         }
         if ($query->author !== '') {
             $builder->whereRaw("authors LIKE ? ESCAPE '!'", [Like::contains($query->author)]);
+        }
+        if ($query->theme !== null) {
+            $builder->aboutTheme($query->theme);
+        }
+        if ($query->reviewed) {
+            $builder->where('review', Publication::REVIEWED);
         }
 
         return $builder;

@@ -281,3 +281,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-01: The fixed lists of the atlas: topics, themes, methods and countries, with the dotted map of About Us.
 - 2026-12-24 Security update: spomky-labs/pki-framework 1.6.5 (part of the sign-in with passkeys).
 - 2026-12-24 R9-03: The tables of the atlas: topics, themes, countries, method and review status for publications and ERN abstracts, and three new kinds of publication.
+- 2026-12-24 R9-04: The search of the database filters by the 20 new topics, by theme and by reviewed works. Saved searches and feeds with one of the six earlier topics keep working.

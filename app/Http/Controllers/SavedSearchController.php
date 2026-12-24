@@ -20,7 +20,7 @@ class SavedSearchController extends Controller
     {
         // No $request->validate(): the query drops anything unknown or too long, and a refused
         // validation would flash the words into the session as old input.
-        $query = PublicationQuery::fromArray($request->only(['q', 'type', 'topic', 'years', 'oa', 'author', 'lang']), member: false);
+        $query = PublicationQuery::fromArray($request->only(['q', 'type', 'topic', 'years', 'oa', 'author', 'lang', 'theme', 'reviewed']), member: false);
 
         $message = $query->isEmpty()
             ? 'Choose a word or a filter first, then save the search.'

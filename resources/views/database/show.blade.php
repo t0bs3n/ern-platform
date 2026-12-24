@@ -1,6 +1,7 @@
 @extends('layouts.site', ['formerr' => 'sent', 'nav' => 'database', 'title' => $publication->title, 'description' => $publication->summary ?: \Illuminate\Support\Str::limit($publication->authors.' ('.$publication->year.').'.($publication->venue !== '' ? ' '.$publication->venue : ''), 150)])
 
 @php
+    use App\Atlas\Topics;
     use App\Database\Citation;
     use App\Http\Controllers\DatabaseController;
     use App\Models\Publication;
@@ -22,9 +23,9 @@
                 <h1>{{ $publication->title }}</h1>
                 <p class="x-muted x-lead">{{ $publication->authors }}</p>
                 <div class="x-item-tags" style="margin-bottom:1.25rem">
-                    @if ($publication->topic)
-                        <span class="x-tag x-grey">{{ $publication->topic }}</span>
-                    @endif
+                    @foreach ($publication->topicKeys() as $key)
+                        <a class="x-tag x-grey" href="{{ route('database.index', ['topic' => $key]) }}">{{ Topics::short($key) }}</a>
+                    @endforeach
                     @if ($publication->open_access)
                         <span class="x-tag x-grey">Open access</span>
                     @endif

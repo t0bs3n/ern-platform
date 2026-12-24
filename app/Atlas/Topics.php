@@ -2,8 +2,6 @@
 
 namespace App\Atlas;
 
-use App\Models\Publication;
-
 /**
  * The 20 topics of esports research and the themes below them (R9-01). The database and shared addresses hold the
  * keys, never the names, so a name can be reworded. A key never changes.
@@ -16,7 +14,7 @@ final class Topics
     public const MAX_THEMES_PER_WORK = 12;
 
     /**
-     * The six topics the database had before (Publication::TOPICS), each as a group of new ones. Saved searches and feed
+     * The six topics the database had before (Publication::TOPICS, until R9-05), each as a group of new ones. Saved searches and feed
      * addresses keep the earlier names and find these.
      */
     public const EARLIER = [
@@ -105,7 +103,7 @@ final class Topics
     /** @return list<string> The new topics that one of the six earlier topics stands for. */
     public static function ofEarlier(string $name): array
     {
-        return in_array($name, Publication::TOPICS, true) ? self::EARLIER[$name] : [];
+        return self::EARLIER[$name] ?? [];
     }
 
     /** @return array<string, array{name: string, short: string, about: string, themes: list<string>}> */

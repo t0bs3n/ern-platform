@@ -3533,7 +3533,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Seeder and factory: about 60 invented works with topics, themes, countries and all four review states. `Publication::TOPICS` stays until R9-05.
 - Test: migration up and down on filled tables; existing entries are `reviewed`, a new row without a word is `open`; four topics are refused; an unknown key is refused; deleting an abstract deletes its rows and no others; citation of each new type with and without venue; ending a membership keeps the review and drops nothing public.
 
-### [ ] R9-04 Search, saved searches and feeds with the new topics
+### [x] R9-04 Search, saved searches and feeds with the new topics (2026-12-24)
 - Model: opus
 - Needs: R9-03
 - Can: A visitor filters the database by one of 20 topics and by a theme. Every saved search and feed address from before still works.
