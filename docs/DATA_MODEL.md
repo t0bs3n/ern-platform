@@ -1746,7 +1746,7 @@ One person who wrote works in the database. Not a member and not an account.
 | orcid | string(19), nullable, unique | Matching only, never shown. |
 | state | string(10), default `shown` | `shown`, `held` (perhaps a person who objected, a person must check), `objected` |
 | objected_at | dateTime, nullable | |
-| map_x, map_y | float, nullable | Place in the drawing, with one decimal. Written by the nightly run (`App\Atlas\PeopleLayout`, R9-16) without touching `updated_at`. Empty for somebody new until the night. Emptied by an objection. |
+| map_x, map_y | float, nullable | Place in the drawing, with one decimal. Written by the nightly run (`App\Atlas\PeopleLayout`, R9-16) without touching `updated_at`. Places change only when a public person or a work together was added or went away (checksum `atlas.people_drawn` in `system_values`). Empty for somebody new until the night. Emptied by an objection. |
 | created_at, updated_at | dateTime, nullable | |
 
 **work_researchers**: `work_type`, `work_id`, `researcher_id` (→ researchers, cascadeOnDelete), `position` (the order among the people of this work: 1, 2, 3. Not the place in the author line, because not every author has a record). Primary key `(work_type, work_id, researcher_id)`, index on `researcher_id`.
@@ -1862,6 +1862,7 @@ A hidden work can stay in the files for up to 30 minutes: 15 until the next run,
 | `atlas.epoch` | a random word, new with every objection and with every abstract that is taken down |
 | `atlas.build`, `atlas.previous` | the folder and the epoch it was made in. A folder is open only while its epoch is the one of now |
 | `atlas.built_at`, `atlas.works`, `atlas.reviewed` | the last run that worked |
+| `atlas.people_drawn` | a checksum of the people and their works together, as the drawing of the co-authors was made last (R9-16) |
 | `atlas.stale_at` | something changed since |
 | `atlas.tried_at`, `atlas.failing_since`, `atlas.last_error` | the last attempt, and a fixed word: `stopped`, `time`, `disk`, `check`, `database`, `other` |
 
