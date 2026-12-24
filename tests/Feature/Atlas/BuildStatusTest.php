@@ -45,6 +45,21 @@ class BuildStatusTest extends TestCase
         return SystemValue::query()->whereKey(BuildStatus::STALE_AT)->exists();
     }
 
+    /** R9-36: a name that was corrected or removed in a work or an abstract leaves the files with the next build. */
+    public function test_a_corrected_author_makes_the_files_new(): void
+    {
+        $work = Publication::factory()->create();
+        $abstract = ConferenceAbstract::factory()->create();
+        foreach ([[$work, 'Example, A.'], [$abstract, [['name' => 'Alex Example', 'affiliation' => 'Example University (example)']]]] as [$row, $authors]) {
+            SystemValue::query()->whereKey(BuildStatus::STALE_AT)->delete();
+            $row->forceFill(['title' => 'Another title'])->save();
+            $this->assertFalse($this->isStale());
+
+            $row->forceFill(['authors' => $authors])->save();
+            $this->assertTrue($this->isStale());
+        }
+    }
+
     public function test_an_objection_closes_the_files_at_once_and_the_next_minute_makes_new_ones(): void
     {
         $person = $this->person('Alex Example');

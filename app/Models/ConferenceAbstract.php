@@ -114,6 +114,9 @@ class ConferenceAbstract extends Model
         static::updated(function (self $abstract): void {
             if ($abstract->wasChanged('status')) {
                 $abstract->getOriginal('status') === self::PUBLISHED ? BuildStatus::close() : BuildStatus::stale();
+            } elseif ($abstract->wasChanged('authors')) {
+                // R9-36: a name that was corrected or removed leaves the files of the atlas with the next build.
+                BuildStatus::stale();
             }
         });
         static::deleted(function (self $abstract): void {
