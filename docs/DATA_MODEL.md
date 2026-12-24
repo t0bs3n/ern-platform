@@ -278,7 +278,7 @@ Guests: saved publications and searches of a visitor without an account live in 
 
 Index `(status, created_at)`. Deleted by a daily job 30 days after `closed_at`.
 
-Since R9-24: taking the person out (`App\Atlas\Objection`) closes their open `objection` notes in the same step, other notes about them stay open. A person with an open note is not deleted by `ern:delete-old-researchers`. The log of a closed note holds the kind and ids, never the text or a name.
+Since R9-24: taking the person out (`App\Atlas\Objection`) closes their open `objection` notes without a text in the same step. One with a text and all other notes about them stay open until somebody has read them. A held person with an open objection cannot be shown. A person with an open note is not deleted by `ern:delete-old-researchers`. The log of a closed note holds the kind and ids, never the text or a name.
 
 ### publication_candidates (built in R2-16)
 

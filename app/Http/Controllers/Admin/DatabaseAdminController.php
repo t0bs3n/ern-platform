@@ -263,8 +263,8 @@ class DatabaseAdminController extends Controller
             return back()->with('status', 'Nothing changed: the note was already done.');
         }
         // One click must not bury an objection: taking the person out closes it by itself (App\Atlas\Objection).
-        if ($report->isObjection() && $report->researcher_id !== null && $request->post('keep') !== '1') {
-            return back()->with('status', 'Not closed: open the person and take them out, or choose "Close without taking out".');
+        if ($report->isObjection() && $request->post('keep') !== '1') {
+            return back()->with('status', 'Not closed: take the person out first. The buttons of this list say what closes the note.');
         }
 
         $report->forceFill(['status' => PublicationReport::DONE, 'closed_by' => $request->user()->id, 'closed_at' => now()])->save();
