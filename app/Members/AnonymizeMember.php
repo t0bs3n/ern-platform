@@ -37,6 +37,8 @@ final class AnonymizeMember
         'membership_end_requested_at', 'two_factor_secret', 'two_factor_recovery_codes',
         'two_factor_confirmed_at', 'approved_at', 'imported_at', 'invited_at', 'membership_kind', 'honorary',
         'invite_by_post', 'invite_by_post_at', 'photo_path', 'photo_updated_at', 'show_photo_on_about',
+        // R9-25: which person of the atlas the member is. The person stays: it comes from published works, not from the account.
+        'researcher_id',
     ];
 
     /** Kept as they are, or set to a new value that holds nothing about the person. */

@@ -31,6 +31,9 @@ final class Objection
                 'institution' => null, 'map_x' => null, 'map_y' => null,
             ])->save();
             DB::table('work_researchers')->where('researcher_id', $person->id)->delete();
+            // The link of a member (R9-25). Not read first: in an import a plain read here can be too old. The member after the person, as in
+            // App\Members\AtlasLink.
+            DB::table('users')->where('researcher_id', $person->id)->update(['researcher_id' => null]);
             // The wish is done. Other notes about the person stay open: they may be about a namesake.
             PublicationReport::open()->where('about', PublicationReport::OBJECTION)->where('researcher_id', $person->id)
                 ->update(['status' => PublicationReport::DONE, 'closed_at' => now()]);

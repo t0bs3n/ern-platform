@@ -9,7 +9,8 @@ use RuntimeException;
 
 /**
  * The switches with which members hide themselves, kept through a restore (R1-63): the photo on About Us, the entry in the directory and
- * the Discord name in it. What was off before the restore is off after it. Nothing is ever switched on.
+ * the Discord name in it. What was off before the restore is off after it. Nothing is ever switched on. The link to the atlas (R9-25) is
+ * kept in the same way: a link comes back only if it is the one the member had before the restore.
  *
  * While the restore runs, the list also lies outside the database (shared/storage/app/restore-switches.txt), because a second restore after
  * a failed one starts from a half-filled database. It counts only together with the mark of an unfinished restore (UnfinishedRestore).
@@ -23,12 +24,17 @@ class MemberSwitches
     /** The word in the file and its column. */
     private const COLUMNS = ['photo' => 'show_photo_on_about', 'directory' => 'listed_in_directory', 'discord' => 'show_discord_in_directory'];
 
+    /** The word for "no link to the atlas". With a link it is "atlas-<person>-<creation time of the person>": only this one may stay. */
+    private const ATLAS = 'atlas';
+
     private const HEAD = 'ern-restore-switches v1';
 
     /** The first line when it is not known whether the list is complete. */
     private const HEAD_NOT_KNOWN = 'ern-restore-switches v1 not-known';
 
     private const END = 'end';
+
+    private const WORD = 'photo|directory|discord|atlas(?:-\d+-\d+)?';
 
     private const KEEP_DAYS = 31;
 
@@ -70,13 +76,20 @@ class MemberSwitches
         if ($columns === []) {
             return [];
         }
+        // A database from before R9-25 has no links, so nothing can come back that somebody removed.
+        $links = Schema::hasColumn('users', 'researcher_id') && Schema::hasTable('researchers') ? ['researcher_id'] : [];
+        $people = $links === [] ? [] : self::people();
         $off = [];
         // Whoever sent "End my membership" is shown nowhere (R1-72). A backup from before does not know it, so everything counts as off.
         $left = Schema::hasColumn('users', 'membership_end_requested_at') ? ['membership_end_requested_at'] : [];
-        foreach (DB::table('users')->select(['id', 'created_at', ...$left, ...array_values($columns)])->orderBy('id')->cursor() as $row) {
-            $words = $left !== [] && $row->membership_end_requested_at !== null
+        foreach (DB::table('users')->select(['id', 'created_at', ...$left, ...$links, ...array_values($columns)])->orderBy('id')->cursor() as $row) {
+            $leaves = $left !== [] && $row->membership_end_requested_at !== null;
+            $words = $leaves
                 ? array_keys($columns)
                 : array_keys(array_filter($columns, fn (string $column) => ! $row->{$column}));
+            if ($links !== []) {
+                $words[] = $leaves ? self::ATLAS : self::link($row->researcher_id, $people);
+            }
             if ($words !== []) {
                 $off[self::key($row)] = $words;
             }
@@ -138,7 +151,7 @@ class MemberSwitches
         }
         $off = [];
         foreach ($lines as $line) {
-            if (! preg_match('/^(\d+ \d+) ((?:photo|directory|discord)(?:,(?:photo|directory|discord))*)$/', $line, $m)) {
+            if (! preg_match('/^(\d+ \d+) ((?:'.self::WORD.')(?:,(?:'.self::WORD.'))*)$/', $line, $m)) {
                 throw new MemberSwitchesException('The list '.basename($path).', with the switches that members had turned off, could not be read. See docs/DEPLOY.md, "If a restore fails".');
             }
             $off[$m[1]] = explode(',', $m[2]);
@@ -174,11 +187,17 @@ class MemberSwitches
     {
         return DB::transaction(function () use ($off): int {
             $changed = 0;
-            $rows = DB::table('users')->select(['id', 'created_at', ...array_values(self::COLUMNS)])->orderBy('id')->get();
+            $rows = DB::table('users')->select(['id', 'created_at', 'researcher_id', ...array_values(self::COLUMNS)])->orderBy('id')->get();
+            $people = self::people();
             foreach ($rows as $row) {
                 $values = [];
                 foreach ($off[self::key($row)] ?? [] as $word) {
-                    if ($row->{self::COLUMNS[$word]}) {
+                    if (str_starts_with($word, self::ATLAS)) {
+                        // Two different words, from two lists, leave no link.
+                        if ($row->researcher_id !== null && $word !== self::link($row->researcher_id, $people)) {
+                            $values['researcher_id'] = null;
+                        }
+                    } elseif ($row->{self::COLUMNS[$word]}) {
                         $values[self::COLUMNS[$word]] = false;
                     }
                 }
@@ -214,6 +233,19 @@ class MemberSwitches
         if (is_file($path) && ! @unlink($path)) {
             throw new RuntimeException('The list of the switches could not be deleted.');
         }
+    }
+
+    /** @return array<int, int> the people somebody is linked to => creation time: ids can be used again after a restore */
+    private static function people(): array
+    {
+        return DB::table('researchers')->whereIn('id', DB::table('users')->whereNotNull('researcher_id')->select('researcher_id'))
+            ->pluck('created_at', 'id')->map(fn ($at) => $at === null ? 0 : CarbonImmutable::parse($at, 'UTC')->getTimestamp())->all();
+    }
+
+    /** @param  array<int, int>  $people */
+    private static function link(mixed $id, array $people): string
+    {
+        return $id === null || ! isset($people[$id]) ? self::ATLAS : self::ATLAS.'-'.$id.'-'.$people[$id];
     }
 
     private static function key(object $row): string

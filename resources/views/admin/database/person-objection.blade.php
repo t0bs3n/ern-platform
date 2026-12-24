@@ -9,6 +9,7 @@
         <ul class="x-small">
             <li>The person disappears at once and for good from "Who studies it?", from the drawing of the co-authors and from the lists of people. Their own page is gone.</li>
             <li>The institution and the links to the works are deleted.</li>
+            <li>If a member linked this page to their account, that link is removed.</li>
             <li>A later import does not bring them back.</li>
         </ul>
         <h3 class="x-h3">What stays</h3>

@@ -61,6 +61,9 @@
                 'show_discord_in_directory' => 'Show my Discord name in the member directory',
             ] as $field => $label)
                 <label class="x-check" for="f-{{ $field }}"><input type="checkbox" id="f-{{ $field }}" name="{{ $field }}" value="1" @checked($detailsSent ? old($field) : $member->{$field})><span>{{ $label }}</span></label>
+                @if ($field === 'listed_in_directory' && $atlasPerson)
+                    <p class="x-small x-muted">If you switch this off, your link to the atlas is removed.</p>
+                @endif
             @endforeach
             @if (\App\Models\TeamMember::linkedTo($member))
                 <label class="x-check" for="f-show_photo_on_about"><input type="checkbox" id="f-show_photo_on_about" name="show_photo_on_about" value="1" aria-describedby="f-show_photo_on_about-help @if (\App\Models\TeamMember::shownPubliclyOf($member))f-show_photo_on_about-shown @endif" @checked($detailsSent ? old('show_photo_on_about') : $member->show_photo_on_about)><span>Show my photo on About Us</span></label>
@@ -121,6 +124,8 @@
         @if ($claims->isNotEmpty())
             @include('members._claims')
         @endif
+
+        @include('members._atlas')
 
         <div class="x-card">
             <h2 class="x-card-h">Download my data</h2>

@@ -324,7 +324,7 @@ class RestoreBackup extends Command
         if (! $before['known']) {
             $this->warn('The reference numbers and roles of before may not be known. Check every role on the System page, and tell Claude before new submissions come in.');
         }
-        $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name): '.$switchedOff.' members.');
+        $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name, link to the atlas): '.$switchedOff.' members.');
         if (! $switchesKnown) {
             $this->warn('Not all switches that were off before may be known, so something hidden may be visible again. Ask the members to check "My profile".');
         }

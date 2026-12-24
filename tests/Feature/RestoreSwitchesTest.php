@@ -111,7 +111,7 @@ class RestoreSwitchesTest extends TestCase
         $out = $this->restore($file);
 
         $this->same([$column => false] + self::ON, $this->member);
-        $this->assertStringContainsString('Switches that members had turned off are off again (photo on About Us, directory, Discord name): 1 members.', $out);
+        $this->assertStringContainsString('Switches that members had turned off are off again (photo on About Us, directory, Discord name, link to the atlas): 1 members.', $out);
         $this->assertFileDoesNotExist(config('ern.restore_switches'));
     }
 
@@ -140,7 +140,7 @@ class RestoreSwitchesTest extends TestCase
 
         $this->same($off, $hidden);
         $this->same(self::ON, $this->member);
-        $this->assertStringContainsString('Discord name): 0 members.', $out);
+        $this->assertStringContainsString('Discord name, link to the atlas): 0 members.', $out);
     }
 
     public function test_a_member_made_after_the_backup_and_a_reused_number_change_nothing(): void
@@ -167,7 +167,7 @@ class RestoreSwitchesTest extends TestCase
 
         $this->same(array_fill_keys(array_keys(self::ON), false), $this->member);
         $this->assertStringContainsString('Ended memberships applied again: 1.', $out);
-        $this->assertStringContainsString('Discord name): 0 members.', $out);
+        $this->assertStringContainsString('Discord name, link to the atlas): 0 members.', $out);
     }
 
     public function test_the_photo_address_and_the_directory_do_not_come_back(): void
