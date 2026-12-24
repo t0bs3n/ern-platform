@@ -291,4 +291,14 @@ class DatabaseEntriesTest extends TestCase
         $this->assertSame($count, Publication::count());
         $this->assertSame(0, Publication::where('title', 'Not added')->count());
     }
+
+    /** R9-12: hiding and showing an unreviewed work is no review. */
+    public function test_an_unreviewed_work_stays_unreviewed_when_it_is_hidden_and_shown(): void
+    {
+        $this->entry->forceFill(['review' => Publication::OPEN])->save();
+        $this->actingAs($this->lead())->post('/admin/database/entries/'.$this->entry->id.'/hide');
+        $this->assertSame(['open', 'hidden'], [$this->entry->fresh()->review, $this->entry->fresh()->status]);
+        $this->post('/admin/database/entries/'.$this->entry->id.'/show');
+        $this->assertSame(['open', 'published'], [$this->entry->fresh()->review, $this->entry->fresh()->status]);
+    }
 }

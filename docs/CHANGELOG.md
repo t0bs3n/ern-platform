@@ -289,3 +289,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-06: When the article check is switched on, it suggests one to three of the 20 topics. The queue preselects the first, the check page ticks all. The check is still switched off.
 - 2026-12-24 R9-07: Works that no person has checked carry "Not reviewed yet" in the database, in reading lists, in the saved library, in teaching units and on their page. The search says how many of the found works are reviewed.
 - 2026-12-24 R9-08: The platform can store who wrote which works, and knows who may be shown in the atlas. Nothing is visible yet.
+- 2026-12-24 R9-12: The database team has a review list. For each work of the literature database it decides "Belongs", "Does not belong" or "Unclear", corrects the topics in the same step, and can undo a decision for 7 days.

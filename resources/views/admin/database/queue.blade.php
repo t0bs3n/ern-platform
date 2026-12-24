@@ -18,6 +18,9 @@
                         <div class="x-item-row x-admrow">
                             @include('admin.database._candidate', ['candidate' => $candidate])
                             <div class="x-stack" style="gap:.5rem">
+                                @if (isset($inReview[$candidate->doi ?? '']))
+                                    <p class="x-small" style="margin:0">This work waits in the review list. <a href="{{ route('admin.database.review', ['list' => 'unclear', 'q' => $candidate->doi]) }}">Open it there<span class="x-vh">: {{ $candidate->title }}</span></a></p>
+                                @endif
                                 <form class="x-row" method="POST" action="{{ route('admin.database.queue.publish', $candidate) }}">
                                     @csrf
                                     @if ($topicKeys !== [])

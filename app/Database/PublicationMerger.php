@@ -144,8 +144,9 @@ final class PublicationMerger
         // its DOI and its id in the literature database first, because both are unique. Topics, themes and countries are copied (R9-05), and the people (R9-08).
         $fill = $this->filledFields($duplicate, $kept);
         $rows = $this->filledRows($duplicate, $kept);
-        $duplicate->forceFill(array_fill_keys(array_keys(array_intersect_key($fill, ['doi' => true, 'literature_id' => true])), null) + ['status' => Publication::MERGED, 'merged_into_id' => $keptId, 'checked_at' => now()])->save();
-        $kept->forceFill($fill + ['checked_at' => now()])->save();
+        $duplicate->forceFill(array_fill_keys(array_keys(array_intersect_key($fill, ['doi' => true, 'literature_id' => true])), null) + ['status' => Publication::MERGED, 'merged_into_id' => $keptId, 'checked_at' => now(), 'review_before' => null])->save();
+        // Undoing a decision of the review list would hide an entry that has just taken over saves and lists (R9-12).
+        $kept->forceFill($fill + ['checked_at' => now(), 'review_before' => null])->save();
         $kept->setAtlasRows($rows);
         $people = $this->filledPeople($duplicate, $kept, lock: true);
         if ($people !== []) {

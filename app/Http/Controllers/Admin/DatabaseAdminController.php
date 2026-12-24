@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Database\ReviewList;
 use App\Database\Sources\Crossref;
 use App\Database\Sources\SourceError;
 use App\Http\Controllers\Controller;
@@ -148,20 +149,29 @@ class DatabaseAdminController extends Controller
         return view('admin.database.edit', ['publication' => $publication]);
     }
 
-    public function update(DatabaseEntryRequest $request, Publication $publication): RedirectResponse
+    public function update(DatabaseEntryRequest $request, Publication $publication, ReviewList $list): RedirectResponse
     {
+        // "Save, this work belongs" (R9-12): the corrections and the review in one step.
+        $belongs = $request->post('do') === 'belongs';
         try {
-            DB::transaction(function () use ($request, $publication): void {
+            DB::transaction(function () use ($request, $publication, $list, $belongs): void {
                 $row = Publication::query()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
                 abort_if($row->status === Publication::MERGED, 404);
                 SeenStamp::check($request, $row, self::FORM_COLUMNS, $row->atlasStamp());
+                if ($belongs && (! ReviewList::waits($row) || $request->post(ReviewList::SEEN_REVIEW) !== ReviewList::stamp($row))) {
+                    throw ValidationException::withMessages([SeenStamp::FIELD => SeenStamp::STALE]);
+                }
+                $topics = $row->topicKeys();
                 $this->saveEntry($request, $row);
+                if ($belongs) {
+                    $list->decideLocked($row, 'belongs', $request->user(), $topics);
+                }
             });
         } catch (UniqueConstraintViolationException) {
             return back()->withInput()->withErrors(['doi' => self::DOI_TAKEN]);
         }
 
-        return redirect()->route('admin.database.edit', $publication)->with('status', 'Saved.');
+        return redirect()->route('admin.database.edit', $publication)->with('status', $belongs ? 'Saved. The work is public and counts as reviewed.' : 'Saved.');
     }
 
     private function saveEntry(DatabaseEntryRequest $request, Publication $publication): void
@@ -203,20 +213,27 @@ class DatabaseAdminController extends Controller
 
     private function setStatus(Request $request, Publication $publication, string $from, string $to, string $action, string $message): RedirectResponse
     {
-        abort_if($publication->status === Publication::MERGED, 404);
+        // Read again under the lock: a colleague may have decided or merged the entry since the page was opened (R9-12).
+        $changed = DB::transaction(function () use ($request, $publication, $from, $to, $action): bool {
+            $row = Publication::query()->whereKey($publication->id)->lockForUpdate()->firstOrFail();
+            abort_if($row->status === Publication::MERGED, 404);
+            if ($row->status !== $from) {
+                return false;
+            }
 
-        if ($publication->status !== $from) {
-            return redirect()->route('admin.database.edit', $publication)->with('status', 'Nothing changed: the entry was already '.($to === Publication::HIDDEN ? 'hidden' : 'shown').'.');
-        }
+            // Works sorted out as unclear or not about esports never stand on the site unmarked: showing one is the review (R9-03).
+            if ($to === Publication::PUBLISHED && in_array($row->review, [Publication::UNCLEAR, Publication::OUT], true)) {
+                $row->markReviewed($request->user()->id);
+            }
+            // A decision of the review list cannot be undone any more.
+            $row->forceFill(['status' => $to, 'checked_at' => now(), 'review_before' => null])->save();
+            DatabaseLog::write($action, $request->user()->id, $row->id);
 
-        // Works sorted out as unclear or not about esports never stand on the site unmarked: showing one is the review (R9-03).
-        if ($to === Publication::PUBLISHED && in_array($publication->review, [Publication::UNCLEAR, Publication::OUT], true)) {
-            $publication->markReviewed($request->user()->id);
-        }
-        $publication->forceFill(['status' => $to, 'checked_at' => now()])->save();
-        DatabaseLog::write($action, $request->user()->id, $publication->id);
+            return true;
+        }, 3);
 
-        return redirect()->route('admin.database.edit', $publication)->with('status', $message);
+        return redirect()->route('admin.database.edit', $publication)
+            ->with('status', $changed ? $message : 'Nothing changed: the entry was already '.($to === Publication::HIDDEN ? 'hidden' : 'shown').'.');
     }
 
     /** The open problem reports (R2-14), oldest first. */

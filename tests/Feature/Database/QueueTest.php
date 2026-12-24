@@ -564,6 +564,24 @@ class QueueTest extends TestCase
         $this->assertSame(PublicationCandidate::NEW, $c->fresh()->status);
     }
 
+    /** R9-12: found before the literature database came in, and there as an unclear work. */
+    public function test_an_article_that_waits_in_the_review_list_says_so_and_is_not_published(): void
+    {
+        $work = Publication::factory()->unclear()->create(['doi' => '10.9999/waits']);
+        Publication::factory()->out()->create(['doi' => '10.9999/out']);
+        $c = $this->candidate(['doi' => '10.9999/waits', 'title' => 'Waiting article (example)']);
+        $this->candidate(['doi' => '10.9999/out']);
+        $this->candidate(['doi' => null]);
+
+        $page = $this->actingAs($this->lead)->get('/admin/database/queue')->assertOk()
+            ->assertSee(route('admin.database.review', ['list' => 'unclear', 'q' => '10.9999/waits']))->getContent();
+        $this->assertSame(1, substr_count($page, 'This work waits in the review list.'));
+
+        $this->publish($c)->assertSessionHas('status', 'Not published: this work waits in the review list.');
+        $this->assertSame([PublicationCandidate::DUPLICATE, $work->id], [$c->fresh()->status, $c->fresh()->publication_id]);
+        $this->assertSame([Publication::UNCLEAR, Publication::HIDDEN], [$work->fresh()->review, $work->fresh()->status]);
+    }
+
     // ----- Overview and tab bar
 
     public function test_overview_line_and_tile_match_the_number_of_new_candidates(): void
