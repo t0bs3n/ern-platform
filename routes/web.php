@@ -69,6 +69,7 @@ use App\Http\Controllers\AtlasController;
 use App\Http\Controllers\AtlasDataController;
 use App\Http\Controllers\AtlasPartController;
 use App\Http\Controllers\AtlasPeopleController;
+use App\Http\Controllers\AtlasReportController;
 use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\ConferenceAgendaCalendarController;
@@ -407,6 +408,9 @@ Route::get('atlas/countries/{code}', [AtlasPartController::class, 'country'])->w
 // People (R9-23): noindex on every answer (SecurityHeaders), no address in the session (StartSessionWithoutPrivateLinks).
 Route::get('atlas/people', [AtlasPeopleController::class, 'index'])->name('atlas.people');
 Route::get('atlas/people/{slug}', [AtlasPeopleController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('atlas.person');
+// "Report a problem" and "I do not want to be listed" (R9-24): anybody, nothing about the sender is stored. One count with the form of the Database.
+Route::get('atlas/report', [AtlasReportController::class, 'show'])->name('atlas.report');
+Route::post('atlas/report', [AtlasReportController::class, 'send'])->middleware('throttle:publication-report')->name('atlas.report.send');
 Route::get('atlas/gaps', [AtlasPartController::class, 'gaps'])->name('atlas.gaps');
 // The generated files of the atlas (R9-17): public, no session and no cookie. Only an open build answers (App\Atlas\BuildStatus).
 Route::get('atlas/data/{build}/{file}', [AtlasDataController::class, 'show'])

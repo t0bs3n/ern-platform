@@ -28,7 +28,7 @@
     </section>
     <div class="container-ern content-wrap x-stack" style="padding-top:1.5rem">
         @if ($reviewed < $works)
-            <p class="x-atlas-note">{{ number_format($reviewed) }} of {{ number_format($works) }} works are reviewed so far. Expect mistakes, duplicates and gaps in the rest. Tell us what you find: open a work and choose “Report a problem with this entry”.</p>
+            <p class="x-atlas-note">{{ number_format($reviewed) }} of {{ number_format($works) }} works are reviewed so far. Expect mistakes, duplicates and gaps in the rest. Tell us what you find: <a href="{{ route('atlas.report') }}">report a problem</a>.</p>
         @endif
 
         @if ($build !== null)
@@ -127,7 +127,7 @@
                 </div>
                 <div class="x-card">
                     <h3>Not a ranking</h3>
-                    <p>The number of works says nothing about quality. Theses, preprints and conference abstracts count too, people with the same name can be mixed up, and research outside the open indexes is missing. Something missing or wrong, or do you not want to be listed? Write to board@esportsresearch.net.</p>
+                    <p>The number of works says nothing about quality. Theses, preprints and conference abstracts count too, people with the same name can be mixed up, and research outside the open indexes is missing. Something missing or wrong, or do you not want to be listed? <a href="{{ route('atlas.report') }}">Report a mistake or a missing work</a>.</p>
                 </div>
             </div>
         </section>

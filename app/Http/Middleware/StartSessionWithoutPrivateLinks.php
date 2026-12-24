@@ -25,7 +25,7 @@ class StartSessionWithoutPrivateLinks extends StartSession
     public const AGENDA_FILE_ROUTE = 'conferences.agenda.ics';
 
     /** R9-23: the session row holds the IP address, so it must not say whose page in the atlas somebody opened or looked for. */
-    public const PEOPLE_ROUTES = ['atlas.people', 'atlas.person'];
+    public const PEOPLE_ROUTES = ['atlas.people', 'atlas.person', 'atlas.report', 'atlas.report.send'];
 
     protected function storeCurrentUrl(Request $request, $session)
     {
@@ -33,7 +33,7 @@ class StartSessionWithoutPrivateLinks extends StartSession
             return;
         }
         if (in_array($request->route()?->getName(), self::PEOPLE_ROUTES, true)) {
-            if (str_contains((string) $session->get('url.intended'), '/atlas/people')) {
+            if (preg_match('#/atlas/(people|report)#', (string) $session->get('url.intended')) === 1) {
                 $session->forget('url.intended');
             }
 

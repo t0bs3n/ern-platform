@@ -1536,7 +1536,7 @@
             begin ? el('div', { class: 'x-atlas-start' }, starts().map(([title, below, change]) => el('button', { type: 'button', click: change }, title, el('small', {}, below)))) : null,
             el('p', {}, el('span', { class: 'x-atlas-num' }, number(list.length)), (list.length === 1 ? ' work' : ' works')
                 + (inYears ? (/^\d/.test(inYears) ? (state.from === state.to ? ' in ' : ' from ') + inYears : ' ' + inYears.toLowerCase()) : list.length > 4 ? ', ' + Math.round(newShare(list) * 100) + '% since ' + recent : '')),
-            person ? el('p', { class: 'x-small x-muted' }, 'Something is wrong, or you do not want to be listed? Write to board@esportsresearch.net.') : null,
+            person ? el('p', { class: 'x-small x-muted' }, 'Something is wrong, or you do not want to be listed? ', el('a', { href: '/atlas/report?person=' + person[4] }, 'Report a problem')) : null,
             plainPage(),
             gapPanel(),
             list.length ? null : el('p', {}, 'Nothing matches all of this. Remove one of the filters above.'),
@@ -1636,6 +1636,7 @@
                 el('button', { type: 'button', class: 'btn btn-outline x-btn-sm', click: (event) => copy(event.target, reference(at)) }, 'Copy reference')),
             el('p', { class: 'x-small x-muted' }, (work[CITED] ? 'Cited ' + number(work[CITED]) + (work[CITED] === 1 ? ' time' : ' times') + ' worldwide. ' : '')
                 + (work[OPEN] ? 'A free version is known. ' : '') + (work[REVIEWED] ? 'Reviewed.' : 'Found by machine, not yet reviewed by a person.')),
+            work[ADDRESS].startsWith('/database/') ? el('p', { class: 'x-small' }, el('a', { href: '/atlas/report?work=' + work[ADDRESS].slice(10) }, 'Report a problem')) : null,
             ...tags('What it is about', work[TOPICS], 'topic', (topic) => ({ view: 'topics', topic })),
             ...tags('People', work[PEOPLE], 'person', (person) => ({ view: 'people', person })),
             ...tags('Countries', work[COUNTRIES], 'country', (country) => ({ view: 'world', country })),

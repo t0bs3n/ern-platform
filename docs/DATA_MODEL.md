@@ -267,14 +267,18 @@ Guests: saved publications and searches of a visitor without an account live in 
 | Field | Type | Notes |
 |---|---|---|
 | id | bigint | |
-| publication_id | foreignId → publications, cascadeOnDelete | |
-| note | text | At most 1,000 characters. |
+| publication_id | foreignId → publications, nullable, cascadeOnDelete | The entry, or null when the note is about the atlas or a person. |
+| about | string(10), default `entry` | Since R9-24. `entry` (from the page of an entry), `wrong`, `missing`, `mixed` (works of different people) or `objection` (does not want to be listed). |
+| researcher_id | foreignId → researchers, nullable, cascadeOnDelete | Since R9-24. The person the note is about, never the sender. |
+| note | text, nullable | At most 1,000 characters. Null only for an objection with a chosen person. |
 | status | string(8), default `open` | `open` or `done`. |
 | closed_by | foreignId → users, nullable, nullOnDelete | |
 | closed_at | timestamp, nullable | |
 | created_at | timestamp | |
 
 Index `(status, created_at)`. Deleted by a daily job 30 days after `closed_at`.
+
+Since R9-24: taking the person out (`App\Atlas\Objection`) closes their open `objection` notes in the same step, other notes about them stay open. A person with an open note is not deleted by `ern:delete-old-researchers`. The log of a closed note holds the kind and ids, never the text or a name.
 
 ### publication_candidates (built in R2-16)
 

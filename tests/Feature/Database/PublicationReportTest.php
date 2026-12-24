@@ -42,7 +42,7 @@ class PublicationReportTest extends TestCase
         $this->assertSame($this->entry->id, $report->publication_id);
         $this->assertSame('The year is 2021, not 2022.', $report->note);
         $this->assertSame(PublicationReport::OPEN, $report->status);
-        $this->assertSame(['id', 'publication_id', 'note', 'status', 'closed_by', 'closed_at', 'created_at'], Schema::getColumnListing('publication_reports'));
+        $this->assertEqualsCanonicalizing(['id', 'publication_id', 'about', 'researcher_id', 'note', 'status', 'closed_by', 'closed_at', 'created_at'], Schema::getColumnListing('publication_reports'));
 
         $this->followingRedirects()->post('/database/scholz-2022/report', ['note' => 'The link is broken.'])
             ->assertSee('Thank you. The Database Lead reads your note.');

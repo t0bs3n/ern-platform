@@ -13,7 +13,7 @@
             <p><strong>{{ number_format($numbers['works']) }} works</strong>, {{ (int) round($numbers['recent'] / max(1, $numbers['works']) * 100) }}% since {{ $recent }}</p>
             <p><a class="btn btn-outline x-btn-sm" href="{{ route('atlas') }}#person-{{ $person->slug }}">Show it in the drawing</a></p>
             <p class="x-small x-muted">The number of works says nothing about quality. People with the same name can be mixed up.</p>
-            <p class="x-small x-muted">Something is wrong, or you do not want to be listed? Write to <a href="mailto:board@esportsresearch.net">board@esportsresearch.net</a>.</p>
+            <p class="x-small x-muted">Something is wrong? <a href="{{ route('atlas.report', ['person' => $person->slug]) }}">Report a problem</a>. Is this you? <a href="{{ route('atlas.report', ['person' => $person->slug, 'about' => 'objection']) }}">I do not want to be listed</a>.</p>
         </div>
         <div class="x-atlas-about">
             @include('atlas._counts', ['title' => 'Main topics', 'rows' => $topics, 'label' => Topics::short(...), 'link' => fn ($one) => route('atlas.topic', $one)])

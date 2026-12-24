@@ -6,6 +6,7 @@ use App\Atlas\Objection;
 use App\Atlas\People;
 use App\Atlas\PeopleDesk;
 use App\Backup\SqlDumper;
+use App\Models\PublicationReport;
 use App\Models\Researcher;
 use App\Models\User;
 use App\Teaching\WithdrawalRecord;
@@ -111,6 +112,20 @@ class RestoreObjectionsTest extends TestCase
         $this->assertStringNotContainsString('older than the record of objections', $output);
         $this->assertDatabaseHas('database_log', ['action' => 'person_objected', 'actor_id' => null, 'detail' => 'person '.$person->id.', 4 works']);
         $this->assertSame($before, file_get_contents($this->record()), 'The restore writes nothing to the record.');
+    }
+
+    public function test_a_wish_that_was_open_in_the_backup_is_closed_when_the_person_is_taken_out_again(): void
+    {
+        [$person, $other] = [$this->person('Alex Example'), $this->person('Kim Sample')];
+        foreach ([$person, $other] as $one) {
+            (new PublicationReport)->forceFill(['about' => PublicationReport::OBJECTION, 'researcher_id' => $one->id, 'status' => PublicationReport::OPEN])->save();
+        }
+        $file = $this->backup();
+        Objection::store($person);
+        $this->restore($file);
+
+        $this->assertSame([Researcher::OBJECTED, 0, null], $this->standing($person));
+        $this->assertSame([$person->id => PublicationReport::DONE, $other->id => PublicationReport::OPEN], PublicationReport::orderBy('id')->pluck('status', 'researcher_id')->all());
     }
 
     public function test_an_objection_through_the_people_file_survives_and_a_later_import_does_not_bring_the_person_back(): void

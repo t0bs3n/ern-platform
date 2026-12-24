@@ -552,6 +552,7 @@ Then do this, in this order:
 3. **Do the imports made since the backup again,** people first. Then look under Database, People, "To check": decide again about people who had been released (K), and separate the other works again that were moved after the backup. If one of these separated people had objected, take the new person out again at once.
 4. **An admin deletes a row again** if it had been deleted after the backup. The person is still taken out in the meantime.
 5. **If the restore says that the backup is older than the record,** do this first, before step 1: compare the people with the board's mailbox and take everybody out again who objected.
+6. **Open Database, Reports.** A note that was closed after the backup is open again: close it again. A note or an objection that was sent after the backup is lost, and nobody can tell from whom it came.
 
 An objection also holds when its line could not be written. Then the technical log says "An objection to the atlas could not be recorded.": tell Claude before the next restore. After going back to an older version of the platform, upload the current version before you restore a backup: the older version does not know this list.
 

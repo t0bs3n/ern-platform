@@ -7,6 +7,7 @@ use App\Atlas\PeopleDesk;
 use App\Atlas\SimilarPeople;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SeparateWorksRequest;
+use App\Models\PublicationReport;
 use App\Models\Researcher;
 use App\Support\SeenStamp;
 use Illuminate\Database\DeadlockException;
@@ -53,6 +54,7 @@ class DatabasePeopleController extends Controller
 
         return view('admin.database.person-objection', [
             'person' => $person, 'similar' => SimilarPeople::othersLike($person), 'seen' => PeopleDesk::stamp($person),
+            'notes' => PublicationReport::open()->where('researcher_id', $person->id)->where('about', '<>', PublicationReport::OBJECTION)->count(),
         ] + PeopleDesk::works($person));
     }
 

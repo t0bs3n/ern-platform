@@ -2,6 +2,7 @@
 
 namespace App\Atlas;
 
+use App\Models\PublicationReport;
 use App\Models\Researcher;
 use App\Teaching\WithdrawalRecord;
 use Carbon\CarbonInterface;
@@ -30,6 +31,9 @@ final class Objection
                 'institution' => null, 'map_x' => null, 'map_y' => null,
             ])->save();
             DB::table('work_researchers')->where('researcher_id', $person->id)->delete();
+            // The wish is done. Other notes about the person stay open: they may be about a namesake.
+            PublicationReport::open()->where('about', PublicationReport::OBJECTION)->where('researcher_id', $person->id)
+                ->update(['status' => PublicationReport::DONE, 'closed_at' => now()]);
             if ($isNew && $restoredAt === null) {
                 DB::afterCommit(fn () => WithdrawalRecord::appendResearcherSafely([[$person->id, self::createdAt($person), 'objected']]));
             }

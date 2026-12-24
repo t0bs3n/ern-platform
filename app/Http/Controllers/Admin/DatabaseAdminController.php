@@ -251,8 +251,9 @@ class DatabaseAdminController extends Controller
     public function reports(): View
     {
         return view('admin.database.reports', [
-            'reports' => PublicationReport::where('status', PublicationReport::OPEN)->with('publication')
-                ->orderBy('created_at')->orderBy('id')->paginate(30),
+            // Who does not want to be listed comes first.
+            'reports' => PublicationReport::open()->with(['publication', 'researcher'])
+                ->orderByRaw('case when about = ? then 0 else 1 end', [PublicationReport::OBJECTION])->orderBy('created_at')->orderBy('id')->paginate(30),
         ]);
     }
 
@@ -261,9 +262,15 @@ class DatabaseAdminController extends Controller
         if ($report->status !== PublicationReport::OPEN) {
             return back()->with('status', 'Nothing changed: the note was already done.');
         }
+        // One click must not bury an objection: taking the person out closes it by itself (App\Atlas\Objection).
+        if ($report->isObjection() && $report->researcher_id !== null && $request->post('keep') !== '1') {
+            return back()->with('status', 'Not closed: open the person and take them out, or choose "Close without taking out".');
+        }
 
         $report->forceFill(['status' => PublicationReport::DONE, 'closed_by' => $request->user()->id, 'closed_at' => now()])->save();
-        DatabaseLog::write(DatabaseLog::REPORT_CLOSED, $request->user()->id, $report->publication_id);
+        // Ids and the kind only, never the note or a name.
+        DatabaseLog::write(DatabaseLog::REPORT_CLOSED, $request->user()->id, $report->publication_id,
+            detail: $report->about === PublicationReport::ENTRY ? null : $report->about.($report->researcher_id === null ? '' : ', person '.$report->researcher_id));
 
         return back()->with('status', 'Marked as done.');
     }
