@@ -1,9 +1,7 @@
 @php
     use App\Atlas\Countries;
     use App\Atlas\Methods;
-    use App\Atlas\ShortAuthors;
     use App\Atlas\Topics;
-    use App\Models\Publication;
     $count = number_format($numbers['works']).' '.($numbers['works'] === 1 ? 'work' : 'works');
     $title = $kind === 'country' ? 'Esports research from '.$name : $name;
     $summary = $count.' on esports '.($kind === 'country' ? 'by authors in '.$name : 'about “'.$name.'”').': main '.($kind === 'topic' ? 'themes' : 'topics').', methods, countries and people.';
@@ -39,7 +37,7 @@
                         <h2 class="x-atlas-h">Most works by</h2>
                         <ul class="x-atlas-counts">
                             @foreach ($people as $person)
-                                <li><span>{{ $person->name }}@if (filled($person->institution))<small>{{ $person->institution }}</small>@endif</span><span class="x-muted">{{ number_format($person->here) }}<span class="x-vh"> {{ $person->here === 1 ? 'work' : 'works' }}</span></span></li>
+                                <li><a href="{{ route('atlas.person', $person->slug) }}">{{ $person->name }}@if (filled($person->institution))<small>{{ $person->institution }}</small>@endif</a><span class="x-muted">{{ number_format($person->here) }}<span class="x-vh"> {{ $person->here === 1 ? 'work' : 'works' }}</span></span></li>
                             @endforeach
                         </ul>
                         <p class="x-small x-muted">People with at least four works in the atlas. The number says nothing about quality.</p>
@@ -53,28 +51,7 @@
             @if ($numbers['works'] === 0)
                 <p class="x-empty">No work yet.</p>
             @else
-                <p class="x-small x-muted">Most cited first.</p>
-                <ul class="x-list">
-                    @foreach ($works as $work)
-                        @php $published = $work instanceof Publication; @endphp
-                        <li class="x-item">
-                            <a class="x-item-title" href="{{ $published ? route('database.show', $work->slug) : route('conferences.abstract', [$work->conference->slug, $work->id]) }}">{{ $work->title }}</a>
-                            <p class="x-small x-muted" style="margin:.25rem 0 0">{{ implode(', ', array_filter($published
-                                ? [ShortAuthors::ofLine((string) $work->authors), $work->year ?? 'no year', $work->venue]
-                                : [ShortAuthors::ofNames($work->authors ?? []), $work->conference->start_date?->year ?? 'no year', $work->conference->name], filled(...))) }}@if ($published && $work->citations). Cited {{ number_format($work->citations) }} {{ $work->citations === 1 ? 'time' : 'times' }}@endif</p>
-                            @if ($published && $work->awaitsReview())
-                                <span class="x-item-tags"><span class="x-tag x-grey">Not reviewed yet</span></span>
-                            @endif
-                        </li>
-                    @endforeach
-                </ul>
-                @if ($works->hasPages())
-                    <nav class="news-pagination" aria-label="Pages of works">
-                        @if (! $works->onFirstPage())<a class="page-numbers" href="{{ $page === 2 ? url()->current() : $works->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                        <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $page }}</span>
-                        @if ($works->hasMorePages())<a class="page-numbers" href="{{ $works->nextPageUrl() }}" rel="next">Next</a>@endif
-                    </nav>
-                @endif
+                @include('atlas._works')
             @endif
         </section>
 

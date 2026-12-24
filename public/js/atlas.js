@@ -1567,13 +1567,13 @@
         ].filter(Boolean);
     }
 
-    /** The same without a drawing, for a topic, a theme, a country or the gaps. */
+    /** The same without a drawing, for a person, a topic, a theme, a country or the gaps. */
     function plainPage() {
         const { person, theme, topic, country, view } = state;
-        const path = person >= 0 ? '' : theme >= 0 ? 'themes/' + meta.themes[theme][0] : topic >= 0 && view !== 'gaps' ? 'topics/' + meta.topics[topic][0]
+        const path = person >= 0 ? 'people/' + meta.people[person][4] : theme >= 0 ? 'themes/' + meta.themes[theme][0] : topic >= 0 && view !== 'gaps' ? 'topics/' + meta.topics[topic][0]
             : view === 'gaps' ? 'gaps' + { method: '', country: '?by=country', second: '?by=topic' }[state.table] : country >= 0 ? 'countries/' + meta.countries[country][0].toLowerCase() : '';
 
-        return path ? el('p', { class: 'x-small' }, el('a', { href: '/atlas/' + path }, view === 'gaps' ? 'Read the tables as a page' : 'Read this as a page')) : null;
+        return path ? el('p', { class: 'x-small' }, el('a', { href: '/atlas/' + path }, person >= 0 ? 'Open the page of this person' : view === 'gaps' ? 'Read the tables as a page' : 'Read this as a page')) : null;
     }
 
     /** The panel anew, scrolled to where it was. */

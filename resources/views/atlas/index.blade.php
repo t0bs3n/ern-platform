@@ -102,6 +102,7 @@
                 @endforeach
             </ul>
             <h2 class="x-atlas-h" style="margin-top:2rem">More of the atlas</h2>
+            <p><a href="{{ route('atlas.people') }}">Who studies it?</a> People and their co-authors.</p>
             <p><a href="{{ route('atlas.gaps') }}">What is missing?</a> Combinations few have studied.</p>
             @if ($countries->isNotEmpty())
                 <h3 style="font-size:1.0625rem">The countries</h3>

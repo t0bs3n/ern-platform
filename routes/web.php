@@ -68,6 +68,7 @@ use App\Http\Controllers\Admin\TeamMemberController;
 use App\Http\Controllers\AtlasController;
 use App\Http\Controllers\AtlasDataController;
 use App\Http\Controllers\AtlasPartController;
+use App\Http\Controllers\AtlasPeopleController;
 use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\ConferenceAgendaCalendarController;
@@ -403,6 +404,9 @@ Route::get('atlas', [AtlasController::class, 'index'])->name('atlas');
 Route::get('atlas/topics/{key}', [AtlasPartController::class, 'topic'])->where('key', '[a-z0-9-]+')->name('atlas.topic');
 Route::get('atlas/themes/{key}', [AtlasPartController::class, 'theme'])->where('key', '[a-z0-9-]+')->name('atlas.theme');
 Route::get('atlas/countries/{code}', [AtlasPartController::class, 'country'])->where('code', '[a-z]{2}')->name('atlas.country');
+// People (R9-23): noindex on every answer (SecurityHeaders), no address in the session (StartSessionWithoutPrivateLinks).
+Route::get('atlas/people', [AtlasPeopleController::class, 'index'])->name('atlas.people');
+Route::get('atlas/people/{slug}', [AtlasPeopleController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('atlas.person');
 Route::get('atlas/gaps', [AtlasPartController::class, 'gaps'])->name('atlas.gaps');
 // The generated files of the atlas (R9-17): public, no session and no cookie. Only an open build answers (App\Atlas\BuildStatus).
 Route::get('atlas/data/{build}/{file}', [AtlasDataController::class, 'show'])

@@ -5,6 +5,7 @@ namespace App\Atlas;
 use App\Models\Publication;
 use App\Models\Researcher;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -14,9 +15,13 @@ use Illuminate\Support\Facades\DB;
  */
 final class WorkPart
 {
-    private const TABLES = ['topic' => 'work_topics', 'theme' => 'work_themes', 'country' => 'work_countries'];
+    /** Kind => its table and column. */
+    private const TABLES = ['topic' => ['work_topics', 'topic'], 'theme' => ['work_themes', 'theme'], 'country' => ['work_countries', 'country'], 'person' => ['work_researchers', 'researcher_id']];
 
-    public function __construct(private readonly string $kind, private readonly string $key) {}
+    private const PAGE = 50;
+
+    /** @param  string|int  $key  A person by id, and only one that People::find() gave. */
+    public function __construct(private readonly string $kind, private readonly string|int $key) {}
 
     /** The works since this year count as newer research, as in the drawing. */
     public static function recent(): int
@@ -59,7 +64,7 @@ final class WorkPart
      */
     public function count(string $kind): array
     {
-        $table = self::TABLES[$kind];
+        [$table] = self::TABLES[$kind];
         $counts = $this->only(PublicWorks::rows($table), $table)->groupBy($kind)->selectRaw($kind.', count(*) as n')->pluck('n', $kind);
         if ($kind === $this->kind) {
             $counts->forget($this->key);
@@ -72,12 +77,13 @@ final class WorkPart
         });
     }
 
-    /** @return Collection<int, Researcher> The public people with the most works here, each with the number `here`. */
+    /** @return Collection<int, Researcher> The public people with the most works here, each with the number `here`. For a person: whom they write with. */
     public function people(int $most = 10): Collection
     {
         $here = $this->only(PublicWorks::rows('work_researchers'), 'work_researchers')->groupBy('researcher_id')->selectRaw('researcher_id as person, count(*) as here');
 
         return People::public()->joinSub($here, 'part', 'part.person', '=', 'researchers.id')->addSelect('part.here')->withCasts(['here' => 'integer'])
+            ->when($this->kind === 'person', fn ($others) => $others->where('researchers.id', '<>', $this->key))
             ->orderByDesc('part.here')->orderByDesc('counted.public_works')->orderBy('researchers.slug')->limit($most)->get();
     }
 
@@ -87,10 +93,27 @@ final class WorkPart
         return $this->only(self::works(), 'works')->select('work_type', 'work_id')->orderByDesc('citations')->orderByDesc('work_type')->orderBy('work_id');
     }
 
+    /** The works, most cited first, 50 a page. A page after the last one is not found. */
+    public function paged(int $total): LengthAwarePaginator
+    {
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        abort_if($page > max(1, (int) ceil($total / self::PAGE)), 404);
+        $rows = $this->byCitations()->forPage($page, self::PAGE)->get();
+        $ids = fn (string $type) => $rows->where('work_type', $type)->pluck('work_id');
+        $found = [
+            'publication' => PublicWorks::publications()->whereKey($ids('publication'))->get()->keyBy('id'),
+            'abstract' => $ids('abstract')->isEmpty() ? collect() : PublicWorks::abstracts()->whereKey($ids('abstract'))->with('conference')->get()->keyBy('id'),
+        ];
+        // Something may have been hidden a moment ago.
+        $works = $rows->map(fn ($row) => $found[$row->work_type][$row->work_id] ?? null)->filter()->values();
+
+        return new LengthAwarePaginator($works, $total, self::PAGE, $page, ['path' => LengthAwarePaginator::resolveCurrentPath()]);
+    }
+
     private function only(Builder $query, string $table): Builder
     {
-        return $query->whereExists(fn (Builder $own) => $own->selectRaw('1')->from(self::TABLES[$this->kind].' as own')
-            ->whereColumn('own.work_type', $table.'.work_type')->whereColumn('own.work_id', $table.'.work_id')->where('own.'.$this->kind, $this->key));
+        return $query->whereExists(fn (Builder $own) => $own->selectRaw('1')->from(self::TABLES[$this->kind][0].' as own')
+            ->whereColumn('own.work_type', $table.'.work_type')->whereColumn('own.work_id', $table.'.work_id')->where('own.'.self::TABLES[$this->kind][1], $this->key));
     }
 
     /**

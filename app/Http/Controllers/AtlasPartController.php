@@ -4,20 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Atlas\Countries;
 use App\Atlas\GapTable;
-use App\Atlas\PublicWorks;
 use App\Atlas\Topics;
 use App\Atlas\WorkPart;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 
 /** The atlas as plain pages (R9-22): one for each topic, theme and country, and the tables of the gaps. No scripts are needed. */
 class AtlasPartController extends Controller
 {
-    private const PAGE = 50;
-
     public function topic(string $key): View
     {
         abort_unless(Topics::exists($key), 404);
@@ -58,8 +53,7 @@ class AtlasPartController extends Controller
         $numbers = $part->numbers();
         // A topic always has its page, because the list of the topics is fixed.
         abort_if($numbers['works'] === 0 && $kind !== 'topic', 404);
-        $page = LengthAwarePaginator::resolveCurrentPage();
-        abort_if($page > max(1, (int) ceil($numbers['works'] / self::PAGE)), 404);
+        $works = $part->paged($numbers['works']);
 
         return view('atlas.part', [
             'kind' => $kind, 'key' => $key, 'name' => $name, 'about' => $about, 'drawing' => $drawing, 'numbers' => $numbers, 'recent' => WorkPart::recent(),
@@ -68,21 +62,7 @@ class AtlasPartController extends Controller
             'methods' => $part->methods(),
             'countries' => $part->count('country'),
             'people' => $part->people(),
-            'works' => new LengthAwarePaginator($this->works($part, $page), $numbers['works'], self::PAGE, $page, ['path' => LengthAwarePaginator::resolveCurrentPath()]),
+            'works' => $works,
         ]);
-    }
-
-    /** @return list<Model> Publications and abstracts, most cited first. */
-    private function works(WorkPart $part, int $page): array
-    {
-        $rows = $part->byCitations()->forPage($page, self::PAGE)->get();
-        $ids = fn (string $type) => $rows->where('work_type', $type)->pluck('work_id');
-        $found = [
-            'publication' => PublicWorks::publications()->whereKey($ids('publication'))->get()->keyBy('id'),
-            'abstract' => $ids('abstract')->isEmpty() ? collect() : PublicWorks::abstracts()->whereKey($ids('abstract'))->with('conference')->get()->keyBy('id'),
-        ];
-
-        // Something may have been hidden a moment ago.
-        return $rows->map(fn ($row) => $found[$row->work_type][$row->work_id] ?? null)->filter()->values()->all();
     }
 }

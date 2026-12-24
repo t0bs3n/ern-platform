@@ -2849,6 +2849,9 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-pages li a, .x-atlas-pages p a, .x-atlas-counts a { display: inline-block; padding: .25rem 0; }
 .x-atlas-gaplist { margin: 0; padding-left: 1.5rem; }
 .x-atlas-gaplist li { padding: .25rem 0; }
+.x-atlas-letters { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.x-atlas-letters li > * { display: block; min-width: 2.25rem; padding: .375rem .5rem; border-radius: .375rem; text-align: center; }
+.x-atlas-letters a[aria-current="page"] { background: hsl(var(--primary)); color: #fff; }
 .x-atlas-part > * { min-width: 0; }
 .x-atlas-part h1 { margin-bottom: .75rem; }
 .x-atlas-sheet { position: relative; overflow-x: auto; }
