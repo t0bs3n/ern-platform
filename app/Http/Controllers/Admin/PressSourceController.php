@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\PressSourceRequest;
 use App\Models\ContentLog;
 use App\Models\PressSource;
 use App\Press\FeedAddress;
+use App\Support\SeenStamp;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,9 @@ use Illuminate\View\View;
  */
 class PressSourceController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['name', 'feed_url', 'site_url'];
+
     public function index(): View
     {
         $sources = PressSource::query()->orderBy('name')->orderBy('id')->get();
@@ -79,6 +83,7 @@ class PressSourceController extends Controller
         try {
             $name = DB::transaction(function () use ($request, $source, $feed, $site) {
                 $row = PressSource::query()->whereKey($source->id)->lockForUpdate()->firstOrFail();
+                SeenStamp::check($request, $row, self::FORM_COLUMNS);
                 $hash = PressSource::hashOf($feed);
                 $values = [
                     'name' => trim((string) $request->validated('name')),

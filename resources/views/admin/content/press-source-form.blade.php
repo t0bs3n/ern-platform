@@ -6,7 +6,10 @@
         <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate
               action="{{ $editing ? route('admin.content.press.sources.update', $source) : route('admin.content.press.sources.store') }}">
             @csrf
-            @if ($editing) @method('PUT') @endif
+            @if ($editing)
+                @method('PUT')
+                <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($source, \App\Http\Controllers\Admin\PressSourceController::FORM_COLUMNS) }}">
+            @endif
             <div class="x-row x-between">
                 <h2 class="x-card-h" style="margin:0">{{ $editing ? 'Edit the source' : 'Add a source' }}</h2>
                 <a class="x-link" href="{{ route('admin.content.press.sources.index') }}">Back to the press sources</a>

@@ -8,9 +8,11 @@ use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\ReadingList;
 use App\Support\Like;
+use App\Support\SeenStamp;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -20,6 +22,9 @@ use Illuminate\View\View;
  */
 class ReadingListAdminController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['name', 'note', 'order', 'position'];
+
     public function index(): View
     {
         return view('admin.database.lists', [
@@ -64,8 +69,11 @@ class ReadingListAdminController extends Controller
     {
         $list->fill($request->validated());
         $list->position = (int) ($request->validated('position') ?? $list->position);
-        $list->save();
-        $this->log($request, $list, 'saved');
+        DB::transaction(function () use ($request, $list): void {
+            SeenStamp::checkStored($request, $list, self::FORM_COLUMNS);
+            $list->save();
+            $this->log($request, $list, 'saved');
+        });
 
         return redirect()->route('admin.database.lists.edit', $list)->with('status', 'Saved.');
     }

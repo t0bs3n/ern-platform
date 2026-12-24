@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\NoticeRequest;
 use App\Models\ContentLog;
 use App\Models\Notice;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,9 @@ use Illuminate\View\View;
 /** Editors write notices for members (R1-14). Routes carry can:edit-content. */
 class NoticeAdminController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['kind', 'title', 'body', 'status'];
+
     public function create(): View
     {
         return view('admin.content.notice-form', ['notice' => new Notice(['status' => Notice::DRAFT])]);
@@ -62,6 +66,9 @@ class NoticeAdminController extends Controller
             $notice->published_at = null;
         }
         DB::transaction(function () use ($notice, $request, $logAction) {
+            if ($notice->exists) {
+                SeenStamp::checkStored($request, $notice, self::FORM_COLUMNS);
+            }
             $notice->save();
             ContentLog::write(ContentLog::KIND_NOTICE, $logAction, $request->user()->id, $notice->id);
         });

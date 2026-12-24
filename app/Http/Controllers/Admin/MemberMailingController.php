@@ -9,6 +9,7 @@ use App\Members\MailingRecipients;
 use App\Members\MailingSender;
 use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,9 @@ use Throwable;
  */
 class MemberMailingController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['subject', 'body'];
+
     public const LOCKED_MESSAGE = 'Sending has started. This e-mail can no longer be changed.';
 
     public function index(): View
@@ -77,6 +81,7 @@ class MemberMailingController extends Controller
             if (! $locked->isDraft()) {
                 return self::LOCKED_MESSAGE;
             }
+            SeenStamp::check($request, $locked, self::FORM_COLUMNS);
             $locked->fill($request->draftValues())->save();
 
             return null;

@@ -99,6 +99,7 @@
                 @csrf
                 @if (! $isNew)
                     @method('PUT')
+                    <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($vote, \App\Http\Controllers\Admin\AssemblyVoteController::FORM_COLUMNS) }}">
                 @endif
                 <input type="hidden" name="kind" value="{{ $kind }}">
                 @if ($election)

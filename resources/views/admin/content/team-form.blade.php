@@ -11,7 +11,10 @@
         <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate
               action="{{ $editing ? route('admin.content.people.update', $person) : route('admin.content.people.store') }}">
             @csrf
-            @if ($editing) @method('PUT') @endif
+            @if ($editing)
+                @method('PUT')
+                <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($person, \App\Http\Controllers\Admin\TeamMemberController::FORM_COLUMNS) }}">
+            @endif
             <div class="x-row x-between">
                 <h2 class="x-card-h" style="margin:0">{{ $editing ? 'Edit person' : 'New person' }}</h2>
                 <a class="x-link" href="{{ route('admin.tab', 'content') }}">Back to the content</a>

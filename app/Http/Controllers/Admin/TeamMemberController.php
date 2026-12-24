@@ -9,6 +9,7 @@ use App\Members\MailingRecipients;
 use App\Models\ContentLog;
 use App\Models\TeamMember;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,9 @@ use Illuminate\View\View;
 /** Editors change the board and the volunteers on About Us (R1-04). Routes carry can:edit-content. */
 class TeamMemberController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['group', 'name', 'affiliation', 'role_title', 'position', 'term_from', 'term_until'];
+
     public function create(): View
     {
         return view('admin.content.team-form', ['person' => new TeamMember(['group' => 'board'])]);
@@ -62,6 +66,7 @@ class TeamMemberController extends Controller
         $person->fill($data);
         $person->position ??= $old;
         DB::transaction(function () use ($person, $request) {
+            SeenStamp::checkStored($request, $person, self::FORM_COLUMNS);
             $person->save();
             ContentLog::write(ContentLog::KIND_PERSON, ContentLog::EDITED, $request->user()->id, $person->id);
         });

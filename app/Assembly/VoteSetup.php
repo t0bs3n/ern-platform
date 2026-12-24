@@ -72,9 +72,11 @@ class VoteSetup
     }
 
     /** @param  array<string, mixed>  $values */
-    public function update(Assembly $assembly, AssemblyVote $vote, array $values): ?string
+    public function update(Assembly $assembly, AssemblyVote $vote, array $values, ?\Closure $unchanged = null): ?string
     {
-        return $this->inDraft($assembly, $vote, function (Assembly $locked, AssemblyVote $draft) use ($values): ?string {
+        return $this->inDraft($assembly, $vote, function (Assembly $locked, AssemblyVote $draft) use ($values, $unchanged): ?string {
+            // Throws when the form is older than the row (R1-78).
+            $unchanged === null ?: $unchanged($draft);
             $fields = $this->fields($locked, (string) $draft->kind, $values);
             if (is_string($fields)) {
                 return $fields;

@@ -2,7 +2,7 @@
     $draft = $mailing === null || $mailing->isDraft();
     $count = $recipientCount.' approved '.($recipientCount === 1 ? 'member' : 'members');
 @endphp
-@extends('admin.layout', ['tab' => 'members', 'formerr' => $errors->hasAny(['subject', 'body']) ? 'saved' : 'sent', 'pageTitle' => ($mailing === null ? 'Write an e-mail to all members' : 'E-mail to all members').' | Admin area'])
+@extends('admin.layout', ['tab' => 'members', 'formerr' => $errors->hasAny(['subject', 'body', 'seen']) ? 'saved' : 'sent', 'pageTitle' => ($mailing === null ? 'Write an e-mail to all members' : 'E-mail to all members').' | Admin area'])
 
 @section('panel')
     <div class="x-stack" style="gap:1rem;max-width:56rem">
@@ -61,6 +61,7 @@
                 @csrf
                 @if ($mailing !== null)
                     @method('PUT')
+                    <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($mailing, \App\Http\Controllers\Admin\MemberMailingController::FORM_COLUMNS) }}">
                 @endif
                 <x-field name="subject" label="Subject" :value="old('subject', $mailing?->subject)" mark="required" />
                 <x-textarea name="body" label="Message" :value="old('body', $mailing?->body)" rows="14" mark="required" help="Plain text. Lines starting with - become a list. Links are written as https://..." />
