@@ -26,8 +26,9 @@ final class GapTable
         [$columns, $rows] = match ($by) {
             'method' => [
                 collect(Methods::keys())->mapWithKeys(fn (string $key) => [$key => Methods::short($key)])->all(),
-                PublicWorks::rows('work_topics')->joinSub(WorkPart::works(), 'works', fn ($join) => $join->on('works.work_type', '=', 'work_topics.work_type')->on('works.work_id', '=', 'work_topics.work_id'))
-                    ->whereNotNull('works.method')->groupBy('topic', 'works.method')->selectRaw('topic, works.method as other, count(*) as n'),
+                DB::query()->fromSub(PublicWorks::rows('work_topics'), 'first')
+                    ->joinSub(WorkPart::works(), 'works', fn ($join) => $join->on('works.work_type', '=', 'first.work_type')->on('works.work_id', '=', 'first.work_id'))
+                    ->whereNotNull('works.method')->groupBy('first.topic', 'works.method')->selectRaw('first.topic as topic, works.method as other, count(*) as n'),
             ],
             'country' => [$countries = self::countries(), self::pairs('work_countries', 'country')->whereIn('second.country', array_keys($countries))],
             'topic' => [

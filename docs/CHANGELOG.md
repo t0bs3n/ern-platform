@@ -302,3 +302,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-19: The atlas shows who writes with whom, and which countries publish together, on the dotted map of About Us. A chosen topic, person or country stays when the question changes.
 - 2026-12-24 R9-20: The atlas shows combinations hardly anybody has studied, lets a visitor choose or play the years, and copies references. "Reviewed works only" leaves out everything a person has not checked.
 - 2026-12-24 R9-21: The atlas has a search, a tour in six steps, and an address for every topic, theme, country and person that can be sent to somebody. Links to the old atlas keep their endings.
+- 2026-12-24 R9-22: The atlas can be read without its drawings: a page for each topic, theme and country, and tables of what is missing.

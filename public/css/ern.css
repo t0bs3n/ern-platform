@@ -2841,13 +2841,16 @@ a.x-tr-seg { text-decoration: none; }
 .x-atlas-topics h3 a { display: inline-block; padding: .375rem 0; color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 2px; }
 .x-atlas-topics p { margin: 0; }
 .x-atlas-counts { margin: 0; padding: 0; list-style: none; }
-.x-atlas-counts li { display: flex; justify-content: space-between; gap: 1rem; padding: .375rem 0; border-bottom: 1px solid hsl(var(--border)); overflow-wrap: anywhere; }
+.x-atlas-counts li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .375rem 0; border-bottom: 1px solid hsl(var(--border)); overflow-wrap: anywhere; }
+.x-atlas-counts li > :last-child { flex: none; }
 .x-atlas-counts small { display: block; font-size: .8125rem; color: hsl(var(--muted-foreground)); }
 .x-atlas-wide { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0 2rem; }
 .x-atlas-pages ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: .25rem 2rem; margin: 0; padding: 0; list-style: none; }
 .x-atlas-pages li a, .x-atlas-pages p a, .x-atlas-counts a { display: inline-block; padding: .25rem 0; }
 .x-atlas-gaplist { margin: 0; padding-left: 1.5rem; }
 .x-atlas-gaplist li { padding: .25rem 0; }
+.x-atlas-part > * { min-width: 0; }
+.x-atlas-part h1 { margin-bottom: .75rem; }
 .x-atlas-sheet { overflow-x: auto; }
 .x-atlas-sheet table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .x-atlas-sheet caption { padding-bottom: .5rem; text-align: left; }

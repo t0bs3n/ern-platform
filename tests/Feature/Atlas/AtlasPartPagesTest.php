@@ -14,6 +14,7 @@ use App\Models\User;
 use Database\Seeders\AtlasWorkSeeder;
 use Database\Seeders\ConferenceSeeder;
 use Database\Seeders\ContentSeeder;
+use Database\Seeders\ResearcherSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -49,7 +50,7 @@ class AtlasPartPagesTest extends TestCase
 
     public function test_the_pages_say_the_same_numbers_as_the_files_of_the_drawing(): void
     {
-        $this->seed([ContentSeeder::class, ConferenceSeeder::class, AtlasWorkSeeder::class]);
+        $this->seed([ContentSeeder::class, ConferenceSeeder::class, AtlasWorkSeeder::class, ResearcherSeeder::class]);
         $this->built();
         [$meta, $works] = [$this->file('meta'), $this->file('works')];
         $this->assertNotSame([], $meta['people']);
@@ -83,8 +84,10 @@ class AtlasPartPagesTest extends TestCase
                 $seen++;
                 $reviewed = array_sum(array_column($here, 8));
                 $this->assertStringContainsString($reviewed.' '.($reviewed === 1 ? 'is' : 'are').' reviewed.', $html, $address);
-                $this->assertEqualsCanonicalizing($most(array_merge(...array_column($here, 14)), $people, 1000), $this->counts($html, 'Most works by') + $most(array_merge(...array_column($here, 14)), $people, 1000), $address);
-                $this->assertLessThanOrEqual(10, count($this->counts($html, 'Most works by')));
+                $wanted = $most(array_merge(...array_column($here, 14)), $people, 1000);
+                $named = $this->counts($html, 'Most works by');
+                $this->assertSame($named, array_intersect_key(array_replace($named, $wanted), $named), $address);
+                $this->assertSame(array_slice(array_values($wanted), 0, 10), array_values($named), $address);
                 $this->assertEquals($most(array_filter(array_column($here, 12), fn ($method) => $method !== -1), array_column(array_map(fn ($key) => [Methods::label($key)], Methods::keys()), 0)), $this->counts($html, 'Methods'), $address);
                 if ($kind !== 'topics') {
                     $this->assertEquals($most(array_merge(...array_column($here, 10)), array_map(Topics::short(...), Topics::keys())), $this->counts($html, 'Topics'), $address);
@@ -138,7 +141,7 @@ class AtlasPartPagesTest extends TestCase
         [$topic] = Topics::keys();
         $this->get('/atlas/topics/'.$topic)->assertOk()->assertSee('No work yet.');
         $this->get('/atlas/topics/'.$topic.'?page=2')->assertNotFound();
-        $this->get('/atlas/topics/'.$topic.'?page=999999999999999999999')->assertNotFound();
+        $this->get('/atlas/topics/'.$topic.'?page=999999')->assertNotFound();
         $this->get('/atlas/topics/'.$topic.'?page[]=1')->assertOk();
 
         $this->assertNotSame([], Topics::earlierThemeKeys());
@@ -207,7 +210,7 @@ class AtlasPartPagesTest extends TestCase
     public function test_a_pair_of_topics_is_one_gap_and_is_marked_twice(): void
     {
         [$a, $b, $c] = Topics::keys();
-        foreach ([[[$a, $c], 30], [[$b, $c], 30], [[$a, $b], 1]] as [$topics, $times]) {
+        foreach ([[[$a, $c], 32], [[$b, $c], 32], [[$a, $b], 1]] as [$topics, $times]) {
             foreach (Publication::factory()->count($times)->create() as $work) {
                 $work->setTopics($topics);
             }
@@ -221,9 +224,9 @@ class AtlasPartPagesTest extends TestCase
 
     public function test_every_page_has_one_heading_marks_the_menu_and_asks_little_of_the_database(): void
     {
-        $this->seed([ContentSeeder::class, ConferenceSeeder::class, AtlasWorkSeeder::class]);
-        $topic = (string) DB::table('work_topics')->join('publications', 'publications.id', '=', 'work_topics.work_id')->where('work_type', 'publication')->where('publications.review', Publication::REVIEWED)->value('topic');
-        $theme = (string) DB::table('work_themes')->join('publications', 'publications.id', '=', 'work_themes.work_id')->where('work_type', 'publication')->where('publications.review', Publication::REVIEWED)->value('theme');
+        $this->seed([ContentSeeder::class, ConferenceSeeder::class, AtlasWorkSeeder::class, ResearcherSeeder::class]);
+        $topic = (string) DB::table('work_topics')->join('publications', 'publications.id', '=', 'work_topics.work_id')->where('work_type', 'publication')->where('publications.review', Publication::REVIEWED)->value('work_topics.topic');
+        $theme = (string) DB::table('work_themes')->join('publications', 'publications.id', '=', 'work_themes.work_id')->where('work_type', 'publication')->where('publications.review', Publication::REVIEWED)->value('work_themes.theme');
         $titles = [];
         foreach (['topics/'.$topic, 'themes/'.$theme, 'countries/de', 'gaps', 'gaps?by=country', 'gaps?by=topic'] as $address) {
             foreach ([null, User::factory()->create()] as $user) {

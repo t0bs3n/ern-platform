@@ -17,7 +17,7 @@
 @endpush
 
 @section('content')
-    <div class="container-ern content-wrap x-stack">
+    <div class="container-ern content-wrap x-stack x-atlas-part">
         <div>
             <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('atlas') }}">Atlas</a></li>@if ($parent)<li><a href="{{ route('atlas.topic', $parent) }}">{{ Topics::short($parent) }}</a></li>@endif<li aria-current="page">{{ ['topic' => 'Topic', 'theme' => 'Theme', 'country' => 'Country'][$kind] }}</li></ol></nav>
             <h1>{{ $title }}</h1>
@@ -25,7 +25,7 @@
                 <p class="x-lead x-muted">{{ $about }}</p>
             @endif
             <p><strong>{{ $count }}</strong>@if ($numbers['works'] > 0), {{ (int) round($numbers['recent'] / $numbers['works'] * 100) }}% since {{ $recent }}. {{ number_format($numbers['reviewed']) }} {{ $numbers['reviewed'] === 1 ? 'is' : 'are' }} reviewed.@endif</p>
-            <p><a class="btn btn-outline x-btn-sm" href="{{ route('atlas') }}#{{ $drawing }}">Show it in the drawing</a>@if ($kind === 'topic') <a class="btn btn-outline x-btn-sm" href="{{ route('database.index', ['topic' => $key]) }}">Search in the Database</a>@endif</p>
+            <p class="x-row"><a class="btn btn-outline x-btn-sm" href="{{ route('atlas') }}#{{ $drawing }}">Show it in the drawing</a>@if ($kind === 'topic') <a class="btn btn-outline x-btn-sm" href="{{ route('database.index', ['topic' => $key]) }}">Search in the Database</a>@endif</p>
         </div>
 
         @if ($numbers['works'] > 0)

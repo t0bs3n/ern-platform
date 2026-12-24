@@ -19,7 +19,7 @@
 @endpush
 
 @section('content')
-    <div class="container-ern content-wrap x-stack">
+    <div class="container-ern content-wrap x-stack x-atlas-part">
         <div>
             <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('atlas') }}">Atlas</a></li><li aria-current="page">What is missing?</li></ol></nav>
             <h1>What is missing?</h1>
