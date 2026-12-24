@@ -84,6 +84,27 @@ final class ApaAuthors
     }
 
     /**
+     * The authors of a line that problem() accepts, and whether it leaves some out ("et al." or an ellipsis).
+     *
+     * @return array{names: list<string>, more: bool}
+     */
+    public static function names(string $line): array
+    {
+        $line = trim($line);
+        $more = str_ends_with($line, ', et al.');
+        $line = $more ? substr($line, 0, -strlen(', et al.')) : $line;
+        $names = [];
+        foreach (preg_split(self::ELLIPSIS, $line, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $index => $part) {
+            $more = $more || $index > 0;
+            foreach (explode(', & ', $part) as $piece) {
+                array_push($names, ...self::split($piece));
+            }
+        }
+
+        return ['names' => $names, 'more' => $more];
+    }
+
+    /**
      * The authors of a list: cut after "A., " and let Jr., Sr., II, III and IV join the author before them.
      *
      * @return list<string>

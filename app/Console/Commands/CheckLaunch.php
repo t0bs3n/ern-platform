@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Atlas\BuildStatus;
 use App\Backup\UnfinishedRestore;
 use App\Enums\Role;
 use App\Models\Page;
@@ -58,6 +59,7 @@ class CheckLaunch extends Command
             foreach ($problems as $problem) {
                 $this->error('- '.$problem);
             }
+            $this->printAtlas();
             $this->printNotes($first);
 
             return self::FAILURE;
@@ -70,6 +72,7 @@ class CheckLaunch extends Command
         }
 
         $this->info('Ready to go live: the privacy policy and the live settings are in place.');
+        $this->printAtlas();
         $this->printNotes($first);
 
         return self::SUCCESS;
@@ -300,6 +303,16 @@ class CheckLaunch extends Command
         }
 
         return $problems;
+    }
+
+    /** Information only (R9-15): the atlas never stops an upload. */
+    private function printAtlas(): void
+    {
+        try {
+            $this->line('Atlas: '.BuildStatus::sentence().'.');
+        } catch (Throwable) {
+            // Before the first upload there is no table yet.
+        }
     }
 
     /** The two notes of the first upload. They never fail the check. */

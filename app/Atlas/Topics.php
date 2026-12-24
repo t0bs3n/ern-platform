@@ -100,6 +100,20 @@ final class Topics
         return self::$earlierKeys[$key] ?? null;
     }
 
+    /** @return array<string, string> Every key of the pre-alpha that has changed, with the key of today. */
+    public static function earlierThemeKeys(): array
+    {
+        self::themes();
+
+        return self::$earlierKeys;
+    }
+
+    /** @return list<array{width: int, height: int, topics: array<string, array{float, float, float}>}> The places of the circles, wide and narrow. */
+    public static function layouts(): array
+    {
+        return FixedList::read('map.json')['layouts'];
+    }
+
     /** @return list<string> The new topics that one of the six earlier topics stands for. */
     public static function ofEarlier(string $name): array
     {

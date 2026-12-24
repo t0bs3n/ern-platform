@@ -3660,7 +3660,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - No line on the overview for all admins: the number would never be zero.
 - Test: each decision and its undo; two people at once; an unclear work becomes public with its address and stays out of feeds and e-mails; out answers 404; log line with ids only; guest, member, editor, lecture team and conference team are refused on every address.
 
-### [ ] R9-13 People in the Database tab
+### [x] R9-13 People in the Database tab (2026-12-24)
 - Model: opus
 - Needs: R9-08, R9-12, question 1
 - Can: The Database Lead takes a person out of the atlas for good, separates two people under one name and links people to a new article.
@@ -3673,9 +3673,10 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Editor of an entry: "People in the atlas" with suggestions by family name and initial, never ticked by themselves.
   - An admin with a fresh password check can delete the row of a person who objected, with the warning from the data model.
   - From R9-08: every change of people by hand sets the mark "people set by hand". Say on the page what the comparison of names does not find: names in other scripts (Arabic, Chinese, Greek, Hebrew, Japanese, Korean and more) in Latin letters. An objection locks the person first and then their rows, like `setPeople()`. It runs in a transaction with several tries: under load MariaDB ended about 3 in 100 with a deadlock.
+  - From R9-15: call `BuildStatus::stale()` when the people of a work or the state of a person change by hand. `Objection::store()` closes the files already.
 - Test: an objection removes links, institution and place, unlinks the member and deletes the files in the same request; the person's address answers 404 at once; split keeps both author lines; a suggestion is never saved without a tick; the Database Lead cannot delete the row, an admin can after the password; wrong roles are refused on every address; no name in the log.
 
-### [ ] R9-14 An objection survives a restore
+### [x] R9-14 An objection survives a restore (2026-12-24)
 - Model: opus
 - Needs: R9-13
 - Can: Somebody who objected does not come back when an old backup is put back.
@@ -3684,9 +3685,11 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-09: an objection that comes with the people file needs a record line too.
   - From R9-11: remove the stop for live from the guard of `import-literature.yml` and turn its test round. Take "Live is closed until R9-14 is built" out of `docs/DEPLOY.md` and the sentence about it out of R9-32 in `docs/HUMAN_TODO.md`.
   - From R9-08: the objections are applied again before `ern:delete-old-researchers` runs in the restore.
+  - From R9-15: the restore drops the files already. The objections must still be applied before the site opens.
+  - From R9-13: record "objected" in `Objection::store()` after the commit (people whom the import inserts as objected need no line, see `docs/DECISIONS.md`); "shown" in `PeopleDesk::show()`. A deleted row can come back as objected after a restore: then an admin deletes it again, and the texts must say so.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 
-### [ ] R9-15 The files of the atlas, every night
+### [x] R9-15 The files of the atlas, every night (2026-12-24)
 - Model: opus
 - Needs: R9-07, R9-08
 - Can: The atlas shows the state of last night, without any work by hand.
@@ -3710,6 +3713,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: `atlas/atlas.js` (`sPeople`)
 - Do: `App\Atlas\PeopleLayout`: a small spring model in PHP, run by the nightly build only. Starts from the stored places; a new person starts beside the co-authors; the same input gives the same output. 300 steps, 60 seconds at most, then it stops and stores what it has. (Tried on 24 December 2026: 1,297 people and 2,476 links took 1.5 seconds for 30 steps.) A quick build between nights uses the stored places.
   - From R9-08: store the place in the drawing without changing `updated_at`, because the 90 days of the clean-up count from there.
+  - From R9-15: the drawing runs in the nightly command, before the snapshot is read.
 - Test: same input, same places; a new person changes the others by little; two people never share a place; no co-authors at all; the time limit; nobody who objected or is held gets a place.
 
 ### [ ] R9-17 d3 and the addresses of the files
@@ -3720,6 +3724,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do:
   - d3 7.9.0 into `public/vendor/d3/<version>/` with its license, as R4-32 did for pdf.js: from the npm registry, checked against the published checksum, `README.md`, `App\Atlas\D3::VERSION`, the update steps in `docs/DEPLOY.md`, the version in `docs/DECISIONS.md`.
   - `GET /atlas/data/{build}/{file}` for the three names: no session, no cookie, `public, max-age=3600`, the `.gz` when the browser accepts it (`Vary: Accept-Encoding`), `noindex`. Only the current build and the one before it (15 minutes); everything else 404, never a path from the address.
+  - From R9-15: ask `BuildStatus::isOpen()` at every request, and only then build the path. With a long `max-age` a browser keeps a removed name; choose `private` and a short time.
 - Test: version, folder and README agree; the license is there; no outside address in the file's loading path; right headers; an old build answers 404 after an objection; `../` and unknown names answer 404; plain and packed content are the same.
 
 ### [ ] R9-18 The atlas page and "What is studied?"
@@ -3733,6 +3738,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Styles into `ern.css` with their own prefix, using the site's colors. d3 and our scripts only on this page.
   - Load with progress. A file that is gone (404): "The atlas was updated. Reload the page." No files: "The drawings are being made. Try again in a few minutes." and the list stays.
   - A work opens its panel, with "Open in the database" to its page.
+  - From R9-15: the total of the atlas includes the ERN abstracts, the total of the Database does not. Say so in "About the data".
 - Test: 200 for guest and member; the menu on every page has nine items and marks the current one; the list is in the HTML; scripts only here; the site's security policy unchanged; no files gives the plain page. In a browser: three levels, back, keyboard, an invented title with `<b>` and quotes shows as text.
 
 ### [ ] R9-19 "Who studies it?" and "Where?"
@@ -3749,6 +3755,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor finds combinations hardly anybody studied, chooses years and reads the list of works.
 - Mockup: `atlas/atlas.js` (`sGaps`, `years`, `panel`, `pWork`, `pGap`, `STARTS`)
 - Do: The three tables, "Surprise me with a gap", the bars with "Play the years", the panel with both sort orders, "Show more", "Copy reference" and "Copy all as references", "Reviewed works only" in place of the mockup's box. "Start here" finds its themes by key. Two number fields "From year" and "To year" next to the bars, because dragging does not work with a keyboard.
+  - From R9-15: a work without a DOI has no link to its source in the files, only its page here.
 - Test: in a browser: the gap rule against a table worked out by hand; years by keyboard; playing stops at any click and respects reduced motion; the copied reference; the review filter changes every number.
 
 ### [ ] R9-21 Search, tour and addresses to share
@@ -3774,6 +3781,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor finds a researcher's works and co-authors without the drawing.
 - Mockup: `atlas/atlas.js` (panel of a person)
 - Do: `/atlas/people` (A to Z, 100 a page, search field) and `/atlas/people/{slug}`: institution, topics, "Publishes with", works. "The number of works says nothing about quality. People with the same name can be mixed up." with the link to R9-24. Both send `noindex`, because the platform should not become the first search result for a name. No ORCID, no profile text, no picture.
+  - From R9-13: test that the address of a person answers 404 right after "Take out for good".
 - Test: public from four works on; held, objected and unknown answer 404 alike; `noindex` on every answer, also on live; no member data in the page for a guest; the author's works that are hidden are not counted.
 
 ### [ ] R9-24 "Report a problem" and "I do not want to be listed"
@@ -3785,6 +3793,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `GET` and `POST /atlas/report`, with `?person=<slug>` or `?work=<slug>`. Choice: "Something is wrong", "A work is missing", "These works are by different people", "I do not want to be listed". A note is required except for the last one. The hidden field and the limiter of R2-14, CSRF on.
   - Text at the objection: what goes, what stays, that no reason is needed, that nothing about the sender is stored and so there is no answer, and `board@esportsresearch.net` for an answer. Thanks: "Thank you. The Database Lead reads your note and takes the name out."
   - Admin reports list: objections first, with a link to the person's page (R9-13). A waiting objection shows on the overview of the Database Lead and of the admins. Nothing happens to a person by itself, so nobody can take somebody else out unseen.
+  - From R9-13: the page of a person is `admin.database.people.show`. A new foreign key to `researchers` fails `ObjectionTest::test_every_table_that_points_to_a_person_is_known` until the table has its rule for an objection.
 - Test: each kind, with and without scripts; an unknown or hidden person gives the general form; nothing about the sender in the table, the log or the session; the limit; a robot's post stores nothing; the overview line; the note is escaped; only `manage-database` sees it; deleted 30 days after closing.
 
 ### [ ] R9-25 "This is me" for members
@@ -3796,6 +3805,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - On a person's page, for signed-in members without a link: "This is me" with a confirmation. Under My details: "Your page in the atlas" with "Remove the link". One member per person: a person already linked says so and points to the admins.
   - Members see "Member of ERN: open the researcher page" when the linked member is in the directory. Guests and search engines see nothing, the page's cache rules stay `no-store` for members.
   - "Download my data", `AnonymizeMember`, `MemberSwitches` (word `atlas`), and the end at an objection.
+  - From R9-13: remove the link of the member in `Objection::store()`, with a test and the same order of locks, and add a sentence to the confirmation page. The test named under R9-24 fails until then.
 - Test: guest sees no trace; a member not in the directory is not shown; another member's link cannot be removed; two members at once; ended membership; restore keeps a removed link away; the generated files never change through a link; the import never writes it.
 
 ### [ ] R9-26 Speed with 12,000 works

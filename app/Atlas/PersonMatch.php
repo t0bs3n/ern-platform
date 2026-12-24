@@ -91,6 +91,16 @@ final class PersonMatch
         return rtrim(mb_substr(implode(' ', $parts['family']).($initial === '' ? '' : ' '.$initial), 0, 150));
     }
 
+    /**
+     * The words of a family name without small words like "van", in every way they can be written: "mullfeld", "muellfeld".
+     *
+     * @return list<string>
+     */
+    public static function familyWords(string $name, string $familyName): array
+    {
+        return array_values(array_unique([...self::parts($name, $familyName)['family'], ...self::parts($name, $familyName, true)['family']]));
+    }
+
     /** Small letters without accents, one space between the words. Letters of other scripts than Latin, Greek and Cyrillic stay. */
     public static function fold(string $text): string
     {

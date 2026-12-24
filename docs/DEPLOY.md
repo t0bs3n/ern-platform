@@ -111,7 +111,7 @@ Every upload saves the database first and prints the name: "Saved the database f
 | "the upload failed while it changed the database ... Do not upload again yet." | The site is back, but the database may be changed half way. **Restore the backup that this message names, at once:** start **Restore a backup** and type that name, not `latest`. What members enter in between is only in the safety copy that the restore makes. Then tell Claude, who repairs the version before you upload again. If you did upload a second time, still use the name from the **first** red upload: the second one saved the half-changed database. |
 | "There is no backup from before the change, because this was the first upload." | Nothing is lost: there was no data yet. Tell Claude. |
 | "Database updates that the new version had already made stay. The database from before this upload is saved as ..." | The change of the database was complete, a later step failed. The site works on the previous version. Do not restore anything. Tell Claude. |
-| "Another upload or restore is still running on the server." | An earlier run goes on, although GitHub shows that it has ended. Wait ten minutes, look at the site, then start again if you still need to. If the message comes again, tell Claude. |
+| "Another upload or restore is still running on the server." | An earlier run goes on, although GitHub shows that it has ended. It can also be an import of the literature database. Wait ten minutes, look at the site, then start again if you still need to. If the message comes again, tell Claude. |
 | The run is red **without** a line that begins with "STOPPED" | The connection was lost, and the upload may still be working. **Do not upload again.** Wait ten minutes, look at the site, and give Claude the name behind "Saved the database first". |
 | "This server does not keep the lock that protects the database" | Nothing was changed. Do not try again. Tell Claude the number behind "code". |
 | "The new version is in place, but the site stays on the maintenance page" | The upload itself worked. Restore the backup that the message names. |
@@ -154,7 +154,7 @@ If a new version does not behave, go back to the one before:
 
 Going back is refused while a restore has not finished: it would open the site over a half-filled database. The message names the backup to restore first (see "If a restore fails" under "Backups"). One exception: a version from before R1-62 does not know this protection. If you ever went back to such a version and a restore fails there, do not upload: restore the safety copy first.
 
-It is also refused while an upload or a restore is still running on the server: wait ten minutes and look at the site. If it says "The previous version is in place, but the last step failed", do not press the button again, because that goes back one more version. Look at the site and tell Claude.
+It is also refused while an upload, a restore or an import of the literature database is still running on the server: wait ten minutes and look at the site. If it says "The previous version is in place, but the last step failed", do not press the button again, because that goes back one more version. Look at the site and tell Claude.
 
 Going back only switches to a version that really was live. Uploads that stopped half-way are skipped and removed. The version you went back from is not offered again: if the next upload also misbehaves, going back lands on the last good version.
 
@@ -516,6 +516,7 @@ What a restore does:
 - It applies the permissions that speakers or the lecture team withdrew after the backup again (see "Teaching after a restore"). It prints how many units and proposals.
 - It applies the take-downs on abstracts made after the backup again: presenters' agreements that were unticked, abstracts that were hidden, abstracts that an admin deleted (see "Abstracts after a restore"). It prints how many of each.
 - It deletes again the submissions that an admin deleted on request, and the drafts that authors deleted, after the backup, and prints how many.
+- It takes everybody out of the atlas again who objected after the backup (see "The atlas after a restore"). It prints how many.
 - It switches the saved-search e-mails off again that members stopped after the backup, and takes the press headlines down again that editors took down after it (see "Press and saved searches after a restore"). It prints how many.
 - It sets every saved search that has e-mails on to count "new" from the restore. Nobody gets an e-mail on the markers of the backup, and no entry is mailed twice.
 - It takes every decision out of the sending ("Send all saved decisions"), so that nothing goes out by itself, and prints how many decisions are saved and not sent.
@@ -533,6 +534,20 @@ After a restore, the conference team opens **Conference**, then **Author claims*
 - **What is repeated.** After the restore, before the site comes back, every line from the backup time on (with 5 minutes of margin) deletes its submission again. A line whose number or creation time does not match a row is ignored. The restore prints "Submissions deleted again: N." The daily rule of R5-18 runs again by itself, so submissions that ran out of their keeping period are not brought back either.
 - **What is lost, and the platform keeps no other copy of:** submissions, drafts and revisions sent after the backup date (the authors got a "received" e-mail for them). Also back as they were: reviews and hand-backs, declared conflicts, decisions saved after the backup date, renewed links (an old, possibly leaked, link works again) and changed addresses. A decision that was sent after the backup date is unsent again, and the link in its e-mail does not work anymore.
 - **Nothing is sent by the restore.** Every waiting decision is taken out of the sending, so the every-minute job sends nothing. The restore prints "Decisions waiting to be sent: M (press Send again after checking)." M is every saved decision that is not sent, also the ones that were sent after the backup date.
+
+**The atlas after a restore (R9-14).** The platform keeps `researchers-YYYY-MM.txt` in the same folder as the other lists: one line for every person who was taken out of the atlas (`objected`) and for every held person who was released (`shown`). A line holds a time, the number of the row, its creation time and the word, never a name. Before the site comes back, the restore takes everybody out again who objected after the backup. It never shows anybody. It prints "Objections to the atlas applied again: N. Objections that found nobody: M. People to check again: K."
+
+Then do this, in this order:
+
+1. **If M is not 0,** some people who objected are not in the database now. The platform cannot say who they are: look into the board's mailbox and the reports. There are two cases:
+   - They had been **separated from somebody else** after the backup ("These works are by somebody else"). Then their works are back with that other person, and this is public at once. Open that person under Database, People, separate the works again, and **take the new person out again at once**. The people file does not help here.
+   - They **came in with an import** after the backup. Then step 2 protects them.
+2. **Always, before anybody imports the people file again:** everybody who objected must have `yes` in the column `objected` of it, also if M is 0. People who came into the platform already marked are not counted in M. If you are not sure, do not import, and tell Claude.
+3. **Do the imports made since the backup again,** people first. Then look under Database, People, "To check": decide again about people who had been released (K), and separate the other works again that were moved after the backup. If one of these separated people had objected, take the new person out again at once.
+4. **An admin deletes a row again** if it had been deleted after the backup. The person is still taken out in the meantime.
+5. **If the restore says that the backup is older than the record,** do this first, before step 1: compare the people with the board's mailbox and take everybody out again who objected.
+
+An objection also holds when its line could not be written. Then the technical log says "An objection to the atlas could not be recorded.": tell Claude before the next restore. After going back to an older version of the platform, upload the current version before you restore a backup: the older version does not know this list.
 
 **Press and saved searches after a restore (R6-10).** The platform keeps two more small records outside the database, in the same folder as the other lists: `searches-YYYY-MM.txt` and `press-YYYY-MM.txt`, one file per month. A line holds only a time, one word (`search`, `member` or `press`), a number, a creation time and one word (`emails-off` or `hidden`). No search word, title, link, source, name, address, token or member number. Never delete or edit these files. The encrypted copy of R1-34 carries them too. A nightly backup deletes month files whose month ended more than 45 days ago.
 
@@ -595,7 +610,7 @@ If a restore fails, the site stays on the "back in a minute" page, so that nobod
 **Nothing else opens the site in between (R1-62).** From the moment a restore empties the database until it is complete, the file `ern-next/shared/storage/app/restore-unfinished.txt` lies on the server. It names the first safety copy and holds no personal data. While it is there, "Going back" is refused, and an upload puts the new version in place but leaves the site closed and the database alone. Its run is red on purpose and names the backup to restore. This way a repair of the restore itself can be uploaded. Only a restore that works removes the file. Never delete it by hand. If the site stays closed although you think the database is good, change nothing and tell Claude.
 
 - **The red step names no copy** (the connection was lost, or the time ran out): the restore may still be working, or may even have finished. Wait ten minutes, then look at the site. **If it is open, start nothing and tell Claude.** Only if it still shows the "back in a minute" page, start **Restore a backup** with `latest`: it is refused and names the copy to type. If it names none, tell Claude.
-- **"Another restore or an upload is still running on the server"**: the server is still working although the run on GitHub has ended. Wait ten minutes and look at the site. If the message comes again, tell Claude.
+- **"Another restore or an upload is still running on the server"**: the server is still working although the run on GitHub has ended. It can also be an import of the literature database. Wait ten minutes and look at the site. If the message comes again, tell Claude.
 - **You started the restore because an upload stopped while it changed the database:** use the name from that red upload, not the safety copy of the restore. The safety copy holds the half-changed database.
 
 **Copies of a half-filled database (R1-65).** A restore on a site that is down saves its safety copy as `unsure-2027-01-31-101600.sql.gz`, because the database may be half filled. Nothing takes such a file for a backup: not `latest`, not the System page, not the off-site copy, and the restore refuses the name. It is deleted after 30 days like the others. If it turns out that the copy is the good one, and only after Claude has checked that, rename it in the file manager from `unsure-` to `db-` with the same date and time, and restore that name.
@@ -783,8 +798,8 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 5. Then the next file: people, all parts of the works, abstracts, links.
 
 - **Abstracts on staging: only an invented file.** The abstracts there are invented, and no real person may end up under one. Its ids begin with `test`, its column `people` stays empty. The word `invented` confirms it, for the trial run too. The real file goes to live only.
-- **Live is closed until R9-14 is built.** Before that, an objection could be lost when an old backup is put back. The workflow refuses, also with the word `live`.
-- **After a restore on staging,** place the people file again before anybody looks: an objection newer than the backup is gone.
+- **Live only as a step of R9-32** in `docs/HUMAN_TODO.md`. Type the word `live`, for the trial run too. On live, the real abstracts file is used.
+- **After a restore,** first follow "The atlas after a restore (R9-14)".
 - **One run at a time for each site,** together with uploads, going back and restoring. GitHub keeps only one more run waiting: a third one cancels it. A run on live that waits for your approval holds up uploads and restores: approve it or reject it.
 - **There is no undo button.** After a restore, the imports made since that backup are done again, people first.
 
@@ -796,6 +811,8 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 | "Row 12: ..." and "Fix the rows above ..." | Repair the table, place it again, start with a trial run. Tell Claude only the row number and the reason. |
 | "person not in the database (import the people first)" | Import the people file first. |
 | "No link connects two works that are in the database ..." | Import the works and the abstracts first. The old links are still there. |
+| "A restore, an upload or another import is still running ..." | Wait ten minutes, then start again. The file stays. |
+| "A restore has not finished ..." | Finish the restore first (see "Backups"). The file stays. |
 | "The database refused rows ..." | Nothing was imported. Start a trial run again. If the same comes twice, tell Claude. |
 | "... (WithheldTalkException) ..." | One of the two withheld talks has a recording, which must never be. Nothing was imported. Tell Claude: another trial run will not show it. |
 | "Imported. The file could not be deleted ..." or "Imported. A new file was placed ..." | The import is done. Do what the line says about the file. |
@@ -805,3 +822,12 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 ### Before the files are handed over
 
 The other chat checks and reports: every id unique; every id in `people`, `from` and `to` exists; every topic, theme, method and country key is in the lists; no DOI twice; no row with both a DOI and an address; the number of rows by type and by review, next to the numbers of the pre-alpha (9,886 shown, 2,154 of them reviewed including the 364 ERN abstracts).
+
+## The files of the atlas
+
+The atlas page reads files that the platform makes itself, in `storage/app/private/atlas/` (on the server in `shared/`). Nothing has to be done by hand. "System" in the admin area says when they were made and how many works they hold.
+
+- They are made every night at 04:30 UTC, and within minutes after an import, an objection or a hidden work. This needs the scheduled job (see "Scheduled jobs (cron)").
+- They are not in the backup. The folder can be deleted at any time: the next minute makes new files.
+- A restore deletes them before the site opens again.
+- If the overview says "The files of the atlas could not be made since ...", look into the log for the word in that line: `disk` (the web space is full), `time` (longer than 3 minutes), `stopped` (the server ended the run, usually for memory), `database`, `check` or `other`.

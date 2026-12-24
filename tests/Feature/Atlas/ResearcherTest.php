@@ -187,7 +187,13 @@ class ResearcherTest extends TestCase
             if (str_contains($code, 'work_researchers')) {
                 $this->assertContains(basename($name), ['Work.php', 'WorkRows.php', 'ImportWorks.php', 'Objection.php', 'People.php', 'Researcher.php', 'DeleteOldResearchers.php',
                     // R9-10: reads which abstracts have people already. It writes through WorkRows.
-                    'ImportErnAbstracts.php'], $name);
+                    'ImportErnAbstracts.php',
+                    // R9-15: the first two only read; the third deletes rows whose work is gone.
+                    'PublicWorks.php', 'AtlasBuilder.php', 'OrphanRows.php',
+                    // R9-13: only reads and counts. It writes through setPeople() and Objection.
+                    'PeopleDesk.php',
+                    // R9-14: only counts the works for the log, then calls Objection.
+                    'ReapplyObjections.php'], $name);
             }
         }
         $this->assertGreaterThanOrEqual(5, $checked);

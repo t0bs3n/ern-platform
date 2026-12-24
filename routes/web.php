@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\ConferenceSubmissionController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\DatabaseAdminController;
 use App\Http\Controllers\Admin\DatabaseDuplicatesController;
+use App\Http\Controllers\Admin\DatabasePeopleController;
 use App\Http\Controllers\Admin\DatabaseQueueController;
 use App\Http\Controllers\Admin\DatabaseReviewController;
 use App\Http\Controllers\Admin\EventAdminController;
@@ -693,6 +694,20 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::put('entries/{publication}', [DatabaseAdminController::class, 'update'])->whereNumber('publication')->name('update');
         Route::post('entries/{publication}/hide', [DatabaseAdminController::class, 'hide'])->whereNumber('publication')->name('hide');
         Route::post('entries/{publication}/show', [DatabaseAdminController::class, 'show'])->whereNumber('publication')->name('show');
+
+        // People of the atlas (R9-13). The id stands in the address, never the name.
+        Route::get('people', [DatabasePeopleController::class, 'index'])->name('people');
+        Route::prefix('people/{person}')->whereNumber('person')->name('people.')->group(function () {
+            Route::get('/', [DatabasePeopleController::class, 'show'])->name('show');
+            Route::get('objection', [DatabasePeopleController::class, 'objection'])->name('objection');
+            Route::post('objection', [DatabasePeopleController::class, 'takeOut'])->name('take-out');
+            Route::post('show', [DatabasePeopleController::class, 'release'])->name('release');
+            Route::post('separate', [DatabasePeopleController::class, 'separate'])->name('separate');
+            Route::middleware(['can:administer', 'password.confirm'])->group(function () {
+                Route::get('delete', [DatabasePeopleController::class, 'confirmDelete'])->name('delete');
+                Route::delete('/', [DatabasePeopleController::class, 'destroy'])->name('destroy');
+            });
+        });
 
         // Problem reports (R2-14).
         Route::get('reports', [DatabaseAdminController::class, 'reports'])->name('reports');

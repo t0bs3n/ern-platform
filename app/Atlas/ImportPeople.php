@@ -95,6 +95,7 @@ final class ImportPeople
         // Known people, always by id, and read again under the lock: somebody may have objected since the plan.
         $rowOf = array_flip($plan['known']);
         ksort($rowOf);
+        $objecting = [];
         foreach (array_chunk($rowOf, self::CHUNK, true) as $chunk) {
             $this->at($chunk);
             foreach (Researcher::query()->whereKey(array_keys($chunk))->orderBy('id')->lockForUpdate()->get() as $person) {
@@ -103,7 +104,7 @@ final class ImportPeople
                     $person->forceFill($changes)->save();
                 }
                 if ($objects) {
-                    Objection::store($person);
+                    $objecting[$rowOf[$person->id]] = $person;
                 }
                 $counts[$objects ? 'objected' : ($changes !== [] ? 'updated' : 'unchanged')]++;
             }
@@ -113,7 +114,7 @@ final class ImportPeople
         // Only a locking read sees them.
         $seen = array_flip(array_filter(array_map(fn (Researcher $p) => self::objected($p) ? $p->id : null, $plan['objectors'])));
         $late = Researcher::query()->where('state', Researcher::OBJECTED)->orderBy('id')->lockForUpdate()->get(['id', 'name', 'family_name'])
-            ->reject(fn (Researcher $p) => isset($seen[$p->id]))->values()->all();
+            ->concat($objecting)->reject(fn (Researcher $p) => isset($seen[$p->id]))->values()->all();
 
         $slugs = array_flip(Researcher::query()->pluck('slug')->all());
         foreach (array_chunk($plan['new'], self::CHUNK, true) as $chunk) {
@@ -132,7 +133,15 @@ final class ImportPeople
                 $insert[] = $person->getAttributes();
                 $counts[[Researcher::OBJECTED => 'objected', Researcher::HELD => 'held', Researcher::SHOWN => 'new'][$state]]++;
             }
+            // Whoever comes in as objected needs no line in the record of R9-14: a backup holds either this row, objected, or none.
             Researcher::query()->insert($insert);
+        }
+
+        // Last, because an objection closes the files of the atlas (R9-15): whoever hides an abstract meanwhile would wait
+        // until this import has ended.
+        foreach ($objecting as $row => $person) {
+            $this->at([$row]);
+            Objection::store($person);
         }
 
         return $counts;

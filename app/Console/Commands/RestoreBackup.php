@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Atlas\BuildStatus;
+use App\Atlas\ReapplyObjections;
 use App\Backup\BeforeRestore;
 use App\Backup\BeforeRestoreException;
 use App\Backup\SqlDumper;
@@ -40,7 +42,7 @@ use Illuminate\Support\Facades\Storage;
  * Puts a backup back into the database (R0-12). On live it refuses unless confirmed with --force.
  * It first saves the current state, so a wrong restore can be undone. Afterwards it runs the
  * clean-up jobs again, so a restore does not bring back data the platform had already deleted, and it applies
- * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. It switches saved-search e-mails off again that a member stopped after the backup and takes press headlines down again that an editor took down after it, and sets every running saved search to count "new" from now (R6-10). Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). From the moment the database is emptied until the restore is complete, a mark outside the database keeps the site closed (R1-62, UnfinishedRestore). What a member had switched off (photo on About Us, directory, Discord name) is off again afterwards (R1-63, MemberSwitches). The output is public: it holds numbers, never a member's id or name.
+ * the list of ended memberships (R1-32) and the withdrawn permissions (R3-32) and the take-downs on abstracts (R4-37) again, and stops every e-mail to all members that was going out (R8-06). It deletes again the submissions and drafts that were deleted after the backup (R5-19), takes every decision out of the sending so that nothing goes out by itself (the final editor presses "Send all saved decisions" again after checking), and never lets a conference's reference number counter go back. It switches saved-search e-mails off again that a member stopped after the backup and takes press headlines down again that an editor took down after it, and sets every running saved search to count "new" from now (R6-10). Press headlines and stop links that ran out of their keeping period since the backup are deleted again (R6-09). From the moment the database is emptied until the restore is complete, a mark outside the database keeps the site closed (R1-62, UnfinishedRestore). Whoever objected to being named in the atlas after the backup is taken out again (R9-14). What a member had switched off (photo on About Us, directory, Discord name) is off again afterwards (R1-63, MemberSwitches). The output is public: it holds numbers, never a member's id or name.
  */
 #[Signature('ern:restore-backup {file=latest : The file name in storage/app/backups, or "latest"} {--force : Needed on the live site}')]
 #[Description('Replace the database with a backup (refuses on live without --force)')]
@@ -126,6 +128,7 @@ class RestoreBackup extends Command
             app(WithdrawalRecord::class)->submissionEntries();
             app(WithdrawalRecord::class)->searchEntries();
             app(WithdrawalRecord::class)->pressEntries();
+            app(WithdrawalRecord::class)->researcherEntries();
         } catch (\Throwable $e) {
             $this->error($this->listProblem($e, $stage));
             if (! str_contains($this->listProblem($e, $stage), 'Nothing was changed')) {
@@ -184,6 +187,7 @@ class RestoreBackup extends Command
             $submissionLines = app(WithdrawalRecord::class)->submissionEntries();
             $searchLines = app(WithdrawalRecord::class)->searchEntries();
             $pressLines = app(WithdrawalRecord::class)->pressEntries();
+            $researcherLines = app(WithdrawalRecord::class)->researcherEntries();
             $stage = 'before';
             $before = app(BeforeRestore::class)->collect($marked, $closed);
         } catch (\Throwable $e) {
@@ -228,6 +232,8 @@ class RestoreBackup extends Command
             // migration would read them in the server's own zone, and every time would move by an hour or two.
             config(['database.stored_times_zone' => '+00:00']);
             $this->mustRun('migrate');
+            // R9-15: the files of the atlas belong to the database of before. New ones are made after the site has opened.
+            BuildStatus::close();
             // Before the clean-ups, so that a proposal deleted by rule leaves a unit that is already offline (R3-32).
             $backupTime = CarbonImmutable::createFromFormat('Y-m-d-His', substr($file, 3, 17), 'UTC');
             $withdrawn = app(ReapplyWithdrawals::class)($withdrawals, $backupTime);
@@ -244,6 +250,8 @@ class RestoreBackup extends Command
             $digests = app(ReapplyStoppedDigests::class)($searchLines, $backupTime);
             $press = app(ReapplyPressTakeDowns::class)($pressLines, $backupTime);
             ReapplyStoppedDigests::restartAfterRestore();
+            // Who objected to being named in the atlas after the backup (R9-14), before the clean-up of researchers without works.
+            $people = app(ReapplyObjections::class)($researcherLines, $backupTime);
             $this->cleanUp('ern:delete-declined-applications');
             $this->cleanUp('ern:clear-expired-email-changes');
             $this->cleanUp('ern:delete-closed-reports');
@@ -331,6 +339,7 @@ class RestoreBackup extends Command
             $this->warn('The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units.');
             $this->warn('The backup is older than the record of withdrawn agreements and hidden abstracts. Ask the conference team which presenters withdrew their agreement and which abstracts were hidden or deleted, and check those abstracts.');
             $this->warn('The backup is older than the record of deleted submissions. Ask the admins which submissions they deleted on request, and delete them again.');
+            $this->warn('The backup is older than the record of objections to the atlas. Compare the people with the board\'s mailbox and take everybody out again who objected.');
             $this->warn('The backup is older than the record of stopped saved-search e-mails and taken-down press headlines. Ask the editors which headlines they took down and take them down again. A member who gets an unwanted saved-search e-mail can stop it with the link in that e-mail.');
         }
         if ($noAdminLeft) {
@@ -339,6 +348,13 @@ class RestoreBackup extends Command
         $this->info('Submissions deleted again: '.$submissionsDeleted.'. Decisions waiting to be sent: '.$unsent.' (press Send again after checking).');
         $this->info('Saved-search e-mails stopped again: '.$digests['searches'].' searches, '.$digests['members'].' members. Press headlines taken down again: '.$press.'.');
         $this->warn('Press and saved searches: changes made after the backup date are lost. Headlines shown, left out or collected after it, and press sources added, changed or removed after it, are back as they were: the editors check "Press headlines" and "Press sources" before the next collection at 05:30 UTC. Saved searches made or switched on after it are gone or off again. Links in saved-search e-mails sent after it no longer work. See docs/DEPLOY.md.');
+        $this->info('Objections to the atlas applied again: '.$people['objected'].'. Objections that found nobody: '.$people['missing'].'. People to check again: '.$people['undecided'].'.');
+        if ($people['missing'] > 0) {
+            $this->warn('Some objections belong to people who are not in this backup: they came in after it, or they had been separated from somebody after it. Then their works may be back under the other name. See docs/DEPLOY.md today.');
+        }
+        // Always: whoever came in as objected after the backup is not counted above, because no line was written.
+        $this->warn('Do not import the people file again before everybody who objected is marked in it, see docs/DEPLOY.md.');
+        $this->warn('Atlas: changes made after the backup date are lost. Imports, reviews, separated works and people who were released are back as they were. A person\'s row that an admin deleted is back too: delete it again. See docs/DEPLOY.md.');
         $this->info('Reference number counters kept from before the restore: '.$numbersRaised.'.');
         $this->warn('Submissions: changes made after the backup date are lost. Submissions, drafts and revisions sent after it are gone, and their authors must send them again. Decisions sent after it are unsent again, and the links in those e-mails no longer work. Renewed links, changed addresses, reviews, handed-back reviews and declared conflicts are back as they were. The final editor checks every saved decision before pressing Send again, see docs/DEPLOY.md.');
         $this->info('Members whose admin, final editor, member-management, reviewer or conference team roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');

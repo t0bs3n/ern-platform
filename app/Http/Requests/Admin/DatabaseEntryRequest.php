@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Admin;
 
 use App\Atlas\Countries;
+use App\Atlas\EntryPeople;
 use App\Atlas\Methods;
 use App\Atlas\Topics;
+use App\Database\ApaAuthors;
 use App\Database\Keywords;
 use App\Models\Publication;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,7 +17,7 @@ use Illuminate\Validation\Rule;
 class DatabaseEntryRequest extends FormRequest
 {
     /** The fields that do not stand in the table of the entry, or are not fillable there (R9-05). */
-    public const ATLAS_FIELDS = ['topics', 'themes', 'method', 'countries'];
+    public const ATLAS_FIELDS = ['topics', 'themes', 'method', 'countries', EntryPeople::FIELD];
 
     public function authorize(): bool
     {
@@ -63,7 +65,18 @@ class DatabaseEntryRequest extends FormRequest
     {
         $entry = $this->route('publication');
 
-        return self::fieldRules($entry?->id, venueMayBeEmpty: $entry?->venue === '');
+        // The people only stand in the editor of an entry (R9-13). Which ones may be ticked is decided under the lock.
+        return self::fieldRules($entry?->id, venueMayBeEmpty: $entry?->venue === '') + [
+            EntryPeople::FIELD => ['bail', 'nullable', 'array', 'max:'.(ApaAuthors::MAX_AUTHORS + 1), function (string $attribute, mixed $value, \Closure $fail): void {
+                foreach ((array) $value as $id) {
+                    if ($id !== null && $id !== '' && (! is_string($id) || preg_match('/\A[1-9]\d{0,17}\z/', $id) !== 1)) {
+                        $fail(EntryPeople::NOT_OFFERED);
+
+                        return;
+                    }
+                }
+            }],
+        ];
     }
 
     /**

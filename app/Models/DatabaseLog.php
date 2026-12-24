@@ -51,6 +51,15 @@ class DatabaseLog extends Model
     // The import of the literature database (R9-09): the detail holds the part and the counts.
     public const LITERATURE_IMPORTED = 'literature_imported';
 
+    // People of the atlas (R9-13): the detail holds ids and a count, never a name.
+    public const PERSON_OBJECTED = 'person_objected';
+
+    public const PERSON_SHOWN = 'person_shown';
+
+    public const PERSON_UNLINKED = 'person_unlinked';
+
+    public const PERSON_DELETED = 'person_deleted';
+
     // Lines older than this are deleted every day (R1-39, ern:delete-old-logs).
     public const KEEP_YEARS = 2;
 

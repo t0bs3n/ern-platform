@@ -548,23 +548,34 @@ class WithdrawalRecordTest extends TestCase
         foreach (['1797160', '1797160100 pre', '1797160100 press 4', '1797160100 press 4 17970', '1797160100 press 4 1797000500 hid'] as $cut) {
             $out['press: '.$cut] = ['press', $cut];
         }
+        foreach (['1797160', '1797160100 resea', '1797160100 researcher 4', '1797160100 researcher 4 17970', '1797160100 researcher 4 1797000500 obj', '1797160100 researcher 4 1797000500 sh'] as $cut) {
+            $out['researchers: '.$cut] = ['researcher', $cut];
+        }
 
         return $out;
     }
 
     private function newFile(string $kind): string
     {
-        return $kind === 'press' ? $this->pressFile() : $this->searchFile();
+        return match ($kind) {
+            'press' => $this->pressFile(), 'researcher' => $this->folder().'/researchers-2026-12.txt', default => $this->searchFile()
+        };
     }
 
     private function newLine(string $kind, int $id): string
     {
-        return $kind === 'press' ? '1797160000 press '.$id.' 1797000000 hidden' : '1797160000 search '.$id.' 1797000000 emails-off';
+        return match ($kind) {
+            'press' => '1797160000 press '.$id.' 1797000000 hidden', 'researcher' => '1797160000 researcher '.$id.' 1797000000 objected',
+            default => '1797160000 search '.$id.' 1797000000 emails-off'
+        };
     }
 
     private function newEntries(string $kind): array
     {
-        return $kind === 'press' ? (new WithdrawalRecord)->pressEntries() : (new WithdrawalRecord)->searchEntries();
+        return match ($kind) {
+            'press' => (new WithdrawalRecord)->pressEntries(), 'researcher' => (new WithdrawalRecord)->researcherEntries(),
+            default => (new WithdrawalRecord)->searchEntries()
+        };
     }
 
     #[DataProvider('cutOffNewLines')]
@@ -595,6 +606,9 @@ class WithdrawalRecordTest extends TestCase
             'another word in the searches file' => ['search', '1797160000 search 7 1797000000 hidden'],
             'a name in a press line' => ['press', '1797160000 press 7 1797000000 hidden Invented Person'],
             'text in the searches file' => ['search', 'this is not a record'],
+            'a press line in the researchers file' => ['researcher', '1797160000 press 7 1797000000 hidden'],
+            'another word in the researchers file' => ['researcher', '1797160000 researcher 7 1797000000 deleted'],
+            'a name in the researchers file' => ['researcher', '1797160000 researcher 7 1797000000 objected Alex Example'],
             'text in the press file' => ['press', 'this is not a record'],
         ];
     }
@@ -609,6 +623,44 @@ class WithdrawalRecordTest extends TestCase
         $this->expectExceptionMessage('is damaged. Nothing was changed.');
 
         $this->newEntries($kind);
+    }
+
+    public function test_researcher_lines_are_written_and_read_in_record_order(): void
+    {
+        (new WithdrawalRecord)->appendResearcher([[7, 1767000000, 'objected'], [8, 1767000001, 'shown']]);
+        $time = now()->getTimestamp();
+        $this->assertSame($time." researcher 7 1767000000 objected\n".$time." researcher 8 1767000001 shown\n", file_get_contents($this->newFile('researcher')));
+        File::put($this->folder().'/researchers-2026-11.txt', "1795000000 researcher 9 1794000000 shown\n");
+        $this->assertSame([
+            ['time' => 1795000000, 'id' => 9, 'created' => 1794000000, 'word' => 'shown'],
+            ['time' => $time, 'id' => 7, 'created' => 1767000000, 'word' => 'objected'],
+            ['time' => $time, 'id' => 8, 'created' => 1767000001, 'word' => 'shown'],
+        ], (new WithdrawalRecord)->researcherEntries());
+        $this->assertSame([], (new WithdrawalRecord)->pressEntries());
+    }
+
+    public function test_a_researcher_line_of_the_wrong_shape_is_refused_and_nothing_is_written(): void
+    {
+        foreach ([[7, 1767000000, 'deleted'], [7, 1767000000, "objected\nAlex"], [-7, 1767000000, 'shown']] as $item) {
+            try {
+                (new WithdrawalRecord)->appendResearcher([$item]);
+                $this->fail('The line must be refused.');
+            } catch (WithdrawalRecordException $e) {
+                $this->assertSame('The record of objections to the atlas could not be written.', $e->getMessage());
+            }
+        }
+        $this->assertFileDoesNotExist($this->newFile('researcher'));
+    }
+
+    public function test_prune_deletes_old_researcher_files(): void
+    {
+        File::ensureDirectoryExists($this->folder());
+        foreach (['2026-08', '2026-12'] as $month) {
+            File::put($this->folder().'/researchers-'.$month.'.txt', $this->newLine('researcher', 1)."\n");
+        }
+        (new WithdrawalRecord)->prune();
+        $this->assertFileDoesNotExist($this->folder().'/researchers-2026-08.txt');
+        $this->assertFileExists($this->folder().'/researchers-2026-12.txt');
     }
 
     public function test_missing_folder_and_empty_files_give_no_entries(): void

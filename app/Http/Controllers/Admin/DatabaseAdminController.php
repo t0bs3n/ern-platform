@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Atlas\EntryPeople;
 use App\Database\ReviewList;
 use App\Database\Sources\Crossref;
 use App\Database\Sources\SourceError;
@@ -146,7 +147,7 @@ class DatabaseAdminController extends Controller
 
     public function edit(Publication $publication): View
     {
-        return view('admin.database.edit', ['publication' => $publication]);
+        return view('admin.database.edit', ['publication' => $publication, 'atlasPeople' => EntryPeople::of($publication)]);
     }
 
     public function update(DatabaseEntryRequest $request, Publication $publication, ReviewList $list): RedirectResponse
@@ -162,11 +163,13 @@ class DatabaseAdminController extends Controller
                     throw ValidationException::withMessages([SeenStamp::FIELD => SeenStamp::STALE]);
                 }
                 $topics = $row->topicKeys();
+                // Before the entry changes: the suggestions of the form came from the saved author line (R9-13).
+                EntryPeople::save($row, $request->validated(EntryPeople::FIELD), $request->post(EntryPeople::SEEN));
                 $this->saveEntry($request, $row);
                 if ($belongs) {
                     $list->decideLocked($row, 'belongs', $request->user(), $topics);
                 }
-            });
+            }, 3);
         } catch (UniqueConstraintViolationException) {
             return back()->withInput()->withErrors(['doi' => self::DOI_TAKEN]);
         }

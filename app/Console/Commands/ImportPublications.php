@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Atlas\BuildStatus;
 use App\Console\Concerns\ReportsImportRows;
 use App\Database\PublicationImportFile;
 use App\Members\MemberImportException;
@@ -177,6 +178,7 @@ class ImportPublications extends Command
                 }
 
                 if ($created > 0) {
+                    BuildStatus::stale();
                     DatabaseLog::write(DatabaseLog::IMPORTED, null, null, null, (string) $created);
                 }
                 if ($completed > 0) {

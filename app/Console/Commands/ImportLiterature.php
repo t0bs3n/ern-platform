@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Atlas\BuildStatus;
 use App\Atlas\ImportErnAbstracts;
 use App\Atlas\ImportLinks;
 use App\Atlas\ImportPeople;
@@ -10,6 +11,7 @@ use App\Atlas\LiteratureAbstractsFile;
 use App\Atlas\LiteratureLinksFile;
 use App\Atlas\LiteraturePeopleFile;
 use App\Atlas\LiteratureWorksFile;
+use App\Backup\UnfinishedRestore;
 use App\Console\Concerns\ReportsImportRows;
 use App\Members\MemberImportException;
 use App\Members\StrictCsv;
@@ -49,6 +51,36 @@ class ImportLiterature extends Command
 
             return self::FAILURE;
         }
+        if ($this->option('dry-run')) {
+            return $this->bring($part, $reader, $import);
+        }
+
+        // The lock of the restore and of an upload (R9-14), until the lines about objections are written: a restore that reads them while
+        // this runs would miss some. The queue on GitHub is not enough, a run can go on after its connection was lost.
+        $lock = @fopen((string) config('ern.restore_lock'), 'c');
+        if ($lock === false || ! flock($lock, LOCK_EX | LOCK_NB)) {
+            $this->error($lock === false
+                ? 'The lock file of the restore could not be opened. Nothing was imported.'
+                : 'A restore, an upload or another import is still running on the server. Wait ten minutes, then start again. Nothing was imported.');
+
+            return self::FAILURE;
+        }
+        try {
+            if (app(UnfinishedRestore::class)->exists()) {
+                $this->error('A restore has not finished. Finish it first, see docs/DEPLOY.md. Nothing was imported.');
+
+                return self::FAILURE;
+            }
+
+            return $this->bring($part, $reader, $import);
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    /** @param  class-string  $reader */
+    private function bring(string $part, string $reader, ImportPeople|ImportWorks|ImportErnAbstracts|ImportLinks $import): int
+    {
         $csv = $reader::csv();
 
         // A database error would print the values of the query, so only fixed texts and the class name are shown.
@@ -149,6 +181,8 @@ class ImportLiterature extends Command
         };
         $words = array_filter($words);
         if ($words !== []) {
+            // Bulk writes tell no model (R9-15).
+            BuildStatus::stale();
             DatabaseLog::write(DatabaseLog::LITERATURE_IMPORTED, null, null, null, $part.': '.implode(', ', array_map(fn (string $word, int $number) => $number.' '.$word, array_keys($words), $words)));
         }
     }

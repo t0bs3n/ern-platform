@@ -3,6 +3,7 @@
 namespace App\Admin;
 
 use App\Assembly\AssemblyAttention;
+use App\Atlas\BuildStatus;
 use App\Backup\BackupCopy;
 use App\Calendar\CalendarEntry;
 use App\Conference\SubmissionAttention;
@@ -105,6 +106,9 @@ final class Attention
 
         if (Gate::allows('administer')) {
             array_push($items, ...$this->forgottenImportLines());
+            if (($since = BuildStatus::warningSince()) !== null) {
+                $items[] = ['text' => 'The files of the atlas could not be made since '.$since->utc()->format('j F Y, H:i').' UTC', 'owner' => 'Admin', 'action' => 'Open System', 'url' => route('admin.tab', 'system')];
+            }
         }
 
         return $items;

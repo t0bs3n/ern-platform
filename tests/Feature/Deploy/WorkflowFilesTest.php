@@ -457,19 +457,19 @@ class WorkflowFilesTest extends TestCase
 
     public function test_the_literature_import_guard_needs_the_word_live(): void
     {
-        foreach (['', 'Live', 'invented', 'live '] as $word) {
-            $this->assertSame([1, "To import on the live site, type the word live.\n", null], $this->literatureStep('guard', ['TARGET' => 'live', 'CONFIRM' => $word]));
+        foreach (['people', 'works', 'abstracts', 'links'] as $part) {
+            foreach (['', 'Live', 'invented', 'live '] as $word) {
+                $this->assertSame([1, "To import on the live site, type the word live.\n", null], $this->literatureStep('guard', ['TARGET' => 'live', 'CONFIRM' => $word, 'PART' => $part]));
+            }
         }
     }
 
-    /** R9-14 turns this round. */
-    public function test_the_literature_import_on_live_is_closed_until_an_objection_survives_a_restore(): void
+    /** Open since R9-14, because an objection survives a restore. */
+    public function test_the_literature_import_on_live_runs_every_part_with_the_word_live(): void
     {
         foreach (['people', 'works', 'abstracts', 'links'] as $part) {
             foreach (['trial run', 'import'] as $step) {
-                [$code, $out] = $this->literatureStep('guard', ['TARGET' => 'live', 'CONFIRM' => 'live', 'PART' => $part, 'STEP' => $step]);
-                $this->assertSame(1, $code);
-                $this->assertStringContainsString('The import on live is still closed', $out);
+                $this->assertSame([0, '', null], $this->literatureStep('guard', ['TARGET' => 'live', 'CONFIRM' => 'live', 'PART' => $part, 'STEP' => $step]));
             }
         }
     }
@@ -499,6 +499,7 @@ class WorkflowFilesTest extends TestCase
     {
         $this->assertSame([0, '', 'import-literature|staging|works|trial|'], $this->literatureStep('run', ['PART' => 'works']));
         $this->assertSame([0, '', 'import-literature|staging|links|import|'], $this->literatureStep('run', ['PART' => 'links', 'STEP' => 'import']));
+        $this->assertSame([0, '', 'import-literature|live|people|import|'], $this->literatureStep('run', ['TARGET' => 'live', 'STEP' => 'import']));
         $this->assertSame([1, "Choose one of the steps in the list.\n", null], $this->literatureStep('run', ['STEP' => 'import; id']));
     }
 

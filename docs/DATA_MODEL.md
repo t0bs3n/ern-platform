@@ -564,7 +564,7 @@ As built by R3-26 (one migration, `step_changed_at`, filled for existing rows fr
 | teaching_log | Ids and action words only. Kept 2 years, like the other record tables (decided 7 December 2026, built by R1-39). |
 | Encrypted backup copy, on the server (R1-34) | `ern-backup-<date>.sealed` beside the backups. Made every night with the backup. Other copies are deleted after 2 days, the newest stays. Leftovers of a killed run (an unsealed zip, a half-written file) are deleted after a day. The server cannot open them. |
 | Encrypted backup copy, at the storage (R1-34) | Sent once a week to ERN's Koofr folder. After every successful send the server deletes its own copies there that are older than 30 days. Koofr keeps deleted files in its trash for 7 days, then deletes them for good (Tobi, 21 December 2026). If sending stops, the old copies stay until someone deletes them by hand. |
-| Record of withdrawn permissions (files, R3-32), of take-downs on abstracts (`abstracts-YYYY-MM.txt`, R4-37) of deleted submissions (`submissions-YYYY-MM.txt`, R5-13) of stopped saved-search e-mails (`searches-YYYY-MM.txt`, R6-06) and of press headlines an editor took down (`press-YYYY-MM.txt`, R6-04) | A month file is deleted by the nightly backup when its month ended more than 45 days ago (30 days of backups plus 15 days for the safety copies and the weekly off-site copy). |
+| Record of withdrawn permissions (files, R3-32), of take-downs on abstracts (`abstracts-YYYY-MM.txt`, R4-37) of deleted submissions (`submissions-YYYY-MM.txt`, R5-13) of stopped saved-search e-mails (`searches-YYYY-MM.txt`, R6-06) of press headlines an editor took down (`press-YYYY-MM.txt`, R6-04) and of objections to the atlas (`researchers-YYYY-MM.txt`, R9-14) | A month file is deleted by the nightly backup when its month ended more than 45 days ago (30 days of backups plus 15 days for the safety copies and the weekly off-site copy). |
 | A proposal spam-deleted by the lecture team | At once |
 
 Deleting a user sets `user_id`, `owner_id`, `sent_by` and `actor_id` to null. The proposal keeps its own name and address and follows the rules above.
@@ -1777,6 +1777,8 @@ What an objection does not change (question 1): the name in the author line of t
 
 **As built by R9-10.** The abstracts file fills `literature_id`, `method`, topics, themes, countries and people of ERN abstracts, only where they are empty, never the status or a date, and creates nothing. The mark `people_by_hand` counts here too. The links file replaces `work_links` as a whole. The ids are stored as the file gives them, also those of hidden and merged entries: R9-15 follows the merges and leaves out what is not public.
 
+**As built by R9-13.** No migration. `/admin/database/people` (Database Lead and admins) lists the people. `App\Atlas\PeopleDesk` holds the rules, `App\Atlas\EntryPeople` the choice in the editor of an entry. Every decision carries a mark of what the page showed (name, institution, state, works, similar people who objected), and an older page changes nothing. Somebody who objected is found by a search only. ERN abstracts that are not public are counted but not named. Separating works sets `people_by_hand` on each work, and at least one work stays, because the row keeps the id of the literature database. An admin deletes the row of a person who objected after the password check. The linked member (`users.researcher_id`) does not exist yet: R9-25 adds it with its rule.
+
 **As built by R9-09.** Migration `2027_02_07_100000_add_people_by_hand.php`: `people_by_hand` (boolean, false) on `publications` and `conference_abstracts`. The Database Lead's changes by hand set it (R9-13). The import never adds people to a marked work, also when it has none, and never sets the mark. In a merge a marked kept entry keeps its list; a kept entry without mark and without people takes the list and the mark of the other one.
 
 The import (`ern:import-literature people|works`, layout in `docs/DEPLOY.md`):
@@ -1814,26 +1816,62 @@ The 2,718 unclear works are hidden publications with a review list of their own 
 
 As built by R9-12 (migration `2027_02_08_100000`): `App\Database\ReviewList` holds every rule. Only `open` and `published`, or `unclear` and `hidden`, can be decided. A decision reads the row under its lock and compares two marks of the page: `seen` (review, status, reviewed_at) always, `seen_topics` for "Belongs" only. "Unclear" on an unclear work records that a person looked: it moves to the end of the list. `added_at` is never touched. "Undo" works for 7 days, as long as `review_before` stands: hiding, showing, merging and a new publishing from the queue empty it. It compares the mark `seen` too, so an old page cannot undo the later decision of a colleague. "Show again" under Entries carries `seen_review` for the same reason. The undo brings back the earlier `reviewed_at`, but nobody as `reviewed_by`, and the earlier topics only when nobody changed them since. Hiding and showing under Entries read the row under its lock too. An article in the daily queue whose DOI is an `unclear` hidden work says so; "Publish" then marks it as a duplicate and publishes nothing. An undo in the log is `undone` with the undone word as `detail`.
 
-`database_log` gets the actions `reviewed`, `review_out`, `review_unclear`, `person_objected`, `person_shown`, `person_unlinked`, `literature_imported` (no name, ids and counts only).
+`database_log` gets the actions `reviewed`, `review_out`, `review_unclear`, `person_objected`, `person_shown`, `person_unlinked`, `person_deleted`, `literature_imported` (no name, ids and counts only).
 
 ### The generated files
 
-Folder `storage/app/private/atlas/<build>/` (on the server in `shared/`), never in the repository, never in a backup: they can be made again at any time. `<build>` is a random word, new for every run.
+Folder `storage/app/private/atlas/<build>/` (on the server in `shared/`), never in the repository, never in a backup: they can be made again at any time. `<build>` is the number of the form (`1`), a dash and 24 random letters, new for every run. Only the owner of the files can read them.
 
-| File | Content |
+**`meta.json`**, one object (as built by R9-15):
+
+| Key | Content |
 |---|---|
-| `meta.json` | topics, themes, methods, types, countries, people (name, institution, place, address), co-author links, topic relations, the dots of the map, counts (all works, reviewed, by share), the day |
-| `works.json` | one short list per work: title, year, short authors, venue, address on this site, DOI, citations, type, reviewed, open access, topics, themes, method, countries, people |
-| `links.json` | per work: cites, similar |
-| each also as `.gz` | sent when the browser accepts it |
+| `format`, `day` | the form of the files; the day in UTC |
+| `counts` | `works`, `reviewed`, `with_topic`, `with_method`, `with_country`, `with_year` |
+| `years` | `[first, last]`, or null |
+| `topics` | `[key, name, short, about, works]`, all 20 in the order of the list |
+| `themes` | `[key, name, topic or -1]`, all 179 in the order of the list |
+| `earlier` | theme keys of the pre-alpha and the place of the theme of today |
+| `methods` | `[key, name, short, phrase]` |
+| `types` | `[key, label]` |
+| `countries` | `[code, name, x, y, works]`, only those with works, most works first, then by code |
+| `people` | `[name, institution, x, y, address]`, only public ones, most works first, then by address. x and y are null until R9-16 |
+| `coauthors` | `[person, person, works together]` |
+| `relations` | `[topic, topic, strength]`: works with both topics divided by works with either |
+| `layouts` | the wide and the narrow drawing: `width`, `height`, `topics` with `[x, y, radius]`. The places are fixed; the circles are as large as they can be without touching |
+| `map` | `width`, `height`, `radius` and `dots` of the world map |
 
-Never in a file: an abstract, a summary, a hidden or unclear work, a person who objected or is held or has fewer than four works, an ORCID, any member data, any id of a team member.
+**`works.json`**, one work per line: `[title, year, short authors, venue, address on this site, DOI or null, citations, type, reviewed 0/1, open access 0/1, topics, themes, method or -1, countries, people]`. Publications by id, then ERN abstracts by id. Types, topics and so on are places in the lists of `meta.json`. People stand in the order of the authors.
 
-Made by `ern:build-atlas`: every night at 04:40 UTC; within a minute after an objection or after an abstract was hidden or deleted; at most every 15 minutes after a work was hidden, merged or judged "does not belong" or "unclear". A failed run keeps the last files, except after an objection: then there are none and the page shows its plain version. `system_values`: `atlas.build`, `atlas.built_at`, `atlas.works`, `atlas.reviewed`, `atlas.stale_at`, `atlas.last_error` (a fixed word). Only `App\Atlas\BuildStatus` reads and writes them.
+**`links.json`**, one line per work in the same order: `[[cites], [similar]]`, at most 8 similar. Links of a merged entry belong to the entry that was kept, after its own ones.
+
+Each file also as `.gz`, sent when the browser accepts it.
+
+Which works are in: `App\Atlas\PublicWorks`, the one rule for the files, the people and every count.
+
+Never in a file: an abstract, a summary, a hidden or unclear work, an ORCID, an id of the literature database, any member data, any id of a team member. A person who objected or is held or has fewer than four works is never among the people. The short authors of a work come from its author line, as on every page of the database, so a family name can stand there.
+
+Made by `ern:build-atlas`: every night at 04:30 UTC; within a minute after an objection or after an ERN abstract was hidden or deleted; at most every 15 minutes after a work was hidden, shown, merged or judged, after an import, and after a conference or an abstract was published. A corrected title or topic waits for the night. A failed run keeps the last files, except after an objection: then there are none and the page shows its plain version.
+
+A hidden work can stay in the files for up to 30 minutes: 15 until the next run, and 15 more for a page that was opened before. An objection and a hidden ERN abstract close both builds at once.
+
+`system_values`, read and written by `App\Atlas\BuildStatus` only:
+
+| Key | Content |
+|---|---|
+| `atlas.epoch` | a random word, new with every objection and with every abstract that is taken down |
+| `atlas.build`, `atlas.previous` | the folder and the epoch it was made in. A folder is open only while its epoch is the one of now |
+| `atlas.built_at`, `atlas.works`, `atlas.reviewed` | the last run that worked |
+| `atlas.stale_at` | something changed since |
+| `atlas.tried_at`, `atlas.failing_since`, `atlas.last_error` | the last attempt, and a fixed word: `stopped`, `time`, `disk`, `check`, `database`, `other` |
+
+The nightly run also removes rows in `work_topics`, `work_themes`, `work_countries`, `work_researchers` and `work_links` whose work does not exist any more.
 
 ### The record after a restore
 
-`storage/app/erasures/researchers-YYYY-MM.txt`, the same folder, class and rules as the other records (R3-32, R4-37, R5-19, R6-10): `<unix seconds> researcher <id> <created_at, unix seconds> objected` or `shown`. No name. The restore applies the last line per person when it takes something away, deletes all generated files and makes them again. An objection made after the backup against a person who was imported after the backup is lost with the person; the output says how many lines found no person. Review decisions made after the backup are lost and made again.
+`storage/app/erasures/researchers-YYYY-MM.txt`, the same folder, class and rules as the other records (R3-32, R4-37, R5-19, R6-10): `<unix seconds> researcher <id> <created_at, unix seconds> objected` or `shown`. No name, ORCID, key or user id. Written after the commit by `Objection::store()` and `PeopleDesk::show()`. A person whom the people file brings in as objected gets no line: a backup holds either that row, objected, or none.
+
+The restore (`ReapplyObjections`) finds a person only by id and creation time. One `objected` line from the backup time on (5 minutes of margin) is enough, whatever came later: `objected_at` is the time of the first one. A `shown` line never shows anybody, it is only counted. An objection against a person who is not in the backup is counted too: the row comes back with the next import, so the people file must carry the mark. A person made by separating works does not come back at all: the works are with the old person again, until somebody separates them and takes the new person out. Review decisions, imports and separated works made after the backup are lost and done again. The generated files are deleted and made again.
 
 ### Retention (release 9)
 

@@ -55,6 +55,14 @@ final class Countries
         return $country === null ? null : [$country['x'], $country['y']];
     }
 
+    /** @return array{map: array<string, mixed>, dots: list<array{float, float}>} The dotted map itself. */
+    public static function map(): array
+    {
+        $list = FixedList::read('map.json');
+
+        return ['map' => $list['map'], 'dots' => $list['dots']];
+    }
+
     /** @return array<string, array{name: string, x: float, y: float}> */
     private static function all(): array
     {
