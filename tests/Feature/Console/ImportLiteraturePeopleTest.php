@@ -7,6 +7,7 @@ use App\Atlas\LiteraturePeopleFile;
 use App\Atlas\Objection;
 use App\Atlas\People;
 use App\Backup\UnfinishedRestore;
+use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\Researcher;
 use App\Teaching\WithdrawalRecord;
@@ -258,6 +259,25 @@ class ImportLiteraturePeopleTest extends TestCase
 
         $this->imported('people', $rows);
         $this->assertSame([[$known->id, 'objected']], array_map(fn (array $entry) => [$entry['id'], $entry['word']], (new WithdrawalRecord)->researcherEntries()));
+    }
+
+    public function test_an_import_keeps_the_lock_until_its_lines_are_written(): void
+    {
+        $this->imported('people', [$this->person()]);
+        $free = $lines = null;
+        DatabaseLog::created(function () use (&$free, &$lines): void {
+            DB::afterCommit(function () use (&$free, &$lines): void {
+                $lines = count((new WithdrawalRecord)->researcherEntries());
+                $other = fopen(config('ern.restore_lock'), 'c');
+                $free = flock($other, LOCK_EX | LOCK_NB);
+                fclose($other);
+            });
+        });
+        $this->imported('people', [$this->person(['objected' => 'yes'])]);
+        $this->assertSame([1, false], [$lines, $free]);
+        $after = fopen(config('ern.restore_lock'), 'c');
+        $this->assertTrue(flock($after, LOCK_EX | LOCK_NB));
+        fclose($after);
     }
 
     public function test_an_import_refuses_while_a_restore_runs_or_has_not_finished_and_keeps_the_file(): void

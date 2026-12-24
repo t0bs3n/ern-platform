@@ -90,9 +90,6 @@ class RestoreObjectionsTest extends TestCase
 
         $atCleanUp = null;
         DB::listen(function ($query) use (&$atCleanUp, $person): void {
-            if ($atCleanUp === null && app()->isDownForMaintenance() && str_contains($query->sql, 'delete from') && str_contains($query->sql, 'declined')) {
-                $atCleanUp = '';
-            }
             if ($atCleanUp === null && app()->isDownForMaintenance() && preg_match('/^delete from .researchers./', $query->sql)) {
                 $atCleanUp = DB::table('researchers')->where('id', $person->id)->value('state');
             }
@@ -100,7 +97,7 @@ class RestoreObjectionsTest extends TestCase
         $output = $this->restore($file);
 
         $this->assertSame([Researcher::OBJECTED, 0, null], $this->standing($person));
-        $this->assertContains($atCleanUp, [Researcher::OBJECTED, ''], 'Before the clean-up.');
+        $this->assertSame(Researcher::OBJECTED, $atCleanUp, 'Before the clean-up.');
         // The time of the objection, not of the restore.
         $this->assertSame('2028-12-01 13:00:00', $person->fresh()->objected_at->format('Y-m-d H:i:s'));
         $this->assertNull(People::find($person->slug));
@@ -136,8 +133,28 @@ class RestoreObjectionsTest extends TestCase
         $after = $this->backup();
         $this->assertStringContainsString(sprintf(self::COUNTS, 0, 0, 0), $this->restore($after));
         $this->assertSame(Researcher::OBJECTED, $this->p('p1001')->state);
-        $this->assertStringContainsString(sprintf(self::COUNTS, 0, 0, 0), $this->restore($before));
+        $output = $this->restore($before);
+        $this->assertStringContainsString(sprintf(self::COUNTS, 0, 0, 0), $output);
+        // Nobody is counted, so the warning about the people file must not depend on the count.
+        $this->assertStringContainsString('Do not import the people file again before everybody who objected is marked in it', $output);
         $this->assertSame(0, Researcher::count());
+    }
+
+    /** The limit that docs/DEPLOY.md describes: the row is gone, and the works are with the old person again. */
+    public function test_somebody_who_was_separated_after_the_backup_and_objected_is_counted_as_missing(): void
+    {
+        $person = $this->person('Alex Example');
+        $file = $this->backup();
+        $keys = PeopleDesk::works($person)['works']->pluck('key')->take(3)->all();
+        $new = app(PeopleDesk::class)->separate($person->id, $keys, ['name' => 'Alex Example', 'family_name' => 'Example', 'institution' => null], PeopleDesk::stamp($person->fresh()), User::factory()->create());
+        $other = Researcher::query()->whereKeyNot($person->id)->sole();
+        $this->assertNotSame(PeopleDesk::OLD_PAGE, $new['message']);
+        Objection::store($other);
+
+        $output = $this->restore($file);
+        $this->assertStringContainsString(sprintf(self::COUNTS, 0, 1, 0), $output);
+        $this->assertStringContainsString('or they had been separated from somebody after it', $output);
+        $this->assertSame([Researcher::SHOWN, 4], array_slice($this->standing($person), 0, 2));
     }
 
     public function test_a_shown_line_never_shows_anybody_and_is_counted(): void
@@ -169,7 +186,7 @@ class RestoreObjectionsTest extends TestCase
         Objection::store($late);
         $output = $this->restore($file);
         $this->assertStringContainsString(sprintf(self::COUNTS, 0, 2, 0), $output);
-        $this->assertStringContainsString('Some objections belong to people who are not in this backup.', $output);
+        $this->assertStringContainsString('Some objections belong to people who are not in this backup: they came in after it', $output);
         $this->assertSame([Researcher::SHOWN, 4], array_slice($this->standing($person), 0, 2));
     }
 

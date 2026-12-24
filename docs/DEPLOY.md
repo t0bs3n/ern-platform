@@ -111,7 +111,7 @@ Every upload saves the database first and prints the name: "Saved the database f
 | "the upload failed while it changed the database ... Do not upload again yet." | The site is back, but the database may be changed half way. **Restore the backup that this message names, at once:** start **Restore a backup** and type that name, not `latest`. What members enter in between is only in the safety copy that the restore makes. Then tell Claude, who repairs the version before you upload again. If you did upload a second time, still use the name from the **first** red upload: the second one saved the half-changed database. |
 | "There is no backup from before the change, because this was the first upload." | Nothing is lost: there was no data yet. Tell Claude. |
 | "Database updates that the new version had already made stay. The database from before this upload is saved as ..." | The change of the database was complete, a later step failed. The site works on the previous version. Do not restore anything. Tell Claude. |
-| "Another upload or restore is still running on the server." | An earlier run goes on, although GitHub shows that it has ended. Wait ten minutes, look at the site, then start again if you still need to. If the message comes again, tell Claude. |
+| "Another upload or restore is still running on the server." | An earlier run goes on, although GitHub shows that it has ended. It can also be an import of the literature database. Wait ten minutes, look at the site, then start again if you still need to. If the message comes again, tell Claude. |
 | The run is red **without** a line that begins with "STOPPED" | The connection was lost, and the upload may still be working. **Do not upload again.** Wait ten minutes, look at the site, and give Claude the name behind "Saved the database first". |
 | "This server does not keep the lock that protects the database" | Nothing was changed. Do not try again. Tell Claude the number behind "code". |
 | "The new version is in place, but the site stays on the maintenance page" | The upload itself worked. Restore the backup that the message names. |
@@ -154,7 +154,7 @@ If a new version does not behave, go back to the one before:
 
 Going back is refused while a restore has not finished: it would open the site over a half-filled database. The message names the backup to restore first (see "If a restore fails" under "Backups"). One exception: a version from before R1-62 does not know this protection. If you ever went back to such a version and a restore fails there, do not upload: restore the safety copy first.
 
-It is also refused while an upload or a restore is still running on the server: wait ten minutes and look at the site. If it says "The previous version is in place, but the last step failed", do not press the button again, because that goes back one more version. Look at the site and tell Claude.
+It is also refused while an upload, a restore or an import of the literature database is still running on the server: wait ten minutes and look at the site. If it says "The previous version is in place, but the last step failed", do not press the button again, because that goes back one more version. Look at the site and tell Claude.
 
 Going back only switches to a version that really was live. Uploads that stopped half-way are skipped and removed. The version you went back from is not offered again: if the next upload also misbehaves, going back lands on the last good version.
 
@@ -539,9 +539,11 @@ After a restore, the conference team opens **Conference**, then **Author claims*
 
 Then do this, in this order:
 
-1. **If M is not 0:** those people came in after the backup, so they are not in the database now. Before the next import, make sure that everybody who objected has `yes` in the column `objected` of your people file. The platform cannot say who they are: look into the board's mailbox and the reports. If you are not sure, do not import, and tell Claude.
-2. **Do the imports made since the backup again,** people first.
-3. **Look under Database, People, "To check".** Decide again about people who had been released (K), and separate works again that were moved after the backup.
+1. **If M is not 0,** some people who objected are not in the database now. The platform cannot say who they are: look into the board's mailbox and the reports. There are two cases:
+   - They had been **separated from somebody else** after the backup ("These works are by somebody else"). Then their works are back with that other person, and this is public at once. Open that person under Database, People, separate the works again, and **take the new person out again at once**. The people file does not help here.
+   - They **came in with an import** after the backup. Then step 2 protects them.
+2. **Always, before anybody imports the people file again:** everybody who objected must have `yes` in the column `objected` of it, also if M is 0. People who came into the platform already marked are not counted in M. If you are not sure, do not import, and tell Claude.
+3. **Do the imports made since the backup again,** people first. Then look under Database, People, "To check": decide again about people who had been released (K), and separate the other works again that were moved after the backup.
 4. **An admin deletes a row again** if it had been deleted after the backup. The person is still taken out in the meantime.
 5. **If the restore says that the backup is older than the record,** compare the people with the board's mailbox and take everybody out again who objected.
 
@@ -608,7 +610,7 @@ If a restore fails, the site stays on the "back in a minute" page, so that nobod
 **Nothing else opens the site in between (R1-62).** From the moment a restore empties the database until it is complete, the file `ern-next/shared/storage/app/restore-unfinished.txt` lies on the server. It names the first safety copy and holds no personal data. While it is there, "Going back" is refused, and an upload puts the new version in place but leaves the site closed and the database alone. Its run is red on purpose and names the backup to restore. This way a repair of the restore itself can be uploaded. Only a restore that works removes the file. Never delete it by hand. If the site stays closed although you think the database is good, change nothing and tell Claude.
 
 - **The red step names no copy** (the connection was lost, or the time ran out): the restore may still be working, or may even have finished. Wait ten minutes, then look at the site. **If it is open, start nothing and tell Claude.** Only if it still shows the "back in a minute" page, start **Restore a backup** with `latest`: it is refused and names the copy to type. If it names none, tell Claude.
-- **"Another restore or an upload is still running on the server"**: the server is still working although the run on GitHub has ended. Wait ten minutes and look at the site. If the message comes again, tell Claude.
+- **"Another restore or an upload is still running on the server"**: the server is still working although the run on GitHub has ended. It can also be an import of the literature database. Wait ten minutes and look at the site. If the message comes again, tell Claude.
 - **You started the restore because an upload stopped while it changed the database:** use the name from that red upload, not the safety copy of the restore. The safety copy holds the half-changed database.
 
 **Copies of a half-filled database (R1-65).** A restore on a site that is down saves its safety copy as `unsure-2027-01-31-101600.sql.gz`, because the database may be half filled. Nothing takes such a file for a backup: not `latest`, not the System page, not the off-site copy, and the restore refuses the name. It is deleted after 30 days like the others. If it turns out that the copy is the good one, and only after Claude has checked that, rename it in the file manager from `unsure-` to `db-` with the same date and time, and restore that name.

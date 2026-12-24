@@ -350,8 +350,10 @@ class RestoreBackup extends Command
         $this->warn('Press and saved searches: changes made after the backup date are lost. Headlines shown, left out or collected after it, and press sources added, changed or removed after it, are back as they were: the editors check "Press headlines" and "Press sources" before the next collection at 05:30 UTC. Saved searches made or switched on after it are gone or off again. Links in saved-search e-mails sent after it no longer work. See docs/DEPLOY.md.');
         $this->info('Objections to the atlas applied again: '.$people['objected'].'. Objections that found nobody: '.$people['missing'].'. People to check again: '.$people['undecided'].'.');
         if ($people['missing'] > 0) {
-            $this->warn('Some objections belong to people who are not in this backup. Do not import the people file again before everybody who objected is marked in it, see docs/DEPLOY.md.');
+            $this->warn('Some objections belong to people who are not in this backup: they came in after it, or they had been separated from somebody after it. Then their works may be back under the other name. See docs/DEPLOY.md today.');
         }
+        // Always: whoever came in as objected after the backup is not counted above, because no line was written.
+        $this->warn('Do not import the people file again before everybody who objected is marked in it, see docs/DEPLOY.md.');
         $this->warn('Atlas: changes made after the backup date are lost. Imports, reviews, separated works and people who were released are back as they were. A person\'s row that an admin deleted is back too: delete it again. See docs/DEPLOY.md.');
         $this->info('Reference number counters kept from before the restore: '.$numbersRaised.'.');
         $this->warn('Submissions: changes made after the backup date are lost. Submissions, drafts and revisions sent after it are gone, and their authors must send them again. Decisions sent after it are unsent again, and the links in those e-mails no longer work. Renewed links, changed addresses, reviews, handed-back reviews and declared conflicts are back as they were. The final editor checks every saved decision before pressing Send again, see docs/DEPLOY.md.');
