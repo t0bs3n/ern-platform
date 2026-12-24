@@ -52,6 +52,8 @@ final class OwnReview
                 'comments' => null,
                 'completed_at' => null,
             ])->save();
+            // The conflict belongs to the person, whatever other role they hold (R5-45): the submission is closed to them.
+            DB::table('submission_editor_conflicts')->insertOrIgnore(['submission_id' => $submission->id, 'user_id' => $by->id]);
             ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::CONFLICT, $by->id, $submission->id);
         });
     }

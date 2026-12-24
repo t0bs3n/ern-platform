@@ -81,6 +81,48 @@ class ReviewHandBackTest extends TestCase
         $this->actingAs($this->reviewer)->get('/admin/conference/reviews')->assertOk()->assertSee('You have no reviews yet.');
     }
 
+    /** R5-45: the conflict belongs to the person, whatever other role they hold. */
+    public function test_who_hands_back_a_review_is_out_of_the_submission_in_every_role(): void
+    {
+        $other = User::factory()->withRoles(Role::Reviewer)->create();
+        SubmissionReview::factory()->create(['submission_id' => $this->submission->id, 'reviewer_id' => $other->id, 'status' => 'done',
+            'recommendation' => 'accept', 'comments' => 'Wombat Secret Words', 'completed_at' => now()]);
+        $page = '/admin/conference/ernc28/submissions/'.$this->submission->id;
+
+        foreach ([Role::FinalEditor, Role::ConferenceTeam, Role::Admin] as $role) {
+            $person = User::factory()->withRoles(Role::Reviewer, $role)->create();
+            $row = SubmissionReview::factory()->create(['submission_id' => $this->submission->id, 'reviewer_id' => $person->id]);
+            $this->flushSession();
+            $this->actingAs($person)->get($page)->assertOk();
+
+            $this->post('/admin/conference/reviews/'.$row->id.'/conflict')->assertRedirect(route('admin.conference.reviews.index'));
+
+            $this->get($page)->assertForbidden();
+            $this->put($page.'/decision', ['outcome' => 'reject', 'message' => 'No'])->assertForbidden();
+            $this->get('/admin/conference/ernc28/submissions')->assertOk()->assertSee(SubmissionConflicts::DECLARED);
+        }
+        $this->assertDatabaseCount('submission_decisions', 0);
+        $this->assertFalse((bool) $this->submission->fresh()->editor_conflict);
+
+        // Somebody else still decides.
+        $this->flushSession();
+        $this->actingAs(User::factory()->withRoles(Role::FinalEditor)->create())->get($page)->assertOk()->assertSee('Wombat Secret Words');
+    }
+
+    public function test_reviews_handed_back_before_the_update_count_too(): void
+    {
+        $this->row->forceFill(['status' => 'conflict'])->save();
+        $ended = User::factory()->withRoles(Role::Reviewer)->create(['membership_ended_at' => now()]);
+        SubmissionReview::factory()->create(['submission_id' => $this->submission->id, 'reviewer_id' => $ended->id, 'status' => 'conflict']);
+        $migration = require database_path('migrations/2027_02_11_100000_add_reviewer_conflicts_to_submission_editor_conflicts.php');
+
+        $migration->up();
+        $migration->up();
+
+        $this->assertDatabaseCount('submission_editor_conflicts', 1);
+        $this->assertTrue(SubmissionConflicts::declared($this->reviewer, $this->submission));
+    }
+
     public function test_handed_back_reviewer_is_never_offered_again(): void
     {
         $this->assertFalse(SubmissionConflicts::reviewerPool($this->submission)->whereKey($this->reviewer->id)->exists());
