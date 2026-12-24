@@ -3469,21 +3469,23 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 
 ## Release 9: Atlas of esports research (outline)
 
-Asked by Tobi on 24 December 2026. Built before release 7: Ernie answers from the same database and gains from the larger one. Start after R2-26 (database on live). Run `/plan-release 9` before starting.
+Asked by Tobi on 24 December 2026. Built before release 7: Ernie answers from the same database and gains from the larger one.
 
-**What exists.** A pre-alpha of the atlas has been online at https://atlas.esportsresearch.net since 24 December 2026, as static files outside this repository. It is the mockup for this release in look, wording and behavior: four questions (What is studied? Who studies it? Where? What is missing?), circles from a topic to a theme to a single work, co-author network, world map, table of gaps, search, filters that stay when the question changes, a guided tour, and addresses that can be shared. The files are in the ERN folder under `Website/v4 ERN platform/Literature Database/map/`; the first task copies them to `docs/mockup/atlas/`.
+**What exists.** A pre-alpha of the atlas has been online at https://atlas.esportsresearch.net since 24 December 2026, as static files outside this repository. It is the mockup for this release in look, wording and behavior: four questions (What is studied? Who studies it? Where? What is missing?), circles from a topic to a theme to a single work, co-author network, world map, table of gaps, search, filters that stay when the question changes, a guided tour, and addresses that can be shared. The page is in `docs/mockup/atlas/` (read its `README.md` first); the data files are not, because they name real people.
 
 **The data behind it.** The ERN literature database (24 December 2026) holds 12,692 works. The atlas shows 9,886: the 1,790 entries of papers.esportsresearch.net, 364 abstracts of ERN conferences, and 7,732 works found by machine that look right and that nobody has reviewed. 2,718 unclear works and 88 that probably do not belong are left out.
 
 **What the platform does not have yet.** `publications` stores one author line, one of six topics, and no themes, methods, countries or review status. The atlas needs all of them.
 
-### Open questions for Tobi
+### Answered by Tobi on 24 December 2026
 
-1. **Where does the atlas live?** Recommended: as a third tab "Atlas" next to "Search" and "Reading lists", at `/database/atlas`. atlas.esportsresearch.net stays online until then and forwards there afterwards.
-2. **May works that nobody has reviewed be public on the platform?** So far nothing is published without approval (release 2). Recommended: yes for the 7,732 clear ones, each marked "Not reviewed yet", with a filter for reviewed works only. The database team reviews them step by step. The 2,718 unclear ones go into the queue and stay hidden. If you say no, the atlas starts with the reviewed works and grows with the review.
-3. **Do the 20 topics of the atlas replace the six topics of the database?** Recommended: yes, with the themes one level below, so that search, reading and atlas use the same words. A work may then have several topics.
-4. **Does the atlas name researchers?** Recommended: yes, as now, from public bibliographic data only and never from member data, with a plain way to object. An objection is kept, so that a later import does not bring the name back into the people view. Needs a paragraph in the privacy policy.
-5. **May the atlas use one more large script?** The drawings use d3 (280 KB, own copy, no build step). `docs/DECISIONS.md` allows pdf.js as the only large script. Recommended: yes, loaded on the atlas page only, with the same update rule as pdf.js.
+1. The atlas is its own item in the main menu, at `/atlas`. atlas.esportsresearch.net forwards there once it is live.
+2. The 7,732 clear works that nobody has reviewed may be public, each marked "Not reviewed yet", with a filter for reviewed works only. The 2,718 unclear ones go into the queue and stay hidden.
+3. The 20 topics replace the six topics of the database everywhere, with the themes one level below. A work may have several topics. No saved search or feed address may break.
+4. The atlas names researchers, from public bibliographic data only and never from member data. Whoever objects disappears from the people view for good, also after a later import.
+5. d3 is allowed as a second large script, on the atlas page only (decided by Claude, on the recommendation in the outline: the drawings need it).
+
+The release is built now, before R2-26 (Tobi, 24 December 2026). Going live waits for the database on live.
 
 ### Outline
 
