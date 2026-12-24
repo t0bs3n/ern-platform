@@ -11,7 +11,7 @@ use Illuminate\Auth\Access\Response;
 
 /**
  * Who may open one submission on the team's pages (R5-07): the roles of the gate `see-submissions`, and never their own
- * submission, an admin included, nor one for which they declared a conflict of interest as the final editor (R5-43). The one place that later tasks (R5-08, R5-10, R5-13) reuse for "not their own" and "not a draft".
+ * submission, an admin included, nor one for which they declared a conflict of interest as the final editor (R5-43) or as a reviewer (R5-45). The one place that later tasks (R5-08, R5-10, R5-13) reuse for "not their own" and "not a draft".
  */
 class SubmissionPolicy
 {

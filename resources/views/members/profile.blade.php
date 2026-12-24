@@ -129,14 +129,14 @@
 
         <div class="x-card">
             <h2 class="x-card-h">Download my data</h2>
-            <p class="x-small">A file with everything the platform stores about you, except the lecture team's internal notes. Ask the board for those.</p>
+            <p class="x-small">A file with the data the platform stores about you. The privacy policy lists what is not in it. Ask the board for the lecture team's internal notes.</p>
             <a class="btn btn-outline x-btn-sm" href="{{ route('members.profile.data') }}">Download my data</a>
         </div>
 
         @if ($member->membership_end_requested_at)
             <div class="x-card">
                 <h2 class="x-card-h">End my membership</h2>
-                <p class="x-small">You left ERN on {{ $member->membership_end_requested_at->format('j F Y') }}.</p>
+                <p class="x-small">You left ERN on {{ $member->membership_end_requested_at->copy()->setTimezone(config('ern.event_timezone'))->format('j F Y') }}.</p>
                 <p class="x-small">Your account is anonymized within one month.</p>
             </div>
         @else

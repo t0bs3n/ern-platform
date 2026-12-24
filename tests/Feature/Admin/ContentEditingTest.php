@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\TestImages;
 use Tests\TestCase;
 
 class ContentEditingTest extends TestCase
@@ -385,7 +386,7 @@ class ContentEditingTest extends TestCase
     {
         [$news, $form] = $this->postWithImage();
         $disk = \Mockery::mock(Storage::disk('local'))->makePartial();
-        $disk->shouldReceive('putFileAs')->andReturn(false);
+        $disk->shouldReceive('put')->andReturn(false);
         Storage::set('local', $disk);
 
         $this->actingAs($this->editor())->put('/admin/content/news/'.$news->id, $form)
@@ -470,5 +471,46 @@ class ContentEditingTest extends TestCase
         $this->artisan('db:seed', ['--class' => ContentSeeder::class, '--force' => true])->assertSuccessful();
 
         $this->assertSame(68, News::count());
+    }
+
+    /** R1-50: a photo can say where and with which camera it was taken. */
+    public function test_a_news_image_is_stored_without_its_metadata(): void
+    {
+        Storage::fake('local');
+        $jpeg = TestImages::withMetadata(TestImages::jpegBytes(TestImages::draw(300, 200)), 6);
+        $this->assertStringContainsString(TestImages::MARKER, $jpeg);
+        ob_start();
+        imagewebp(TestImages::draw(300, 200));
+        $files = [
+            'jpg' => [$jpeg, [200, 300]],
+            'png' => [TestImages::pngBytes(TestImages::draw(2400, 1200)), [2000, 1000]],
+            'webp' => [(string) ob_get_clean(), [300, 200]],
+        ];
+        foreach ($files as $extension => [$bytes, $size]) {
+            $this->actingAs($this->editor())->post('/admin/content/news', [
+                'title' => 'Image '.$extension, 'summary' => 'x', 'status' => News::DRAFT, 'image_alt' => 'Colors',
+                'image' => UploadedFile::fake()->createWithContent('photo.'.$extension, $bytes),
+            ])->assertSessionHasNoErrors();
+
+            $path = News::query()->where('title', 'Image '.$extension)->sole()->image_path;
+            $this->assertStringEndsWith('.'.$extension, $path);
+            $stored = Storage::disk('local')->get($path);
+            $this->assertStringNotContainsString(TestImages::MARKER, $stored);
+            $this->assertStringNotContainsString('Exif', $stored);
+            $this->assertSame($size, array_slice(getimagesizefromstring($stored), 0, 2));
+        }
+    }
+
+    public function test_a_news_image_that_cannot_be_read_changes_nothing(): void
+    {
+        [$news, $form] = $this->postWithImage();
+        $png = TestImages::pngBytes(TestImages::draw(30, 20));
+        $files = ['Choose a JPG, PNG or WebP image.' => substr($png, 0, 60), 'The image may be at most 4096 pixels wide and high.' => TestImages::pngBytes(TestImages::draw(4097, 3))];
+        foreach ($files as $message => $bytes) {
+            $this->actingAs($this->editor())->put('/admin/content/news/'.$news->id, ['image' => UploadedFile::fake()->createWithContent('a.png', $bytes)] + $form)
+                ->assertSessionHasErrors(['image' => $message]);
+        }
+        $this->assertSame('Before', $news->fresh()->title);
+        $this->assertSame(['news-images/old.png'], Storage::disk('local')->allFiles('news-images'));
     }
 }

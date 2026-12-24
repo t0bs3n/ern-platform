@@ -45,7 +45,7 @@ class SubmissionDecisionPreviewTest extends TestCase
             'Decision: Accepted.',
             'Read the feedback from the editor on your submission page:',
             '[A new private link to the submission page, made when the e-mail is sent]',
-            'This link replaces the one you had before. Anyone with this link can see your submission. Do not forward it.',
+            'This link replaces the one you had before. Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.',
         ] as $text) {
             $this->assertStringContainsString($text, $box);
         }

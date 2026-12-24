@@ -3,6 +3,8 @@
 namespace Tests\Feature\Deploy;
 
 use App\Console\Commands\BackupDatabase;
+use Dotenv\Dotenv;
+use Dotenv\Exception\InvalidFileException;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
@@ -34,6 +36,8 @@ class ServerScriptTest extends TestCase
             echo "$(basename "$PWD") $*" >> "$STUB_LOG"
             if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ] || exit 1; [ -z "${STUB_NO_FILEINFO:-}" ] || exit 3; [ -z "${STUB_NO_ZIP:-}" ] || exit 4; [ -z "${STUB_NO_GD:-}" ] || exit 5; [ -z "${STUB_NO_EXIF:-}" ] || exit 6; [ -z "${STUB_NO_SIMPLEXML:-}" ] || exit 7; [ -z "${STUB_NO_CURL:-}" ] || exit 8; exit 0; fi
             if [ "$1" = "-r" ]; then [ -z "${STUB_PHP_OLD:-}" ]; exit $?; fi
+            # What the framework does with a line it cannot read: it prints the value, whatever the command is.
+            if [ -n "${STUB_BROKEN_ENV:-}" ]; then echo "The environment file is invalid!" >&2; echo "Failed to parse dotenv file. Encountered unexpected whitespace at [invented pass word]." >&2; exit 1; fi
             if [ "$2" = "up" ] && [ -n "${STUB_VIEWS:-}" ]; then echo "views-at-up $(ls "$STUB_VIEWS" 2>/dev/null | wc -l | tr -d ' ')" >> "$STUB_LOG"; fi
             if [[ ",${STUB_FAIL:-}," == *",$2,"* ]]; then echo "failed" >&2; exit 1; fi
             # What a restore that starts now would find: 1 when the lock is held.
@@ -100,7 +104,7 @@ class ServerScriptTest extends TestCase
 
         // The first two calls check the PHP version and the intl extension.
         $artisan = array_map(fn ($line) => explode(' ', $line)[2] ?? '', array_slice($this->calls(), 2));
-        $this->assertSame(['key:generate', 'config:cache', 'route:cache', 'down', 'ern:backup-database', 'migrate', 'db:seed', 'view:cache', 'up'], $artisan);
+        $this->assertSame(['env', 'key:generate', 'config:cache', 'route:cache', 'down', 'ern:backup-database', 'migrate', 'db:seed', 'view:cache', 'up'], $artisan);
     }
 
     public function test_a_later_upload_keeps_the_key_and_does_not_load_the_content_again(): void
@@ -131,6 +135,29 @@ class ServerScriptTest extends TestCase
         $this->assertSame(1, $code);
         $this->assertStringContainsString('The line APP_KEY= is missing', $out);
         $this->assertNull($this->current());
+    }
+
+    /** R1-76: the log of an upload is public. */
+    public function test_a_line_that_cannot_be_read_never_shows_its_value(): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+        $this->assertSame(0, $this->server('activate 20270101-100000-aaaaaaa')[0]);
+        $this->release('20270102-100000-bbbbbbb');
+
+        foreach (['staging', 'live'] as $target) {
+            [$code, $out] = $this->server('activate 20270102-100000-bbbbbbb', ['STUB_BROKEN_ENV' => '1', 'ERN_TARGET' => $target]);
+            $this->assertSame(1, $code, $out);
+            $this->assertStringContainsString('The settings file shared/.env cannot be read, so nothing was changed.', $out);
+            $this->assertStringNotContainsString('invented', $out);
+            $this->assertSame('20270101-100000-aaaaaaa', $this->current());
+        }
+
+        $this->assertSame(0, $this->server('activate 20270102-100000-bbbbbbb')[0]);
+        [$code, $out] = $this->server('rollback', ['STUB_BROKEN_ENV' => '1']);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('The settings file shared/.env cannot be read, so nothing was changed.', $out);
+        $this->assertStringNotContainsString('invented', $out);
+        $this->assertSame('20270102-100000-bbbbbbb', $this->current());
     }
 
     public function test_it_stops_when_the_settings_file_does_not_name_its_environment(): void
@@ -958,5 +985,19 @@ class ServerScriptTest extends TestCase
         $this->assertStringNotContainsString('down', implode("\n", $this->calls()));
         $this->assertNull($this->current());
         $this->assertSame($content, File::get($this->root.'/shared/.env'));
+    }
+
+    /** If an update of the framework changes this sentence, the script no longer recognizes a broken file and its value could be printed. */
+    public function test_the_framework_still_says_the_sentence_the_script_looks_for(): void
+    {
+        $this->assertStringContainsString('environment file is invalid', (string) file_get_contents(base_path('vendor/laravel/framework/src/Illuminate/Foundation/Bootstrap/LoadEnvironmentVariables.php')));
+        foreach (['KEY=two words', 'KEY="no end', 'KEY="a\\qb"'] as $line) {
+            try {
+                Dotenv::parse($line);
+                $this->fail('Expected to be refused: '.$line);
+            } catch (InvalidFileException) {
+            }
+        }
+        $this->assertSame(['KEY' => 'a\\q$b"c'], Dotenv::parse("KEY='a\\q\$b\"c'"));
     }
 }

@@ -128,4 +128,17 @@ class PersonMatchTest extends TestCase
         }
         $this->assertLessThanOrEqual(150, mb_strlen(PersonMatch::matchName('Alex '.str_repeat('ß', 100), str_repeat('ß', 100))));
     }
+
+    /** R9-36: whether a line in a list of authors can be a person who is connected with the abstract. */
+    public function test_a_line_of_authors_is_matched_strictly_by_the_first_name(): void
+    {
+        $person = fn (string $name, string $family) => (new Researcher)->forceFill(['name' => $name, 'family_name' => $family]);
+        foreach ([['Alex Example', 'Example', 'A. Example'], ['A. Example', 'Example', 'Alex Q. Example'], ['Alex Example', 'Example', 'Alex Example Jr.'],
+            ['Alex Müllfeld', 'Müllfeld', 'Alex Muellfeld'], ['李娜', '李', '李娜']] as [$name, $family, $line]) {
+            $this->assertTrue(PersonMatch::isWrittenAs($person($name, $family), $line), $line);
+        }
+        foreach ([['Anna Example', 'Example', 'Alex Example'], ['李娜', '李', '王伟'], ['Alex Example', 'Example', 'Alex Sample'], ['Alex Example', 'Example', '']] as [$name, $family, $line]) {
+            $this->assertFalse(PersonMatch::isWrittenAs($person($name, $family), $line), $line);
+        }
+    }
 }

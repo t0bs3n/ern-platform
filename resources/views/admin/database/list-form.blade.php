@@ -7,7 +7,10 @@
         <div class="x-stack" style="gap:1.25rem">
             <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate action="{{ $editing ? route('admin.database.lists.update', $list) : route('admin.database.lists.store') }}">
                 @csrf
-                @if ($editing) @method('PUT') @endif
+                @if ($editing)
+                    @method('PUT')
+                    <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($list, \App\Http\Controllers\Admin\ReadingListAdminController::FORM_COLUMNS) }}">
+                @endif
                 <div class="x-row x-between">
                     <h2 class="x-card-h" style="margin:0">{{ $editing ? 'Edit list' : 'New list' }}</h2>
                     <a class="x-link" href="{{ route('admin.database.lists') }}">Back to the lists</a>

@@ -121,7 +121,7 @@ class MembersApplicationsTest extends TestCase
         $this->assertTrue($member->isApproved());
         $this->assertTrue($member->hasRole(Role::Member));
         $this->assertSame(['member'], $member->roles->map(fn ($r) => $r->role->value)->all());
-        $this->assertSame('tomas-herrera', $member->slug);
+        $this->assertMatchesRegularExpression('/\Atomas-herrera-[a-z0-9]{6}\z/', $member->slug);
         $this->assertSame('Tomás', $member->first_name);
         $this->assertSame('Esports economics', $member->interests);
         $this->assertSame('Santiago', $member->city);

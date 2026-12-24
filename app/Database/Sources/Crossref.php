@@ -214,4 +214,10 @@ class Crossref extends Source
     {
         return self::str(is_array($value) ? ($value[0] ?? null) : $value);
     }
+
+    /** The register answers itself (R1-51): the contact address in the question goes to no other host. */
+    protected function followsRedirects(): bool
+    {
+        return false;
+    }
 }

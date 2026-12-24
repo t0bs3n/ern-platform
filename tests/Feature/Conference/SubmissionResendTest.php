@@ -423,12 +423,12 @@ class SubmissionResendTest extends TestCase
         foreach ($this->bothParts(new SubmissionLinks($one)) as $text) {
             $this->assertStringContainsString('A new link to your submission page was requested for this e-mail address on the website of the Esports Research Network.', $text);
             $this->assertStringContainsString('Links you received earlier no longer work.', $text);
-            $this->assertStringContainsString('Anyone with this link can see your submission. Do not forward it.', $text);
+            $this->assertStringContainsString('Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.', $text);
             $this->assertStringContainsString('Use the new link from now on.', $text);
             $this->assertStringContainsString('Questions? Write to '.config('ern.conference_email').'.', $text);
         }
         foreach ($this->bothParts(new SubmissionLinks($two)) as $text) {
-            $this->assertStringContainsString('Anyone with these links can see your submissions. Do not forward them.', $text);
+            $this->assertStringContainsString('Anyone with these links can see your submissions and, for a draft or a revision, change them. Do not forward them.', $text);
             $this->assertStringContainsString('Use the new links from now on.', $text);
             $this->assertStringNotContainsString('this link', $text);
         }

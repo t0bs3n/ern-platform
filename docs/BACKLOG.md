@@ -550,7 +550,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - A generous limit per network (keyed, as in R1-37) on `/database`, the feeds and `/events.ics`. The planner proposes the number.
 - Test: The cap stops the next e-mail and the answer stays the same. The overview line for admins only. The search limit answers 429 with a plain page. No limiter key holds a plain address.
 
-### [ ] R1-46 Small operational fixes
+### [x] R1-46 Small operational fixes (2026-12-24)
 - Model: sonnet
 - Needs: R1-23
 - Can: A few small gaps of the review are closed (SEC-20).
@@ -587,14 +587,14 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The download adds the member's own lines from `member_admin_log`: role, given or removed, date, never the actor. The download holds what the log still keeps (R1-39). Which short-lived technical data is not in it goes into the privacy policy (R2-22).
 - Test: After a role change, the download contains it and nothing about other members or the actor. Another member's data never appears. A guest is sent to sign-in.
 
-### [ ] R1-50 News images without photo metadata
+### [x] R1-50 News images without photo metadata (2026-12-24)
 - Model: sonnet
 - Needs: R1-23
 - Can: A news image never gives away where or with which camera it was taken (SEC-28).
 - Do: `App\Http\Controllers\Admin\NewsController` saves every uploaded image again with PHP's GD, which drops the metadata. If R8-17 is built first, reuse its `App\Support\CleanImage` and its `ext-gd` check (keeping the news image's own size rules); otherwise add `"ext-gd": "*"` to `composer.json`, the same check as for `intl` in `scripts/server.sh` with a plain message, and the reason in `docs/DECISIONS.md`.
 - Test: A JPEG with a GPS block is stored without it. The other allowed types still upload. An editor passes, a member is refused with 403, a guest is sent to sign-in.
 
-### [ ] R1-51 Smaller application points
+### [x] R1-51 Smaller application points (2026-12-24)
 - Model: sonnet
 - Needs: R1-23
 - Can: Four small points of the review are closed (SEC-29).
@@ -831,6 +831,36 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Can: After a total loss of the database nobody is shown who had switched something off. Decided by Tobi on 24 December 2026.
 - Do: The list a restore keeps names every member of before, by number and creation time. Whoever is in the restored backup but not on the list is hidden: photo on About Us, directory entry, Discord name and link to the atlas. The restore says how many. After a stopped upload the members of before are still there: then it warns as before and hides nothing more.
 - Test: A lost database, a missing list, a list of the version before, a first try that fails, an older and then a newer backup, a new admin on an empty server, a stopped upload; what a member switches on again survives the next restore.
+
+### [x] R1-76 A wrong settings file never shows in the public log (2026-12-24)
+- Needs: R0-09
+- Can: A password without quotation marks in `shared/.env` stops the upload with an explanation and is never printed.
+- Do: `scripts/server.sh` reads the settings once with the output caught, before anything is changed. The step back to the version before does the same.
+- Test: Upload and step back with a broken settings file: the message is there, the value is not, nothing was changed.
+
+### [x] R1-77 A member's address says nothing about others (2026-12-24)
+- Needs: R1-20
+- Can: Nobody learns from the address of their own page whether another member with that name exists.
+- Do: `User::uniqueSlug()` always adds a hyphen and six random characters.
+- Test: Two members with the same name, a reserved word, a new name in "My details".
+
+### [x] R1-78 Old pages save nothing, everywhere (2026-12-24)
+- Needs: R4-40
+- Can: Two people edit the same thing: the second one is told, keeps what they typed, and overwrites nothing.
+- Do: `App\Support\SeenStamp` for news, pages, events, notices, the people on About Us, press sources, reading lists, lecture series, lectures, assemblies, votes and e-mails to all members.
+- Test: Every form is opened, changed by somebody else, and sent as a browser sends it: refused, refused again, and saved after opening it anew.
+
+### [x] R1-79 Small points of the deep review (2026-12-24)
+- Needs: R1-72, R1-73
+- Can: Several small faults are gone.
+- Do: (1) Only one run of the invitations at a time, and each member is read again before the e-mail. (2) If an admin removes two-factor while the member waits on the code page, the member signs in again. (3) The day somebody left is the day in Germany. (4) "Download my data" promises only what the file holds. (5) The e-mails with a private link say that the link can change a draft or a revision. (6) Wording: "My details", "Too many requests", "home page".
+- Test: Two runs at once, a member who was handled in between, two-factor removed during the sign-in, and the texts.
+
+### [x] R1-80 Documents and dead code (2026-12-24)
+- Needs: R1-79
+- Can: Nobody reads an outdated instruction.
+- Do: Check sheets 1 and 2, the draft of the privacy policy (sections 10 and 11), `docs/HUMAN_TODO.md`, and four unused pieces of code.
+- Test: All tests still pass.
 
 ## Release 2: Database
 
@@ -1872,6 +1902,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `UnitDraft::stamp()` is the published version as a number below zero when there is no draft.
   - Deleting a unit empties `materials_accepted_at` of its proposal, in the same transaction, proposal locked first.
 - Test: a save from the old page is refused; accept, delete, create again, accept.
+
+### [x] R3-36 A permission on paper stays one on paper (2026-12-24)
+- Needs: R3-24
+- Can: The proof of a permission always names the right source.
+- Do: A proposal stores where its permissions come from (`permissions_source`). A unit made from it takes that over. The restore checklist names canceled lectures and units taken offline.
+- Test: A permission on paper, the unit deleted and made again.
 
 ### [H] R3-30 Release check on staging
 - Needs: R3-29, R3-32, R3-33, R3-34
@@ -3248,6 +3284,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - A posted form never leads to another website. The page says "Submissions are not open here at the moment." and shows the text.
 - Test: all three buttons; nothing is stored; no link to the old form.
 
+### [x] R5-45 A reviewer's conflict closes the submission in every role (2026-12-24)
+- Needs: R5-43
+- Can: Nobody decides about a submission of a colleague by changing the role. Decided by Tobi on 24 December 2026.
+- Do: Handing back a review with "conflict" writes the person into `submission_editor_conflicts`. Earlier ones are added by the migration. Somebody else decides: another final editor or an admin.
+- Test: Final editor, conference team and admin are each refused after handing back; somebody else still decides; earlier conflicts count.
+
 ## Release 6: Feeds and calendar
 
 Planned on 20 December 2026 by `/plan-release 6`. Mockup: `js/60-members.js` (`memBody`: the tabs "New articles" and "Press" with their lead lines, rows and the source chips; `members`: the tab row and "What members find here"), `js/35-saved.js` (Saved searches: "How often" with "Every week", "Every month", "No e-mail", "You get an e-mail when new entries match.", "Sign in to get an e-mail when new entries match."), `js/45-events.js` (`events`, `evRow`, `evWhen`: "Add to calendar", "your time", "Times are shown in your own time zone"), `js/65-admin.js` (Content tab: the block "Press sources", "Add a source", "Web address", "collected every day"), `js/10-home.js` (the news page box "More in your member area" and its guest version "More for members"), `js/90-router.js` (`presssrc`, `savesearch`: "Search saved in your library. You get an e-mail when new entries match."; the `ss-` change: "Saved: every week."). Data model: `docs/DATA_MODEL.md`, section "Release 6". The release adds three tables (`press_sources`, `press_items`, `digest_stop_links`) and two columns on `saved_searches`.
@@ -3496,6 +3538,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 ### [H] R6-21 Going live
 - Needs: R6-20, R6-15, R6-16, R6-17, R1-23, R2-26, question 1, question 2, question 3, question 5
 - Tobi: See `docs/HUMAN_TODO.md`, R6-21. Upload to live with its button on GitHub. Give the editors of R6-16 the role "Editor" if they do not have it. An editor enters the press sources on live and checks the first headlines the next morning. Save one search with your own account, set it to "Every week", and check a week later that the e-mail arrives and that "Unsubscribe" works.
+
+### [x] R6-22 A block of all e-mails loses no saved-search e-mail (2026-12-24)
+- Needs: R6-08
+- Can: Members get their saved-search e-mail later, not never.
+- Do: Only an answer that refuses the e-mail for good (550 to 554) counts, not a sign-in error at our own mailbox. Two members in a row are never skipped: the second one waits.
+- Test: A mail server that refuses everybody, a wrong mailbox password, and one member who is refused alone.
 
 ## Release 9: Atlas of esports research
 
@@ -3861,6 +3909,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Mockup: none
 - Do: A card "Page in the atlas" on the member's page in the admin area, with "Remove the link". One line in the members log, with numbers only. The member can link again.
 - Test: An admin can, every other role and a guest cannot; no name in the log.
+
+### [x] R9-36 A corrected author leaves the drawing of the atlas (2026-12-24)
+- Needs: R9-15
+- Can: A name that was removed does not stay readable in the files of the atlas.
+- Do: A change of the authors marks the files of the atlas as out of date.
+- Test: A work and an abstract: another title changes nothing, another author does.
 
 ### [H] R9-31 Import and release check on staging
 - Needs: R9-02, R9-11, R9-30

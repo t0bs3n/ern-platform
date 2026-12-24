@@ -277,6 +277,22 @@ class TwoFactorChallengeTest extends TestCase
         $this->get('/members/two-factor-challenge')->assertRedirect('/members/sign-in');
     }
 
+    /** R1-79: the very case the admin's button is for: the member waits on the code page while it is pressed. */
+    public function test_two_factor_removed_or_the_account_gone_during_the_challenge_leads_to_the_sign_in(): void
+    {
+        $user = $this->member();
+        foreach ([['code' => '123456'], ['recovery_code' => 'nope'], null] as $sent) {
+            $user->forceFill(['two_factor_secret' => encrypt('ABCDEFGHABCDEFGH'), 'two_factor_confirmed_at' => now()])->save();
+            $this->signInWithPassword();
+            $user->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null])->save();
+
+            $answer = $sent === null ? $this->get('/members/two-factor-challenge') : $this->post('/members/two-factor-challenge', $sent);
+            $answer->assertRedirect('/members/sign-in')->assertSessionHas('status', 'Please sign in again.');
+            $this->assertGuest();
+            $this->assertNull(session('login.id'));
+        }
+    }
+
     public function test_a_signed_in_member_cannot_open_the_challenge(): void
     {
         $user = $this->member();

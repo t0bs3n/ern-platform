@@ -33,7 +33,7 @@ final class SubmissionConflicts
 
     /**
      * What the review team's pages hide from this person (R5-43): their own submission, and one for which they declared a conflict
-     * of interest as the final editor. It follows the person, not the role: giving the role away opens nothing.
+     * of interest, as the final editor or by handing back a review (R5-45). It follows the person, not the role: giving the role away opens nothing.
      */
     public static function isHidden(User $user, Submission $submission): bool
     {
@@ -62,7 +62,7 @@ final class SubmissionConflicts
         return $texts;
     }
 
-    /** True when this person declared a conflict of interest as the final editor of this submission. */
+    /** True when this person declared a conflict of interest for this submission. */
     public static function declared(User $user, Submission $submission): bool
     {
         return DB::table('submission_editor_conflicts')->where('submission_id', $submission->id)->where('user_id', $user->id)->exists();

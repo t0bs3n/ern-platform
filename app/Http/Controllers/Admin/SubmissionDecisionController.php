@@ -4,14 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Conference\FinalDecision;
 use App\Conference\FinalDecisionException;
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DecisionRequest;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Models\User;
 use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The final decision of a submission (R5-10): save it, take over the reviewer comments, change it, hand it to an admin and back.
@@ -78,7 +81,12 @@ class SubmissionDecisionController extends Controller
             return $this->refused($refusal, $back);
         }
 
-        return $back->with('status', 'The final editor can decide again.');
+        // Who handed back a review of it because of a conflict stays out (R5-45).
+        $free = User::query()->whereRelation('roles', 'role', Role::FinalEditor->value)->whereNull('membership_ended_at')
+            ->whereNotIn('id', DB::table('submission_editor_conflicts')->where('submission_id', $submission->id)->select('user_id'))->exists();
+
+        return $back->with('status', $free ? 'The final editor can decide again.'
+            : 'The final editor handed back a review of this submission because of a conflict, so an admin or another final editor decides.');
     }
 
     /**

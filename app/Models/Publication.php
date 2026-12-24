@@ -84,9 +84,6 @@ class Publication extends Model
         'uk' => 'Ukrainian', 'ur' => 'Urdu', 'uz' => 'Uzbek', 'ta' => 'Tamil', 'vi' => 'Vietnamese',
     ];
 
-    /** Where the abstract of an entry came from (R2-27): the import table, a source, or the team. */
-    public const ABSTRACT_SOURCES = ['table', 'crossref', 'openalex', 'editor'];
-
     /** Where the details of an entry came from (shown in "About this entry"). */
     public const SOURCES = ['import', 'crossref', 'openalex', 'pubmed', 'manual', 'literature'];
 
@@ -119,9 +116,9 @@ class Publication extends Model
             $publication->slug ??= self::uniqueSlug($publication->authors, $publication->year);
             $publication->status ??= self::PUBLISHED;
         });
-        // Hidden, merged or judged: the files of the atlas are out of date (R9-15).
+        // Hidden, merged or judged, or an author corrected (R9-36): the files of the atlas are out of date (R9-15).
         static::updated(function (Publication $publication) {
-            if ($publication->wasChanged(['status', 'review'])) {
+            if ($publication->wasChanged(['status', 'review', 'authors'])) {
                 BuildStatus::stale();
             }
         });

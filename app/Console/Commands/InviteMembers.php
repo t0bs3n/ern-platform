@@ -10,6 +10,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Sleep;
@@ -58,13 +59,31 @@ class InviteMembers extends Command
             return self::SUCCESS;
         }
 
+        // One run at a time (R1-79). After a lost connection the old run may still be working on the server. The longest run (100
+        // invitations) is shorter than the lock, which ends by itself if a run was killed.
+        $lock = Cache::lock('invite-members', 900);
+        if (! $lock->get()) {
+            $this->error('Another run is still sending invitations. Nothing was sent. Wait 15 minutes, then run again.');
+
+            return self::FAILURE;
+        }
+        try {
+            return $this->sendBatch($batch, $waiting);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function sendBatch(int $batch, int $waiting): int
+    {
         $sent = 0;
         $unaddressed = 0;
         foreach ($this->waiting()->orderBy('id')->pluck('id') as $id) {
             if ($sent >= $batch) {
                 break;
             }
-            $member = User::find($id);
+            // Asked again before each e-mail: the member may have set a password, or another run may have sent it.
+            $member = $this->waiting()->whereKey($id)->first();
             if ($member === null) {
                 continue;
             }
@@ -80,7 +99,7 @@ class InviteMembers extends Command
                 // Most likely the mailbox limit. Stop here: the rest waits for the next run. No address in the log.
                 Log::warning('An invitation could not be sent.', ['member' => $member->id, 'error' => $e::class]);
                 $this->logRun($sent);
-                $this->error('Sent '.$sent.' invitations. The mail server refused the next one, so nothing more was sent. Wait, then run again. Still waiting: '.($waiting - $sent - $unaddressed).'.'.$this->unaddressed($unaddressed));
+                $this->error('Sent '.$sent.' invitations. The mail server refused the next one, so nothing more was sent. Wait, then run again. Still waiting: '.max(0, $this->waiting()->count() - $unaddressed).'.'.$this->unaddressed($unaddressed));
 
                 return self::FAILURE;
             }
@@ -91,7 +110,8 @@ class InviteMembers extends Command
         }
 
         $this->logRun($sent);
-        $left = $waiting - $sent - $unaddressed;
+        // Counted again: somebody may have set a password during the run.
+        $left = max(0, $this->waiting()->count() - $unaddressed);
         $text = $left > 0 ? 'Sent '.$sent.' invitations. Still waiting: '.$left.'.'
             : ($unaddressed > 0 ? 'Sent '.$sent.' invitations. No more can be sent.' : ($sent > 0 ? 'Sent '.$sent.' invitations. ' : '').'Every imported member has an invitation now.');
         $this->info($text.$this->unaddressed($unaddressed));

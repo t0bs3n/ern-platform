@@ -202,10 +202,10 @@ class SecondReviewTest extends TestCase
     {
         $admin = User::factory()->withRoles(Role::Admin)->create();
         $application = MembershipApplication::factory()->create(['first_name' => 'Ada', 'last_name' => 'Example', 'email' => 'ada.two@example.test']);
-        // Someone else takes the address "ada-example" at the very moment the new member is saved.
+        // Someone else takes the same address at the very moment the new member is saved.
         User::creating(function (User $user) {
-            if ($user->slug === 'ada-example' && ! User::where('slug', 'ada-example')->exists()) {
-                DB::table('users')->insert(['first_name' => 'Ada', 'last_name' => 'Example', 'slug' => 'ada-example',
+            if (str_starts_with((string) $user->slug, 'ada-example-') && ! User::where('email', 'ada.one@example.test')->exists()) {
+                DB::table('users')->insert(['first_name' => 'Ada', 'last_name' => 'Example', 'slug' => $user->slug,
                     'email' => 'ada.one@example.test', 'created_at' => now(), 'updated_at' => now()]);
             }
         });

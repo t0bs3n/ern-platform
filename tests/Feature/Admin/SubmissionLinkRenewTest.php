@@ -57,7 +57,7 @@ class SubmissionLinkRenewTest extends TestCase
         foreach ([$mail['text'], $mail['html']] as $body) {
             $this->assertStringContainsString('The conference team made a new link to the page of your submission '.$this->submission->reference.' for ERNC28.', $body);
             $this->assertStringContainsString('Links you received earlier no longer work.', $body);
-            $this->assertStringContainsString('Anyone with this link can see your submission. Do not forward it.', $body);
+            $this->assertStringContainsString('Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.', $body);
             $this->assertStringContainsString('Questions? Write to '.$team.'.', $body);
             $this->assertStringNotContainsString('If you did not expect', $body);
             foreach (['Zebrafish', 'Gwendolyn', 'Marsh', 'Example University', 'script'] as $word) {

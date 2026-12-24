@@ -160,10 +160,10 @@ class NewArticlesTest extends TestCase
         $this->actingAs(User::factory()->create())->get('/members/articles')->assertOk()->assertSee('New articles');
     }
 
-    public function test_a_member_whose_name_folds_to_a_reserved_word_gets_a_number(): void
+    public function test_a_member_whose_name_folds_to_a_reserved_word_gets_another_address(): void
     {
-        $this->assertSame('articles-2', User::uniqueSlug('Articles', ''));
-        $this->assertSame('press-2', User::uniqueSlug('Press', ''));
+        $this->assertMatchesRegularExpression('/\Aarticles-[a-z0-9]{6}\z/', User::uniqueSlug('Articles', ''));
+        $this->assertMatchesRegularExpression('/\Apress-[a-z0-9]{6}\z/', User::uniqueSlug('Press', ''));
     }
 
     public function test_guests_are_sent_to_sign_in_and_ended_members_are_refused(): void

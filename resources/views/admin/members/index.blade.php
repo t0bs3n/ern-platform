@@ -6,6 +6,7 @@
         @if ($open->isEmpty())
             <p class="x-muted">No applications wait for the board.</p>
         @else
+            <p class="x-small x-muted">The platform does not check who an applicant is. Before approving a well-known name, make sure the address belongs to that person.</p>
             <ul class="x-list">
                 @foreach ($open as $application)
                     <li class="x-item">
@@ -119,7 +120,7 @@
                             <tr>
                                 <td>{{ $member->full_name }}
                                     @if ($member->membership_end_requested_at)
-                                        <span class="x-tag x-grey" style="display:block;width:max-content;margin-top:.25rem">Left on {{ $member->membership_end_requested_at->format('j F Y') }}</span>
+                                        <span class="x-tag x-grey" style="display:block;width:max-content;margin-top:.25rem">Left on {{ $member->membership_end_requested_at->copy()->setTimezone(config('ern.event_timezone'))->format('j F Y') }}</span>
                                     @endif
                                 </td>
                                 <td>{{ $member->career_stage }}</td>

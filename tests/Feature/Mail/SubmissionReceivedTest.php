@@ -20,7 +20,7 @@ class SubmissionReceivedTest extends TestCase
 
         $mail->assertHasSubject('EXNEXT: your abstract EXNEXT-007 is submitted');
         foreach (['Hello,', 'An abstract for EXNEXT was submitted with this e-mail address. Its reference number is EXNEXT-007.', 'Open your submission page to follow the review',
-            'Anyone with this link can see your submission. Do not forward it.', 'If you did not submit an abstract', config('ern.conference_email'), 'Esports Research Network'] as $text) {
+            'Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.', 'If you did not submit an abstract', config('ern.conference_email'), 'Esports Research Network'] as $text) {
             $mail->assertSeeInHtml($text);
             $mail->assertSeeInText($text);
         }
@@ -74,7 +74,7 @@ class SubmissionReceivedTest extends TestCase
         $mail->assertDontSeeInHtml('Anyone with this link can see your submission');
         $mail->assertDontSeeInText('Anyone with this link can see your submission');
         // The default version is unchanged, so the line above could fail.
-        $this->mail()->assertSeeInText('Anyone with this link can see your submission. Do not forward it.');
+        $this->mail()->assertSeeInText('Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.');
         $this->assertNotInstanceOf(ShouldQueue::class, $mail);
     }
 }

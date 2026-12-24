@@ -27,7 +27,7 @@
             @if ($teaching)
                 <a href="{{ url('/admin/teaching/library') }}" class="btn btn-primary">Back to the teaching library</a>
             @else
-                <a href="{{ url('/') }}" class="btn btn-primary">Back to the start page</a>
+                <a href="{{ url('/') }}" class="btn btn-primary">Back to the home page</a>
             @endif
         </div>
     @endunless

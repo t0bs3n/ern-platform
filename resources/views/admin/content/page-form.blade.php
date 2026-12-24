@@ -6,7 +6,10 @@
         <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate
               action="{{ $editing ? route('admin.content.pages.update', $page) : route('admin.content.pages.store') }}">
             @csrf
-            @if ($editing) @method('PUT') @endif
+            @if ($editing)
+                @method('PUT')
+                <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($page, \App\Http\Controllers\Admin\PageController::FORM_COLUMNS) }}">
+            @endif
             <div class="x-row x-between">
                 <h2 class="x-card-h" style="margin:0">{{ $editing ? 'Edit page' : 'New page' }}</h2>
                 <a class="x-link" href="{{ route('admin.tab', 'content') }}">Back to the content</a>

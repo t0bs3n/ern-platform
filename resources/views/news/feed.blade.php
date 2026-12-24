@@ -1,3 +1,4 @@
+@php use App\Support\Xml; @endphp
 {!! '<'.'?xml version="1.0" encoding="UTF-8"?>' !!}
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
     <channel>
@@ -11,13 +12,13 @@
 @endif
 @foreach ($news as $post)
         <item>
-            <title>{{ $post->title }}</title>
+            <title>{{ Xml::text($post->title) }}</title>
             <link>{{ route('news.show', $post->slug) }}</link>
             <guid isPermaLink="true">{{ route('news.show', $post->slug) }}</guid>
             <pubDate>{{ $post->published_at->toRssString() }}</pubDate>
-            <description>{{ $post->summary }}</description>
+            <description>{{ Xml::text($post->summary) }}</description>
 @if ($post->category)
-            <category>{{ $post->category }}</category>
+            <category>{{ Xml::text($post->category) }}</category>
 @endif
         </item>
 @endforeach

@@ -8,7 +8,10 @@
 <form class="x-card x-stack" style="gap:1rem;max-width:44rem" method="POST" novalidate
     action="{{ $series === null ? route('admin.teaching.program.store') : route('admin.teaching.program.update', $series) }}">
     @csrf
-    @if ($series !== null) @method('PUT') @endif
+    @if ($series !== null)
+        @method('PUT')
+        <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($series, \App\Http\Controllers\Admin\LectureSeriesAdminController::FORM_COLUMNS) }}">
+    @endif
     <h2 class="x-card-h" style="margin:0">{{ $series === null ? 'New series' : 'Series '.$series->year }}</h2>
     @if ($locked)
         <p class="x-small x-muted" style="margin:0">The year and the time zone can change only in a draft series without lectures.</p>

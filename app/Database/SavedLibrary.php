@@ -105,22 +105,6 @@ final class SavedLibrary
         return isset($this->savedIds[$user->id][$publicationId]);
     }
 
-    /**
-     * Which of these publications the member has saved.
-     *
-     * @param  iterable<int>  $ids
-     * @return array<int, true>
-     */
-    public function savedAmong(User $user, iterable $ids): array
-    {
-        $ids = collect($ids)->all();
-
-        return $ids === [] ? [] : array_fill_keys(
-            DB::table('saved_publications')->where('user_id', $user->id)->whereIn('publication_id', $ids)->pluck('publication_id')->all(),
-            true
-        );
-    }
-
     /** For merging duplicates (R2-20): every member who saved $from now has $kept saved instead (a member who saved both keeps one row). */
     public function moveTo(Publication $from, Publication $kept): void
     {

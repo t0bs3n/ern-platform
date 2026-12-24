@@ -27,6 +27,8 @@ class EventController extends Controller
         return response($ics, 200, [
             'Content-Type' => 'text/calendar; charset=UTF-8',
             'Content-Disposition' => 'inline; filename="ern-events.ics"',
+            // As the news feed (R1-51).
+            'Cache-Control' => 'public, max-age=900',
         ]);
     }
 

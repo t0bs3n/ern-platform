@@ -18,6 +18,7 @@ use App\Models\AssemblyVote;
 use App\Models\AssemblyVoteExclusion;
 use App\Models\TeamMember;
 use App\Models\User;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -32,6 +33,9 @@ use Illuminate\View\View;
  */
 class AssemblyVoteController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['title', 'topic', 'places', 'board_part'];
+
     public const MAX_HITS = 20;
 
     private const SEARCHES = ['subject', 'candidate', 'left-out'];
@@ -70,7 +74,9 @@ class AssemblyVoteController extends Controller
 
     public function update(AssemblyVoteRequest $request, Assembly $assembly, AssemblyVote $vote, VoteSetup $setup): RedirectResponse
     {
-        return $this->answer($assembly, $vote, $setup->update($assembly, $vote, $request->values()), 'Vote saved.', true);
+        $unchanged = fn (AssemblyVote $draft) => SeenStamp::check($request, $draft, self::FORM_COLUMNS);
+
+        return $this->answer($assembly, $vote, $setup->update($assembly, $vote, $request->values(), $unchanged), 'Vote saved.', true);
     }
 
     public function subject(Request $request, Assembly $assembly, AssemblyVote $vote, VoteSetup $setup): RedirectResponse

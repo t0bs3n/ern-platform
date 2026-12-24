@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Atlas\BuildStatus;
+use App\Atlas\PersonMatch;
 use App\Atlas\Work;
 use App\Casts\KeyedRows;
 use App\Teaching\Recording;
@@ -110,10 +111,19 @@ class ConferenceAbstract extends Model
                 }
             }
         });
+        // R9-36: with a removed name goes the person of that name.
+        static::updating(function (self $abstract): void {
+            if ($abstract->isDirty('authors')) {
+                $abstract->dropRemovedAuthors((array) $abstract->getOriginal('authors'));
+            }
+        });
         // R9-15: an abstract that was taken down must not be readable in the files of the atlas any longer.
         static::updated(function (self $abstract): void {
             if ($abstract->wasChanged('status')) {
                 $abstract->getOriginal('status') === self::PUBLISHED ? BuildStatus::close() : BuildStatus::stale();
+            } elseif ($abstract->wasChanged('authors')) {
+                // R9-36: a name that was corrected or removed leaves the files of the atlas with the next build.
+                BuildStatus::stale();
             }
         });
         static::deleted(function (self $abstract): void {
@@ -234,5 +244,26 @@ class ConferenceAbstract extends Model
     public function formatLabel(): string
     {
         return self::FORMATS[$this->format] ?? (string) $this->format;
+    }
+
+    /**
+     * Ends the connection with every person who was among the authors before and is not any more (R9-36). A short or a full first
+     * name, an accent or a title before the name is still the same person; another first name is not. After that an import
+     * does not connect people here again.
+     *
+     * @param  array<mixed>  $before
+     */
+    private function dropRemovedAuthors(array $before): void
+    {
+        $among = fn (Researcher $person, array $names): bool => array_filter($names, fn ($name) => is_string($name) && PersonMatch::isWrittenAs($person, $name)) !== [];
+        // Locked, so that an objection of one of them comes before or after, never in between.
+        $people = $this->researchers()->lockForUpdate()->get();
+        $stay = $people->reject(fn (Researcher $person) => $among($person, $before) && ! $among($person, $this->authors ?? []));
+        if ($stay->count() === $people->count()) {
+            return;
+        }
+        $this->setPeople(array_map(intval(...), $stay->modelKeys()));
+        // Saved with the authors: this runs just before.
+        $this->setAttribute('people_by_hand', true);
     }
 }

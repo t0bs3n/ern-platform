@@ -114,7 +114,7 @@ class SubmitStoreTest extends TestCase
         $mail->assertDontSeeInHtml('2027-11-10');
         $mail->assertSeeInHtml('Open my submission page');
         foreach (['Hello,', 'Thank you. An abstract for EXNEXT was submitted with this e-mail address. Its reference number is EXNEXT-001.', 'Open your submission page to follow the review',
-            'Anyone with this link can see your submission. Do not forward it.', 'If you did not submit an abstract, ignore this e-mail or write to '.config('ern.conference_email').' and we delete it.', 'Esports Research Network'] as $text) {
+            'Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.', 'If you did not submit an abstract, ignore this e-mail or write to '.config('ern.conference_email').' and we delete it.', 'Esports Research Network'] as $text) {
             $mail->assertSeeInHtml($text);
             $mail->assertSeeInText($text);
         }

@@ -51,7 +51,7 @@ class AssembliesSlugMigrationTest extends TestCase
     public function test_assemblies_is_reserved_for_new_slugs(): void
     {
         $this->assertContains('assemblies', User::RESERVED_SLUGS);
-        $this->assertSame('assemblies-2', User::uniqueSlug('Assemblies', ''));
+        $this->assertMatchesRegularExpression('/\Aassemblies-[a-z0-9]{6}\z/', User::uniqueSlug('Assemblies', ''));
     }
 
     public function test_the_migration_changes_nothing_without_such_a_member(): void

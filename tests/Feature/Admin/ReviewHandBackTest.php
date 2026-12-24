@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\LogLines;
+use App\Conference\FinalDecision;
 use App\Conference\SubmissionConflicts;
 use App\Enums\Role;
 use App\Models\Conference;
@@ -48,7 +49,7 @@ class ReviewHandBackTest extends TestCase
 
         $this->actingAs($this->reviewer)->get($this->url())->assertOk()
             ->assertSee('Hand this review back?')
-            ->assertSee('The conference team chooses someone else. You are not asked for a reason.')
+            ->assertSee('The conference team chooses someone else. You are not asked for a reason. Afterward you no longer see this submission, in any role.')
             ->assertSee('Hand back the review')->assertSee('Cancel')
             ->assertSee('href="'.route('admin.conference.reviews.show', $this->row).'"', false)
             ->assertDontSee('name="reason"', false)->assertDontSee('<textarea', false);
@@ -79,6 +80,77 @@ class ReviewHandBackTest extends TestCase
 
         $this->followingRedirects()->actingAs($this->reviewer)->post($this->url('/conflict'))->assertNotFound();
         $this->actingAs($this->reviewer)->get('/admin/conference/reviews')->assertOk()->assertSee('You have no reviews yet.');
+    }
+
+    /** R5-45: the conflict belongs to the person, whatever other role they hold. */
+    public function test_who_hands_back_a_review_is_out_of_the_submission_in_every_role(): void
+    {
+        $other = User::factory()->withRoles(Role::Reviewer)->create();
+        SubmissionReview::factory()->create(['submission_id' => $this->submission->id, 'reviewer_id' => $other->id, 'status' => 'done',
+            'recommendation' => 'accept', 'comments' => 'Wombat Secret Words', 'completed_at' => now()]);
+        $page = '/admin/conference/ernc28/submissions/'.$this->submission->id;
+
+        foreach ([Role::FinalEditor, Role::ConferenceTeam, Role::Admin] as $role) {
+            $person = User::factory()->withRoles(Role::Reviewer, $role)->create();
+            $row = SubmissionReview::factory()->create(['submission_id' => $this->submission->id, 'reviewer_id' => $person->id]);
+            $this->flushSession();
+            $this->actingAs($person)->get($page)->assertOk();
+
+            $this->post('/admin/conference/reviews/'.$row->id.'/conflict')->assertRedirect(route('admin.conference.reviews.index'));
+
+            $this->get($page)->assertForbidden();
+            $this->put($page.'/decision', ['outcome' => 'reject', 'message' => 'No'])->assertForbidden();
+            $this->get('/admin/conference/ernc28/submissions')->assertOk()->assertSee(SubmissionConflicts::DECLARED);
+        }
+        $this->assertDatabaseCount('submission_decisions', 0);
+        $this->assertFalse((bool) $this->submission->fresh()->editor_conflict);
+
+        // Somebody else still decides.
+        $this->flushSession();
+        $this->actingAs(User::factory()->withRoles(Role::FinalEditor)->create())->get($page)->assertOk()->assertSee('Wombat Secret Words');
+    }
+
+    /** "Let the final editor decide again" is meant for the editor who set the mark, never for a reviewer who handed back. */
+    public function test_letting_the_final_editor_decide_again_does_not_bring_back_a_reviewer_with_a_conflict(): void
+    {
+        $page = '/admin/conference/ernc28/submissions/'.$this->submission->id;
+        $this->reviewer->roles()->create(['role' => Role::FinalEditor]);
+        $this->actingAs($this->reviewer->fresh())->post($this->url())->assertRedirect();
+        $editor = User::factory()->withRoles(Role::FinalEditor)->create();
+        $decisions = app(FinalDecision::class);
+        $this->assertTrue($decisions->declareConflict($this->submission->fresh(), $editor));
+
+        $this->assertTrue($decisions->clearConflict($this->submission->fresh(), User::factory()->withRoles(Role::Admin)->create()));
+
+        $this->assertFalse(SubmissionConflicts::declared($editor, $this->submission));
+        $this->assertTrue(SubmissionConflicts::declared($this->reviewer, $this->submission));
+        $this->flushSession();
+        $this->actingAs($this->reviewer->fresh())->get($page)->assertForbidden();
+    }
+
+    /** An editor with an open review hands it back by declaring the conflict. The admin is told that this editor stays out. */
+    public function test_the_admin_is_told_when_no_final_editor_can_come_back(): void
+    {
+        $this->reviewer->roles()->create(['role' => Role::FinalEditor]);
+        $this->assertTrue(app(FinalDecision::class)->declareConflict($this->submission->fresh(), $this->reviewer->fresh()));
+
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->delete('/admin/conference/ernc28/submissions/'.$this->submission->id.'/editor-conflict')
+            ->assertSessionHas('status', 'The final editor handed back a review of this submission because of a conflict, so an admin or another final editor decides.');
+        $this->assertTrue(SubmissionConflicts::declared($this->reviewer, $this->submission));
+    }
+
+    public function test_reviews_handed_back_before_the_update_count_too(): void
+    {
+        $this->row->forceFill(['status' => 'conflict'])->save();
+        $ended = User::factory()->withRoles(Role::Reviewer)->create(['membership_ended_at' => now()]);
+        SubmissionReview::factory()->create(['submission_id' => $this->submission->id, 'reviewer_id' => $ended->id, 'status' => 'conflict']);
+        $migration = require database_path('migrations/2027_02_11_100000_add_reviewer_conflicts_to_submission_editor_conflicts.php');
+
+        $migration->up();
+        $migration->up();
+
+        $this->assertDatabaseCount('submission_editor_conflicts', 1);
+        $this->assertTrue(SubmissionConflicts::declared($this->reviewer, $this->submission));
     }
 
     public function test_handed_back_reviewer_is_never_offered_again(): void

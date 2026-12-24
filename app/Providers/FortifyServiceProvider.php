@@ -71,7 +71,6 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::requestPasswordResetLinkView(fn () => view('auth.forgot-password'));
         Fortify::resetPasswordView(fn (Request $request) => view('auth.reset-password', [
             'token' => $request->route('token'),
-            'email' => Input::text($request->query('email', '')),
         ]));
 
         // Only approved members with a password sign in. Everyone else gets the same

@@ -8,6 +8,7 @@ use App\Models\LectureSeries;
 use App\Models\SeriesLecture;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
+use App\Support\SeenStamp;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,9 @@ use Illuminate\View\View;
  */
 class SeriesLectureAdminController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['number', 'starts_at', 'minutes', 'topic', 'topic_description', 'questions', 'teaching_unit_id'];
+
     public function store(SeriesLectureRequest $request, LectureSeries $series): RedirectResponse
     {
         try {
@@ -59,6 +63,7 @@ class SeriesLectureAdminController extends Controller
                 $lockedSeries = LectureSeries::query()->lockForUpdate()->findOrFail($series->id);
                 $this->refuseIfChanged($lockedSeries, $series);
                 $locked = SeriesLecture::query()->lockForUpdate()->findOrFail($lecture->id);
+                SeenStamp::check($request, $locked, self::FORM_COLUMNS);
                 $values = $request->lectureValues();
                 if ($lockedSeries->isPublished() && $values['number'] !== $locked->number) {
                     throw new SeriesRefused('number', SeriesLectureRequest::NUMBER_FIXED);

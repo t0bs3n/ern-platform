@@ -12,7 +12,7 @@
     @else
         <p>Open your submission page to follow the review: <a href="{{ $link }}">Open my submission page</a></p>
         <p style="word-break: break-all;">{{ $link }}</p>
-        <p>Anyone with this link can see your submission. Do not forward it.</p>
+        <p>Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.</p>
     @endif
     <p>If you did not submit an abstract, ignore this e-mail or write to {{ $team }} and we delete it.</p>
     <p>Esports Research Network</p>

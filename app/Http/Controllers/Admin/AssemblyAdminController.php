@@ -12,6 +12,7 @@ use App\Models\AssemblyVote;
 use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,9 @@ use Illuminate\View\View;
  */
 class AssemblyAdminController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['title', 'format', 'starts_at', 'timezone', 'place', 'video_link', 'agenda', 'names_statutes', 'names_dissolution', 'names_merger', 'names_legal_form', 'board_message'];
+
     public const LOCKED_MESSAGE = 'The invitation has gone out. Nothing was saved. To change date, place or agenda, cancel this assembly and invite again.';
 
     public const CANCELED_MESSAGE = 'This assembly was canceled. It can no longer be changed.';
@@ -93,6 +97,7 @@ class AssemblyAdminController extends Controller
                 if ($request->carriesLockedInput()) {
                     return self::LOCKED_MESSAGE;
                 }
+                SeenStamp::check($request, $locked, self::FORM_COLUMNS);
                 $locked->forceFill($request->openValues())->save();
 
                 return null;
@@ -101,6 +106,7 @@ class AssemblyAdminController extends Controller
             if (! $assembly->isDraft()) {
                 return 'The assembly changed in the meantime. Reload the page.';
             }
+            SeenStamp::check($request, $locked, self::FORM_COLUMNS);
             $locked->forceFill($request->draftValues())->save();
 
             return null;

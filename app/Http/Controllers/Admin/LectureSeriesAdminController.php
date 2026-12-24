@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\LectureSeriesRequest;
 use App\Models\LectureSeries;
 use App\Models\TeachingLog;
 use App\Models\TeachingUnit;
+use App\Support\SeenStamp;
 use App\Teaching\ProgramPlan;
 use App\Teaching\ProposalNews;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -24,6 +25,9 @@ use Illuminate\View\View;
  */
 class LectureSeriesAdminController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['year', 'timezone', 'schedule_note', 'takes_proposals', 'call_closes_on', 'selection_period', 'answer_by', 'dates_agreed_by', 'across_questions'];
+
     public function show(Request $request): View
     {
         $all = LectureSeries::query()->orderByDesc('year')->get(['id', 'year', 'status']);
@@ -91,6 +95,7 @@ class LectureSeriesAdminController extends Controller
         try {
             $series = DB::transaction(function () use ($request, $series): LectureSeries {
                 $locked = $this->lock($series);
+                SeenStamp::check($request, $locked, self::FORM_COLUMNS);
                 $values = $request->settings();
                 if ($values['takes_proposals'] && ($other = $this->otherTakingProposals($locked->id)) !== null) {
                     throw new SeriesRefused('takes_proposals', 'Another series takes proposals: '.$other.'. Switch it off there first.');

@@ -4,7 +4,6 @@ namespace App\Conference;
 
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
-use App\Models\ConferenceSession;
 use App\Models\ConferenceSlot;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -257,11 +256,5 @@ final class MemberAgenda
             ->select('conference_slots.id');
 
         return DB::table('conference_agenda_items')->whereIn('conference_slot_id', $old)->delete();
-    }
-
-    /** Used by ConferenceSession (kind "break") so the rule has one name. */
-    public static function isBreak(ConferenceSession $session): bool
-    {
-        return $session->kind === 'break';
     }
 }

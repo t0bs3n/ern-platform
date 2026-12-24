@@ -81,7 +81,7 @@ final class ReapplyStoppedDigests
     {
         $count = DB::table('saved_searches')->whereIn('email_frequency', [SavedSearch::WEEK, SavedSearch::MONTH])
             ->update(['digest_checked_at' => now()]);
-        SystemValue::forget(SystemValue::DIGESTS_PAUSED_AT, SystemValue::DIGESTS_REFUSED_USER, SystemValue::DIGESTS_REFUSED_RUNS);
+        SystemValue::forget(...SearchDigestSender::REFUSAL_VALUES);
 
         return $count;
     }

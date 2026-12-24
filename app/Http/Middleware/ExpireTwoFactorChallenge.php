@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -22,6 +23,13 @@ class ExpireTwoFactorChallenge
             $session->forget(['login.id', 'login.remember', 'login.challenged_at']);
 
             return redirect()->route('login')->with('status', 'The sign-in took too long. Please sign in again.');
+        }
+
+        // An admin removed the two-factor sign-in, or the account ended, while the code page was open (R1-79). There is no code to ask for.
+        if ($session->has('login.id') && User::query()->find($session->get('login.id'))?->hasEnabledTwoFactorAuthentication() !== true) {
+            $session->forget(['login.id', 'login.remember', 'login.challenged_at']);
+
+            return redirect()->route('login')->with('status', 'Please sign in again.');
         }
 
         return $next($request);

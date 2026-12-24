@@ -48,6 +48,12 @@ class SystemValue extends Model
 
     public const DIGESTS_REFUSED_RUNS = 'digests_refused_runs';
 
+    /** The member who was skipped last because of refusals, until the next e-mail goes out (R6-22). */
+    public const DIGESTS_LAST_SKIPPED = 'digests_last_skipped';
+
+    /** The last refused try while one member after the other is refused (R6-22). */
+    public const DIGESTS_TRIED_AT = 'digests_tried_at';
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;

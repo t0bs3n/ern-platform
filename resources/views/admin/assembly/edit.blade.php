@@ -58,6 +58,7 @@
                 @csrf
                 @if ($assembly !== null)
                     @method('PUT')
+                    <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($assembly, \App\Http\Controllers\Admin\AssemblyAdminController::FORM_COLUMNS) }}">
                 @endif
                 <x-field name="title" label="Title" :value="old('title', $assembly?->title)" mark="required" />
                 @if ($draft)

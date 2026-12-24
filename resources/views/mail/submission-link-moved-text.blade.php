@@ -12,7 +12,7 @@ The conference team made a new link to the page of your submission {{ $reference
 Links you received earlier no longer work.
 
 @endif
-Anyone with this link can see your submission. Do not forward it.
+Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.
 
 @if ($reason === 'address')
 If you did not expect this e-mail, write to {{ $team }}.

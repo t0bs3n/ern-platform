@@ -312,3 +312,15 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-30: The check sheet for release 9: 27 tasks for a tester on staging.
 - 2026-12-24 R1-75: If a restore cannot know what a member had switched off, for example after a total loss of the database, it hides their photo, directory entry, Discord name and atlas link.
 - 2026-12-24 R9-35: Admins can remove a wrong link between a member and a person in the atlas.
+- 2026-12-24 R1-76: If a line of the settings file on the server cannot be read, the upload stops with a plain message. The value itself never appears in the public log.
+- 2026-12-24 R1-77: Every new address of a member page ends with six random characters, so nobody can find out from a taken address that a hidden member exists.
+- 2026-12-24 R1-78: Twelve more forms in the admin area refuse to overwrite what somebody else saved in the meantime.
+- 2026-12-24 R1-79: Invitations are never sent twice by two runs at once, the code page leads back to the sign-in when two-factor was removed, and dates and texts are corrected.
+- 2026-12-24 R1-80: The check sheets, the privacy policy draft and the list for Tobi say what is built today. Unused code is gone.
+- 2026-12-24 R3-36: A speaker's permission given on paper is still marked "on paper" when the teaching unit is made again.
+- 2026-12-24 R5-45: Whoever hands back a review because of a conflict of interest no longer sees the submission in any other role and cannot decide about it.
+- 2026-12-24 R6-22: If the mail server refuses all our e-mails, saved-search e-mails wait instead of being skipped.
+- 2026-12-24 R9-36: When an author of a work or an abstract is corrected, the files of the atlas are made again within a quarter of an hour.
+- 2026-12-24 R1-46: New log files are readable by their owner only, the form for a new password has a limit, and the Members tab says what the platform does not check.
+- 2026-12-24 R1-50: News images are saved again without place, camera and other hidden data.
+- 2026-12-24 R1-51: The link for a new password no longer holds the e-mail address, the news feed survives odd characters, and both public feeds may be kept for 15 minutes.

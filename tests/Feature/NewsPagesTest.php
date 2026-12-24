@@ -166,4 +166,20 @@ class NewsPagesTest extends TestCase
     {
         $this->get('/news')->assertSee('<link rel="alternate" type="application/rss+xml" title="ERN News" href="'.url('/feed/news.xml').'">', false);
     }
+
+    /** R1-51: a character that XML does not allow must not break the feed for everybody. */
+    public function test_the_feed_stays_valid_and_may_be_kept_for_a_quarter_of_an_hour(): void
+    {
+        News::query()->forceDelete();
+        (new News)->forceFill(['slug' => 'odd', 'title' => "Odd\x0B & title", 'summary' => "A\x01 summary", 'category' => "Ne\x08ws", 'body' => 'x', 'status' => News::PUBLISHED, 'published_at' => now()->subHour()])->save();
+
+        $answer = $this->get('/feed/news.xml')->assertOk();
+        $xml = simplexml_load_string($answer->getContent());
+
+        $this->assertNotFalse($xml);
+        $this->assertStringContainsString('& title', (string) $xml->channel->item[0]->title);
+        foreach ([$answer, $this->get('/events.ics')->assertOk()] as $feed) {
+            $this->assertSame('max-age=900, public', $feed->headers->get('Cache-Control'));
+        }
+    }
 }

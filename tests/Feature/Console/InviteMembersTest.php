@@ -105,6 +105,41 @@ class InviteMembersTest extends TestCase
         $this->assertSame(2, MemberAdminLog::where('action', 'invitations_sent')->count(), 'a run that sent nothing writes no line');
     }
 
+    public function test_a_member_who_sets_a_password_or_was_invited_during_the_run_gets_no_invitation(): void
+    {
+        [$first, $second, $third, $fourth] = $this->imported(4)->all();
+        Sleep::whenFakingSleep(function () use ($second, $third): void {
+            $second->forceFill(['password' => 'a-new-password'])->saveQuietly();
+            $third->forceFill(['invited_at' => now()])->saveQuietly();
+        });
+
+        [$code, $out] = $this->invite();
+
+        $this->assertSame(0, $code, $out);
+        Mail::assertSent(MemberInvitation::class, 2);
+        Mail::assertSent(MemberInvitation::class, fn (MemberInvitation $m) => $m->hasTo($first->email));
+        Mail::assertSent(MemberInvitation::class, fn (MemberInvitation $m) => $m->hasTo($fourth->email));
+        $this->assertStringContainsString('Sent 2 invitations. Every imported member has an invitation now.', $out);
+    }
+
+    public function test_only_one_run_sends_at_a_time(): void
+    {
+        $this->imported(2);
+        $inner = null;
+        Sleep::whenFakingSleep(function () use (&$inner): void {
+            $inner ??= $this->invite();
+        });
+
+        [$code] = $this->invite();
+
+        $this->assertSame(0, $code);
+        $this->assertSame(1, $inner[0]);
+        $this->assertStringContainsString('Another run is still sending invitations. Nothing was sent.', $inner[1]);
+        Mail::assertSent(MemberInvitation::class, 2);
+        // The lock is free again.
+        $this->assertSame(0, $this->invite()[0]);
+    }
+
     public function test_members_with_a_password_ended_or_not_imported_are_not_invited(): void
     {
         $waiting = $this->imported(1)->first();
