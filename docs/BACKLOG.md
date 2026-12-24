@@ -3686,6 +3686,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - From R9-11: remove the stop for live from the guard of `import-literature.yml` and turn its test round. Take "Live is closed until R9-14 is built" out of `docs/DEPLOY.md` and the sentence about it out of R9-32 in `docs/HUMAN_TODO.md`.
   - From R9-08: the objections are applied again before `ern:delete-old-researchers` runs in the restore.
   - From R9-15: the restore drops the files already. The objections must still be applied before the site opens.
+  - From R9-13: record "objected" in `Objection::store()` after the commit, also for people whom the import inserts in bulk; "shown" in `PeopleDesk::show()`. A deleted row can come back as objected after a restore: then an admin deletes it again, and the texts must say so.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 
 ### [ ] R9-15 The files of the atlas, every night
@@ -3780,6 +3781,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor finds a researcher's works and co-authors without the drawing.
 - Mockup: `atlas/atlas.js` (panel of a person)
 - Do: `/atlas/people` (A to Z, 100 a page, search field) and `/atlas/people/{slug}`: institution, topics, "Publishes with", works. "The number of works says nothing about quality. People with the same name can be mixed up." with the link to R9-24. Both send `noindex`, because the platform should not become the first search result for a name. No ORCID, no profile text, no picture.
+  - From R9-13: test that the address of a person answers 404 right after "Take out for good".
 - Test: public from four works on; held, objected and unknown answer 404 alike; `noindex` on every answer, also on live; no member data in the page for a guest; the author's works that are hidden are not counted.
 
 ### [ ] R9-24 "Report a problem" and "I do not want to be listed"
@@ -3791,6 +3793,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `GET` and `POST /atlas/report`, with `?person=<slug>` or `?work=<slug>`. Choice: "Something is wrong", "A work is missing", "These works are by different people", "I do not want to be listed". A note is required except for the last one. The hidden field and the limiter of R2-14, CSRF on.
   - Text at the objection: what goes, what stays, that no reason is needed, that nothing about the sender is stored and so there is no answer, and `board@esportsresearch.net` for an answer. Thanks: "Thank you. The Database Lead reads your note and takes the name out."
   - Admin reports list: objections first, with a link to the person's page (R9-13). A waiting objection shows on the overview of the Database Lead and of the admins. Nothing happens to a person by itself, so nobody can take somebody else out unseen.
+  - From R9-13: the page of a person is `admin.database.people.show`. A new foreign key to `researchers` fails `ObjectionTest::test_every_table_that_points_to_a_person_is_known` until the table has its rule for an objection.
 - Test: each kind, with and without scripts; an unknown or hidden person gives the general form; nothing about the sender in the table, the log or the session; the limit; a robot's post stores nothing; the overview line; the note is escaped; only `manage-database` sees it; deleted 30 days after closing.
 
 ### [ ] R9-25 "This is me" for members
@@ -3802,6 +3805,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - On a person's page, for signed-in members without a link: "This is me" with a confirmation. Under My details: "Your page in the atlas" with "Remove the link". One member per person: a person already linked says so and points to the admins.
   - Members see "Member of ERN: open the researcher page" when the linked member is in the directory. Guests and search engines see nothing, the page's cache rules stay `no-store` for members.
   - "Download my data", `AnonymizeMember`, `MemberSwitches` (word `atlas`), and the end at an objection.
+  - From R9-13: remove the link of the member in `Objection::store()`, with a test and the same order of locks, and add a sentence to the confirmation page. The test named under R9-24 fails until then.
 - Test: guest sees no trace; a member not in the directory is not shown; another member's link cannot be removed; two members at once; ended membership; restore keeps a removed link away; the generated files never change through a link; the import never writes it.
 
 ### [ ] R9-26 Speed with 12,000 works

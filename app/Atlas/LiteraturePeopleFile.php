@@ -57,6 +57,22 @@ final class LiteraturePeopleFile
             unknownMessage: 'The file has a column the import does not know (column %d). Remove it and try again. Nothing was imported.', maxBytes: self::MAX_BYTES);
     }
 
+    /** What is wrong with a name, as a fixed word, or null. The form under People uses it too (R9-13). */
+    public static function nameProblem(?string $name, ?string $familyName): ?string
+    {
+        return match (true) {
+            $name === null => 'name missing',
+            mb_strlen($name) > 150 => 'name too long',
+            preg_match('/\p{L}/u', $name) !== 1 => 'name without letters',
+            str_contains($name, ',') => 'comma in name',
+            preg_match('/\A(?:dr|prof|professor|mr|mrs|ms)\b/iu', $name) === 1 => 'title in name',
+            $familyName === null => 'family name missing',
+            mb_strlen($familyName) > 100 => 'family name too long',
+            preg_match('/\p{L}/u', $familyName) !== 1 => 'family name without letters',
+            default => null,
+        };
+    }
+
     /**
      * @param  array<string, ?string>  $cells
      * @return array{person: string, name: string, family_name: string, institution: ?string, orcid: ?string, objected: bool}|string
@@ -72,14 +88,7 @@ final class LiteraturePeopleFile
         return match (true) {
             $cells['person'] === null => 'person id missing',
             preg_match(self::ID, $cells['person']) !== 1 => 'person id not in the form',
-            $cells['name'] === null => 'name missing',
-            mb_strlen($cells['name']) > 150 => 'name too long',
-            preg_match('/\p{L}/u', $cells['name']) !== 1 => 'name without letters',
-            str_contains($cells['name'], ',') => 'comma in name',
-            preg_match('/\A(?:dr|prof|professor|mr|mrs|ms)\b/iu', $cells['name']) === 1 => 'title in name',
-            $cells['family_name'] === null => 'family name missing',
-            mb_strlen($cells['family_name']) > 100 => 'family name too long',
-            preg_match('/\p{L}/u', $cells['family_name']) !== 1 => 'family name without letters',
+            ($problem = self::nameProblem($cells['name'], $cells['family_name'])) !== null => $problem,
             mb_strlen((string) $cells['institution']) > 200 => 'institution too long',
             $cells['orcid'] !== null && preg_match(Researcher::ORCID, $cells['orcid']) !== 1 => 'ORCID not in the form',
             ! in_array($objected, ['', 'yes'], true) => 'objected not yes or empty',

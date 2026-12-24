@@ -20,6 +20,7 @@
                         <a class="x-link" href="{{ route('admin.database.entries') }}">Back to the entries</a>
                     </div>
                     @include('admin.database._fields', ['entry' => $publication])
+                    @include('admin.database._people', ['entry' => $publication] + $atlasPeople)
                     <div class="x-row">
                         <button class="btn btn-primary" type="submit">Save</button>
                         @if (ReviewList::waits($publication))

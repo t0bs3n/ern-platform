@@ -1777,6 +1777,8 @@ What an objection does not change (question 1): the name in the author line of t
 
 **As built by R9-10.** The abstracts file fills `literature_id`, `method`, topics, themes, countries and people of ERN abstracts, only where they are empty, never the status or a date, and creates nothing. The mark `people_by_hand` counts here too. The links file replaces `work_links` as a whole. The ids are stored as the file gives them, also those of hidden and merged entries: R9-15 follows the merges and leaves out what is not public.
 
+**As built by R9-13.** No migration. `/admin/database/people` (Database Lead and admins) lists the people. `App\Atlas\PeopleDesk` holds the rules, `App\Atlas\EntryPeople` the choice in the editor of an entry. Every decision carries a mark of what the page showed (name, institution, state, works, similar people who objected), and an older page changes nothing. Somebody who objected is found by a search only. ERN abstracts that are not public are counted but not named. Separating works sets `people_by_hand` on each work, and at least one work stays, because the row keeps the id of the literature database. An admin deletes the row of a person who objected after the password check. The linked member (`users.researcher_id`) does not exist yet: R9-25 adds it with its rule.
+
 **As built by R9-09.** Migration `2027_02_07_100000_add_people_by_hand.php`: `people_by_hand` (boolean, false) on `publications` and `conference_abstracts`. The Database Lead's changes by hand set it (R9-13). The import never adds people to a marked work, also when it has none, and never sets the mark. In a merge a marked kept entry keeps its list; a kept entry without mark and without people takes the list and the mark of the other one.
 
 The import (`ern:import-literature people|works`, layout in `docs/DEPLOY.md`):
@@ -1814,7 +1816,7 @@ The 2,718 unclear works are hidden publications with a review list of their own 
 
 As built by R9-12 (migration `2027_02_08_100000`): `App\Database\ReviewList` holds every rule. Only `open` and `published`, or `unclear` and `hidden`, can be decided. A decision reads the row under its lock and compares two marks of the page: `seen` (review, status, reviewed_at) always, `seen_topics` for "Belongs" only. "Unclear" on an unclear work records that a person looked: it moves to the end of the list. `added_at` is never touched. "Undo" works for 7 days, as long as `review_before` stands: hiding, showing, merging and a new publishing from the queue empty it. It compares the mark `seen` too, so an old page cannot undo the later decision of a colleague. "Show again" under Entries carries `seen_review` for the same reason. The undo brings back the earlier `reviewed_at`, but nobody as `reviewed_by`, and the earlier topics only when nobody changed them since. Hiding and showing under Entries read the row under its lock too. An article in the daily queue whose DOI is an `unclear` hidden work says so; "Publish" then marks it as a duplicate and publishes nothing. An undo in the log is `undone` with the undone word as `detail`.
 
-`database_log` gets the actions `reviewed`, `review_out`, `review_unclear`, `person_objected`, `person_shown`, `person_unlinked`, `literature_imported` (no name, ids and counts only).
+`database_log` gets the actions `reviewed`, `review_out`, `review_unclear`, `person_objected`, `person_shown`, `person_unlinked`, `person_deleted`, `literature_imported` (no name, ids and counts only).
 
 ### The generated files
 

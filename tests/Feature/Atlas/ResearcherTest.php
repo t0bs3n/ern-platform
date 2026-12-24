@@ -189,7 +189,9 @@ class ResearcherTest extends TestCase
                     // R9-10: reads which abstracts have people already. It writes through WorkRows.
                     'ImportErnAbstracts.php',
                     // R9-15: the first two only read; the third deletes rows whose work is gone.
-                    'PublicWorks.php', 'AtlasBuilder.php', 'OrphanRows.php'], $name);
+                    'PublicWorks.php', 'AtlasBuilder.php', 'OrphanRows.php',
+                    // R9-13: only reads and counts. It writes through setPeople() and Objection.
+                    'PeopleDesk.php'], $name);
             }
         }
         $this->assertGreaterThanOrEqual(5, $checked);
