@@ -324,3 +324,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R1-46: New log files are readable by their owner only, the form for a new password has a limit, and the Members tab says what the platform does not check.
 - 2026-12-24 R1-50: News images are saved again without place, camera and other hidden data.
 - 2026-12-24 R1-51: The link for a new password no longer holds the e-mail address, the news feed survives odd characters, and both public feeds may be kept for 15 minutes.
+- 2026-12-24 R1-81: Broken characters and double clicks end in a sentence, never in an error page, and a double click sends a form once.

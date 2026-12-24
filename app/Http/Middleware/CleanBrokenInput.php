@@ -22,7 +22,7 @@ class CleanBrokenInput
         }
 
         // The framework's own sign-in and password forms expect one e-mail address, never a list.
-        if (is_array($request->request->all()['email'] ?? null)) {
+        if ($request->is('members/sign-in', 'members/forgot-password', 'members/reset-password') && is_array($request->request->all()['email'] ?? null)) {
             $request->request->remove('email');
         }
 

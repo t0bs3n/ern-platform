@@ -862,6 +862,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: Check sheets 1 and 2, the draft of the privacy policy (sections 10 and 11), `docs/HUMAN_TODO.md`, and four unused pieces of code.
 - Test: All tests still pass.
 
+### [x] R1-81 Broken input and double clicks (2026-12-24)
+- Needs: R1-80
+- Can: Whoever sends broken characters, or clicks a button twice, gets a sentence and never an error page.
+- Do: Broken characters get "Bad request", null characters are taken out of pasted text, a list where a text belongs never breaks a page. A form is sent once, also when somebody clicks twice. If two people in the admin area save the same new thing at the same moment, the second one is told so and keeps what they typed.
+- Test: Every one of these cases, on public pages, for members and in the admin area.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

@@ -245,7 +245,7 @@ class AtlasPeoplePagesTest extends TestCase
         $this->get('/atlas/people?q=_')->assertOk()->assertSee('Nobody found');
         $this->get('/atlas/people?q='.urlencode('"><script>alert(1)</script>'))->assertOk()->assertDontSee('<script>alert', false);
         $this->get('/atlas/people?q='.str_repeat('a', 5000))->assertOk();
-        $this->get('/atlas/people?q=%FF%FE')->assertOk();
+        $this->get('/atlas/people?q=%FF%FE')->assertStatus(400);
     }
 
     public function test_every_page_has_one_heading_marks_the_menu_and_asks_little_of_the_database(): void
