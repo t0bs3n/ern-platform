@@ -25,7 +25,7 @@
                 <p class="x-lead x-muted">{{ $about }}</p>
             @endif
             <p><strong>{{ $count }}</strong>@if ($numbers['works'] > 0), {{ (int) round($numbers['recent'] / $numbers['works'] * 100) }}% since {{ $recent }}. {{ number_format($numbers['reviewed']) }} {{ $numbers['reviewed'] === 1 ? 'is' : 'are' }} reviewed.@endif</p>
-            <p><a class="btn btn-outline x-btn-sm" href="{{ route('atlas') }}#{{ $drawing }}">Show it in the drawing</a></p>
+            <p><a class="btn btn-outline x-btn-sm" href="{{ route('atlas') }}#{{ $drawing }}">Show it in the drawing</a>@if ($kind === 'topic') <a class="btn btn-outline x-btn-sm" href="{{ route('database.index', ['topic' => $key]) }}">Search in the Database</a>@endif</p>
         </div>
 
         @if ($numbers['works'] > 0)

@@ -54,9 +54,11 @@ class AtlasPageTest extends TestCase
         $item = fn (string $key): string => strstr(strstr($html, '<ul class="x-atlas-topics">'), e(Topics::label($key))) ?: '';
         // The hidden work does not count.
         $this->assertMatchesRegularExpression('#^[^<]*</a></h3>\s*<p[^>]*>2 works</p>#', $item($first));
-        $this->assertMatchesRegularExpression('#^[^<]*</h3>\s*<p[^>]*>0 works</p>#', $item($second));
-        $this->assertStringContainsString('href="'.route('database.index', ['topic' => $first]).'"', $html);
-        $this->assertStringNotContainsString('href="'.route('database.index', ['topic' => $second]).'"', $html);
+        $this->assertMatchesRegularExpression('#^[^<]*</a></h3>\s*<p[^>]*>0 works</p>#', $item($second));
+        // Every topic has its plain page (R9-22), also one without works.
+        $this->assertStringContainsString('href="'.route('atlas.topic', $first).'"', $html);
+        $this->assertStringContainsString('href="'.route('atlas.topic', $second).'"', $html);
+        $this->assertStringContainsString('href="'.route('atlas.gaps').'"', $html);
         $this->assertStringContainsString('1 of 2 works are reviewed so far.', $html);
     }
 
