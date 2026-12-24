@@ -3612,7 +3612,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Seeder: 40 invented people with institutions "(example)", among them two with the same name, one held and one who objected.
 - Test: three works are not public, four are; held and objected are not; hidden works do not count; the match table with at least 20 pairs; the clean-up keeps an objection; `toArray()` never holds ORCID, key, `match_name` or state; the author line of a work does not change when its people change.
 
-### [ ] R9-09 Import of people and works
+### [x] R9-09 Import of people and works (2026-12-24)
 - Model: opus
 - Needs: R9-05, R9-07, R9-08
 - Can: The table of the literature database comes into the platform in parts, with a trial run.
