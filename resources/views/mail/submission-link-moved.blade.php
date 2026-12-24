@@ -14,7 +14,7 @@
     @if ($reason !== 'address')
         <p>Links you received earlier no longer work.</p>
     @endif
-    <p>Anyone with this link can see your submission. Do not forward it.</p>
+    <p>Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.</p>
     @if ($reason === 'address')
         <p>If you did not expect this e-mail, write to {{ $team }}.</p>
     @else

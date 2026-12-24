@@ -91,7 +91,7 @@ class SubmissionContactTest extends TestCase
         $team = (string) config('ern.conference_email');
         foreach ([$mail['text'], $mail['html']] as $body) {
             $this->assertStringContainsString('The conference team changed the e-mail address of your submission '.$this->submission->reference.' for ERNC28 to this address, on request.', $body);
-            $this->assertStringContainsString('Anyone with this link can see your submission. Do not forward it.', $body);
+            $this->assertStringContainsString('Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.', $body);
             $this->assertStringContainsString('If you did not expect this e-mail, write to '.$team.'.', $body);
             $this->assertStringNotContainsString('Links you received earlier no longer work.', $body);
         }

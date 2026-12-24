@@ -8,6 +8,6 @@ Hello {!! $recipientFirstName !!},
 Their page: {!! $senderPage !!}
 
 @endif
-Answer this e-mail to reply to {!! $senderFirstName !!}. They do not see your address until you answer. If you no longer want messages, switch off "Show me in the member directory" on your profile page.
+Answer this e-mail to reply to {!! $senderFirstName !!}. They do not see your address until you answer. If you no longer want messages, untick "I am open to collaboration requests" under "My details".
 
 Esports Research Network

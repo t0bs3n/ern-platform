@@ -9,5 +9,5 @@
 @else
 <p>[A new private link to the submission page, made when the e-mail is sent]</p>
 @endif
-<p>This link replaces the one you had before. Anyone with this link can see your submission. Do not forward it.</p>
+<p>This link replaces the one you had before. Anyone with this link can see your submission and, for a draft or a revision, change it. Do not forward it.</p>
 <p>Esports Research Network</p>

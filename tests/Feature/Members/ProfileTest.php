@@ -116,7 +116,7 @@ class ProfileTest extends TestCase
     public function test_the_profile_says_what_download_my_data_leaves_out(): void
     {
         $this->actingAs($this->member)->get('/members/profile')->assertOk()
-            ->assertSee('A file with everything the platform stores about you, except the lecture team\'s internal notes. Ask the board for those.', false);
+            ->assertSee('A file with the data the platform stores about you. The privacy policy lists what is not in it. Ask the board for the lecture team\'s internal notes.', false);
     }
 
     public function test_a_member_saves_details_and_choices(): void
@@ -168,10 +168,10 @@ class ProfileTest extends TestCase
     public function test_a_new_name_gets_a_new_address_that_avoids_reserved_ones(): void
     {
         $this->actingAs($this->member)->put('/members/profile', $this->details(['first_name' => 'Maja', 'last_name' => 'Berg']));
-        $this->assertSame('maja-berg', $this->member->fresh()->slug);
+        $this->assertMatchesRegularExpression('/^maja-berg-[a-z0-9]{6}$/D', $this->member->fresh()->slug);
 
         $this->actingAs($this->member)->put('/members/profile', $this->details(['first_name' => 'Sign', 'last_name' => 'In']));
-        $this->assertSame('sign-in-2', $this->member->fresh()->slug);
+        $this->assertMatchesRegularExpression('/^sign-in-[a-z0-9]{6}$/D', $this->member->fresh()->slug);
     }
 
     public function test_changing_the_e_mail_needs_the_password_and_changes_nothing_until_confirmed(): void
@@ -212,7 +212,7 @@ class ProfileTest extends TestCase
         });
 
         // The same link does not work twice.
-        $this->actingAs($member)->get($link)->assertForbidden()->assertSee('This link is not valid')->assertSee('Ask for a new link on your profile page.');
+        $this->actingAs($member)->get($link)->assertForbidden()->assertSee('This link is not valid')->assertSee('Ask for a new link under "My details".', false);
     }
 
     public function test_bad_confirm_links_are_refused(): void

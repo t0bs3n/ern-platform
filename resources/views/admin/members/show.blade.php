@@ -91,7 +91,7 @@
                 <p class="x-err" id="f-end-err">{{ $errors->first('end') }}</p>
             @endif
             @if ($member->membership_end_requested_at)
-                <p class="x-small">Left on {{ $member->membership_end_requested_at->format('j F Y') }}</p>
+                <p class="x-small">Left on {{ $member->membership_end_requested_at->copy()->setTimezone(config('ern.event_timezone'))->format('j F Y') }}</p>
                 <form method="POST" action="{{ route('admin.members.end-request.destroy', $member) }}">
                     @csrf
                     @method('DELETE')
