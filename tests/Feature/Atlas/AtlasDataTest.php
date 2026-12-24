@@ -49,7 +49,12 @@ class AtlasDataTest extends TestCase
             }
         }
         $this->get($this->address($build), ['Accept-Encoding' => 'gzip;q=0'])->assertOk()->assertHeaderMissing('Content-Encoding');
-        $this->actingAs(User::factory()->create())->get($this->address($build))->assertOk();
+        $length = strlen((string) file_get_contents(AtlasFiles::path($build, 'meta.json')));
+        $this->head($this->address($build), ['Accept-Encoding' => 'identity'])->assertOk()->assertHeader('Content-Length', (string) $length);
+
+        $member = $this->actingAs(User::factory()->create())->get($this->address($build))->assertOk();
+        $this->assertSame([], $member->headers->getCookies());
+        $this->assertEqualsCanonicalizing(['max-age=300', 'private'], explode(', ', $member->headers->get('Cache-Control')));
     }
 
     public function test_the_live_site_keeps_them_out_of_search_engines_too(): void
@@ -104,6 +109,7 @@ class AtlasDataTest extends TestCase
     public function test_no_other_name_or_path_leads_to_a_file(): void
     {
         $build = $this->built();
+        AtlasFiles::write($build, 'people.json', '{"secret":1}');
         foreach (['works.json.gz', 'build.lock', 'people.json', 'META.json', 'meta.json%0A', '..%2Fbuild.lock', '../build.lock', '%2e%2e/build.lock', '', '..%5Cmeta.json'] as $file) {
             $this->get('/atlas/data/'.$build.'/'.$file)->assertNotFound();
         }

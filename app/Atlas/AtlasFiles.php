@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * The folders with the generated files of the atlas (R9-15). Private: no address leads there. Nothing here decides which
- * folder is valid, that is App\Atlas\BuildStatus.
+ * The folders with the generated files of the atlas (R9-15). Private: only AtlasDataController reads them for an address,
+ * after BuildStatus::isOpen(). Nothing here decides which folder is valid, that is App\Atlas\BuildStatus.
  */
 final class AtlasFiles
 {
