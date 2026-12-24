@@ -212,4 +212,14 @@ class SearchTest extends TestCase
         $this->assertCount(2, $found);
         $this->assertSame('An invented abstract.', $found[0]->abstract);
     }
+
+    public function test_the_rows_keep_the_order_of_the_sorted_ids_and_ties_are_stable(): void
+    {
+        $make = fn (int $year) => Publication::factory()->create(['title' => 'Invented editorial on teamwork', 'year' => $year, 'added_at' => null])->id;
+        [$old, $new, $middle, $tie] = [$make(2011), $make(2019), $make(2015), $make(2015)];
+        $ids = fn (string $sort) => app(PublicationSearch::class)->search(PublicationQuery::fromArray(['q' => 'editorial', 'sort' => $sort]), 10)->pluck('id')->all();
+
+        $this->assertSame([$old, $middle, $tie, $new], $ids('old'));
+        $this->assertSame([$new, $middle, $tie, $old], $ids('new'));
+    }
 }

@@ -231,7 +231,7 @@ The "About Us" page shows the names and roles of the board and the volunteers, w
 
 ### Leaving
 
-Leaving is your right (§ 6 of the statutes). You declare it to the board in writing; no notice period applies and the board does not have to agree. You can do this under "My details" with "End my membership"; sending it is your written declaration and ends your membership. From that moment you are no longer in the member directory and nobody can write to you through it. The board confirms by e-mail. You can also do it by letter or e-mail to the board.
+Leaving is your right (§ 6 of the statutes). You declare it to the board in writing; no notice period applies and the board does not have to agree. You can do this under "My details" with "End my membership"; sending it is your written declaration and ends your membership. From that moment you are no longer in the member directory and nobody can write to you through it. Your photo and the link to your page on "About Us" go at once; a volunteer's entry itself goes when the board confirms. The board confirms by e-mail. You can also do it by letter or e-mail to the board.
 
 When you send the request on the platform, the admins receive an e-mail with your name, e-mail address and member-since date. The board keeps these e-mails for 3 years after the membership ends.
 

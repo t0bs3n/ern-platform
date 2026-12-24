@@ -36,7 +36,7 @@
             @endphp
             @if ($days !== [])
                 {{-- The day chips are plain links: each is a GET address (?day=YYYY-MM-DD). A member also gets "My agenda" (R4-14). --}}
-                <div class="x-chips" role="group" aria-label="Day">
+                <div class="x-chips x-daychips" role="group" aria-label="Day">
                     @foreach ($days as $date => $count)
                         <a class="x-chip" href="{{ route('conferences.show', [$conference, 'program']) }}?day={{ $date }}{{ $mineQuery }}" @if ($date === $day) aria-current="page" @endif>{{ \Illuminate\Support\Carbon::parse($date)->format('l j F') }}</a>
                     @endforeach

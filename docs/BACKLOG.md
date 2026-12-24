@@ -820,7 +820,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The search sorts ids and then reads the shown rows. The warnings of the conference program read each time once. The duplicates page reads only entries whose title occurs twice. The results stay the same.
 - Test: The existing tests of the three places; the sorting query carries no abstracts.
 
-### [ ] R1-74 Repairs from the check of accessibility and use
+### [x] R1-74 Repairs from the check of accessibility and use (2026-12-24)
 - Needs: R1-73
 - Can: The whole menu is reachable in a low or zoomed window, the small text on the banner photos is readable, and after a refused form the cursor stands in the first wrong field.
 - Do: Style rules, two small blocks in `ern.js`, and one new line on the preview of an abstract: "Not submitted yet." No change to what is stored or who may do what.

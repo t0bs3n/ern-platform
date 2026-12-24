@@ -286,8 +286,11 @@ class PublicPagesTest extends TestCase
     {
         $css = (string) file_get_contents(public_path('css/ern.css'));
 
-        $this->assertMatchesRegularExpression('/\.mobile-menu\.active\s*\{[^}]*overflow-y:\s*auto/', $css);
+        $this->assertMatchesRegularExpression('/\.mobile-menu\.active, \.mobile-menu:target\s*\{[^}]*overflow-y:\s*auto/', $css);
         $this->assertMatchesRegularExpression('/\.hero-section \.news-date, \.hero-section p\s*\{[^}]*--foreground\) \/ \.9\)/', $css);
+        // On paper only the row of days is thinned out: chips elsewhere are content (keywords, chapters).
+        $this->assertStringContainsString('.x-daychips .x-chip:not([aria-current="page"])', $css);
+        $this->assertStringNotContainsString('.x-chips .x-chip:not(', $css);
         $this->assertStringContainsString("document.querySelector('.x-formerr a[href^=\"#\"]')", (string) file_get_contents(public_path('js/ern.js')));
     }
 

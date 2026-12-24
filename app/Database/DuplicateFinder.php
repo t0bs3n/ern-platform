@@ -37,14 +37,14 @@ final class DuplicateFinder
         }
         $byTitle = array_filter($byTitle, fn ($ids) => count($ids) > 1);
         $rows = collect(array_chunk(array_merge(...array_values($byTitle)), 1000))
-            ->flatMap(fn ($ids) => Publication::query()->select(['id', 'slug', 'title', 'authors', 'year'])->whereKey($ids)->get())->keyBy('id');
+            ->flatMap(fn ($ids) => Publication::query()->published()->select(['id', 'slug', 'title', 'authors', 'year'])->whereKey($ids)->get())->keyBy('id');
         $byYear = [];
         $byAuthor = [];
         foreach ($byTitle as $title => $ids) {
             foreach ($ids as $id) {
                 $row = $rows->get($id);
                 if ($row === null) {
-                    continue; // Deleted in this moment.
+                    continue; // Deleted or hidden in this moment.
                 }
                 $byYear[$title.'|'.$row->year][] = $row;
                 $surname = WithheldTalks::fold(Publication::firstSurname((string) $row->authors));

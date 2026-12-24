@@ -88,7 +88,7 @@ class SubmissionRevisionTest extends TestCase
 
         $preview = $this->act($token, $this->revisionFields(), 'revision-preview')->assertOk()
             ->assertSee('Check your revised abstract. This is how the final editor will see it.')
-            ->assertSee('The revised invented title')->assertSee('Submit the revision')->assertSee('Back to edit');
+            ->assertSee('The revised invented title')->assertSee('Not submitted yet.')->assertSee('Submit the revision')->assertSee('Back to edit');
         $this->assertStringNotContainsString('name="sub_name"', $preview->getContent());
         $this->assertStringNotContainsString('name="sub_email"', $preview->getContent());
         $this->assertStringContainsString('name="do" value="revision-submit"', $preview->getContent());
