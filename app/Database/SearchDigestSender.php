@@ -33,7 +33,10 @@ use Throwable;
  */
 final class SearchDigestSender
 {
-    /** After this many runs in a row in which the mail server refused the e-mail of the same member (an SMTP 5xx answer), that member is skipped for this round. */
+    /**
+     * After this many runs in a row in which the mail server refused the e-mail of the same member for good (550 to 554), that member is
+     * skipped for this round. Never two members in a row (R6-22): an answer to everybody is about us, not about them.
+     */
     public const REFUSALS = 3;
 
     public function __construct(private readonly SearchDigest $digest) {}
@@ -82,11 +85,12 @@ final class SearchDigestSender
                     $result['quiet']++;
                 }
             } catch (DigestSendFailed $failed) {
-                if (! $this->handleFailure($userId, $failed, $start, $until)) {
+                $next = $this->handleFailure($userId, $failed, $start, $until);
+                if ($next === 'stop') {
                     $result['stopped'] = true;
                     break;
                 }
-                $result['unusable']++;
+                $result[$next === 'skipped' ? 'unusable' : 'errors']++;
                 $attempted = true;
             } catch (Throwable $e) {
                 // Anything else that goes wrong with one member (a bug, a broken row): their transaction has rolled back. Class only, never the
@@ -177,10 +181,10 @@ final class SearchDigestSender
                 Mail::to($address)->send($mail);
             } catch (Throwable $e) {
                 // Never the message and never rethrown as it is (an answer of the mail server can hold the address): the class and the code only.
-                throw new DigestSendFailed($e::class, SmtpAnswer::code($e), $e instanceof MimeException || SmtpAnswer::refusesRecipient($e));
+                throw new DigestSendFailed($e::class, SmtpAnswer::code($e), $e instanceof MimeException || SmtpAnswer::refusesRecipient($e), SmtpAnswer::refusesForGood($e));
             }
 
-            SystemValue::forget(SystemValue::DIGESTS_PAUSED_AT, SystemValue::DIGESTS_REFUSED_USER, SystemValue::DIGESTS_REFUSED_RUNS);
+            SystemValue::forget(SystemValue::DIGESTS_PAUSED_AT, SystemValue::DIGESTS_REFUSED_USER, SystemValue::DIGESTS_REFUSED_RUNS, SystemValue::DIGESTS_LAST_SKIPPED);
 
             return 'sent';
         });
@@ -189,27 +193,37 @@ final class SearchDigestSender
     /**
      * What a failed e-mail means for the run (outside the member's transaction, which has rolled back).
      *
-     * @return bool true: this member is skipped and the run goes on; false: the run stops, paused
+     * @return 'skipped'|'later'|'stop' skipped: this member's times moved on; later: this member waits, the next one is tried; stop: the run stops, paused
      */
-    private function handleFailure(int $userId, DigestSendFailed $failed, CarbonImmutable $start, CarbonImmutable $until): bool
+    private function handleFailure(int $userId, DigestSendFailed $failed, CarbonImmutable $start, CarbonImmutable $until): string
     {
         if ($failed->unusable) {
             $this->moveOn($userId, $start, $until);
             Log::warning('A saved-search e-mail could not be addressed.', ['member' => $userId, 'error' => $failed->errorClass, 'code' => $failed->smtpCode]);
 
-            return true;
+            return 'skipped';
         }
 
-        // The count belongs to one member and only an SMTP refusal (5xx) counts: a connection problem or a 4xx answer never does.
-        if ($failed->smtpCode >= 500) {
+        // The count belongs to one member and only a refusal for good counts: a sign-in error at our own mailbox (530, 535), a connection
+        // problem or a 4xx answer never does.
+        if ($failed->forGood) {
             $same = (int) SystemValue::query()->find(SystemValue::DIGESTS_REFUSED_USER)?->value === $userId;
             $runs = ($same ? (int) SystemValue::query()->find(SystemValue::DIGESTS_REFUSED_RUNS)?->value : 0) + 1;
+            if ($runs >= self::REFUSALS && SystemValue::query()->find(SystemValue::DIGESTS_LAST_SKIPPED) !== null) {
+                // The member before was skipped too, and nothing was sent since: this may be a block of all our e-mails. Nobody loses
+                // anything. One try with the next member: if that e-mail goes out, this member is counted anew.
+                SystemValue::forget(SystemValue::DIGESTS_REFUSED_USER, SystemValue::DIGESTS_REFUSED_RUNS);
+                Log::warning('Saved-search e-mails of two members in a row were refused; the second one waits.', ['member' => $userId, 'error' => $failed->errorClass, 'code' => $failed->smtpCode]);
+
+                return 'later';
+            }
             if ($runs >= self::REFUSALS) {
                 $this->moveOn($userId, $start, $until);
                 SystemValue::forget(SystemValue::DIGESTS_REFUSED_USER, SystemValue::DIGESTS_REFUSED_RUNS);
+                SystemValue::put(SystemValue::DIGESTS_LAST_SKIPPED, (string) $userId);
                 Log::warning('A saved-search e-mail was refused three times; skipped.', ['member' => $userId, 'error' => $failed->errorClass, 'code' => $failed->smtpCode]);
 
-                return true;
+                return 'skipped';
             }
             SystemValue::put(SystemValue::DIGESTS_REFUSED_USER, (string) $userId);
             SystemValue::put(SystemValue::DIGESTS_REFUSED_RUNS, (string) $runs);
@@ -220,7 +234,7 @@ final class SearchDigestSender
             SystemValue::put(SystemValue::DIGESTS_PAUSED_AT, CarbonImmutable::now('UTC')->toIso8601String());
         }
 
-        return false;
+        return 'stop';
     }
 
     /** The times of the member's due searches move to the cut-off, without an e-mail and without a stop link. Member row first. */

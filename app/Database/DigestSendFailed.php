@@ -11,9 +11,10 @@ use RuntimeException;
 final class DigestSendFailed extends RuntimeException
 {
     /**
+     * @param  bool  $forGood  an answer that refuses this e-mail for good (550 to 554): it may be about the member or about us
      * @param  bool  $unusable  the address cannot be used (empty, or refused as a bad mailbox): the times move on, nothing pauses
      */
-    public function __construct(public readonly string $errorClass, public readonly int $smtpCode, public readonly bool $unusable)
+    public function __construct(public readonly string $errorClass, public readonly int $smtpCode, public readonly bool $unusable, public readonly bool $forGood = false)
     {
         parent::__construct('A saved-search e-mail could not be sent.');
     }

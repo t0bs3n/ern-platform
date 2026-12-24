@@ -697,6 +697,64 @@ class SendSearchDigestsTest extends TestCase
         $this->assertSame(['member', 'error', 'code'], array_keys($warning[2]));
     }
 
+    /** R6-22: an answer that everybody gets is about our mailbox. Nobody may lose their entries because of it. */
+    public function test_a_sign_in_error_at_the_mailbox_loses_nothing(): void
+    {
+        $this->entry('Esports (example)', '2027-02-09 12:00:00');
+        $a = $this->search($this->member('a@example.test'), checked: '2027-02-02 09:00:00');
+        $b = $this->search($this->member('b@example.test'), checked: '2027-02-02 10:00:00');
+        foreach ([530, 535, 504] as $code) {
+            $this->transport->failure = fn () => $this->answer($code);
+            for ($run = 0; $run < 5; $run++) {
+                $this->assertStringContainsString('the run stopped', $this->runJob()[1]);
+            }
+        }
+        $this->assertSame(['2027-02-02 09:00:00', '2027-02-02 10:00:00'], [$this->checked($a), $this->checked($b)]);
+        $this->assertNull(SystemValue::query()->find(SystemValue::DIGESTS_REFUSED_RUNS));
+
+        $this->transport->failure = null;
+        $this->runJob();
+        $this->assertSame(['a@example.test', 'b@example.test'], $this->addressesSent());
+    }
+
+    public function test_a_block_of_all_e_mails_skips_one_member_at_most(): void
+    {
+        $this->entry('Esports (example)', '2027-02-09 12:00:00');
+        $searches = [];
+        foreach (['a', 'b', 'c', 'd'] as $i => $name) {
+            $searches[] = $this->search($this->member($name.'@example.test'), checked: '2027-02-02 0'.($i + 5).':00:00');
+        }
+        $this->transport->failure = fn () => $this->answer(554);
+        for ($run = 0; $run < 30; $run++) {
+            $this->runJob();
+        }
+
+        $this->assertSame([self::CUT_OFF, '2027-02-02 06:00:00', '2027-02-02 07:00:00', '2027-02-02 08:00:00'], array_map(fn ($id) => $this->checked($id), $searches));
+        $this->assertNotNull(SystemValue::time(SystemValue::DIGESTS_PAUSED_AT));
+
+        $this->transport->failure = null;
+        $this->runJob();
+        $this->assertSame(['b@example.test', 'c@example.test', 'd@example.test'], $this->addressesSent());
+        $this->assertNull(SystemValue::query()->find(SystemValue::DIGESTS_LAST_SKIPPED));
+    }
+
+    public function test_two_refused_members_in_a_row_do_not_hold_up_the_others(): void
+    {
+        $this->entry('Esports (example)', '2027-02-09 12:00:00');
+        $a = $this->search($this->member('a@example.test'), checked: '2027-02-02 05:00:00');
+        $b = $this->search($this->member('b@example.test'), checked: '2027-02-02 06:00:00');
+        $c = $this->search($this->member('c@example.test'), checked: '2027-02-02 07:00:00');
+        $this->transport->failure = fn (string $to) => $to === 'c@example.test' ? null : $this->answer(554);
+        for ($run = 0; $run < 10; $run++) {
+            $this->runJob();
+        }
+
+        $this->assertSame(['c@example.test'], $this->addressesSent());
+        foreach ([$a, $b, $c] as $search) {
+            $this->assertStringStartsWith('2027-02-10 09:55:', $this->checked($search));
+        }
+    }
+
     public function test_the_count_of_refusals_belongs_to_one_member_and_a_sent_e_mail_resets_it(): void
     {
         $this->entry('Esports (example)', '2027-02-09 12:00:00');
