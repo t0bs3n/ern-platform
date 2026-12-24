@@ -3600,7 +3600,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `/database`: "N entries, M of them reviewed", with a link that sets the filter.
 - Test: the tag for `open` only; hidden, unclear and out answer 404 to a guest and a member; the page never holds the reviewer's name; counts with and without the filter; feeds and "New articles" hold no entry of the literature database.
 
-### [ ] R9-08 Researchers as records
+### [x] R9-08 Researchers as records (2026-12-24)
 - Model: opus
 - Needs: R9-03
 - Can: Nothing visible yet. The platform knows who wrote which works, apart from the author line.
@@ -3625,6 +3625,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - `added_at` null, `source` `literature`. `config/ern.php` `literature_first_import` (true): `open` works are published. When it is false, `open` counts as `unclear`.
   - `Publication::LANGUAGES` gets further codes: cs, sk, hu, ro, bg, sr, sl, uk, lt, lv, et, ar, fa, he, hi, ur, bn, ta, vi, th, ms, ca, eu, gl, is, sq, mk, bs, ka, kk, az, uz, mn.
   - Make many addresses at once without one query per try.
+  - From R9-08: look for the key and the ORCID first. Compare names (`PersonMatch`) only for a new person and only against people who objected, otherwise somebody the Database Lead has released would be held again. The trial run says how many people would be held. Refuse or clean a title ("Dr.") in a name. Prepare the names of the people who objected once, not once per new person (one comparison takes about 0.2 ms, so 5,000 new people against 200 objections would take over 3 minutes). A mark "people set by hand" on both kinds of work, which the import and a merge respect, so that a wrong person who was taken away does not come back.
 - Test: a full invented import in two parts; the second run of a part changes nothing; each refusal reason; an old entry with a topic keeps it; an objected person does not come back by key, by ORCID or by name (held); a work whose people were corrected by hand stays; no name, title or DOI in the output or the log; a failure in the middle leaves nothing; 5,000 rows under 200 MB and under 5 minutes on MariaDB; with the switch off nothing unreviewed gets public.
 
 ### [ ] R9-10 Import of the ERN abstracts' topics and of the links
@@ -3669,6 +3670,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - "These works are by somebody else": tick works, then "Remove from this person" or "Move to a new person". A later import does not undo it.
   - Editor of an entry: "People in the atlas" with suggestions by family name and initial, never ticked by themselves.
   - An admin with a fresh password check can delete the row of a person who objected, with the warning from the data model.
+  - From R9-08: every change of people by hand sets the mark "people set by hand". Say on the page what the comparison of names does not find: names in other scripts (Arabic, Chinese, Greek, Hebrew, Japanese, Korean and more) in Latin letters. An objection locks the person first and then their rows, like `setPeople()`. It runs in a transaction with several tries: under load MariaDB ended about 3 in 100 with a deadlock.
 - Test: an objection removes links, institution and place, unlinks the member and deletes the files in the same request; the person's address answers 404 at once; split keeps both author lines; a suggestion is never saved without a tick; the Database Lead cannot delete the row, an admin can after the password; wrong roles are refused on every address; no name in the log.
 
 ### [ ] R9-14 An objection survives a restore
@@ -3677,6 +3679,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: Somebody who objected does not come back when an old backup is put back.
 - Mockup: none
 - Do: `researchers-YYYY-MM.txt` in `WithdrawalRecord`, `ReapplyObjections` in `ern:restore-backup` before the site opens, in the order and with the rules of R6-10. Delete the generated files before the restore ends. Counts, the number of lines without a person, and the warning for a backup older than the record. `docs/DEPLOY.md`: what is lost and done again.
+  - From R9-08: the objections are applied again before `ern:delete-old-researchers` runs in the restore.
 - Test: objected after the backup, then restored: not on a page, not in a file, no links; "shown" lines never show anybody; another creation time is ignored; a damaged file stops the restore before it changes anything; a cut last line is skipped; the output has no name.
 
 ### [ ] R9-15 The files of the atlas, every night
@@ -3690,6 +3693,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
   - Topic relations: shared works divided by all works of both topics. Topic circles grow with their number of works at the fixed places. Countries sorted by works.
   - ERN abstracts with type "Conference abstract" and their own address. Links through merged entries.
   - The System page and `ern:check-launch`: "Atlas: made on <time>, N works". A run that failed two nights in a row shows on the admin overview.
+  - From R9-08: rows of `work_researchers` without a work are removed with the others, and `updated_at` of these people is set, so that their 90 days begin then.
 - Test: the content for the invented seed, number by number; nothing from the list "Never in a file"; a failed run keeps the old build; two runs at once; stale after hide, merge, review, objection; the outdated folder goes; no works at all gives valid empty files; the scheduler has both entries.
 
 ### [ ] R9-16 The drawing of the co-authors
@@ -3698,6 +3702,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: People who write together stand close together, and the picture stays nearly the same from night to night.
 - Mockup: `atlas/atlas.js` (`sPeople`)
 - Do: `App\Atlas\PeopleLayout`: a small spring model in PHP, run by the nightly build only. Starts from the stored places; a new person starts beside the co-authors; the same input gives the same output. 300 steps, 60 seconds at most, then it stops and stores what it has. (Tried on 24 December 2026: 1,297 people and 2,476 links took 1.5 seconds for 30 steps.) A quick build between nights uses the stored places.
+  - From R9-08: store the place in the drawing without changing `updated_at`, because the 90 days of the clean-up count from there.
 - Test: same input, same places; a new person changes the others by little; two people never share a place; no co-authors at all; the time limit; nobody who objected or is held gets a place.
 
 ### [ ] R9-17 d3 and the addresses of the files
@@ -3745,6 +3750,7 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: A visitor searches the atlas, takes the tour, and sends somebody the address of a view. Addresses of the pre-alpha keep working.
 - Mockup: `atlas/atlas.js` (`suggest`, `TOUR`, `hash`, `route`)
 - Do: The search with suggestions (a proper combobox: `aria-activedescendant`, Escape, arrows). The tour in six steps, focus goes in and comes back. Addresses `#topic-`, `#theme-`, `#country-`, `#person-` and the four questions, the same form as the pre-alpha; old theme keys lead to the new ones; an unknown or removed person shows the people view without a word about that person. The search stays in the browser.
+  - From R9-08: the pre-alpha made other addresses for names with letters like "Ø". Compare the old form too, worked out from the names in the file.
 - Test: in a browser: every address form, the eight old theme keys, an unknown person, two people of one name; the browser's Back button; no request while typing.
 
 ### [ ] R9-22 Plain pages for topics, themes and countries

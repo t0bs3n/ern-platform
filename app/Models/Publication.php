@@ -27,8 +27,8 @@ use Illuminate\Support\Str;
 ])]
 // The abstract of the publication is for signed-in members only (R2-06): it never leaves through toArray or JSON.
 // Where it came from and when it was asked for (R2-27) stay inside with it.
-// The same for the id in the literature database and for who reviewed the entry (R9-03).
-#[Hidden(['abstract', 'abstract_source', 'abstract_loaded_at', 'literature_id', 'reviewed_by'])]
+// The same for the id in the literature database and for who reviewed the entry (R9-03), and for the people, held ones among them (R9-08).
+#[Hidden(['abstract', 'abstract_source', 'abstract_loaded_at', 'literature_id', 'reviewed_by', 'researchers'])]
 class Publication extends Model
 {
     /** @use HasFactory<PublicationFactory> */

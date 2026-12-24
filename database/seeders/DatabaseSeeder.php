@@ -31,6 +31,7 @@ class DatabaseSeeder extends Seeder
             LectureSeriesSeeder::class,
             ConferenceSeeder::class,
             AtlasWorkSeeder::class,
+            ResearcherSeeder::class,
             ConferenceSponsorSeeder::class,
             SubmissionSeeder::class,
             PressSourceSeeder::class,

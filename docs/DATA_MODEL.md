@@ -1737,7 +1737,8 @@ One person who wrote works in the database. Not a member and not an account.
 | slug | string(120), unique | `/atlas/people/{slug}`, made like the pre-alpha's addresses from the name (`alex-example`, then `alex-example-2`). Never changes. |
 | literature_key | string(32), nullable, unique | The person's id in the literature database. Matching only, never shown. |
 | name | string(150) | As shown: "Alex Example". |
-| match_name | string(150), index | Family name and first initial, small letters, without accents (`example a`). Matching only. |
+| family_name | string(100) | As the source gives it (`van der Test`). Without it the family name cannot be told from the given name. Matching only. |
+| match_name | string(150), index | Family name without particles and first initial, small letters, without accents (`example a`). Worked out at every save. Matching only. |
 | institution | string(200), nullable | As the source gives it. Emptied by an objection. |
 | orcid | string(19), nullable, unique | Matching only, never shown. |
 | state | string(10), default `shown` | `shown`, `held` (perhaps a person who objected, a person must check), `objected` |
@@ -1745,7 +1746,7 @@ One person who wrote works in the database. Not a member and not an account.
 | map_x, map_y | float, nullable | Place in the drawing. Emptied by an objection. |
 | created_at, updated_at | dateTime, nullable | |
 
-**work_researchers**: `work_type`, `work_id`, `researcher_id` (→ researchers, cascadeOnDelete), `position` (place in the author line). Primary key `(work_type, work_id, researcher_id)`, index on `researcher_id`.
+**work_researchers**: `work_type`, `work_id`, `researcher_id` (→ researchers, cascadeOnDelete), `position` (the order among the people of this work: 1, 2, 3. Not the place in the author line, because not every author has a record). Primary key `(work_type, work_id, researcher_id)`, index on `researcher_id`.
 
 The APA line `publications.authors` stays the only source for citations, BibTeX, feeds and "More by". It is never built from `researchers`, and changing a person never changes a citation.
 
@@ -1760,6 +1761,14 @@ The Database Lead presses "Take out of the people view". In one transaction: `st
 The row itself stays with name, `match_name`, ORCID and `literature_key`, because it is the only thing that can stop the person from coming back. It is read by the import and by the Database tab, and by nothing public. It has no end date. If the person asks for the row to go too, an admin deletes it, and the next import may then bring them back; the page says so.
 
 At every later import a person counts as the same when the key or the ORCID fits: skipped, no row is written. When only `match_name` fits, or the full name, the new person becomes `held`: not public until the Database Lead decides "A different person: show" or "The same person". In doubt a person stays hidden.
+
+**As built by R9-08.** Migration `2027_02_06_100000_create_researcher_tables.php`, model `App\Models\Researcher`.
+
+- `App\Atlas\People::public()` is the one rule for who is public. Works "Not reviewed yet" count, hidden and merged ones do not. `find()` gives the same answer for an unknown address and for a person who is not public.
+- `setPeople()` on a publication or an abstract is the only way to connect people. It refuses somebody who objected. It never touches the author line.
+- `App\Atlas\PersonMatch::compare()`: `same` only with the same key or ORCID. `perhaps` when the family names fit (without accents and particles, `Müllfeld` also as `Muellfeld`) and the first initials are equal, one is missing or a whole given name is in both, when the same words stand in another order, or when one family name is part of a double name and the given names fit. Two different ORCIDs do not make two people `different`. Known limits, where only the key or the ORCID stops a return: names in every script other than Latin and Cyrillic against Latin letters (Greek only sometimes); German and French spellings of Cyrillic names (`Зверев` as `Swerew`), `u` for the Bulgarian `ъ`, translated given names (`Екатерина` as `Catherine`), while the English and passport spellings are brought to one rough form first; a middle name of which the other side has only the initial (`A. J. Example`, `Jonas Example`); an article written together with the name on one side and missing on the other (`Almasrum`, `Masrum`). `state` `objected` and `objected_at` are always set together.
+- `ern:delete-old-researchers` runs daily and after a restore: it deletes people without any work 90 days after they lost the last one. Never somebody who objected. Hidden works count as works.
+- A merge of two entries copies the people when the kept entry has none, without anybody who objected.
 
 What an objection does not change (question 1): the name in the author line of the works, in citations, and in the database search for an author.
 
