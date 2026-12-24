@@ -259,9 +259,11 @@ final class FinalDecision
             }
 
             $locked->forceFill(['editor_conflict' => false])->save();
-            // Only for whoever holds the role now. A person who declared a conflict and gave the role away stays out (R5-43).
+            // Only for whoever holds the role now. A person who declared a conflict and gave the role away stays out (R5-43),
+            // and so does everybody who handed back a review of it because of a conflict (R5-45).
             DB::table('submission_editor_conflicts')->where('submission_id', $locked->id)
-                ->whereIn('user_id', UserRole::query()->where('role', Role::FinalEditor->value)->select('user_id'))->delete();
+                ->whereIn('user_id', UserRole::query()->where('role', Role::FinalEditor->value)->select('user_id'))
+                ->whereNotIn('user_id', $locked->reviews()->where('status', SubmissionReview::CONFLICT)->pluck('reviewer_id')->filter()->all())->delete();
             ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::EDITOR_CLEARED, $person->id, $locked->id);
 
             return true;

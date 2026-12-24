@@ -99,7 +99,7 @@ class InviteMembers extends Command
                 // Most likely the mailbox limit. Stop here: the rest waits for the next run. No address in the log.
                 Log::warning('An invitation could not be sent.', ['member' => $member->id, 'error' => $e::class]);
                 $this->logRun($sent);
-                $this->error('Sent '.$sent.' invitations. The mail server refused the next one, so nothing more was sent. Wait, then run again. Still waiting: '.($waiting - $sent - $unaddressed).'.'.$this->unaddressed($unaddressed));
+                $this->error('Sent '.$sent.' invitations. The mail server refused the next one, so nothing more was sent. Wait, then run again. Still waiting: '.max(0, $this->waiting()->count() - $unaddressed).'.'.$this->unaddressed($unaddressed));
 
                 return self::FAILURE;
             }

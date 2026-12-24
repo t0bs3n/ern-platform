@@ -3,6 +3,8 @@
 namespace Tests\Feature\Deploy;
 
 use App\Console\Commands\BackupDatabase;
+use Dotenv\Dotenv;
+use Dotenv\Exception\InvalidFileException;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
@@ -983,5 +985,19 @@ class ServerScriptTest extends TestCase
         $this->assertStringNotContainsString('down', implode("\n", $this->calls()));
         $this->assertNull($this->current());
         $this->assertSame($content, File::get($this->root.'/shared/.env'));
+    }
+
+    /** If an update of the framework changes this sentence, the script no longer recognizes a broken file and its value could be printed. */
+    public function test_the_framework_still_says_the_sentence_the_script_looks_for(): void
+    {
+        $this->assertStringContainsString('environment file is invalid', (string) file_get_contents(base_path('vendor/laravel/framework/src/Illuminate/Foundation/Bootstrap/LoadEnvironmentVariables.php')));
+        foreach (['KEY=two words', 'KEY="no end', 'KEY="a\\qb"'] as $line) {
+            try {
+                Dotenv::parse($line);
+                $this->fail('Expected to be refused: '.$line);
+            } catch (InvalidFileException) {
+            }
+        }
+        $this->assertSame(['KEY' => 'a\\q$b"c'], Dotenv::parse("KEY='a\\q\$b\"c'"));
     }
 }

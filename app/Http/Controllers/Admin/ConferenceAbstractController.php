@@ -91,18 +91,25 @@ class ConferenceAbstractController extends Controller
     public function update(ConferenceAbstractRequest $request, Conference $conference, ConferenceAbstract $abstract): RedirectResponse
     {
         try {
-            DB::transaction(function () use ($abstract, $request): void {
+            $gone = DB::transaction(function () use ($abstract, $request): int {
                 $row = ConferenceAbstract::query()->whereKey($abstract->id)->lockForUpdate()->firstOrFail();
                 SeenStamp::check($request, $row, self::FORM_COLUMNS);
+                $people = $row->researchers()->count();
                 $row->fill($request->cleaned())->save();
                 ContentLog::write(ContentLog::KIND_ABSTRACT, ContentLog::EDITED, $request->user()->id, $row->id);
+
+                return $people - $row->researchers()->count();
             });
         } catch (WithheldTalkException) {
             // Renaming a recorded abstract to a withheld title: nothing is saved.
             return back()->withInput()->withErrors(['title' => WithheldTalks::RECORDING_MESSAGE]);
         }
 
-        return redirect()->route('admin.conference.abstracts.edit', [$conference, $abstract])->with('status', 'Saved.');
+        return redirect()->route('admin.conference.abstracts.edit', [$conference, $abstract])->with('status', match ($gone) {
+            0 => 'Saved.',
+            1 => 'Saved. One person is no longer connected with this abstract in the atlas.',
+            default => 'Saved. '.$gone.' people are no longer connected with this abstract in the atlas.',
+        });
     }
 
     public function publish(Request $request, Conference $conference, ConferenceAbstract $abstract): RedirectResponse

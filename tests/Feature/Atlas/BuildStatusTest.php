@@ -50,7 +50,7 @@ class BuildStatusTest extends TestCase
     {
         $work = Publication::factory()->create();
         $abstract = ConferenceAbstract::factory()->create();
-        foreach ([[$work, 'Example, A.'], [$abstract, [['name' => 'Alex Example', 'affiliation' => 'Example University (example)']]]] as [$row, $authors]) {
+        foreach ([[$work, 'Example, A.'], [$abstract, ['Alex Example']]] as [$row, $authors]) {
             SystemValue::query()->whereKey(BuildStatus::STALE_AT)->delete();
             $row->forceFill(['title' => 'Another title'])->save();
             $this->assertFalse($this->isStale());
@@ -58,6 +58,23 @@ class BuildStatusTest extends TestCase
             $row->forceFill(['authors' => $authors])->save();
             $this->assertTrue($this->isStale());
         }
+    }
+
+    public function test_a_person_who_is_no_longer_an_author_loses_the_abstract(): void
+    {
+        $people = array_map(fn (string $name) => $this->person($name), ['Alex Example', 'Bo Sample', 'Chris Pattern']);
+        $abstract = ConferenceAbstract::factory()->create(['authors' => ['Alex Example', 'Bo Sample']]);
+        $abstract->setPeople(array_map(fn ($person) => $person->id, $people));
+
+        // A name in full is still the same person. Whoever was never in the list of authors is left alone.
+        $abstract->forceFill(['authors' => ['Alexandra Q. Example']])->save();
+
+        $this->assertSame([$people[0]->id, $people[2]->id], $abstract->fresh()->researchers->modelKeys());
+        $this->assertTrue($abstract->fresh()->people_by_hand);
+
+        // The same family name and first letter, but another first name: somebody else.
+        $abstract->forceFill(['authors' => ['Anna Example']])->save();
+        $this->assertSame([$people[2]->id], $abstract->fresh()->researchers->modelKeys());
     }
 
     public function test_an_objection_closes_the_files_at_once_and_the_next_minute_makes_new_ones(): void

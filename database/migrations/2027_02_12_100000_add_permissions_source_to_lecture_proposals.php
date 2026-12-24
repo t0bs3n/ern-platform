@@ -15,7 +15,7 @@ return new class extends Migration
             $table->string('permissions_source', 8)->nullable()->after('permissions_text_version');
         });
 
-        // A linked unit knows it. Without a unit only the speaker can have given them: the lecture team records paper on units.
+        // A linked unit knows it. Without a unit nothing stored tells it, and the usual way is online.
         foreach (DB::table('lecture_proposals')->whereNotNull('permissions_at')->pluck('id') as $id) {
             $source = DB::table('teaching_units')->where('lecture_proposal_id', $id)->value('permissions_source');
             DB::table('lecture_proposals')->where('id', $id)->update(['permissions_source' => $source ?? TeachingUnit::SOURCE_ONLINE]);
