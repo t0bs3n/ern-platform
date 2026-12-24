@@ -71,8 +71,12 @@ class MemberSwitches
             return [];
         }
         $off = [];
-        foreach (DB::table('users')->select(['id', 'created_at', ...array_values($columns)])->orderBy('id')->cursor() as $row) {
-            $words = array_keys(array_filter($columns, fn (string $column) => ! $row->{$column}));
+        // Whoever sent "End my membership" is shown nowhere (R1-72). A backup from before does not know it, so everything counts as off.
+        $left = Schema::hasColumn('users', 'membership_end_requested_at') ? ['membership_end_requested_at'] : [];
+        foreach (DB::table('users')->select(['id', 'created_at', ...$left, ...array_values($columns)])->orderBy('id')->cursor() as $row) {
+            $words = $left !== [] && $row->membership_end_requested_at !== null
+                ? array_keys($columns)
+                : array_keys(array_filter($columns, fn (string $column) => ! $row->{$column}));
             if ($words !== []) {
                 $off[self::key($row)] = $words;
             }

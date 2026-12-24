@@ -329,7 +329,7 @@ class DirectoryTest extends TestCase
         $this->get('/members/directory')->assertOk()->assertDontSee('Rafael Monteiro');
         $this->get('/members/rafael-monteiro')->assertNotFound();
         $this->get('/members/rafael-monteiro/photo')->assertNotFound();
-        $this->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hi']);
+        $this->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hi'])->assertNotFound();
         Mail::assertNothingSent();
         $this->assertFalse($this->listed->fresh()->isInDirectory());
         $this->assertTrue($this->me->isInDirectory());

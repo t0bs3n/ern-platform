@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Admin\LogLines;
 use App\Enums\Role;
 use App\Mail\ApplicationDeclined;
 use App\Mail\WelcomeMember;
@@ -344,5 +345,13 @@ class MembersApplicationsTest extends TestCase
                 ->delete($this->deleteUrl())->assertForbidden();
         }
         $this->assertSame(1, MembershipApplication::count());
+    }
+
+    public function test_the_admin_sees_the_address_and_the_log_says_it_in_words(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/members')->assertSee('E-mail address: tomas@example.test');
+        $this->withSession(['auth.password_confirmed_at' => time()])->delete($this->deleteUrl());
+
+        $this->assertStringContainsString('Deleted an application without an e-mail', LogLines::describe('members', MemberAdminLog::sole()));
     }
 }

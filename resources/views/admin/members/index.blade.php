@@ -40,6 +40,7 @@
                         </div>
                         <details class="x-small">
                             <summary>Someone else used this address<span class="x-vh"> ({{ $application->first_name }} {{ $application->last_name }})</span></summary>
+                            <p>E-mail address: {{ $application->email }}</p>
                             <p class="x-muted">If the person writes that they did not apply, delete the application. No e-mail goes out, and it cannot be undone.</p>
                             <form method="POST" action="{{ route('admin.members.applications.destroy', $application) }}">
                                 @csrf

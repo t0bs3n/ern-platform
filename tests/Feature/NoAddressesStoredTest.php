@@ -170,7 +170,7 @@ class NoAddressesStoredTest extends TestCase
         ]);
 
         $this->assertNoReadableKeys($ip, [
-            md5('join'.LimitKey::for('join-ip', $ip)),
+            md5('join'.LimitKey::for('join-ip', $this->network($ip))),
             md5('join'.LimitKey::for('join-mail', strtolower(self::EMAIL))),
         ]);
     }
@@ -276,8 +276,8 @@ class NoAddressesStoredTest extends TestCase
         $this->fromAddress($ip)->post('/members/forgot-password', ['email' => self::EMAIL]);
 
         $this->assertNoReadableKeys($ip, [
-            md5('password-reset'.LimitKey::for('reset-ip', $ip)),
-            md5('password-reset'.LimitKey::for('reset-mail', strtolower(self::EMAIL))),
+            md5('password-reset'.LimitKey::for('reset-ip', $this->network($ip))),
+            md5('password-reset'.LimitKey::for('reset-mail', ...app(HashedLoginRateLimiter::class)->identity(self::EMAIL))),
         ]);
     }
 
@@ -288,7 +288,7 @@ class NoAddressesStoredTest extends TestCase
 
         $this->fromAddress($ip)->get(ActivationLink::for($member))->assertOk();
 
-        $this->assertNoReadableKeys($ip, [md5('activation'.LimitKey::for('activation', $ip))]);
+        $this->assertNoReadableKeys($ip, [md5('activation'.LimitKey::for('activation', $this->network($ip)))]);
     }
 
     #[DataProvider('addresses')]
@@ -300,8 +300,8 @@ class NoAddressesStoredTest extends TestCase
         $this->fromAddress($ip)->post(route('members.activate.resend', $member), ['expires' => $query['expires'], 'signature' => $query['signature']])->assertOk();
 
         $this->assertNoReadableKeys($ip, [
-            md5('activation'.LimitKey::for('activation', $ip)),
-            LimitKey::for('activation-link-ip', $ip),
+            md5('activation'.LimitKey::for('activation', $this->network($ip))),
+            LimitKey::for('activation-link-ip', $this->network($ip)),
         ]);
     }
 
@@ -327,7 +327,7 @@ class NoAddressesStoredTest extends TestCase
 
         $this->fromAddress($ip)->post('/database/scholz-2022/report', ['note' => 'The year is wrong.']);
 
-        $this->assertNoReadableKeys($ip, [md5('publication-report'.LimitKey::for('report-ip', $ip))]);
+        $this->assertNoReadableKeys($ip, [md5('publication-report'.LimitKey::for('report-ip', $this->network($ip)))]);
     }
 
     #[DataProvider('addresses')]
@@ -336,8 +336,8 @@ class NoAddressesStoredTest extends TestCase
         $this->fromAddress($ip)->post('/members/two-factor-challenge', ['code' => '000000']);
 
         $this->assertNoReadableKeys($ip, [
-            md5('two-factor'.'minute|'.LimitKey::for('net', $ip)),
-            md5('two-factor'.'day|'.LimitKey::for('net', $ip)),
+            md5('two-factor'.'minute|'.LimitKey::for('net', $this->network($ip))),
+            md5('two-factor'.'day|'.LimitKey::for('net', $this->network($ip))),
         ]);
     }
 
@@ -349,7 +349,7 @@ class NoAddressesStoredTest extends TestCase
 
         $this->fromAddress($ip)->get('/system/run-schedule/'.str_repeat('t', 64))->assertNoContent();
 
-        $this->assertNoReadableKeys($ip, [md5('run-schedule'.LimitKey::for('run-schedule', $ip))]);
+        $this->assertNoReadableKeys($ip, [md5('run-schedule'.LimitKey::for('run-schedule', $this->network($ip)))]);
     }
 
     public function test_the_framework_lock_is_the_keyed_one(): void

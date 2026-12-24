@@ -126,10 +126,11 @@ class TeamMember extends Model
         return filled($value) ? $value : null;
     }
 
-    /** The photo shows only while linked, with the member's own switch on and a stored file, and not for an ended board term. */
+    /** The photo shows only while linked, not after "End my membership" was sent (R1-72), with the member's own switch on and a stored file, and not for an ended board term. */
     public function showsPhoto(): bool
     {
-        return $this->isLinked() && ! ($this->group === 'board' && $this->hasEnded()) && $this->account->show_photo_on_about && $this->account->hasPhoto();
+        return $this->isLinked() && ! ($this->group === 'board' && $this->hasEnded()) && $this->account->membership_end_requested_at === null
+            && $this->account->show_photo_on_about && $this->account->hasPhoto();
     }
 
     /** The researcher page address, only for a linked account that is listed in the directory. */

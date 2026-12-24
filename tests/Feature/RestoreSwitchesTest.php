@@ -115,6 +115,20 @@ class RestoreSwitchesTest extends TestCase
         $this->assertFileDoesNotExist(config('ern.restore_switches'));
     }
 
+    /** R1-72: the backup does not know that the member has left, so the member must not be shown again. */
+    public function test_a_member_who_asked_to_leave_after_the_backup_is_not_shown_again(): void
+    {
+        $file = $this->backup();
+        $this->member->forceFill(['membership_end_requested_at' => now()])->save();
+
+        $this->restore($file);
+
+        $this->assertFalse($this->member->fresh()->isInDirectory());
+        foreach (array_keys(self::ON) as $column) {
+            $this->assertFalse((bool) $this->member->fresh()->{$column}, $column);
+        }
+    }
+
     public function test_nothing_is_ever_switched_on(): void
     {
         $off = array_fill_keys(array_keys(self::ON), false);

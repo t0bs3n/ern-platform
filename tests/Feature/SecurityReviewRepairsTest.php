@@ -3,14 +3,18 @@
 namespace Tests\Feature;
 
 use App\Admin\Attention;
+use App\Conference\SubmissionLimits;
 use App\Enums\Role;
 use App\Members\MemberImportFile;
 use App\Members\MembershipKindsFile;
 use App\Models\TeamMember;
 use App\Models\User;
 use App\Search\PublicationQuery;
+use App\Teaching\ProposalLimits;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
@@ -92,10 +96,25 @@ class SecurityReviewRepairsTest extends TestCase
         $member = User::factory()->create(['listed_in_directory' => true, 'slug' => 'invented-person']);
         $entry = new TeamMember;
         $entry->forceFill(['user_id' => $member->id, 'group' => 'board', 'name' => 'Invented Person', 'role_title' => 'Board member', 'position' => 1])->save();
-        $slug = fn () => TeamMember::query()->withAccount()->find($entry->id)->researcherSlug();
-        $this->assertSame('invented-person', $slug());
+        $shown = fn () => TeamMember::query()->withAccount()->find($entry->id);
+        $this->assertSame('invented-person', $shown()->researcherSlug());
 
         $member->forceFill(['membership_end_requested_at' => now()])->save();
-        $this->assertNull($slug());
+        $this->assertNull($shown()->researcherSlug());
+    }
+
+    public function test_a_reached_limit_of_the_site_is_logged(): void
+    {
+        Log::spy();
+        for ($i = 0; $i < SubmissionLimits::PER_SITE_PER_DAY; $i++) {
+            RateLimiter::hit('submission-site', 86400);
+            RateLimiter::hit('proposal-site', 86400);
+        }
+
+        $this->assertTrue(SubmissionLimits::siteReached(null));
+        $this->assertTrue(ProposalLimits::siteReached(null));
+
+        Log::shouldHaveReceived('warning')->with('The daily limit of the site for abstracts was reached.', ['kind' => 'submissions'])->once();
+        Log::shouldHaveReceived('warning')->with('The daily limit of the site for lecture proposals was reached.')->once();
     }
 }

@@ -162,7 +162,7 @@ class MembersAdminController extends Controller
 
     /**
      * Deletes an open application without an e-mail (R1-72). The confirmation e-mail promises this to people whose address
-     * somebody else typed. Nothing about the person stays; the log line holds the number of the application only.
+     * somebody else typed. The log line holds the number of the application only. Backups keep the application for their time.
      */
     public function destroyApplication(Request $request, MembershipApplication $application): RedirectResponse
     {
