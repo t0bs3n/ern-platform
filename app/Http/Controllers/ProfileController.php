@@ -273,11 +273,12 @@ class ProfileController extends Controller
             return redirect()->route('members.profile')->with('status', 'Your request could not be sent, so you are still a member. Please try again later, or write to board@esportsresearch.net.');
         }
 
-        DB::transaction(function () use ($member): void {
-            $member->forceFill(['membership_end_requested_at' => now()])->save();
-            // R9-25: from here on the member is not in the directory, so no new link can be made. Both or neither.
-            AtlasLink::remove($member->id);
-        });
+        // R9-25: from here on the member is not in the directory, so the link to the atlas goes in the same step. One query and not save(),
+        // so that it can be tried again: the board already has the e-mail.
+        $now = now();
+        DB::transaction(fn () => DB::table('users')->where('id', $member->id)
+            ->update(['membership_end_requested_at' => $now, 'updated_at' => $now, 'researcher_id' => null]), 3);
+        $member->refresh();
 
         return redirect()->route('members.profile')->with('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');
     }
