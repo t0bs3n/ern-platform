@@ -34,8 +34,8 @@ final class Objection
             // The link of a member (R9-25). Not read first: in an import a plain read here can be too old. The member after the person, as in
             // App\Members\AtlasLink.
             DB::table('users')->where('researcher_id', $person->id)->update(['researcher_id' => null]);
-            // The wish is done. Other notes about the person stay open: they may be about a namesake.
-            PublicationReport::open()->where('about', PublicationReport::OBJECTION)->where('researcher_id', $person->id)
+            // The wish is done. One with a text stays open until somebody has read it ("I also stand there as ..."), and so do other notes.
+            PublicationReport::open()->where('about', PublicationReport::OBJECTION)->where('researcher_id', $person->id)->whereNull('note')
                 ->update(['status' => PublicationReport::DONE, 'closed_at' => now()]);
             if ($isNew && $restoredAt === null) {
                 DB::afterCommit(fn () => WithdrawalRecord::appendResearcherSafely([[$person->id, self::createdAt($person), 'objected']]));

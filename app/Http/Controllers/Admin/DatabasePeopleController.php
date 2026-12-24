@@ -41,6 +41,7 @@ class DatabasePeopleController extends Controller
     {
         return view('admin.database.person', [
             'person' => $person, 'objected' => PeopleDesk::objected($person), 'public' => People::isPublic($person),
+            'wantsOut' => PeopleDesk::wantsOut($person),
             'similar' => $person->state === Researcher::HELD ? SimilarPeople::objectorsLike($person) : SimilarPeople::othersLike($person),
             'seen' => PeopleDesk::stamp($person),
         ] + PeopleDesk::works($person));
@@ -54,7 +55,8 @@ class DatabasePeopleController extends Controller
 
         return view('admin.database.person-objection', [
             'person' => $person, 'similar' => SimilarPeople::othersLike($person), 'seen' => PeopleDesk::stamp($person),
-            'notes' => PublicationReport::open()->where('researcher_id', $person->id)->where('about', '<>', PublicationReport::OBJECTION)->count(),
+            'notes' => PublicationReport::open()->where('researcher_id', $person->id)
+                ->where(fn ($either) => $either->where('about', '<>', PublicationReport::OBJECTION)->orWhereNotNull('note'))->count(),
         ] + PeopleDesk::works($person));
     }
 

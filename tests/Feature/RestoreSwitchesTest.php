@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Atlas\Objection;
 use App\Backup\SqlDumper;
 use App\Backup\UnfinishedRestore;
 use App\Members\EndMembership;
 use App\Members\MemberSwitches;
 use App\Members\ProfilePhoto;
+use App\Models\Researcher;
 use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -197,7 +199,7 @@ class RestoreSwitchesTest extends TestCase
         $this->restore($this->brokenBackup(), 1);
 
         $text = (string) file_get_contents($path);
-        $this->assertSame("ern-restore-switches v1\n".$this->member->id.' '.$this->member->created_at->getTimestamp()." photo\nend\n", $text);
+        $this->assertSame("ern-restore-switches v1\n".$this->member->id.' '.$this->member->created_at->getTimestamp()." photo,atlas\nend\n", $text);
         $this->assertSame('0600', substr(sprintf('%o', fileperms($path)), -4));
         $this->assertTrue(app(UnfinishedRestore::class)->exists());
         $this->restore($this->brokenBackup(), 1);
@@ -397,6 +399,74 @@ class RestoreSwitchesTest extends TestCase
 
         $this->assertStringContainsString('Not all switches that were off before may be known', $this->restore($file));
         $this->same(self::ON, $this->member);
+    }
+
+    private function link(?Researcher $person): void
+    {
+        DB::table('users')->where('id', $this->member->id)->update(['researcher_id' => $person?->id]);
+    }
+
+    private function linked(): ?int
+    {
+        return DB::table('users')->where('id', $this->member->id)->value('researcher_id');
+    }
+
+    public function test_a_link_to_the_atlas_that_was_removed_after_the_backup_stays_away(): void
+    {
+        $this->link(Researcher::factory()->withWorks(1)->create());
+        $file = $this->backup();
+        $this->link(null);
+
+        $this->assertStringContainsString('link to the atlas): 1 members.', $this->restore($file));
+        $this->assertNull($this->linked());
+        $this->same(self::ON, $this->member);
+    }
+
+    public function test_a_changed_link_does_not_bring_the_old_one_back_and_an_unchanged_one_stays(): void
+    {
+        [$a, $b] = [Researcher::factory()->withWorks(1)->create(), Researcher::factory()->withWorks(1)->create()];
+        $this->link($a);
+        $file = $this->backup();
+        $this->assertStringContainsString('link to the atlas): 0 members.', $this->restore($file));
+        $this->assertSame($a->id, $this->linked());
+
+        $this->link($b);
+        $this->restore($file);
+        $this->assertNull($this->linked());
+    }
+
+    public function test_a_link_removed_before_a_failed_restore_stays_away_after_the_next_one(): void
+    {
+        $person = Researcher::factory()->withWorks(1)->create();
+        $this->link($person);
+        $file = $this->backup();
+        $this->restore($this->brokenBackup(), 1);
+        $this->assertStringContainsString(' atlas-'.$person->id.'-'.$person->created_at->getTimestamp()."\n", (string) file_get_contents(config('ern.restore_switches')));
+        $this->restore($file);
+        $this->assertSame($person->id, $this->linked());
+
+        $this->link(null);
+        $this->restore($this->brokenBackup(), 1);
+        $this->restore($file);
+        $this->assertNull($this->linked());
+    }
+
+    public function test_an_objection_after_the_backup_and_a_request_to_leave_take_the_link_too(): void
+    {
+        $person = Researcher::factory()->withWorks(1)->create();
+        $this->link($person);
+        $file = $this->backup();
+        Objection::store($person);
+        $this->assertNull($this->linked());
+        $this->restore($file);
+        $this->assertNull($this->linked());
+
+        $other = Researcher::factory()->withWorks(1)->create();
+        $this->link($other);
+        $file = $this->backup();
+        $this->member->forceFill(['membership_end_requested_at' => now()])->save();
+        $this->restore($file);
+        $this->assertNull($this->linked());
     }
 
     public function test_the_output_says_that_addresses_are_old_and_names_nobody(): void

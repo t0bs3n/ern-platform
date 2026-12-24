@@ -135,7 +135,7 @@ class AtlasReportTest extends TestCase
         Log::listen(function ($line) use (&$lines): void {
             $lines[] = $line->message;
         });
-        $this->get('/atlas/report?person='.$person->slug);
+        $this->withSession(['url.intended' => url('/atlas/report?person='.$person->slug)])->get('/atlas/report?person='.$person->slug);
         $this->note('mixed', ['person' => $person->slug]);
         $this->note('mixed', ['person' => $person->slug, 'note' => 'An invented secret.']);
         $this->get('/atlas/report?sent=objection');
@@ -284,7 +284,11 @@ class AtlasReportTest extends TestCase
         $address = '/admin/database/reports/'.$report->id.'/done';
 
         $this->actingAs(User::factory()->withRoles(Role::Editor)->create())->post($address, ['keep' => '1'])->assertForbidden();
-        $this->actingAs($lead)->post($address)->assertSessionHas('status', 'Not closed: open the person and take them out, or choose "Close without taking out".');
+        $this->actingAs($lead)->post($address)->assertSessionHas('status', 'Not closed: take the person out first. The buttons of this list say what closes the note.');
+        $named = $this->stored('objection', note: 'Bo Sample');
+        $this->actingAs($lead)->post('/admin/database/reports/'.$named->id.'/done');
+        $this->assertSame(PublicationReport::OPEN, $named->fresh()->status);
+        $named->delete();
         $this->assertSame(PublicationReport::OPEN, $report->fresh()->status);
         $this->assertDatabaseCount('database_log', 0);
         $this->actingAs($lead)->post($address, ['keep' => '1'])->assertSessionHas('status', 'Marked as done.');
@@ -302,7 +306,7 @@ class AtlasReportTest extends TestCase
         $foreign = $this->stored('objection', $other);
         $lead = User::factory()->withRoles(Role::DatabaseLead)->create();
 
-        $page = $this->actingAs($lead)->get(route('admin.database.people.objection', $person->id))->assertOk()->assertSee('There is 1 other open note about this person.')->getContent();
+        $page = $this->actingAs($lead)->get(route('admin.database.people.objection', $person->id))->assertOk()->assertSee('There is 1 open note with a text about this person.')->getContent();
         preg_match('/name="seen" value="([^"]+)"/', $page, $seen);
         $this->actingAs($lead)->post(route('admin.database.people.take-out', $person->id), ['seen' => $seen[1]])->assertRedirect();
 
@@ -315,16 +319,53 @@ class AtlasReportTest extends TestCase
         $this->assertNotNull($mixed->fresh());
     }
 
+    public function test_an_objection_with_a_text_stays_open_until_it_is_read(): void
+    {
+        $person = $this->person('Ada Example');
+        $report = $this->stored('objection', $person, 'I also stand there as Zed Other.');
+        $lead = User::factory()->withRoles(Role::DatabaseLead)->create();
+        $this->actingAs($lead)->get(route('admin.database.people.objection', $person->id))->assertSee('There is 1 open note with a text about this person.');
+        Objection::store($person);
+
+        $this->assertSame(PublicationReport::OPEN, $report->fresh()->status);
+        $this->actingAs($lead)->get('/admin/database/reports')->assertSee('I also stand there as Zed Other.')->assertSee('This person is taken out already.')->assertSee('Close: note read')->assertDontSee('Close without taking out');
+        $this->actingAs($lead)->get(route('admin.database.people.show', $person->id))->assertSee('There is still a note to read');
+    }
+
+    public function test_a_held_person_who_objected_cannot_be_shown(): void
+    {
+        $person = $this->person('Bo Held');
+        $person->forceFill(['state' => Researcher::HELD])->save();
+        $wish = $this->stored('objection', $person);
+        $lead = User::factory()->withRoles(Role::DatabaseLead)->create();
+        $page = $this->actingAs($lead)->get(route('admin.database.people.show', $person->id))->assertSee('This person asked not to be listed')->getContent();
+        preg_match('/name="seen" value="([^"]+)"/', $page, $seen);
+        $release = fn () => $this->actingAs($lead)->post(route('admin.database.people.release', $person->id), ['seen' => $seen[1]]);
+        $release();
+        $this->assertSame(Researcher::HELD, $person->fresh()->state);
+        $wish->forceFill(['status' => PublicationReport::DONE])->save();
+        $release();
+        $this->assertSame(Researcher::SHOWN, $person->fresh()->state);
+    }
+
+    public function test_an_objection_from_the_page_of_a_work_leads_to_the_people(): void
+    {
+        $work = $this->publication(['title' => 'An invented work']);
+        $this->note('objection', ['work' => $work->slug, 'note' => 'Ada Example']);
+        $this->actingAs(User::factory()->withRoles(Role::DatabaseLead)->create())->get('/admin/database/reports')
+            ->assertSee('Look for the person')->assertSee('Close: taken out or not found')->assertDontSee('Edit the entry');
+    }
+
     public function test_the_overview_shows_waiting_objections_and_warns_after_21_days(): void
     {
         $lead = User::factory()->withRoles(Role::DatabaseLead)->create();
         $this->actingAs($lead)->get('/admin')->assertDontSee('not want to be listed');
         $this->stored('objection', $this->person('Ada Example'));
         $this->stored('missing', note: 'An invented handbook.');
-        $this->actingAs($lead)->get('/admin')->assertSee('1 person does not want to be listed in the atlas')->assertSee('1 problem report waits')->assertDontSee('more than 21 days')->assertDontSee('Ada Example');
+        $this->actingAs($lead)->get('/admin')->assertSee('1 note says that somebody does not want to be listed in the atlas')->assertSee('1 problem report waits')->assertDontSee('more than 21 days')->assertDontSee('Ada Example');
         $this->stored('objection', note: 'Bo Sample');
         $this->travel(21)->days();
-        $this->actingAs($lead)->get('/admin')->assertSee('2 people do not want to be listed in the atlas. The oldest has waited more than 21 days. Data protection law allows one month.');
+        $this->actingAs($lead)->get('/admin')->assertSee('2 notes say that somebody does not want to be listed in the atlas. The oldest has waited more than 21 days. Data protection law allows one month.');
         $this->actingAs(User::factory()->withRoles(Role::Editor)->create())->get('/admin')->assertDontSee('not want to be listed');
     }
 

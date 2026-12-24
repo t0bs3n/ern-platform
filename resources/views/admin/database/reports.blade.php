@@ -18,6 +18,7 @@
                     @php
                         $title = $report->publication?->title ?? $report->researcher?->name;
                         $where = $title ?? 'the atlas';
+                        $taken = $report->researcher?->objected_at !== null;
                     @endphp
                     <li class="x-item">
                         <div class="x-item-row x-admrow">
@@ -38,25 +39,28 @@
                                 @if (filled($report->note))
                                     <span class="x-item-by" style="white-space:pre-line">{{ $report->note }}</span>
                                 @endif
+                                @if ($taken)
+                                    <span class="x-small">This person is taken out already. The note stays until somebody has read it.</span>
+                                @endif
                                 @if ($report->isObjection())
                                     <span class="x-small x-muted">After taking somebody out, the person must also be marked in the people file, the same day.</span>
                                 @endif
                             </div>
                             <div class="x-row">
-                                @if ($report->publication)
+                                @if ($report->isObjection() && ! $report->researcher)
+                                    <a class="btn btn-primary x-btn-sm" href="{{ route('admin.database.people', ['list' => 'all']) }}">Look for the person</a>
+                                @elseif ($report->publication)
                                     <a class="btn btn-outline x-btn-sm" href="{{ route('admin.database.edit', $report->publication) }}">Edit the entry<span class="x-vh"> {{ $title }}</span></a>
                                 @elseif ($report->researcher)
                                     <a class="btn {{ $report->isObjection() ? 'btn-primary' : 'btn-outline' }} x-btn-sm" href="{{ route('admin.database.people.show', $report->researcher->id) }}">Open the person<span class="x-vh"> {{ $title }}</span></a>
-                                @elseif ($report->isObjection())
-                                    <a class="btn btn-primary x-btn-sm" href="{{ route('admin.database.people', ['list' => 'all']) }}">Look for the person</a>
                                 @endif
                                 <form method="POST" action="{{ route('admin.database.reports.done', $report) }}">
                                     @csrf
-                                    @if ($report->isObjection() && $report->researcher)
+                                    @if ($report->isObjection())
                                         <input type="hidden" name="keep" value="1">
-                                        <button class="btn btn-outline x-btn-sm" type="submit">Close without taking out<span class="x-vh">: {{ $title }}</span></button>
+                                        <button class="btn btn-outline x-btn-sm" type="submit">{{ $report->researcher === null ? 'Close: taken out or not found' : ($taken ? 'Close: note read' : 'Close without taking out') }}<span class="x-vh">: {{ $where }}</span></button>
                                     @else
-                                        <button class="btn {{ $report->isObjection() ? 'btn-outline' : 'btn-primary' }} x-btn-sm" type="submit">Mark as done<span class="x-vh">: note on {{ $where }}</span></button>
+                                        <button class="btn btn-primary x-btn-sm" type="submit">Mark as done<span class="x-vh">: note on {{ $where }}</span></button>
                                     @endif
                                 </form>
                             </div>

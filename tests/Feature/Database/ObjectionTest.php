@@ -220,7 +220,7 @@ class ObjectionTest extends TestCase
             }
         }
         sort($found);
-        // An open objection is closed, other notes stay (R9-24, AtlasReportTest).
-        $this->assertSame(['publication_reports.researcher_id', 'work_researchers.researcher_id'], $found);
+        // An open objection is closed, other notes stay (R9-24, AtlasReportTest). The link of a member is emptied (R9-25, ThisIsMeTest).
+        $this->assertSame(['publication_reports.researcher_id', 'users.researcher_id', 'work_researchers.researcher_id'], $found);
     }
 }

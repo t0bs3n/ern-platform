@@ -79,7 +79,7 @@ final class Attention
             if ((int) $objections->n > 0) {
                 $late = Carbon::parse($objections->oldest)->lte(now()->subDays(PublicationReport::OBJECTION_WARN_DAYS));
                 array_unshift($items, [
-                    'text' => ((int) $objections->n === 1 ? '1 person does' : $objections->n.' people do').' not want to be listed in the atlas'
+                    'text' => ((int) $objections->n === 1 ? '1 note says' : $objections->n.' notes say').' that somebody does not want to be listed in the atlas'
                         .($late ? '. The oldest has waited more than '.PublicationReport::OBJECTION_WARN_DAYS.' days. Data protection law allows one month.' : ''),
                     'owner' => 'Database Lead', 'action' => 'Read the notes', 'url' => route('admin.database.reports'),
                 ]);

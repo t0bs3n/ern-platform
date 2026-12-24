@@ -20,7 +20,12 @@ class ResearcherTablesTest extends TestCase
     public function test_down_and_up_on_filled_tables_leave_the_works_alone(): void
     {
         Researcher::factory()->withWorks(2)->create();
-        $file = ['--path' => 'database/migrations/2027_02_06_100000_create_researcher_tables.php', '--force' => true];
+        // With the later files that point to a person: MariaDB does not drop a table that another one points to.
+        $file = ['--path' => [
+            'database/migrations/2027_02_06_100000_create_researcher_tables.php',
+            'database/migrations/2027_02_09_100000_add_atlas_to_publication_reports.php',
+            'database/migrations/2027_02_10_100000_add_researcher_id_to_users.php',
+        ], '--force' => true];
 
         Artisan::call('migrate:rollback', $file);
         $this->assertFalse(Schema::hasTable('researchers') || Schema::hasTable('work_researchers'));
