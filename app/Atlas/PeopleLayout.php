@@ -3,6 +3,7 @@
 namespace App\Atlas;
 
 use App\Models\Researcher;
+use App\Models\SystemValue;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\DB;
  *
  * A small spring model: a line pulls two people together, everybody pushes the ones nearby away, and all are drawn a
  * little to the middle. It starts from the stored places, and somebody who had a place moves only KEEP steps in one
- * night, so that a reader finds people again. Nothing is left to chance: the same input gives the same drawing.
+ * night, so that a reader finds people again. A night without a new person or a new work together moves nobody. Nothing is left to chance: the same input gives the same drawing.
  */
 class PeopleLayout
 {
@@ -32,6 +33,12 @@ class PeopleLayout
 
     private const MIDDLE = 0.04;
 
+    /** A checksum of the people and their works together, as they were drawn last. */
+    public const DRAWN = 'atlas.people_drawn';
+
+    /** So many seconds it waits for a row that somebody else holds. A missed night does no harm, a long wait delays the files. */
+    private const WAIT = 5;
+
     public function __construct(private readonly int $seconds = 60, private readonly int $steps = 300) {}
 
     /** Is there a drawing at all? Not after the first import, nor after a restore of a backup from before it. */
@@ -48,13 +55,23 @@ class PeopleLayout
             $person->id => $person->map_x === null || $person->map_y === null ? null : [$person->map_x, $person->map_y],
         ])->all();
 
+        $links = self::links($stored);
+        // Without this the drawing would drift a little every night, and be another one after some weeks.
+        $sum = hash('sha256', json_encode([array_keys($stored), $links], JSON_THROW_ON_ERROR));
+        if (! in_array(null, $stored, true) && SystemValue::query()->whereKey(self::DRAWN)->value('value') === $sum) {
+            return 0;
+        }
+
         $changed = array_filter(
-            $this->places($stored, self::links($stored)),
+            $this->places($stored, $links),
             fn (array $place, int $id) => $stored[$id] === null || abs($stored[$id][0] - $place[0]) > 0.04 || abs($stored[$id][1] - $place[1]) > 0.04,
             ARRAY_FILTER_USE_BOTH,
         );
 
-        return $this->store($changed);
+        $moved = self::withoutLongWait(fn (): int => $this->store($changed));
+        SystemValue::put(self::DRAWN, $sum);
+
+        return $moved;
     }
 
     /** @param  array<int, array{float, float}>  $places */
@@ -76,10 +93,30 @@ class PeopleLayout
                 }
 
                 return $count;
-            }, 3);
+            });
         }
 
         return $stored;
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $run
+     * @return T
+     */
+    private static function withoutLongWait(callable $run): mixed
+    {
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return $run();
+        }
+        $before = (int) DB::scalar('SELECT @@SESSION.innodb_lock_wait_timeout');
+        DB::statement('SET SESSION innodb_lock_wait_timeout = '.self::WAIT);
+        try {
+            return $run();
+        } finally {
+            DB::statement('SET SESSION innodb_lock_wait_timeout = '.$before);
+        }
     }
 
     /**

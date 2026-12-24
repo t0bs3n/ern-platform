@@ -96,6 +96,41 @@ class PeopleLayoutTest extends TestCase
         }
     }
 
+    /** Settled groups, and two who write together but stand 300 apart. @return array<int, array{float, float}> */
+    private function twoFarApart(): array
+    {
+        return (new PeopleLayout)->places($this->nobodyPlaced(), $this->links()) + [98 => [-150.0, 0.5], 99 => [150.0, 0.5]];
+    }
+
+    public function test_the_limit_holds_somebody_who_is_pulled_far(): void
+    {
+        $before = $this->twoFarApart();
+        $after = (new PeopleLayout)->places($before, [...$this->links(), [98, 99, 3]]);
+        foreach ([98, 99] as $id) {
+            $this->assertGreaterThan(PeopleLayout::KEEP - 1, $this->between($before[$id], $after[$id]));
+            $this->assertLessThanOrEqual(PeopleLayout::KEEP + 0.2, $this->between($before[$id], $after[$id]));
+        }
+    }
+
+    public function test_everybody_may_move_when_more_than_a_quarter_is_new(): void
+    {
+        $before = $this->twoFarApart();
+        $links = [...$this->links(), [98, 99, 3]];
+        // 62 are known: with 20 new ones a quarter is not reached, with 21 it is passed.
+        foreach ([20 => false, 21 => true] as $new => $free) {
+            $after = (new PeopleLayout)->places($before + array_fill_keys(range(101, 100 + $new), null), $links);
+            $this->assertSame($free, $this->between($before[98], $after[98]) > 2 * PeopleLayout::KEEP, $new.' new');
+        }
+    }
+
+    public function test_somebody_new_starts_beside_the_co_authors(): void
+    {
+        $stored = [1 => [100.0, 0.0], 2 => [200.0, 0.0], 3 => [-300.0, 80.0], 61 => null, 62 => null];
+        $start = (new PeopleLayout(steps: 0))->places($stored, [[1, 61, 1], [2, 61, 1], [61, 62, 1]]);
+        $this->assertEqualsWithDelta(10, $this->between([150.0, 0.0], $start[61]), 0.2);
+        $this->assertEqualsWithDelta(10, $this->between($start[61], $start[62]), 0.2);
+    }
+
     public function test_nobody_and_people_without_any_co_author(): void
     {
         $this->assertSame([], (new PeopleLayout)->places([], []));

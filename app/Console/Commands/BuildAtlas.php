@@ -28,7 +28,7 @@ class BuildAtlas extends Command
 
     public function handle(): int
     {
-        if (app()->isDownForMaintenance() || app(UnfinishedRestore::class)->exists()) {
+        if (self::isClosed()) {
             $this->line('The site is closed. No files were made.');
 
             return self::SUCCESS;
@@ -66,6 +66,13 @@ class BuildAtlas extends Command
             $this->cleanUp();
         }
         $this->draw($quick);
+        if (self::isClosed()) {
+            // The drawing can take a minute. A restore that began meanwhile must not be read half done.
+            BuildStatus::givenUp($failedBefore);
+            $this->line('The site was closed meanwhile. No files were made.');
+
+            return self::SUCCESS;
+        }
 
         $started = microtime(true);
         try {
@@ -92,6 +99,11 @@ class BuildAtlas extends Command
         $this->info('Made: '.$made['works'].' works, '.$made['reviewed'].' of them reviewed, in '.(int) ceil(microtime(true) - $started).' seconds.');
 
         return self::SUCCESS;
+    }
+
+    private static function isClosed(): bool
+    {
+        return app()->isDownForMaintenance() || app(UnfinishedRestore::class)->exists();
     }
 
     /** Closed meanwhile, or an import of people that is still going on holds the mark: no failure. */
