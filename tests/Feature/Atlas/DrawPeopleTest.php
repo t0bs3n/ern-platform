@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Atlas;
 
+use App\Atlas\AtlasFiles;
 use App\Atlas\BuildFailed;
+use App\Atlas\BuildStatus;
 use App\Atlas\Objection;
 use App\Atlas\PeopleLayout;
 use App\Models\Researcher;
@@ -158,5 +160,58 @@ class DrawPeopleTest extends TestCase
             app()->maintenanceMode()->deactivate();
         }
         $this->assertSame([null, null], $this->placeOf($person));
+    }
+
+    public function test_a_night_without_a_change_moves_nobody_and_a_new_work_together_draws_again(): void
+    {
+        $people = array_map(fn (int $number) => $this->person('Alex Example '.$number), range(1, 8));
+        $this->assertSame(8, (new PeopleLayout)->run());
+        $before = array_map($this->placeOf(...), $people);
+        $draw = new class extends PeopleLayout
+        {
+            public int $drawn = 0;
+
+            public function places(array $stored, array $links): array
+            {
+                $this->drawn++;
+
+                return parent::places($stored, $links);
+            }
+        };
+        $this->assertSame([0, 0], [$draw->run(), $draw->drawn]);
+        $this->assertSame($before, array_map($this->placeOf(...), $people));
+
+        $this->publication()->setPeople([$people[0]->id, $people[7]->id]);
+        $draw->run();
+        $this->assertSame(1, $draw->drawn);
+        // Somebody without a place is drawn, also when the people are the same.
+        DB::table('researchers')->where('id', $people[2]->id)->update(['map_x' => null, 'map_y' => null]);
+        $draw->run();
+        $this->assertSame(2, $draw->drawn);
+        $this->assertNotNull($this->placeOf($people[2])[0]);
+    }
+
+    public function test_no_files_are_made_when_the_site_closed_while_it_drew(): void
+    {
+        $this->person('Alex Example');
+        $this->app->bind(PeopleLayout::class, fn () => new class extends PeopleLayout
+        {
+            public function places(array $stored, array $links): array
+            {
+                app()->maintenanceMode()->activate([]);
+
+                return parent::places($stored, $links);
+            }
+        });
+        try {
+            [$code, $output] = $this->build();
+        } finally {
+            app()->maintenanceMode()->deactivate();
+        }
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString('The site was closed meanwhile. No files were made.', $output);
+        $this->assertNull(BuildStatus::current());
+        $this->assertNull(BuildStatus::failingSince());
+        $this->assertSame([], AtlasFiles::folders());
     }
 }
