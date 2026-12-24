@@ -257,6 +257,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(3)->by(LimitKey::for('reset-mail', ...resolve(HashedLoginRateLimiter::class)->identity(HashedLoginRateLimiter::address($request)))),
         ]);
 
+        // The form behind the link (R1-46): per network, so that nobody can try links by the thousand.
+        RateLimiter::for('password-reset-save', fn (Request $request) => Limit::perHour(20)->by(LimitKey::for('reset-save', LimitKey::network($request))));
+
         // The scheduler by web address (R0-11): ten calls a minute per network. The route has
         // no session, so the network is the only thing to count by (keyed hash, R1-37).
         RateLimiter::for('run-schedule', fn (Request $request) => Limit::perMinute(10)->by(LimitKey::for('run-schedule', LimitKey::network($request))));

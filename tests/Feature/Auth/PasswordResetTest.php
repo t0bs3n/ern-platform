@@ -96,7 +96,7 @@ class PasswordResetTest extends TestCase
         $user = User::factory()->create(['email' => 'member@example.test']);
         $token = Password::createToken($user);
 
-        $this->get('/members/reset-password/'.$token.'?email=member@example.test')
+        $this->get('/members/reset-password/'.$token)
             ->assertOk()
             ->assertSee('New password')
             ->assertSee('At least 12 characters.')
@@ -200,5 +200,17 @@ class PasswordResetTest extends TestCase
             $this->post('/members/forgot-password', ['email' => $address]);
             $this->assertGreaterThanOrEqual(0.3, (hrtime(true) - $began) / 1e9, 'The shortest time is kept.');
         }
+    }
+
+    /** R1-46: links cannot be tried by the thousand from one network. */
+    public function test_the_form_behind_the_link_has_a_limit(): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $this->post('/members/reset-password', ['token' => 'x'.$i, 'email' => 'm'.$i.'@example.test', 'password' => 'a-new-password', 'password_confirmation' => 'a-new-password'])->assertRedirect();
+        }
+        $this->post('/members/reset-password', ['token' => 'x', 'email' => 'm@example.test', 'password' => 'a-new-password', 'password_confirmation' => 'a-new-password'])->assertStatus(429);
+
+        $this->travel(61)->minutes();
+        $this->post('/members/reset-password', ['token' => 'x', 'email' => 'm@example.test', 'password' => 'a-new-password', 'password_confirmation' => 'a-new-password'])->assertRedirect();
     }
 }
