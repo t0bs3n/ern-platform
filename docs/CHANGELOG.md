@@ -298,3 +298,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R9-14: Somebody who objected to being named in the atlas stays out, also when an older backup is put back. The import of the literature database can now be started for the live site.
 - 2026-12-24 R9-16: Every night the platform works out where each person stands in the drawing of the co-authors. People who write together stand close together, and the picture stays nearly the same from night to night.
 - 2026-12-24 R9-17: The files of the atlas have addresses that its page can load. They close in the moment somebody objects. The drawing library d3 lies on our own server.
+- 2026-12-24 R9-18: The atlas has its page and its place in the main menu. Visitors go from a topic to a theme to a single work. Without scripts the page is a list of the topics.

@@ -65,6 +65,7 @@ use App\Http\Controllers\Admin\TeachingUnitDeleteController;
 use App\Http\Controllers\Admin\TeachingUnitPermissionsController;
 use App\Http\Controllers\Admin\TeachingUnitSlidesController;
 use App\Http\Controllers\Admin\TeamMemberController;
+use App\Http\Controllers\AtlasController;
 use App\Http\Controllers\AtlasDataController;
 use App\Http\Controllers\BookPdfController;
 use App\Http\Controllers\ConcernController;
@@ -395,6 +396,8 @@ Route::post('database/{slug}/report', [PublicationReportController::class, 'stor
     ->middleware('throttle:publication-report')->name('database.report');
 Route::get('database/{slug}', [DatabaseController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('database.show');
 
+// The atlas (R9-18): public, readable without scripts.
+Route::get('atlas', [AtlasController::class, 'index'])->name('atlas');
 // The generated files of the atlas (R9-17): public, no session and no cookie. Only an open build answers (App\Atlas\BuildStatus).
 Route::get('atlas/data/{build}/{file}', [AtlasDataController::class, 'show'])
     ->where(['build' => '[0-9]{1,3}-[A-Za-z0-9]{24}', 'file' => '[a-z]+\.json'])->name('atlas.data')

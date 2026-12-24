@@ -1,0 +1,87 @@
+@extends('layouts.site', ['nav' => 'atlas', 'title' => 'Atlas of esports research', 'description' => 'Who studies what in esports, where they do it, and which questions hardly anyone has asked.'])
+
+@php
+    use App\Atlas\D3;
+    use App\Atlas\Topics;
+@endphp
+
+@if ($build !== null)
+    @push('head')
+        <script src="{{ D3::scriptUrl() }}" defer></script>
+        <script src="{{ asset('js/atlas.js') }}?v={{ @filemtime(public_path('js/atlas.js')) ?: 0 }}" defer></script>
+    @endpush
+@endif
+
+@section('content')
+    <section class="hero-section x-short">
+        <div class="container-ern">
+            <div style="max-width:64rem">
+                <h1>Atlas of esports research</h1>
+                <p>Who studies what in esports, where they do it, and which questions hardly anyone has asked.</p>
+            </div>
+        </div>
+    </section>
+    <div class="container-ern content-wrap x-stack" style="padding-top:1.5rem">
+        @if ($reviewed < $works)
+            <p class="x-atlas-note">{{ number_format($reviewed) }} of {{ number_format($works) }} works are reviewed so far. Expect mistakes, duplicates and gaps in the rest. Tell us what you find: open a work and choose “Report a problem with this entry”.</p>
+        @endif
+
+        @if ($build !== null)
+            {{-- Shown by js/atlas.js, which draws into it. Without scripts the list below is the page. --}}
+            <section class="x-atlas" id="atlas" aria-label="What is studied?" hidden
+                data-meta="{{ route('atlas.data', [$build, 'meta.json'], false) }}" data-works="{{ route('atlas.data', [$build, 'works.json'], false) }}"
+                data-links="{{ route('atlas.data', [$build, 'links.json'], false) }}" data-size="{{ $size }}">
+                <div class="x-atlas-top">
+                    <h2 id="atlas-crumb" tabindex="-1">What is studied?</h2>
+                    <p id="atlas-hint"></p>
+                </div>
+                <div class="x-atlas-app">
+                    <div class="x-atlas-draw">
+                        <div class="x-atlas-stage" id="atlas-stage">
+                            <svg id="atlas-svg" role="group" aria-labelledby="atlas-crumb"></svg>
+                            <div class="x-atlas-load" id="atlas-load"><b>Loading the atlas</b><span class="x-atlas-bar" aria-hidden="true"><i id="atlas-bar"></i></span><span id="atlas-got"></span></div>
+                        </div>
+                        <p class="x-atlas-key" id="atlas-key"></p>
+                    </div>
+                    <div class="x-atlas-panel" id="atlas-panel" role="region" aria-label="Details"></div>
+                </div>
+                <div class="x-atlas-tip" id="atlas-tip" aria-hidden="true"></div>
+            </section>
+            <p class="x-empty" id="atlas-gone" role="alert" hidden></p>
+        @else
+            <p class="x-empty">The drawings are being made. Try again in a few minutes.</p>
+        @endif
+
+        <section id="atlas-list">
+            <h2 class="x-atlas-h">The topics</h2>
+            <p>What researchers study, with the number of works. A work can have several topics.</p>
+            <ul class="x-atlas-topics">
+                @foreach (Topics::keys() as $key)
+                    <li>
+                        <h3>@if ($topics[$key] ?? 0)<a href="{{ route('database.index', ['topic' => $key]) }}">{{ Topics::label($key) }}</a>@else{{ Topics::label($key) }}@endif</h3>
+                        <p class="x-small x-muted">{{ number_format($topics[$key] ?? 0) }} {{ (int) ($topics[$key] ?? 0) === 1 ? 'work' : 'works' }}</p>
+                        <p>{{ Topics::about($key) }}</p>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+
+        <section id="about-the-data">
+            <h2 class="x-atlas-h">About the data</h2>
+            <div class="x-atlas-about">
+                <div class="x-card">
+                    <h3>The works</h3>
+                    <p>{{ number_format($works) }} works from the ERN literature database. It brings together the former ERN site, OpenAlex, Crossref, OpenAIRE, CiNii, DOAJ, Europe PMC, ERIC, HAL, DataCite, Semantic Scholar, arXiv and NVA.@if ($abstracts) The number includes {{ number_format($abstracts) }} {{ $abstracts === 1 ? 'abstract' : 'abstracts' }} from ERN conferences, which the Database does not count.@endif</p>
+                </div>
+                <div class="x-card">
+                    <h3>Sorted by machine</h3>
+                    <p>Topics, themes and methods come from words in titles, abstracts and keywords, checked in samples. {{ $withTopic }}% of the works have a topic, {{ $withMethod }}% a recognized method, {{ $withCountry }}% a known country. {{ number_format($reviewed) }} works are reviewed.@if ($reviewed < $works) The others were found by machine and still wait for a review.@endif Works that looked doubtful are left out.</p>
+                </div>
+                <div class="x-card">
+                    <h3>Not a ranking</h3>
+                    <p>The number of works says nothing about quality. Theses, preprints and conference abstracts count too, people with the same name can be mixed up, and research outside the open indexes is missing. Something missing or wrong, or do you not want to be listed? Write to board@esportsresearch.net.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+@endsection
