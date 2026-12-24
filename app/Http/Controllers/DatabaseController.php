@@ -44,12 +44,19 @@ class DatabaseController extends Controller
 
         $total = Publication::published()->count();
         $found = $query->isEmpty() ? $total : $search->count($query);
+        // "N entries, M of them reviewed" (R9-07): only while the database holds works nobody has checked.
+        $unreviewed = Publication::published()->where('review', Publication::OPEN)->exists();
+        $foundReviewed = $unreviewed && ! $query->reviewed && $found > 0
+            ? $search->count(PublicationQuery::fromArray(['reviewed' => '1'] + $query->toParams(), $member))
+            : null;
 
         return view('database.index', [
             'query' => $query,
             'results' => EloquentCollection::make($search->search($query, $limit))->load('workTopics'),
             'found' => $found,
             'total' => $total,
+            'unreviewed' => $unreviewed,
+            'foundReviewed' => $foundReviewed,
             'more' => $more,
             'nextMore' => $found > $limit && $limit < self::MOST ? $more + 1 : null,
             'nextCount' => min(self::MORE_STEP, $found - $limit),

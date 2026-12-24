@@ -86,7 +86,7 @@
                         @else
                             <div style="display:grid;gap:.75rem">
                                 @foreach ($readings as $reading)
-                                    <a href="{{ route('database.show', $reading->slug) }}" class="x-reading" style="font-weight:500">{{ $reading->title }}<span class="x-muted x-small" style="display:block;font-weight:400">{{ Citation::surnames($reading)[0] ?? $reading->authors }} · {{ $reading->year }}@if ($reading->open_access) · open access @endif</span></a>
+                                    <a href="{{ route('database.show', $reading->slug) }}" class="x-reading" style="font-weight:500">{{ $reading->title }}<span class="x-muted x-small" style="display:block;font-weight:400">{{ Citation::surnames($reading)[0] ?? $reading->authors }} · {{ $reading->year }}@if ($reading->open_access) · open access @endif @if ($reading->awaitsReview()) · not reviewed yet @endif</span></a>
                                 @endforeach
                             </div>
                         @endif

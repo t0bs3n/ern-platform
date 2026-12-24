@@ -18,6 +18,9 @@
                     @if ($isNew)
                         <span class="x-tag">New</span>
                     @endif
+                    @if ($publication->awaitsReview())
+                        <span class="x-tag x-grey">Not reviewed yet</span>
+                    @endif
                     {{-- Plain tags here: a link inside a summary would fight with opening the row. The links stand in the opened entry. --}}
                     @foreach ($topicKeys as $key)
                         <span class="x-tag x-grey">{{ Topics::short($key) }}</span>

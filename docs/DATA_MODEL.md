@@ -1680,6 +1680,8 @@ Changed: `type` gets `preprint` ("Preprint"), `abstract` ("Conference abstract")
 
 Rules: `review` `unclear` or `out` always goes with status `hidden`. "Show" on such an entry counts as "belongs" and sets `reviewed`. `added_at` stays null for everything from the literature database, also when an unclear work is accepted later. So no feed, no "New articles" tab and no saved-search e-mail is flooded with old works.
 
+As built by R9-07: `Publication::awaitsReview()` decides whether "Not reviewed yet" stands at an entry. A query that names its columns must include `review`. The page of a publication names the month of the review, never the person; an entry reviewed without a date has no such line. The number of citations is shown when it is above zero. "Last checked" is left out for a work nobody has reviewed.
+
 Indexes: `(status, review)`, `(review, id)`.
 
 ### conference_abstracts: new columns

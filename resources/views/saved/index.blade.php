@@ -97,6 +97,9 @@
                                         <span class="x-item-meta">{{ $publication->typeLabel() }} · {{ $publication->year }}</span>
                                         <span class="x-item-title">{{ $publication->title }}</span>
                                         <span class="x-item-by">{{ $publication->authors }}</span>
+                                        @if ($publication->awaitsReview())
+                                            <span class="x-item-tags"><span class="x-tag x-grey">Not reviewed yet</span></span>
+                                        @endif
                                     </a>
                                     <form method="POST" action="{{ route('saved.destroy', $publication->slug) }}">
                                         @csrf

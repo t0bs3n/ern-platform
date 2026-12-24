@@ -113,7 +113,7 @@ class TeachingController extends Controller
         $matches = TranscriptSearch::filter($passages, $words);
 
         $readings = $unit->publications()->published()
-            ->get(['publications.id', 'publications.slug', 'publications.title', 'publications.authors', 'publications.year', 'publications.open_access']);
+            ->get(['publications.id', 'publications.slug', 'publications.title', 'publications.authors', 'publications.year', 'publications.open_access', 'publications.review']);
 
         // The teaching materials (R3-09). Whether a real slides file exists is checked at download, never on this page.
         $package = Package::files($unit);
