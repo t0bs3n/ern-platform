@@ -78,4 +78,12 @@ class SubmissionConflictsTest extends TestCase
         $this->assertSame(0, SubmissionConflicts::ownedBy(new User)->count());
         $this->assertFalse(SubmissionConflicts::isOwn(new User, $submission));
     }
+
+    public function test_a_submission_without_an_account_can_be_given_to_every_reviewer(): void
+    {
+        $reviewer = User::factory()->withRoles(Role::Reviewer)->create();
+        $submission = Submission::factory()->create(['user_id' => null, 'email' => 'guest@example.test']);
+
+        $this->assertSame([$reviewer->id], SubmissionConflicts::reviewerPool($submission)->pluck('id')->all());
+    }
 }
