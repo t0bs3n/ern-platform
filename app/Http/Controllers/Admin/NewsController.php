@@ -6,9 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\NewsRequest;
 use App\Models\ContentLog;
 use App\Models\News;
+use App\Support\CleanImage;
+use App\Support\ImageRefused;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
@@ -16,6 +20,9 @@ use Throwable;
 /** Editors write news posts (R1-01). Routes carry can:edit-content; the request checks it again. */
 class NewsController extends Controller
 {
+    /** What the form shows and saves: an old page must not overwrite it (App\Support\SeenStamp, R1-78). */
+    public const FORM_COLUMNS = ['title', 'category', 'summary', 'body', 'image_path', 'image_alt', 'status', 'published_at'];
+
     public function create(): View
     {
         return view('admin.content.news-form', ['news' => new News(['status' => News::DRAFT])]);
@@ -76,8 +83,16 @@ class NewsController extends Controller
         $changesImage = $request->boolean('remove_image') || $request->hasFile('image');
         $stored = null;
         if ($request->hasFile('image')) {
+            // Saved again without its metadata (R1-50): a photo can say where it was taken.
+            try {
+                $image = CleanImage::picture($request->file('image'));
+            } catch (ImageRefused $e) {
+                throw ValidationException::withMessages(['image' => $e->reason === ImageRefused::IMAGE_TOO_LARGE
+                    ? 'The image may be at most '.CleanImage::MAX_NEWS_PIXELS.' pixels wide and high.' : 'Choose a JPG, PNG or WebP image.']);
+            }
             // Private storage; served by NewsImageController, which checks who may see it. The disk says false when it could not write.
-            $stored = $request->file('image')->store('news-images', 'local');
+            $path = 'news-images/'.Str::random(40).'.'.$image['extension'];
+            $stored = Storage::disk('local')->put($path, $image['bytes']) ? $path : null;
             if (! is_string($stored)) {
                 throw ValidationException::withMessages(['image' => 'The image could not be saved. Nothing was changed. Please try again.']);
             }
@@ -92,6 +107,9 @@ class NewsController extends Controller
 
         try {
             DB::transaction(function () use ($news, $request, $logAction, $changesImage) {
+                if ($news->exists) {
+                    SeenStamp::checkStored($request, $news, self::FORM_COLUMNS);
+                }
                 // Read under the lock: another editor may have replaced the image since this form was opened.
                 $old = $changesImage && $news->exists ? News::query()->whereKey($news->id)->lockForUpdate()->value('image_path') : null;
                 $news->save();

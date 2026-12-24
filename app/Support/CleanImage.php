@@ -5,8 +5,8 @@ namespace App\Support;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * Makes a clean picture from an uploaded JPEG or PNG: a square one (square(), R8-17; R1-50 uses it for news images) or a
- * logo that keeps its proportions (fit(), R4-18).
+ * Makes a clean picture from an uploaded JPEG or PNG: a square one (square(), R8-17), a logo that
+ * keeps its proportions (fit(), R4-18) or a picture for a news post (picture(), R1-50, which also takes WebP).
  *
  * The type is judged by the content, never by the name. The size of the file and the width and height are checked
  * before anything is decoded, so a huge image cannot use up the server's memory. The picture is decoded with GD,
@@ -19,6 +19,9 @@ final class CleanImage
     public const MAX_BYTES = 5 * 1024 * 1024;
 
     public const MAX_PIXELS = 4000;
+
+    /** A news image (R1-50): the full size of a usual phone photo is 4032 pixels. */
+    public const MAX_NEWS_PIXELS = 4096;
 
     /**
      * @return string the bytes of the new JPEG
@@ -92,11 +95,52 @@ final class CleanImage
     }
 
     /**
+     * A picture for a news post (R1-50): the whole picture in its own type, upright, scaled down to fit into the box and never
+     * enlarged. GD writes no EXIF, XMP or profile. A WebP is taken too; a moving one is refused.
+     *
+     * @return array{bytes: string, extension: string}
+     *
+     * @throws ImageRefused
+     */
+    public static function picture(UploadedFile|string $file, int $maxSide = 2000): array
+    {
+        $source = self::load($file, self::MAX_NEWS_PIXELS, true, $type);
+
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $factor = min(1, $maxSide / $width, $maxSide / $height);
+        if ($factor < 1) {
+            $target = imagecreatetruecolor(max(1, (int) round($width * $factor)), max(1, (int) round($height * $factor)));
+            if ($target === false) {
+                throw new ImageRefused(ImageRefused::NOT_IMAGE);
+            }
+            imagealphablending($target, false);
+            imagecopyresampled($target, $source, 0, 0, 0, 0, imagesx($target), imagesy($target), $width, $height);
+            $source = $target;
+        }
+        imagealphablending($source, false);
+        imagesavealpha($source, true);
+
+        ob_start();
+        $written = match ($type) {
+            IMAGETYPE_JPEG => imagejpeg($source, null, 85),
+            IMAGETYPE_PNG => imagepng($source, null, 9),
+            default => imagewebp($source, null, 85),
+        };
+        $bytes = (string) ob_get_clean();
+        if (! $written || $bytes === '') {
+            throw new ImageRefused(ImageRefused::NOT_IMAGE);
+        }
+
+        return ['bytes' => $bytes, 'extension' => [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'][$type]];
+    }
+
+    /**
      * Checks size, type (by content) and pixels before anything is decoded, then decodes with GD and, for a JPEG, turns it upright.
      *
      * @throws ImageRefused
      */
-    private static function load(UploadedFile|string $file): \GdImage
+    private static function load(UploadedFile|string $file, int $maxPixels = self::MAX_PIXELS, bool $webp = false, ?int &$type = null): \GdImage
     {
         if ($file instanceof UploadedFile) {
             if (! $file->isValid()) {
@@ -122,7 +166,8 @@ final class CleanImage
         $type = is_array($info) ? $info[2] : null;
         $isJpeg = $mime === 'image/jpeg' && $type === IMAGETYPE_JPEG;
         $isPng = $mime === 'image/png' && $type === IMAGETYPE_PNG;
-        if (! $isJpeg && ! $isPng) {
+        $isWebp = $webp && $mime === 'image/webp' && $type === IMAGETYPE_WEBP && function_exists('imagecreatefromwebp');
+        if (! $isJpeg && ! $isPng && ! $isWebp) {
             throw new ImageRefused(ImageRefused::NOT_IMAGE);
         }
 
@@ -130,11 +175,15 @@ final class CleanImage
         if ($width < 1 || $height < 1) {
             throw new ImageRefused(ImageRefused::NOT_IMAGE);
         }
-        if ($width > self::MAX_PIXELS || $height > self::MAX_PIXELS) {
+        if ($width > $maxPixels || $height > $maxPixels) {
             throw new ImageRefused(ImageRefused::IMAGE_TOO_LARGE);
         }
 
-        $source = $isJpeg ? @imagecreatefromjpeg($path) : @imagecreatefrompng($path);
+        $source = match ($type) {
+            IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
+            IMAGETYPE_PNG => @imagecreatefrompng($path),
+            default => @imagecreatefromwebp($path),
+        };
         if ($source === false) {
             throw new ImageRefused(ImageRefused::NOT_IMAGE);
         }

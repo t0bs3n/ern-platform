@@ -58,6 +58,19 @@ final class SeenStamp
     }
 
     /**
+     * The same for a form whose save does not read the row again (R1-78): locks the row, then compares. Call it first in the
+     * transaction. A row that is gone answers "not found".
+     *
+     * @param  list<string>  $columns
+     *
+     * @throws ValidationException
+     */
+    public static function checkStored(Request $request, Model $row, array $columns): void
+    {
+        self::check($request, $row->newQuery()->whereKey($row->getKey())->lockForUpdate()->firstOrFail(), $columns);
+    }
+
+    /**
      * @param  list<string>  $columns
      *
      * @throws ValidationException
