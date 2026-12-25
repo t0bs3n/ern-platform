@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Models\Page;
 use App\Models\SystemValue;
 use App\Models\User;
+use App\Support\OwnAddresses;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -148,6 +149,9 @@ class CheckLaunch extends Command
         }
         if (strtolower((string) parse_url($url, PHP_URL_HOST)) === self::STAGING_HOST) {
             $problems[] = 'APP_URL in shared/.env is still the staging address.';
+        }
+        if (! OwnAddresses::temporaryIsFine()) {
+            $problems[] = 'ERN_TEMPORARY_HOST in shared/.env is not an address below the one in APP_URL. Write it without https://, like live.esportsresearch.net, or remove the line.';
         }
         if (config('session.secure') !== true) {
             $problems[] = 'SESSION_SECURE_COOKIE in shared/.env is not true.';

@@ -132,6 +132,7 @@ Before anything on the site changes, the upload runs the launch check. It stops 
 - the privacy policy is missing or still the placeholder;
 - `APP_ENV` is not `production`, `APP_DEBUG` is on, or `APP_KEY` is empty;
 - `APP_URL` does not start with `https://` or is still the staging address;
+- `ERN_TEMPORARY_HOST` is set but is not an address below the one in `APP_URL` (empty is fine);
 - `SESSION_SECURE_COOKIE` is not `true`;
 - `MAIL_MAILER` is not `smtp`, or `MAIL_FROM_ADDRESS` is empty;
 - `ERN_CONCERN_ADDRESS` is empty or not an e-mail address;

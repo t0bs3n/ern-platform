@@ -12,6 +12,7 @@ use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\StartSessionWithoutPrivateLinks;
+use App\Support\OwnAddresses;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
@@ -61,8 +62,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(CleanBrokenInput::class);
 
         // Answer only for the site's own address (APP_URL), never for the main domain or a
-        // made-up host, and not for another subdomain (R1-72). The framework skips this locally and in tests.
-        $middleware->trustHosts(subdomains: false);
+        // made-up host, and not for another subdomain (R1-72). Until the domain moves, also for the one temporary address
+        // of docs/CUTOVER.md (R1-83). The framework skips this locally and in tests.
+        $middleware->trustHosts(at: fn (): array => OwnAddresses::patterns(), subdomains: false);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A message between members is never kept in the session (R1-13), nor the lists a visitor moves or sends from the browser (R2-11, R2-12, R4-16).
