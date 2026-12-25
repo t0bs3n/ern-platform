@@ -582,7 +582,7 @@ class AnonymizeMemberTest extends TestCase
             SubmissionReview::factory()->create(['submission_id' => $submission->id, 'reviewer_id' => $person->id]);
             LectureProposal::factory()->create(['user_id' => $person->id]);
             $person->savedPublications()->attach(Publication::factory()->create()->id);
-            ConferenceAbstractClaim::query()->forceCreate(['conference_abstract_id' => $talk->id, 'user_id' => $person->id]);
+            ConferenceAbstractClaim::query()->forceCreate(['conference_abstract_id' => $talk->id, 'user_id' => $person->id, 'author_position' => $i + 1, 'author_name' => 'Invented '.$i, 'status' => 'open']);
         }
         $state = function () use ($other): array {
             $rows = ['users' => DB::table('users')->where('id', $other->id)->get()->toArray()];
