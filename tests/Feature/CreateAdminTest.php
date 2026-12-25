@@ -115,7 +115,7 @@ class CreateAdminTest extends TestCase
         $this->artisan('ern:create-admin', ['email' => 'first@example.test'])->assertSuccessful();
 
         Mail::assertSent(AdminRoleAlert::class, 1);
-        Mail::assertSent(AdminRoleAlert::class, fn (AdminRoleAlert $m) => $m->hasTo('first@example.test'));
+        Mail::assertSent(AdminRoleAlert::class, fn (AdminRoleAlert $m) => $m->hasTo('first@example.test') && $m->given);
     }
 
     public function test_a_second_run_with_another_address_fails_and_creates_no_user(): void
