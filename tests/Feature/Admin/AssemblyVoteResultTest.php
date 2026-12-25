@@ -734,4 +734,20 @@ class AssemblyVoteResultTest extends TestCase
         $this->assertSame(6, AssemblyVoter::query()->count());
         $this->assertSame(6, AssemblyBallot::query()->count());
     }
+
+    /** R1-83: closing one election writes nothing into the candidates of another one. */
+    public function test_closing_an_election_changes_no_candidate_of_another_election(): void
+    {
+        [$first, $mine] = $this->election([2, 1], 1);
+        [$second, $others] = $this->election([1, 2], 1);
+        $rows = fn (): array => AssemblyCandidate::query()->where('vote_id', $second->id)->orderBy('id')->get()->toArray();
+        $before = $rows();
+
+        $this->close($first)->assertSessionHasNoErrors();
+
+        $this->assertSame([2, 1], array_map(fn (AssemblyCandidate $c) => (int) $c->fresh()->votes, $mine));
+        $this->assertSame($before, $rows());
+        $this->assertNull($others[0]->fresh()->outcome);
+        $this->assertSame(AssemblyVote::OPEN, $second->fresh()->status);
+    }
 }

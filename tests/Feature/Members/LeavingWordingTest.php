@@ -7,6 +7,7 @@ use App\Mail\MembershipEndRequested;
 use App\Models\MemberAdminLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -173,5 +174,19 @@ class LeavingWordingTest extends TestCase
 
         Mail::assertNothingSent();
         $this->assertNull($this->member->fresh()->membership_end_requested_at);
+    }
+
+    /** R1-83: the step is one query on the table of all members. */
+    public function test_leaving_changes_no_other_member(): void
+    {
+        $other = User::factory()->create();
+        $rows = fn (): array => DB::table('users')->where('id', '!=', $this->member->id)->orderBy('id')->get()->map(fn ($row) => (array) $row)->all();
+        $before = $rows();
+
+        $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1'])->assertRedirect('/members/profile');
+
+        $this->assertNotNull($this->member->fresh()->membership_end_requested_at);
+        $this->assertNull($other->fresh()->membership_end_requested_at);
+        $this->assertSame($before, $rows());
     }
 }
