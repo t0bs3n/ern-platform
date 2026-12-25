@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 /**
- * R1-88: text goes to a page only through {{ }}. The places that print without escaping are listed here with their number, each one
+ * R1-87: text goes to a page only through {{ }}. The places that print without escaping are listed here with their number, each one
  * checked by hand. A new one fails this test: use {{ }}, or check that the value is safe HTML and raise the number.
  */
 class UnescapedOutputTest extends TestCase

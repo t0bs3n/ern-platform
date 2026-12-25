@@ -892,6 +892,18 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: Tests for the due day of revisions and for proposals with an outcome, one sentence in `docs/DATA_MODEL.md`. See `docs/briefs/R1-85.md`.
 - Test: Each rule is broken once, and the new test notices.
 
+### [x] R1-86 Repairs of the check before staging (2026-12-25)
+- Needs: R1-85
+- Can: A ballot that did not arrive whole is not counted, backups bring back the right times, an upload with a wrong folder cannot touch the live site, and many small mistakes are gone.
+- Do: The confirmed points S2 to S4, L1 to L19 and W1 to W49 of the check of 25 December 2026, see `docs/briefs/R1-86.md`. No migration.
+- Test: One test for each repair where a machine can check it.
+
+### [x] R1-87 Tests for places nobody watched (2026-12-25)
+- Needs: R1-86
+- Can: Nobody sees a difference. A later mistake in voting, privacy, security, backup or calendar is noticed before it reaches the site.
+- Do: Tests for the mistakes built in on purpose that no test noticed, and a guard for unescaped output. See `docs/briefs/R1-87.md`.
+- Test: The whole test run, on both databases.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

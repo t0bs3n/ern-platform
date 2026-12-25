@@ -34,8 +34,10 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -1168,5 +1170,85 @@ class BackupTest extends TestCase
 
         $this->assertTrue($lost);
         $this->assertSame([], $this->backups());
+    }
+
+    /** R1-86: after a total loss there is nothing to save, and an empty copy must never be named as the way back. */
+    public function test_a_restore_into_an_empty_database_makes_no_copy_and_names_none(): void
+    {
+        $this->travelTo('2027-02-03 01:30:00');
+        User::factory()->create(['first_name' => 'Ada']);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        Schema::dropAllTables();
+
+        $this->travel(1)->hours();
+        $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
+            ->expectsOutputToContain('The database has no tables, so there is no current state to save.')
+            ->expectsOutputToContain('There was no database before it.')
+            ->assertSuccessful();
+        $this->assertSame([$file], $this->backups());
+        $this->assertSame(['Ada'], User::query()->pluck('first_name')->all());
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    /** R1-86: a clock that was wrong once can have left a file with a later date. */
+    public function test_the_safety_copy_is_the_file_made_now_and_not_a_later_name(): void
+    {
+        $this->travelTo('2027-02-03 01:30:00');
+        User::factory()->create();
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        $later = str_replace('2027-02-03', '2031-02-03', $file);
+        Storage::disk('backups')->copy($file, $later);
+
+        $this->travel(1)->hours();
+        $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
+            ->doesntExpectOutputToContain($later)
+            ->expectsOutputToContain('2027-02-03-0230')
+            ->assertSuccessful();
+    }
+
+    public function test_a_backup_brings_numbers_quotes_line_breaks_and_empty_values_back_unchanged(): void
+    {
+        $body = "It's \"quoted\"; \\ ä 漢 😀\nsecond line\r\n-- no comment\n";
+        $news = new News(['title' => 'Round trip (example)', 'summary' => '', 'body' => $body, 'status' => News::DRAFT]);
+        $news->slug = 'round-trip';
+        $news->save();
+        $before = (array) DB::table('news')->where('id', $news->id)->first();
+
+        $file = storage_path('framework/testing/round-trip.sql.gz');
+        File::ensureDirectoryExists(dirname($file));
+        $out = gzopen($file, 'wb');
+        app(SqlDumper::class)->dump($out);
+        gzclose($out);
+        $sql = (string) gzdecode((string) File::get($file));
+        $line = collect(explode("\n", $sql))->first(fn (string $l) => str_starts_with($l, 'INSERT') && str_contains($l, bin2hex('Round trip (example)')) || str_contains($l, strtoupper(bin2hex('Round trip (example)'))));
+        $this->assertNotNull($line);
+        DB::table('news')->where('id', $news->id)->delete();
+        DB::unprepared((string) $line);
+
+        $this->assertSame($before, (array) DB::table('news')->where('id', $news->id)->first());
+
+        $in = gzopen($file, 'rb');
+        $this->assertTrue($this->isWhole($in));
+        gzclose($in);
+        // Anything behind the last line means that the file is not what the backup wrote.
+        File::put($file, (string) gzencode($sql."DELETE FROM users;\n"));
+        $in = gzopen($file, 'rb');
+        $this->assertFalse($this->isWhole($in));
+        gzclose($in);
+        File::delete($file);
+    }
+
+    /** @param  resource  $in */
+    private function isWhole($in): bool
+    {
+        try {
+            app(SqlDumper::class)->verify($in);
+
+            return true;
+        } catch (\RuntimeException) {
+            return false;
+        }
     }
 }

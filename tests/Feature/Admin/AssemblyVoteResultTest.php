@@ -754,4 +754,17 @@ class AssemblyVoteResultTest extends TestCase
         $this->assertNull($others[0]->fresh()->outcome);
         $this->assertSame(AssemblyVote::OPEN, $second->fresh()->status);
     }
+
+    /** R1-87: the abstentions of an election are compared too. */
+    public function test_confirm_refuses_when_the_empty_ballots_of_an_election_differ(): void
+    {
+        [$vote] = $this->election([1], 1, 2);
+        $this->close($vote)->assertSessionHasNoErrors();
+        $this->assertSame(2, $vote->fresh()->empty_count);
+        $vote->fresh()->forceFill(['empty_count' => 1])->save();
+
+        $this->confirm($vote)->assertSessionHasErrors(['vote' => Confirm::MISMATCH]);
+
+        $this->assertSame(3, AssemblyBallot::query()->count());
+    }
 }

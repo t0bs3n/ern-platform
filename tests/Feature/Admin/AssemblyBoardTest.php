@@ -1056,4 +1056,18 @@ class AssemblyBoardTest extends TestCase
         $this->assertSame(BoardUpdate::SHAPE, $build->invoke(app(BoardUpdate::class), $this->assembly->fresh(), $odd, false));
         $this->preview($use + [99999 => 'king'])->assertOk()->assertDontSee('Update the board list</button>', false);
     }
+
+    /** R1-87: a term that would end on the very day of the assembly still counts as running and ends the day before. */
+    public function test_a_term_until_the_day_of_the_assembly_ends_the_day_before(): void
+    {
+        $p = $this->people();
+        $use = $this->boardSet($p);
+        $entry = $this->entry('Dan Dorn', $p['dan'], '2023-03-01', '2027-03-12', 'Board Member', 4);
+        $past = $this->entry('Eva Elm', $p['eva'], '2023-03-01', '2027-03-10', 'Board Member', 5);
+
+        $this->applyUse($use);
+
+        $this->assertSame('2027-03-11', $entry->fresh()->term_until->toDateString());
+        $this->assertSame('2027-03-10', $past->fresh()->term_until->toDateString());
+    }
 }

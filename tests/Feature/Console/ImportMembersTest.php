@@ -707,4 +707,26 @@ class ImportMembersTest extends TestCase
         $this->assertFalse($existing->honorary);
         $this->assertSame(0, MemberAdminLog::where('action', 'kind_set')->count());
     }
+
+    /** R1-86: cut off inside a quoted cell, the rest of the file reads as one shorter file without a single problem. */
+    public function test_a_file_that_was_cut_off_inside_quotation_marks_is_refused(): void
+    {
+        $this->place(self::HEADER."\n".$this->line()."\n".'"Ada,Example,ada@example.test');
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('odd number of quotation marks', $out);
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_emptied_columns_are_named(): void
+    {
+        $this->place(self::HEADER.",\n".$this->line().",\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Column 12 has no name in the first row.', $out);
+    }
 }
