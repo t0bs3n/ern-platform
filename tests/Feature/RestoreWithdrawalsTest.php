@@ -694,6 +694,7 @@ class RestoreWithdrawalsTest extends TestCase
     public function test_a_record_damaged_only_at_the_second_read_stops_the_restore_and_brings_the_site_back_up(): void
     {
         $w = $this->world();
+        User::factory()->create();
         $file = $this->backup();
         $w['unit']->forceFill(['title' => 'Changed after the backup'])->save();
         $reads = 0;

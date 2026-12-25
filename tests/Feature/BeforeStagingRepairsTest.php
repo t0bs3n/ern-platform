@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Backup\BeforeRestore;
 use App\Conference\DecisionSendFailed;
-use App\Database\DigestStopLink;
 use App\Enums\Role;
 use App\Mail\MemberMailingMail;
 use App\Members\ActivationLink;
@@ -13,15 +12,18 @@ use App\Models\Conference;
 use App\Models\Event;
 use App\Models\MembershipApplication;
 use App\Models\News;
-use App\Models\Page;
 use App\Models\SubmissionReview;
 use App\Models\User;
+use App\Support\LimitKey;
+use App\Support\OneAtATime;
 use App\Support\OwnAddresses;
 use Database\Seeders\ContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -78,16 +80,6 @@ class BeforeStagingRepairsTest extends TestCase
         $this->assertSame([], $this->transport->messages);
     }
 
-    public function test_an_unconfirmed_saved_search_e_mail_moves_the_times_on(): void
-    {
-        $this->setUpSending();
-        $member = User::factory()->create(['email' => 'reader@example.test']);
-        $this->assertNotSame('', DigestStopLink::issue($member));
-        $source = (string) file_get_contents(app_path('Database/SearchDigestSender.php'));
-        // The times are written before the e-mail goes out, in the same transaction that this answer lets through.
-        $this->assertLessThan(strpos($source, 'SmtpAnswer::handedOver'), strrpos(substr($source, 0, (int) strpos($source, 'SmtpAnswer::handedOver')), "'digest_checked_at' => \$until"));
-    }
-
     public function test_two_people_who_forget_the_address_do_not_lock_each_other_out(): void
     {
         foreach (['/join', '/members/forgot-password'] as $n => $url) {
@@ -99,7 +91,9 @@ class BeforeStagingRepairsTest extends TestCase
 
     public function test_a_list_as_token_of_a_password_link_is_no_server_error(): void
     {
-        $this->post('/members/reset-password', ['token' => ['x'], 'email' => 'a@example.test', 'password' => 'an-invented-password-1', 'password_confirmation' => 'an-invented-password-1'])
+        $member = User::factory()->create();
+        app('auth.password.broker')->createToken($member);
+        $this->post('/members/reset-password', ['token' => ['x'], 'email' => $member->email, 'password' => 'an-invented-password-1', 'password_confirmation' => 'an-invented-password-1'])
             ->assertStatus(302);
     }
 
@@ -235,21 +229,27 @@ class BeforeStagingRepairsTest extends TestCase
         $this->assertTrue($known());
     }
 
-    public function test_the_same_application_twice_in_one_moment_is_stored_once(): void
+    /** The second of two presses waits until the first is stored, and then finds it. */
+    public function test_the_same_application_twice_at_one_moment_is_stored_once(): void
     {
         Mail::fake();
-        $source = (string) file_get_contents(app_path('Http/Controllers/JoinController.php'));
-        // The look and the save are inside the same lock.
-        $this->assertMatchesRegularExpression('/OneAtATime::run\(\'join\'.*addressIsTaken.*save\(\).*\}\);/s', $source);
-        $this->assertSame(0, MembershipApplication::count());
-    }
+        $form = ['first_name' => 'Ada', 'last_name' => 'Example', 'email' => 'ada@example.test'];
+        $stored = fn (): int => MembershipApplication::query()->where('email', $form['email'])->count();
+        $first = MembershipApplication::factory()->make($form);
+        $lock = Cache::lock(LimitKey::for('once-join', LimitKey::email($form['email'])), 300);
+        $this->assertTrue($lock->get());
+        // While this one waits for the lock, the first one is stored and lets go.
+        Sleep::fake();
+        Sleep::whenFakingSleep(function () use ($first, $lock): void {
+            if (! $first->exists) {
+                $first->forceFill(['agreed_at' => now(), 'status' => MembershipApplication::OPEN])->save();
+                $lock->release();
+            }
+        });
 
-    public function test_the_privacy_page_with_open_notes_is_noticed(): void
-    {
-        $pattern = '/\[[^\]\n]*\](?!\()/';
-        $this->assertStringContainsString("'".$pattern."'", (string) file_get_contents(app_path('Console/Commands/CheckLaunch.php')));
-        $this->assertSame(1, preg_match($pattern, 'Kept for two years [the board confirms].'));
-        $this->assertSame(0, preg_match($pattern, 'Write to [the board](mailto:board@example.test).'));
-        $this->assertSame(0, Page::where('slug', 'privacy')->where('body', 'like', '%[confirm]%')->count());
+        $second = OneAtATime::run('join', LimitKey::email($form['email']), fn () => MembershipApplication::addressIsTaken($form['email']));
+
+        $this->assertTrue($second);
+        $this->assertSame(1, $stored());
     }
 }

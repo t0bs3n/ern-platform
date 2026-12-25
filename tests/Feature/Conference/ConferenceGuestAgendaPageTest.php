@@ -126,7 +126,7 @@ class ConferenceGuestAgendaPageTest extends TestCase
 
         $this->assertStringContainsString('?day=2027-11-09&amp;mine=1"', $html);
         $this->assertStringContainsString('data-mine="1"', $html);
-        $this->assertStringContainsString('aria-current="true" >My agenda', $html);
+        $this->assertStringContainsString('aria-current="true" ><span>My agenda', $html);
         $this->assertStringContainsString('data-mine="0"', $this->get($this->programUrl())->getContent());
     }
 

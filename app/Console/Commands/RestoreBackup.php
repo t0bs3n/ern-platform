@@ -36,6 +36,7 @@ use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -166,13 +167,15 @@ class RestoreBackup extends Command
             return self::FAILURE;
         }
         // Without the clean-up: it could delete the old backup that is about to be restored.
-        // A database without tables (a total loss) has nothing to save, and its copy must never be named as a way back (R1-86).
+        // A database without tables, or without a single member (a new server after a total loss, where the upload has made the tables),
+        // has nothing to save, and its copy must never be named as a way back (R1-86). A site that was down is different: its database can
+        // be half filled, so it is kept under a name that nothing takes for a backup.
         $nothing = false;
         try {
             // Not when an earlier restore stopped after emptying it: the mark knows the way back then.
-            $nothing = ! $marked && app(SqlDumper::class)->isEmpty();
+            $nothing = ! $marked && (app(SqlDumper::class)->isEmpty() || (! $wasDown && Schema::hasTable('users') && ! DB::table('users')->exists()));
             $had = $disk->files();
-            $this->info($nothing ? 'The database has no tables, so there is no current state to save.' : 'Saving the current state first.');
+            $this->info($nothing ? 'There is not a single member in the database, so there is no current state to save.' : 'Saving the current state first.');
             // A site that was down may have a half-filled database: then the copy gets a name that nothing takes for a backup (R1-65).
             if (! $nothing) {
                 Artisan::call('ern:backup-database', ['--no-prune' => true, '--unsure' => $wasDown]);
@@ -383,7 +386,7 @@ class RestoreBackup extends Command
         $this->info('Reference number counters kept from before the restore: '.$numbersRaised.'.');
         $this->warn('Submissions: changes made after the backup date are lost. Submissions, drafts and revisions sent after it are gone, and their authors must send them again. Decisions sent after it are unsent again, and the links in those e-mails no longer work. Renewed links, changed addresses, reviews, handed-back reviews and declared conflicts are back as they were. The final editor checks every saved decision before pressing Send again, see docs/DEPLOY.md.');
         $this->info('Members whose roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
-        $this->info($nothing ? 'Restored '.$file.'. There was no database before it.' : ($wasDown
+        $this->info($nothing ? 'Restored '.$file.'. There were no members before it.' : ($wasDown
             ? 'Restored '.$file.'. The state before this restore may be half filled. It is saved as '.$safety.', and "latest" never takes it. Tell Claude before you use it.'
             : 'Restored '.$file.'. The state before the restore is saved as '.$safety.'.'));
 

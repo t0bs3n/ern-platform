@@ -1082,4 +1082,34 @@ final class LockRecordingMariaDbGrammar extends MariaDbGrammar
 
         return '';
     }
+
+    /** R1-86: the member most likely has the e-mail, so the times move on. Two in a row are about the server: then the run stops. */
+    public function test_unconfirmed_e_mails_are_not_repeated_and_two_in_a_row_stop_the_run(): void
+    {
+        $this->entry('Esports (example)', '2027-02-09 12:00:00');
+        $ids = [];
+        foreach (['a', 'b', 'c'] as $i => $name) {
+            $ids[] = $this->search($this->member($name.'@example.test'), checked: '2027-02-02 0'.($i + 1).':00:00');
+        }
+        $silent = true;
+        $this->transport->failure = function () use (&$silent) {
+            $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+            $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+
+            return $silent ? $e : null;
+        };
+
+        $this->runJob();
+        $this->assertSame([self::CUT_OFF, self::CUT_OFF, '2027-02-02 03:00:00'], array_map($this->checked(...), $ids));
+        $this->assertNotNull(SystemValue::time(SystemValue::DIGESTS_PAUSED_AT));
+
+        $silent = false;
+        $this->travel(10)->minutes();
+        $this->runJob();
+        $this->assertSame([], $this->addressesSent());
+        $this->travel(6)->minutes();
+        $this->runJob();
+        $this->assertSame(['c@example.test'], $this->addressesSent());
+        $this->assertNull(SystemValue::time(SystemValue::DIGESTS_PAUSED_AT));
+    }
 }

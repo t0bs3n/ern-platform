@@ -1183,8 +1183,8 @@ class BackupTest extends TestCase
 
         $this->travel(1)->hours();
         $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
-            ->expectsOutputToContain('The database has no tables, so there is no current state to save.')
-            ->expectsOutputToContain('There was no database before it.')
+            ->expectsOutputToContain('There is not a single member in the database, so there is no current state to save.')
+            ->expectsOutputToContain('There were no members before it.')
             ->assertSuccessful();
         $this->assertSame([$file], $this->backups());
         $this->assertSame(['Ada'], User::query()->pluck('first_name')->all());
@@ -1250,5 +1250,33 @@ class BackupTest extends TestCase
         } catch (\RuntimeException) {
             return false;
         }
+    }
+
+    /** R1-86: on a new server the first upload has made the tables. A failed restore must not name the copy of the empty platform. */
+    public function test_a_failed_restore_on_a_new_server_does_not_name_an_empty_copy(): void
+    {
+        $this->travelTo('2027-02-03 01:30:00');
+        $member = User::factory()->create();
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        $member->delete();
+        $real = app(SqlDumper::class);
+        $this->mock(SqlDumper::class, function ($mock) use ($real): void {
+            $mock->shouldReceive('isEmpty')->andReturnFalse();
+            $mock->shouldReceive('verify')->andReturnUsing(fn ($in) => $real->verify($in));
+            $mock->shouldReceive('restore')->once()->andThrow(new \RuntimeException('broken'));
+        });
+
+        $this->travel(1)->hours();
+        $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
+            ->expectsOutputToContain('Restore '.$file.' again.')
+            ->assertFailed();
+
+        $this->assertSame([$file], $this->backups());
+        $this->assertSame($file, app(UnfinishedRestore::class)->safetyCopy());
+        app(UnfinishedRestore::class)->finish();
+        Artisan::call('up');
+        // The tables back, for the clean-up of this test class.
+        Artisan::call('migrate:fresh', ['--force' => true]);
     }
 }

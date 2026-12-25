@@ -45,6 +45,9 @@ class MemberMailing extends Model
     /** The one pause reason of R8-06: a fixed word, never an error text. */
     public const PAUSE_MAIL_SERVER = 'mail-server';
 
+    /** The mail server took two e-mails in a row without confirming them (R1-86). */
+    public const PAUSE_UNCONFIRMED = 'unconfirmed';
+
     public const MAX_SUBJECT = 150;
 
     public const MAX_BODY = 10000;

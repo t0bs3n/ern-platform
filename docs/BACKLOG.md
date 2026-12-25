@@ -895,7 +895,7 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 ### [x] R1-86 Repairs of the check before staging (2026-12-25)
 - Needs: R1-85
 - Can: A ballot that did not arrive whole is not counted, backups bring back the right times, an upload with a wrong folder cannot touch the live site, and many small mistakes are gone.
-- Do: The confirmed points S2 to S4, L1 to L19 and W1 to W49 of the check of 25 December 2026, see `docs/briefs/R1-86.md`. No migration.
+- Do: The points S2 to S4, L1 to L19 and W1 to W49 of the check of 25 December 2026, except W8, W21 and W25, see `docs/briefs/R1-86.md`. No migration.
 - Test: One test for each repair where a machine can check it.
 
 ### [x] R1-87 Tests for places nobody watched (2026-12-25)
