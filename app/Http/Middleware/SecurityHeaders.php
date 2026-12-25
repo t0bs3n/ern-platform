@@ -60,6 +60,12 @@ class SecurityHeaders
             $response->headers->set('Content-Security-Policy', self::CSP);
         }
 
+        // Browsers keep a permanent redirect for good. If the domain has to go back to the old website (docs/CUTOVER.md), these
+        // visitors would be stuck (R1-86).
+        if ($response->getStatusCode() === 301) {
+            $response->headers->set('Cache-Control', 'no-cache, private');
+        }
+
         if (self::shouldNotBeStored($request, $response)) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }

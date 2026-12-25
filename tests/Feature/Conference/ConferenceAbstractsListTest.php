@@ -69,7 +69,7 @@ class ConferenceAbstractsListTest extends TestCase
         $this->assertSame(1, substr_count($html, '<h1'));
         $this->assertStringNotContainsString('<iframe', $html);
         $this->assertDoesNotMatchRegularExpression('/<script[^>]+src="https?:\/\/(?!localhost)/', $html);
-        $this->assertStringContainsString('data-live-filter-hide', $html);
+        $this->assertStringContainsString('<button class="btn btn-outline x-btn-sm" type="submit">Show</button>', $html);
         $this->assertStringContainsString('>Show</button>', $html);
     }
 

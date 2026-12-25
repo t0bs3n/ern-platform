@@ -295,7 +295,7 @@ class SubmissionAttentionTest extends TestCase
     {
         $this->submitted(['status' => Submission::REVISED, 'editor_conflict' => true]);
         $this->assertNoLine($this->editor, 'waits for the final editor');
-        $this->assertLine($this->admin, '1 revision waits for the final editor');
+        $this->assertLine($this->admin, '1 submission waits for a decision by an admin, because the final editor has a conflict of interest');
     }
 
     public function test_own_submissions_are_left_out_of_the_places_and_revisions_lines_and_a_reviewers_own_by_address_only(): void
@@ -308,7 +308,7 @@ class SubmissionAttentionTest extends TestCase
 
         $this->submitted(['status' => Submission::REVISED, 'email' => $this->editor->email]);
         $this->assertNoLine($this->editor, 'waits for the final editor');
-        $this->assertLine($this->admin, '1 revision waits for the final editor');
+        $this->assertLine($this->admin, '1 submission waits for a decision by an admin, because the final editor has a conflict of interest');
 
         $mine = $this->submitted(['email' => strtoupper($this->reviewer->email)]);
         DB::table('submissions')->where('id', $mine->id)->update(['email' => strtoupper($this->reviewer->email)]);
@@ -351,7 +351,7 @@ class SubmissionAttentionTest extends TestCase
         $undecided = $this->submitted(['email' => strtoupper($this->editor->email)]);
         DB::table('submissions')->where('id', $undecided->id)->update(['email' => strtoupper($this->editor->email)]);
         $this->finished($undecided);
-        $this->assertLine($this->admin, '1 submission has all its reviews and waits for a decision');
+        $this->assertLine($this->admin, '1 submission waits for a decision by an admin, because the final editor has a conflict of interest');
         $this->assertNoLine($this->editor, 'waits for a decision');
         $theirs = $this->submitted(['user_id' => $this->reviewer->id]);
         SubmissionReview::factory()->create(['submission_id' => $theirs->id, 'reviewer_id' => $this->reviewer->id]);
@@ -370,7 +370,7 @@ class SubmissionAttentionTest extends TestCase
         $waiting = $this->submitted(['editor_conflict' => true]);
         $this->finished($waiting);
         $this->assertNoLine($this->editor, 'waits for a decision');
-        $this->assertLine($this->admin, '1 submission has all its reviews and waits for a decision');
+        $this->assertLine($this->admin, '1 submission waits for a decision by an admin, because the final editor has a conflict of interest');
         // An admin who also holds the final editor role is held to the same rule.
         $both = User::factory()->withRoles(Role::Admin, Role::FinalEditor)->create();
         $this->assertNoLine($both, 'saved but not sent');

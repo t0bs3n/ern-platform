@@ -2,6 +2,7 @@
 
 namespace App\Conference;
 
+use App\Members\StillMember;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ConferenceAbstractClaim;
@@ -101,7 +102,7 @@ final class AuthorClaims
         try {
             return DB::transaction(function () use ($member, $abstract, $position, $offered, $note) {
                 // One claim at a time per member, so that the count of open claims cannot be passed by two posts together.
-                User::query()->whereKey($member->id)->lockForUpdate()->first();
+                StillMember::lock($member);
                 if (ConferenceAbstractClaim::query()->where('user_id', $member->id)->where('conference_abstract_id', $abstract->id)->exists()) {
                     throw new ClaimRefused(self::ALREADY, 'claim');
                 }
@@ -125,12 +126,6 @@ final class AuthorClaims
             // Two posts of the same member at the same moment.
             throw new ClaimRefused(self::ALREADY, 'claim');
         }
-    }
-
-    /** The member's own claim is deleted: "Withdraw my claim", "Remove the link", "Remove my claim". */
-    public function remove(ConferenceAbstractClaim $claim): void
-    {
-        $claim->delete();
     }
 
     /** "Confirm" by the conference team. One transaction, the claim row locked. */

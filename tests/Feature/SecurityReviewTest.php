@@ -85,7 +85,7 @@ class SecurityReviewTest extends TestCase
     {
         $a = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '2001:db8:1:2:aaaa::1']);
         $b = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '2001:db8:1:2:ffff::9']);
-        $c = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '2001:db8:1:3::1']);
+        $c = Request::create('/', 'POST', server: ['REMOTE_ADDR' => '2001:db8:1:300::1']);
 
         $this->assertSame(FortifyServiceProvider::networkKey($a), FortifyServiceProvider::networkKey($b));
         $this->assertNotSame(FortifyServiceProvider::networkKey($a), FortifyServiceProvider::networkKey($c));

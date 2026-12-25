@@ -299,7 +299,7 @@ class InviteByPostTest extends TestCase
         $page = $this->actingAs($this->admin)->get('/admin/members/by-post')->assertOk()
             ->assertSee('Invented assembly, 12 March 2027')
             ->assertSee('Invite by letter (1):')
-            ->assertSee('The e-mail could not be sent (1):')
+            ->assertSee('The e-mail could not be sent, or the mail server did not confirm it (1):')
             ->assertSee('Joined after the invitation went out (1):')
             ->assertSee('Pia Postal')->assertSee('Ulla Unusable')->assertSee('Lena Latecomer')
             ->assertDontSee('Emil Early')

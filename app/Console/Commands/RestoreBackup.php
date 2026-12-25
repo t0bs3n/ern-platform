@@ -165,18 +165,26 @@ class RestoreBackup extends Command
 
             return self::FAILURE;
         }
-        $this->info('Saving the current state first.');
         // Without the clean-up: it could delete the old backup that is about to be restored.
+        // A database without tables (a total loss) has nothing to save, and its copy must never be named as a way back (R1-86).
+        $nothing = false;
         try {
+            // Not when an earlier restore stopped after emptying it: the mark knows the way back then.
+            $nothing = ! $marked && app(SqlDumper::class)->isEmpty();
+            $had = $disk->files();
+            $this->info($nothing ? 'The database has no tables, so there is no current state to save.' : 'Saving the current state first.');
             // A site that was down may have a half-filled database: then the copy gets a name that nothing takes for a backup (R1-65).
-            Artisan::call('ern:backup-database', ['--no-prune' => true, '--unsure' => $wasDown]);
+            if (! $nothing) {
+                Artisan::call('ern:backup-database', ['--no-prune' => true, '--unsure' => $wasDown]);
+            }
         } catch (\Throwable $e) {
             $this->reopen($wasDown);
             $this->error('The safety copy could not be saved ('.class_basename($e).'). Nothing was changed.');
 
             return self::FAILURE;
         }
-        $safety = collect($disk->files())->filter(fn ($f) => preg_match($wasDown ? BackupDatabase::UNSURE_PATTERN : self::NAME, $f))->sort()->last();
+        // The file that was just made, not simply the newest name: a clock that was wrong once can have left a later one.
+        $safety = $nothing ? null : collect($disk->files())->diff($had)->filter(fn ($f) => preg_match($wasDown ? BackupDatabase::UNSURE_PATTERN : self::NAME, $f))->sort()->last();
 
         // The site is down, so the list and the roles are final now.
         $stage = 'ended';
@@ -194,7 +202,7 @@ class RestoreBackup extends Command
         } catch (\Throwable $e) {
             $this->reopen($wasDown);
             $this->error($this->listProblem($e, $stage));
-            $this->error('The database was not changed.'.($wasDown ? '' : ' The safety copy '.$safety.' was saved before.'));
+            $this->error('The database was not changed.'.($wasDown || $nothing ? '' : ' The safety copy '.$safety.' was saved before.'));
 
             return self::FAILURE;
         }
@@ -204,7 +212,8 @@ class RestoreBackup extends Command
         try {
             $switches->write($switchesOff, $switchesKnown);
             app(BeforeRestore::class)->write($before);
-            $mark->begin($wasDown ? null : $safety);
+            // After a total loss the only way on is the backup that is being restored now.
+            $mark->begin($nothing ? $file : ($wasDown ? null : $safety));
             // Once more, directly before the database is emptied: somebody can have opened the site by hand while the safety copy was written.
             if (Artisan::call('down', ['--retry' => 60]) !== self::SUCCESS || ! app()->isDownForMaintenance()) {
                 throw new \RuntimeException('The maintenance page could not be shown.');
@@ -303,11 +312,11 @@ class RestoreBackup extends Command
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');
-            $good = $mark->safetyCopy() ?? ($wasDown ? null : $safety);
+            $good = $mark->safetyCopy() ?? ($nothing ? $file : ($wasDown ? null : $safety));
             $this->error($good !== null
-                ? 'To go back to the state before, restore '.$good.'.'
+                ? ($good === $file ? 'Restore '.$good.' again.' : 'To go back to the state before, restore '.$good.'.')
                 : 'To go back to the state before, restore the safety copy that the first red step named. If its name begins with "unsure-", do not type it: tell Claude.');
-            if ($wasDown) {
+            if ($wasDown && ! $nothing) {
                 $this->error($marked
                     ? 'The newest copy, '.$safety.', holds the half-filled database. Do not use it.'
                     : 'The newest copy, '.$safety.', may hold a half-filled database. Tell Claude before you use it.');
@@ -374,9 +383,9 @@ class RestoreBackup extends Command
         $this->info('Reference number counters kept from before the restore: '.$numbersRaised.'.');
         $this->warn('Submissions: changes made after the backup date are lost. Submissions, drafts and revisions sent after it are gone, and their authors must send them again. Decisions sent after it are unsent again, and the links in those e-mails no longer work. Renewed links, changed addresses, reviews, handed-back reviews and declared conflicts are back as they were. The final editor checks every saved decision before pressing Send again, see docs/DEPLOY.md.');
         $this->info('Members whose roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
-        $this->info($wasDown
+        $this->info($nothing ? 'Restored '.$file.'. There was no database before it.' : ($wasDown
             ? 'Restored '.$file.'. The state before this restore may be half filled. It is saved as '.$safety.', and "latest" never takes it. Tell Claude before you use it.'
-            : 'Restored '.$file.'. The state before the restore is saved as '.$safety.'.');
+            : 'Restored '.$file.'. The state before the restore is saved as '.$safety.'.'));
 
         return self::SUCCESS;
     }

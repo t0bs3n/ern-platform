@@ -177,7 +177,7 @@ class AssemblyVoteDischargeTest extends TestCase
         $this->entry('Anna', $board);
         $vote = $this->discharge();
         $this->open($vote);
-        $this->actingAs($fine)->post('/members/assemblies/'.$this->assembly->id.'/votes/'.$vote->id.'/ballot', ['ballot_answer' => 'yes'])->assertRedirect();
+        $this->actingAs($fine)->post('/members/assemblies/'.$this->assembly->id.'/votes/'.$vote->id.'/ballot', ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertRedirect();
 
         $this->actingAs($this->admin)->post($this->path($this->assembly, $vote, '/close'))->assertSessionHasNoErrors();
 
@@ -253,10 +253,10 @@ class AssemblyVoteDischargeTest extends TestCase
         $address = '/members/assemblies/'.$this->assembly->id.'/votes/'.$vote->id.'/ballot';
 
         $this->actingAs($board)->get('/members/assemblies/'.$this->assembly->id)->assertOk()->assertSee('Board members do not vote on the discharge of the board.');
-        $this->actingAs($board)->post($address, ['ballot_answer' => 'yes'])->assertStatus(422)->assertSee('Board members do not vote on the discharge of the board.');
+        $this->actingAs($board)->post($address, ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertStatus(422)->assertSee('Board members do not vote on the discharge of the board.');
         $this->assertSame([0, 0], [DB::table('assembly_voters')->count(), DB::table('assembly_ballots')->count()]);
         $this->actingAs($fine)->get('/members/assemblies/'.$this->assembly->id)->assertDontSee('Board members do not vote on the discharge of the board.');
-        $this->actingAs($fine)->post($address, ['ballot_answer' => 'yes'])->assertRedirect();
+        $this->actingAs($fine)->post($address, ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertRedirect();
         $this->assertSame(1, DB::table('assembly_voters')->count());
     }
 

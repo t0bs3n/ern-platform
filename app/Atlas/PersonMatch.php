@@ -73,6 +73,11 @@ final class PersonMatch
             }
         }
 
+        // Nørgård fits Norgaard: one letter written out and the other not (R1-86).
+        if (self::fits(self::contractedParts(self::parts((string) $a->name, (string) $a->family_name)), self::contractedParts(self::parts((string) $b->name, (string) $b->family_name)))) {
+            return self::PERHAPS;
+        }
+
         // Two Cyrillic names are compared above, letter by letter.
         $cyrillic = array_map(fn (Researcher $person) => preg_match('/\p{Cyrillic}/u', $person->name.$person->family_name) === 1, [$a, $b]);
         if ($cyrillic[0] !== $cyrillic[1] && self::fits(self::roughParts(self::parts((string) $a->name, (string) $a->family_name)), self::roughParts(self::parts((string) $b->name, (string) $b->family_name)), true)) {
@@ -206,6 +211,24 @@ final class PersonMatch
         sort($words);
 
         return ['family' => array_map(self::rough(...), $parts['family']), 'given' => array_map(self::rough(...), $parts['given']), 'words' => $words, 'joined' => self::rough($parts['joined'])];
+    }
+
+    /**
+     * @param  array{family: list<string>, given: list<string>, words: list<string>, joined: string}  $parts
+     * @return array{family: list<string>, given: list<string>, words: list<string>, joined: string}
+     */
+    private static function contractedParts(array $parts): array
+    {
+        $words = array_map(self::contracted(...), $parts['words']);
+        sort($words);
+
+        return ['family' => array_map(self::contracted(...), $parts['family']), 'given' => array_map(self::contracted(...), $parts['given']), 'words' => $words, 'joined' => self::contracted($parts['joined'])];
+    }
+
+    private static function contracted(string $word): string
+    {
+        // Not after a vowel: "Bauer" is no "Baur".
+        return (string) preg_replace('/(?<![aeiouq])(?:(a)[ae]|(o)e|(u)e)/', '$1$2$3', $word);
     }
 
     private static function rough(string $word): string

@@ -65,7 +65,7 @@ Under **Add environment variable**:
 | `PHP_BIN` | The command for PHP 8.3 or newer on the server. At all-inkl this can be a name like `php83`. To find it, open the SSH console of the customer area and type `php -v`. If the version shown is older than 8.3, try `php83 -v` or `php84 -v`, and use the name that shows 8.3 or newer. If it is wrong, the upload stops and says so. Nothing breaks. |
 | `SITE_URL` (needed: without it an upload or going back stops before it starts) | `https://next.esportsresearch.net` for staging, later the live address for live. Staging must answer "401" without the directory password, live must answer normally. |
 | `SSH_PORT` | Only if the SSH port is not 22 |
-| `MAIN_DOMAIN_PROBE_URL` | Only if Claude asks for it after R0-09 step 1: the address under which the `ern-next` folder would be reached through the main domain, for example `https://esportsresearch.net/ern-next`. The upload then checks that nothing private can be opened there. |
+| `MAIN_DOMAIN_PROBE_URL` | Only if Claude asks for it after R0-09 step 1: the address under which the `ern-next` folder would be reached through the main domain, for example `https://alsob.de/ern-next` (the main domain of the hosting package, not the domain of the platform). The upload then checks that nothing private can be opened there. |
 
 ### 4. GitHub settings (tick again at the cutover)
 
@@ -164,6 +164,7 @@ What going back does **not** undo:
 
 - changes to the database by the newer version (new tables or columns stay; data entered since stays). One case matters: R2-27 gives the database search index a sixth column (the keywords). Going back to a version from before R2-27 leaves that index in place, and the old search code then fails on words until the next upload brings R2-27 again. A second case: an entry published by a version from before R9-03 (after going back, or in the two minutes of an upload) counts as not reviewed afterwards. From R9-12 on, the Database Lead can mark it as reviewed.
   A third case: going back to a version from before R1-47. Members who switched off "Members may write to me" can get messages again until the next upload. Their choice is kept.
+  A fourth case: going back to a version from before R9-24. Admin, Database, Reports then shows an error as soon as a report about a person in the atlas exists. The report is kept and shows again after the next upload.
   The change of the time columns (R1-60) needs nothing: the version before reads and writes them correctly.
 - a first-time content load
 - changes you made to `.env`
@@ -248,7 +249,7 @@ The invented test users never exist on the server. The first admin is created on
 1. **Actions**, then **Create the first admin**, then **Run workflow**.
 2. Choose the site. Type the e-mail address of the first admin. It must be an address you can read. For the live site type `live` in the last field and approve as with an upload. Press **Run workflow**.
 3. Green means the admin exists. The address does not appear in the log. The button works only once: when an admin exists already, it stops with "An admin exists already. Give further admin roles in the rights editor." Further admins get the role in the admin area under Members, "Edit rights". An address with a line break is refused.
-4. Open the site, choose **Sign in**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
+4. Open the site, choose **Member area**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
 
 5. Sign in. The platform asks you to set up two-factor sign-in at once: install an authenticator app on your phone, press "Set up two-factor sign-in", scan the code, type the six-digit code and press "Confirm". Until this is done, the setup page is the only page the admin can open.
 6. Keep the eight recovery codes somewhere safe, not on the same phone (on paper, or in a password manager). Each one works once.
@@ -302,7 +303,7 @@ Every imported member is approved, has the role Member only, has no password, an
 
 1. Put `members.csv` into `ern-live/shared/storage/app/private/imports/` with the hosting's file manager (create the folder `imports` if it is not there). That is the only place the import reads. It has no path to type.
 2. **Actions**, then **Import members**, then **Run workflow**. Leave the branch on `main`, leave the step on **trial run**, type `live` and approve as with an upload.
-3. Read the numbers in the log. The log shows row numbers and short reasons, never a name or an address. The row number is the one your spreadsheet shows (the column-name row is row 1). A cell with a line break in it moves the spreadsheet's count: the number in the log counts records. The words:
+3. Read the numbers in the log. The log shows row numbers and short reasons, never a name or an address. The row number is the one your spreadsheet shows (the column-name row is row 1). A cell with a line break in it moves the spreadsheet's count: the number in the log counts records. A file with an odd number of quotation marks is refused as a whole, because rows would silently disappear: look for a cell with a single `"`. The words:
    - `Ready to import: N` rows that will become members.
    - `Already on the platform (skipped): rows ...` rows whose address is on the platform already (for example your own admin account). They are skipped, not a problem.
    - `Empty rows skipped: N`.
@@ -377,7 +378,7 @@ The export of the current site, saved as **CSV UTF-8**, named `abstracts.csv`. C
 | Keywords | no | Separated by commas, at most 10 of up to 60 characters | keywords |
 | References | no | One reference per line inside the cell, at most 80 | references |
 | Page | no | A whole number, if you add the page of the printed book | "page N" in the citation |
-| Session details | no | `Session; day; start-end; room`, for example `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` (agreed on 22 December 2026). Day as year-month-day, times in the time zone of the conference. All four parts or an empty cell. See "Places in the program" below. | the talk's place in the program |
+| Session details | no | `Session; day; start-end; room`, for example `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` (agreed on 22 December 2026; the day must be one of the conference days). Day as year-month-day, times in the time zone of the conference. All four parts or an empty cell. See "Places in the program" below. | the talk's place in the program |
 
 The order of the rows is the order in the book (previous and next on the abstract pages). Every imported abstract starts as a **draft**: the conference team checks it and publishes it. The file holds at most 2 MB and 500 rows. The log names rows and short reasons, never a title, a name or a cell.
 
@@ -392,7 +393,7 @@ Answers of Tobi on 21 December 2026: with three or more authors, `and` stands on
 3. Read the numbers. The log names rows and short reasons, never a title, a name or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already imported (skipped)" is not a problem. "author names not found" is a note: the team adds the names in the editor. A trial run with problems turns red: fix the rows, place the file again, repeat. The file stays after a trial run and after a refused import. If you stop here, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
 4. Step **import**. All rows or none. The file is deleted from the server; delete your own copy as well. Every abstract starts as a draft.
 5. The conference team opens **Conference**, then the conference, then **Abstracts**, checks each draft (sections, author names for "More by", format, order) and publishes it ("Publish all drafts" publishes the rest at once).
-6. A later file adds only new IDs. Export the whole accepted list again, so the new abstracts take their place in the book order. The texts of abstracts already on the platform are never changed. Only a missing place in the program is filled in (see below).
+6. A later file adds only new IDs. Export the whole accepted list again. A new abstract gets the number of its row as its place in the book order; those already on the platform keep theirs. So look at the order afterwards and change the field "Position" where needed. The texts of abstracts already on the platform are never changed. Only a missing place in the program is filled in (see below).
 
 A restore to a backup made before the import removes the imported abstracts, so import the file again afterwards.
 
@@ -701,7 +702,7 @@ Never on staging. You need one key holder with the private key file and a comput
 1. Download the newest `ern-backup-<date>.sealed` from the Koofr folder to your computer.
 2. In Terminal, in the folder with the tool: `php tools/backup-key.php open <the .sealed file> <the private key file>`. It writes a `.zip` next to the copy. If it says "This copy does not open with this key", the wrong private key is used. If it says "damaged or cut off", download the copy again, or use the next older one.
 3. Unzip it. It holds `db-<date>.sql.gz` and a folder `erasures` with the lists.
-4. **On a new hosting:** do not create the first admin, the restore brings the admins back. Before the first upload, put `ERN_ERASURE_KEY` and `APP_KEY` from the key holders into the new `shared/.env`, and the files from the zip's `erasures` folder into `shared/storage/app/erasures/`. Without the erasure key and the lists, a restore stops (see "The erasure key"). Without the old `APP_KEY`, nobody with two-factor sign-in can sign in after the restore. If it is lost: set two-factor back for one admin ("When an admin cannot sign in with two-factor", way 2). That admin then removes two-factor sign-in for every other member who uses it.
+4. **On a new hosting:** do not create the first admin, the restore brings the admins back. Before the first upload, put `ERN_ERASURE_KEY` and `APP_KEY` from the key holders into the new `shared/.env`, and the files from the zip's `erasures` folder into `shared/storage/app/erasures/`. Without the erasure key, or without the lists, a restore stops (see "The erasure key"). **If both are missing, it cannot notice that and finishes, and members who left are back.** So look that both are there before you start. Without the old `APP_KEY`, nobody with two-factor sign-in can sign in after the restore. If it is lost: set two-factor back for one admin ("When an admin cannot sign in with two-factor", way 2). That admin then removes two-factor sign-in for every other member who uses it.
 5. **On the existing hosting:** never replace the folder `erasures`. It is newer than the copy.
 6. Put `db-<date>.sql.gz` into `shared/storage/app/backups/` with the file manager.
 7. Start **Restore a backup** with that file name, as in "Restoring a backup", for live.

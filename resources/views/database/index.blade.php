@@ -127,7 +127,7 @@
                     @endforeach
                 </ul>
                 @if ($nextMore !== null)
-                    <div style="text-align:center"><a class="btn btn-outline" href="{{ route('database.index', $params + ['more' => $nextMore]) }}">Show {{ $nextCount }} more</a></div>
+                    <div style="text-align:center"><a class="btn btn-outline" href="{{ route('database.index', $params + ['more' => $nextMore]) }}#pub-{{ $results->last()->id }}">Show {{ $nextCount }} more</a></div>
                 @endif
             @endif
         </div>

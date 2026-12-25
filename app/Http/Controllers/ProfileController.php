@@ -28,6 +28,7 @@ use App\Models\TeamSignIn;
 use App\Models\User;
 use App\Rules\SendableAddress;
 use App\Support\Input;
+use App\Support\OneAtATime;
 use App\Teaching\ProposalStatus;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
@@ -161,7 +162,8 @@ class ProfileController extends Controller
                 Mail::to($new)->send(new ConfirmNewEmail($member));
             } catch (Throwable $e) {
                 Log::warning('The confirmation of a new e-mail address could not be sent.', ['member' => $member->id, 'error' => $e::class]);
-                $member->forceFill(['pending_email' => null, 'pending_email_requested_at' => null])->save();
+                // Only this request: the member may have asked for another address meanwhile (R1-86).
+                User::query()->whereKey($member->id)->where('pending_email', $new)->update(['pending_email' => null, 'pending_email_requested_at' => null]);
             }
         });
 
@@ -252,8 +254,11 @@ class ProfileController extends Controller
     {
         $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Please check the box to confirm.']);
 
-        $member = $request->user();
+        return OneAtATime::run('end', (string) $request->user()->id, fn () => $this->endOnce($request->user()->refresh()));
+    }
 
+    private function endOnce(User $member): RedirectResponse
+    {
         // An open request stays as it is: a repeat keeps the first date (the one-month clock) and sends nothing.
         if ($member->membership_end_requested_at !== null) {
             return redirect()->route('members.profile')->with('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');

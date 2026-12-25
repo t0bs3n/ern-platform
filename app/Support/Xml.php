@@ -7,6 +7,6 @@ final class Xml
 {
     public static function text(?string $value): string
     {
-        return (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', (string) $value);
+        return (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\x{FFFE}\x{FFFF}]/u', '', (string) $value);
     }
 }

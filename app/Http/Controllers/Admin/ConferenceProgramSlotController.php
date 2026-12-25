@@ -8,10 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConferenceSlotRequest;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
+use App\Models\ConferenceRoom;
 use App\Models\ConferenceSession;
 use App\Models\ConferenceSlot;
 use App\Models\ContentLog;
 use App\Support\SeenStamp;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -86,7 +88,19 @@ class ConferenceProgramSlotController extends Controller
     public function update(ConferenceSlotRequest $request, Conference $conference, ConferenceSession $session, ConferenceSlot $slot): RedirectResponse
     {
         $data = $request->validated();
-        $row = DB::transaction(function () use ($request, $conference, $session, $slot, $data) {
+        try {
+            $row = $this->saved($request, $conference, $session, $slot, $data);
+        } catch (QueryException $e) {
+            throw self::roomGone($e, $request);
+        }
+
+        return $this->back($conference, $session, 'Saved: '.$row->load('conferenceAbstract')->label().'.', $row->id);
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function saved(ConferenceSlotRequest $request, Conference $conference, ConferenceSession $session, ConferenceSlot $slot, array $data): ConferenceSlot
+    {
+        return DB::transaction(function () use ($request, $conference, $session, $slot, $data) {
             $this->sameDay($conference, $session);
             $row = ConferenceSlot::query()->whereKey($slot->id)->lockForUpdate()->firstOrFail();
             SeenStamp::check($request, $row, self::FORM_COLUMNS);
@@ -105,8 +119,14 @@ class ConferenceProgramSlotController extends Controller
 
             return $row;
         });
+    }
 
-        return $this->back($conference, $session, 'Saved: '.$row->load('conferenceAbstract')->label().'.', $row->id);
+    /** Somebody deleted the room while this was being saved (R1-86): say so. Any other database error stays what it is. */
+    private static function roomGone(QueryException $e, ConferenceSlotRequest $request, string $bag = 'default'): \Throwable
+    {
+        return $request->roomId() !== null && ! ConferenceRoom::query()->whereKey($request->roomId())->exists()
+            ? ValidationException::withMessages(['room_id' => 'This room was deleted a moment ago. Choose another one.'])->errorBag($bag)
+            : $e;
     }
 
     public function destroy(Request $request, Conference $conference, ConferenceSession $session, ConferenceSlot $slot): RedirectResponse
@@ -149,6 +169,8 @@ class ConferenceProgramSlotController extends Controller
             // Another person placed the same abstract a moment ago.
             return redirect()->route('admin.conference.program.talks.index', [$conference, $session])
                 ->withErrors(['abstract_id' => 'This abstract is already in the program.'], 'talk')->withInput();
+        } catch (QueryException $e) {
+            throw self::roomGone($e, $request, $mode);
         }
 
         return $this->back($conference, $session, 'Added to the program: '.$slot->load('conferenceAbstract')->label().'.', $slot->id);

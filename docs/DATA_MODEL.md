@@ -99,7 +99,7 @@ Every successful save and every delete writes one line, in the same database tra
 |---|---|---|
 | id | bigint | |
 | member_id | foreign key to `users` | cascade on delete; accounts are anonymized, not deleted |
-| network_hash | string(64) | `LimitKey::hash('team-sign-in', network)`: an HMAC with the application key of the address (IPv4) or the /64 block (IPv6) |
+| network_hash | string(64) | `LimitKey::hash('team-sign-in', network)`: an HMAC with the application key of the address (IPv4) or the /56 block (IPv6) |
 | created_at | timestamp | index |
 
 A row is written when a session is really signed in (the framework's `Login` event) for an account with any role besides member: after a correct two-factor code or recovery code, after a sign-in without two-factor, and after the activation sign-in. A correct password alone, a wrong password or code, and plain members write nothing. Failed sign-ins are not recorded (the limits count them). The hash still counts as personal data, because anyone who holds the application key could try every IPv4 address. It is used only to see that two sign-ins came from the same network, and it is never shown as a value. The purpose is inside the hash, so it never equals the key of a limit in the cache. A new application key makes old and new values incomparable, which is harmless. Behind a hosting proxy that hides the real address (SEC-10) every sign-in shows the same network.

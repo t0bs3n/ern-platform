@@ -298,7 +298,7 @@ class NoAddressesStoredTest extends TestCase
         $member = User::factory()->withoutPassword()->unverified()->create(['email' => self::EMAIL]);
         parse_str((string) parse_url(ActivationLink::for($member), PHP_URL_QUERY), $query);
 
-        $this->fromAddress($ip)->post(route('members.activate.resend', $member), ['expires' => $query['expires'], 'signature' => $query['signature']])->assertOk();
+        $this->fromAddress($ip)->post(route('members.activate.resend', $member), ['expires' => $query['expires'], 'hash' => $query['hash'], 'signature' => $query['signature']])->assertOk();
 
         $this->assertNoReadableKeys($ip, [
             md5('activation'.LimitKey::for('activation', $this->network($ip))),

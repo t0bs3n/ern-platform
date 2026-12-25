@@ -70,7 +70,7 @@
                 <fieldset class="x-stack" style="gap:.5rem;border:0;padding:0;margin:0" id="talk-abstract" tabindex="-1" @if ($errors->getBag('talk')->has('abstract_id')) aria-describedby="talk-abstract-err" @endif>
                     <legend class="x-small x-muted">Abstracts without a place in the program{{ $foundTotal > $found->count() ? ' (the first '.$found->count().' of '.$foundTotal.', search to narrow down)' : '' }}</legend>
                     @foreach ($found as $abstract)
-                        <label class="x-row" style="gap:.5rem;align-items:flex-start">
+                        <label class="x-row" style="gap:.5rem;align-items:flex-start;flex-wrap:nowrap">
                             <input type="radio" name="abstract_id" value="{{ $abstract->id }}" @checked($talkOld && \App\Support\Input::text(old('abstract_id')) === (string) $abstract->id)>
                             <span>{{ $abstract->title }}
                                 @if ($abstract->status === \App\Models\ConferenceAbstract::DRAFT)

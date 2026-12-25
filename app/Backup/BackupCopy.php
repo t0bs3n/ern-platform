@@ -95,6 +95,7 @@ class BackupCopy
 
     private function make(string $plainName): void
     {
+        $this->removeOpenZips();
         $setting = self::publicKeySetting();
         if ($setting === '') {
             // Not set up: no copy, and the plain backup works as before.
@@ -202,6 +203,18 @@ class BackupCopy
         }
 
         return $content;
+    }
+
+    /** A run that was killed while sealing leaves the zip, which anybody with the file could read. It goes in every case, also without a key (R1-86). */
+    private function removeOpenZips(): void
+    {
+        $disk = Storage::disk('backups');
+        foreach ($disk->files() as $file) {
+            // Not one that another run is making right now. The zip extension adds an ending of its own while it writes.
+            if (preg_match('/^ern-backup-(\d{4}-\d{2}-\d{2}-\d{6})\.zip(?:\..+)?\z/', $file, $m) === 1 && self::time($m[1])?->lessThan(now()->utc()->subHour())) {
+                $disk->delete($file);
+            }
+        }
     }
 
     /** Old local copies and leftovers go. The newest copy always stays. */

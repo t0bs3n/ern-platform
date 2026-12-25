@@ -68,7 +68,7 @@ Do not report any of these as broken. They are not built, on purpose.
 
 | # | What to do | What should happen | Compare with |
 |---|---|---|---|
-| 15 | Open "Database". Look at the first page, then open "More filters" and choose "Reviewed works only". | Works nobody has checked carry "Not reviewed yet". The line above the list says how many are reviewed. With the filter, the mark is gone from the list. | no model |
+| 15 | Open "Database". Look at the first page, then open "More filters" choose "Reviewed works only" and press "Search". | Works nobody has checked carry "Not reviewed yet". The line above the list says how many are reviewed. With the filter, the mark is gone from the list. | no model |
 | 16 | Open a work with the mark. | "Found by machine, not yet reviewed by a person. Expect mistakes." with "Report a problem with this entry". | no model |
 | 17 | Open these addresses on staging: `/database?topic=Psychology` and `/feed/database.xml?topic=Psychology`. As B, press "Save this search" on the first one and open it again from "Saved". | Both work: these are addresses from before this release. The page names the filter "Psychology (earlier topic)" and finds works. The saved search opens the same result. | no model |
 | 18 | Choose **ten works** from different years and topics. Open each at its source and compare title, authors, year, journal and topic. Take works you know if you can. | Title, authors, year and journal are right. The topic makes sense. Write down how many of the ten are right in everything: ____ | the publisher's page |
@@ -92,7 +92,7 @@ Agree with Tobi on **one** person for this part, with at least one work in the f
 | 24 | Signed out, open the page of this person and click "I do not want to be listed". Read the form and send it without a text. | The form says what disappears, what stays, and that nothing about you is stored. Then: "Thank you. The Database Lead reads your note and takes the name out." The person is still there until A acts. | no model |
 | 25 | As A, open the overview of the admin area, then "Database", "Reports". Press "Open the person", then take them out. Read the page before you confirm. | The overview names the waiting objection. It stands first under "Reports". After it: "Taken out. This person is no longer named in the atlas, also after a later import." The note is closed. | no model |
 | 26 | Signed out, look for the person: the old address of their page, the search in the atlas, the list "Who studies it?", the pages of their co-authors, the drawing (wait two minutes). Then search for the name in the "Database". | They are gone as a person: no page, no circle, no suggestion marked as a person, not in the list, not under "Publishes with". The family name can still stand in the author line of a work, in the atlas and in the Database, and a search for words finds it there. That is on purpose. | no model |
-| 27 | Ask Tobi to import the **same** people file and the same first part of the works again on staging. Then repeat task 26. | The import works, and in its output the number after "Left out because somebody objected:" is higher than 0. The person is still gone. | no model |
+| 27 | Ask Tobi to import the **same** people file and the same first part of the works again on staging. Then repeat task 26. | The import works, and the person is still gone. The number after "Left out because somebody objected:" can be 0: the person was left out at the first objection already. | no model |
 
 ## At the end
 

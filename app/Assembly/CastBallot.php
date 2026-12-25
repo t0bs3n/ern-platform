@@ -30,6 +30,11 @@ class CastBallot
 {
     public const CHOICE_ANSWER = 'Choose Yes, No or Abstain.';
 
+    public const CHOICE_NONE = 'Choose at least one candidate, or press "Abstain".';
+
+    /** The end of the form did not arrive (R1-86). Nothing is counted. */
+    public const NOT_COMPLETE = 'Your vote did not arrive completely, so it was not counted. Please choose again and press "Cast my vote".';
+
     public const CHOICE_TOO_MANY = 'You have %d votes. Choose at most %d candidates.';
 
     public const CHOICE_TOO_MANY_ONE = 'You have 1 vote. Choose at most 1 candidate.';
@@ -67,6 +72,15 @@ class CastBallot
         });
     }
 
+    /**
+     * Stores nothing and says why (R1-86): "Cast my vote" in an election without a choice (only "Abstain" gives an empty ballot), or
+     * a form that did not arrive completely. Who has voted already, or may not vote, reads that instead.
+     */
+    public function refuse(User $member, AssemblyVote $vote, string $why): string
+    {
+        return (string) $this->cast($member, $vote, fn (): string => $why);
+    }
+
     /** @param  \Closure(AssemblyVote): (string|array{answer: ?string, choices: ?string})  $choose  The words of a refusal, or the two ballot values. */
     private function cast(User $member, AssemblyVote $vote, #[SensitiveParameter] \Closure $choose): ?string
     {
@@ -95,6 +109,10 @@ class CastBallot
                 return null;
             }, 3);
         } catch (QueryException|PDOException|DeadlockException|LostConnectionException) {
+            // The connection can break directly after the save: then the vote is counted, and "Not counted" would be wrong (R1-86).
+            if (rescue(fn () => AssemblyVoter::query()->where('vote_id', $vote->id)->where('user_id', $member->id)->exists(), false, report: false)) {
+                return Eligibility::VOTED;
+            }
             // Without the message (the failed query with its values) and without a previous exception.
             throw new BallotNotStored;
         }

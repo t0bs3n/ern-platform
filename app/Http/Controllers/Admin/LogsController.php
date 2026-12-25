@@ -55,6 +55,8 @@ class LogsController extends Controller
             ->where('kind', '!=', ContentLog::KIND_SUBMISSION)
             // The item of this one line is a count, not a submission.
             ->orWhere('action', ContentLog::DELETED_BY_RULE)
+            // The item of the download is the conference (R1-86).
+            ->orWhere('action', ContentLog::EXPORTED)
             ->orWhereNotIn('item_id', SubmissionConflicts::hiddenFrom($admin)->select('id')));
     }
 }

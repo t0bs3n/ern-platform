@@ -52,7 +52,7 @@
                                     @if ($newest !== null)
                                         <td>{{ \App\Models\SubmissionDecision::RESULTS[$newest->result] ?? '' }}</td>
                                     @else
-                                        <td class="x-muted">Not decided @if ($submission->editor_conflict)<br><span class="x-small">Decided by an admin</span>@endif</td>
+                                        <td class="x-muted">Not decided @if ($submission->editor_conflict || in_array($submission->id, $forAdmins, true))<br><span class="x-small">Decided by an admin</span>@endif</td>
                                     @endif
                                     @if ($newest?->sent_at !== null)
                                         <td>{{ $newest->sent_at->setTimezone($zone)->format('j F Y') }}</td>

@@ -32,7 +32,7 @@
                     <span class="x-chip-sep" aria-hidden="true"></span>
                 @endif
                 <label class="x-chip" for="book-video"><input type="checkbox" id="book-video" name="video" value="1" @checked($filters['video'])> With video ({{ $videoCount }})</label>
-                <button class="btn btn-outline x-btn-sm" type="submit" data-live-filter-hide>Show</button>
+                <button class="btn btn-outline x-btn-sm" type="submit">Show</button>
             </div>
         </form>
         <p class="x-filterline" aria-live="polite">

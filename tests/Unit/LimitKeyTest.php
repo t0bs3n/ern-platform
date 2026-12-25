@@ -54,8 +54,8 @@ class LimitKeyTest extends TestCase
         return [
             'IPv4' => ['203.0.113.7', '203.0.113.7'],
             'IPv4 written as IPv6' => ['::ffff:203.0.113.7', '203.0.113.7'],
-            'IPv6 /64' => ['2001:db8:1:2::7', '20010db800010002::/64'],
-            'same IPv6 /64' => ['2001:db8:1:2:aaaa:bbbb:cccc:dddd', '20010db800010002::/64'],
+            'IPv6 /56' => ['2001:db8:1:2::7', '20010db8000100::/56'],
+            'same IPv6 /56' => ['2001:db8:1:2:aaaa:bbbb:cccc:dddd', '20010db8000100::/56'],
         ];
     }
 

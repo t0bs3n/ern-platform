@@ -200,6 +200,12 @@ final class SearchDigestSender
                 // One recipient: the bare address, no name, no Cc, no Bcc. Sent at once, never queued.
                 Mail::to($address)->send($mail);
             } catch (Throwable $e) {
+                if (SmtpAnswer::handedOver($e)) {
+                    // Most likely sent: the times move on, so that the member does not get it again every minute (R1-86).
+                    Log::warning('The mail server did not confirm a saved-search e-mail.', ['member' => $user->id, 'error' => $e::class]);
+
+                    return 'sent';
+                }
                 // Never the message and never rethrown as it is (an answer of the mail server can hold the address): the class and the code only.
                 throw new DigestSendFailed($e::class, SmtpAnswer::code($e), $e instanceof MimeException || SmtpAnswer::refusesRecipient($e), SmtpAnswer::refusesForGood($e));
             }

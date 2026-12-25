@@ -43,9 +43,10 @@ check_php() {
     # by their content, R3-05), 4 means no zip (the teaching package is built with ZipArchive, R3-09), 5 means no gd
     # (profile photos and news images are made again with GD, R8-17), 6 means no exif (phone photos are turned upright
     # from their orientation mark, R8-17), 7 means no simplexml (press feeds are read with SimpleXML, R6-03), 8 means no curl
-    # (a press feed request is pinned to the checked address with curl's resolve list, R6-03).
+    # (a press feed request is pinned to the checked address with curl's resolve list, R6-03), 9 means no sodium (the
+    # encrypted backup copy), 10 means no zlib (the backups are packed), 11 means no pdo_mysql (the database).
     local extensions=0
-    "$PHP_BIN" -r 'exit(extension_loaded("intl") ? (extension_loaded("fileinfo") ? (extension_loaded("zip") ? (extension_loaded("gd") ? (extension_loaded("exif") ? (extension_loaded("simplexml") ? (extension_loaded("curl") ? 0 : 8) : 7) : 6) : 5) : 4) : 3) : 1);' || extensions=$?
+    "$PHP_BIN" -r 'exit(extension_loaded("intl") ? (extension_loaded("fileinfo") ? (extension_loaded("zip") ? (extension_loaded("gd") ? (extension_loaded("exif") ? (extension_loaded("simplexml") ? (extension_loaded("curl") ? (extension_loaded("sodium") ? (extension_loaded("zlib") ? (extension_loaded("pdo_mysql") ? 0 : 11) : 10) : 9) : 8) : 7) : 6) : 5) : 4) : 3) : 1);' || extensions=$?
     [ "$extensions" -ne 1 ] \
         || stop "PHP_BIN ($PHP_BIN) has no intl extension. Switch it on in the customer area (PHP settings) and upload again."
     [ "$extensions" -ne 3 ] \
@@ -60,6 +61,12 @@ check_php() {
         || stop "PHP_BIN ($PHP_BIN) has no simplexml extension. Switch it on in the customer area (PHP settings) and upload again."
     [ "$extensions" -ne 8 ] \
         || stop "PHP_BIN ($PHP_BIN) has no curl extension. Switch it on in the customer area (PHP settings) and upload again."
+    [ "$extensions" -ne 9 ] \
+        || stop "PHP_BIN ($PHP_BIN) has no sodium extension. Switch it on in the customer area (PHP settings) and upload again."
+    [ "$extensions" -ne 10 ] \
+        || stop "PHP_BIN ($PHP_BIN) has no zlib extension. Switch it on in the customer area (PHP settings) and upload again."
+    [ "$extensions" -ne 11 ] \
+        || stop "PHP_BIN ($PHP_BIN) has no pdo_mysql extension. Switch it on in the customer area (PHP settings) and upload again."
     [ "$extensions" -eq 0 ] \
         || stop "PHP_BIN ($PHP_BIN) could not check its extensions (exit code $extensions)."
 }
@@ -74,10 +81,18 @@ prepare_shared() {
     if [ ! -f "$ROOT/shared/.htaccess" ]; then
         printf 'Require all denied\n' > "$ROOT/shared/.htaccess"
     fi
+    check_target
     [ -f "$ROOT/shared/.env" ] || stop "Create ern-next/shared/.env first (docs/HUMAN_TODO.md, R0-09 step 8)."
     grep -q '^APP_KEY=' "$ROOT/shared/.env" || stop "The line APP_KEY= is missing in shared/.env. Copy it from .env.staging.example."
     # Without APP_ENV the platform would count as the live site (R1-25: member imports run on live only).
     grep -qE '^APP_ENV=[a-z]+[[:space:]]*$' "$ROOT/shared/.env" || stop "The line APP_ENV= is missing or empty in shared/.env. Use APP_ENV=staging on staging and APP_ENV=production on live, without quotes."
+}
+
+# A wrong folder in the settings on GitHub must not let a staging run change the live site (R1-86).
+check_target() {
+    if [ "$TARGET" != live ] && grep -qE '^APP_ENV=production[[:space:]]*$' "$ROOT/shared/.env" 2> /dev/null; then
+        stop "This run is for $TARGET, but the folder on the server belongs to the live site. Nothing was changed. Correct DEPLOY_PATH in the settings of $TARGET on GitHub."
+    fi
 }
 
 link_shared() {
@@ -342,6 +357,7 @@ on_failed_rollback() {
 rollback() {
     # Before anything else: going back ends the maintenance page.
     take_the_lock
+    check_target
     if restore_unfinished; then
         stop "A restore has not finished. Going back would open the site over a half-filled database. Nothing was switched. $(name_the_way_back)"
     fi

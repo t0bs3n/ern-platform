@@ -86,7 +86,7 @@ class SubmissionSendCardTest extends TestCase
 
         $card = $this->card($this->list());
 
-        $this->assertStringContainsString('Could not be sent: '.$this->submission->reference.', '.$two->submission->reference, $card);
+        $this->assertStringContainsString('Could not be sent, or was not confirmed by the mail server: '.$this->submission->reference.', '.$two->submission->reference, $card);
         $this->assertStringContainsString('Send each one from its page, or press Send all saved decisions again.', $card);
         $this->assertStringContainsString('3 saved and not sent.', $card);
         $this->assertNotNull($one);
@@ -126,7 +126,7 @@ class SubmissionSendCardTest extends TestCase
         $adminCard = $this->card($this->list($this->admin));
         $this->assertStringContainsString('1 saved and not sent.', $adminCard);
         $this->assertStringContainsString('Sending: 0 of 1', $adminCard);
-        $this->assertStringContainsString('Could not be sent: '.$listed->reference, $adminCard);
+        $this->assertStringContainsString('Could not be sent, or was not confirmed by the mail server: '.$listed->reference, $adminCard);
     }
 
     public function test_the_column_shows_the_date_in_the_conference_zone_or_not_sent(): void

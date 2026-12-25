@@ -259,6 +259,7 @@ class RestoreObjectionsTest extends TestCase
         $this->mock(SqlDumper::class, function ($mock) use ($real): void {
             $mock->shouldReceive('verify')->andReturnUsing(fn ($in) => $real->verify($in));
             $mock->shouldReceive('dump')->andReturnUsing(fn (...$all) => $real->dump(...$all));
+            $mock->shouldReceive('isEmpty')->andReturnFalse();
             $mock->shouldReceive('restore')->once()->andThrow(new \RuntimeException('broken'));
         });
         $this->restore($file, 1);

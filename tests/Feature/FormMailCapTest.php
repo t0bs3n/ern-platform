@@ -63,7 +63,7 @@ class FormMailCapTest extends TestCase
     {
         parse_str((string) parse_url(ActivationLink::for($member), PHP_URL_QUERY), $query);
 
-        return $this->post(route('members.activate.resend', $member), ['expires' => $query['expires'], 'signature' => $query['signature']]);
+        return $this->post(route('members.activate.resend', $member), ['expires' => $query['expires'], 'hash' => $query['hash'], 'signature' => $query['signature']]);
     }
 
     public function test_join_reset_and_activation_share_one_cap(): void

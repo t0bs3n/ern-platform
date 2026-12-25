@@ -138,7 +138,7 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('join', fn (Request $request) => [
             Limit::perHour(5)->by(LimitKey::for('join-ip', LimitKey::network($request))),
-            Limit::perDay(3)->by(LimitKey::for('join-mail', LimitKey::email($request->input('email')))),
+            self::perAddress(Limit::perDay(3), 'join-mail', $request),
         ]);
 
         // The concern form (R1-17): 10 posts an hour and 30 a day from one network, every post counted, the refused and the
@@ -204,7 +204,7 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 Limit::perHour(5)->by(LimitKey::for('my-lectures-resend-net', LimitKey::network($request)))->response($refuse),
-                Limit::perHour(2)->by(LimitKey::for('my-lectures-resend-mail', LimitKey::email($request->input('email'))))->response($refuse),
+                self::perAddress(Limit::perHour(2), 'my-lectures-resend-mail', $request)->response($refuse),
             ];
         });
 
@@ -215,7 +215,7 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 Limit::perHour(5)->by(LimitKey::for('submission-resend-net', LimitKey::network($request)))->response($refuse),
-                Limit::perHour(2)->by(LimitKey::for('submission-resend-mail', LimitKey::email($request->input('email'))))->response($refuse),
+                self::perAddress(Limit::perHour(2), 'submission-resend-mail', $request)->response($refuse),
             ];
         });
 
@@ -267,7 +267,8 @@ class AppServiceProvider extends ServiceProvider
         // nobody can fill a member's inbox (all spellings that find one account count as one, R1-72). Per hour, so that nobody can block a member's reset for long.
         RateLimiter::for('password-reset', fn (Request $request) => [
             Limit::perHour(10)->by(LimitKey::for('reset-ip', LimitKey::network($request))),
-            Limit::perHour(3)->by(LimitKey::for('reset-mail', ...resolve(HashedLoginRateLimiter::class)->identity(HashedLoginRateLimiter::address($request)))),
+            LimitKey::email($request->input('email')) === '' ? Limit::none()
+                : Limit::perHour(3)->by(LimitKey::for('reset-mail', ...resolve(HashedLoginRateLimiter::class)->identity(HashedLoginRateLimiter::address($request)))),
         ]);
 
         // The form behind the link (R1-46): per network, so that nobody can try links by the thousand.
@@ -352,5 +353,13 @@ class AppServiceProvider extends ServiceProvider
         $minutes = max(1, (int) ceil(((int) ($headers['Retry-After'] ?? 60)) / 60));
 
         return 'Too many tries. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.';
+    }
+
+    /** A limit per typed address. An empty field is nobody's address: counted, all visitors who forget it would share one counter (R1-86). */
+    private static function perAddress(Limit $limit, string $purpose, Request $request): Limit
+    {
+        $address = LimitKey::email($request->input('email'));
+
+        return $address === '' ? Limit::none() : $limit->by(LimitKey::for($purpose, $address));
     }
 }

@@ -216,7 +216,7 @@ class VoteNeighborsTest extends TestCase
         $vote = $this->vote($this->mine, AssemblyVote::OPEN, ['kind' => AssemblyVote::ELECTION, 'places' => 1]);
         $own = $this->candidate($vote);
 
-        $page = $this->actingAs($me)->post('/members/assemblies/'.$this->mine->id.'/votes/'.$vote->id.'/ballot', ['ballot_candidates' => [(string) $strange->id, (string) $own->id]]);
+        $page = $this->actingAs($me)->post('/members/assemblies/'.$this->mine->id.'/votes/'.$vote->id.'/ballot', ['ballot_end' => 'end', 'ballot_candidates' => [(string) $strange->id, (string) $own->id]]);
         $page->assertStatus(422);
         $this->assertSame([$own->id], $page->viewData('typed')[$vote->id]);
     }

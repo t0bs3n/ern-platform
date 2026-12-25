@@ -79,7 +79,7 @@ class MemberBallotTest extends TestCase
     {
         $member = $this->voter($this->assembly);
 
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'yes'])
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])
             ->assertRedirect('/members/assemblies/'.$this->assembly->id.'#vote-'.$this->question->id)
             ->assertSessionHas('status', 'Your vote is counted.');
 
@@ -106,7 +106,7 @@ class MemberBallotTest extends TestCase
     {
         $member = $this->voter($this->assembly);
 
-        $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => $this->ids(0, 2)])
+        $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(0, 2)])
             ->assertRedirect()->assertSessionHas('status', 'Your vote is counted.');
 
         $this->assertSame(implode(',', [$this->candidates[0]->id, $this->candidates[2]->id]), AssemblyBallot::query()->first()->choices);
@@ -116,7 +116,7 @@ class MemberBallotTest extends TestCase
     {
         $member = $this->voter($this->assembly);
 
-        $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => $this->ids(0, 1), 'ballot_abstain' => '1'])->assertRedirect();
+        $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(0, 1), 'ballot_abstain' => '1'])->assertRedirect();
 
         $this->assertSame('', AssemblyBallot::query()->first()->choices);
         $this->assertSame([1, 1], $this->counts());
@@ -126,8 +126,8 @@ class MemberBallotTest extends TestCase
     {
         $member = $this->voter($this->assembly);
 
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'no'])->assertRedirect();
-        $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => $this->ids(1)])->assertRedirect();
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'no'])->assertRedirect();
+        $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(1)])->assertRedirect();
 
         $this->assertSame([2, 2], $this->counts());
     }
@@ -135,9 +135,9 @@ class MemberBallotTest extends TestCase
     public function test_second_try_stores_nothing_and_shows_voted_card(): void
     {
         $member = $this->voter($this->assembly);
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'yes'])->assertRedirect();
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertRedirect();
 
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'no'])
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'no'])
             ->assertRedirect('/members/assemblies/'.$this->assembly->id.'#vote-'.$this->question->id)
             ->assertSessionMissing('status');
 
@@ -181,7 +181,7 @@ class MemberBallotTest extends TestCase
             default => null,
         };
         if ($case === 'voted') {
-            $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'yes']);
+            $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes']);
         }
 
         $this->page($member)->assertOk()->assertSee($text)->assertDontSee('Cast my vote');
@@ -199,7 +199,7 @@ class MemberBallotTest extends TestCase
     {
         $this->question->forceFill(['status' => AssemblyVote::CLOSED])->save();
 
-        $this->actingAs($this->voter($this->assembly))->post($this->url(), ['ballot_answer' => 'yes'])->assertStatus(422)->assertSee('This vote is not open.');
+        $this->actingAs($this->voter($this->assembly))->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertStatus(422)->assertSee('This vote is not open.');
         $this->assertSame([0, 0], $this->counts());
     }
 
@@ -208,7 +208,7 @@ class MemberBallotTest extends TestCase
         $member = $this->voter($this->assembly);
         foreach ([AssemblyVote::DRAFT, AssemblyVote::CANCELED] as $status) {
             $vote = $this->vote($this->assembly, $status, ['position' => 5]);
-            $this->actingAs($member)->post($this->url($vote), ['ballot_answer' => 'yes'])->assertStatus(422);
+            $this->actingAs($member)->post($this->url($vote), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertStatus(422);
         }
         $this->assertSame([0, 0], $this->counts());
     }
@@ -218,7 +218,7 @@ class MemberBallotTest extends TestCase
         $other = $this->assembly(Assembly::OPEN);
         $foreign = $this->vote($other);
 
-        $this->actingAs($this->voter($this->assembly))->post($this->url($foreign), ['ballot_answer' => 'yes'])->assertNotFound();
+        $this->actingAs($this->voter($this->assembly))->post($this->url($foreign), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertNotFound();
         $this->assertSame([0, 0], $this->counts());
     }
 
@@ -228,9 +228,9 @@ class MemberBallotTest extends TestCase
         foreach ([Assembly::DRAFT, Assembly::CANCELED] as $status) {
             $hidden = $this->assembly($status);
             $vote = $this->vote($hidden);
-            $this->actingAs($member)->post($this->url($vote, $hidden), ['ballot_answer' => 'yes'])->assertNotFound();
+            $this->actingAs($member)->post($this->url($vote, $hidden), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertNotFound();
         }
-        $this->actingAs($member)->post('/members/assemblies/999999/votes/1/ballot', ['ballot_answer' => 'yes'])->assertNotFound();
+        $this->actingAs($member)->post('/members/assemblies/999999/votes/1/ballot', ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertNotFound();
         $this->assertSame([0, 0], $this->counts());
     }
 
@@ -239,13 +239,13 @@ class MemberBallotTest extends TestCase
         $member = User::factory()->extraordinary()->create();
         $this->attend($this->assembly, $member);
 
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'yes'])->assertStatus(422)->assertSee('Not counted.');
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertStatus(422)->assertSee('Not counted.');
         $this->assertSame([0, 0], $this->counts());
     }
 
     public function test_forged_post_by_absent_member_stores_nothing(): void
     {
-        $this->actingAs(User::factory()->ordinary()->create())->post($this->url(), ['ballot_answer' => 'yes'])->assertStatus(422);
+        $this->actingAs(User::factory()->ordinary()->create())->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertStatus(422);
         $this->assertSame([0, 0], $this->counts());
     }
 
@@ -253,9 +253,9 @@ class MemberBallotTest extends TestCase
     {
         $member = $this->voter($this->assembly);
 
-        $this->actingAs($member)->post($this->url($this->election), ['ballot_answer' => 'yes'])->assertStatus(422);
-        $this->actingAs($member)->post($this->url($this->question), ['ballot_candidates' => $this->ids(0)])->assertStatus(422);
-        $this->actingAs($member)->post($this->url($this->question), ['ballot_abstain' => '1'])->assertStatus(422);
+        $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertStatus(422);
+        $this->actingAs($member)->post($this->url($this->question), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(0)])->assertStatus(422);
+        $this->actingAs($member)->post($this->url($this->question), ['ballot_end' => 'end', 'ballot_abstain' => '1'])->assertStatus(422);
         $this->assertSame([0, 0], $this->counts());
     }
 
@@ -263,7 +263,7 @@ class MemberBallotTest extends TestCase
     {
         $member = $this->voter($this->assembly);
 
-        $response = $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => $this->ids(0, 1, 2)]);
+        $response = $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(0, 1, 2)]);
 
         $response->assertStatus(422)->assertSee('Not counted.')->assertSee('You have 2 votes. Choose at most 2 candidates.');
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
@@ -274,7 +274,7 @@ class MemberBallotTest extends TestCase
     public function test_refused_ballot_writes_nothing_to_session(): void
     {
         $member = $this->voter($this->assembly);
-        $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => $this->ids(0, 1, 2)])->assertStatus(422);
+        $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(0, 1, 2)])->assertStatus(422);
 
         $all = session()->all();
         $this->assertArrayNotHasKey('_old_input', $all);
@@ -292,7 +292,7 @@ class MemberBallotTest extends TestCase
         $foreign = $this->candidate($other, null, 'Foreign Name (example)', 1);
         $member = $this->voter($this->assembly);
 
-        $response = $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => [...$this->ids(0), (string) $foreign->id]]);
+        $response = $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => [...$this->ids(0), (string) $foreign->id]]);
 
         $response->assertStatus(422)->assertSee('This candidate is not on this ballot.');
         $this->assertSame(1, substr_count($response->getContent(), ' checked'));
@@ -301,7 +301,7 @@ class MemberBallotTest extends TestCase
 
     public function test_missing_answer_shows_choose_yes_no_or_abstain(): void
     {
-        $this->actingAs($this->voter($this->assembly))->post($this->url(), [])->assertStatus(422)->assertSee('Choose Yes, No or Abstain.');
+        $this->actingAs($this->voter($this->assembly))->post($this->url(), ['ballot_end' => 'end'])->assertStatus(422)->assertSee('Choose Yes, No or Abstain.');
         $this->assertSame([0, 0], $this->counts());
     }
 
@@ -311,7 +311,7 @@ class MemberBallotTest extends TestCase
         $this->election->forceFill(['status' => AssemblyVote::DRAFT])->save();
         $this->question->forceFill(['status' => AssemblyVote::CLOSED])->save();
 
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'yes'])->assertStatus(422)
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertStatus(422)
             ->assertSee('Not counted.')->assertSee('This vote is not open.')->assertDontSee('Cast my vote');
     }
 
@@ -324,7 +324,7 @@ class MemberBallotTest extends TestCase
         });
         $member = $this->voter($this->assembly);
 
-        $response = $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'yes']);
+        $response = $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes']);
 
         $response->assertStatus(503)->assertSee('Not counted.')->assertSee('Your vote was not stored. Please press &quot;Cast my vote&quot; again.', false);
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
@@ -333,7 +333,7 @@ class MemberBallotTest extends TestCase
 
     public function test_success_flash_is_exactly_your_vote_is_counted(): void
     {
-        $this->actingAs($this->voter($this->assembly))->post($this->url(), ['ballot_answer' => 'yes']);
+        $this->actingAs($this->voter($this->assembly))->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes']);
 
         $this->assertSame('Your vote is counted.', session('status'));
         $this->assertNull(session('_old_input'));
@@ -342,8 +342,8 @@ class MemberBallotTest extends TestCase
     public function test_voted_card_shows_no_option_and_no_checked_input(): void
     {
         $member = $this->voter($this->assembly);
-        $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => $this->ids(0)]);
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'no']);
+        $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(0)]);
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'no']);
 
         $response = $this->page($member)->assertOk()->assertSee('Your vote is counted.')->assertDontSee('Ada Alpha');
         $this->assertStringNotContainsString(' checked', $response->getContent());
@@ -354,7 +354,7 @@ class MemberBallotTest extends TestCase
     {
         $this->app->bind(Tally::class, fn () => throw new \LogicException('Tally must not run on the member page.'));
         $member = $this->voter($this->assembly);
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'yes']);
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes']);
         $queries = [];
         DB::listen(function (QueryExecuted $q) use (&$queries) {
             $queries[] = $q->sql;
@@ -376,7 +376,7 @@ class MemberBallotTest extends TestCase
         $extraordinary = User::factory()->extraordinary()->create();
         $this->attend($this->assembly, $extraordinary);
         $voted = $this->voter($this->assembly);
-        $this->actingAs($voted)->post($this->url($this->election), ['ballot_candidates' => $this->ids(0)]);
+        $this->actingAs($voted)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(0)]);
         foreach ([$absent, $extraordinary, $voted] as $member) {
             $this->page($member)->assertOk()->assertDontSee('Ada Alpha');
         }
@@ -434,8 +434,8 @@ class MemberBallotTest extends TestCase
         });
         $member = $this->voter($this->assembly);
 
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'no']);
-        $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => $this->ids(1)]);
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'no']);
+        $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(1)]);
 
         $this->assertSame([], $logged);
         Queue::assertNothingPushed();
@@ -452,7 +452,7 @@ class MemberBallotTest extends TestCase
         $member = $this->voter($this->assembly);
         $before = PageState::of($this->assembly);
 
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'yes'])->assertRedirect();
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertRedirect();
 
         $this->assertSame($before, PageState::of($this->assembly->fresh()));
     }
@@ -465,9 +465,9 @@ class MemberBallotTest extends TestCase
             $this->actingAs($member)->post($this->url(), [])->assertStatus(422);
         }
 
-        $this->actingAs($member)->post($this->url(), ['ballot_answer' => 'yes'])->assertStatus(429);
+        $this->actingAs($member)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertStatus(429);
         $this->assertSame([0, 0], $this->counts());
-        $this->actingAs($other)->post($this->url(), ['ballot_answer' => 'yes'])->assertRedirect();
+        $this->actingAs($other)->post($this->url(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertRedirect();
     }
 
     public function test_throttle_key_is_built_by_limitkey(): void
@@ -505,9 +505,9 @@ class MemberBallotTest extends TestCase
         $this->election->forceFill(['places' => 1])->save();
         $member = $this->voter($this->assembly);
 
-        $this->actingAs($member)->post($this->url($this->election), ['ballot_candidates' => $this->ids(0, 1)])
+        $this->actingAs($member)->post($this->url($this->election), ['ballot_end' => 'end', 'ballot_candidates' => $this->ids(0, 1)])
             ->assertStatus(422)->assertSee('You have 1 vote. Choose at most 1 candidate.');
-        $this->page($member)->assertSee('You have 1 vote. You may also give none.');
+        $this->page($member)->assertSee('You have 1 vote. To give none, press "Abstain".', false);
     }
 
     private function solo(?User $member = null): AssemblyVote
@@ -543,9 +543,9 @@ class MemberBallotTest extends TestCase
         $extraordinary = User::factory()->extraordinary()->create();
         $this->attend($this->assembly, $extraordinary);
         $voted = $this->voter($this->assembly);
-        $this->actingAs($voted)->post($this->url($this->question), ['ballot_answer' => 'yes']);
+        $this->actingAs($voted)->post($this->url($this->question), ['ballot_end' => 'end', 'ballot_answer' => 'yes']);
         $other = $this->voter($this->assembly);
-        $this->actingAs($other)->post($this->url(AssemblyVote::query()->where('topic', 'election')->where('kind', 'question')->firstOrFail()), ['ballot_answer' => 'yes']);
+        $this->actingAs($other)->post($this->url(AssemblyVote::query()->where('topic', 'election')->where('kind', 'question')->firstOrFail()), ['ballot_end' => 'end', 'ballot_answer' => 'yes']);
 
         foreach ([$absent, $extraordinary, $other] as $member) {
             $this->page($member)->assertOk()->assertDontSee('Una Solo')->assertSee('Auditor (example)');
@@ -562,7 +562,7 @@ class MemberBallotTest extends TestCase
     {
         $solo = $this->solo();
         foreach (['yes', 'no', 'abstain'] as $answer) {
-            $this->actingAs($this->voter($this->assembly))->post($this->url($solo), ['ballot_answer' => $answer])
+            $this->actingAs($this->voter($this->assembly))->post($this->url($solo), ['ballot_end' => 'end', 'ballot_answer' => $answer])
                 ->assertSessionHas('status', 'Your vote is counted.');
         }
 
@@ -578,9 +578,9 @@ class MemberBallotTest extends TestCase
         $candidate = $solo->candidates()->first();
         $member = $this->voter($this->assembly);
 
-        $this->actingAs($member)->post($this->url($solo), ['ballot_candidates' => [(string) $candidate->id]])->assertStatus(422);
+        $this->actingAs($member)->post($this->url($solo), ['ballot_end' => 'end', 'ballot_candidates' => [(string) $candidate->id]])->assertStatus(422);
         $this->assertSame(0, AssemblyVoter::query()->where('vote_id', $solo->id)->count() + AssemblyBallot::query()->where('vote_id', $solo->id)->count());
-        $this->actingAs($member)->post($this->url($solo), ['ballot_answer' => 'yes'])->assertRedirect();
+        $this->actingAs($member)->post($this->url($solo), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertRedirect();
 
         $this->assertNull(AssemblyBallot::query()->where('vote_id', $solo->id)->value('choices'));
         $this->assertSame('yes', AssemblyBallot::query()->where('vote_id', $solo->id)->value('answer'));
@@ -592,7 +592,7 @@ class MemberBallotTest extends TestCase
         $candidate = $this->voter($this->assembly);
         $solo = $this->solo($candidate);
 
-        $this->actingAs($candidate)->post($this->url($solo), ['ballot_answer' => 'yes'])->assertSessionHas('status', 'Your vote is counted.');
+        $this->actingAs($candidate)->post($this->url($solo), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertSessionHas('status', 'Your vote is counted.');
 
         $this->assertTrue(AssemblyVoter::query()->where('vote_id', $solo->id)->where('user_id', $candidate->id)->exists());
     }

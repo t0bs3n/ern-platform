@@ -106,16 +106,18 @@ class VoteControl
 
     /**
      * "N of M have voted": N is the number of members who voted, M the members entitled to vote now. Numbers only, never a name,
-     * never a count per answer or candidate.
+     * never a count per answer or candidate. Who voted and then left still counts in M (R1-86): otherwise "2 of 2 have voted"
+     * could stand there while a member in the room has not voted yet.
      *
      * @return array{voted: int, entitled: int}
      */
     public function progress(AssemblyVote $vote): array
     {
-        return [
-            'voted' => AssemblyVoter::query()->where('vote_id', $vote->id)->count(),
-            'entitled' => $this->eligibility->entitled($vote)->count(),
-        ];
+        $voted = AssemblyVoter::query()->where('vote_id', $vote->id)->count();
+        $stillToVote = $this->eligibility->entitled($vote)
+            ->whereNotIn('id', AssemblyVoter::query()->where('vote_id', $vote->id)->select('user_id'))->count();
+
+        return ['voted' => $voted, 'entitled' => $voted + $stillToVote];
     }
 
     /** M alone, for a draft: the members who would be entitled to vote if it opened now. */

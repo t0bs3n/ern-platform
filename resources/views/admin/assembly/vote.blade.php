@@ -5,7 +5,7 @@
     $inSession = $assembly->isOpen();
     $topic = $isNew ? null : \App\Assembly\VoteTopic::tryFrom((string) $vote->topic);
     $chosenTopic = old('topic', $vote?->topic ?? \App\Assembly\VoteTopic::General->value);
-    $chosenTopic = \App\Assembly\VoteTopic::tryFrom((string) $chosenTopic) ?? \App\Assembly\VoteTopic::General;
+    $chosenTopic = \App\Assembly\VoteTopic::tryFrom(is_string($chosenTopic) ? $chosenTopic : '') ?? \App\Assembly\VoteTopic::General;
     $action = $isNew ? route('admin.assembly.votes.store', [$assembly, 'kind' => $kind]) : route('admin.assembly.votes.update', [$assembly, $vote]);
     $searchAction = $isNew ? '' : route('admin.assembly.votes.edit', [$assembly, $vote]);
     $heading = $isNew ? ($election ? 'Add an election' : 'Add a question') : $vote->title;
@@ -17,12 +17,7 @@
     <div class="x-stack" style="gap:1rem;max-width:44rem">
         <div class="x-row x-between">
             <div>
-                <span class="x-item-meta">
-                    {{ $assembly->title }}
-                    @if (! $isNew)
-                        , {{ $vote->kindLabel() }}, {{ $vote->statusLabel() }}
-                    @endif
-                </span>
+                <span class="x-item-meta">{{ $assembly->title.($isNew ? '' : ', '.$vote->kindLabel().', '.$vote->statusLabel()) }}</span>
                 <h2 class="x-card-h" style="margin:.125rem 0 0">{{ $heading }}</h2>
             </div>
             <a class="x-link" href="{{ route('admin.assembly.edit', $assembly) }}">Back to the assembly</a>
@@ -229,7 +224,7 @@
             <p class="x-small" style="margin:0">Member: {{ $subject->full_name }}. This member does not vote on this question.</p>
         @endif
 
-        @if (! $isNew)
+        @if (! $isNew && ($entitledNow !== null || ($inSession && in_array($vote->status, [\App\Models\AssemblyVote::DRAFT, \App\Models\AssemblyVote::OPEN, \App\Models\AssemblyVote::CLOSED], true))))
             <div class="x-card x-stack" style="gap:.75rem">
                 @if ($entitledNow !== null)
                     <p class="x-small" style="margin:0">Members entitled to vote now: {{ $entitledNow }}.</p>

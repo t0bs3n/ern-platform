@@ -346,7 +346,14 @@ class SubmissionPageController extends Controller
             return self::render($submission, $conference, 'submitted', [], notice: self::SUBMITTED_ALREADY);
         }
 
-        $submission->refresh();
+        // Another tab can have sent or deleted it since (R1-86).
+        $submission = $submission->fresh();
+        if ($submission === null) {
+            return self::gone();
+        }
+        if ($submission->status !== Submission::DRAFT) {
+            return self::render($submission, $conference, 'submitted', [], notice: self::SUBMITTED_ALREADY);
+        }
 
         return self::render($submission, $conference, 'form', SubmissionForm::typedOf($submission), notice: 'Your draft is saved.');
     }

@@ -13,6 +13,15 @@ use Illuminate\Support\Facades\DB;
  */
 final class StillMember
 {
+    /** The lock alone, for a caller that has its own transaction (R1-86). */
+    public static function lock(User $member): User
+    {
+        $locked = User::query()->whereKey($member->id)->lockForUpdate()->first();
+        abort_unless($locked !== null && $locked->isApproved(), 404);
+
+        return $locked;
+    }
+
     /**
      * @template T
      *
@@ -21,11 +30,6 @@ final class StillMember
      */
     public static function save(User $member, Closure $save): mixed
     {
-        return DB::transaction(function () use ($member, $save) {
-            $locked = User::query()->whereKey($member->id)->lockForUpdate()->first();
-            abort_unless($locked !== null && $locked->isApproved(), 404);
-
-            return $save($locked);
-        });
+        return DB::transaction(fn () => $save(self::lock($member)));
     }
 }

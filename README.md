@@ -1,6 +1,6 @@
 # ERN Platform: start here
 
-This is the code repository of the ERN platform: a Laravel application, together with everything Claude Code needs to build it step by step: the rules, the technical decisions, the mockup as specification, and a backlog of tasks in the order they should be built. Releases 0 and 1 are built, except the steps that wait for you (R0-09, R0-11, R0-13, R1-17, R1-19, R1-22, R1-23). Release 2, the research database, is partly built (R2-01 to R2-04, R2-07 to R2-10, R2-13 to R2-15 and R2-19); the rest waits for your answers to its five questions and for the export of the earlier database (R2-05). What comes next is in `docs/BACKLOG.md`, and what waits for you is in `docs/HUMAN_TODO.md`.
+This is the code repository of the ERN platform: a Laravel application, together with everything Claude Code needs to build it step by step: the rules, the technical decisions, the mockup as specification, and a backlog of tasks in the order they should be built. Releases 1 to 6, 8 and 9 are built, except the steps that wait for you. What comes next is in `docs/BACKLOG.md`, and what waits for you is in `docs/HUMAN_TODO.md`.
 
 You open the repository in Claude Code and type `/build`. Claude then works through the backlog on its own and stops only where it needs you.
 

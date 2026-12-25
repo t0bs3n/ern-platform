@@ -79,8 +79,7 @@ class FixedListsTest extends TestCase
     {
         $this->assertSame(['Business and management', 'Health and performance', 'Law and governance', 'Media and culture', 'Methods and foundations', 'Psychology'], array_keys(Topics::EARLIER));
         $this->assertEqualsCanonicalizing(Topics::keys(), array_values(array_unique(array_merge(...array_values(Topics::EARLIER)))));
-        $this->assertSame(['law-and-regulation', 'integrity', 'governance-and-politics'], Topics::ofEarlier('Law and governance'));
-        $this->assertSame([], Topics::ofEarlier('mental-health'));
+        $this->assertSame(['law-and-regulation', 'integrity', 'governance-and-politics'], Topics::EARLIER['Law and governance']);
     }
 
     public function test_the_names_are_in_us_spelling_and_the_old_keys_still_lead_to_the_themes(): void

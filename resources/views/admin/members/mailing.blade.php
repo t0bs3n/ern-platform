@@ -47,7 +47,7 @@
                     <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}, stopped {{ $time($mailing->finished_at) }}. {{ $of }}.</p>
                 @endif
                 @if (! $mailing->isActive() && $failedNames !== [])
-                    <p class="x-small" style="margin:0">Could not be sent to {{ count($failedNames) }}: {{ implode(', ', $failedNames) }}.</p>
+                    <p class="x-small" style="margin:0">Could not be sent, or was not confirmed by the mail server ({{ count($failedNames) }}): {{ implode(', ', $failedNames) }}.</p>
                 @endif
             </section>
             @if ($mailing->isActive())

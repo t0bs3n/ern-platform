@@ -7,6 +7,8 @@ use App\Mail\ProposalReceived;
 use App\Models\LectureProposal;
 use App\Models\LectureSeries;
 use App\Models\TeachingLog;
+use App\Support\LimitKey;
+use App\Support\OneAtATime;
 use App\Teaching\ProposalLimits;
 use App\Teaching\ProposalLink;
 use Illuminate\Http\RedirectResponse;
@@ -41,6 +43,13 @@ class LectureProposalController extends Controller
     }
 
     public function store(LectureProposalRequest $request): RedirectResponse
+    {
+        $sender = $request->member()?->email ?? $request->validated('email');
+
+        return OneAtATime::run('proposal', LimitKey::email($sender), fn () => $this->storeOnce($request));
+    }
+
+    private function storeOnce(LectureProposalRequest $request): RedirectResponse
     {
         $data = $request->validated();
         $member = $request->member();

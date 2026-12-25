@@ -2,6 +2,7 @@
 
 namespace App\Database;
 
+use App\Members\StillMember;
 use App\Models\SavedSearch;
 use App\Models\User;
 use App\Search\PublicationQuery;
@@ -44,7 +45,7 @@ final class SavedSearches
 
         return DB::transaction(function () use ($user, $params, $hash) {
             // One member's saves run one after the other, so the limit cannot be passed by racing.
-            User::whereKey($user->id)->lockForUpdate()->first();
+            StillMember::lock($user);
             $rows = DB::table('saved_searches')->where('user_id', $user->id);
 
             if ((clone $rows)->where('params_hash', $hash)->exists()) {
@@ -69,7 +70,7 @@ final class SavedSearches
     public function addMany(User $user, array $queries): array
     {
         return DB::transaction(function () use ($user, $queries) {
-            User::whereKey($user->id)->lockForUpdate()->first();
+            StillMember::lock($user);
             $rows = DB::table('saved_searches')->where('user_id', $user->id);
 
             $have = array_fill_keys((clone $rows)->pluck('params_hash')->all(), true);

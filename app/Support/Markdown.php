@@ -11,13 +11,13 @@ use Illuminate\Support\Str;
  */
 final class Markdown
 {
-    public static function toHtml(?string $markdown, bool $keepLocalImages = true): HtmlString
+    public static function toHtml(?string $markdown, bool $keepLocalImages = true, bool $keepLineBreaks = false): HtmlString
     {
         $html = Str::markdown((string) $markdown, [
             'html_input' => 'escape',
             'allow_unsafe_links' => false,
             'max_nesting_level' => 20,
-        ]);
+        ] + ($keepLineBreaks ? ['renderer' => ['soft_break' => "<br>\n"]] : []));
 
         // No images from other websites (no trackers, docs/DECISIONS.md): they become their description.
         $html = preg_replace_callback('/<img\s[^>]*>/i', function (array $match) use ($keepLocalImages): string {
@@ -33,11 +33,11 @@ final class Markdown
 
     /**
      * For e-mail: like toHtml(), and every image becomes its description, also one from this site (a path starting with /
-     * does not work in an e-mail, and nothing may be loaded when it is opened).
+     * does not work in an e-mail, and nothing may be loaded when it is opened). A single line break stays one, as in the text version (R1-86).
      */
     public static function forEmail(?string $markdown): HtmlString
     {
-        return self::toHtml($markdown, false);
+        return self::toHtml($markdown, false, true);
     }
 
     /**

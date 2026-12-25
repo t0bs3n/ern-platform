@@ -16,7 +16,7 @@
         @else
             <form method="POST" action="{{ route('admin.members.end.store', $member) }}">
                 @csrf
-                <p class="x-small">End this membership? The name and contact details are removed and the account can no longer sign in. This cannot be undone.</p>
+                <p class="x-small">End this membership? The name and contact details are removed and the account can no longer sign in. The name stays in the records of General Assemblies, submissions and lectures. This cannot be undone.</p>
                 <div class="x-row">
                     <button class="btn btn-primary" type="submit">End membership</button>
                     <a class="x-link" href="{{ route('admin.members.show', $member) }}">Cancel</a>

@@ -45,6 +45,13 @@ class SqlDumper
         // The framework opens a new connection by itself when the old one is lost. The rest would then be read outside the snapshot,
         // and a row could be missing without a word (R1-83).
         $connection = $mysql ? $this->connectionId() : null;
+        // Before the change of R1-60 the columns are TIMESTAMP, written in the server's own zone. The backup that this very upload makes
+        // is read in that zone, or every time in it would be an hour or two early (R1-86).
+        $oldTimes = $mysql && $this->hasTimestampColumns();
+        if ($oldTimes) {
+            $zone = config('database.stored_times_zone');
+            $this->db->statement('SET time_zone = '.($zone === null ? 'DEFAULT' : $this->db->getPdo()->quote($zone)));
+        }
         // On MySQL all tables are read from one consistent snapshot, so rows written during the
         // backup cannot leave references to rows the backup does not have.
         if ($mysql) {
@@ -60,7 +67,15 @@ class SqlDumper
             if ($mysql) {
                 $this->db->statement('COMMIT');
             }
+            if ($oldTimes) {
+                $this->db->statement("SET time_zone = '+00:00'");
+            }
         }
+    }
+
+    private function hasTimestampColumns(): bool
+    {
+        return (int) $this->db->selectOne("SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND DATA_TYPE = 'timestamp'")->n > 0;
     }
 
     private function connectionId(): int

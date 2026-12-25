@@ -6,6 +6,8 @@ use App\Http\Requests\JoinRequest;
 use App\Mail\ApplicationReceived;
 use App\Models\MembershipApplication;
 use App\Support\FormMailCap;
+use App\Support\LimitKey;
+use App\Support\OneAtATime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -28,12 +30,18 @@ class JoinController extends Controller
         $data = $request->validated();
         $robot = filled($data['website'] ?? null);
 
-        if (! $robot && ! MembershipApplication::addressIsTaken($data['email'])) {
+        $application = $robot ? null : OneAtATime::run('join', LimitKey::email($data['email']), function () use ($data): ?MembershipApplication {
+            if (MembershipApplication::addressIsTaken($data['email'])) {
+                return null;
+            }
             $application = new MembershipApplication($data);
             $application->agreed_at = now();
             $application->status = MembershipApplication::OPEN;
             $application->save();
 
+            return $application;
+        });
+        if ($application !== null) {
             // Sent after the answer, so that the answer takes as long with or without an e-mail.
             defer(function () use ($application) {
                 try {

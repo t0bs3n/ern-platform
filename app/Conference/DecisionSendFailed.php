@@ -13,8 +13,11 @@ final class DecisionSendFailed extends RuntimeException
 {
     public const MESSAGE = 'The e-mail could not be sent. Nothing was changed. Please try again later.';
 
-    public function __construct()
+    public const UNCLEAR = 'The mail server took the e-mail but did not confirm it, so it may have arrived. Nothing was changed here, and the link in that e-mail does not work. Ask the author before you send it again.';
+
+    /** @param  bool  $unclear  the mail server had the whole e-mail and did not answer (R1-86) */
+    public function __construct(public readonly bool $unclear = false)
     {
-        parent::__construct(self::MESSAGE);
+        parent::__construct($unclear ? self::UNCLEAR : self::MESSAGE);
     }
 }

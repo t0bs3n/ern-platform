@@ -80,6 +80,9 @@ class FortifyServiceProvider extends ServiceProvider
             // Fortify reads it from the form (or JSON body) and the address alike, so it goes from both.
             $request->request->remove('remember');
             $request->query->remove('remember');
+            if ($request->isJson()) {
+                $request->json()->remove('remember');
+            }
 
             // Wrong passwords from one network are limited (on top of Fortify's lock per address and
             // network). Only wrong ones count: members signing in on a shared university network are
@@ -119,7 +122,7 @@ class FortifyServiceProvider extends ServiceProvider
 
     public const WRONG_TRIES_MINUTES = 10;
 
-    /** The network of a request: the address for IPv4, the /64 block for IPv6 (one connection's range). */
+    /** The network of a request: the address for IPv4, the /56 block for IPv6 (one connection's range). */
     public static function networkKey(Request $request): string
     {
         return LimitKey::for('sign-in-wrong', LimitKey::network($request));

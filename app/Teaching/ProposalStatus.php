@@ -20,7 +20,7 @@ final class ProposalStatus
 
     public const OUTCOME_MESSAGES = [
         'needs_changes' => 'The lecture team asks you to revise the proposal. See the feedback below, then send it again.',
-        'declined' => 'The proposal was not selected for this autumn. Thank you for offering it. The feedback below says why.',
+        'declined' => 'The proposal was not selected for this autumn. Thank you for offering it.',
         'deferred' => 'The lecture team would like the lecture in the next autumn series. You do not need to propose it again.',
         'withdrawn' => 'You withdrew this proposal.',
         'canceled' => 'The lecture was canceled. The lecture team will be in touch about a new date.',

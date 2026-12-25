@@ -42,7 +42,7 @@ class LeavingWordingTest extends TestCase
     {
         $this->actingAs($this->member)->get('/members/profile')->assertOk()
             ->assertSee('End my membership')
-            ->assertSee('Sending this ends your ERN membership. The board does not have to agree and there is no notice period (§ 6 of the statutes). The board confirms by e-mail. Within one month your account is anonymized: your name and contact details are removed from the platform.')
+            ->assertSee('Sending this ends your ERN membership. The board does not have to agree and there is no notice period (§ 6 of the statutes). The board confirms by e-mail. Within one month your account is anonymized: your name and contact details are removed from the platform. Your name stays where it belongs to a record: attendance and candidates of a General Assembly, submissions and lectures.')
             ->assertSee('<button class="btn btn-outline" type="submit">End my membership</button>', false)
             ->assertSee('I want to end my ERN membership')
             ->assertDontSee('Nothing is deleted until the board has spoken with you.')

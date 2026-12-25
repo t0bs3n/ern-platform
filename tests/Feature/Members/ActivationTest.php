@@ -39,7 +39,7 @@ class ActivationTest extends TestCase
     {
         parse_str(parse_url($link, PHP_URL_QUERY), $query);
 
-        return ['expires' => $query['expires'], 'signature' => $query['signature']];
+        return ['expires' => $query['expires'], 'hash' => $query['hash'], 'signature' => $query['signature']];
     }
 
     public function test_a_valid_link_shows_the_form_with_the_mockup_wording(): void

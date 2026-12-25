@@ -2,6 +2,7 @@
 
 namespace App\Conference;
 
+use App\Members\StillMember;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ConferenceSlot;
@@ -68,7 +69,7 @@ final class MemberAgenda
     {
         return DB::transaction(function () use ($user, $conference, $slot) {
             // One member's changes run one after the other, so the limit cannot be passed by racing.
-            User::whereKey($user->id)->lockForUpdate()->first();
+            StillMember::lock($user);
 
             if (DB::table('conference_agenda_items')->where('user_id', $user->id)->where('conference_slot_id', $slot->id)->exists()) {
                 return 'already';
@@ -111,7 +112,7 @@ final class MemberAgenda
     public static function addMany(User $user, Conference $conference, array $slotIds): array
     {
         return DB::transaction(function () use ($user, $conference, $slotIds) {
-            User::whereKey($user->id)->lockForUpdate()->first();
+            StillMember::lock($user);
 
             $ids = array_values(array_unique($slotIds));
             $have = $ids === [] ? [] : DB::table('conference_agenda_items')->where('user_id', $user->id)

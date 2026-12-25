@@ -155,6 +155,13 @@ final class MailingSender
             // Never the message (an answer of the mail server can hold the address), never rethrown: the class and the numeric code only.
             // The message is read only to classify the answer (the enhanced status code), never stored or logged.
             $code = SmtpAnswer::code($e);
+            if (SmtpAnswer::handedOver($e)) {
+                // Most likely sent. The member is listed, so that somebody can ask, and does not get it again every minute (R1-86).
+                $this->listAsFailed($mailing, $member);
+                Log::warning('An e-mail to all members: the mail server did not confirm one e-mail; sending goes on.', ['mailing' => $mailing->id, 'member' => $member->id, 'error' => $e::class]);
+
+                return 'skipped';
+            }
             $refused = SmtpAnswer::refusesForGood($e);
 
             // The count belongs to one member: another member than the one counted starts at one again.

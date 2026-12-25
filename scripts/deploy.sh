@@ -164,6 +164,12 @@ rollback() {
     smoke_checks
 }
 
+# A wrong DEPLOY_PATH must not let a staging run change the live site (R1-86). An upload and going back check it in server.sh.
+RIGHT_SITE=""
+if [ "$TARGET" != live ]; then
+    RIGHT_SITE="{ ! grep -qs ^APP_ENV=production .env || { echo STOPPED: this run is for staging, but the folder on the server belongs to the live site. Nothing was changed. Correct DEPLOY_PATH of staging on GitHub. >&2; exit 1; }; } && "
+fi
+
 # The first admin (R0-11), on staging or live (R1-57). The address travels on stdin, never as an argument, and is not
 # printed. The command refuses when an admin exists. The workflow has asked for the word live and Tobi's approval for live.
 create_admin() {
@@ -173,7 +179,7 @@ create_admin() {
     if [ "$DRY" = 1 ]; then
         printf '+ ssh <server> cd <deploy-path>/current && php artisan ern:create-admin  (address on stdin)\n'
     else
-        printf '%s\n' "$email" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "cd $Q_PATH/current && $Q_PHP artisan ern:create-admin"
+        printf '%s\n' "$email" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan ern:create-admin"
     fi
 }
 
@@ -187,7 +193,7 @@ reset_two_factor() {
     if [ "$DRY" = 1 ]; then
         printf '+ ssh <server> cd <deploy-path>/current && php artisan ern:reset-two-factor  (address on stdin)\n'
     else
-        printf '%s\n' "$email" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "cd $Q_PATH/current && $Q_PHP artisan ern:reset-two-factor"
+        printf '%s\n' "$email" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan ern:reset-two-factor"
     fi
 }
 
@@ -203,7 +209,7 @@ import_members() {
         invite-25|invite-50|invite-100) cmd="ern:invite-members --batch=${word#invite-}" ;;
         *) stop "Name the step: trial, import, invite-25, invite-50 or invite-100." ;;
     esac
-    remote "cd $Q_PATH/current && $Q_PHP artisan $cmd --no-interaction"
+    remote "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan $cmd --no-interaction"
 }
 
 # The kinds of membership from the board's file (R8-02), on the live site only. The word is matched against a
@@ -217,7 +223,7 @@ membership_kinds() {
         import) cmd="ern:import-membership-kinds" ;;
         *) stop "Name the step: trial or import." ;;
     esac
-    remote "cd $Q_PATH/current && $Q_PHP artisan $cmd --no-interaction"
+    remote "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan $cmd --no-interaction"
 }
 
 # The accepted abstracts of one conference from a file (R4-08), on the live site only. The word is matched against
@@ -233,7 +239,7 @@ import_abstracts() {
         *) stop "Name the step: trial or import." ;;
     esac
     [[ "$conf" =~ ^[a-z0-9]{2,20}$ ]] || stop "Type the conference's short name in small letters, like ernc27."
-    remote "cd $Q_PATH/current && $Q_PHP artisan ern:import-abstracts $conf$flag --no-interaction"
+    remote "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan ern:import-abstracts $conf$flag --no-interaction"
 }
 
 # The entries of the earlier database from a file (R2-06), on staging and on live. The word is matched against a
@@ -246,7 +252,7 @@ import_publications() {
         import) cmd="ern:import-publications" ;;
         *) stop "Name the step: trial or import." ;;
     esac
-    remote "cd $Q_PATH/current && $Q_PHP artisan $cmd --no-interaction"
+    remote "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan $cmd --no-interaction"
 }
 
 # One part of the literature database from a file (R9-11). Part and step are matched against fixed lists: nothing typed
@@ -262,7 +268,7 @@ import_literature() {
         import) ;;
         *) stop "Name the step: trial or import." ;;
     esac
-    remote "cd $Q_PATH/current && $Q_PHP -d memory_limit=256M artisan ern:import-literature $part$flag --no-interaction" || rc=$?
+    remote "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP -d memory_limit=256M artisan ern:import-literature $part$flag --no-interaction" || rc=$?
     # 1 is a refusal, and the command has said why. Everything else ends without a word of its own.
     [ "$rc" -le 1 ] || stop "The run broke off (answer $rc). It is not certain whether anything was imported. Wait ten minutes, then start the trial run of the same part and compare with docs/DEPLOY.md."
     return "$rc"
@@ -279,7 +285,7 @@ load_abstracts() {
         all) flag="" ;;
         *) stop "Name the step: trial, first20 or all." ;;
     esac
-    remote "cd $Q_PATH/current && $Q_PHP artisan ern:load-abstracts$flag --no-interaction"
+    remote "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan ern:load-abstracts$flag --no-interaction"
 }
 
 # Put a backup back (R0-12). On live the workflow has already asked for the word live and for
@@ -289,7 +295,7 @@ restore() {
     [[ "$file" =~ ^(latest|db-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.sql\.gz)$ ]] || stop "Name a backup like db-2027-01-31-030000.sql.gz, or latest."
     local force=""
     [ "$TARGET" = live ] && force=" --force"
-    remote "cd $Q_PATH/current && $Q_PHP artisan ern:restore-backup $file --no-interaction$force"
+    remote "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan ern:restore-backup $file --no-interaction$force"
 }
 
 # Staging must refuse without the directory password (401); live must simply answer (200).

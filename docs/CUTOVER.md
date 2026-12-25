@@ -48,7 +48,7 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 | 6 | What do the forms of the old website store: applications, concern reports, reviews? | Look at the names of the forms only. **Concern reports are opened by the Ombudsperson only** |
 | 7 | How long is the copy of the old website kept, by whom, and encrypted? | Public pages without a limit. Personal data encrypted, only what is needed, with an end date set by the board, for example 90 days after ERNC27 |
 | 8 | What happens to applications that are open on the old website on the day? | **Answered 24 December 2026: decide them before the export.** Later ones apply again |
-| 9 | Build the open tasks R1-46, R1-50 and R1-51 before the move, as the architecture review advises? | Yes |
+| 9 | Build the open tasks R1-46, R1-50 and R1-51 before the move, as the architecture review advises? | Done, all three are built |
 | 10 | One platform mailbox for staging and live? | **Answered 24 December 2026: yes for now,** and no large e-mails from staging |
 
 ## Weeks before
@@ -61,7 +61,7 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 - [ ] **6. The helper** does one upload to staging and one restore on staging, with `docs/DEPLOY.md` only. They need a GitHub account that may write to the repository. You approve each run, that is the only thing you do. If they get stuck, the document is improved, not the helper.
 - [ ] **7. The rehearsal** at the end of this document.
 - [ ] **8. GitHub settings.** Tick the list "4. GitHub settings" in `docs/DEPLOY.md` again. If one differs, do not upload and tell Claude.
-- [ ] **9. A new SSH key for live.** On your Mac, in the Terminal: `ssh-keygen -t ed25519 -f ~/.ssh/ern_live`. Press Enter twice when it asks for a passphrase. Store the content of `ern_live.pub` at all-inkl, next to the key for staging. Test: `ssh -i ~/.ssh/ern_live -o IdentitiesOnly=yes -o BatchMode=yes USER@HOST "echo GEHT"` with your own user and host. You see `GEHT`.
+- [ ] **9. A new SSH key for live.** On your Mac, in the Terminal: `ssh-keygen -t ed25519 -f ~/.ssh/ern_live`. Press Enter twice when it asks for a passphrase. Store the content of `ern_live.pub` at all-inkl, next to the key for staging. Test: `ssh -i ~/.ssh/ern_live -o IdentitiesOnly=yes -o BatchMode=yes USER@HOST "echo GEHT"` with your own user and host. You see `GEHT`. If you see "Host key verification failed." instead, your Mac does not know the server yet: run the command once without `-o BatchMode=yes`, compare the fingerprint with the one all-inkl names, type `yes`, and run the test again.
 - [ ] **10. GitHub, Settings, Environments, `live`.** You are the required reviewer, and only the branch main is allowed.
 
   | Kind | Name | Value |
@@ -108,7 +108,7 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 - [ ] **16. The second admin** applies with "Become a Member". You approve, give the role, and they set up their second factor.
 - [ ] **17. Copy `ERN_ERASURE_KEY` and `APP_KEY`** from `ern-live/shared/.env` in the file manager to the offline place of the two key keepers. Without the first one, a restore stops.
 - [ ] **18. The scheduled job** at all-inkl, every minute: `https://live.esportsresearch.net/system/run-schedule/` followed by the token of step 12. Leave the e-mail address empty.
-- [ ] **19. Admin area, System.** Wait five minutes. "Last scheduled run" is recent, "Database clock: UTC. This is right.", all PHP limits "enough", the fingerprint of the backup key is the one you noted. Press "Send me a test e-mail".
+- [ ] **19. Admin area, System.** Wait five minutes. "Last scheduled run" is recent, "Database clock: UTC. This is right.", all PHP limits "enough", the fingerprint of the backup key is the one you noted. The red line "No encrypted backup copy has reached the off-site storage yet" is normal until step 22. Press "Send me a test e-mail".
 - [ ] **20. The protection test** in `docs/DEPLOY.md`, by hand, with `https://alsob.de/ern-live/`. Nothing may open. If anything opens, stop and tell Claude.
 - [ ] **21. Content on live.** The Books of Abstracts of ERNC21, 22, 24, 25 and 26 (Admin area, Conference, "Book"). Read the ERNC27 call once: no link to the old form or to a file of the old website.
 - [ ] **22. The next morning.** The System page shows last night's backup and a time next to "Sent off-site". The file is in Koofr.
@@ -137,7 +137,7 @@ Start about 09:00. **No upload on this day.**
 - [ ] **34.** The test e-mail. "Forgot your password?" with your own account. One test application, then decline it. One test report with "Report a Concern", and the Ombudsperson says that it came.
 - [ ] **35.** Send an e-mail from outside to board@ and one to ernc@. Both arrive.
 - [ ] **36. Protect the old website** with a directory password on `/esportsresearch.net/`. Otherwise it can still be opened through `alsob.de`.
-- [ ] **37. The members.** Only if 31 to 35 are fine. The file goes into `ern-live/shared/storage/app/private/imports/`. Then "Import members" as in `docs/DEPLOY.md`: first the step "trial run", until it is green, then "import". Look that the file is gone from the server. Delete your own copy.
+- [ ] **37. The members.** Only if 31 to 35 are fine. The file goes into `ern-live/shared/storage/app/private/imports/` (create the folder `imports` first if it is not there). Then "Import members" as in `docs/DEPLOY.md`: first the step "trial run", until it is green, then "import". Look that the file is gone from the server. Delete your own copy.
 
 ## The days after
 
@@ -145,7 +145,7 @@ Start about 09:00. **No upload on this day.**
 - [ ] **39. Every day of the first week:** the System page, "Needs attention", and what members write.
 - [ ] **40. Delete the dates of birth** from the old member list, wherever it is kept.
 - [ ] **41. After 14 days, decide:** does the old website go for good? See "The old website".
-- [ ] **42. Then:** remove the line `ERN_TEMPORARY_HOST` from `ern-live/shared/.env` and run "Deploy to live" once, so that this takes effect. After that, remove the address `live.esportsresearch.net`. **Only the address, never the folder `ern-live`:** that folder is the live site. The next steps of the releases follow: R8-26, R2-26, R3-31, R4-31, R5-28, R6-21, R8-30. Leave two weeks between them.
+- [ ] **42. Then:** remove the line `ERN_TEMPORARY_HOST` from `ern-live/shared/.env` and run "Deploy to live" once, so that this takes effect. Then look at the scheduled job in the customer area: it must call the new address (step 30). If it still calls `live.`, change it first. Otherwise neither backups nor e-mails run afterwards, and nobody notices. After that, remove the address `live.esportsresearch.net`. **Only the address, never the folder `ern-live`:** that folder is the live site. The next steps of the releases follow: R8-26, R2-26, R3-31, R4-31, R5-28, R6-21, R8-30, and for the atlas R9-32 and R9-34. Leave two weeks between them.
 
 ## The way back
 
@@ -214,7 +214,7 @@ On staging, with invented data, one or two weeks before:
 - [ ] "Go back to the previous version", then upload again.
 - [ ] "Restore a backup" with `latest`. Write down how long it takes.
 - [ ] **The switch itself.** Make a folder with one invented page and give it the directory password. Set the folder of `next.esportsresearch.net` to it and see the page. Set it back to `ern-next/current/public`. Change the PHP version once and back.
-- [ ] Open the old addresses of the table with `next.esportsresearch.net` in front.
+- [ ] Open the old addresses of the table with `next.esportsresearch.net` in front. The addresses of the five Books of Abstracts show "Page not found" there: the files are not on staging. That is not a fault.
 - [ ] Read steps 26 to 37 aloud with the helper, each with the place where you click.
 
 The member import cannot be practiced on staging. It refuses there on purpose. Its rehearsal is the trial run on live.

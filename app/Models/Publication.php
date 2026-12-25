@@ -52,8 +52,6 @@ class Publication extends Model
 
     public const OUT = 'out';
 
-    public const REVIEWS = [self::REVIEWED, self::OPEN, self::UNCLEAR, self::OUT];
-
     /** The kinds of publication, with the labels of the mockup (js/00-core.js, TYPE). */
     public const TYPES = [
         'article' => 'Journal article',
@@ -83,9 +81,6 @@ class Publication extends Model
         'sk' => 'Slovak', 'sl' => 'Slovenian', 'sq' => 'Albanian', 'sr' => 'Serbian', 'th' => 'Thai',
         'uk' => 'Ukrainian', 'ur' => 'Urdu', 'uz' => 'Uzbek', 'ta' => 'Tamil', 'vi' => 'Vietnamese',
     ];
-
-    /** Where the details of an entry came from (shown in "About this entry"). */
-    public const SOURCES = ['import', 'crossref', 'openalex', 'pubmed', 'manual', 'literature'];
 
     /** @var array<string, mixed> As in the table, so a new entry says so before it is read again. */
     protected $attributes = ['review' => self::OPEN];

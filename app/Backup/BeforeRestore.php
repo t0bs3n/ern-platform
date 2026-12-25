@@ -4,6 +4,7 @@ namespace App\Backup;
 
 use App\Conference\SubmissionNumberFloor;
 use App\Members\PrivilegedRoles;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
@@ -29,7 +30,9 @@ class BeforeRestore
         $numbers = SubmissionNumberFloor::snapshot();
         if (! $marked) {
             // Without tables, or over a site that was down for an unknown reason, nobody knows what is missing.
-            return ['known' => ! $closed && Schema::hasTable('conferences') && Schema::hasTable('user_roles'), 'numbers' => $numbers, 'roles' => PrivilegedRoles::snapshot()];
+            return ['known' => ! $closed && Schema::hasTable('conferences') && Schema::hasTable('user_roles')
+                // On a new server the upload has made the tables, but nobody was ever here (R1-86).
+                && DB::table('users')->exists(), 'numbers' => $numbers, 'roles' => PrivilegedRoles::snapshot()];
         }
         $before = $this->read();
         if ($before === null) {

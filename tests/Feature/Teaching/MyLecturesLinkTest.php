@@ -275,7 +275,7 @@ class MyLecturesLinkTest extends TestCase
         $this->post($this->path($token), [])->assertSessionHasErrors(['do' => 'This field is needed.']);
     }
 
-    public function test_the_link_limit_is_60_a_minute_per_network_and_ipv6_counts_by_64_block(): void
+    public function test_the_link_limit_is_60_a_minute_per_network_and_ipv6_counts_by_56_block(): void
     {
         [, $token] = $this->proposalWithToken();
 
@@ -284,10 +284,10 @@ class MyLecturesLinkTest extends TestCase
         }
         $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2::ffff'])->get($this->path($token))->assertStatus(429);
         // Another network is not affected, and neither is another address of the site.
-        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:3::1'])->get($this->path($token))->assertOk();
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:300::1'])->get($this->path($token))->assertOk();
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->get($this->path($token))->assertOk();
         // The key holds no readable address and no token.
-        $this->assertStringNotContainsString($token, LimitKey::for('my-lectures-net', '2001:db8:1:2::/64'));
+        $this->assertStringNotContainsString($token, LimitKey::for('my-lectures-net', '2001:db8:1:2::/56'));
     }
 
     public function test_the_limit_counts_gets_and_posts_together(): void

@@ -38,7 +38,7 @@ class MemberMailingMail extends Mailable
     /** The body as HTML: Markdown, raw HTML shown as text, unsafe links removed, outside images become their text. */
     public static function htmlBody(string $body): HtmlString
     {
-        return Markdown::toHtml($body);
+        return Markdown::toHtml($body, keepLineBreaks: true);
     }
 
     /** The plain-text version as a string: the typed text as it is, a blank line, the footer. */

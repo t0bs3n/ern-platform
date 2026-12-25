@@ -6,6 +6,7 @@ use App\Auth\Permissions;
 use App\Enums\Role;
 use App\Mail\SubmissionDecided;
 use App\Members\MailingSender;
+use App\Members\SmtpAnswer;
 use App\Models\Conference;
 use App\Models\ContentLog;
 use App\Models\Submission;
@@ -203,8 +204,8 @@ final class DecisionSender
             }
             try {
                 $outcome = $this->runOne((int) $row->id, (int) $row->submission_id);
-            } catch (DecisionSendFailed) {
-                $this->recordFailure((int) $row->id, (int) $row->submission_id);
+            } catch (DecisionSendFailed $failed) {
+                $this->recordFailure((int) $row->id, (int) $row->submission_id, $failed->unclear);
                 $result['failed'] = true;
 
                 break;
@@ -273,10 +274,13 @@ final class DecisionSender
         });
     }
 
-    /** The e-mail failed: a second short transaction (submission first) counts the failure and lists the row at the third. */
-    private function recordFailure(int $decisionId, int $submissionId): void
+    /**
+     * The e-mail failed: a second short transaction (submission first) counts the failure and lists the row at the third. An e-mail
+     * that the server took without confirming it is listed at once (R1-86): a person decides whether it goes out again.
+     */
+    private function recordFailure(int $decisionId, int $submissionId, bool $unclear = false): void
     {
-        DB::transaction(function () use ($decisionId, $submissionId): void {
+        DB::transaction(function () use ($decisionId, $submissionId, $unclear): void {
             if (Submission::query()->whereKey($submissionId)->lockForUpdate()->first() === null) {
                 return;
             }
@@ -284,7 +288,7 @@ final class DecisionSender
             if ($row === null || $row->sent_at !== null || $row->send_requested_at === null) {
                 return;
             }
-            $failures = (int) $row->send_failures + 1;
+            $failures = $unclear ? self::MAX_FAILURES : (int) $row->send_failures + 1;
             if ($failures >= self::MAX_FAILURES) {
                 $this->unmark($row, $failures);
 
@@ -324,7 +328,7 @@ final class DecisionSender
             // The class only: the message of a mail server can hold the address.
             Log::warning('A decision could not be sent.', ['decision' => $row->id, 'error' => $e::class]);
 
-            throw new DecisionSendFailed;
+            throw new DecisionSendFailed(SmtpAnswer::handedOver($e));
         }
     }
 

@@ -40,7 +40,7 @@ class MemberBallotAccessTest extends TestCase
 
     public function test_guest_is_sent_to_sign_in(): void
     {
-        $this->post($this->address(), ['ballot_answer' => 'yes'])->assertRedirect('/members/sign-in');
+        $this->post($this->address(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertRedirect('/members/sign-in');
         $this->assertNothingStored();
     }
 
@@ -49,7 +49,7 @@ class MemberBallotAccessTest extends TestCase
         $member = User::factory()->unapproved()->ordinary()->create();
         $this->attend($this->assembly, $member);
 
-        $this->actingAs($member)->post($this->address(), ['ballot_answer' => 'yes'])->assertForbidden();
+        $this->actingAs($member)->post($this->address(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertForbidden();
         $this->assertNothingStored();
     }
 
@@ -58,7 +58,7 @@ class MemberBallotAccessTest extends TestCase
         $member = User::factory()->ordinary()->create(['membership_ended_at' => now()]);
         $this->attend($this->assembly, $member);
 
-        $this->actingAs($member)->post($this->address(), ['ballot_answer' => 'yes'])->assertForbidden();
+        $this->actingAs($member)->post($this->address(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertForbidden();
         $this->assertNothingStored();
     }
 
@@ -72,8 +72,8 @@ class MemberBallotAccessTest extends TestCase
     {
         $member = $this->voter($this->assembly);
 
-        $this->actingAs($member)->post('/members/assemblies/abc/votes/'.$this->vote->id.'/ballot', ['ballot_answer' => 'yes'])->assertNotFound();
-        $this->actingAs($member)->post('/members/assemblies/'.$this->assembly->id.'/votes/abc/ballot', ['ballot_answer' => 'yes'])->assertNotFound();
+        $this->actingAs($member)->post('/members/assemblies/abc/votes/'.$this->vote->id.'/ballot', ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertNotFound();
+        $this->actingAs($member)->post('/members/assemblies/'.$this->assembly->id.'/votes/abc/ballot', ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertNotFound();
         $this->assertNothingStored();
     }
 
@@ -92,11 +92,11 @@ class MemberBallotAccessTest extends TestCase
         $this->attend($this->assembly, $ended);
         $this->attend($this->assembly, $unapproved);
 
-        $this->actingAs($ended)->post($this->address(), ['ballot_answer' => 'yes'])->assertForbidden();
-        $this->actingAs($unapproved)->post($this->address(), ['ballot_answer' => 'yes'])->assertForbidden();
+        $this->actingAs($ended)->post($this->address(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertForbidden();
+        $this->actingAs($unapproved)->post($this->address(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertForbidden();
         auth()->logout();
         $this->flushSession();
-        $this->post($this->address(), ['ballot_answer' => 'yes'])->assertRedirect('/members/sign-in');
+        $this->post($this->address(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertRedirect('/members/sign-in');
 
         $this->assertNothingStored();
     }
@@ -110,7 +110,7 @@ class MemberBallotAccessTest extends TestCase
         $leaving = $this->attend($this->assembly, $member = User::factory()->ordinary()->create(['membership_end_requested_at' => now()]));
 
         foreach ([$extraordinary, $absent, $member] as $user) {
-            $this->actingAs($user)->post($this->address(), ['ballot_answer' => 'yes'])->assertStatus(422);
+            $this->actingAs($user)->post($this->address(), ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertStatus(422);
         }
 
         $this->assertNothingStored();

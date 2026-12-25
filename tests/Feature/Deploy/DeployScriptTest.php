@@ -734,4 +734,29 @@ class DeployScriptTest extends TestCase
         $this->assertStringContainsString('staging answered 200 without the directory password instead of 401', $out);
         $this->assertStringNotContainsString('Checks passed.', $out);
     }
+
+    /** R1-86: every command in the folder of the site first looks whose folder it is, and the check itself works in a real shell. */
+    public function test_every_command_on_the_server_first_looks_at_the_right_site(): void
+    {
+        $script = File::get(base_path('scripts/deploy.sh'));
+        $this->assertGreaterThan(5, preg_match_all('/cd \$Q_PATH\/current && (?!php)(?<next>\S{0,12})/', $script, $found));
+        foreach ($found['next'] as $next) {
+            $this->assertStringStartsWith('$RIGHT_SITE', $next);
+        }
+
+        $this->assertSame(1, preg_match('/^    RIGHT_SITE="(.*)"$/m', $script, $m));
+        $folder = sys_get_temp_dir().'/ern-right-'.bin2hex(random_bytes(4));
+        File::makeDirectory($folder);
+        try {
+            foreach (['staging' => [0, 'ran'], 'production' => [1, 'STOPPED']] as $env => [$expected, $word]) {
+                File::put($folder.'/.env', "APP_ENV=$env\n");
+                $out = [];
+                exec('bash -c '.escapeshellarg('cd '.$folder.' && '.$m[1].'echo ran').' 2>&1', $out, $code);
+                $this->assertSame($expected, $code, implode($out));
+                $this->assertStringContainsString($word, implode($out));
+            }
+        } finally {
+            File::deleteDirectory($folder);
+        }
+    }
 }

@@ -34,7 +34,7 @@ class MyLecturesResendLimitsTest extends TestCase
         return $this->fromIp($ip)->post('/teaching/my-lectures/link', ['email' => $email]);
     }
 
-    public function test_five_an_hour_per_network_and_ipv6_counts_by_64_block(): void
+    public function test_five_an_hour_per_network_and_ipv6_counts_by_56_block(): void
     {
         for ($i = 1; $i <= 5; $i++) {
             $this->post_('203.0.113.7', "a$i@example.test")->assertSessionHas('status');
@@ -47,7 +47,7 @@ class MyLecturesResendLimitsTest extends TestCase
             $this->post_('2001:db8:1:2::'.$i, "b$i@example.test")->assertSessionHas('status');
         }
         $this->post_('2001:db8:1:2:ffff::9', 'b6@example.test')->assertSessionHasErrors('limit');
-        $this->post_('2001:db8:1:3::1', 'b7@example.test')->assertSessionHas('status');
+        $this->post_('2001:db8:1:300::1', 'b7@example.test')->assertSessionHas('status');
     }
 
     public function test_two_an_hour_per_address_counted_for_unknown_addresses_too(): void
@@ -76,10 +76,10 @@ class MyLecturesResendLimitsTest extends TestCase
 
     public function test_a_post_counts_before_validation_and_before_the_honeypot(): void
     {
-        $this->post_('203.0.113.4', '')->assertSessionHasErrors('email');
-        $this->post_('203.0.113.4', '')->assertSessionHasErrors('email');
-        // Two posts with the same (empty) address were counted: the third is stopped before it is read.
-        $this->post_('203.0.113.4', '')->assertSessionHasErrors('limit');
+        $this->post_('203.0.113.4', 'no address')->assertSessionHasErrors('email');
+        $this->post_('203.0.113.4', 'no address')->assertSessionHasErrors('email');
+        // Two posts with the same (wrong) address were counted: the third is stopped before it is read.
+        $this->post_('203.0.113.4', 'no address')->assertSessionHasErrors('limit');
     }
 
     public function test_the_site_cap_of_50_emails_a_day_counts_sent_emails_only(): void
