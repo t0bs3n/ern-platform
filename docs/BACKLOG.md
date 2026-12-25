@@ -541,9 +541,9 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: In `App\Members\ChangeRoles`, after the row lock, check the actor's own admin role again inside the transaction, and refuse with the existing message when it is gone.
 - Test: An actor whose admin row was removed beforehand gets a refusal and nothing changes. A normal change still works. A member is refused with 403, a guest is sent to sign-in.
 
-### [ ] R1-45 Limits for e-mails, search and feeds
+### [x] R1-45 Limits for e-mails, search and feeds (2026-12-25)
 - Model: opus
-- Needs: R1-23, R1-37, the mailbox limit from Tobi (`docs/HUMAN_TODO.md`, R1-45)
+- Needs: R1-37 (built before the cutover, decided by Tobi on 25 December 2026; the limit is a setting until the hosting confirms the mailbox limit)
 - Can: Nobody can use up the mailbox's daily sending limit with join, reset or activation e-mails, and a scraper cannot tie up the server with search pages and feeds (SEC-20).
 - Do:
   - A site-wide daily cap on the e-mails sent by join, password reset and activation together, below the mailbox's sending limit (Tobi reads it in the customer area: `docs/HUMAN_TODO.md`, R1-45). Above the cap, the forms answer as usual and no e-mail is sent; the admin overview says so.
@@ -562,9 +562,9 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - The hosting checks are in `docs/HUMAN_TODO.md`, R1-46. If a lost SSH connection can stop `artisan migrate` halfway, Claude adds a task to run the server step detached.
 - Test: `composer.json` has no unused plugin entry. A new log file is readable by its owner only. The reset limit. The help line on the Members tab.
 
-### [ ] R1-47 "Members may write to me"
+### [x] R1-47 "Members may write to me" (2026-12-25)
 - Model: opus
-- Needs: R1-23, R1-13
+- Needs: R1-13 (built before the cutover, decided by Tobi on 25 December 2026)
 - Can: A listed member refuses messages from other members and stays listed, and whoever gets an unwanted message knows how to report it (SEC-25, decided by Tobi on 7 December 2026).
 - Mockup: `js/60-members.js` (profile and researcher page; the switch and the line are new)
 - Do:
@@ -573,9 +573,9 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - Every member-message e-mail has one line on how to report misuse: "To report misuse, write to board@esportsresearch.net." Once the concern form (R1-17) is live, the line points to it instead.
 - Test: With the switch off, the form is gone and a send is refused with 403 and nothing is sent. With it on, as before. The line is in the HTML and the plain text. A member cannot change another member's switch. A guest is sent to sign-in.
 
-### [ ] R1-48 Directory read limit
+### [x] R1-48 Directory read limit (2026-12-25)
 - Model: sonnet
-- Needs: R1-23, R1-37
+- Needs: R1-37 (built before the cutover, decided by Tobi on 25 December 2026)
 - Can: One member account cannot copy the whole directory quickly (SEC-26).
 - Do: At most 120 directory and researcher pages a minute per member, with a keyed limiter key and a plain message after it. Write one sentence for the privacy policy, on what listed members show, into the hand-over note for Tobi.
 - Test: The 121st page in a minute answers 429 with the message. Another member is not affected. A guest is still sent to sign-in.
@@ -885,6 +885,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Can: Somebody who objected does not come back into the atlas when a short name is completed, and a failed "Going back" says so.
 - Do: The three open points of the check of 25 December 2026, see `docs/briefs/R1-84.md`. One new column, `researchers.released_at`.
 - Test: Each point has a test. Every rule in the code that limits a step to one member, vote, submission or unit is taken out once, to see whether a test notices.
+
+### [x] R1-85 Tests for two deletion rules (2026-12-25)
+- Needs: R1-84
+- Can: Nobody sees a difference. A mistake in the deletion of old submissions and lecture proposals is noticed before it reaches the site.
+- Do: Tests for the due day of revisions and for proposals with an outcome, one sentence in `docs/DATA_MODEL.md`. See `docs/briefs/R1-85.md`.
+- Test: Each rule is broken once, and the new test notices.
 
 ## Release 2: Database
 
@@ -3320,7 +3326,7 @@ Planned on 20 December 2026 by `/plan-release 6`. Mockup: `js/60-members.js` (`m
 
 The mockup has no screen for the editor's check of headlines, the e-mail itself, the stop page or a month grid. The tasks build them from the mockup's parts (`x-list`, `x-item`, `x-card`, `x-chips`, `x-tag`) and list their new wording.
 
-Release 6 needs release 1, release 2 (publications, the queue, saved searches and their feed) and the e-mail sending of R8-06 and R5-11. It goes live after the cutover (R1-23) and after the database is live (R2-26), because new articles and saved-search e-mails need real entries. The open tasks R1-45 (limits for e-mails, search and feeds) and R1-51 (the 15-minute cache of `/feed/news.xml` and `/events.ics`) are not built yet and are not needed by this release; R6-08 keeps its own sending within the mailbox limit without them.
+Release 6 needs release 1, release 2 (publications, the queue, saved searches and their feed) and the e-mail sending of R8-06 and R5-11. It goes live after the cutover (R1-23) and after the database is live (R2-26), because new articles and saved-search e-mails need real entries. R1-45 (limits for e-mails, search and feeds) and R1-51 (the 15-minute cache of `/feed/news.xml` and `/events.ics`) are built and not needed by this release; R6-08 keeps its own sending within the mailbox limit.
 
 Applies to every task of this release:
 

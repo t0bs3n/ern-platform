@@ -95,7 +95,7 @@ class EndMembershipTest extends TestCase
             'membership_end_requested_at', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at', 'approved_at'] as $column) {
             $this->assertNull($row[$column], $column);
         }
-        foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory'] as $flag) {
+        foreach (['listed_in_directory', 'open_to_collaboration', 'members_may_write', 'show_discord_in_directory'] as $flag) {
             $this->assertEquals(0, $row[$flag], $flag);
         }
         $this->assertNotNull($row['membership_ended_at']);

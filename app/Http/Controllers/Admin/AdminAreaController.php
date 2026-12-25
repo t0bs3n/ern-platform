@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Models\RestoreRoleDifference;
 use App\Models\SystemValue;
 use App\Support\DatabaseClock;
+use App\Support\FormMailCap;
 use App\Support\PhpLimits;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -91,6 +92,8 @@ class AdminAreaController extends Controller
             $data['backupCopy'] = BackupCopy::status();
             // Whether the database connection runs in UTC (R1-60). Bind another DatabaseClock in a test to set the clocks.
             $data['databaseClock'] = app(DatabaseClock::class)->status();
+            // The e-mails that anybody can set off with a form, against their daily cap (R1-45).
+            $data['formMails'] = FormMailCap::sentToday().' of '.FormMailCap::cap();
             // The generated files of the atlas (R9-15).
             $data['atlas'] = BuildStatus::sentence();
             // The PHP limits in effect for this web request (R4-38). Bind another PhpLimits in a test to set the values.

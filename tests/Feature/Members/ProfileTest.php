@@ -801,4 +801,43 @@ class ProfileTest extends TestCase
             $this->assertStringNotContainsString($never, $response->getContent());
         }
     }
+
+    /** R1-47: on until the member switches it off, so nothing changes for anybody by itself. */
+    public function test_a_member_switches_messages_off_and_on(): void
+    {
+        $this->assertTrue($this->member->fresh()->members_may_write);
+        $page = fn () => $this->actingAs($this->member->fresh())->get('/members/profile')->assertOk();
+        $page()->assertSee('Members may write to me')->assertSee('Switch this off to stay listed without getting messages.');
+        $box = '/id="f-members_may_write"[^>]*\schecked/';
+        $this->assertMatchesRegularExpression($box, $page()->getContent());
+
+        $this->actingAs($this->member)->put('/members/profile', $this->details(['listed_in_directory' => '1', 'open_to_collaboration' => '1']))->assertSessionHasNoErrors();
+        $this->assertFalse($this->member->fresh()->members_may_write);
+        $this->assertTrue($this->member->fresh()->isInDirectory());
+        $this->assertDoesNotMatchRegularExpression($box, $page()->getContent());
+        $this->assertFalse($this->actingAs($this->member->fresh())->get('/members/profile/data')->assertOk()->json('members_may_write_to_me'));
+
+        $this->actingAs($this->member)->put('/members/profile', $this->details(['members_may_write' => '1']))->assertSessionHasNoErrors();
+        $this->assertTrue($this->member->fresh()->members_may_write);
+    }
+
+    public function test_the_switch_of_another_member_cannot_be_changed_and_a_guest_is_sent_to_sign_in(): void
+    {
+        $other = User::factory()->create();
+        $this->actingAs($this->member)->put('/members/profile', $this->details(['id' => $other->id, 'user_id' => $other->id, 'member' => $other->id]))->assertSessionHasNoErrors();
+        $this->assertTrue($other->fresh()->members_may_write);
+        $this->assertFalse($this->member->fresh()->members_may_write);
+
+        $this->app['auth']->forgetGuards();
+        $this->put('/members/profile', $this->details(['members_may_write' => '1']))->assertRedirect('/members/sign-in');
+        $this->assertFalse($this->member->fresh()->members_may_write);
+    }
+
+    public function test_the_switch_stays_as_typed_after_a_refused_save(): void
+    {
+        $this->actingAs($this->member)->from('/members/profile')->put('/members/profile', $this->details(['first_name' => '']))->assertSessionHasErrors('first_name');
+
+        $this->assertDoesNotMatchRegularExpression('/id="f-members_may_write"[^>]*\schecked/', $this->actingAs($this->member)->get('/members/profile')->getContent());
+        $this->assertTrue($this->member->fresh()->members_may_write);
+    }
 }

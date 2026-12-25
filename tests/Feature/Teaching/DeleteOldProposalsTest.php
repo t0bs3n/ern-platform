@@ -87,6 +87,32 @@ class DeleteOldProposalsTest extends TestCase
         $this->assertTrue($this->gone($go));
     }
 
+    /** @return array<string, array{int, bool}> step, with an old lecture */
+    public static function oldClocks(): array
+    {
+        return ['selected' => [2, false], 'scheduled without a lecture' => [3, false], 'scheduled with an old lecture' => [3, true]];
+    }
+
+    /** R1-85: with an outcome only the time of the outcome counts, however long ago the step or the lecture was. */
+    #[DataProvider('oldClocks')]
+    public function test_a_fresh_outcome_keeps_a_proposal_with_an_old_step(int $step, bool $lecture): void
+    {
+        $old = Carbon::now()->subYears(3);
+        $rows = [];
+        foreach (['withdrawn', 'declined', 'canceled', 'deferred', 'needs_changes', null] as $outcome) {
+            $row = $this->make(['step' => $step, 'step_changed_at' => $old, 'outcome' => $outcome, 'outcome_at' => $outcome === null ? null : Carbon::now()->subDays(30)]);
+            if ($lecture) {
+                SeriesLecture::factory()->create(['starts_at' => $old, 'proposal_id' => $row->id]);
+            }
+            $rows[$outcome ?? 'none'] = $row;
+        }
+
+        $this->run_();
+
+        // Without an outcome the same proposal goes, so the old clock is real.
+        $this->assertSame(['none'], array_keys(array_filter($rows, fn (LectureProposal $row): bool => $this->gone($row))));
+    }
+
     public function test_a_reopened_deferred_proposal_is_not_deleted_the_next_day(): void
     {
         $old = $this->make(['step' => 1, 'outcome' => 'deferred', 'outcome_at' => Carbon::now()->subMonthsNoOverflow(18)->subDays(5), 'step_changed_at' => Carbon::now()->subYears(3)]);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\JoinRequest;
 use App\Mail\ApplicationReceived;
 use App\Models\MembershipApplication;
+use App\Support\FormMailCap;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -36,6 +37,10 @@ class JoinController extends Controller
             // Sent after the answer, so that the answer takes as long with or without an e-mail.
             defer(function () use ($application) {
                 try {
+                    // Above the daily cap only the confirmation is missing (R1-45): the application is stored and waits for the board.
+                    if (! FormMailCap::allow()) {
+                        return;
+                    }
                     Mail::to($application->email)->send(new ApplicationReceived($application));
                 } catch (Throwable $e) {
                     Log::warning('The confirmation of an application could not be sent.', ['application' => $application->id, 'error' => $e::class]);

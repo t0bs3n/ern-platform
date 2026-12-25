@@ -87,7 +87,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Writing to another member through the directory (R1-13): never to oneself, only to listed members
-        // who accept messages (R1-54: open to collaboration; the refusal is the same 403 as for oneself).
+        // who accept messages (R1-54, R1-47: open to collaboration and "Members may write to me"; the refusal is the same 403 as for oneself).
         Gate::define('contact-member', fn (User $sender, User $recipient) => $sender->hasRole(Role::Member)
             && ! $sender->is($recipient)
             && $recipient->acceptsMessages()
@@ -100,6 +100,14 @@ class AppServiceProvider extends ServiceProvider
             ->by(LimitKey::for('profile-photo', (string) $request->user()?->id))
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
                 ->withErrors(['photo' => 'You changed your photo ten times in the last hour. Please try again later.'])));
+
+        // The search of the Database, and the feeds with the calendar (R1-45): 300 a minute per network each, for members too. Generous,
+        // because a university or a conference hall is one network. Two counters, so that a program that reads the search does not
+        // cut off the calendars in the same building.
+        RateLimiter::for('database-search', fn (Request $request) => Limit::perMinute(300)
+            ->by(LimitKey::for('database-search-net', LimitKey::network($request))));
+        RateLimiter::for('public-feeds', fn (Request $request) => Limit::perMinute(300)
+            ->by(LimitKey::for('public-feeds-net', LimitKey::network($request))));
 
         // "Add to calendar" for one entry of /events (R6-13): 60 a minute per network.
         RateLimiter::for('events-ics', fn (Request $request) => Limit::perMinute(60)
@@ -233,6 +241,11 @@ class AppServiceProvider extends ServiceProvider
                 ->by(LimitKey::for('submission-export', (string) $request->user()->id))
                 ->response(fn (Request $request, array $headers) => redirect()->to('/'.dirname($request->path()))->with('status', 'You downloaded this file ten times in the last hour. Please try again later.'))
             : Limit::none());
+
+        // The member directory and the researcher pages (R1-48): 120 pages a minute per member, the two together, so that one account
+        // cannot copy the whole directory quickly. The photos on these pages do not count.
+        RateLimiter::for('member-directory', fn (Request $request) => Limit::perMinute(120)
+            ->by(LimitKey::for('member-directory', (string) $request->user()?->id)));
 
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [

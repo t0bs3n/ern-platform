@@ -187,6 +187,7 @@ Route::get('conferences/{conference}/{tab?}', [ConferenceController::class, 'sho
 // Events and deadlines (R1-08).
 Route::get('events', [EventController::class, 'index'])->name('events.index');
 Route::get('events.ics', [EventController::class, 'feed'])->name('events.feed')
+    ->middleware('throttle:public-feeds')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 // "Add to calendar" for one entry (R6-13): public, no session and no cookie, like events.ics. 60 a minute per network.
 Route::get('events/{entry}.ics', [EventController::class, 'entry'])->where('entry', '[a-z0-9-]{1,120}')->name('events.entry')
@@ -257,6 +258,7 @@ Route::post('join', [JoinController::class, 'store'])->middleware('throttle:join
 Route::get('news', [PublicNewsController::class, 'index'])->name('news.index');
 Route::get('news/{slug}', [PublicNewsController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('news.show');
 Route::get('feed/news.xml', [PublicNewsController::class, 'feed'])->name('feed.news')
+    ->middleware('throttle:public-feeds')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 
 // News images live in private storage (docs/DECISIONS.md); the controller checks who may see them.
@@ -360,19 +362,21 @@ Route::prefix('members')->group(function () {
     // The member directory and researcher pages (R1-13). Last in this group, so the fixed addresses above win.
     $memberSlug = '(?!(?:'.implode('|', User::RESERVED_SLUGS).')(?![a-z0-9-]))[a-z0-9-]+';
     Route::middleware(['auth', 'can:use-member-area'])->group(function () use ($memberSlug) {
-        Route::get('directory', [DirectoryController::class, 'index'])->name('members.directory');
+        Route::get('directory', [DirectoryController::class, 'index'])->middleware('throttle:member-directory')->name('members.directory');
         // The photo of a listed member (R8-17).
         Route::get('directory/{slug}/photo', [ProfilePhotoController::class, 'directory'])->where('slug', $memberSlug)->name('members.directory.photo');
-        Route::get('{slug}', [DirectoryController::class, 'show'])->where('slug', $memberSlug)->name('members.show');
+        Route::get('{slug}', [DirectoryController::class, 'show'])->where('slug', $memberSlug)
+            ->middleware('throttle:member-directory')->name('members.show');
         Route::post('{slug}/contact', [DirectoryController::class, 'contact'])->where('slug', $memberSlug)
             ->middleware('throttle:member-contact')->name('members.contact');
     });
 });
 
 // The research database (release 2).
-Route::get('database', [DatabaseController::class, 'index'])->name('database.index');
+Route::get('database', [DatabaseController::class, 'index'])->middleware('throttle:database-search')->name('database.index');
 // Its feed (R2-13): public, no session, no cookie.
 Route::get('feed/database.xml', [DatabaseController::class, 'feed'])->name('feed.database')
+    ->middleware('throttle:public-feeds')
     ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class, PreventRequestForgery::class]);
 // The saved library (R2-10). The page answers everyone; saving and removing need a member.
 Route::get('saved', [SavedController::class, 'index'])->name('saved');

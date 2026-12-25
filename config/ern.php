@@ -201,6 +201,10 @@ return [
         ],
     ],
 
+    // At most this many e-mails a day from the join, password and activation forms together (R1-45). App\Support\FormMailCap
+    // reads it: empty or below 1 means 200.
+    'form_mails_per_day' => env('ERN_FORM_MAILS_PER_DAY'),
+
     // While this is true, the import of the literature database publishes works nobody has reviewed, marked "Not reviewed
     // yet" (R9-09). Set to false after the first import on live (R9-33): from then on they wait in the review list.
     'literature_first_import' => true,

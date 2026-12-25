@@ -7,6 +7,7 @@ use App\Mail\MemberInvitation;
 use App\Mail\WelcomeMember;
 use App\Members\ActivateMember;
 use App\Models\User;
+use App\Support\FormMailCap;
 use App\Support\Input;
 use App\Support\LimitKey;
 use Illuminate\Http\RedirectResponse;
@@ -95,12 +96,18 @@ class ActivationController extends Controller
 
             $member = User::find($user);
             if ($member !== null && $member->isApproved() && $member->password === null) {
-                try {
-                    // A member from the old list renews the invitation text, everyone else the welcome text.
-                    Mail::to($member->email)->send($member->imported_at !== null ? new MemberInvitation($member) : new WelcomeMember($member));
-                } catch (Throwable $e) {
-                    Log::warning('A new activation link could not be sent.', ['member' => $member->id, 'error' => $e::class]);
-                }
+                // Sent after the answer, so that the answer takes as long with or without an e-mail.
+                defer(function () use ($member) {
+                    try {
+                        if (! FormMailCap::allow()) {
+                            return;
+                        }
+                        // A member from the old list renews the invitation text, everyone else the welcome text.
+                        Mail::to($member->email)->send($member->imported_at !== null ? new MemberInvitation($member) : new WelcomeMember($member));
+                    } catch (Throwable $e) {
+                        Log::warning('A new activation link could not be sent.', ['member' => $member->id, 'error' => $e::class]);
+                    }
+                });
             }
         }
 

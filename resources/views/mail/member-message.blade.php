@@ -8,7 +8,8 @@
     @if ($senderPage)
         <p><a href="{{ $senderPage }}" style="color: #8f3a7f;">See the page of {{ $senderFirstName }}</a></p>
     @endif
-    <p>Answer this e-mail to reply to {{ $senderFirstName }}. They do not see your address until you answer. If you no longer want messages, untick "I am open to collaboration requests" under "My details".</p>
+    <p>Answer this e-mail to reply to {{ $senderFirstName }}. They do not see your address until you answer. If you no longer want messages, untick "Members may write to me" under "My details".</p>
+    <p>To report misuse, use the form "<a href="{{ route('concern') }}" style="color: #8f3a7f;">Report a concern</a>".</p>
     <p>Esports Research Network</p>
 </body>
 </html>

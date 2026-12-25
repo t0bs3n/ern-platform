@@ -140,7 +140,7 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 
 ### Release 1 after the launch
 
-- **R1-45 Mailbox limit.** Tobi reported on 9 December 2026, from an all-inkl support answer quoted in a forum: up to 1,000 e-mails per 10 minutes, then a 10-minute pause. When convenient, confirm the limit for ERN's own package in the customer area or with all-inkl support; the platform stays well below it.
+- **R1-45 Mailbox limit.** Tobi reported on 9 December 2026, from an all-inkl support answer quoted in a forum: up to 1,000 e-mails per 10 minutes, then a 10-minute pause. When convenient, confirm the limit for ERN's own package in the customer area or with all-inkl support; the platform stays well below it. Ask also whether there is a limit per hour or per day. Built on 25 December 2026: the forms send at most 200 e-mails a day together; the number can be changed (`docs/DEPLOY.md`, "The daily limit for form e-mails").
 - **R1-46 Two hosting checks.** Ask all-inkl, or check in the customer area: whether an SSH command keeps running when the connection drops (Claude needs the answer for the database step of an upload), and that HTTPS is forced for the live domain.
 
 ## Release 2

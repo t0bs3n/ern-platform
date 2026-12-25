@@ -84,6 +84,7 @@ class ProfileController extends Controller
         $member->fill([
             'listed_in_directory' => $request->boolean('listed_in_directory'),
             'open_to_collaboration' => $request->boolean('open_to_collaboration'),
+            'members_may_write' => $request->boolean('members_may_write'),
             'show_discord_in_directory' => $request->boolean('show_discord_in_directory'),
         ]);
 
@@ -109,7 +110,7 @@ class ProfileController extends Controller
             // For example an objection to the same person of the atlas in this second. Class and code only: the message holds the details.
             Log::warning('The details of a member could not be saved.', ['error' => $e::class, 'code' => $e->getCode()]);
 
-            return redirect()->route('members.profile')->withInput($request->safe()->all() + $request->only(['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'show_photo_on_about', 'invite_by_post']))
+            return redirect()->route('members.profile')->withInput($request->safe()->all() + $request->only(['listed_in_directory', 'open_to_collaboration', 'members_may_write', 'show_discord_in_directory', 'show_photo_on_about', 'invite_by_post']))
                 ->with('status', 'Not saved. Please press again.');
         }
 
@@ -308,6 +309,7 @@ class ProfileController extends Controller
             'discord_name' => $member->discord_name,
             'show_me_in_the_member_directory' => $member->listed_in_directory,
             'open_to_collaboration_requests' => $member->open_to_collaboration,
+            'members_may_write_to_me' => $member->members_may_write,
             'show_my_discord_name_in_the_member_directory' => $member->show_discord_in_directory,
             // R8-18: the switch for the photo on About Us (it only matters while a board or volunteer entry is linked to the member).
             'show_my_photo_on_about_us' => (bool) $member->show_photo_on_about,

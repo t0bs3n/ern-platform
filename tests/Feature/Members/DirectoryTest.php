@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Members;
 
+use App\Enums\Role;
 use App\Mail\MemberMessage;
 use App\Models\User;
+use App\Support\LimitKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class DirectoryTest extends TestCase
@@ -45,6 +48,36 @@ class DirectoryTest extends TestCase
         }
         $this->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hi'])->assertRedirect('/members/sign-in');
         Mail::assertNothingSent();
+    }
+
+    /** R1-48: the list and the researcher pages count together, per member. */
+    public function test_the_121st_page_in_a_minute_is_refused_for_this_member_only(): void
+    {
+        $this->freezeSecond();
+        foreach (range(1, 60) as $i) {
+            $this->actingAs($this->me)->get('/members/directory')->assertOk();
+            $this->actingAs($this->me)->get('/members/rafael-monteiro')->assertOk();
+        }
+
+        foreach (['/members/directory', '/members/rafael-monteiro', '/members/hidden-person'] as $url) {
+            $this->actingAs($this->me)->get($url)->assertStatus(429)->assertSee('Too many requests. Please try again later.')
+                ->assertHeader('Retry-After')->assertDontSee('Monteiro');
+        }
+        $this->actingAs($this->me)->get('/members')->assertOk();
+
+        $this->actingAs($this->listed)->get('/members/directory')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->get('/members/directory')->assertRedirect('/members/sign-in');
+
+        $this->travel(61)->seconds();
+        $this->actingAs($this->me)->get('/members/directory')->assertOk();
+    }
+
+    public function test_the_limit_holds_no_readable_member_id(): void
+    {
+        $this->actingAs($this->me)->get('/members/directory')->assertOk();
+
+        $this->assertSame(1, (int) RateLimiter::attempts(md5('member-directory'.LimitKey::for('member-directory', (string) $this->me->id))));
     }
 
     public function test_unapproved_users_are_refused(): void
@@ -198,6 +231,40 @@ class DirectoryTest extends TestCase
         $this->listed->update(['open_to_collaboration' => true]);
         $this->actingAs($this->me)->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hello Rafael'])->assertRedirect();
         Mail::assertSentCount(1);
+    }
+
+    /** R1-47: a member can stay listed and open to collaboration, and refuse messages. */
+    public function test_with_members_may_write_switched_off_the_form_is_gone_and_a_forged_send_is_refused(): void
+    {
+        $this->listed->update(['members_may_write' => false]);
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+
+        $this->actingAs($this->me)->get('/members/directory')->assertSee('Rafael Monteiro');
+        foreach ([$this->me, $admin] as $sender) {
+            $this->actingAs($sender)->get('/members/rafael-monteiro')->assertOk()->assertSee('Collaboration')
+                ->assertDontSee('Send through ERN')->assertDontSee('contact_message');
+            foreach (['Hello Rafael', ''] as $text) {
+                $this->actingAs($sender)->post('/members/rafael-monteiro/contact', ['contact_message' => $text])->assertForbidden();
+            }
+        }
+        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
+
+        $this->listed->update(['members_may_write' => true]);
+        $this->actingAs($this->me)->get('/members/rafael-monteiro')->assertSee('Send through ERN');
+        $this->actingAs($this->me)->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hello Rafael'])->assertRedirect();
+        Mail::assertSentCount(1);
+    }
+
+    /** R1-47: ERN's own line, after the message, in both forms of the e-mail. */
+    public function test_every_message_says_how_to_report_misuse(): void
+    {
+        $mail = new MemberMessage($this->me, $this->listed, 'Hello Rafael');
+
+        $this->assertMatchesRegularExpression('#Hello Rafael</blockquote>.*To report misuse, use the form "<a href="'.preg_quote(route('concern')).'"[^>]*>Report a concern</a>"\.#s', $mail->render());
+        $mail->assertSeeInOrderInText(['Hello Rafael', 'untick "Members may write to me" under "My details"', 'To report misuse, use the form "Report a concern": '.route('concern')]);
+        $mail->assertDontSeeInHtml('rafael@example.test');
+        $mail->assertDontSeeInText('rafael@example.test');
     }
 
     public function test_the_own_page_has_no_contact_form(): void

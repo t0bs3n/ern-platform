@@ -86,7 +86,7 @@ class ProgramPublishTest extends TestCase
         $this->assertStringContainsString('Preview the public list', $html);
         $this->assertStringContainsString('action="'.url('/admin/teaching/program/series/'.$series->id.'/publish-program').'"', $html);
         $this->assertStringContainsString('value="'.$this->fingerprint($series).'"', $html);
-        foreach (['<th>Date</th>', '<th>Lecture</th>', '<th>Speaker</th>', '<th>ERN owner</th>', '<th>Step</th>', '<th>Public</th>', self::TITLE, self::NAME, $this->team->full_name, 'Scheduled', '<strong>Draft only</strong>'] as $needle) {
+        foreach (['<th>Date</th>', '<th>Lecture</th>', '<th>Speaker</th>', '<th>ERN owner</th>', '<th>Step</th>', '<th>Public</th>', self::TITLE, self::NAME, e($this->team->full_name), 'Scheduled', '<strong>Draft only</strong>'] as $needle) {
             $this->assertStringContainsString($needle, $html, $needle);
         }
         $this->assertStringContainsString('href="'.url('/admin/teaching/proposals/'.$proposal->id).'"', $html);
