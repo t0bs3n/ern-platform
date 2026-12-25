@@ -132,10 +132,6 @@ final class ImportPeople
                 $counts['held_again']++;
             }
         }
-        if ($counts['held_again'] > 0) {
-            // Shown until now: the files of the atlas must not name them any longer.
-            BuildStatus::close();
-        }
 
         $slugs = array_flip(Researcher::query()->pluck('slug')->all());
         foreach (array_chunk($plan['new'], self::CHUNK, true) as $chunk) {
@@ -163,6 +159,10 @@ final class ImportPeople
         foreach ($objecting as $row => $person) {
             $this->at([$row]);
             Objection::store($person);
+        }
+        if ($counts['held_again'] > 0) {
+            // Shown until now: the files must not name them any longer.
+            BuildStatus::close();
         }
 
         return $counts;

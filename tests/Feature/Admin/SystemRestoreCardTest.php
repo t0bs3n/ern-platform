@@ -65,7 +65,7 @@ class SystemRestoreCardTest extends TestCase
         $this->restored();
 
         $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/system')
-            ->assertSee('No role differs from before the restore.');
+            ->assertSee('No role except Member differs from before the restore.');
     }
 
     public function test_an_ended_member_in_the_list_shows_as_a_member_who_has_since_left(): void

@@ -700,6 +700,7 @@ class RestoreSwitchesTest extends TestCase
         $this->assertNull($this->member->fresh()->membership_end_requested_at);
         $this->assertFalse((bool) $this->member->fresh()->invite_by_post);
         $this->assertStringContainsString('put back: 0. Invitations by post switched on again: 0.', $out);
+        $this->assertStringContainsString('are not in this backup, although it is newer: 1.', $out);
         $this->assertStringNotContainsString('not so before the restore', $out);
     }
 
@@ -712,6 +713,7 @@ class RestoreSwitchesTest extends TestCase
 
         $out = $this->restore($file);
         $this->assertSame($again, $this->member->fresh()->membership_end_requested_at->toDateTimeString());
+        $this->assertSame($again, $this->member->fresh()->invite_by_post_at->toDateTimeString());
         $this->assertStringNotContainsString('not so before the restore', $out);
     }
 

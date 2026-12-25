@@ -332,6 +332,9 @@ class RestoreBackup extends Command
         if ($wishes['left_again'] + $wishes['post_again'] > 0) {
             $this->warn('From the backup, and not so before the restore: '.$wishes['left_again'].' members marked as leaving, '.$wishes['post_again'].' members with invitations by post. They may have taken it back since. Ask them before you end a membership or send a letter.');
         }
+        if ($wishes['left_dropped'] > 0) {
+            $this->warn('Members who were marked as leaving before the restore and are not in this backup, although it is newer: '.$wishes['left_dropped'].'. That is right if you undo a wrong restore. Otherwise compare the members with the e-mails about it in the board\'s mailbox.');
+        }
         if (! $switchesKnown || $wishes['unknown'] > 0) {
             $this->warn('Requests to end a membership and to get invitations by post may be missing. Compare the members with the e-mails about them in the board\'s mailbox.');
         }
