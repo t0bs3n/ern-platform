@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\ConcernController;
+use App\Models\SystemValue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Symfony\Component\HttpFoundation\Request;
 use Tests\TestCase;
@@ -80,7 +81,9 @@ class CookiesAndHeadersTest extends TestCase
         config(['ern.temporary_host' => 'live.esportsresearch.net']);
         $this->get('https://live.esportsresearch.net/')->assertOk();
         $this->get('https://live.esportsresearch.net/members/sign-in')->assertOk()->assertSee('action="https://live.esportsresearch.net/', false);
-        $this->assertNotSame(400, $this->get('https://live.esportsresearch.net/system/run-schedule/'.$token)->getStatusCode());
+        // With a wrong token: the host is accepted, and the real scheduler does not start and leave values behind for other tests.
+        $this->get('https://live.esportsresearch.net/system/run-schedule/'.str_repeat('x', 64))->assertNotFound();
+        $this->assertNull(SystemValue::query()->find(SystemValue::LAST_SCHEDULED_RUN));
         $this->get('https://esportsresearch.net/')->assertOk();
         foreach (['evil.example', 'x.live.esportsresearch.net', 'next.esportsresearch.net', 'liveXesportsresearch.net', 'www.esportsresearch.net'] as $host) {
             $this->get('https://'.$host.'/')->assertStatus(400);
