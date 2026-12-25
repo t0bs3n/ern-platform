@@ -49,6 +49,7 @@ class SqlDumper
         // is read in that zone, or every time in it would be an hour or two early (R1-86).
         $oldTimes = $mysql && $this->hasTimestampColumns();
         if ($oldTimes) {
+            $before = (string) $this->db->selectOne('SELECT @@session.time_zone AS z')->z;
             $zone = config('database.stored_times_zone');
             $this->db->statement('SET time_zone = '.($zone === null ? 'DEFAULT' : $this->db->getPdo()->quote($zone)));
         }
@@ -68,7 +69,7 @@ class SqlDumper
                 $this->db->statement('COMMIT');
             }
             if ($oldTimes) {
-                $this->db->statement("SET time_zone = '+00:00'");
+                $this->db->statement('SET time_zone = '.$this->db->getPdo()->quote($before));
             }
         }
     }
