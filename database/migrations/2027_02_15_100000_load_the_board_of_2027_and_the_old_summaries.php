@@ -28,6 +28,7 @@ return new class extends Migration
     {
         $this->summaries();
         $this->board();
+        $this->committee();
     }
 
     private function summaries(): void
@@ -72,6 +73,20 @@ return new class extends Migration
             DB::table('pages')->where('id', $page->id)
                 ->update(['body' => file_get_contents(database_path('seeders/content/about-former-board.md')), 'updated_at' => now()]);
         });
+    }
+
+    /** Three members of the Scientific Committee of ERNC27 stay in it and are no longer on the board. */
+    private function committee(): void
+    {
+        $page = DB::table('pages')->where('slug', 'ernc27-call-for-abstracts')->first(['id', 'body']);
+        $body = str_replace(
+            'Nicolas Besombes, Tom Brock, Amanda C. Cote, Joanne Donoghue, Seth E. Jenny, Yaewon Jin, Brian McCauley, and Tobias M. Scholz (ERN Board); Oliver Leis (ERN);',
+            'Amanda C. Cote, Seth E. Jenny, Yaewon Jin, Brian McCauley, and Tobias M. Scholz (ERN Board); Nicolas Besombes, Tom Brock, Joanne Donoghue, and Oliver Leis (ERN);',
+            (string) $page?->body,
+        );
+        if ($page !== null && $body !== (string) $page->body) {
+            DB::table('pages')->where('id', $page->id)->update(['body' => $body, 'updated_at' => now()]);
+        }
     }
 
     /** @return array<int|string, mixed> */

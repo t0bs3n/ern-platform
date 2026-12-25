@@ -104,6 +104,24 @@ class BoardAndSummariesTest extends TestCase
         $this->assertSame('Written by the team.', Page::where('slug', 'about-former-board')->value('body'));
     }
 
+    public function test_the_scientific_committee_of_ernc27_names_only_the_board_of_2027_as_board(): void
+    {
+        $this->seed(ContentSeeder::class);
+        $page = Page::where('slug', 'ernc27-call-for-abstracts')->firstOrFail();
+        $new = $page->body;
+        $this->assertStringContainsString('and Tobias M. Scholz (ERN Board); Nicolas Besombes, Tom Brock, Joanne Donoghue, and Oliver Leis (ERN);', $new);
+
+        $old = str_replace('Amanda C. Cote, Seth E. Jenny, Yaewon Jin, Brian McCauley, and Tobias M. Scholz (ERN Board); Nicolas Besombes, Tom Brock, Joanne Donoghue, and Oliver Leis (ERN);', 'Nicolas Besombes, Tom Brock, Amanda C. Cote, Joanne Donoghue, Seth E. Jenny, Yaewon Jin, Brian McCauley, and Tobias M. Scholz (ERN Board); Oliver Leis (ERN);', $new);
+        $this->assertNotSame($new, $old);
+        $page->update(['body' => $old]);
+        $this->migration()->up();
+        $this->assertSame($new, $page->fresh()->body);
+
+        $page->update(['body' => 'Written by the team.']);
+        $this->migration()->up();
+        $this->assertSame('Written by the team.', $page->fresh()->body);
+    }
+
     public function test_an_empty_database_stays_empty(): void
     {
         $this->migration()->up();
