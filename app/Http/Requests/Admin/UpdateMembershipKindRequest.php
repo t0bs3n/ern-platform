@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Members\MembershipKind;
+use App\Support\Input;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -47,7 +48,7 @@ class UpdateMembershipKindRequest extends FormRequest
 
     public function kind(): ?MembershipKind
     {
-        return MembershipKind::tryFrom((string) $this->input('kind'));
+        return MembershipKind::tryFrom(Input::text($this->input('kind')));
     }
 
     public function honorary(): bool

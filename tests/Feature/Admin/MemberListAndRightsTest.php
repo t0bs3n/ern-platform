@@ -445,4 +445,14 @@ class MemberListAndRightsTest extends TestCase
         $this->assertTrue($editor->fresh()->hasRole(Role::FinalEditor));
         $this->assertSame(['member'], $this->roles($this->member));
     }
+
+    public function test_a_member_who_lost_the_member_role_gets_it_back_with_the_next_change(): void
+    {
+        $this->member->roles()->delete();
+
+        $this->actingAs($this->admin)->put('/admin/members/'.$this->member->id.'/roles', ['shown' => $this->roles($this->member->fresh()), 'roles' => ['reviewer']])->assertSessionHasNoErrors();
+
+        $this->assertTrue($this->member->fresh()->hasRole(Role::Member));
+        $this->assertTrue($this->member->fresh()->hasRole(Role::Reviewer));
+    }
 }

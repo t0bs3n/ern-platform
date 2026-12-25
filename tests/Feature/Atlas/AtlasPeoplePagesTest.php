@@ -195,7 +195,7 @@ class AtlasPeoplePagesTest extends TestCase
         $this->get('/atlas')->assertOk();
         foreach (['/atlas/people?q=ada', '/atlas/people/'.$person->slug, '/atlas/people/nobody'] as $address) {
             $this->withSession(['url.intended' => url($address)])->get($address);
-            $this->assertStringNotContainsString('atlas/people', json_encode(session()->all()), $address);
+            $this->assertStringNotContainsString('atlas/people', json_encode(session()->all(), JSON_UNESCAPED_SLASHES), $address);
             $this->assertSame(url('/atlas'), session('_previous.url'));
         }
     }
@@ -245,7 +245,7 @@ class AtlasPeoplePagesTest extends TestCase
         $this->get('/atlas/people?q=_')->assertOk()->assertSee('Nobody found');
         $this->get('/atlas/people?q='.urlencode('"><script>alert(1)</script>'))->assertOk()->assertDontSee('<script>alert', false);
         $this->get('/atlas/people?q='.str_repeat('a', 5000))->assertOk();
-        $this->get('/atlas/people?q=%FF%FE')->assertOk();
+        $this->get('/atlas/people?q=%FF%FE')->assertStatus(400);
     }
 
     public function test_every_page_has_one_heading_marks_the_menu_and_asks_little_of_the_database(): void
@@ -262,5 +262,10 @@ class AtlasPeoplePagesTest extends TestCase
             $this->assertSame(1, substr_count($html, '<h1'), $address);
             $this->assertMatchesRegularExpression('#aria-current="page">Atlas</a>#', $html, $address);
         }
+    }
+
+    public function test_another_page_to_return_to_after_sign_in_is_kept(): void
+    {
+        $this->withSession(['url.intended' => url('/members/profile')])->get('/atlas/people')->assertOk()->assertSessionHas('url.intended', url('/members/profile'));
     }
 }

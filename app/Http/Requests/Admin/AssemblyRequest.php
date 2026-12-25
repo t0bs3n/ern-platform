@@ -133,17 +133,17 @@ class AssemblyRequest extends FormRequest
             if (! $this->isFullForm()) {
                 return;
             }
-            if (! $validator->errors()->has('agenda') && Lines::split((string) $this->input('agenda')) === []) {
+            if (! $validator->errors()->has('agenda') && Lines::split(Input::text($this->input('agenda'))) === []) {
                 $validator->errors()->add('agenda', 'Enter at least one agenda item.');
             }
             if ($validator->errors()->hasAny(['date', 'time', 'timezone'])) {
                 return;
             }
-            $zone = (string) $this->input('timezone');
-            $this->startsAt = SeriesLecture::utcFrom((string) $this->input('date'), (string) $this->input('time'), $zone);
+            $zone = Input::text($this->input('timezone'));
+            $this->startsAt = SeriesLecture::utcFrom(Input::text($this->input('date')), Input::text($this->input('time')), $zone);
             if ($this->startsAt === null) {
                 $validator->errors()->add('time', 'This time does not exist in '.CalendarEntry::zoneName($zone).': the clocks change that night.');
-            } elseif ($this->happensTwice((string) $this->input('date'), (string) $this->input('time'), $zone)) {
+            } elseif ($this->happensTwice(Input::text($this->input('date')), Input::text($this->input('time')), $zone)) {
                 $validator->errors()->add('time', 'This time happens twice in '.CalendarEntry::zoneName($zone).': the clocks change that night.');
             } elseif ($this->startsAt->lessThanOrEqualTo(CarbonImmutable::now('UTC'))) {
                 $validator->errors()->add('date', 'Choose a date in the future.');

@@ -102,7 +102,7 @@ class DirectoryController extends Controller
         $recipient = User::whereKey($person->id)->first();
 
         try {
-            Mail::to($recipient->email)->send(new MemberMessage($request->user(), $recipient, (string) $request->input('contact_message')));
+            Mail::to($recipient->email)->send(new MemberMessage($request->user(), $recipient, Input::text($request->input('contact_message'))));
         } catch (Throwable $e) {
             Log::warning('A message between members could not be sent.', ['sender' => $request->user()->id, 'error' => $e::class]);
 
@@ -111,7 +111,7 @@ class DirectoryController extends Controller
                 'me' => $request->user(),
                 'claims' => AuthorClaims::confirmedFor($person),
                 'failed' => true,
-                'draft' => (string) $request->input('contact_message'),
+                'draft' => Input::text($request->input('contact_message')),
             ], 503);
         }
 

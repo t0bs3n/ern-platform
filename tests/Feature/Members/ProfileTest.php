@@ -492,7 +492,7 @@ class ProfileTest extends TestCase
         $bytes = base64_decode(substr($data['photo'], strlen('data:image/jpeg;base64,')), true);
         $this->assertSame(Storage::disk('local')->get($member->photo_path), $bytes);
         $this->assertSame($member->photo_updated_at->toIso8601String(), $data['photo_updated_at']);
-        $this->assertStringNotContainsString('photos/', json_encode($data));
+        $this->assertStringNotContainsString('photos/', json_encode($data, JSON_UNESCAPED_SLASHES));
     }
 
     public function test_the_download_without_a_photo_has_null(): void

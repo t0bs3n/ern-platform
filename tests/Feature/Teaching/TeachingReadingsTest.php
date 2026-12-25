@@ -96,9 +96,11 @@ class TeachingReadingsTest extends TestCase
 
     public function test_search_with_a_forged_list_shows_no_error_page(): void
     {
-        foreach (['?q[]=x', '?q[a][b]=x', '?q=%FF%FE', '?q='.str_repeat('a', 5000)] as $query) {
+        foreach (['?q[]=x', '?q[a][b]=x', '?q='.str_repeat('a', 5000)] as $query) {
             $this->actingAs($this->team)->get($this->url($query))->assertOk();
         }
+        // Broken characters get the plain page "Bad request" (R1-81).
+        $this->actingAs($this->team)->get($this->url('?q=%FF%FE'))->assertStatus(400);
     }
 
     public function test_add_writes_only_the_draft_not_the_pivot(): void

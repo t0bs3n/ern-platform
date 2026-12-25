@@ -62,7 +62,7 @@ class LeavingWordingTest extends TestCase
         $this->actingAs($this->member)->post('/members/profile/end-membership', ['confirm' => '1'])->assertRedirect('/members/profile');
 
         $this->actingAs($this->member)->get('/members/profile')->assertOk()
-            ->assertSee('You left ERN on '.now()->format('j F Y').'.')
+            ->assertSee('You left ERN on '.now()->setTimezone(config('ern.event_timezone'))->format('j F Y').'.')
             ->assertSee('Your account is anonymized within one month.')
             ->assertDontSee('I want to end my ERN membership')
             ->assertDontSee('<button class="btn btn-outline" type="submit">End my membership</button>', false)

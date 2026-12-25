@@ -324,11 +324,11 @@ class SubmitValidationTest extends TestCase
         $this->assertSame(1, Submission::count());
     }
 
-    public function test_text_that_is_not_valid_utf8_counts_as_empty(): void
+    public function test_text_that_is_not_valid_utf8_is_refused_and_not_stored(): void
     {
-        $this->send($this->valid(['sub_s2' => "bad \xff text"]))->assertStatus(422)->assertSee('Every abstract has this section.');
-        $this->send($this->valid(['sub_title' => "bad \xff title"]))->assertStatus(422)->assertSee('This field is needed.');
-        $this->send($this->valid(['sub_days' => ["2027-11-10\xff"]]), 'preview')->assertOk();
+        $this->send($this->valid(['sub_s2' => "bad \xff text"]))->assertStatus(400);
+        $this->send($this->valid(['sub_title' => "bad \xff title"]))->assertStatus(400);
+        $this->send($this->valid(['sub_days' => ["2027-11-10\xff"]]), 'preview')->assertStatus(400);
         $this->assertSame(0, Submission::count());
     }
 }

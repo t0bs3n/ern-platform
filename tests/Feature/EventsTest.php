@@ -137,11 +137,17 @@ class EventsTest extends TestCase
         $this->assertStringContainsString('URL:'.url('/members'), $ics);
 
         $editor = User::factory()->withRoles(Role::Editor)->create();
-        foreach (["https://a.example/\r\nBEGIN:VEVENT\r\nSUMMARY:x", "https://a.example/\nX", '/\\evil.example', '//evil.example', 'https://a b.example', "https://a\x00b.example", "/a\x7Fb"] as $link) {
+        foreach (["https://a.example/\r\nBEGIN:VEVENT\r\nSUMMARY:x", "https://a.example/\nX", '/\\evil.example', '//evil.example', 'https://a b.example', "/a\x7Fb"] as $link) {
             $this->actingAs($editor)->post('/admin/content/events', [
                 'title' => 'Bad link', 'kind' => 'Association', 'date' => '2027-01-02', 'timezone' => 'UTC', 'link' => $link,
             ])->assertSessionHasErrors('link');
         }
+        $this->assertDatabaseMissing('events', ['title' => 'Bad link']);
+
+        // A null character is taken out before the check (R1-81), so it can neither reach the feed nor hide a dangerous link.
+        $this->post('/admin/content/events', ['title' => 'Null link', 'kind' => 'Association', 'date' => '2027-01-02', 'timezone' => 'UTC', 'link' => "https://a\x00b.example"])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('events', ['title' => 'Null link', 'link' => 'https://ab.example']);
+        $this->post('/admin/content/events', ['title' => 'Bad link', 'kind' => 'Association', 'date' => '2027-01-02', 'timezone' => 'UTC', 'link' => "java\x00script:alert(1)"])->assertSessionHasErrors('link');
         $this->assertDatabaseMissing('events', ['title' => 'Bad link']);
 
         // Even if a bad link got into the database, the feed leaves it out.

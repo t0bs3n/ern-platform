@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Database\SavedSearches;
 use App\Models\SavedSearch;
 use App\Search\PublicationQuery;
+use App\Support\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -54,7 +55,7 @@ class SavedSearchController extends Controller
             return redirect()->to($back)->withErrors(['emails' => 'Choose "Every week", "Every month" or "No e-mail".'], 'emails-'.$search);
         }
 
-        $frequency = (string) $request->input('emails');
+        $frequency = Input::text($request->input('emails'));
         abort_if($searches->setFrequency($request->user(), (int) $search, $frequency) === null, 404);
 
         return redirect()->to($back)->with('searches_status', 'Saved: '.lcfirst(SavedSearch::FREQUENCIES[$frequency]).'.');

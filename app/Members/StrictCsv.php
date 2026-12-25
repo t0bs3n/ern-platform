@@ -98,6 +98,38 @@ final class StrictCsv
         return ['rows' => $rows, 'problems' => $problems, 'empty' => $empty, 'records' => $row - 1];
     }
 
+    /**
+     * The same, and a value that stands in one of the named columns twice is a problem of the later row. An empty value never counts.
+     *
+     * @param  callable(array<string, ?string>): (array<string, mixed>|string)  $check
+     * @param  array<string, string>  $unique  column => the reason word
+     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, empty: int, records: int}
+     *
+     * @throws MemberImportException when the file cannot be used at all
+     */
+    public function readUnique(callable $check, array $unique): array
+    {
+        $seen = [];
+
+        return $this->read(function (array $cells) use ($check, $unique, &$seen): array|string {
+            $row = $check($cells);
+            if (is_string($row)) {
+                return $row;
+            }
+            foreach ($unique as $column => $word) {
+                if ($row[$column] === null) {
+                    continue;
+                }
+                if (isset($seen[$column][$row[$column]])) {
+                    return $word;
+                }
+                $seen[$column][$row[$column]] = true;
+            }
+
+            return $row;
+        });
+    }
+
     /** Deletes the file. If this run read a file and another one lies there now, nobody has read that one: it stays (R1-66). */
     public function delete(): bool
     {

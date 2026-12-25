@@ -125,7 +125,7 @@ class DatabaseTopicsTest extends TestCase
     public function test_broken_bytes_in_the_countries_are_refused_and_keep_the_saved_ones(): void
     {
         $this->entry->setCountries(['DE', 'KR']);
-        $this->saveForm(['countries' => "DE, KR\xff"])->assertSessionHasErrors('countries');
+        $this->saveForm(['countries' => "DE, KR\xff"])->assertStatus(400);
         $this->assertSame(['DE', 'KR'], $this->sorted()[3]);
     }
 

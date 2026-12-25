@@ -227,7 +227,7 @@ class TeachingUnitEditorTest extends TestCase
         $unit = $this->ready();
 
         foreach (['title', 'outcomes', 'activity'] as $field) {
-            $this->save($unit, [$field => "bad \xB1\x31 text"])->assertSessionHasErrors([$field => 'Use plain text.']);
+            $this->save($unit, [$field => "bad \xB1\x31 text"])->assertStatus(400);
         }
         $this->assertNull($unit->fresh()->draft);
         $this->assertSame(0, TeachingLog::count());

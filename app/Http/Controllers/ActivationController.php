@@ -55,7 +55,7 @@ class ActivationController extends Controller
             return redirect()->to($request->fullUrl())->withErrors($validator);
         }
 
-        $member = $activate($user, (string) $request->input('password'));
+        $member = $activate($user, Input::text($request->input('password')));
 
         if ($member === null) {
             // Something changed since the check (a password was set, or the approval withdrawn): look again.

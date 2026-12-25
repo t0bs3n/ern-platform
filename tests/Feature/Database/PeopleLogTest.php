@@ -3,6 +3,7 @@
 namespace Tests\Feature\Database;
 
 use App\Admin\LogLines;
+use App\Atlas\BuildStatus;
 use App\Atlas\PeopleDesk;
 use App\Enums\Role;
 use App\Http\Controllers\Admin\DatabasePeopleController;
@@ -69,5 +70,18 @@ class PeopleLogTest extends TestCase
         $log->shouldHaveReceived('error')->once()->withArgs(fn (string $text) => ! str_contains($text, 'Secretname'));
         $this->assertSame([Researcher::SHOWN, 1], [$person->fresh()->state, $person->publications()->count()]);
         $this->assertDatabaseCount('database_log', 0);
+    }
+
+    /** A person who is shown after the check appears in the atlas only when it is built again. */
+    public function test_showing_a_person_asks_for_a_new_atlas(): void
+    {
+        $person = Researcher::factory()->held()->withWorks(4)->create();
+        $before = BuildStatus::marks();
+        $this->travel(5)->seconds();
+
+        $this->post('/admin/database/people/'.$person->id.'/show', ['seen' => PeopleDesk::stamp($person->fresh())])->assertSessionHasNoErrors();
+
+        $this->assertSame(Researcher::SHOWN, $person->fresh()->state);
+        $this->assertNotEquals($before, BuildStatus::marks());
     }
 }

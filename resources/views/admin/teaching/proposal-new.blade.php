@@ -3,7 +3,7 @@
 @php
     use App\Models\LectureProposal;
     $startSteps = [0 => LectureProposal::STEPS[0], 2 => LectureProposal::STEPS[2], 3 => LectureProposal::STEPS[3]];
-    $startChosen = (string) old('start_step', '2');
+    $startChosen = \App\Support\Input::text(old('start_step', '2'));
     $confirmId = $duplicate !== null ? (int) $duplicate : old('confirm_duplicate');
 @endphp
 

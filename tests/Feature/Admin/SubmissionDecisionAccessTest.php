@@ -9,6 +9,7 @@ use App\Models\SubmissionDecision;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Tests\Support\MakesDecisions;
 use Tests\TestCase;
 
@@ -238,5 +239,17 @@ class SubmissionDecisionAccessTest extends TestCase
         $this->submission->forceFill(['editor_conflict' => true])->save();
         $this->act($both, 'put', '/decision')->assertForbidden()->assertSessionMissing('_old_input');
         $this->assertSame(0, SubmissionDecision::count());
+    }
+
+    /** The rule itself, not only the page: FinalDecision asks a second time, so the page alone would not show a broken rule. */
+    public function test_only_an_admin_who_is_not_the_final_editor_may_let_the_final_editor_decide_again(): void
+    {
+        $may = fn (Role ...$roles): bool => Gate::forUser(User::factory()->withRoles(...$roles)->create())->allows('clearEditorConflict', $this->submission->fresh());
+
+        $this->assertTrue($may(Role::Admin));
+        $this->assertFalse($may(Role::Admin, Role::FinalEditor));
+        $this->assertFalse($may(Role::FinalEditor));
+        $this->assertFalse($may(Role::ConferenceTeam));
+        $this->assertFalse($may());
     }
 }

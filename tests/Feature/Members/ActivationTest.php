@@ -273,4 +273,14 @@ class ActivationTest extends TestCase
 
         Mail::assertSent(PasswordResetLink::class, fn ($mail) => $mail->hasTo('noor@example.test'));
     }
+
+    /** The page asks before; the action asks again inside its lock. */
+    public function test_the_action_refuses_somebody_who_is_not_approved_and_somebody_who_is_gone(): void
+    {
+        $person = User::factory()->create(['password' => null, 'approved_at' => null]);
+
+        $this->assertNull(app(ActivateMember::class)($person->id, 'a-long-invented-password'));
+        $this->assertNull($person->fresh()->password);
+        $this->assertNull(app(ActivateMember::class)(999999, 'a-long-invented-password'));
+    }
 }

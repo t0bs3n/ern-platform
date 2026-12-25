@@ -345,7 +345,7 @@ class AssemblyRecordTest extends TestCase
 
         $put(['chair_name' => str_repeat('a', 151)])->assertSessionHasErrors('chair_name');
         $put(['minute_taker_name' => "two\nlines"])->assertSessionHasErrors('minute_taker_name');
-        $put(['chair_name' => "bad \xB1 bytes"])->assertSessionHasErrors('chair_name');
+        $put(['chair_name' => "bad \xB1 bytes"])->assertStatus(400);
         $put(['chair_name' => ['list']])->assertSessionHasErrors('chair_name');
         $put(['chair_name' => str_repeat('a', 150)])->assertSessionHasNoErrors();
         $this->assertSame(150, mb_strlen($assembly->fresh()->chair_name));

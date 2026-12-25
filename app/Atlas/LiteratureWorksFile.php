@@ -26,25 +26,7 @@ final class LiteratureWorksFile
      */
     public static function read(): array
     {
-        $seen = ['literature_id' => [], 'doi' => []];
-
-        return self::csv()->read(function (array $cells) use (&$seen): array|string {
-            $row = self::check($cells);
-            if (is_string($row)) {
-                return $row;
-            }
-            foreach (['literature_id' => 'literature id twice in the file', 'doi' => 'DOI twice in the file'] as $column => $word) {
-                if ($row[$column] === null) {
-                    continue;
-                }
-                if (isset($seen[$column][$row[$column]])) {
-                    return $word;
-                }
-                $seen[$column][$row[$column]] = true;
-            }
-
-            return $row;
-        });
+        return self::csv()->readUnique(self::check(...), ['literature_id' => 'literature id twice in the file', 'doi' => 'DOI twice in the file']);
     }
 
     public static function csv(): StrictCsv

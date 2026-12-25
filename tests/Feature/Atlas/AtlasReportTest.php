@@ -97,6 +97,8 @@ class AtlasReportTest extends TestCase
 
         $this->get('/atlas/report?person='.$public->slug.'&about=objection')->assertOk()->assertSee('About: <strong>Ada Example</strong>', false)
             ->assertSee('value="'.$public->slug.'"', false)->assertSee('value="objection" checked', false);
+        // The clock moves on below. Not over New Year: the foot of the page names the year.
+        $this->travelTo(now()->setDateTime(2026, 6, 1, 12, 0));
         $general = $this->same($this->get('/atlas/report?person=nobody-at-all'));
         $slugs = [$held->slug, $gone->slug, $few->slug];
         foreach ($slugs as $slug) {

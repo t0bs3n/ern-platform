@@ -70,7 +70,7 @@ class EndMembershipTest extends TestCase
             ->assertSee('<title>End membership | Admin area', false)
             ->assertSee('Lukas Brandt')
             ->assertSee('Member since')
-            ->assertSee('Left on '.now()->subDays(3)->format('j F Y'))
+            ->assertSee('Left on '.now()->subDays(3)->setTimezone(config('ern.event_timezone'))->format('j F Y'))
             ->assertSee('End this membership? The name and contact details are removed and the account can no longer sign in. This cannot be undone.')
             ->assertSee('Cancel')
             ->assertSee('name="_token"', false);

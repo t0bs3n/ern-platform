@@ -26,6 +26,7 @@ use App\Models\MembershipDecision;
 use App\Models\TeamMember;
 use App\Models\TeamSignIn;
 use App\Models\User;
+use App\Support\Input;
 use App\Teaching\ProposalStatus;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
@@ -127,17 +128,18 @@ class ProfileController extends Controller
     {
         $request->validate([
             'new_email' => ['required', 'string', 'max:255', 'email:rfc'],
-            'current_password' => ['required', 'current_password'],
+            'current_password' => ['bail', 'required', 'string', 'current_password'],
         ], [
             'new_email.required' => 'This field is needed.',
             'new_email.email' => 'Enter an e-mail address, for example you@university.edu.',
             'new_email.max' => 'This is too long.',
             'current_password.required' => 'Enter your password.',
+            'current_password.string' => 'Enter your password.',
             'current_password.current_password' => 'The password is not right.',
         ]);
 
         $member = $request->user();
-        $new = Str::lower(trim((string) $request->input('new_email')));
+        $new = Str::lower(trim(Input::text($request->input('new_email'))));
         if (SubmissionConflicts::heldByAnotherAccount($member)) {
             return redirect()->route('members.profile')->withErrors(['new_email' => self::OWN_SUBMISSION]);
         }
@@ -235,7 +237,7 @@ class ProfileController extends Controller
         ]);
 
         // Saves the same password under a new hash: with AuthenticateSession every other session fails its hash check.
-        Auth::logoutOtherDevices((string) $request->input('password'));
+        Auth::logoutOtherDevices(Input::text($request->input('password')));
 
         $request->session()->regenerate();
         app(EndSessions::class)->forUser($request->user(), except: $request->session()->getId());

@@ -4,6 +4,8 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\LogLines;
 use App\Conference\FinalDecision;
+use App\Conference\OwnReview;
+use App\Conference\ReviewerAssignmentException;
 use App\Conference\SubmissionConflicts;
 use App\Enums\Role;
 use App\Models\Conference;
@@ -228,5 +230,23 @@ class ReviewHandBackTest extends TestCase
     {
         $this->actingAs($this->reviewer)->get('/admin/conference/reviews/'.$this->row->id)->assertOk()
             ->assertSee('I cannot review this: conflict of interest')->assertSee('href="'.route('admin.conference.reviews.conflict', $this->row).'"', false);
+    }
+
+    /** The team took the review away after the page was read: nothing is written, and the page answers 404. */
+    public function test_a_review_taken_away_in_the_meantime_is_refused_inside_the_lock(): void
+    {
+        $gone = $this->row->fresh();
+        $this->row->delete();
+
+        foreach ([fn () => app(OwnReview::class)->save($gone, $this->reviewer, 'accept', 'An invented comment.'), fn () => app(OwnReview::class)->handBack($gone, $this->reviewer)] as $write) {
+            try {
+                $write();
+                $this->fail('A review that is gone was written.');
+            } catch (ReviewerAssignmentException $e) {
+                $this->assertTrue($e->missing);
+            }
+        }
+        $this->assertSame(0, SubmissionReview::count());
+        $this->assertSame(0, ContentLog::count());
     }
 }

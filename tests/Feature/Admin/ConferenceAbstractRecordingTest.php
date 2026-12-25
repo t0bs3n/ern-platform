@@ -270,7 +270,7 @@ class ConferenceAbstractRecordingTest extends TestCase
 
         $this->save($abstract, ['transcript' => $long])
             ->assertSessionHasErrors(['transcript' => 'The transcript is too long: at most 150,000 characters.']);
-        $this->save($abstract, ['transcript' => "0:01 caf\xE9 broken"])->assertSessionHasErrors(['transcript' => 'Use plain text.']);
+        $this->save($abstract, ['transcript' => "0:01 caf\xE9 broken"])->assertStatus(400);
         $this->save($abstract, ['transcript' => str_repeat('a', Transcript::INPUT_MAX + 1)])
             ->assertSessionHasErrors(['transcript' => 'The transcript is too long: at most 150,000 characters.']);
         $this->assertNull($abstract->fresh()->transcript);

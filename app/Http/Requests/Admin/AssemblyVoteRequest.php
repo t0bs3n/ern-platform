@@ -78,13 +78,13 @@ class AssemblyVoteRequest extends FormRequest
     /** @return array<string, mixed> */
     public function values(): array
     {
-        $values = ['title' => trim((string) $this->input('title'))];
+        $values = ['title' => trim(Input::text($this->input('title')))];
         if ($this->kind() === AssemblyVote::ELECTION) {
             $values['places'] = (int) $this->input('places');
             $part = $this->input('board_part');
             $values['board_part'] = is_string($part) && $part !== '' ? $part : null;
         } else {
-            $values['topic'] = (string) $this->input('topic');
+            $values['topic'] = Input::text($this->input('topic'));
         }
 
         return $values;

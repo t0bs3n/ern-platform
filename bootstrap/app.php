@@ -7,11 +7,15 @@ use App\Http\Controllers\AtlasReportController;
 use App\Http\Controllers\ConcernController;
 use App\Http\Controllers\SubmissionPageController;
 use App\Http\Controllers\SubmitController;
+use App\Http\Middleware\CleanBrokenInput;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\StartSessionWithoutPrivateLinks;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -52,6 +57,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [AuthenticateSession::class, RequireTwoFactorForAdmins::class]);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: RequireTwoFactorForAdmins::class);
         $middleware->append(SecurityHeaders::class);
+        // After it, so that its refusals carry the headers too. Before anything reads the input (R1-81).
+        $middleware->append(CleanBrokenInput::class);
 
         // Answer only for the site's own address (APP_URL), never for the main domain or a
         // made-up host, and not for another subdomain (R1-72). The framework skips this locally and in tests.
@@ -162,6 +169,24 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return $response;
+        });
+
+        // Two people (or a double click) saved the same thing in the same second, and the database took only the first (R1-81). A form
+        // that expects this answers itself; every other form of the admin area gets a plain sentence instead of an error page. The typed
+        // text comes back, but nothing about members, submissions and reviews is put into the session.
+        $exceptions->render(function (QueryException|DeadlockException $e, Request $request) {
+            $same = $e instanceof UniqueConstraintViolationException;
+            $gaveUp = $e instanceof DeadlockException || (string) $e->getCode() === '40001';
+            if (! ($same || $gaveUp) || $request->isMethod('GET') || ! $request->is('admin/*') || ! $request->hasSession() || $request->expectsJson()) {
+                return null;
+            }
+            Log::warning('Two saves at the same moment.', ['route' => $request->route()?->getName(), 'code' => $e->getCode()]);
+            $back = redirect()->back()->with('status', $same
+                ? 'Not saved. The same was saved a moment ago, perhaps by a double click. Check whether it is there, or try again.'
+                : 'Nothing was changed. Somebody else was saving at the same moment. Please try again.');
+
+            return $request->is('admin/members/*', 'admin/conference/reviews/*', 'admin/conference/*/submissions/*')
+                ? $back : $back->withInput($request->except(['_token', '_method', 'preview', 'image', 'logo', 'slides', 'book']));
         });
 
         // R1-67: a 404 in JSON always says the same, so that nobody can tell a hidden record from one that does not exist.

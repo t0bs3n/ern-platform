@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Database\MoveRows;
 use App\Database\SavedLibrary;
 use App\Models\Publication;
 use App\Models\ReadingList;
@@ -212,7 +213,7 @@ class SavedLibraryTest extends TestCase
         $library->add($this->member, $kept);
         $library->add($other, $this->entry);
 
-        $library->moveTo($this->entry, $kept);
+        MoveRows::move('saved_publications', 'user_id', $this->entry->id, $kept->id);
 
         $this->assertSame(0, DB::table('saved_publications')->where('publication_id', $this->entry->id)->count());
         $this->assertSame(1, DB::table('saved_publications')->where('user_id', $this->member->id)->count());

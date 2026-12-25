@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\News;
+use App\Support\Input;
 use App\Support\Markdown;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -26,7 +27,7 @@ class NewsRequest extends FormRequest
             'category' => ['nullable', 'string', 'max:50'],
             'summary' => ['required', 'string', 'max:600'],
             'body' => ['nullable', 'string', 'max:60000', function (string $attribute, mixed $value, \Closure $fail) {
-                if (Markdown::hasExternalImage($value)) {
+                if (is_string($value) && Markdown::hasExternalImage($value)) {
                     $fail('Images from other websites cannot be shown. Use the image field instead.');
                 }
             }],
@@ -66,7 +67,7 @@ class NewsRequest extends FormRequest
             $news = $this->route('news');
             $keepsImage = $news instanceof News && $news->image_path && ! $this->boolean('remove_image');
 
-            if (($this->hasFile('image') || $keepsImage) && trim((string) $this->input('image_alt')) === '') {
+            if (($this->hasFile('image') || $keepsImage) && trim(Input::text($this->input('image_alt'))) === '') {
                 $validator->errors()->add('image_alt', 'Describe the image in a few words.');
             }
         });
