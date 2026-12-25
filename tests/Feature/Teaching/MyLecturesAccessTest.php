@@ -157,7 +157,7 @@ class MyLecturesAccessTest extends TestCase
             $route = $this->app['router']->getRoutes()->getByName($name);
             $this->assertContains('auth', $route->gatherMiddleware());
             $this->assertContains('can:use-member-area', $route->gatherMiddleware());
-            $this->assertSame('[0-9]+', $route->wheres['id']);
+            $this->assertSame('[0-9]{1,18}', $route->wheres['id']);
         }
     }
 }

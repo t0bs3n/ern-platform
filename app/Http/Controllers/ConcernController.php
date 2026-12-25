@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\ConcernReport;
 use App\Providers\AppServiceProvider;
 use App\Support\Input;
+use App\Support\OwnAddresses;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -115,7 +116,7 @@ class ConcernController extends Controller
             $port = fn (array $u) => $u['port'] ?? ($u['scheme'] === 'https' ? 443 : 80);
 
             return strtolower($own['scheme']) === strtolower($sent['scheme'])
-                && strtolower($own['host']) === strtolower($sent['host'])
+                && OwnAddresses::has($sent['host'])
                 && $port($own) === $port($sent);
         }
 

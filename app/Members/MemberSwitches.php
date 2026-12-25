@@ -9,7 +9,7 @@ use RuntimeException;
 
 /**
  * The switches with which members hide themselves, kept through a restore (R1-63): the photo on About Us, the entry in the directory and
- * the Discord name in it. What was off before the restore is off after it. Nothing is ever switched on. The link to the atlas (R9-25) is
+ * the Discord name in it. What was off before the restore is off after it. None of these is ever switched on. The link to the atlas (R9-25) is
  * kept in the same way: a link comes back only if it is the one the member had before the restore.
  *
  * While the restore runs, the list also lies outside the database (shared/storage/app/restore-switches.txt), because a second restore after
@@ -194,27 +194,43 @@ class MemberSwitches
     }
 
     /**
-     * Puts back "End my membership" and "invitations by post" that are newer than the backup (R1-83). The earliest time counts. The
-     * same rule as in `apply()`: only a row whose id and creation time both match. Whose membership has ended keeps nothing.
+     * Puts back "End my membership" and "invitations by post" that are newer than the backup (R1-83). One that is older and not in the
+     * backup had been taken back before it, for example when a wrong restore is undone. The latest time counts. The same rule as in
+     * `apply()`: only a row whose id and creation time both match. Whose membership has ended keeps nothing.
+     *
+     * Nothing is taken away: `left_again` and `post_again` count members who have it from the backup and did not have it before the
+     * restore, `unknown` counts members whom the list does not know. The caller says so.
      *
      * @param  array<string, list<string>>  $off
-     * @return array{left: int, post: int} the number of members of each
+     * @return array{left: int, post: int, left_again: int, post_again: int, unknown: int} numbers of members
      */
-    public function applyWishes(array $off): array
+    public function applyWishes(array $off, CarbonImmutable $backupTime): array
     {
-        return DB::transaction(function () use ($off): array {
-            $count = [self::LEFT => 0, self::POST => 0];
+        return DB::transaction(function () use ($off, $backupTime): array {
+            $count = [self::LEFT => 0, self::POST => 0, 'left_again' => 0, 'post_again' => 0, 'unknown' => 0];
             $rows = DB::table('users')->whereNull('membership_ended_at')->select(['id', 'created_at', 'membership_end_requested_at', 'invite_by_post'])->orderBy('id')->get();
             foreach ($rows as $row) {
-                $times = [];
-                foreach ($off[self::key($row)] ?? [] as $word) {
+                if (! isset($off[self::key($row)])) {
+                    $count['unknown']++;
+
+                    continue;
+                }
+                $times = $before = [];
+                foreach ($off[self::key($row)] as $word) {
                     if (($wish = self::wish($word)) !== null) {
-                        $times[$wish[0]] = min($times[$wish[0]] ?? PHP_INT_MAX, $wish[1]);
+                        $before[$wish[0]] = true;
+                        if ($wish[1] >= $backupTime->getTimestamp()) {
+                            $times[$wish[0]] = max($times[$wish[0]] ?? 0, $wish[1]);
+                        }
                     }
                 }
+                $count['left_again'] += (int) ($row->membership_end_requested_at !== null && ! isset($before[self::LEFT]));
+                $count['post_again'] += (int) ($row->invite_by_post && ! isset($before[self::POST]));
                 $values = [];
-                if (isset($times[self::LEFT]) && $row->membership_end_requested_at === null) {
-                    $values['membership_end_requested_at'] = CarbonImmutable::createFromTimestampUTC($times[self::LEFT])->toDateTimeString();
+                // Also over an older request in the backup: it was closed, and this one was sent later.
+                $asked = isset($times[self::LEFT]) ? CarbonImmutable::createFromTimestampUTC($times[self::LEFT])->toDateTimeString() : null;
+                if ($asked !== null && $asked !== $row->membership_end_requested_at) {
+                    $values['membership_end_requested_at'] = $asked;
                     $count[self::LEFT]++;
                 }
                 if (isset($times[self::POST]) && ! $row->invite_by_post) {

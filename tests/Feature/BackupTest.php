@@ -1146,7 +1146,7 @@ class BackupTest extends TestCase
     /** R1-83: the framework reconnects by itself, and the rest of the backup would be read outside the snapshot. */
     public function test_a_backup_whose_connection_was_lost_half_way_is_not_kept(): void
     {
-        if (DB::getDriverName() !== 'mysql') {
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             $this->markTestSkipped('Only MySQL and MariaDB have a connection that can be lost.');
         }
         config(['database.connections.other' => config('database.connections.'.config('database.default'))]);

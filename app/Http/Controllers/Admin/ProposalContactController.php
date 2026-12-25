@@ -42,7 +42,7 @@ class ProposalContactController extends Controller
     {
         $input = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'string', 'max:255', 'email:rfc', new SendableAddress],
+            'email' => ['bail', 'required', 'string', 'max:255', 'email:rfc', new SendableAddress],
             'contact_hash' => ['required', 'string', 'size:64'],
         ], [
             'name.required' => 'Enter the speaker’s name.',

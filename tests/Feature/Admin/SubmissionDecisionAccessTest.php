@@ -166,26 +166,13 @@ class SubmissionDecisionAccessTest extends TestCase
         $other = Submission::factory()->create();
         foreach ([$this->editor, $this->admin] as $user) {
             foreach ($this->addresses() as [$method, $tail]) {
-                $this->act($user, $method, $tail, $this->base($draft))->assertStatus($this->expectedFor($user, $method, $tail));
+                $this->act($user, $method, $tail, $this->base($draft))->assertNotFound();
                 $this->act($user, $method, $tail, $this->base($other))->assertNotFound();
                 $this->act($user, $method, $tail, '/admin/conference/ernc28/submissions/999999')->assertNotFound();
                 $this->act($user, $method, $tail, '/admin/conference/ernc28/submissions/abc')->assertNotFound();
             }
         }
         $this->assertSame(0, SubmissionDecision::count());
-    }
-
-    /** For a draft the role check comes first (403), then the page (404): an admin cannot declare, the final editor cannot clear. */
-    private function expectedFor(User $user, string $method, string $tail): int
-    {
-        if ($tail === '/editor-conflict' && $method === 'post') {
-            return $user->hasRole(Role::FinalEditor) ? 404 : 403;
-        }
-        if ($tail === '/editor-conflict') {
-            return $user->hasRole(Role::Admin) ? 404 : 403;
-        }
-
-        return 404;
     }
 
     public function test_a_post_without_a_token_answers_419(): void

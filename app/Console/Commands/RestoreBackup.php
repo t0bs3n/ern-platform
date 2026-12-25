@@ -281,7 +281,7 @@ class RestoreBackup extends Command
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
             // After the ended memberships, whose switches are off already, and before the site comes back (R1-63).
             $switchedOff = $switches->apply($switchesOff);
-            $wishes = $switches->applyWishes($switchesOff);
+            $wishes = $switches->applyWishes($switchesOff, $backupTime);
             $hidden = $switches->hideUnknown($switchesOff);
             // The cursor of a mailing that was going out is as old as the backup: going on would send to many members a
             // second time. So every open e-mail to all members is stopped (R8-06, decided by Tobi on 9 December 2026).
@@ -329,8 +329,13 @@ class RestoreBackup extends Command
         }
         $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name, link to the atlas): '.$switchedOff.' members.');
         $this->info('Requests to end the membership put back: '.$wishes['left'].'. Invitations by post switched on again: '.$wishes['post'].'.');
+        if ($wishes['left_again'] + $wishes['post_again'] > 0) {
+            $this->warn('From the backup, and not so before the restore: '.$wishes['left_again'].' members marked as leaving, '.$wishes['post_again'].' members with invitations by post. They may have taken it back since. Ask them before you end a membership or send a letter.');
+        }
+        if (! $switchesKnown || $wishes['unknown'] > 0) {
+            $this->warn('Requests to end a membership and to get invitations by post may be missing. Compare the members with the e-mails about them in the board\'s mailbox.');
+        }
         if (! $switchesKnown) {
-            $this->warn('Requests to end a membership may be missing. Compare the members with the e-mails about them in the board\'s mailbox.');
             $this->warn('Not all switches that were off before may be known, so something hidden may be visible again. Ask the members to check "My details".');
         }
         if ($hidden > 0) {

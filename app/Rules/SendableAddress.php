@@ -17,7 +17,8 @@ final class SendableAddress implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || ! self::accepts($value)) {
-            $fail('validation.email')->translate();
+            // Own words: the messages of a form for "email" do not reach a rule object. A form with other words names this class.
+            $fail('Enter an e-mail address, for example you@university.edu.');
         }
     }
 

@@ -78,9 +78,10 @@ class AssemblyAccessTest extends TestCase
         return json_encode([Assembly::orderBy('id')->get()->toArray(), MemberAdminLog::count(), MemberMailing::count()]);
     }
 
-    public function test_an_unknown_id_answers_404_before_the_gate(): void
+    public function test_an_unknown_id_is_refused_like_a_known_one(): void
     {
-        $this->actingAs(User::factory()->withRoles(Role::ConferenceTeam)->create())->get('/admin/assembly/999999')->assertNotFound();
+        $this->actingAs(User::factory()->withRoles(Role::ConferenceTeam)->create())->get('/admin/assembly/999999')->assertForbidden();
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/assembly/999999')->assertNotFound();
     }
 
     #[DataProvider('addresses')]
@@ -254,9 +255,9 @@ class AssemblyAccessTest extends TestCase
     }
 
     #[DataProvider('attendanceAddresses')]
-    public function test_an_unknown_id_answers_404_on_the_attendance_addresses(string $method, string $address, int $status = 0): void
+    public function test_an_unknown_id_is_refused_on_the_attendance_addresses(string $method, string $address, int $status = 0): void
     {
-        $address = preg_replace('/\{[ior]\}/', '999999', $address, 1);
-        $this->actingAs(User::factory()->withRoles(Role::ConferenceTeam)->create())->{$method}($address)->assertNotFound();
+        $address = preg_replace('/\{[ior]\}/', '999999', $address);
+        $this->actingAs(User::factory()->withRoles(Role::ConferenceTeam)->create())->{$method}($address)->assertForbidden();
     }
 }

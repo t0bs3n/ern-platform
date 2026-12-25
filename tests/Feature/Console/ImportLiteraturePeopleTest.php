@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Console;
 
+use App\Atlas\BuildStatus;
 use App\Atlas\ImportPeople;
 use App\Atlas\LiteraturePeopleFile;
 use App\Atlas\Objection;
@@ -10,6 +11,7 @@ use App\Backup\UnfinishedRestore;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\Researcher;
+use App\Models\SystemValue;
 use App\Models\User;
 use App\Teaching\WithdrawalRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -444,7 +446,10 @@ class ImportLiteraturePeopleTest extends TestCase
 
         [, $trial] = $this->import('people', $file, dry: true);
         $this->assertSame('shown', $this->p('p2')->state);
+        $epoch = SystemValue::where('key', BuildStatus::EPOCH)->value('value');
         $output = $this->imported('people', $file);
+        // The files of the atlas that still name the person are closed at once.
+        $this->assertNotSame($epoch, SystemValue::where('key', BuildStatus::EPOCH)->value('value'));
 
         foreach ([$trial, $output] as $text) {
             $this->assertStringContainsString('because their new name could be somebody who objected: 1.', $text);

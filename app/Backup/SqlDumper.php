@@ -42,15 +42,15 @@ class SqlDumper
             }
         };
 
+        // The framework opens a new connection by itself when the old one is lost. The rest would then be read outside the snapshot,
+        // and a row could be missing without a word (R1-83).
+        $connection = $mysql ? $this->connectionId() : null;
         // On MySQL all tables are read from one consistent snapshot, so rows written during the
         // backup cannot leave references to rows the backup does not have.
         if ($mysql) {
             $this->db->statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $this->db->statement('START TRANSACTION WITH CONSISTENT SNAPSHOT');
         }
-        // The framework opens a new connection by itself when the old one is lost. The rest would then be read outside the snapshot,
-        // and a row could be missing without a word (R1-83).
-        $connection = $mysql ? $this->connectionId() : null;
         try {
             $this->writeAll($write, $mysql);
             if ($mysql && $this->connectionId() !== $connection) {

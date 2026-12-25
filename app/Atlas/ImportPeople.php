@@ -132,6 +132,10 @@ final class ImportPeople
                 $counts['held_again']++;
             }
         }
+        if ($counts['held_again'] > 0) {
+            // Shown until now: the files of the atlas must not name them any longer.
+            BuildStatus::close();
+        }
 
         $slugs = array_flip(Researcher::query()->pluck('slug')->all());
         foreach (array_chunk($plan['new'], self::CHUNK, true) as $chunk) {

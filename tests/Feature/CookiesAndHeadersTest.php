@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\ConcernController;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Symfony\Component\HttpFoundation\Request;
 use Tests\TestCase;
@@ -83,6 +84,20 @@ class CookiesAndHeadersTest extends TestCase
         $this->get('https://esportsresearch.net/')->assertOk();
         foreach (['evil.example', 'x.live.esportsresearch.net', 'next.esportsresearch.net', 'liveXesportsresearch.net', 'www.esportsresearch.net'] as $host) {
             $this->get('https://'.$host.'/')->assertStatus(400);
+        }
+    }
+
+    public function test_typed_text_is_shown_again_at_the_temporary_address_too(): void
+    {
+        config(['app.url' => 'https://esportsresearch.net']);
+        $from = fn (string $origin) => ConcernController::isSameSite(\Illuminate\Http\Request::create('https://esportsresearch.net/', 'POST', server: ['HTTP_ORIGIN' => $origin]));
+        $this->assertFalse($from('https://live.esportsresearch.net'));
+
+        config(['ern.temporary_host' => 'live.esportsresearch.net']);
+        $this->assertTrue($from('https://live.esportsresearch.net'));
+        $this->assertTrue($from('https://esportsresearch.net'));
+        foreach (['http://live.esportsresearch.net', 'https://live.esportsresearch.net:8443', 'https://next.esportsresearch.net', 'https://evil.example', 'null'] as $origin) {
+            $this->assertFalse($from($origin), $origin);
         }
     }
 

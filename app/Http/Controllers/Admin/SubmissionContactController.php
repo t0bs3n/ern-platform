@@ -41,7 +41,7 @@ class SubmissionContactController extends Controller
     {
         $input = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:'.SubmissionForm::NAME],
-            'email' => ['required', 'string', 'max:255', 'email:rfc', new SendableAddress],
+            'email' => ['bail', 'required', 'string', 'max:255', 'email:rfc', new SendableAddress],
             'contact_hash' => ['required', 'string', 'size:64'],
         ], [
             'name.*' => 'Enter the corresponding author’s name, at most '.SubmissionForm::NAME.' characters.',

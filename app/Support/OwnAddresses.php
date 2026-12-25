@@ -12,9 +12,19 @@ final class OwnAddresses
     /** @return list<string> patterns for the framework's trusted hosts */
     public static function patterns(): array
     {
-        $hosts = array_filter([self::own(), self::temporaryIsUsable() ? self::temporary() : null]);
+        return array_map(fn (string $host) => '^'.preg_quote($host).'$', self::hosts());
+    }
 
-        return array_values(array_map(fn (string $host) => '^'.preg_quote($host).'$', $hosts));
+    /** Whether a page at this host is one of the site's own. */
+    public static function has(string $host): bool
+    {
+        return in_array(strtolower($host), self::hosts(), true);
+    }
+
+    /** @return list<string> */
+    private static function hosts(): array
+    {
+        return array_values(array_filter([self::own(), self::temporaryIsUsable() ? self::temporary() : null]));
     }
 
     /** True when nothing is set too. */

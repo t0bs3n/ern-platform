@@ -142,11 +142,11 @@ class SpeakerMaterialsAccessTest extends TestCase
             $this->assertContains('auth', $route->gatherMiddleware(), $name);
             $this->assertContains('can:use-member-area', $route->gatherMiddleware(), $name);
             $this->assertContains('throttle:my-lectures-member', $route->gatherMiddleware(), $name);
-            $this->assertSame('[0-9]+', $route->wheres['id'] ?? null, $name);
+            $this->assertSame('[0-9]{1,18}', $route->wheres['id'] ?? null, $name);
             $this->assertContains('POST', $route->methods(), $name);
             $this->assertNotContains('GET', $route->methods(), $name);
         }
-        $this->assertSame('[0-9]+', app('router')->getRoutes()->getByName('admin.teaching.proposals.slides')->wheres['proposal']);
+        $this->assertSame('[0-9]{1,18}', app('router')->getRoutes()->getByName('admin.teaching.proposals.slides')->wheres['proposal']);
     }
 
     public function test_a_letter_in_the_number_does_not_match(): void

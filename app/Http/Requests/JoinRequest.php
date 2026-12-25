@@ -23,7 +23,7 @@ class JoinRequest extends FormRequest
         return [
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'string', 'max:255', 'email:rfc', new SendableAddress],
+            'email' => ['bail', 'required', 'string', 'max:255', 'email:rfc', new SendableAddress],
             'institution' => ['required', 'string', 'max:255'],
             'country' => ['required', 'string', 'max:100'],
             'city' => ['nullable', 'string', 'max:100'],

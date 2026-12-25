@@ -83,11 +83,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // A ballot is never kept in the session (R8-13, docs/DATA_MODEL.md "Secret ballots" point 5): not the answer, not the ticks.
         $exceptions->dontFlash(['ballot_answer', 'ballot_candidates', 'ballot_abstain']);
 
+        // Who may not see a record is not told whether it exists (R1-83).
+        $exceptions->map(ModelNotFoundException::class, fn (ModelNotFoundException $e) => RefusedFirst::instead($e));
+
         // The form of the concern page can be open for hours. If its session ran out, the text typed so far is shown again
         // with a fresh token instead of the plain 419 page (R1-17). Only for a post from the site itself: a post from another
         // site gets the plain 419 page, so that it cannot put its words into this form.
-        // Who may not see a record is not told whether it exists (R1-83).
-        $exceptions->map(ModelNotFoundException::class, fn (ModelNotFoundException $e) => RefusedFirst::instead($e));
         $exceptions->render(function (HttpException $e, Request $request) {
             if ($e->getStatusCode() === 419 && $request->routeIs('concern.send') && ConcernController::isSameSite($request)) {
                 return ConcernController::expired($request);

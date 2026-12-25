@@ -225,6 +225,11 @@ class SubmissionReviewerAccessTest extends TestCase
                 $this->actingAs($member)->delete($base.$id.'/reviewers/'.$review->id)->assertForbidden();
             }
         }
+        // A guest and a public page get what they always got.
+        auth()->logout();
+        $this->get('/admin/conference/ernc28/submissions/999999')->assertRedirect(route('login'));
+        $this->get('/conferences/nope/submit')->assertNotFound();
+        $this->actingAs($member)->get('/conferences/nope/submit')->assertNotFound();
         // Who may see the list still gets the true answer.
         $this->actingAs(User::factory()->withRoles(Role::ConferenceTeam)->create())->delete($this->storeUrl().'/999999')->assertNotFound();
         $this->assertDatabaseHas('submission_reviews', ['id' => $review->id]);

@@ -148,7 +148,7 @@ final class SubmissionForm
         if (! $member) {
             $rules['sub_name'] = ['required', 'string', 'max:'.self::NAME];
             if ($withEmail) {
-                $rules['sub_email'] = ['required', 'string', 'email:rfc', new SendableAddress, 'max:'.self::EMAIL];
+                $rules['sub_email'] = ['bail', 'required', 'string', 'email:rfc', new SendableAddress, 'max:'.self::EMAIL];
             }
         }
         $rules['sub_affiliation'] = ['required', 'string', 'max:'.Submission::AFFILIATION];
@@ -184,7 +184,7 @@ final class SubmissionForm
         if (! $member) {
             $rules['sub_name'] = ['nullable', 'string', 'max:'.self::NAME];
             if ($withEmail) {
-                $rules['sub_email'] = ['required', 'string', 'email:rfc', new SendableAddress, 'max:'.self::EMAIL];
+                $rules['sub_email'] = ['bail', 'required', 'string', 'email:rfc', new SendableAddress, 'max:'.self::EMAIL];
             }
         }
         $rules['sub_affiliation'] = ['nullable', 'string', 'max:'.Submission::AFFILIATION];
@@ -207,6 +207,7 @@ final class SubmissionForm
 
         return [
             'sub_email.required' => $address, 'sub_email.email' => $address, 'sub_email.max' => $address, 'sub_email.string' => $address,
+            'sub_email.'.SendableAddress::class => $address,
         ] + self::messages();
     }
 
