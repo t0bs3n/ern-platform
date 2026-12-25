@@ -170,7 +170,7 @@ class DeleteOldSubmissionsTest extends TestCase
         $this->assertBoundary($row, '2027-07-01 03:59:59', '2027-07-01 04:00:00');
     }
 
-    /** R1-85: the due day for revisions counts only while the author revises. Everything else waits for the conference end. */
+    /** R1-85: the due day for revisions counts only while the author revises. Without a deadline or a sent rejection, everything else waits for the conference end. */
     public function test_a_past_due_day_for_revisions_deletes_nothing_but_revising_submissions(): void
     {
         $conference = $this->conference(['revisions_due_on' => '2027-03-01', 'end_date' => '2027-12-10', 'submission_deadline_at' => null]);
@@ -180,7 +180,7 @@ class DeleteOldSubmissionsTest extends TestCase
             $this->decide($rows[$status], SubmissionDecision::REVISE, '2027-02-01 10:00:00', 1, ['revisions_due_on' => '2027-03-01']);
         }
 
-        // More than 90 days after the due day, and before the conference.
+        // More than 90 days after the due day, and before the end of the conference.
         $this->travelTo('2027-09-01 12:00:00');
         $this->runJob();
 
