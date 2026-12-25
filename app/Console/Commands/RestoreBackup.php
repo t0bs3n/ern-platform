@@ -146,8 +146,9 @@ class RestoreBackup extends Command
 
         // The maintenance page first, so nothing is written between the safety copy and the restore.
         // After a failed restore the site is down on purpose, over a half-filled database: then nothing here may open it (R1-58).
-        // Its error code counts: the command never throws.
-        if (Artisan::call('down', ['--retry' => 60]) !== self::SUCCESS || ! app()->isDownForMaintenance()) {
+        // On a full disk the command can throw, and its half-written mark can close the site (R1-83).
+        $down = rescue(fn () => Artisan::call('down', ['--retry' => 60]), report: false);
+        if ($down !== self::SUCCESS || ! app()->isDownForMaintenance()) {
             $this->reopen($wasDown);
             $this->error('The maintenance page could not be shown. Nothing was changed.');
 
@@ -364,7 +365,7 @@ class RestoreBackup extends Command
         $this->warn('Atlas: changes made after the backup date are lost. Imports, reviews, separated works and people who were released are back as they were. A person\'s row that an admin deleted is back too: delete it again. See docs/DEPLOY.md.');
         $this->info('Reference number counters kept from before the restore: '.$numbersRaised.'.');
         $this->warn('Submissions: changes made after the backup date are lost. Submissions, drafts and revisions sent after it are gone, and their authors must send them again. Decisions sent after it are unsent again, and the links in those e-mails no longer work. Renewed links, changed addresses, reviews, handed-back reviews and declared conflicts are back as they were. The final editor checks every saved decision before pressing Send again, see docs/DEPLOY.md.');
-        $this->info('Members whose admin, final editor, member-management, reviewer or conference team roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
+        $this->info('Members whose roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
         $this->info($wasDown
             ? 'Restored '.$file.'. The state before this restore may be half filled. It is saved as '.$safety.', and "latest" never takes it. Tell Claude before you use it.'
             : 'Restored '.$file.'. The state before the restore is saved as '.$safety.'.');

@@ -82,7 +82,7 @@ Adds, for each saved search: how often e-mails are sent (`emails`) and when the 
 |---|---|---|---|
 | New entries for your saved searches | The member's own account address, one recipient | In the subject the number of new entries. In the body the labels of the member's own searches due now, up to 10 new public entries each (title, authors, kind and year, link), "and k more", the stop link, a link to `/saved` to change the setting | A search word in the subject, anything about another member, a tracking image |
 
-When the mail server refuses e-mails, the job stops and tries again; after three refused runs in a row for the same member, that member is skipped for this round. The platform keeps the time the sending first failed, the account number of that member and a count, nothing else; an admin overview line appears after 30 minutes (R6-11). These three values are forgotten when the next e-mail goes out and after a restore.
+When the mail server refuses e-mails, the job stops and tries again; after three refused runs in a row for the same member, that member is skipped for this round. The platform keeps five values, nothing else: the time the sending first failed, the account number of the member whose e-mail was refused, a count, the account number of the member who was skipped last, and the time of the last try. An admin overview line appears after 30 minutes (R6-11). These five values are forgotten when the next e-mail goes out and after a restore.
 
 ## 3. Limits
 
@@ -104,7 +104,7 @@ The keys are coded with the platform's secret key (`LimitKey`), never a plain in
 | A press source | When an editor removes it; its headlines go with it |
 | Log lines of editors' press actions (account number, action word, headline or source number) | 2 years, as all team logs |
 | Restore record files `searches-YYYY-MM.txt` and `press-YYYY-MM.txt` | 45 days after their month ends |
-| The three values about refused e-mails | When the next e-mail goes out, or at a restore |
+| The five values about refused e-mails | When the next e-mail goes out, or at a restore |
 | Nightly backups and the weekly encrypted copy | 30 days, as before |
 
 Two daily jobs delete by these rules (`ern:delete-old-press`, `ern:delete-old-stop-links`), also right after a restore.

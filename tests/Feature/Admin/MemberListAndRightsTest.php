@@ -455,4 +455,16 @@ class MemberListAndRightsTest extends TestCase
         $this->assertTrue($this->member->fresh()->hasRole(Role::Member));
         $this->assertTrue($this->member->fresh()->hasRole(Role::Reviewer));
     }
+
+    /** R1-83: a German Excel splits a file with commas at the semicolons, so a formula can also start inside the text. */
+    public function test_a_formula_after_a_semicolon_or_a_line_break_is_made_harmless(): void
+    {
+        foreach (['Uni;=1+1' => "Uni;'=1+1", "Uni\n=1+1" => "Uni\n'=1+1", "Uni\r@SUM(1)" => "Uni\r'@SUM(1)", 'Uni; "+1' => "Uni; \"'+1", 'Uni;＝1' => "Uni;'＝1", "\xFF;=1" => "\xFF;'=1"] as $value => $safe) {
+            $this->assertSame($safe, MemberListCsv::safe($value), json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE));
+            $this->assertSame($safe, MemberListCsv::safe($safe), 'Twice changes nothing.');
+        }
+        foreach (['Uni; Example', 'A-B', 'x = y', 'a@example.test'] as $value) {
+            $this->assertSame($value, MemberListCsv::safe($value));
+        }
+    }
 }

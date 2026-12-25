@@ -480,7 +480,7 @@ To switch it on later:
 2. In the Anthropic console create a key named "ERN staging" and set a monthly spending limit (for example 10 US dollars).
 3. Paste the key straight into `ern-next/shared/.env` as `ANTHROPIC_API_KEY=...`. Never into a chat or GitHub.
 4. Start "Deploy to staging" (the settings are read during an upload).
-5. The Database tab, Queue, now says "Article check: on". After the next full hour, "Checks today" rises.
+5. The Database tab, Queue, now says "Article check: on". After the next full hour, "Checks today" rises. Look at the first suggestions: the request was built from the documentation and never sent for real. "The article check answered with error 400" or "402" there means the request or the bill: tell Claude, no article is lost.
 
 To switch it off: delete the line and upload again. Live gets its own key, "ERN live". Optional lines: `ERN_CLASSIFIER_DAILY_LIMIT` (default 200 checks a day) and `ERN_CLASSIFIER_MODEL`.
 

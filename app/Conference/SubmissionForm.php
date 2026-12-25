@@ -96,10 +96,13 @@ final class SubmissionForm
         return in_array(Input::text($value), ['1', 'on', 'true', 'yes'], true) ? '1' : '';
     }
 
-    /** The conference's strands, as typed in the settings. @return list<string> */
-    public static function strands(Conference $conference): array
+    /** The conference's strands, as typed in the settings, and the one a revised text already has. @return list<string> */
+    public static function strands(Conference $conference, ?string $stored = null): array
     {
-        return array_values(array_filter((array) $conference->submission_strands, 'is_string'));
+        $strands = array_values(array_filter((array) $conference->submission_strands, 'is_string'));
+
+        // The team can change or empty the list after the call. A text that was sent in with a strand keeps it (R1-83).
+        return $stored === null || $stored === '' || in_array($stored, $strands, true) ? $strands : [...$strands, $stored];
     }
 
     /**
@@ -135,12 +138,12 @@ final class SubmissionForm
      *
      * @return array<string, mixed>
      */
-    public static function rules(Conference $conference, bool $member, bool $withEmail = true): array
+    public static function rules(Conference $conference, bool $member, bool $withEmail = true, ?string $storedStrand = null): array
     {
         $rules = [
             'sub_title' => ['required', 'string', 'max:'.Submission::TITLE],
             'sub_format' => ['required', 'string', Rule::in(array_keys(SubmissionWindow::FORMATS))],
-            'sub_strand' => ['required', 'string', Rule::in(self::strands($conference))],
+            'sub_strand' => ['required', 'string', Rule::in(self::strands($conference, $storedStrand))],
         ];
         if (! $member) {
             $rules['sub_name'] = ['required', 'string', 'max:'.self::NAME];
@@ -212,10 +215,10 @@ final class SubmissionForm
      *
      * @param  array<string, mixed>  $typed
      */
-    public static function validator(Conference $conference, array $typed, bool $member, bool $withEmail = true): \Illuminate\Validation\Validator
+    public static function validator(Conference $conference, array $typed, bool $member, bool $withEmail = true, ?string $storedStrand = null): \Illuminate\Validation\Validator
     {
         $limit = (int) $conference->submission_word_limit;
-        $validator = Validator::make($typed, self::rules($conference, $member, $withEmail), self::messages());
+        $validator = Validator::make($typed, self::rules($conference, $member, $withEmail, $storedStrand), self::messages());
         $validator->after(function ($validator) use ($typed, $limit) {
             $words = self::wordCount($typed);
             if ($words > $limit) {

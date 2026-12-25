@@ -10,6 +10,7 @@ use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Sleep;
@@ -281,5 +282,20 @@ class InviteMembersTest extends TestCase
         $line = collect($logged)->first(fn ($l) => str_contains($l, 'could not be addressed'));
         $this->assertStringContainsString('"member":'.$members[0]->id, $line);
         $this->assertStringNotContainsString('example.test', $line.$out);
+    }
+
+    /** R1-83: the output is a public log, and a database error names the server, the user and the database. */
+    public function test_a_database_error_prints_a_fixed_sentence_only(): void
+    {
+        $this->imported(1);
+        foreach ([[], ['--dry-run' => true]] as $options) {
+            DB::listen(fn () => throw new \RuntimeException("Access denied for user 'ern_secret'@'db.example.test'"));
+            [$code, $out] = $this->invite($options);
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString('The invitations stopped, probably because the database did not answer.', $out);
+            $this->assertStringNotContainsString('ern_secret', $out);
+            $this->assertStringNotContainsString('db.example.test', $out);
+        }
+        Mail::assertNothingSent();
     }
 }

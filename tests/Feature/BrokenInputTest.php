@@ -101,4 +101,19 @@ class BrokenInputTest extends TestCase
         // Every other fault of the database stays a fault.
         $this->post('/admin/content/broken')->assertStatus(500);
     }
+
+    /** R1-83: a number that does not fit into a whole number was an error page. */
+    public function test_a_very_long_number_in_an_address_is_not_found(): void
+    {
+        $admin = User::factory()->withRoles(...Role::cases())->create();
+        foreach (['9999999999999999999', str_repeat('9', 40)] as $n) {
+            $this->get('/about/people/'.$n.'/photo')->assertNotFound();
+            $this->get('/conferences/ernc26/sponsors/'.$n.'/logo')->assertNotFound();
+            $this->actingAs($admin)->get('/submissions/mine/'.$n)->assertNotFound();
+            $this->actingAs($admin)->delete('/admin/teaching/units/1/readings/'.$n)->assertNotFound();
+        }
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $this->assertNotContains('[0-9]+', $route->wheres, $route->uri());
+        }
+    }
 }

@@ -405,7 +405,7 @@ class RestoreSubmissionsTest extends TestCase
     /** @return array<string, array{Role}> */
     public static function newlyWatchedRoles(): array
     {
-        return ['reviewer' => [Role::Reviewer], 'conference team' => [Role::ConferenceTeam]];
+        return ['reviewer' => [Role::Reviewer], 'conference team' => [Role::ConferenceTeam], 'database lead' => [Role::DatabaseLead], 'lecture team' => [Role::LectureTeam], 'editor' => [Role::Editor]];
     }
 
     #[DataProvider('newlyWatchedRoles')]
@@ -422,7 +422,7 @@ class RestoreSubmissionsTest extends TestCase
         $this->assertSame($member->id, $difference->member_id);
         $this->assertSame($role->value, $difference->roles_before);
         $this->assertSame('', (string) $difference->roles_after);
-        $this->assertStringContainsString('Members whose admin, final editor, member-management, reviewer or conference team roles differ from before the restore: 1. Admins see them on the System page.', $output);
+        $this->assertStringContainsString('Members whose roles differ from before the restore: 1. Admins see them on the System page.', $output);
         $this->assertStringNotContainsString('Greta', $output);
     }
 
@@ -527,6 +527,6 @@ class RestoreSubmissionsTest extends TestCase
         $this->assertSame('', (string) $difference->roles_before);
         $this->assertSame('conference_team,reviewer', $difference->roles_after);
         $this->assertTrue($member->fresh()->hasRole(Role::Reviewer));
-        $this->assertStringContainsString('reviewer or conference team roles differ from before the restore: 1.', $output);
+        $this->assertStringContainsString('Members whose roles differ from before the restore: 1.', $output);
     }
 }

@@ -6,6 +6,7 @@ use App\Console\Commands\BackupDatabase;
 use Dotenv\Dotenv;
 use Dotenv\Exception\InvalidFileException;
 use Illuminate\Support\Facades\File;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -471,7 +472,9 @@ class ServerScriptTest extends TestCase
         $this->assertSame('20270101-100000-aaaaaaa', $this->current(), 'Back on A, the last good one, not on B.');
     }
 
-    public function test_a_failing_cache_step_changes_nothing_on_the_site(): void
+    #[TestWith(['config:cache', 'The settings'])]
+    #[TestWith(['route:cache', 'The addresses'])]
+    public function test_a_failing_cache_step_changes_nothing_on_the_site(string $step, string $sentence): void
     {
         File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
         $this->release('20270101-100000-aaaaaaa');
@@ -479,9 +482,12 @@ class ServerScriptTest extends TestCase
         $this->release('20270102-100000-bbbbbbb');
         File::delete($this->log);
 
-        [$code] = $this->server('activate 20270102-100000-bbbbbbb', ['STUB_FAIL' => 'route:cache']);
+        [$code, $out] = $this->server('activate 20270102-100000-bbbbbbb', ['STUB_FAIL' => $step]);
 
         $this->assertNotSame(0, $code);
+        // Without the word a red run counts as a lost connection (docs/DEPLOY.md), and the log is public (R1-83).
+        $this->assertStringContainsString('STOPPED: '.$sentence.' could not be prepared for the new version. The site was not changed. Tell Claude.', $out);
+        $this->assertStringNotContainsString('failed', $out);
         $this->assertSame('20270101-100000-aaaaaaa', $this->current());
         $calls = implode("\n", $this->calls());
         $this->assertStringNotContainsString('artisan down', $calls);
