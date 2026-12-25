@@ -61,7 +61,7 @@ class CreateAdmin extends Command
                 $admin->giveRole(Role::Member);
                 $admin->giveRole(Role::Admin);
                 MemberAdminLog::write(MemberAdminLog::ADMIN_CREATED, null, $admin->id, Role::Admin->value);
-                AdminRoleChanged::dispatch($admin->id, null, true, CarbonImmutable::now('UTC'));
+                AdminRoleChanged::dispatch($admin->id, true, CarbonImmutable::now('UTC'));
 
                 return 'created';
             });

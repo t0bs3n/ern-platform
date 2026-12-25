@@ -334,3 +334,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-25 R1-47: Members can switch off messages from other members and stay listed. Every message e-mail says how to report misuse.
 - 2026-12-25 R1-86: Repairs before the first upload to staging: voting, backups, e-mails, imports, upload, wording and many small points.
 - 2026-12-25 R1-87: Tests for places in voting, privacy, security and backup where a mistake went unnoticed.
+- 2026-12-25 R1-88: Two leftovers in the code that nothing used are deleted.
