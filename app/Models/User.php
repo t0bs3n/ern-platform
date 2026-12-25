@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Mail\PasswordResetLink;
 use App\Members\MembershipKind;
 use App\Members\ProfilePhoto;
+use App\Support\FormMailCap;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -286,6 +287,9 @@ class User extends Authenticatable
         // Sent after the answer, so that it takes as long for a member's address as for any other.
         defer(function () use ($token) {
             try {
+                if (! FormMailCap::allow()) {
+                    return;
+                }
                 Mail::to($this->email)->send(new PasswordResetLink($this, $token));
             } catch (Throwable $e) {
                 Log::warning('A password link could not be sent.', ['member' => $this->id, 'error' => $e::class]);

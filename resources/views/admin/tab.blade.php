@@ -23,6 +23,7 @@
                     @endif
                 </dd></div>
                 <div><dt>Database clock</dt><dd>{{ $databaseClock['text'] }}</dd></div>
+                <div><dt>E-mails from the forms today</dt><dd>{{ $formMails }}</dd></div>
                 <div><dt>Atlas</dt><dd>{{ ucfirst($atlas) }}</dd></div>
                 <div><dt>Encrypted copy</dt><dd>
                     @if ($backupCopy['sealedAt'])

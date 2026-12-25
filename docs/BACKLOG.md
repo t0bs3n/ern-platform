@@ -541,9 +541,9 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: In `App\Members\ChangeRoles`, after the row lock, check the actor's own admin role again inside the transaction, and refuse with the existing message when it is gone.
 - Test: An actor whose admin row was removed beforehand gets a refusal and nothing changes. A normal change still works. A member is refused with 403, a guest is sent to sign-in.
 
-### [ ] R1-45 Limits for e-mails, search and feeds
+### [x] R1-45 Limits for e-mails, search and feeds (2026-12-25)
 - Model: opus
-- Needs: R1-23, R1-37, the mailbox limit from Tobi (`docs/HUMAN_TODO.md`, R1-45)
+- Needs: R1-37 (built before the cutover, decided by Tobi on 25 December 2026; the limit is a setting until the hosting confirms the mailbox limit)
 - Can: Nobody can use up the mailbox's daily sending limit with join, reset or activation e-mails, and a scraper cannot tie up the server with search pages and feeds (SEC-20).
 - Do:
   - A site-wide daily cap on the e-mails sent by join, password reset and activation together, below the mailbox's sending limit (Tobi reads it in the customer area: `docs/HUMAN_TODO.md`, R1-45). Above the cap, the forms answer as usual and no e-mail is sent; the admin overview says so.

@@ -19,6 +19,7 @@ use App\Models\PressSource;
 use App\Models\PublicationReport;
 use App\Models\SystemValue;
 use App\Models\User;
+use App\Support\FormMailCap;
 use App\Teaching\ProposalQueue;
 use App\Teaching\TeachingAttention;
 use Illuminate\Support\Carbon;
@@ -116,6 +117,9 @@ final class Attention
 
         if (Gate::allows('administer')) {
             array_push($items, ...$this->forgottenImportLines());
+            if (($held = FormMailCap::heldSentence()) !== null) {
+                $items[] = ['text' => $held, 'owner' => 'Admin', 'action' => 'Open System', 'url' => route('admin.tab', 'system')];
+            }
             if (($since = BuildStatus::warningSince()) !== null) {
                 $items[] = ['text' => 'The files of the atlas could not be made since '.$since->utc()->format('j F Y, H:i').' UTC', 'owner' => 'Admin', 'action' => 'Open System', 'url' => route('admin.tab', 'system')];
             }

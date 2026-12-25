@@ -310,7 +310,15 @@ Every imported member is approved, has the role Member only, has no password, an
 4. Step **import**. All rows or none: with any problem nothing is imported. After a successful import the file is deleted from the server. Delete your own copy as well. The import runs once: a second try says so and deletes the file.
 5. Step **send invitations**, with a batch of 25, 50 or 100. Each invitation is an e-mail with a personal link to choose a password (7 days, once). A pause of 2 seconds follows each e-mail, so a run of 50 takes under two minutes. If the mail server refuses one, the run stops, says how many are still waiting and you start it again later. Run it again until it says **Every imported member has an invitation now.** A member who set a password through "Forgot your password?" meanwhile gets no invitation. An expired link renews itself from the page it opens (with the invitation text).
 
-The hosting limits the number of e-mails per hour (R1-45). With a limit of L per hour, run one batch of at most L/2 per hour, so that password e-mails and applications still go out. Example: 300 members and batch 50 make 6 runs, one per hour.
+The hosting may limit the number of e-mails per hour (`docs/HUMAN_TODO.md`, R1-45). With a limit of L per hour, run one batch of at most L/2 per hour, so that password e-mails and applications still go out. Example: 300 members and batch 50 make 6 runs, one per hour.
+
+### The daily limit for form e-mails
+
+The confirmation of an application, the password link and the new activation link together send at most 200 e-mails a day (R1-45). The day starts at 00:00 UTC. The invitations of step 5 do not count. When the limit was reached, the admin overview says so. To change the number, write this line into `shared/.env` on the server and upload again:
+
+`ERN_FORM_MAILS_PER_DAY=400`
+
+An empty line or a number below 1 means 200.
 
 If the connection drops during a run, start it again: an import that did not finish wrote nothing, and an invitation that was sent is marked as sent.
 

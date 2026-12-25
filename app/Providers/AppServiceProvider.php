@@ -101,6 +101,14 @@ class AppServiceProvider extends ServiceProvider
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
                 ->withErrors(['photo' => 'You changed your photo ten times in the last hour. Please try again later.'])));
 
+        // The search of the Database, and the feeds with the calendar (R1-45): 300 a minute per network each, for members too. Generous,
+        // because a university or a conference hall is one network. Two counters, so that a program that reads the search does not
+        // cut off the calendars in the same building.
+        RateLimiter::for('database-search', fn (Request $request) => Limit::perMinute(300)
+            ->by(LimitKey::for('database-search-net', LimitKey::network($request))));
+        RateLimiter::for('public-feeds', fn (Request $request) => Limit::perMinute(300)
+            ->by(LimitKey::for('public-feeds-net', LimitKey::network($request))));
+
         // "Add to calendar" for one entry of /events (R6-13): 60 a minute per network.
         RateLimiter::for('events-ics', fn (Request $request) => Limit::perMinute(60)
             ->by(LimitKey::for('events-ics-net', LimitKey::network($request))));

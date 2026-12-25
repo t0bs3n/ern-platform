@@ -1626,7 +1626,7 @@ Written by editors. No personal data is meant to be in them. No keeping period.
 |---|---|---|
 | sessions (personal data) | `id`, `user_id`, `payload` (encrypted when `SESSION_ENCRYPT=true`, as the staging example sets it), `last_activity`. `ip_address` and `user_agent` stay empty (R1-37). | 120 minutes without use; the member's other sessions end when the password changes, all of them when the membership ends |
 | password_reset_tokens (personal data) | `email`, `token` (a hash), `created_at` | valid 60 minutes, deleted daily (`auth:clear-resets`) |
-| cache, cache_locks | limit counters under coded keys, locks of the jobs | expired rows are deleted daily |
+| cache, cache_locks | limit counters under coded keys, locks of the jobs, and two numbers a day of the form e-mails (sent, held; R1-45) | expired rows are deleted daily |
 | jobs, job_batches, failed_jobs | empty: no part of the platform puts anything into the queue, every e-mail is sent at once or by its own job | nothing to delete |
 
 ## Release 9: Atlas of esports research

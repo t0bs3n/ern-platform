@@ -172,6 +172,7 @@ class NoAddressesStoredTest extends TestCase
         $this->assertNoReadableKeys($ip, [
             md5('join'.LimitKey::for('join-ip', $this->network($ip))),
             md5('join'.LimitKey::for('join-mail', strtolower(self::EMAIL))),
+            LimitKey::for('form-mail-sent', now('UTC')->format('Y-m-d')),
         ]);
     }
 
@@ -318,6 +319,19 @@ class NoAddressesStoredTest extends TestCase
         $this->assertNoReadableKeys($ip, [
             md5('member-contact'.LimitKey::for('contact-pair', (string) $me->id, 'rafael-monteiro')),
         ], [md5('member-contact'.'contact-pair|'.$me->id.'|rafael-monteiro')]);
+    }
+
+    #[DataProvider('addresses')]
+    public function test_nothing_readable_in_the_cache_after_a_search_and_the_feeds(string $ip): void
+    {
+        foreach (['/database?q=esports', '/feed/news.xml', '/feed/database.xml', '/events.ics'] as $url) {
+            $this->fromAddress($ip)->get($url)->assertOk();
+        }
+
+        $this->assertNoReadableKeys($ip, [
+            md5('database-search'.LimitKey::for('database-search-net', $this->network($ip))),
+            md5('public-feeds'.LimitKey::for('public-feeds-net', $this->network($ip))),
+        ]);
     }
 
     #[DataProvider('addresses')]
