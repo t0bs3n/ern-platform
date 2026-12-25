@@ -23,7 +23,7 @@ use InvalidArgumentException;
 // What serves only to tell people apart, whether somebody is held or objected, and loaded works (hidden ones among them)
 // never leave through toArray or JSON.
 #[Fillable(['name', 'family_name', 'institution'])]
-#[Hidden(['literature_key', 'match_name', 'family_name', 'orcid', 'state', 'objected_at', 'map_x', 'map_y', 'created_at', 'updated_at', 'pivot', 'publications', 'abstracts'])]
+#[Hidden(['literature_key', 'match_name', 'family_name', 'orcid', 'state', 'objected_at', 'released_at', 'map_x', 'map_y', 'created_at', 'updated_at', 'pivot', 'publications', 'abstracts'])]
 class Researcher extends Model
 {
     /** @use HasFactory<ResearcherFactory> */
@@ -49,7 +49,7 @@ class Researcher extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['objected_at' => 'datetime', 'map_x' => 'float', 'map_y' => 'float'];
+        return ['objected_at' => 'datetime', 'released_at' => 'datetime', 'map_x' => 'float', 'map_y' => 'float'];
     }
 
     protected static function booted(): void

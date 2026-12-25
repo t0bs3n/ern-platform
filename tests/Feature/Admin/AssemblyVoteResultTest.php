@@ -154,6 +154,8 @@ class AssemblyVoteResultTest extends TestCase
         $gone = AssemblyVoter::query()->where('vote_id', $vote->id)->orderBy('user_id')->value('user_id');
         AssemblyAttendance::query()->where('user_id', $gone)->update(['left_at' => now()]);
         $notVoted = $this->voter($this->assembly);
+        // This one voted in another vote only, and does not count here (R1-84).
+        $this->assertNull(app(CastBallot::class)->question($notVoted, $this->vote($this->assembly, AssemblyVote::OPEN, ['position' => 3]), 'yes'));
         AssemblyAttendance::query()->where('user_id', $notVoted->id)->update(['left_at' => now()]);
 
         $this->close($vote)->assertSessionHasNoErrors();
@@ -224,6 +226,7 @@ class AssemblyVoteResultTest extends TestCase
         $left = $this->named('Left', 'Out');
         (new AssemblyVoteExclusion)->forceFill(['vote_id' => $vote->id, 'user_id' => $left->id])->save();
         $other = $this->question(['yes']);
+        (new AssemblyVoteExclusion)->forceFill(['vote_id' => $other->id, 'user_id' => $left->id])->save();
         $this->close($vote);
         $this->close($other);
 
@@ -235,6 +238,7 @@ class AssemblyVoteResultTest extends TestCase
         // The other vote is untouched.
         $this->assertSame(1, AssemblyVoter::query()->where('vote_id', $other->id)->count());
         $this->assertSame(1, AssemblyBallot::query()->where('vote_id', $other->id)->count());
+        $this->assertSame(1, AssemblyVoteExclusion::query()->where('vote_id', $other->id)->count());
         $vote = $vote->fresh();
         $this->assertSame('confirmed', $vote->status);
         $this->assertSame($this->admin->id, $vote->confirmed_by);

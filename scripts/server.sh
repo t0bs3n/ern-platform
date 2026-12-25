@@ -330,6 +330,15 @@ activate() {
     say "Release $RELEASE is live on $TARGET."
 }
 
+on_failed_rollback() {
+    artisan up > /dev/null 2>&1 || rm -f "$ROOT/shared/storage/framework/down" "$ROOT/shared/storage/framework/maintenance.php"
+    if [ "$(current_release)" = "$RELEASE" ]; then
+        printf 'STOPPED: The previous version is in place, but the last step failed. Look at the site and tell Claude.\n' >&2
+    else
+        printf 'STOPPED: Going back failed. The site is still on the version of before. Tell Claude.\n' >&2
+    fi
+}
+
 rollback() {
     # Before anything else: going back ends the maintenance page.
     take_the_lock
@@ -345,20 +354,21 @@ rollback() {
     local out
     if ! out="$(artisan config:cache 2>&1)"; then
         if is_unreadable "$out"; then stop "$UNREADABLE_SETTINGS"; fi
-        say "$out"
-        exit 1
+        # The error itself stays out of this public log: it can show a part of the settings (R1-84).
+        stop "The settings could not be prepared for the previous version. Nothing was switched. Tell Claude."
     fi
-    artisan route:cache > /dev/null
+    artisan route:cache > /dev/null 2>&1 || stop "The addresses could not be prepared for the previous version. Nothing was switched. Tell Claude."
     # The compiled templates are shared, so the switch happens behind the maintenance page, and the
     # site comes back up in any case.
-    artisan down --retry=60 > /dev/null
-    trap 'artisan up > /dev/null 2>&1 || rm -f "$ROOT/shared/storage/framework/down" "$ROOT/shared/storage/framework/maintenance.php"' EXIT
+    trap on_failed_rollback EXIT
+    # With "|| exit", because otherwise the output is still hidden when the message above is written.
+    artisan down --retry=60 > /dev/null 2>&1 || exit 1
     switch_current "$previous"
     # The release left behind is no longer one to go back to: otherwise going back after the
     # next upload could land on it again.
     rm -f "$ROOT/releases/$now/.activated"
-    artisan view:cache > /dev/null
-    artisan up > /dev/null 2>&1 || stop "The previous version is in place, but the last step failed. Look at the site and tell Claude."
+    artisan view:cache > /dev/null 2>&1 || exit 1
+    artisan up > /dev/null 2>&1 || exit 1
     trap - EXIT
     say "Back on release $previous. Database changes of the newer release are not undone (docs/DEPLOY.md)."
 }

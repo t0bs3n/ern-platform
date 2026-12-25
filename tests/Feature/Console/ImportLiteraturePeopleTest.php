@@ -7,7 +7,9 @@ use App\Atlas\ImportPeople;
 use App\Atlas\LiteraturePeopleFile;
 use App\Atlas\Objection;
 use App\Atlas\People;
+use App\Atlas\PeopleDesk;
 use App\Backup\UnfinishedRestore;
+use App\Enums\Role;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\Researcher;
@@ -460,7 +462,9 @@ class ImportLiteraturePeopleTest extends TestCase
         $this->assertFalse(People::isPublic($this->p('p2')));
 
         // Released by hand: the same file, and a small correction of the name, do not hold the person again.
-        $this->p('p2')->forceFill(['state' => Researcher::SHOWN])->save();
+        $lead = User::factory()->withRoles(Role::DatabaseLead)->create();
+        app(PeopleDesk::class)->show($this->p('p2')->id, PeopleDesk::stamp($this->p('p2')), $lead);
+        $this->assertSame('shown', $this->p('p2')->state);
         $this->imported('people', $file);
         $this->imported('people', [$this->person(['person' => 'p2', 'name' => 'Alexandra B. Sample-Example', 'family_name' => 'Sample-Example'])]);
         $this->assertSame('shown', $this->p('p2')->state);
@@ -476,6 +480,36 @@ class ImportLiteraturePeopleTest extends TestCase
         Objection::store($this->p('p1001'));
 
         $this->assertSame(1, $import->write($plan)['held_again']);
+        $this->assertSame('held', $this->p('p2')->state);
+    }
+
+    /** R1-84: the short name fitted already, and the full one must not come back on its own. */
+    public function test_a_short_name_that_becomes_the_full_name_of_somebody_who_objected_is_held(): void
+    {
+        $short = fn (string $name): array => $this->person(['person' => 'p2', 'name' => $name, 'family_name' => 'Example']);
+        $this->imported('people', [$this->person(), $short('A. Example')]);
+        $objector = $this->p('p1001');
+        $objector->forceFill(['name' => 'Alex Example', 'family_name' => 'Example'])->save();
+        Objection::store($objector);
+        // Without a new name nothing changes: the page showed the similar name when the objection was entered.
+        $this->imported('people', [$short('A. Example')]);
+        $this->assertSame('shown', $this->p('p2')->state);
+
+        [, $trial] = $this->import('people', [$short('Alex Example')], dry: true);
+        $this->assertStringContainsString('because their new name could be somebody who objected: 1.', $trial);
+        $this->imported('people', [$short('Alex Example')]);
+        $this->assertSame('held', $this->p('p2')->state);
+
+        // Another person after all. The next correction does not ask again, but a later objection does.
+        $this->travel(1)->minutes();
+        app(PeopleDesk::class)->show($this->p('p2')->id, PeopleDesk::stamp($this->p('p2')), User::factory()->withRoles(Role::DatabaseLead)->create());
+        $this->imported('people', [$short('Alex B. Example')]);
+        $this->assertSame('shown', $this->p('p2')->state);
+
+        $this->travel(1)->minutes();
+        $this->imported('people', [$this->person(['person' => 'p3', 'name' => 'Alexa Example', 'family_name' => 'Example'])]);
+        Objection::store($this->p('p3'));
+        $this->imported('people', [$short('Alex C. Example')]);
         $this->assertSame('held', $this->p('p2')->state);
     }
 }

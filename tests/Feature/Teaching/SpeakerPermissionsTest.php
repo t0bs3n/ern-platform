@@ -127,10 +127,14 @@ class SpeakerPermissionsTest extends TestCase
 
     public function test_change_and_withdraw_update_proposal_and_linked_unit_with_source_online_time_and_version(): void
     {
+        // The unit of another speaker, made first, stays as it is (R1-84).
+        $foreign = $this->linked($this->scheduled(['email' => 'other@example.test'])[0]);
+        $before = $this->row('teaching_units', $foreign->id);
         [$p, $token] = $this->scheduled();
         $unit = $this->linked($p, ['permissions_source' => 'paper', 'permissions_at' => '2026-10-01 10:00:00', 'permissions_text_version' => 'old-version']);
 
         $this->submit($p, ['perm_recording', 'perm_slides_share', 'perm_slides_adapt'], null, [], $token)->assertSessionHasNoErrors();
+        $this->assertSame($before, $this->row('teaching_units', $foreign->id));
         $unit->refresh();
         $this->assertTrue($unit->permission_recording && $unit->permission_slides_share && $unit->permission_slides_adapt);
         $this->assertSame('online', $unit->permissions_source);

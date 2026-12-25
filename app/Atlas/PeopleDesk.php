@@ -146,7 +146,7 @@ final class PeopleDesk
             if (self::wantsOut($person)) {
                 return self::WANTS_OUT;
             }
-            $person->forceFill(['state' => Researcher::SHOWN])->save();
+            $person->forceFill(['state' => Researcher::SHOWN, 'released_at' => now()])->save();
             DatabaseLog::write(DatabaseLog::PERSON_SHOWN, $user->id, detail: 'person '.$id);
             DB::afterCommit(fn () => WithdrawalRecord::appendResearcherSafely([[$id, Objection::createdAt($person), 'shown']]));
             BuildStatus::stale();
