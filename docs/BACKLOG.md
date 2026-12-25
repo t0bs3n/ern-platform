@@ -880,6 +880,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The 17 points of the review of 25 December 2026, see `docs/briefs/R1-83.md`. No migration.
 - Test: Each repaired point has a test. The two points about the database connection and about "ü" and "u" are proven on MariaDB.
 
+### [x] R1-84 Repairs of the check after the second deep review (2026-12-25)
+- Needs: R1-83
+- Can: Somebody who objected does not come back into the atlas when a short name is completed, and a failed "Going back" says so.
+- Do: The three open points of the check of 25 December 2026, see `docs/briefs/R1-84.md`. One new column, `researchers.released_at`.
+- Test: Each point has a test. Every rule in the code that limits a step to one member, vote, submission or unit is taken out once, to see whether a test notices.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

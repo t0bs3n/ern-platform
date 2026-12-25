@@ -156,7 +156,7 @@ If a new version does not behave, go back to the one before:
 
 Going back is refused while a restore has not finished: it would open the site over a half-filled database. The message names the backup to restore first (see "If a restore fails" under "Backups"). One exception: a version from before R1-62 does not know this protection. If you ever went back to such a version and a restore fails there, do not upload: restore the safety copy first.
 
-It is also refused while an upload, a restore or an import of the literature database is still running on the server: wait ten minutes and look at the site. If it says "The previous version is in place, but the last step failed", do not press the button again, because that goes back one more version. Look at the site and tell Claude.
+It is also refused while an upload, a restore or an import of the literature database is still running on the server: wait ten minutes and look at the site. If it says "The previous version is in place, but the last step failed", do not press the button again, because that goes back one more version. Look at the site and tell Claude. With "Nothing was switched. Tell Claude." or "The site is still on the version you wanted to leave", the site runs on as it was: tell Claude.
 
 Going back only switches to a version that really was live. Uploads that stopped half-way are skipped and removed. The version you went back from is not offered again: if the next upload also misbehaves, going back lands on the last good version.
 

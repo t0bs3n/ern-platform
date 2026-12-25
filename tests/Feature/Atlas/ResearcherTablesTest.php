@@ -25,6 +25,7 @@ class ResearcherTablesTest extends TestCase
             'database/migrations/2027_02_06_100000_create_researcher_tables.php',
             'database/migrations/2027_02_09_100000_add_atlas_to_publication_reports.php',
             'database/migrations/2027_02_10_100000_add_researcher_id_to_users.php',
+            'database/migrations/2027_02_13_100000_add_released_at_to_researchers.php',
         ], '--force' => true];
 
         Artisan::call('migrate:rollback', $file);
@@ -32,7 +33,7 @@ class ResearcherTablesTest extends TestCase
         $this->assertSame(2, Publication::count());
 
         Artisan::call('migrate', ['--force' => true]);
-        $this->assertTrue(Schema::hasColumns('researchers', ['family_name', 'match_name', 'state', 'objected_at']));
+        $this->assertTrue(Schema::hasColumns('researchers', ['family_name', 'match_name', 'state', 'objected_at', 'released_at']));
         $person = Researcher::factory()->withWorks(1)->create();
         $person->delete();
         $this->assertSame(0, DB::table('work_researchers')->count());

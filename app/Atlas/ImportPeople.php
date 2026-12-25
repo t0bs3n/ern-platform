@@ -24,7 +24,7 @@ final class ImportPeople
      */
     public function plan(array $rows): array
     {
-        $columns = ['id', 'literature_key', 'name', 'family_name', 'institution', 'orcid', 'state', 'objected_at'];
+        $columns = ['id', 'literature_key', 'name', 'family_name', 'institution', 'orcid', 'state', 'objected_at', 'released_at'];
         $have = Researcher::query()->orderBy('id')->get($columns)->keyBy('id');
         $byKey = $have->whereNotNull('literature_key')->mapWithKeys(fn (Researcher $p) => ['k'.$p->literature_key => $p->id])->all();
         $byOrcid = $have->whereNotNull('orcid')->mapWithKeys(fn (Researcher $p) => [$p->orcid => $p->id])->all();
@@ -53,7 +53,7 @@ final class ImportPeople
         foreach ($rows as $number => $row) {
             $stored = isset($known[$number]) ? $have[$known[$number]] : null;
             if ($stored !== null && self::objected($stored)) {
-                $objectors[] = self::person($row);
+                $objectors[] = self::person($row)->forceFill(['objected_at' => $stored->objected_at]);
             } elseif ($row['objected']) {
                 array_push($fresh, self::person($row), ...array_filter([$stored]));
             }
@@ -120,7 +120,7 @@ final class ImportPeople
         // Somebody who objected on the website while this ran is in no plan yet, also when the file has a row for them.
         // Only a locking read sees them.
         $seen = array_flip(array_filter(array_map(fn (Researcher $p) => self::objected($p) ? $p->id : null, $plan['objectors'])));
-        $late = Researcher::query()->where('state', Researcher::OBJECTED)->orderBy('id')->lockForUpdate()->get(['id', 'name', 'family_name'])
+        $late = Researcher::query()->where('state', Researcher::OBJECTED)->orderBy('id')->lockForUpdate()->get(['id', 'name', 'family_name', 'objected_at'])
             ->concat($objecting)->reject(fn (Researcher $p) => isset($seen[$p->id]))->values()->all();
 
         // A known person whose name in this file fits somebody who objected (R1-83): the same person may be in the data twice.
@@ -212,8 +212,8 @@ final class ImportPeople
     }
 
     /**
-     * True when a shown person gets a name that fits somebody who objected, and the name of before did not fit them. Whoever was
-     * released by hand under the old name stays released.
+     * True when a shown person gets a name that fits somebody who objected. The name of before may have fitted too ("A. Example"
+     * becomes "Alex Example", R1-84): it counts only for whoever was released by hand after that objection.
      *
      * @param  array<string, mixed>  $changes
      * @param  list<Researcher>  $objectors
@@ -225,7 +225,13 @@ final class ImportPeople
         }
         $after = (new Researcher)->forceFill(array_intersect_key($changes, ['name' => 1, 'family_name' => 1, 'orcid' => 1]) + ['name' => $person->name, 'family_name' => $person->family_name, 'orcid' => $person->orcid]);
 
-        return self::fits($after, array_values(array_filter($objectors, fn (Researcher $one) => ! self::fits($person, [$one]))));
+        return self::fits($after, array_values(array_filter($objectors, fn (Researcher $one) => ! self::releasedFrom($person, $one) || ! self::fits($person, [$one]))));
+    }
+
+    /** Has somebody decided by hand, after this objection, that the person is another one? In the same second nobody knows, so no. */
+    private static function releasedFrom(Researcher $person, Researcher $objector): bool
+    {
+        return $person->released_at !== null && $objector->objected_at !== null && $person->released_at->gt($objector->objected_at);
     }
 
     /** @param  list<Researcher>  $objectors */

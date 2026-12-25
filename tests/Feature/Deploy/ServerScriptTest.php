@@ -472,6 +472,28 @@ class ServerScriptTest extends TestCase
         $this->assertSame('20270101-100000-aaaaaaa', $this->current(), 'Back on A, the last good one, not on B.');
     }
 
+    #[TestWith(['config:cache', 'The settings could not be prepared for the previous version. Nothing was switched. Tell Claude.', 'b'])]
+    #[TestWith(['route:cache', 'The addresses could not be prepared for the previous version. Nothing was switched. Tell Claude.', 'b'])]
+    #[TestWith(['down', 'Going back failed. The site is still on the version you wanted to leave. Tell Claude.', 'b'])]
+    #[TestWith(['view:cache', 'The previous version is in place, but the last step failed. Look at the site and tell Claude.', 'a'])]
+    #[TestWith(['up', 'The previous version is in place, but the last step failed. Look at the site and tell Claude.', 'a'])]
+    public function test_a_failed_way_back_says_so_in_one_fixed_sentence(string $step, string $sentence, string $now): void
+    {
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
+        $names = ['a' => '20270101-100000-aaaaaaa', 'b' => '20270102-100000-bbbbbbb'];
+        foreach ($names as $name) {
+            $this->release($name);
+            $this->server('activate '.$name);
+        }
+
+        [$code, $out] = $this->server('rollback', ['STUB_FAIL' => $step]);
+
+        $this->assertNotSame(0, $code);
+        $this->assertSame('STOPPED: '.$sentence, trim($out));
+        $this->assertSame($names[$now], $this->current());
+        $this->assertFileDoesNotExist($this->root.'/shared/storage/framework/down');
+    }
+
     #[TestWith(['config:cache', 'The settings'])]
     #[TestWith(['route:cache', 'The addresses'])]
     public function test_a_failing_cache_step_changes_nothing_on_the_site(string $step, string $sentence): void

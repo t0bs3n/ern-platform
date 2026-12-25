@@ -76,13 +76,16 @@ class AssemblyDissolutionCountTest extends TestCase
     public function test_closing_stores_the_numbers_and_the_card_and_the_sheet_show_them(): void
     {
         $this->members();
+        // Somebody at another assembly is a member, but not present here (R1-84).
+        $elsewhere = $this->member('extraordinary');
+        $this->attend($this->assembly(Assembly::OPEN), $elsewhere);
         $vote = $this->dissolution();
-        // The voter is the third ordinary present member and counts too: present 5 (3 ordinary), members 9 (6 ordinary, the admin has no kind).
+        // The voter is the third ordinary present member and counts too: present 5 (3 ordinary), members 10 (6 ordinary, the admin has no kind).
         $this->close($vote);
 
         $row = $vote->fresh();
-        $this->assertSame([5, 3, 9, 6], [$row->present_all_count, $row->present_ordinary_count, $row->members_count, $row->ordinary_members_count]);
-        $line = 'Members present: 5 (ordinary: 3). Members of ERN: 9 (ordinary: 6). Three quarters of the ordinary members: 5. The chair checks the attendance (statutes § 14) and records it in the minutes.';
+        $this->assertSame([5, 3, 10, 6], [$row->present_all_count, $row->present_ordinary_count, $row->members_count, $row->ordinary_members_count]);
+        $line = 'Members present: 5 (ordinary: 3). Members of ERN: 10 (ordinary: 6). Three quarters of the ordinary members: 5. The chair checks the attendance (statutes § 14) and records it in the minutes.';
         $this->page($vote)->assertOk()->assertSee($line, false);
         $row->forceFill(['status' => AssemblyVote::CONFIRMED])->save();
         $this->sheet()->assertOk()->assertSee($line, false);
