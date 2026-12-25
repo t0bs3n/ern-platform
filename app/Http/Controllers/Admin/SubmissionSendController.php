@@ -72,6 +72,10 @@ class SubmissionSendController extends Controller
             abort($refusal->abort ?? 403);
         }
 
+        if ($marked > 0 && DecisionSender::isPaused()) {
+            return $back->with('status', 'Saved for sending: '.$marked.' '.($marked === 1 ? 'decision' : 'decisions').'. Sending is paused, because the mail server did not confirm the last e-mails. It tries again within an hour.');
+        }
+
         return $back->with('status', $marked === 0
             ? self::NONE_WAITING
             : 'Sending '.$marked.' '.($marked === 1 ? 'decision' : 'decisions').'. This takes a few minutes. This page shows how far it has got.');

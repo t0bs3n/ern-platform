@@ -191,7 +191,7 @@ final class DecisionSender
     /**
      * One run of the every-minute job: the oldest waiting rows of all conferences, each sent in its own transaction. A failed e-mail
      * stops the run (a broken mail server is not asked twenty times). When the mail server leaves two in a row unconfirmed, only one
-     * more goes out an hour, until one is confirmed: each of those authors gets an e-mail whose link does not work (R1-86).
+     * more goes out an hour, until one is confirmed: each of those authors gets an e-mail whose link does not work (R1-86). "Send to the author" never waits: a person sees each answer.
      *
      * @return array{sent: int, listed: int, skipped: int, failed: bool, waiting: bool}
      */
@@ -261,7 +261,8 @@ final class DecisionSender
 
     private static function unconfirmed(): void
     {
-        if (SystemValue::time(SystemValue::DECISIONS_UNCONFIRMED_AT) !== null) {
+        // One of last month says nothing about the mail server of today.
+        if (SystemValue::time(SystemValue::DECISIONS_UNCONFIRMED_AT)?->isAfter(now()->subDay())) {
             SystemValue::put(SystemValue::DECISIONS_WAIT_UNTIL, CarbonImmutable::now('UTC')->addMinutes(self::UNCONFIRMED_WAIT_MINUTES)->toIso8601String());
         }
         SystemValue::put(SystemValue::DECISIONS_UNCONFIRMED_AT, CarbonImmutable::now('UTC')->toIso8601String());

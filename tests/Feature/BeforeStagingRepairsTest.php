@@ -285,11 +285,20 @@ class BeforeStagingRepairsTest extends TestCase
         $post = News::where('title', 'Quokka news')->sole();
 
         $this->get('/news/'.$post->slug)->assertOk()->assertSee('11 March 2027')->assertDontSee('10 March 2027');
-        $this->get('/news')->assertOk()->assertSee('11 Mar 2027');
+        foreach (['/news', '/', '/members', '/admin/content'] as $page) {
+            $this->get($page)->assertOk()->assertSee('11 Mar 2027')->assertDontSee('10 Mar 2027');
+        }
         $this->get('/admin/content/news/'.$post->id)->assertOk()->assertSee('value="2027-03-11"', false);
 
         $this->travel(3)->hours();
         $this->put('/admin/content/news/'.$post->id, $form)->assertSessionHasNoErrors();
         $this->assertSame('2027-03-10 23:30:00', $post->fresh()->published_at->toDateTimeString());
+    }
+
+    public function test_the_day_of_news_follows_summer_time(): void
+    {
+        foreach (['2027-07-01 21:59:00' => '2027-07-01', '2027-07-01 22:00:00' => '2027-07-02', '2027-03-27 23:00:00' => '2027-03-28', '2027-03-28 22:00:00' => '2027-03-29', '2027-10-31 22:59:00' => '2027-10-31'] as $utc => $day) {
+            $this->assertSame($day, (new News)->forceFill(['published_at' => $utc])->day()->toDateString(), $utc);
+        }
     }
 }

@@ -285,11 +285,11 @@ class GapsBeforeStagingTest extends TestCase
         $this->assertSame($similar, in_array($result, [PersonMatch::PERHAPS, PersonMatch::SAME], true), $result);
     }
 
-    /** The hint after "Take out" names every spelling that the import would treat as the same person. */
+    /** The hint after "Take out" finds a letter that is written in another way, also in a very short name. */
     public function test_the_list_of_similar_people_finds_every_spelling(): void
     {
         $make = fn (string $name) => Researcher::factory()->create(['name' => $name, 'family_name' => explode(' ', $name)[1], 'match_name' => PersonMatch::matchName($name, explode(' ', $name)[1])]);
-        $groups = [['Ida Nørgård', 'Ida Norgaard', 'Ida Noergaard', 'Ida Norgard'], ['Mila Đorđević', 'Mila Djordjevic', 'Mila Dordevic'], ['Jens Müllfeld', 'Jens Muellfeld', 'Jens Mullfeld']];
+        $groups = [['Ida Nørgård', 'Ida Norgaard', 'Ida Noergaard', 'Ida Norgard'], ['Mila Đorđević', 'Mila Djordjevic', 'Mila Dordevic'], ['Jens Müllfeld', 'Jens Muellfeld', 'Jens Mullfeld'], ['Ida Ås', 'Ida Aas'], ['Ida Bø', 'Ida Boe'], ['Ida Đo', 'Ida Djo']];
         $people = array_map(fn (array $names) => array_map($make, $names), $groups);
         $make('Ida Nordgren');
 

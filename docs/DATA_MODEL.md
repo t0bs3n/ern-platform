@@ -1619,7 +1619,7 @@ Written by editors. No personal data is meant to be in them. No keeping period.
 
 ### system_values
 
-`key` (string(64), primary key) and `value` (string(255)), with both time columns. Small facts of the platform: the last scheduled run (`last_scheduled_run`, written every minute), the last restore, the day of the member import, the state of the encrypted copy, of the article search and of the saved-search e-mails. One key holds a member id for a short time (`digests_refused_user`). Read by the System page (admins) and the jobs.
+`key` (string(64), primary key) and `value` (string(255)), with both time columns. Small facts of the platform: the last scheduled run (`last_scheduled_run`, written every minute), the last restore, the day of the member import, the state of the encrypted copy, of the article search, of the saved-search e-mails and of a pause in sending decisions. One key holds a member id for a short time (`digests_refused_user`). Read by the System page (admins) and the jobs.
 
 ### Tables of the framework
 

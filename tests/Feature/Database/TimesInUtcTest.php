@@ -201,9 +201,11 @@ class TimesInUtcTest extends TestCase
         File::ensureDirectoryExists(dirname($file));
 
         $out = gzopen($file, 'wb');
+        DB::statement("SET time_zone = '+02:00'");
         app(SqlDumper::class)->dump($out);
         gzclose($out);
-        $this->assertSame('+00:00', DB::selectOne('SELECT @@session.time_zone AS z')->z);
+        $this->assertSame('+02:00', DB::selectOne('SELECT @@session.time_zone AS z')->z, 'The connection keeps the zone it had.');
+        DB::statement("SET time_zone = '+00:00'");
         DB::table('member_admin_log')->delete();
         DB::table('users')->delete();
         $in = gzopen($file, 'rb');

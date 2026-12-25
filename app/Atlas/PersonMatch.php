@@ -100,9 +100,9 @@ final class PersonMatch
         $a = self::parts((string) $person->name, (string) $person->family_name)['given'];
         $b = self::parts($name, '')['given'];
 
-        [$a, $b] = [array_map(self::contracted(...), $a), array_map(self::contracted(...), $b)];
-
-        return $a === [] || $b === [] || array_filter($a, fn (string $x) => array_filter($b, fn (string $y) => str_starts_with($x, $y) || str_starts_with($y, $x)) !== []) !== [];
+        return $a === [] || $b === [] || array_filter($a, fn (string $x) => array_filter($b, fn (string $y) => str_starts_with($x, $y) || str_starts_with($y, $x)
+            // Đorđe and Djordje. Only the whole word: "Joe" is not the beginning of "Jonas".
+            || self::contracted($x) === self::contracted($y)) !== []) !== [];
     }
 
     /** Family name and first initial: "example a". */
@@ -125,16 +125,35 @@ final class PersonMatch
     }
 
     /**
-     * The same words as patterns for LIKE that find every spelling `compare` accepts: "no%rga%rd%" finds norgard, noergaard and
-     * norgaard. They find more than that, so `compare` always decides (R1-86).
+     * The same words as patterns for LIKE on `match_name`, for the letters that can be written in two ways: "%no%rga%rd%" finds
+     * norgard, noergaard and norgaard. A word of one or two letters ("Bø") must be a whole word, with at most one letter more. The
+     * patterns find more than that, so `compare` always decides. Small words that are written together with the name ("Vandenberg")
+     * are not found (R1-86).
      *
      * @return list<string>
      */
     public static function familyPatterns(string $name, string $familyName): array
     {
-        $patterns = array_map(fn (string $word) => '%'.preg_replace('/([aoud])/', '$1%', self::contracted($word)).'%', self::parts($name, $familyName)['family']);
+        $patterns = [];
+        foreach (self::parts($name, $familyName)['family'] as $word) {
+            $word = self::contracted($word);
+            if (mb_strlen($word) > 2) {
+                $patterns[] = '%'.preg_replace('/([aoud])/', '$1%', $word).'%';
 
-        return array_values(array_unique(array_filter($patterns, fn (string $pattern) => mb_strlen(str_replace('%', '', $pattern)) > 2)));
+                continue;
+            }
+            $spellings = [$word];
+            foreach (mb_str_split($word) as $at => $letter) {
+                if (in_array($letter, ['a', 'o', 'u', 'd'], true)) {
+                    $spellings[] = mb_substr($word, 0, $at + 1).'_'.mb_substr($word, $at + 1);
+                }
+            }
+            foreach ($spellings as $spelling) {
+                array_push($patterns, $spelling, $spelling.' %', '% '.$spelling.' %', '% '.$spelling);
+            }
+        }
+
+        return array_values(array_unique($patterns));
     }
 
     /** Small letters without accents, one space between the words. Letters of other scripts than Latin, Greek and Cyrillic stay. */

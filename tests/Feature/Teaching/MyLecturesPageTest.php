@@ -39,7 +39,7 @@ class MyLecturesPageTest extends TestCase
             $this->assertStringContainsString(e(ProposalStatus::OUTCOME_MESSAGES[$outcome]), $html);
         }
         $this->assertSame([
-            'needs_changes' => 'The lecture team asks you to revise the proposal, then send it again. Feedback, if there is any, stands below.',
+            'needs_changes' => 'The lecture team asks you to revise the proposal. See the feedback below, if there is any, then send it again.',
             'declined' => 'The proposal was not selected for this autumn. Thank you for offering it.',
             'deferred' => 'The lecture team would like the lecture in the next autumn series. You do not need to propose it again.',
             'withdrawn' => 'You withdrew this proposal.',

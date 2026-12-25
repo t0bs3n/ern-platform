@@ -12,6 +12,7 @@ use App\Models\RestoreRoleDifference;
 use App\Models\Submission;
 use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
+use App\Models\SystemValue;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -216,6 +217,8 @@ class RestoreSubmissionsTest extends TestCase
     public function test_waiting_decisions_are_unmarked(): void
     {
         $row = $this->saved('accept', null, ['send_requested_at' => now(), 'send_requested_by' => $this->editor->id, 'send_failures' => 2]);
+        SystemValue::put(SystemValue::DECISIONS_UNCONFIRMED_AT, now()->toIso8601String());
+        SystemValue::put(SystemValue::DECISIONS_WAIT_UNTIL, now()->addHour()->toIso8601String());
         $file = $this->backup();
 
         $output = $this->restore($file);
@@ -225,6 +228,7 @@ class RestoreSubmissionsTest extends TestCase
         $this->assertNull($row->send_requested_by);
         $this->assertSame(0, $row->send_failures);
         $this->assertNull($row->sent_at);
+        $this->assertFalse(DecisionSender::isPaused());
         $this->assertStringContainsString('Decisions waiting to be sent: 1 (press Send again after checking).', $output);
     }
 

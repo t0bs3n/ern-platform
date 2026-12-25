@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Console;
 
+use App\Conference\DecisionSender;
 use App\Enums\Role;
 use App\Models\ContentLog;
 use App\Models\Submission;
@@ -456,5 +457,19 @@ class SendDecisionsCommandTest extends TestCase
         $this->assertCount(5, $rows);
         $this->actingAs($this->editor)->get('/admin/conference/ernc28/submissions')->assertOk()->assertDontSee('Paused: the mail server');
         $this->assertSame(0, SystemValue::where('key', 'like', 'decisions_%')->count());
+    }
+
+    public function test_an_unconfirmed_decision_of_long_ago_does_not_count(): void
+    {
+        SystemValue::put(SystemValue::DECISIONS_UNCONFIRMED_AT, now()->subDays(2)->toIso8601String());
+        $this->waiting();
+        $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+        $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+        $this->transport->failure = fn () => $e;
+
+        $this->runJob();
+
+        $this->assertSame(1, SubmissionDecision::where('send_failures', '>=', 3)->count());
+        $this->assertFalse(DecisionSender::isPaused());
     }
 }

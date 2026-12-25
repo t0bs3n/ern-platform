@@ -2,13 +2,16 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Conference\DecisionSender;
 use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\ContentLog;
 use App\Models\Submission;
 use App\Models\SubmissionDecision;
+use App\Models\SystemValue;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Tests\Support\SendsDecisions;
 use Tests\TestCase;
 
@@ -214,5 +217,26 @@ class SendAllDecisionsTest extends TestCase
 
         $this->assertNotNull($here->fresh()->send_requested_at);
         $this->assertNull($elsewhere->fresh()->send_requested_at);
+    }
+
+    /** R1-86: during a pause the answer says so, and one confirmed "Send to the author" ends the pause. */
+    public function test_send_all_during_a_pause_says_so_and_a_confirmed_one_ends_it(): void
+    {
+        $this->finished();
+        $this->saved('accept');
+        $other = $this->another();
+        $this->saved('accept', $other);
+        SystemValue::put(SystemValue::DECISIONS_UNCONFIRMED_AT, now()->toIso8601String());
+        SystemValue::put(SystemValue::DECISIONS_WAIT_UNTIL, now()->addHour()->toIso8601String());
+
+        $this->actingAs($this->editor)->post($this->sendAllUrl())
+            ->assertSessionHas('status', 'Saved for sending: 2 decisions. Sending is paused, because the mail server did not confirm the last e-mails. It tries again within an hour.');
+        Artisan::call('ern:send-decisions');
+        $this->assertCount(0, $this->transport->messages);
+
+        $this->actingAs($this->editor)->post($this->sendUrl($other), $this->seen($other))->assertSessionHas('status', 'Sent to the corresponding author.');
+        $this->assertFalse(DecisionSender::isPaused());
+        Artisan::call('ern:send-decisions');
+        $this->assertCount(2, $this->transport->messages);
     }
 }
