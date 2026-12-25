@@ -581,6 +581,7 @@ class AnonymizeMemberTest extends TestCase
             $submission = Submission::factory()->create(['conference_id' => $conference->id, 'user_id' => $person->id]);
             SubmissionReview::factory()->create(['submission_id' => $submission->id, 'reviewer_id' => $person->id]);
             DB::table('submission_editor_conflicts')->insert(['submission_id' => Submission::factory()->create(['conference_id' => $conference->id])->id, 'user_id' => $person->id]);
+            DB::table('conference_abstract_agreements')->insert(['conference_abstract_id' => $talk->id, 'agreed' => true, 'changed_by' => $person->id]);
             LectureProposal::factory()->create(['user_id' => $person->id]);
             $person->savedPublications()->attach(Publication::factory()->create()->id);
             ConferenceAbstractClaim::query()->forceCreate(['conference_abstract_id' => $talk->id, 'user_id' => $person->id, 'author_position' => $i + 1, 'author_name' => 'Invented '.$i, 'status' => 'open']);
@@ -595,7 +596,7 @@ class AnonymizeMemberTest extends TestCase
             return array_filter($rows);
         };
         $before = $state();
-        foreach (['assembly_votes.subject_user_id', 'assembly_candidates.user_id', 'assembly_attendance.user_id', 'submissions.user_id', 'submission_reviews.reviewer_id', 'submission_editor_conflicts.user_id', 'lecture_proposals.user_id', 'conference_abstract_claims.user_id'] as $reference) {
+        foreach (['assembly_votes.subject_user_id', 'assembly_candidates.user_id', 'assembly_attendance.user_id', 'submissions.user_id', 'submission_reviews.reviewer_id', 'submission_editor_conflicts.user_id', 'lecture_proposals.user_id', 'conference_abstract_claims.user_id', 'conference_abstract_agreements.changed_by'] as $reference) {
             $this->assertArrayHasKey($reference, $before);
         }
 
