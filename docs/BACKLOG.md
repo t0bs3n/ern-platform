@@ -886,6 +886,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The three open points of the check of 25 December 2026, see `docs/briefs/R1-84.md`. One new column, `researchers.released_at`.
 - Test: Each point has a test. Every rule in the code that limits a step to one member, vote, submission or unit is taken out once, to see whether a test notices.
 
+### [x] R1-85 Tests for two deletion rules (2026-12-25)
+- Needs: R1-84
+- Can: Nobody sees a difference. A mistake in the deletion of old submissions and lecture proposals is noticed before it reaches the site.
+- Do: Tests for the due day of revisions and for proposals with an outcome, one sentence in `docs/DATA_MODEL.md`. See `docs/briefs/R1-85.md`.
+- Test: Each rule is broken once, and the new test notices.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.
