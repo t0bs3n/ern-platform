@@ -374,7 +374,6 @@ The platform collects no date of birth, postal address or phone number, although
 - **"Report a Concern", before the site goes live.** The page now says: "The Ombudsperson shares your report with the ERN executive committee or with authorities only if you agree, or if the law requires it." Ask the Ombudsperson to confirm the sentence. A report without a name cannot be asked back about, so the Ombudsperson may want a hint that a person can agree in the report itself.
 - **After the next upload to staging,** look at "About Us": the board of 2027, and four new names under "Former ERN Board Members". A list that somebody changed on staging is left as it is; then change it under Content, People.
 - **The call for ERNC27 names three people as "ERN Board" who stepped down** (Nicolas Besombes, Tom Brock, Joanne Donoghue, under "Scientific Committee"). Does the committee change, or only the words "ERN Board"?
-- **Two board members also stand under "Governance & Volunteers"** (Cameron Vanloo and David Micallef). Do they keep these tasks? If not, delete the entries under Content, People.
 - **Introduction, review, facts and video link of a conference** have no form yet. Needed by November 2027, before ERNC27 becomes a past conference.
 
 ## Decisions the board still owes
