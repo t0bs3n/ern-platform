@@ -196,6 +196,9 @@ class ImportLiterature extends Command
         $this->line('Objections in this file that are new: '.$counts['objected']);
         $this->line('Known people with changes: '.$counts['updated']);
         $this->line('Known people without changes: '.$counts['unchanged']);
+        if ($counts['held_again'] > 0) {
+            $this->line('Known people hidden now, because their new name could be somebody who objected: '.$counts['held_again'].'. Look at them under Database, People, "To check".');
+        }
         if ($plan['foreign'] !== []) {
             $this->line('Same id or ORCID, but not the same name and ORCID (name and institution left as they are, check by hand before the works): rows '.$this->numbers($plan['foreign']));
         }

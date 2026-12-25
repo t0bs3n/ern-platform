@@ -61,10 +61,16 @@ final class MemberListCsv
         ]);
     }
 
-    /** A leading =, +, -, @, tab or carriage return would start a formula in Excel: add an apostrophe. */
+    /**
+     * A leading =, +, -, @, tab or carriage return would start a formula in Excel: add an apostrophe. The same after a semicolon or
+     * a line break inside the text (R1-83): a German Excel splits a file with commas at the semicolons, so a new cell can start there.
+     */
     public static function safe(?string $value): string
     {
         $value = (string) $value;
+        // A text that is not valid UTF-8 is checked byte by byte.
+        $value = preg_replace('/([;\n\r][\s\x{00A0}\x{3000}"]*)(?=[=+\-@＝＋－＠])/u', "$1'", $value)
+            ?? (string) preg_replace('/([;\n\r][\s"]*)(?=[=+\-@])/', "$1'", $value);
         if ($value === '' || in_array($value[0], ["\t", "\r"], true)) {
             return $value === '' ? '' : "'".$value;
         }

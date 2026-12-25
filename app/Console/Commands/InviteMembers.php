@@ -33,7 +33,19 @@ class InviteMembers extends Command
         if ($this->refusesOutsideLive()) {
             return self::FAILURE;
         }
+        try {
+            return $this->invite();
+        } catch (Throwable $e) {
+            // The output is a public log on GitHub, and a database error names the server, the user and the database (R1-83).
+            rescue(fn () => Log::error('The invitations stopped.', ['error' => $e::class]), report: false);
+            $this->error('The invitations stopped, probably because the database did not answer. Look in the member list who has an invitation, then run again.');
 
+            return self::FAILURE;
+        }
+    }
+
+    private function invite(): int
+    {
         // The pause and the batch sizes are made for the hosting's mail server. Any other mailer would
         // swallow the invitations (log) or send them somewhere else.
         if (config('mail.default') !== 'smtp') {

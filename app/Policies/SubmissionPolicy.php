@@ -60,7 +60,7 @@ class SubmissionPolicy
     public function declareEditorConflict(User $user, Submission $submission): bool|Response
     {
         if (! $user->hasRole(Role::FinalEditor)) {
-            return false;
+            return $submission->isDraft() ? Response::denyAsNotFound() : false;
         }
 
         return SubmissionConflicts::declared($user, $submission) ?: $this->view($user, $submission);
@@ -70,7 +70,7 @@ class SubmissionPolicy
     public function clearEditorConflict(User $user, Submission $submission): bool|Response
     {
         if (! $user->hasRole(Role::Admin) || $user->hasRole(Role::FinalEditor)) {
-            return false;
+            return $submission->isDraft() ? Response::denyAsNotFound() : false;
         }
 
         return $this->view($user, $submission);

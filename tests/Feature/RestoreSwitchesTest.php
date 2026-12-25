@@ -7,6 +7,7 @@ use App\Backup\SqlDumper;
 use App\Backup\UnfinishedRestore;
 use App\Enums\Role;
 use App\Members\EndMembership;
+use App\Members\MailingRecipients;
 use App\Members\MemberSwitches;
 use App\Members\ProfilePhoto;
 use App\Models\Researcher;
@@ -634,5 +635,109 @@ class RestoreSwitchesTest extends TestCase
         foreach (['Rafael', 'Monteiro', 'invented-', 'example.test'] as $personal) {
             $this->assertStringNotContainsString($personal, $out);
         }
+    }
+
+    /** R1-83: whoever left after the backup would be a member again, get e-mails and vote, and nobody would know. */
+    public function test_a_request_to_leave_and_invitations_by_post_from_after_the_backup_are_kept_with_their_time(): void
+    {
+        $other = $this->person('Selma', self::ON);
+        $file = $this->backup();
+        $asked = now()->toDateTimeString();
+        $this->member->forceFill(['membership_end_requested_at' => $asked])->save();
+        $other->forceFill(['invite_by_post' => true, 'invite_by_post_at' => $asked])->save();
+
+        $out = $this->restore($file);
+
+        $this->assertSame($asked, $this->member->fresh()->membership_end_requested_at->toDateTimeString());
+        $this->assertFalse((bool) $this->member->fresh()->invite_by_post);
+        $this->assertNull($other->fresh()->membership_end_requested_at);
+        $this->assertTrue($other->fresh()->invite_by_post);
+        $this->assertSame($asked, $other->fresh()->invite_by_post_at->toDateTimeString());
+        $this->same(self::ON, $other);
+        $this->assertStringContainsString('Requests to end the membership put back: 1. Invitations by post switched on again: 1.', $out);
+        $this->assertStringNotContainsString('Rafael', $out);
+        $this->assertSame([$other->id], (new MailingRecipients)->query()->whereIn('id', [$this->member->id, $other->id])->pluck('id')->all());
+    }
+
+    public function test_a_request_to_leave_survives_a_failed_restore_and_a_request_in_the_backup_keeps_its_own_time(): void
+    {
+        $other = $this->person('Selma', self::ON);
+        $early = now()->toDateTimeString();
+        $other->forceFill(['membership_end_requested_at' => $early])->save();
+        $file = $this->backup();
+        $asked = now()->toDateTimeString();
+        $this->member->forceFill(['membership_end_requested_at' => $asked])->save();
+
+        $this->restore($this->brokenBackup(), 1);
+        $out = $this->restore($file);
+
+        $this->assertSame($asked, $this->member->fresh()->membership_end_requested_at->toDateTimeString());
+        $this->assertSame($early, $other->fresh()->membership_end_requested_at->toDateTimeString());
+        $this->assertStringContainsString('Requests to end the membership put back: 1.', $out);
+    }
+
+    private function asks(User $user, bool $asks = true): string
+    {
+        $at = $asks ? now()->toDateTimeString() : null;
+        $user->forceFill(['membership_end_requested_at' => $at, 'invite_by_post' => $asks, 'invite_by_post_at' => $at])->save();
+        $this->travel(1)->minutes();
+
+        return (string) $at;
+    }
+
+    public function test_undoing_a_wrong_restore_does_not_bring_back_a_request_that_was_closed(): void
+    {
+        $this->asks($this->member);
+        $wrong = $this->backup();
+        $this->asks($this->member, false);
+        $right = $this->backup();
+
+        $out = $this->restore($wrong);
+        $this->assertNotNull($this->member->fresh()->membership_end_requested_at);
+        $this->assertStringContainsString('not so before the restore: 1 members marked as leaving, 1 members with invitations by post.', $out);
+
+        $out = $this->restore($right);
+        $this->assertNull($this->member->fresh()->membership_end_requested_at);
+        $this->assertFalse((bool) $this->member->fresh()->invite_by_post);
+        $this->assertStringContainsString('put back: 0. Invitations by post switched on again: 0.', $out);
+        $this->assertStringContainsString('are not in this backup, although it is newer: 1.', $out);
+        $this->assertStringNotContainsString('not so before the restore', $out);
+    }
+
+    public function test_a_request_that_was_closed_and_sent_again_has_its_new_time(): void
+    {
+        $this->asks($this->member);
+        $file = $this->backup();
+        $this->asks($this->member, false);
+        $again = $this->asks($this->member);
+
+        $out = $this->restore($file);
+        $this->assertSame($again, $this->member->fresh()->membership_end_requested_at->toDateTimeString());
+        $this->assertSame($again, $this->member->fresh()->invite_by_post_at->toDateTimeString());
+        $this->assertStringNotContainsString('not so before the restore', $out);
+    }
+
+    public function test_a_request_of_a_member_who_is_missing_in_the_first_backup_comes_back_with_the_newer_one(): void
+    {
+        $old = $this->backup();
+        $new = $this->person('Selma', self::ON);
+        $newer = $this->backup();
+        $asked = $this->asks($new);
+
+        $this->restore($old);
+        $this->restore($newer);
+        $this->assertSame($asked, $new->fresh()->membership_end_requested_at->toDateTimeString());
+    }
+
+    public function test_the_output_says_when_requests_to_leave_may_be_missing(): void
+    {
+        $file = $this->backup();
+        $this->assertStringNotContainsString('may be missing. Compare the members', $this->restore($file));
+
+        DB::table('users')->update(self::OFF);
+        $file = $this->backup();
+        Artisan::call('db:wipe', ['--force' => true]);
+        // Nobody has anything to hide, and still nobody knows who asked to leave.
+        $this->assertStringContainsString('Requests to end a membership and to get invitations by post may be missing.', $this->restore($file));
     }
 }

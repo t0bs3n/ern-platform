@@ -326,3 +326,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-24 R1-51: The link for a new password no longer holds the e-mail address, the news feed survives odd characters, and both public feeds may be kept for 15 minutes.
 - 2026-12-24 R1-81: Broken characters and double clicks end in a sentence, never in an error page, and a double click sends a form once.
 - 2026-12-24 R1-82: Three rules that were written twice are written once. Nothing visible changes.
+- 2026-12-25 R1-83: Repairs of the second deep review: the temporary address of live, unusable e-mail addresses, requests to leave after a restore, objections in the atlas, and 13 smaller points.

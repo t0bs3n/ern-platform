@@ -84,6 +84,7 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
   | `APP_ENV` | `production` |
   | `APP_DEBUG` | `false` |
   | `APP_URL` | `https://esportsresearch.net` (already now) |
+  | `ERN_TEMPORARY_HOST` | `live.esportsresearch.net`, without `https://`. A new line. Without it the site answers "400" at the temporary address and step 14 ends red. It stays until step 42, because the way back needs it |
   | `APP_KEY`, `ERN_ERASURE_KEY` | Leave empty. The first upload makes them |
   | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | The **new** database |
   | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | The platform mailbox |
@@ -144,7 +145,7 @@ Start about 09:00. **No upload on this day.**
 - [ ] **39. Every day of the first week:** the System page, "Needs attention", and what members write.
 - [ ] **40. Delete the dates of birth** from the old member list, wherever it is kept.
 - [ ] **41. After 14 days, decide:** does the old website go for good? See "The old website".
-- [ ] **42. Then:** remove the address `live.esportsresearch.net`. **Only the address, never the folder `ern-live`:** that folder is the live site. The next steps of the releases follow: R8-26, R2-26, R3-31, R4-31, R5-28, R6-21, R8-30. Leave two weeks between them.
+- [ ] **42. Then:** remove the line `ERN_TEMPORARY_HOST` from `ern-live/shared/.env` and run "Deploy to live" once, so that this takes effect. After that, remove the address `live.esportsresearch.net`. **Only the address, never the folder `ern-live`:** that folder is the live site. The next steps of the releases follow: R8-26, R2-26, R3-31, R4-31, R5-28, R6-21, R8-30. Leave two weeks between them.
 
 ## The way back
 

@@ -78,8 +78,9 @@ TXT;
 
         return [
             'model' => self::model(),
-            'max_tokens' => 200,
-            'temperature' => 0,
+            // The model thinks before it answers, and that counts here too. A temperature is refused (R1-83).
+            'max_tokens' => 2000,
+            'output_config' => ['effort' => 'low'],
             'system' => self::system(),
             'messages' => [['role' => 'user', 'content' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)]],
         ];
@@ -110,9 +111,9 @@ TXT;
         if ($status === 401 || $status === 403) {
             return ClassifierResult::failed(self::E_KEY, true, false);
         }
-        if ($status === 404) {
-            // Usually a mistyped model name: the same for every article, so stop and count nothing.
-            return ClassifierResult::failed('The article check answered with error 404.', true, false);
+        if (in_array($status, [400, 402, 404], true)) {
+            // The form of the request, the bill or a mistyped model name: the same for every article, so stop and count nothing.
+            return ClassifierResult::failed('The article check answered with error '.$status.'.', true, false);
         }
         if ($status >= 500) {
             return ClassifierResult::failed('The article check answered with error '.$status.'.', true, true);
@@ -128,9 +129,12 @@ TXT;
         }
         $text = null;
         if (is_array($body) && ($body['stop_reason'] ?? null) === 'end_turn' && is_array($body['content'] ?? null)) {
-            $first = $body['content'][0] ?? null;
-            if (is_array($first) && ($first['type'] ?? null) === 'text' && is_string($first['text'] ?? null)) {
-                $text = $first['text'];
+            // The answer can begin with blocks of the type "thinking".
+            foreach ($body['content'] as $block) {
+                if (is_array($block) && ($block['type'] ?? null) === 'text' && is_string($block['text'] ?? null)) {
+                    $text = $block['text'];
+                    break;
+                }
             }
         }
         $parsed = $text === null ? null : self::parse($text);

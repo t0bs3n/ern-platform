@@ -459,4 +459,20 @@ class DeleteOldSubmissionsTest extends TestCase
         $this->assertCount(1, $events);
         $this->assertSame('0 0 * * *', $events->first()->expression);
     }
+
+    /** R1-83: the 30 days after the deadline are for drafts only, whatever else happened to the submission. */
+    public function test_nothing_but_a_draft_goes_30_days_after_the_deadline(): void
+    {
+        $conference = $this->conference(['submission_deadline_at' => '2027-03-01 12:00:00']);
+        $draft = $this->sub($conference, Submission::DRAFT);
+        $others = array_map(fn (string $status) => $this->sub($conference, $status), [Submission::SUBMITTED, Submission::REVISING, Submission::REVISED, Submission::ACCEPTED, Submission::REJECTED]);
+
+        $this->travelTo('2027-04-15 12:00:00');
+        $this->runJob();
+
+        $this->assertFalse($this->exists($draft));
+        foreach ($others as $other) {
+            $this->assertTrue($this->exists($other), $other->status);
+        }
+    }
 }

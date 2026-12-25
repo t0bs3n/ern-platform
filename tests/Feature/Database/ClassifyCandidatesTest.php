@@ -14,6 +14,7 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event as Events;
@@ -179,7 +180,7 @@ class ClassifyCandidatesTest extends TestCase
         $this->artisan('ern:classify-candidates');
         $this->assertSame(1, $c->refresh()->classify_attempts);
         $c->delete();
-        foreach ([400, 404, 413, 422] as $status) {
+        foreach ([413, 422] as $status) {
             $c = $this->candidate();
             Http::fake(['api.anthropic.com/*' => Http::response(['error' => 'x'], $status)]);
             $this->artisan('ern:classify-candidates');
@@ -465,7 +466,10 @@ class ClassifyCandidatesTest extends TestCase
             $body = $request->data();
             $keys = array_keys($body);
             sort($keys);
-            $this->assertSame(['max_tokens', 'messages', 'model', 'system', 'temperature'], $keys);
+            // No temperature: the model refuses it (R1-83).
+            $this->assertSame(['max_tokens', 'messages', 'model', 'output_config', 'system'], $keys);
+            $this->assertSame(['effort' => 'low'], $body['output_config']);
+            $this->assertGreaterThanOrEqual(1024, $body['max_tokens'], 'Thinking counts here too.');
             $this->assertSame('claude-haiku-5-5', $body['model']);
             $this->assertSame(Classifier::system(), $body['system']);
             $this->assertCount(1, $body['messages']);
@@ -525,5 +529,37 @@ class ClassifyCandidatesTest extends TestCase
         $this->assertStringNotContainsString(self::KEY, PublicationCandidate::query()->get()->toJson());
         $page = $this->actingAs($lead)->get('/admin/database/queue')->assertOk()->getContent();
         $this->assertStringNotContainsString(self::KEY, $page);
+    }
+
+    /** R1-83: the same for every article, so no article may lose one of its three attempts. */
+    public function test_a_refused_request_or_an_unpaid_bill_stops_the_run_and_counts_no_attempt(): void
+    {
+        $this->on();
+        foreach ([400, 402] as $status) {
+            Http::swap(new Factory);
+            Http::fake(['api.anthropic.com/*' => Http::response(['error' => ['message' => 'secret detail']], $status)]);
+            PublicationCandidate::query()->delete();
+            PublicationCandidate::factory()->count(3)->create();
+
+            $this->artisan('ern:classify-candidates')->assertSuccessful();
+
+            Http::assertSentCount(1);
+            $this->assertSame(0, (int) PublicationCandidate::query()->sum('classify_attempts'));
+            $this->assertSame('The article check answered with error '.$status.'.', ClassifierStatus::lastError());
+        }
+    }
+
+    public function test_an_answer_that_begins_with_thinking_is_read(): void
+    {
+        $this->on();
+        $answer = self::answer(self::good());
+        array_unshift($answer['content'], ['type' => 'thinking', 'thinking' => '', 'signature' => 'x']);
+        Http::fake(['api.anthropic.com/*' => Http::response($answer)]);
+        $candidate = $this->candidate();
+
+        $this->artisan('ern:classify-candidates');
+
+        $this->assertTrue((bool) $candidate->refresh()->esports);
+        $this->assertNotNull($candidate->classified_at);
     }
 }

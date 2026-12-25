@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\ConcernController;
+use App\Models\SystemValue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Symfony\Component\HttpFoundation\Request;
 use Tests\TestCase;
@@ -66,6 +68,51 @@ class CookiesAndHeadersTest extends TestCase
         $this->get('https://next.esportsresearch.net/')->assertOk();
         $this->get('https://esportsresearch.net/')->assertStatus(400);
         $this->get('https://evil.example/')->assertStatus(400);
+    }
+
+    /** R1-83: before the domain moves, live is reached at a temporary address, while APP_URL is the final one already. */
+    public function test_the_temporary_address_works_for_pages_sign_in_and_the_scheduled_job_and_only_while_it_is_set(): void
+    {
+        $token = str_repeat('t', 64);
+        $this->app->instance('env', 'production');
+        config(['app.url' => 'https://esportsresearch.net', 'ern.schedule_token' => $token]);
+        $this->get('https://live.esportsresearch.net/')->assertStatus(400);
+
+        config(['ern.temporary_host' => 'live.esportsresearch.net']);
+        $this->get('https://live.esportsresearch.net/')->assertOk();
+        $this->get('https://live.esportsresearch.net/members/sign-in')->assertOk()->assertSee('action="https://live.esportsresearch.net/', false);
+        // With a wrong token: the host is accepted, and the real scheduler does not start and leave values behind for other tests.
+        $this->get('https://live.esportsresearch.net/system/run-schedule/'.str_repeat('x', 64))->assertNotFound();
+        $this->assertNull(SystemValue::query()->find(SystemValue::LAST_SCHEDULED_RUN));
+        $this->get('https://esportsresearch.net/')->assertOk();
+        foreach (['evil.example', 'x.live.esportsresearch.net', 'next.esportsresearch.net', 'liveXesportsresearch.net', 'www.esportsresearch.net'] as $host) {
+            $this->get('https://'.$host.'/')->assertStatus(400);
+        }
+    }
+
+    public function test_typed_text_is_shown_again_at_the_temporary_address_too(): void
+    {
+        config(['app.url' => 'https://esportsresearch.net']);
+        $from = fn (string $origin) => ConcernController::isSameSite(\Illuminate\Http\Request::create('https://esportsresearch.net/', 'POST', server: ['HTTP_ORIGIN' => $origin]));
+        $this->assertFalse($from('https://live.esportsresearch.net'));
+
+        config(['ern.temporary_host' => 'live.esportsresearch.net']);
+        $this->assertTrue($from('https://live.esportsresearch.net'));
+        $this->assertTrue($from('https://esportsresearch.net'));
+        foreach (['http://live.esportsresearch.net', 'https://live.esportsresearch.net:8443', 'https://next.esportsresearch.net', 'https://evil.example', 'null'] as $origin) {
+            $this->assertFalse($from($origin), $origin);
+        }
+    }
+
+    public function test_a_wrong_temporary_address_opens_nothing(): void
+    {
+        $this->app->instance('env', 'production');
+        config(['app.url' => 'https://esportsresearch.net']);
+        foreach (['evil.example' => 'evil.example', '.*' => 'evil.example', 'https://live.esportsresearch.net' => 'live.esportsresearch.net', 'live.esportsresearch.net.evil.example' => 'live.esportsresearch.net.evil.example'] as $value => $host) {
+            config(['ern.temporary_host' => $value]);
+            $this->get('https://'.$host.'/')->assertStatus(400);
+            $this->get('https://esportsresearch.net/')->assertOk();
+        }
     }
 
     public function test_the_system_page_shows_the_version_of_the_uploaded_release(): void

@@ -2,23 +2,20 @@
 
 namespace App\Members;
 
-use App\Auth\Permissions;
 use App\Enums\Role;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The members who hold a role that can change rights (R1-32), or read the names in submissions (reviewer and conference team, R5-19). A restore compares them before and after,
- * so a role that came back or went missing is noticed. Ids and role words only.
+ * The members who hold any role beyond "Member" (R1-32, every role since R1-83). A restore compares them before and after, so a role
+ * that came back or went missing is noticed. Ids and role words only.
  */
 final class PrivilegedRoles
 {
     /** @return list<string> */
     public static function watched(): array
     {
-        $roles = [Role::Admin, Role::FinalEditor, Role::Reviewer, Role::ConferenceTeam, ...Permissions::GATES['manage-members'], ...Permissions::GATES['administer']];
-
-        return array_values(array_unique(array_map(fn (Role $r) => $r->value, $roles)));
+        return array_values(array_map(fn (Role $role) => $role->value, array_filter(Role::cases(), fn (Role $role) => $role !== Role::Member)));
     }
 
     /**

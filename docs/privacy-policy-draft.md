@@ -582,7 +582,7 @@ It does not contain:
 - short-lived technical data: the session record, the coded limit counters, the technical error log, and backups;
 - reviews of your own abstracts (except the comments the final editor copied into the feedback you received), who reviewed them, decisions that were not sent, who decided, and the final editor's own decisions [applies once release 5 is live];
 - the records of admin actions (except your own role history, which the download holds), and for team accounts the coded network value of each sign-in (the times are in the download);
-- the record of a conflict of interest that the final editor declared for you as a reviewer, with its reason; ask the board for it [applies once release 5 is live];
+- the note that you, as final editor, declared a conflict of interest for an abstract (only that you did, no reason is stored); ask the board for it [applies once release 5 is live];
 - lecture proposals and abstracts that you sent without signing in: they belong to an e-mail address, not to your account. Use the private link in the e-mails you received, or write to us;
 - anything about how you voted (the platform does not know it), your name in the results of assemblies, and the list of members an e-mail could not reach. The results are on the assembly pages; ask the board for the rest;
 - your password and two-factor codes (only the date two-factor was switched on).

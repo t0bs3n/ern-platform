@@ -42,6 +42,9 @@ class SqlDumper
             }
         };
 
+        // The framework opens a new connection by itself when the old one is lost. The rest would then be read outside the snapshot,
+        // and a row could be missing without a word (R1-83).
+        $connection = $mysql ? $this->connectionId() : null;
         // On MySQL all tables are read from one consistent snapshot, so rows written during the
         // backup cannot leave references to rows the backup does not have.
         if ($mysql) {
@@ -50,11 +53,19 @@ class SqlDumper
         }
         try {
             $this->writeAll($write, $mysql);
+            if ($mysql && $this->connectionId() !== $connection) {
+                throw new RuntimeException('The database connection was lost during the backup.');
+            }
         } finally {
             if ($mysql) {
                 $this->db->statement('COMMIT');
             }
         }
+    }
+
+    private function connectionId(): int
+    {
+        return (int) $this->db->selectOne('SELECT CONNECTION_ID() AS id')->id;
     }
 
     /** @param \Closure(string): void $write */

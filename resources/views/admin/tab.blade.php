@@ -96,7 +96,7 @@
                 <p class="x-small" style="margin:.25rem 0 0">Ended memberships applied again: {{ $lastRestoreReapplied }}.</p>
                 <h3 style="margin:1rem 0 .5rem;font-size:1rem;font-weight:600">Roles that differ from before the restore</h3>
                 @if ($roleDifferences->isEmpty())
-                    <p class="x-small x-muted" style="margin:0">No admin, final editor, member-management, reviewer or conference team role differs from before the restore.</p>
+                    <p class="x-small x-muted" style="margin:0">No role except Member differs from before the restore.</p>
                 @else
                     <ul class="x-list">
                         @foreach ($roleDifferences as $difference)

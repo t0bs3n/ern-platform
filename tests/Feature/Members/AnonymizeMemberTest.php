@@ -565,4 +565,42 @@ class AnonymizeMemberTest extends TestCase
         $this->assertSame('keep', AnonymizeMember::REFERENCES['submission_decisions.send_requested_by']);
         $this->assertSame($editor->id, $row->fresh()->send_requested_by);
     }
+
+    /** R1-83: every row of somebody else stays exactly as it is, in every table where the leaving member has one too. */
+    public function test_ending_a_membership_changes_nothing_of_another_member(): void
+    {
+        [$assembly, $member, $other, , , $election] = $this->voteSetUp();
+        $conference = Conference::factory()->create();
+        $talk = ConferenceAbstract::factory()->create(['conference_id' => $conference->id]);
+        foreach ([$member, $other] as $i => $person) {
+            (new AssemblyVote)->forceFill(['assembly_id' => $assembly->id, 'position' => 5 + $i, 'kind' => 'question', 'topic' => 'general', 'title' => 'Invented', 'majority' => 'simple', 'status' => AssemblyVote::DRAFT, 'subject_user_id' => $person->id])->save();
+            AssemblyCandidate::query()->where('user_id', $person->id)->delete();
+            (new AssemblyCandidate)->forceFill(['vote_id' => $election->id, 'user_id' => $person->id, 'name' => 'Invented '.$i, 'position' => 7 + $i])->save();
+            AssemblyAttendance::query()->where('user_id', $person->id)->delete();
+            (new AssemblyAttendance)->forceFill(['assembly_id' => $assembly->id, 'user_id' => $person->id, 'name' => 'Invented '.$i, 'kind' => 'ordinary', 'checked_in_at' => now()])->save();
+            $submission = Submission::factory()->create(['conference_id' => $conference->id, 'user_id' => $person->id]);
+            SubmissionReview::factory()->create(['submission_id' => $submission->id, 'reviewer_id' => $person->id]);
+            LectureProposal::factory()->create(['user_id' => $person->id]);
+            $person->savedPublications()->attach(Publication::factory()->create()->id);
+            ConferenceAbstractClaim::query()->forceCreate(['conference_abstract_id' => $talk->id, 'user_id' => $person->id, 'author_position' => $i + 1, 'author_name' => 'Invented '.$i, 'status' => 'open']);
+        }
+        $state = function () use ($other): array {
+            $rows = ['users' => DB::table('users')->where('id', $other->id)->get()->toArray()];
+            foreach (array_keys(AnonymizeMember::REFERENCES) as $reference) {
+                [$table, $column] = explode('.', $reference);
+                $rows[$reference] = DB::table($table)->where($column, $other->id)->get()->toArray();
+            }
+
+            return array_filter($rows);
+        };
+        $before = $state();
+        foreach (['assembly_votes.subject_user_id', 'assembly_candidates.user_id', 'assembly_attendance.user_id', 'submissions.user_id', 'submission_reviews.reviewer_id', 'lecture_proposals.user_id', 'conference_abstract_claims.user_id'] as $reference) {
+            $this->assertArrayHasKey($reference, $before);
+        }
+
+        app(AnonymizeMember::class)($member, now());
+
+        $this->assertEquals($before, $state());
+        $this->assertSame(0, DB::table('submissions')->where('user_id', $member->id)->count());
+    }
 }

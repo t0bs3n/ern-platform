@@ -95,7 +95,7 @@ class SpeakerPermissionsAccessTest extends TestCase
         $route = $this->app['router']->getRoutes()->getByName('teaching.my-lectures.permissions');
         $this->assertContains('auth', $route->gatherMiddleware());
         $this->assertContains('can:use-member-area', $route->gatherMiddleware());
-        $this->assertSame('[0-9]+', $route->wheres['id']);
+        $this->assertSame('[0-9]{1,18}', $route->wheres['id']);
 
         $user = User::factory()->create();
         $p = LectureProposal::factory()->create(['step' => 3, 'user_id' => $user->id]);

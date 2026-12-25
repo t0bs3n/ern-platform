@@ -402,4 +402,22 @@ class SubmissionRevisionTest extends TestCase
 
         $this->assertSame(['Methods'], SubmissionRevision::changedParts($row->fresh()));
     }
+
+    /** R1-83: the team can empty the list of strands after the call. A revision keeps the strand it was sent in with. */
+    public function test_a_revision_keeps_its_strand_when_the_list_was_changed_or_emptied(): void
+    {
+        foreach ([[], ['Another strand']] as $strands) {
+            [$row, $token] = $this->makeRevising();
+            $row->conference->forceFill(['submission_strands' => $strands])->save();
+            $fields = $this->revisionFields(['sub_strand' => $row->strand]);
+
+            $this->act($token, $fields, 'revision-edit')->assertOk()->assertSee('<option value="'.$row->strand.'" selected', false);
+            $this->act($token, $this->revisionFields(['sub_strand' => 'Never offered']), 'revision-submit')->assertStatus(422);
+            $this->act($token, $fields, 'revision-preview')->assertOk();
+            $this->act($token, $fields, 'revision-submit')->assertOk();
+
+            $this->assertSame(Submission::REVISED, $row->fresh()->status);
+            $this->assertSame($row->strand, $row->fresh()->strand);
+        }
+    }
 }

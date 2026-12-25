@@ -6,7 +6,7 @@ You open the repository in Claude Code and type `/build`. Claude then works thro
 
 ## Where to run it
 
-The code lives in a private GitHub repository. You can work on it in two ways, and you can switch between them at any time, because everything Claude finishes is saved to GitHub.
+The code lives in a public GitHub repository: everybody can read it, so nothing confidential goes in. You can work on it in two ways, and you can switch between them at any time, because everything Claude finishes is saved to GitHub.
 
 | Way | Good for | What you need |
 |---|---|---|

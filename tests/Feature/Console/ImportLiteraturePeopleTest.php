@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Console;
 
+use App\Atlas\BuildStatus;
 use App\Atlas\ImportPeople;
 use App\Atlas\LiteraturePeopleFile;
 use App\Atlas\Objection;
@@ -10,6 +11,7 @@ use App\Backup\UnfinishedRestore;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Models\Researcher;
+use App\Models\SystemValue;
 use App\Models\User;
 use App\Teaching\WithdrawalRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -430,5 +432,50 @@ class ImportLiteraturePeopleTest extends TestCase
         [$code, $output] = $this->start('quarkfield');
         $this->assertSame(1, $code);
         $this->assertSame("This part does not exist. Use people, works, abstracts or links.\n", $output);
+    }
+
+    /** R1-83: the same person twice in the data. The second entry gets the first one's name only after the objection. */
+    public function test_a_known_person_whose_new_name_fits_an_objection_is_held(): void
+    {
+        $second = ['person' => 'p2', 'name' => 'Alexandra Sample', 'family_name' => 'Sample'];
+        $this->imported('people', [$this->person(), $this->person($second), $this->person(['person' => 'p3', 'name' => 'Bo Test', 'family_name' => 'Test'])]);
+        Objection::store($this->p('p1001'));
+        $file = [$this->person(['person' => 'p2', 'name' => 'Alexandra Sample-Example', 'family_name' => 'Sample-Example']), $this->person(['person' => 'p3', 'name' => 'Bo C. Test', 'family_name' => 'Test'])];
+        $objector = $this->p('p1001');
+        $objector->forceFill(['name' => 'Alexandra Example', 'family_name' => 'Example'])->save();
+
+        [, $trial] = $this->import('people', $file, dry: true);
+        $this->assertSame('shown', $this->p('p2')->state);
+        $epoch = SystemValue::where('key', BuildStatus::EPOCH)->value('value');
+        $output = $this->imported('people', $file);
+        // The files of the atlas that still name the person are closed at once.
+        $this->assertNotSame($epoch, SystemValue::where('key', BuildStatus::EPOCH)->value('value'));
+
+        foreach ([$trial, $output] as $text) {
+            $this->assertStringContainsString('because their new name could be somebody who objected: 1.', $text);
+            $this->assertStringNotContainsString('Alexandra', $text);
+        }
+        $this->assertSame(['held', 'shown'], [$this->p('p2')->state, $this->p('p3')->state]);
+        $this->assertSame('Alexandra Sample-Example', $this->p('p2')->name);
+        $this->assertFalse(People::isPublic($this->p('p2')));
+
+        // Released by hand: the same file, and a small correction of the name, do not hold the person again.
+        $this->p('p2')->forceFill(['state' => Researcher::SHOWN])->save();
+        $this->imported('people', $file);
+        $this->imported('people', [$this->person(['person' => 'p2', 'name' => 'Alexandra B. Sample-Example', 'family_name' => 'Sample-Example'])]);
+        $this->assertSame('shown', $this->p('p2')->state);
+    }
+
+    public function test_a_renamed_person_is_held_too_when_the_objection_comes_while_the_import_runs(): void
+    {
+        $this->imported('people', [$this->person(), $this->person(['person' => 'p2', 'name' => 'Kim Test', 'family_name' => 'Test'])]);
+        $import = new ImportPeople;
+        $this->p('p2')->forceFill(['name' => 'Alex Test', 'family_name' => 'Test'])->save();
+        $plan = $import->plan([2 => ['person' => 'p2', 'name' => 'Alex Test-Example', 'family_name' => 'Test-Example', 'institution' => null, 'orcid' => null, 'objected' => false]]);
+        $this->assertSame(0, $plan['counts']['held_again']);
+        Objection::store($this->p('p1001'));
+
+        $this->assertSame(1, $import->write($plan)['held_again']);
+        $this->assertSame('held', $this->p('p2')->state);
     }
 }

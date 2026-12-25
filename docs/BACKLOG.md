@@ -874,6 +874,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: One place for the limits of the two open forms, for the address in "Send me my link again", and for "twice in the file" in the imports of the literature. Nothing a visitor sees changes.
 - Test: All tests still pass.
 
+### [x] R1-83 Repairs of the second deep review (2026-12-25)
+- Needs: R1-82
+- Can: The move to live works under the temporary address, one unusable address no longer stops an e-mail to all members, and a request to leave survives a restore.
+- Do: The 17 points of the review of 25 December 2026, see `docs/briefs/R1-83.md`. No migration.
+- Test: Each repaired point has a test. The two points about the database connection and about "ü" and "u" are proven on MariaDB.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

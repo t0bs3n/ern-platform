@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
+use App\Rules\SendableAddress;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -22,7 +23,7 @@ class JoinRequest extends FormRequest
         return [
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'string', 'max:255', 'email:rfc'],
+            'email' => ['bail', 'required', 'string', 'max:255', 'email:rfc', new SendableAddress],
             'institution' => ['required', 'string', 'max:255'],
             'country' => ['required', 'string', 'max:100'],
             'city' => ['nullable', 'string', 'max:100'],

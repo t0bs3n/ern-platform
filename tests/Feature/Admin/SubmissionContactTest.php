@@ -359,4 +359,10 @@ class SubmissionContactTest extends TestCase
         $this->assertSame(['new.author@example.org'], $this->transport->messages[0]['recipients']);
         $this->assertNotNull(Conference::first());
     }
+
+    public function test_an_address_the_mail_server_cannot_use_is_refused(): void
+    {
+        $this->change(['email' => 'test@localhost'])->assertSessionHasErrors(['email' => 'Enter a valid e-mail address.']);
+        $this->untouched();
+    }
 }

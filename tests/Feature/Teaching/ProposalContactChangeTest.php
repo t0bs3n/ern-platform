@@ -259,4 +259,11 @@ class ProposalContactChangeTest extends TestCase
             $this->assertStringContainsString($sentence, $text);
         }
     }
+
+    public function test_an_address_the_mail_server_cannot_use_is_refused(): void
+    {
+        [$proposal] = $this->proposalWithToken(['email' => 'old@example.test']);
+        $this->change($proposal, ['email' => 'jörg@example.test'])->assertSessionHasErrors(['email' => 'Enter a valid e-mail address.']);
+        $this->assertSame('old@example.test', $proposal->fresh()->email);
+    }
 }

@@ -1118,4 +1118,55 @@ class BackupTest extends TestCase
         $this->assertDatabaseCount('publication_reports', 0);
         $this->assertDatabaseCount('password_reset_tokens', 0);
     }
+
+    /** R1-83: on a full disk `down` does not end with an error code, it throws. */
+    public function test_a_restore_stops_when_the_maintenance_page_throws(): void
+    {
+        $this->artisan('ern:backup-database');
+        User::factory()->create(['first_name' => 'Stays']);
+        app(Kernel::class)->registerCommand(new class extends Command
+        {
+            protected $signature = 'down {--retry=}';
+
+            public function handle(): int
+            {
+                // The half-written mark of a full disk.
+                app()->maintenanceMode()->activate([]);
+                throw new \RuntimeException('No space left on device');
+            }
+        });
+
+        $this->artisan('ern:restore-backup')->expectsOutputToContain('The maintenance page could not be shown. Nothing was changed.')->assertFailed();
+
+        $this->assertSame(1, User::where('first_name', 'Stays')->count());
+        $this->assertCount(1, $this->backups());
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    /** R1-83: the framework reconnects by itself, and the rest of the backup would be read outside the snapshot. */
+    public function test_a_backup_whose_connection_was_lost_half_way_is_not_kept(): void
+    {
+        if (! in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Only MySQL and MariaDB have a connection that can be lost.');
+        }
+        config(['database.connections.other' => config('database.connections.'.config('database.default'))]);
+        $id = DB::selectOne('SELECT CONNECTION_ID() AS id')->id;
+        $lost = false;
+        DB::listen(function ($query) use ($id, &$lost): void {
+            if (! $lost && $query->connectionName !== 'other' && str_contains($query->sql, 'from `users`')) {
+                $lost = true;
+                DB::connection('other')->statement('KILL '.(int) $id);
+            }
+        });
+
+        try {
+            Artisan::call('ern:backup-database');
+            $this->fail('The backup must stop.');
+        } catch (\Throwable $e) {
+            $this->assertStringContainsString('connection was lost during the backup', $e->getMessage().' '.$e->getPrevious()?->getMessage());
+        }
+
+        $this->assertTrue($lost);
+        $this->assertSame([], $this->backups());
+    }
 }

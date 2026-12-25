@@ -146,8 +146,9 @@ class RestoreBackup extends Command
 
         // The maintenance page first, so nothing is written between the safety copy and the restore.
         // After a failed restore the site is down on purpose, over a half-filled database: then nothing here may open it (R1-58).
-        // Its error code counts: the command never throws.
-        if (Artisan::call('down', ['--retry' => 60]) !== self::SUCCESS || ! app()->isDownForMaintenance()) {
+        // On a full disk the command can throw, and its half-written mark can close the site (R1-83).
+        $down = rescue(fn () => Artisan::call('down', ['--retry' => 60]), report: false);
+        if ($down !== self::SUCCESS || ! app()->isDownForMaintenance()) {
             $this->reopen($wasDown);
             $this->error('The maintenance page could not be shown. Nothing was changed.');
 
@@ -280,6 +281,7 @@ class RestoreBackup extends Command
             $reapplied = app(ReapplyEndedMemberships::class)($entries);
             // After the ended memberships, whose switches are off already, and before the site comes back (R1-63).
             $switchedOff = $switches->apply($switchesOff);
+            $wishes = $switches->applyWishes($switchesOff, $backupTime);
             $hidden = $switches->hideUnknown($switchesOff);
             // The cursor of a mailing that was going out is as old as the backup: going on would send to many members a
             // second time. So every open e-mail to all members is stopped (R8-06, decided by Tobi on 9 December 2026).
@@ -326,6 +328,16 @@ class RestoreBackup extends Command
             $this->warn('The reference numbers and roles of before may not be known. Check every role on the System page, and tell Claude before new submissions come in.');
         }
         $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name, link to the atlas): '.$switchedOff.' members.');
+        $this->info('Requests to end the membership put back: '.$wishes['left'].'. Invitations by post switched on again: '.$wishes['post'].'.');
+        if ($wishes['left_again'] + $wishes['post_again'] > 0) {
+            $this->warn('From the backup, and not so before the restore: '.$wishes['left_again'].' members marked as leaving, '.$wishes['post_again'].' members with invitations by post. They may have taken it back since. Ask them before you end a membership or send a letter.');
+        }
+        if ($wishes['left_dropped'] > 0) {
+            $this->warn('Members who were marked as leaving before the restore and are not in this backup, although it is newer: '.$wishes['left_dropped'].'. That is right if you undo a wrong restore. Otherwise compare the members with the e-mails about it in the board\'s mailbox.');
+        }
+        if (! $switchesKnown || $wishes['unknown'] > 0) {
+            $this->warn('Requests to end a membership and to get invitations by post may be missing. Compare the members with the e-mails about them in the board\'s mailbox.');
+        }
         if (! $switchesKnown) {
             $this->warn('Not all switches that were off before may be known, so something hidden may be visible again. Ask the members to check "My details".');
         }
@@ -361,7 +373,7 @@ class RestoreBackup extends Command
         $this->warn('Atlas: changes made after the backup date are lost. Imports, reviews, separated works and people who were released are back as they were. A person\'s row that an admin deleted is back too: delete it again. See docs/DEPLOY.md.');
         $this->info('Reference number counters kept from before the restore: '.$numbersRaised.'.');
         $this->warn('Submissions: changes made after the backup date are lost. Submissions, drafts and revisions sent after it are gone, and their authors must send them again. Decisions sent after it are unsent again, and the links in those e-mails no longer work. Renewed links, changed addresses, reviews, handed-back reviews and declared conflicts are back as they were. The final editor checks every saved decision before pressing Send again, see docs/DEPLOY.md.');
-        $this->info('Members whose admin, final editor, member-management, reviewer or conference team roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
+        $this->info('Members whose roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
         $this->info($wasDown
             ? 'Restored '.$file.'. The state before this restore may be half filled. It is saved as '.$safety.', and "latest" never takes it. Tell Claude before you use it.'
             : 'Restored '.$file.'. The state before the restore is saved as '.$safety.'.');

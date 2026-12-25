@@ -12,8 +12,11 @@ use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\StartSessionWithoutPrivateLinks;
+use App\Support\OwnAddresses;
+use App\Support\RefusedFirst;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\DeadlockException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
@@ -61,8 +64,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(CleanBrokenInput::class);
 
         // Answer only for the site's own address (APP_URL), never for the main domain or a
-        // made-up host, and not for another subdomain (R1-72). The framework skips this locally and in tests.
-        $middleware->trustHosts(subdomains: false);
+        // made-up host, and not for another subdomain (R1-72). Until the domain moves, also for the one temporary address
+        // of docs/CUTOVER.md (R1-83). The framework skips this locally and in tests.
+        $middleware->trustHosts(at: fn (): array => OwnAddresses::patterns(), subdomains: false);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A message between members is never kept in the session (R1-13), nor the lists a visitor moves or sends from the browser (R2-11, R2-12, R4-16).
@@ -78,6 +82,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontFlash(AtlasReportController::FIELDS);
         // A ballot is never kept in the session (R8-13, docs/DATA_MODEL.md "Secret ballots" point 5): not the answer, not the ticks.
         $exceptions->dontFlash(['ballot_answer', 'ballot_candidates', 'ballot_abstain']);
+
+        // Who may not see a record is not told whether it exists (R1-83).
+        $exceptions->map(ModelNotFoundException::class, fn (ModelNotFoundException $e) => RefusedFirst::instead($e));
 
         // The form of the concern page can be open for hours. If its session ran out, the text typed so far is shown again
         // with a fresh token instead of the plain 419 page (R1-17). Only for a post from the site itself: a post from another

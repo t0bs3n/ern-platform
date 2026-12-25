@@ -68,6 +68,9 @@ return [
         'recordings_url' => 'https://www.youtube.com/channel/UCy2Jz5v9oUTD7Y7glRbgBZA',
     ],
 
+    // A second address the site answers for, only until the domain has moved (R1-83, docs/CUTOVER.md, steps 12 and 42).
+    'temporary_host' => env('ERN_TEMPORARY_HOST'),
+
     // The time zone of conference dates and the default for new events (R1-08).
     'event_timezone' => env('ERN_EVENT_TIMEZONE', 'Europe/Berlin'),
 

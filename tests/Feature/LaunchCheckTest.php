@@ -644,4 +644,18 @@ class LaunchCheckTest extends TestCase
 
         $this->assertSame(0, $code, $out);
     }
+
+    public function test_a_temporary_address_must_lie_below_the_final_one(): void
+    {
+        $this->ready();
+        config(['ern.temporary_host' => 'live.esportsresearch.net']);
+        $this->assertSame(0, $this->check()[0]);
+
+        foreach (['https://live.esportsresearch.net', 'evil.example', 'esportsresearch.net'] as $value) {
+            config(['ern.temporary_host' => $value]);
+            [$code, $output] = $this->check();
+            $this->assertNotSame(0, $code, $value);
+            $this->assertStringContainsString('ERN_TEMPORARY_HOST in shared/.env is not an address below', $output);
+        }
+    }
 }

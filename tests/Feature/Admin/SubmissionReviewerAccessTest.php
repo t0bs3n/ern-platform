@@ -206,4 +206,32 @@ class SubmissionReviewerAccessTest extends TestCase
         $this->actingAs($team)->get($url)->assertDontSee('Make a member a reviewer');
         $this->actingAs($team)->get($url)->assertSee('Assign the reviewers');
     }
+
+    /** R1-83: the same answer for a review that exists and one that does not, so nobody can count what they may not see. */
+    public function test_a_refused_person_gets_the_same_answer_for_a_record_that_does_not_exist(): void
+    {
+        $review = $this->open();
+        $author = User::factory()->withRoles(Role::ConferenceTeam)->create();
+        $this->submission->forceFill(['user_id' => $author->id])->save();
+        $this->assertSame([403, 403], [
+            $this->actingAs($author)->delete($this->destroyUrl($review))->getStatusCode(),
+            $this->actingAs($author)->delete($this->storeUrl().'/999999')->getStatusCode(),
+        ]);
+
+        $member = User::factory()->create();
+        foreach (['/admin/conference/ernc28/submissions/', '/admin/conference/nope/submissions/'] as $base) {
+            foreach ([$this->submission->id, 999999] as $id) {
+                $this->actingAs($member)->get($base.$id)->assertForbidden();
+                $this->actingAs($member)->delete($base.$id.'/reviewers/'.$review->id)->assertForbidden();
+            }
+        }
+        // A guest and a public page get what they always got.
+        auth()->logout();
+        $this->get('/admin/conference/ernc28/submissions/999999')->assertRedirect(route('login'));
+        $this->get('/conferences/nope/submit')->assertNotFound();
+        $this->actingAs($member)->get('/conferences/nope/submit')->assertNotFound();
+        // Who may see the list still gets the true answer.
+        $this->actingAs(User::factory()->withRoles(Role::ConferenceTeam)->create())->delete($this->storeUrl().'/999999')->assertNotFound();
+        $this->assertDatabaseHas('submission_reviews', ['id' => $review->id]);
+    }
 }

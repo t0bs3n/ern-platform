@@ -143,4 +143,18 @@ class SubmissionFeedbackOnAuthorPageTest extends TestCase
         $this->assertSame(1, preg_match_all('/from [`"]submission_decisions[`"]/', $tables));
         $this->assertStringNotContainsString('submission_reviews', $tables);
     }
+
+    /** R1-83: the feedback for somebody else, sent later and in a later round, never shows on this page. */
+    public function test_the_feedback_of_another_submission_never_shows(): void
+    {
+        $this->submission->forceFill(['status' => Submission::REJECTED])->save();
+        $this->decision('reject', 'My own Okapi feedback.');
+        $other = Submission::factory()->create(['conference_id' => $this->submission->conference_id, 'status' => Submission::REJECTED]);
+        SubmissionDecision::factory()->result('reject', 2)->create(['submission_id' => $other->id, 'feedback' => 'Feedback for somebody else.'])->forceFill(['sent_at' => now()])->save();
+
+        $html = $this->page();
+
+        $this->assertStringContainsString('My own Okapi feedback.', $html);
+        $this->assertStringNotContainsString('Feedback for somebody else.', $html);
+    }
 }

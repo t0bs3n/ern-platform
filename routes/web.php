@@ -912,3 +912,10 @@ foreach (config('redirects', []) as $old => $new) {
 // Old news addresses such as /2026/08/10/post-name/ lead to the post of the same name.
 Route::get('{year}/{month}/{day}/{slug}', [PublicNewsController::class, 'oldAddress'])
     ->where(['year' => '\\d{4}', 'month' => '\\d{2}', 'day' => '\\d{2}', 'slug' => '[a-z0-9-]+'])->name('old.news');
+
+// Numbers in addresses have at most 18 digits (R1-83): a longer one does not fit into a whole number and would end in an error page.
+foreach (Route::getRoutes()->getRoutes() as $route) {
+    foreach (array_keys($route->wheres, '[0-9]+', true) as $name) {
+        $route->where($name, '[0-9]{1,18}');
+    }
+}

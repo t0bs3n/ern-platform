@@ -196,7 +196,7 @@ class SubmissionPageController extends Controller
     /** "Preview the revision": the full rules and the word limit; nothing is stored. */
     private function revisionPreview(Submission $submission, Conference $conference, array $typed): Response
     {
-        $validator = SubmissionForm::validator($conference, $typed, true, withEmail: false);
+        $validator = SubmissionForm::validator($conference, $typed, true, withEmail: false, storedStrand: $submission->strand);
         if ($validator->fails()) {
             return self::render($submission, $conference, 'revise', $typed, 422, $validator->errors());
         }
@@ -210,7 +210,7 @@ class SubmissionPageController extends Controller
      */
     private function revisionSubmit(Submission $submission, Conference $conference, array $typed): Response
     {
-        $validator = SubmissionForm::validator($conference, $typed, true, withEmail: false);
+        $validator = SubmissionForm::validator($conference, $typed, true, withEmail: false, storedStrand: $submission->strand);
         if ($validator->fails()) {
             return self::render($submission, $conference, 'revise', $typed, 422, $validator->errors());
         }
@@ -616,7 +616,7 @@ class SubmissionPageController extends Controller
             'revisionOpen' => $revisionOpen,
             'contact' => $revision ? 'revision' : ($submission->user_id !== null ? 'account' : 'stored'),
             'skip' => $revision || $submission->user_id !== null ? ['sub_name', 'sub_email'] : ['sub_email'],
-            'strands' => SubmissionForm::strands($conference),
+            'strands' => SubmissionForm::strands($conference, $revision ? $submission->strand : null),
             'days' => SubmissionForm::days($conference),
             'limit' => $limit,
             'words' => $words,

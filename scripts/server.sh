@@ -292,8 +292,9 @@ activate() {
     # Config and routes are cached inside the new release only, so they are built before the site
     # goes down: if one fails, nothing on the site or in the database has changed yet. The compiled
     # templates live in shared storage, which the live release uses too: they come after "down".
-    artisan config:cache > /dev/null
-    artisan route:cache > /dev/null
+    # The output is caught: an error can show a part of the settings, and this log is public (R1-83).
+    artisan config:cache > /dev/null 2>&1 || stop "The settings could not be prepared for the new version. The site was not changed. Tell Claude."
+    artisan route:cache > /dev/null 2>&1 || stop "The addresses could not be prepared for the new version. The site was not changed. Tell Claude."
 
     trap on_failed_activation EXIT
     trap 'exit 1' HUP INT TERM

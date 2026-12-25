@@ -60,7 +60,7 @@ final class ImportPeople
         }
         $objectors = [...$objectors, ...$fresh];
 
-        $counts = ['new' => 0, 'held' => 0, 'objected' => 0, 'updated' => 0, 'unchanged' => 0];
+        $counts = ['new' => 0, 'held' => 0, 'objected' => 0, 'updated' => 0, 'unchanged' => 0, 'held_again' => 0];
         foreach ($new as $number => $row) {
             $state = $row['objected'] ? Researcher::OBJECTED : (self::fits(self::person($row), $objectors) ? Researcher::HELD : Researcher::SHOWN);
             $new[$number]['state'] = $state;
@@ -73,6 +73,9 @@ final class ImportPeople
                 $foreign[] = $number;
             }
             $counts[$objects ? 'objected' : ($changes !== [] ? 'updated' : 'unchanged')]++;
+            if (! $objects && self::nowFits($have[$id], $changes, $objectors)) {
+                $counts['held_again']++;
+            }
         }
 
         // Only new objections: an old one was looked at when it came in. The number is for the Database Lead.
@@ -90,16 +93,20 @@ final class ImportPeople
      */
     public function write(array $plan): array
     {
-        $counts = ['new' => 0, 'held' => 0, 'objected' => 0, 'updated' => 0, 'unchanged' => 0];
+        $counts = ['new' => 0, 'held' => 0, 'objected' => 0, 'updated' => 0, 'unchanged' => 0, 'held_again' => 0];
 
         // Known people, always by id, and read again under the lock: somebody may have objected since the plan.
         $rowOf = array_flip($plan['known']);
         ksort($rowOf);
         $objecting = [];
+        $renamed = [];
         foreach (array_chunk($rowOf, self::CHUNK, true) as $chunk) {
             $this->at($chunk);
             foreach (Researcher::query()->whereKey(array_keys($chunk))->orderBy('id')->lockForUpdate()->get() as $person) {
                 [$changes, $objects] = self::changes($person, $plan['rows'][$chunk[$person->id]]);
+                if (! $objects && (isset($changes['name']) || isset($changes['family_name']))) {
+                    $renamed[$person->id] = [clone $person, $changes];
+                }
                 if ($changes !== []) {
                     $person->forceFill($changes)->save();
                 }
@@ -115,6 +122,16 @@ final class ImportPeople
         $seen = array_flip(array_filter(array_map(fn (Researcher $p) => self::objected($p) ? $p->id : null, $plan['objectors'])));
         $late = Researcher::query()->where('state', Researcher::OBJECTED)->orderBy('id')->lockForUpdate()->get(['id', 'name', 'family_name'])
             ->concat($objecting)->reject(fn (Researcher $p) => isset($seen[$p->id]))->values()->all();
+
+        // A known person whose name in this file fits somebody who objected (R1-83): the same person may be in the data twice.
+        $all = [...$plan['objectors'], ...$late];
+        foreach ($renamed as $id => [$before, $changes]) {
+            if (self::nowFits($before, $changes, $all)) {
+                $this->at([$rowOf[$id]]);
+                Researcher::query()->whereKey($id)->firstOrFail()->forceFill(['state' => Researcher::HELD])->save();
+                $counts['held_again']++;
+            }
+        }
 
         $slugs = array_flip(Researcher::query()->pluck('slug')->all());
         foreach (array_chunk($plan['new'], self::CHUNK, true) as $chunk) {
@@ -142,6 +159,10 @@ final class ImportPeople
         foreach ($objecting as $row => $person) {
             $this->at([$row]);
             Objection::store($person);
+        }
+        if ($counts['held_again'] > 0) {
+            // Shown until now: the files must not name them any longer.
+            BuildStatus::close();
         }
 
         return $counts;
@@ -188,6 +209,23 @@ final class ImportPeople
     private static function objected(Researcher $person): bool
     {
         return $person->state === Researcher::OBJECTED || $person->objected_at !== null;
+    }
+
+    /**
+     * True when a shown person gets a name that fits somebody who objected, and the name of before did not fit them. Whoever was
+     * released by hand under the old name stays released.
+     *
+     * @param  array<string, mixed>  $changes
+     * @param  list<Researcher>  $objectors
+     */
+    private static function nowFits(Researcher $person, array $changes, array $objectors): bool
+    {
+        if ($person->state !== Researcher::SHOWN || ! (isset($changes['name']) || isset($changes['family_name']))) {
+            return false;
+        }
+        $after = (new Researcher)->forceFill(array_intersect_key($changes, ['name' => 1, 'family_name' => 1, 'orcid' => 1]) + ['name' => $person->name, 'family_name' => $person->family_name, 'orcid' => $person->orcid]);
+
+        return self::fits($after, array_values(array_filter($objectors, fn (Researcher $one) => ! self::fits($person, [$one]))));
     }
 
     /** @param  list<Researcher>  $objectors */

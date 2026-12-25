@@ -117,12 +117,23 @@ final class SubmissionConflicts
             [...Permissions::GATES['see-submissions'], ...Permissions::GATES['review-submissions'], ...Permissions::GATES['decide-submissions']]))->exists();
     }
 
+    /**
+     * The comparison of an address, letter by letter. MariaDB takes "ü" for "u", so without this jörg@ would own what jorg@ sent
+     * (R1-83). `reviewerPool()` keeps the loose comparison on purpose: there it only leaves one more person out.
+     */
+    public static function sameAddress(string $column): string
+    {
+        $exact = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? ' collate utf8mb4_bin' : '';
+
+        return 'lower(trim('.$column.')) = ?'.$exact;
+    }
+
     /** @return Builder<Submission> */
     private static function withAddressOf(User $user): Builder
     {
         $address = self::address($user);
 
-        return $address === '' ? Submission::query()->whereRaw('0 = 1') : Submission::query()->whereRaw('lower(trim(email)) = ?', [$address]);
+        return $address === '' ? Submission::query()->whereRaw('0 = 1') : Submission::query()->whereRaw(self::sameAddress('email'), [$address]);
     }
 
     /**
@@ -142,7 +153,7 @@ final class SubmissionConflicts
             $query->where('user_id', $user->id);
             if ($address !== '') {
                 // Lower case on both sides: a stored address typed in another case is still the same person's.
-                $query->orWhereRaw('lower(trim(email)) = ?', [$address]);
+                $query->orWhereRaw(self::sameAddress('email'), [$address]);
             }
         });
     }

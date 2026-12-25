@@ -119,10 +119,11 @@ class AssemblyVoteAccessTest extends TestCase
         $this->assertSame($before, $this->snapshot());
     }
 
-    public function test_an_unknown_assembly_answers_404_before_the_gate(): void
+    public function test_an_unknown_assembly_is_refused_like_a_known_one(): void
     {
-        $this->actingAs(User::factory()->create())->get('/admin/assembly/999999/votes/new?kind=question')->assertNotFound();
-        $this->actingAs(User::factory()->create())->get('/admin/assembly/'.$this->assembly->id.'/votes/999999')->assertNotFound();
+        $this->actingAs(User::factory()->create())->get('/admin/assembly/999999/votes/new?kind=question')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/admin/assembly/'.$this->assembly->id.'/votes/999999')->assertForbidden();
+        $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/assembly/'.$this->assembly->id.'/votes/999999')->assertNotFound();
     }
 
     /** A closed question and a closed election with one elected candidate: the targets of the addresses of R8-14. @return array{AssemblyVote, AssemblyVote, AssemblyCandidate} */

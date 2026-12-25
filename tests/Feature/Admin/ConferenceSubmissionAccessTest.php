@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Conference\SubmissionConflicts;
 use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\ContentLog;
@@ -158,5 +159,21 @@ class ConferenceSubmissionAccessTest extends TestCase
         $this->actingAs($team)->get('/admin/conference/ernc28/submissions/'.$this->submission->id)->assertOk();
 
         $this->assertSame($before, json_encode([Submission::orderBy('id')->get()->makeVisible(['email', 'token_hash'])->toArray(), ContentLog::count()]));
+    }
+
+    /** R1-83: MariaDB takes "ü" for "u". On SQLite this passes also without the exact comparison; the run on MariaDB proves it. */
+    public function test_an_address_that_differs_in_one_accent_is_another_person(): void
+    {
+        $other = Submission::factory()->create(['conference_id' => $this->submission->conference_id, 'user_id' => null, 'email' => 'jörg@example.test']);
+        $own = Submission::factory()->create(['conference_id' => $this->submission->conference_id, 'user_id' => null, 'email' => 'jorg@example.test']);
+        $person = User::factory()->withRoles(Role::ConferenceTeam)->create(['email' => 'jorg@example.test']);
+
+        $this->assertSame([$own->id], SubmissionConflicts::ownedBy($person)->pluck('id')->all());
+        SubmissionConflicts::linkByAddress($person);
+
+        $this->assertSame($person->id, $own->fresh()->user_id);
+        $this->assertNull($other->fresh()->user_id);
+        $other->forceFill(['user_id' => User::factory()->create()->id])->save();
+        $this->assertFalse(SubmissionConflicts::heldByAnotherAccount($person));
     }
 }

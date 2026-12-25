@@ -423,4 +423,20 @@ class AssemblyVoteControlTest extends TestCase
         $this->assertNotNull(LogLines::describe('members', $lines[0]));
         $this->assertSame('Opened a vote at a General Assembly', LogLines::describe('members', $lines[0]));
     }
+
+    /** R1-83: a member left out of one vote stays left out of it when another vote is canceled. */
+    public function test_canceling_a_vote_keeps_the_left_out_members_of_the_others(): void
+    {
+        $assembly = $this->assembly(Assembly::OPEN);
+        $out = $this->named('Lina', 'Leftout');
+        [$canceled, $kept] = [$this->addQuestion($assembly), $this->addQuestion($assembly, ['title' => 'Other question'])];
+        foreach ([$canceled, $kept] as $vote) {
+            $this->actingAs($this->admin)->post($this->path($assembly, $vote, '/left-out'), ['member' => $out->id])->assertSessionHasNoErrors();
+        }
+
+        $this->actingAs($this->admin)->post($this->path($assembly, $canceled, '/cancel'))->assertSessionHasNoErrors();
+
+        $this->assertSame([$kept->id], AssemblyVoteExclusion::query()->pluck('vote_id')->all());
+        $this->assertSame('draft', $kept->fresh()->status);
+    }
 }
