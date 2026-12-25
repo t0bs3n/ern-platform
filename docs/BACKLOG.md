@@ -573,9 +573,9 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - Every member-message e-mail has one line on how to report misuse: "To report misuse, write to board@esportsresearch.net." Once the concern form (R1-17) is live, the line points to it instead.
 - Test: With the switch off, the form is gone and a send is refused with 403 and nothing is sent. With it on, as before. The line is in the HTML and the plain text. A member cannot change another member's switch. A guest is sent to sign-in.
 
-### [ ] R1-48 Directory read limit
+### [x] R1-48 Directory read limit (2026-12-25)
 - Model: sonnet
-- Needs: R1-23, R1-37
+- Needs: R1-37 (built before the cutover, decided by Tobi on 25 December 2026)
 - Can: One member account cannot copy the whole directory quickly (SEC-26).
 - Do: At most 120 directory and researcher pages a minute per member, with a keyed limiter key and a plain message after it. Write one sentence for the privacy policy, on what listed members show, into the hand-over note for Tobi.
 - Test: The 121st page in a minute answers 429 with the message. Another member is not affected. A guest is still sent to sign-in.

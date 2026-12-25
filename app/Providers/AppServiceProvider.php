@@ -234,6 +234,11 @@ class AppServiceProvider extends ServiceProvider
                 ->response(fn (Request $request, array $headers) => redirect()->to('/'.dirname($request->path()))->with('status', 'You downloaded this file ten times in the last hour. Please try again later.'))
             : Limit::none());
 
+        // The member directory and the researcher pages (R1-48): 120 pages a minute per member, the two together, so that one account
+        // cannot copy the whole directory quickly. The photos on these pages do not count.
+        RateLimiter::for('member-directory', fn (Request $request) => Limit::perMinute(120)
+            ->by(LimitKey::for('member-directory', (string) $request->user()?->id)));
+
         // Messages between members (R1-13): per sender, and per sender and recipient.
         RateLimiter::for('member-contact', fn (Request $request) => [
             Limit::perHour(5)->by('contact-hour|'.$request->user()?->id),

@@ -360,10 +360,11 @@ Route::prefix('members')->group(function () {
     // The member directory and researcher pages (R1-13). Last in this group, so the fixed addresses above win.
     $memberSlug = '(?!(?:'.implode('|', User::RESERVED_SLUGS).')(?![a-z0-9-]))[a-z0-9-]+';
     Route::middleware(['auth', 'can:use-member-area'])->group(function () use ($memberSlug) {
-        Route::get('directory', [DirectoryController::class, 'index'])->name('members.directory');
+        Route::get('directory', [DirectoryController::class, 'index'])->middleware('throttle:member-directory')->name('members.directory');
         // The photo of a listed member (R8-17).
         Route::get('directory/{slug}/photo', [ProfilePhotoController::class, 'directory'])->where('slug', $memberSlug)->name('members.directory.photo');
-        Route::get('{slug}', [DirectoryController::class, 'show'])->where('slug', $memberSlug)->name('members.show');
+        Route::get('{slug}', [DirectoryController::class, 'show'])->where('slug', $memberSlug)
+            ->middleware('throttle:member-directory')->name('members.show');
         Route::post('{slug}/contact', [DirectoryController::class, 'contact'])->where('slug', $memberSlug)
             ->middleware('throttle:member-contact')->name('members.contact');
     });

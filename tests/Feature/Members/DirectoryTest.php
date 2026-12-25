@@ -4,10 +4,12 @@ namespace Tests\Feature\Members;
 
 use App\Mail\MemberMessage;
 use App\Models\User;
+use App\Support\LimitKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class DirectoryTest extends TestCase
@@ -45,6 +47,36 @@ class DirectoryTest extends TestCase
         }
         $this->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hi'])->assertRedirect('/members/sign-in');
         Mail::assertNothingSent();
+    }
+
+    /** R1-48: the list and the researcher pages count together, per member. */
+    public function test_the_121st_page_in_a_minute_is_refused_for_this_member_only(): void
+    {
+        $this->freezeSecond();
+        foreach (range(1, 60) as $i) {
+            $this->actingAs($this->me)->get('/members/directory')->assertOk();
+            $this->actingAs($this->me)->get('/members/rafael-monteiro')->assertOk();
+        }
+
+        foreach (['/members/directory', '/members/rafael-monteiro', '/members/hidden-person'] as $url) {
+            $this->actingAs($this->me)->get($url)->assertStatus(429)->assertSee('Too many requests. Please try again later.')
+                ->assertHeader('Retry-After')->assertDontSee('Monteiro');
+        }
+        $this->actingAs($this->me)->get('/members')->assertOk();
+
+        $this->actingAs($this->listed)->get('/members/directory')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->get('/members/directory')->assertRedirect('/members/sign-in');
+
+        $this->travel(61)->seconds();
+        $this->actingAs($this->me)->get('/members/directory')->assertOk();
+    }
+
+    public function test_the_limit_holds_no_readable_member_id(): void
+    {
+        $this->actingAs($this->me)->get('/members/directory')->assertOk();
+
+        $this->assertSame(1, (int) RateLimiter::attempts(md5('member-directory'.LimitKey::for('member-directory', (string) $this->me->id))));
     }
 
     public function test_unapproved_users_are_refused(): void

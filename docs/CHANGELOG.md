@@ -329,3 +329,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-25 R1-83: Repairs of the second deep review: the temporary address of live, unusable e-mail addresses, requests to leave after a restore, objections in the atlas, and 13 smaller points.
 - 2026-12-25 R1-84: Repairs of the check after the second deep review: names in the atlas after an objection, clear messages when going back fails, and tests for rules that limit a step to one member, vote or unit.
 - 2026-12-25 R1-85: Tests for two rules that delete old submissions and lecture proposals.
+- 2026-12-25 R1-48: One member can open at most 120 pages a minute of the member directory.
