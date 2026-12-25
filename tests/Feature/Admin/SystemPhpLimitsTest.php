@@ -14,11 +14,11 @@ class SystemPhpLimitsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_user_ini_holds_the_four_values(): void
+    public function test_the_user_ini_holds_exactly_these_values(): void
     {
         $lines = array_values(array_filter(array_map('trim', file(base_path('public/.user.ini'))), fn ($l) => $l !== '' && ! str_starts_with($l, ';')));
 
-        $this->assertSame(['upload_max_filesize = 41M', 'post_max_size = 42M', 'max_input_time = 300', 'memory_limit = 256M'], $lines);
+        $this->assertSame(['upload_max_filesize = 41M', 'post_max_size = 42M', 'max_input_time = 300', 'memory_limit = 256M', 'opcache.revalidate_path = 1'], $lines);
     }
 
     public function test_the_htaccess_refuses_files_that_start_with_a_dot(): void

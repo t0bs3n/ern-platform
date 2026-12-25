@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Calendar\CalendarEntry;
 use App\Models\Event;
+use App\Models\SeriesLecture;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Illuminate\Contracts\Validation\Validator;
@@ -67,6 +69,15 @@ class EventRequest extends FormRequest
             }
             if ($this->filled('start_time') && $this->filled('end_time') && $this->input('end_time') <= $this->input('start_time')) {
                 $validator->errors()->add('end_time', 'The end must be after the start.');
+            }
+            if ($validator->errors()->hasAny(['date', 'start_time', 'end_time', 'timezone'])) {
+                return;
+            }
+            // 02:30 does not exist in the night in which the clocks go forward (R1-86).
+            foreach (['start_time', 'end_time'] as $field) {
+                if ($this->filled($field) && SeriesLecture::utcFrom((string) $this->input('date'), (string) $this->input($field), (string) $this->input('timezone')) === null) {
+                    $validator->errors()->add($field, 'This time does not exist in '.CalendarEntry::zoneName((string) $this->input('timezone')).': the clocks change that night.');
+                }
             }
         });
     }

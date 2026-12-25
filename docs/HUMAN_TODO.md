@@ -19,7 +19,7 @@ The details of each point are further down under its task number. Merge the open
 - **R4-26:** the registration details of the ERNC27 host.
 - **R8-26:** the board's list of ordinary and extraordinary members.
 - **Before the first assembly:** on About Us, link every board entry to the member's account (R8-36 leaves the board out of the discharge vote only for linked entries).
-- **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` and import the list again (`docs/DEPLOY.md`, "Places in the program").
+- **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` (the day must be one of the conference days) and import the list again (`docs/DEPLOY.md`, "Places in the program").
 - **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
 - **ERNC27 call on the current website, before 4 January 2027:** say in the call text that the deadline is the end of the day anywhere on Earth, and that revised abstracts go by e-mail to ernc@esportsresearch.net. Check that the form there stays open until 5 January, 12:59 German time.
 
@@ -115,7 +115,7 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
 - **R1-32 Copy the erasure key (about 5 minutes, after the first live upload with R1-32).** The first upload makes `ERN_ERASURE_KEY` in `ern-live/shared/.env` on live. Open that file in the file manager and copy the value once to the offline place the key holders use (R1-33), next to the backup private key. Do it in the file manager only: never paste it into GitHub, a chat or an e-mail. Without it, a restore of the live site cannot apply ended memberships and stops. This is not a `/done` task. Copy the line `APP_KEY` to the same place: without it, nobody with two-factor sign-in could sign in after a move to a new server.
 - **Questions for all-inkl support (collected 21 December 2026).** Still open; ask in one ticket and tell Claude the answers (not secrets):
   1. Whether and for how long copies of sent e-mail are kept at the hosting (privacy policy placeholder 7).
-  2. Whether the database server keeps a binary log or a general query log, and for how long (placeholder 30, R8-25).
+  2. Whether the database server keeps a binary log or a general query log or a slow query log, and for how long (placeholder 30, R8-25).
   3. Whether an SSH command keeps running when the connection drops, for example during `artisan migrate` (R1-46).
   4. The Return-Path of e-mails sent to the concern address (R1-17).
   5. The sending limit of the mailbox (R1-45; R6-17 is done).
@@ -192,7 +192,7 @@ The board still owes two decisions for this release (section 7 of `docs/PRODUCTI
   2. Sign in to staging as admin. In the admin area, open Members, open the tester's account and tick "Lecture team". If the tester has no account on staging yet, they apply through "Become a Member" first and you confirm the application.
   3. The tester needs two e-mail addresses of their own: one to propose a lecture as a guest, one for their member account.
   4. Give the tester a short YouTube video that may be shown (a link) and its length in minutes. The tester uses it as the recording of every teaching unit.
-  5. Staging sends real e-mail. Tell the tester so, and check that the lecture team address is set in the staging `.env` (you never paste it into the chat). Without it, "Questions?" and the e-mails have no team address.
+  5. Staging sends real e-mail. Tell the tester so, and check that the lecture team address (the line `ERN_LECTURE_TEAM_EMAIL`) is set in the staging `.env` (you never paste it into the chat). Without it, "Questions?" and the e-mails name board@esportsresearch.net.
   6. The tester works through `docs/checks/release-3.md` next to the mockup, on a computer and then on a phone, and sends you the filled-in sheet. Pass it to Claude.
   7. Type `/done R3-30`.
 - **R3-31 Teaching on live.** After the cutover (R1-23), the release check and the privacy policy.
@@ -259,7 +259,7 @@ Real submissions never go to Claude, staging or GitHub. Staging and the tests us
 
 ### Release 5 after the launch
 
-- **On the decision day:** the final editor checks that every submission has a saved decision, presses "Send all saved decisions" and waits: the platform sends about 20 a minute. The card shows "Sending: N of M". A line "Could not be sent" names reference numbers only; the conference team then writes to those authors from the ERN mailbox.
+- **On the decision day:** the final editor checks that every submission has a saved decision, presses "Send all saved decisions" and waits: the platform sends about 20 a minute. The card shows "Sending: N of M". A line "Could not be sent, or was not confirmed by the mail server" names reference numbers only; the conference team then writes to those authors from the ERN mailbox.
 - **When an author asks for deletion:** an admin deletes the submission (Admin area, Conference, the conference, Submissions, the submission, "Delete", with the password). If an abstract was already made from it and published, the conference team hides or deletes that abstract as in release 4.
 - **When an author lost the link:** they use "Send me my link again" on the Submit tab or on the submission page. If their address was mistyped, the conference team corrects it and sends a new link.
 - **After a restore during an open call:** follow `docs/DEPLOY.md` (R5-19): the conference team adds a line to the call asking those who submitted after the backup date to submit again, and the final editor checks the waiting decisions before sending.
@@ -359,15 +359,23 @@ The platform collects no date of birth, postal address or phone number, although
 - **R8-29 Release check with a trial vote (about two hours for the tester, 30 minutes for the board).**
   1. Start the upload to staging.
   2. Give the tester the admin role on staging, and set up two more staging accounts for them (an ordinary and an extraordinary member). Staging sends real e-mail: the tester uses e-mail addresses of their own and invented names.
-  3. The tester works through `docs/checks/release-8.md` and sends you the filled-in sheet. Pass it to Claude. The check needs **two sittings**: an assembly can only be invited at least 15 days ahead (the day of sending does not count) and only started on its own date. So the first sitting prepares and invites, the second (on the assembly date you pick) runs the assembly. Before the first sitting, also set up the invented members the sheet names (D, E, F, G and I: invented names, ordinary members, "(example)" after their institutions, no real mailbox needed, e-mail addresses at the reserved domain example.org such as `member-d@example.org`), and one open membership application from an invented person (task 1 approves it).
+  3. The tester works through `docs/checks/release-8.md` and sends you the filled-in sheet. Pass it to Claude. The check needs **two sittings**: an assembly can only be invited at least 15 days ahead (the day of sending does not count) and only started on its own date. So the first sitting prepares and invites, the second (on the assembly date you pick) runs the assembly. Before the first sitting, also set up the invented members the sheet names (D, E, F, G and I: invented names, ordinary members, "(example)" after their institutions, no real mailbox needed, e-mail addresses at the reserved domain example.org such as `member-d@example.org`), and one open membership application from an invented person (task 1 approves it). "Become a member" takes at most five applications an hour from one internet connection: do them in two rounds, or let some people apply from another connection (a phone without Wi-Fi).
   4. **Trial vote among the board:** each board member who takes part applies on staging with their own e-mail address (invented names are fine), and you approve them as ordinary members before the first sitting (approved later, they show on "Invite in writing" instead of getting the invitation). The trial vote takes place in the second sitting, on the assembly date, while the tester's assembly is in session: the tester runs one question and one election. Afterwards, look at the admin pages together: nobody should be able to tell who voted what. Tell Claude anything that felt unclear.
   5. Remove the board members' staging accounts afterwards with "End membership", if they want.
   6. Type `/done R8-29`.
 - **R8-30 General Assembly on live.** After the cutover (R1-23), the release check, the privacy policy (R8-23) and the list of kinds (R8-26).
   1. Upload to live with its button on GitHub.
   2. Prepare the first assembly as a draft, then check on the admin overview that the line "members have no kind of membership set" is gone, or use the filter "Kind not set" on the member list and set the remaining ones by hand. (The line shows only while an assembly is a draft or invited.)
-  3. Prepare the first real assembly early enough that the invitation goes out at least 14 days ahead; invite the members on the list "Invite in writing" by letter on the same day.
+  3. Prepare the first real assembly early enough that the invitation goes out at least 15 days ahead (the platform refuses a later one, because the day of sending does not count); invite the members on the list "Invite in writing" by letter on the same day.
   4. Type `/done R8-30`.
+
+## Decisions from the check of 25 December 2026 (R1-86)
+
+- **"About Us" still shows the board of 2026.** Four of the nine names changed with the election. Change them under Content, People, before the site goes live.
+- **Wording for "Report a Concern".** The page says that serious cases may be shared with the board or with authorities. The draft of the privacy policy says: only with the consent of the person who reports, or where the law requires it. Agree one wording with the Ombudsperson. The page keeps the text that the board and the Ombudsperson approved until then.
+- **Old conference summaries:** "Summary" links to the old website are hidden once the old address belongs to this platform. Should a text be taken over first? Tell Claude which.
+- **Member directory:** 300 members fit in 14 page views, and a signed-in member may load 120 pages a minute. A member can therefore copy the directory. Leave it, or make the limit stricter?
+- **Introduction, review, facts and video link of a conference** have no form yet. Needed by November 2027, before ERNC27 becomes a past conference.
 
 ## Decisions the board still owes
 

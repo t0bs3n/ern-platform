@@ -124,6 +124,10 @@ class CheckLaunch extends Command
         if (str_contains($body, Page::PRIVACY_PLACEHOLDER) || str_contains($body, 'esportsresearch.net/imprint')) {
             return ['The privacy policy is still the placeholder. The board has to deliver the text (docs/HUMAN_TODO.md, R1-05).'];
         }
+        // A note to the board such as "[confirm]" is no link: a link has its address in round brackets directly behind it.
+        if (preg_match('/\[[^\]\n]*\](?!\()/', $body) === 1) {
+            return ['The privacy policy still has notes in square brackets, like "[confirm]". Finish the text first (docs/HUMAN_TODO.md, R1-05).'];
+        }
 
         return [];
     }
@@ -158,6 +162,13 @@ class CheckLaunch extends Command
         }
         if (config('mail.default') !== 'smtp') {
             $problems[] = 'MAIL_MAILER in shared/.env is not smtp. Another mailer could write private links into a file or lose e-mails.';
+        }
+        if (config('mail.default') === 'smtp') {
+            foreach (['host' => 'MAIL_HOST', 'username' => 'MAIL_USERNAME', 'password' => 'MAIL_PASSWORD'] as $key => $line) {
+                if (trim((string) config('mail.mailers.smtp.'.$key)) === '') {
+                    $problems[] = $line.' in shared/.env is empty. No e-mail can be sent.';
+                }
+            }
         }
         if (filter_var(config('mail.from.address'), FILTER_VALIDATE_EMAIL) === false) {
             $problems[] = 'MAIL_FROM_ADDRESS in shared/.env is empty or not an e-mail address.';

@@ -6,6 +6,7 @@ use App\Actions\Fortify\PasswordValidationRules;
 use App\Mail\MemberInvitation;
 use App\Mail\WelcomeMember;
 use App\Members\ActivateMember;
+use App\Members\ActivationLink;
 use App\Models\User;
 use App\Support\FormMailCap;
 use App\Support\Input;
@@ -79,6 +80,7 @@ class ActivationController extends Controller
     {
         $link = URL::route('members.activate', ['user' => $user]).'?'.http_build_query([
             'expires' => Input::text($request->input('expires')),
+            'hash' => Input::text($request->input('hash')),
             'signature' => Input::text($request->input('signature')),
         ]);
 
@@ -95,7 +97,7 @@ class ActivationController extends Controller
             }
 
             $member = User::find($user);
-            if ($member !== null && $member->isApproved() && $member->password === null) {
+            if ($member !== null && $member->isApproved() && $member->password === null && $this->isTheirs($request->input('hash'), $member)) {
                 // Sent after the answer, so that the answer takes as long with or without an e-mail.
                 defer(function () use ($member) {
                     try {
@@ -121,7 +123,7 @@ class ActivationController extends Controller
     {
         $member = User::find($userId);
 
-        if (! URL::hasCorrectSignature($request) || $member === null || ! $member->isApproved()) {
+        if (! URL::hasCorrectSignature($request) || $member === null || ! $member->isApproved() || ! $this->isTheirs($request->query('hash'), $member)) {
             return ['invalid', null];
         }
         if (! URL::signatureHasNotExpired($request)) {
@@ -134,6 +136,12 @@ class ActivationController extends Controller
         return ['ok', $member];
     }
 
+    /** The link was made for this member's address, not for somebody who had the same number before a restore. */
+    private function isTheirs(mixed $hash, User $member): bool
+    {
+        return hash_equals(ActivationLink::hash($member), Input::text($hash));
+    }
+
     private function problem(string $state, int $user, Request $request): Response
     {
         $status = ['invalid' => 403, 'expired' => 410, 'used' => 410][$state] ?? 200;
@@ -143,6 +151,7 @@ class ActivationController extends Controller
             'resend' => $state === 'expired' ? [
                 'action' => route('members.activate.resend', ['user' => $user]),
                 'expires' => Input::text($request->query('expires')),
+                'hash' => Input::text($request->query('hash')),
                 'signature' => Input::text($request->query('signature')),
             ] : null,
         ], $status);

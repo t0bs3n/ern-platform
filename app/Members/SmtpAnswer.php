@@ -2,6 +2,7 @@
 
 namespace App\Members;
 
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Throwable;
 
 /**
@@ -21,6 +22,22 @@ final class SmtpAnswer
         }
 
         return 0;
+    }
+
+    /**
+     * True when the whole e-mail was handed over and only the answer to it is missing (R1-86): the server most likely sends it. Trying
+     * again would give the same person the same e-mail again and again. The record of the conversation is read here only, never kept.
+     */
+    public static function handedOver(Throwable $e): bool
+    {
+        for ($next = $e; $next !== null; $next = $next->getPrevious()) {
+            if ($next instanceof TransportExceptionInterface && self::code($next) === 0 && ! str_contains($next->getMessage(), 'Unable to write')
+                && preg_match('/> \\.\s*$/D', $next->getDebug()) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

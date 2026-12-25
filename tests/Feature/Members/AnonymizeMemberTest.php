@@ -139,7 +139,7 @@ class AnonymizeMemberTest extends TestCase
         $once = (array) DB::table('users')->find($member->id);
 
         // As after a restore: the old row is back with roles, saved items, a session and a profile.
-        $member->forceFill(['first_name' => 'Rita', 'approved_at' => now(), 'institution' => 'Somewhere University (example)'])->save();
+        $member->forceFill(['first_name' => 'Rita', 'approved_at' => now(), 'membership_ended_at' => null, 'institution' => 'Somewhere University (example)'])->save();
         $member->giveRole(Role::Member);
         $member->savedPublications()->attach($publication->id);
         app(SavedSearches::class)->add($member, PublicationQuery::fromArray(['q' => 'stress']));

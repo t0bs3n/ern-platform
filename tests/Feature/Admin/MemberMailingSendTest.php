@@ -232,11 +232,14 @@ class MemberMailingSendTest extends TestCase
         $this->asAdmin()->get('/admin/members/mailings/'.$paused->id)->assertOk()
             ->assertSee('Paused since 10 December 2026, 09:20 UTC: the mail server refused an e-mail. Sending tries again every minute.')
             ->assertSee('Sent to 12 of 40 members so far.');
+        $paused->forceFill(['pause_reason' => MemberMailing::PAUSE_UNCONFIRMED])->save();
+        $this->asAdmin()->get('/admin/members/mailings/'.$paused->id)->assertOk()->assertDontSee('every minute')
+            ->assertSee('the mail server did not confirm the last e-mails. Sending tries again once an hour, with the next member.');
 
         $sent = $this->mailing(array_merge($started, ['finished_at' => '2026-12-10 09:40:00', 'sent_count' => 40]), MemberMailing::SENT);
         $this->asAdmin()->get('/admin/members/mailings/'.$sent->id)->assertOk()
             ->assertSee('Started 10 December 2026, 09:05 UTC, finished 10 December 2026, 09:40 UTC. Sent to 40 of 40 members.')
-            ->assertDontSee('Could not be sent to')->assertDontSee('Stop sending');
+            ->assertDontSee('Could not be sent')->assertDontSee('Stop sending');
 
         $zed = User::factory()->create(['first_name' => 'Zoe', 'last_name' => 'Zander', 'email' => 'zoe.zander@example.test']);
         $abe = User::factory()->create(['first_name' => 'Abe', 'last_name' => 'Adler', 'email' => 'abe.adler@example.test']);
@@ -246,7 +249,7 @@ class MemberMailingSendTest extends TestCase
         }
         $page = $this->asAdmin()->get('/admin/members/mailings/'.$canceled->id)->assertOk()
             ->assertSee('Started 10 December 2026, 09:05 UTC, stopped 10 December 2026, 09:15 UTC. Sent to 12 of 40 members.')
-            ->assertSee('Could not be sent to 2: Abe Adler, Zoe Zander.')
+            ->assertSee('Could not be sent, or was not confirmed by the mail server (2): Abe Adler, Zoe Zander.')
             ->assertDontSee('zoe.zander@example.test')->assertDontSee('abe.adler@example.test')->assertDontSee('example.test');
         $page->assertDontSee('Stop sending');
 
@@ -300,7 +303,7 @@ class MemberMailingSendTest extends TestCase
         MemberMailingFailure::query()->insertOrIgnore(['mailing_id' => $mailing->id, 'user_id' => $post->id, 'reason' => 'by_post']);
 
         $this->asAdmin()->get('/admin/members/mailings/'.$mailing->id)->assertOk()
-            ->assertSee('Could not be sent to 1: Ulla Unusable.')
+            ->assertSee('Could not be sent, or was not confirmed by the mail server (1): Ulla Unusable.')
             ->assertDontSee('Pia Postal');
     }
 }

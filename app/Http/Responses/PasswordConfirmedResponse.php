@@ -22,6 +22,6 @@ class PasswordConfirmedResponse implements PasswordConfirmedResponseContract
             : route('members');
 
         return redirect()->to($target)
-            ->with('status', 'Password confirmed. Nothing has happened yet: please press the button again.');
+            ->with('status', 'Password confirmed. Nothing has been saved or done yet. If you changed something on this page, change it again. Then press the button.');
     }
 }

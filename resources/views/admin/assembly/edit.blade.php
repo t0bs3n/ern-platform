@@ -114,7 +114,7 @@
                 @elseif ($mailing->status === \App\Models\MemberMailing::SENDING)
                     <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}. {{ $of }} so far.</p>
                 @elseif ($mailing->status === \App\Models\MemberMailing::PAUSED)
-                    <p class="x-small" style="margin:0">Paused since {{ $time($mailing->paused_at ?? $mailing->updated_at) }}: the mail server refused an e-mail. Sending tries again every minute.</p>
+                    <p class="x-small" style="margin:0">Paused since {{ $time($mailing->paused_at ?? $mailing->updated_at) }}: {{ $mailing->pauseWords() }}</p>
                     @if ($stuck = $mailing->stuckAt())
                         <p class="x-small" style="margin:0">The mail server has refused the e-mail to <a class="x-link" href="{{ route('admin.members.show', $stuck) }}">{{ $stuck->full_name }}</a> three times, and the one before it as well. It may be blocking all e-mails of the platform: send a test e-mail from the System page. If the test arrives, tick "Send assembly invitations by post, not by e-mail" on this member's page and invite them by letter. Sending then goes on.</p>
                     @endif
@@ -126,7 +126,7 @@
                 @endif
                 <p class="x-small" style="margin:0">Invited by letter: {{ (int) $mailing->by_post_count }}.</p>
                 @if ($unusableCount > 0)
-                    <p class="x-small" style="margin:0">Could not be sent to {{ $unusableCount }}.</p>
+                    <p class="x-small" style="margin:0">Could not be sent, or was not confirmed by the mail server: {{ $unusableCount }}.</p>
                 @endif
                 @can('manage-members')
                     <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('admin.members.by-post') }}">Invite in writing</a></p>
@@ -210,6 +210,7 @@
             <form class="x-card x-stack" style="gap:1rem" method="POST" novalidate action="{{ route('admin.assembly.record-names', $assembly) }}" id="record-names" aria-labelledby="names-h">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($assembly, \App\Http\Controllers\Admin\AssemblyRecordController::NAME_COLUMNS) }}">
                 <h3 class="x-card-h" id="names-h" style="margin:0">For the minutes</h3>
                 <x-field name="chair_name" label="Chair of the assembly" :value="old('chair_name', $assembly->chair_name)" mark="optional" maxlength="150" />
                 <x-field name="minute_taker_name" label="Minute taker" :value="old('minute_taker_name', $assembly->minute_taker_name)" mark="optional" maxlength="150" />

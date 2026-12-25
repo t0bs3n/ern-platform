@@ -39,7 +39,7 @@
         @if ($assembly->agendaItems() !== [])
             <div>
                 <h2 class="x-h2">Agenda</h2>
-                <ol>
+                <ol style="overflow-wrap:anywhere">
                     @foreach ($assembly->agendaItems() as $item)
                         <li>{{ $item }}</li>
                     @endforeach
@@ -100,9 +100,9 @@
                                     <fieldset class="x-stack" id="ballot-{{ $vote->id }}" style="gap:.5rem;border:0;padding:0;margin:0" @if ($refused) aria-invalid="true" aria-describedby="ballot-{{ $vote->id }}-err" @endif>
                                         <legend class="x-small">
                                             @if ((int) $vote->places === 1)
-                                                You have 1 vote. You may also give none.
+                                                You have 1 vote. To give none, press "Abstain".
                                             @else
-                                                You have up to {{ (int) $vote->places }} votes, at most one per candidate. You may give fewer.
+                                                You have up to {{ (int) $vote->places }} votes, at most one per candidate. You may give fewer. To give none, press "Abstain".
                                             @endif
                                         </legend>
                                         @foreach ($item['candidates'] as $candidate)
@@ -124,6 +124,8 @@
                                         <button class="btn btn-primary" type="submit">Cast my vote</button>
                                     </div>
                                 @endif
+                                {{-- The last field on purpose: it proves that the whole form arrived, and the script fills it up so that every ballot has the same length. --}}
+                                <input type="hidden" name="ballot_end" value="{{ \App\Http\Controllers\MemberBallotController::END }}">
                             </form>
                         @elseif ($reason === \App\Assembly\Eligibility::VOTED)
                             <p style="margin:0">{{ $reason }} Your vote is counted.</p>

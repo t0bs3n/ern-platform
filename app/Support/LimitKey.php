@@ -34,8 +34,8 @@ final class LimitKey
     }
 
     /**
-     * The network of the request (only for for()): the address for IPv4, the /64 block for IPv6
-     * (one connection's range). An IPv4 address written as IPv6 (::ffff:1.2.3.4) is that IPv4 address.
+     * The network of the request (only for for()): the address for IPv4, the /56 block for IPv6
+     * (one connection's range: many providers give a household 256 networks of /64, R1-86). An IPv4 address written as IPv6 (::ffff:1.2.3.4) is that IPv4 address.
      */
     public static function network(Request $request): string
     {
@@ -45,7 +45,7 @@ final class LimitKey
             $ip = (string) inet_ntop(substr($bin, 12));
         }
         if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-            $ip = bin2hex(substr((string) inet_pton($ip), 0, 8)).'::/64';
+            $ip = bin2hex(substr((string) inet_pton($ip), 0, 7)).'::/56';
         }
 
         return $ip;

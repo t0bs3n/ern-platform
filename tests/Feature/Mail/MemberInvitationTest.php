@@ -31,7 +31,7 @@ class MemberInvitationTest extends TestCase
     {
         parse_str(parse_url($link, PHP_URL_QUERY), $query);
 
-        return ['expires' => $query['expires'], 'signature' => $query['signature']];
+        return ['expires' => $query['expires'], 'hash' => $query['hash'], 'signature' => $query['signature']];
     }
 
     public function test_the_invitation_has_a_fixed_text_with_the_first_name_and_a_working_link(): void

@@ -45,6 +45,9 @@ class MemberMailing extends Model
     /** The one pause reason of R8-06: a fixed word, never an error text. */
     public const PAUSE_MAIL_SERVER = 'mail-server';
 
+    /** The mail server took an e-mail without confirming it, directly after another member who was listed (R1-86). */
+    public const PAUSE_UNCONFIRMED = 'unconfirmed';
+
     public const MAX_SUBJECT = 150;
 
     public const MAX_BODY = 10000;
@@ -60,6 +63,14 @@ class MemberMailing extends Model
             'finished_at' => 'datetime',
             'paused_at' => 'datetime',
         ];
+    }
+
+    /** Why sending paused and when it goes on, for the pages of the admins. */
+    public function pauseWords(): string
+    {
+        return $this->pause_reason === self::PAUSE_UNCONFIRMED
+            ? 'the mail server did not confirm the last e-mails. Sending tries again once an hour, with the next member. You do not have to start it again.'
+            : 'the mail server refused an e-mail. Sending tries again every minute.';
     }
 
     public function isDraft(): bool

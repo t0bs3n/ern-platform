@@ -288,7 +288,7 @@ class ImportMembersTest extends TestCase
             'interests too long' => $this->line(['interests' => str_repeat('a', 1001)]),
             'ORCID not in the form 0000-0000-0000-0000' => $this->line(['orcid' => '12345']),
             'Discord name too long' => $this->line(['discord_name' => str_repeat('a', 101)]),
-            'member since not a date' => $this->line(['member_since' => '14.03.2019']),
+            'member since not a date like 2019-03-14, from 2000 until today' => $this->line(['member_since' => '14.03.2019']),
             'control character in a field' => $this->line(['institution' => "Bad\x01Cell"]),
         ];
         $lines = [];
@@ -318,9 +318,9 @@ class ImportMembersTest extends TestCase
 
         [, $out] = $this->importRun(['--dry-run' => true]);
 
-        $this->assertStringContainsString('Row 2: member since not a date', $out);
-        $this->assertStringContainsString('Row 3: member since not a date', $out);
-        $this->assertStringContainsString('Row 4: member since not a date', $out);
+        $this->assertStringContainsString('Row 2: member since not a date like 2019-03-14, from 2000 until today', $out);
+        $this->assertStringContainsString('Row 3: member since not a date like 2019-03-14, from 2000 until today', $out);
+        $this->assertStringContainsString('Row 4: member since not a date like 2019-03-14, from 2000 until today', $out);
     }
 
     public function test_an_address_that_can_never_receive_mail_is_not_valid(): void
@@ -706,5 +706,27 @@ class ImportMembersTest extends TestCase
         $this->assertSame(MembershipKind::Extraordinary, $existing->membership_kind);
         $this->assertFalse($existing->honorary);
         $this->assertSame(0, MemberAdminLog::where('action', 'kind_set')->count());
+    }
+
+    /** R1-86: cut off inside a quoted cell, the rest of the file reads as one shorter file without a single problem. */
+    public function test_a_file_that_was_cut_off_inside_quotation_marks_is_refused(): void
+    {
+        $this->place(self::HEADER."\n".$this->line()."\n".'"Ada,Example,ada@example.test');
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('odd number of quotation marks', $out);
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_emptied_columns_are_named(): void
+    {
+        $this->place(self::HEADER.",\n".$this->line().",\n");
+
+        [$code, $out] = $this->importRun();
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Column 12 has no name in the first row.', $out);
     }
 }

@@ -8,8 +8,10 @@
 @endphp
 <h3 class="x-h4" id="decision" style="margin-top:0">2. Final decision by the editor</h3>
 
-@if ($submission->editor_conflict)
+@if ($forAdmins)
     <p>Decided by an admin.</p>
+@endif
+@if ($submission->editor_conflict)
     @can('clearEditorConflict', $submission)
         <form method="post" action="{{ route('admin.conference.submissions.editor-conflict.destroy', [$conference, $submission]) }}">
             @csrf
@@ -86,6 +88,6 @@
             </form>
         </details>
     @endcan
-@elseif (! $submission->editor_conflict)
+@elseif (! $forAdmins)
     <p>Not decided.</p>
 @endif

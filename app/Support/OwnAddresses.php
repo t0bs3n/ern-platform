@@ -21,6 +21,14 @@ final class OwnAddresses
         return in_array(strtolower($host), self::hosts(), true);
     }
 
+    /** Whether an address leads to this site, with or without "www.": after the move the links to the old website do (R1-86). */
+    public static function isOwnDomain(string $url): bool
+    {
+        $bare = static fn (string $host): string => (string) preg_replace('/^www\./', '', strtolower($host));
+
+        return $bare((string) parse_url($url, PHP_URL_HOST)) === $bare((string) self::own());
+    }
+
     /** @return list<string> */
     private static function hosts(): array
     {

@@ -135,8 +135,8 @@ class ProposalNewsMailTest extends TestCase
     public static function outcomes(): array
     {
         return [
-            'needs changes' => ['needs_changes', 'The lecture team asks you to revise the proposal. Read the feedback in My lectures, then send it again.'],
-            'declined' => ['declined', 'The proposal was not selected for this autumn. Thank you for offering it. The feedback in My lectures says why.'],
+            'needs changes' => ['needs_changes', 'The lecture team asks you to revise the proposal. Open My lectures to see whether there is feedback, then send it again.'],
+            'declined' => ['declined', 'The proposal was not selected for this autumn. Thank you for offering it. If the team wrote feedback, you find it in My lectures.'],
             'deferred' => ['deferred', ProposalStatus::OUTCOME_MESSAGES['deferred']],
             'canceled' => ['canceled', ProposalStatus::OUTCOME_MESSAGES['canceled']],
         ];

@@ -288,9 +288,9 @@ class BackupCopyTest extends TestCase
         $disk->put('ern-backup-2027-02-01-013001.sealed', 'one second younger');
         $disk->put('ern-backup-2027-01-20-030000.zip', 'a plain zip left by a killed run');
         $disk->put('ern-backup-2027-01-20-030000.sealed.part', 'a half-written copy');
-        $disk->put('ern-backup-2027-02-03-000000.zip', 'a zip less than a day old');
+        $disk->put('ern-backup-2027-02-03-000000.zip', 'a plain zip that is older than an hour');
         $disk->put('ern-backup-2027-01-20-030000.zip.aB3dE9', 'the zip extension\'s temporary file of a killed run');
-        $disk->put('ern-backup-2027-02-03-000000.zip.aB3dE9', 'a temporary zip less than a day old');
+        $disk->put('ern-backup-2027-02-03-000000.zip.aB3dE9', 'its temporary file, older than an hour');
         $disk->put('notes.txt', 'not ours');
 
         $this->artisan('ern:backup-database')->assertSuccessful();
@@ -299,11 +299,22 @@ class BackupCopyTest extends TestCase
             'db-'.self::STAMP.'.sql.gz',
             'ern-backup-2027-02-01-013000.sealed',
             'ern-backup-2027-02-01-013001.sealed',
-            'ern-backup-2027-02-03-000000.zip',
-            'ern-backup-2027-02-03-000000.zip.aB3dE9',
             'ern-backup-'.self::STAMP.'.sealed',
             'notes.txt',
         ], $this->files());
+    }
+
+    /** R1-86: anybody with the file could read it, so it goes also when no copy is made. One that a run is making now stays. */
+    public function test_a_plain_zip_of_a_killed_run_goes_also_without_a_key(): void
+    {
+        $disk = Storage::disk('backups');
+        $disk->put('ern-backup-2027-02-02-030000.zip', 'left by a killed run');
+        $disk->put('ern-backup-2027-02-02-030000.zip.aB3dE9', 'left by a killed run');
+        $disk->put('ern-backup-2027-02-03-011500.zip', 'being made right now');
+
+        $this->artisan('ern:backup-database')->assertSuccessful();
+
+        $this->assertSame(['db-'.self::STAMP.'.sql.gz', 'ern-backup-2027-02-03-011500.zip'], $this->files());
     }
 
     public function test_no_unencrypted_zip_is_left_after_success_or_failure(): void

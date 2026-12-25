@@ -38,7 +38,7 @@
                 @endforeach
                 <x-field-error name="status" id="f-status" />
             </fieldset>
-            <x-field name="published_at" label="Date" type="date" :value="old('published_at', $news->published_at?->format('Y-m-d'))" help="Leave empty to use today when publishing." />
+            <x-field name="published_at" label="Date" type="date" :value="old('published_at', $news->day()?->format('Y-m-d'))" help="Leave empty to use today when publishing." />
 
             <div class="x-row">
                 <button class="btn btn-primary" type="submit">Save</button>

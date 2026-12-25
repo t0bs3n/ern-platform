@@ -113,7 +113,7 @@ class AccessibilityPassTest extends TestCase
         $xpath = $this->xpath($page);
         $this->assertSame(2, $xpath->query('//form[@data-ballot]//fieldset/legend')->length);
 
-        $refused = (string) $this->actingAs($voter)->post('/members/assemblies/'.$assembly->id.'/votes/'.$election->id.'/ballot', ['ballot_candidates' => $ids])
+        $refused = (string) $this->actingAs($voter)->post('/members/assemblies/'.$assembly->id.'/votes/'.$election->id.'/ballot', ['ballot_end' => 'end', 'ballot_candidates' => $ids])
             ->assertStatus(422)->assertSee('Not counted.')->getContent();
         $xpath = $this->xpath($refused);
         $fieldset = $xpath->query('//fieldset[@id="ballot-'.$election->id.'"]')->item(0);

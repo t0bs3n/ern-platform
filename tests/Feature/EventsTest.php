@@ -347,7 +347,7 @@ class EventsTest extends TestCase
         $js = file_get_contents(public_path('js/ern.js'));
 
         $this->assertStringContainsString('[data-events-note]', $js);
-        $this->assertStringContainsString('Times are shown in your own time zone', $js);
+        $this->assertStringContainsString('Times are local to the event, with your own time', $js);
         $this->assertStringContainsString('window.ernOwnTime = function', $js);
     }
 }

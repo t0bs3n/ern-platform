@@ -74,8 +74,11 @@ class NewsController extends Controller
 
         $date = $request->date('published_at');
         // The form shows only the day. Saving the same day again keeps the time it was published.
-        if ($date !== null && $news->published_at?->toDateString() === $date->toDateString()) {
+        if ($date !== null && $news->day()?->toDateString() === $date->toDateString()) {
             $date = $news->published_at;
+        } elseif ($date !== null && $date->isFuture() && $date->toDateString() === now(config('ern.event_timezone'))->toDateString()) {
+            // Shortly after midnight in Germany "today" is still ahead in UTC: the post would wait one or two hours (R1-86).
+            $date = now();
         }
         $news->published_at = $date ?? ($news->status === News::PUBLISHED ? ($news->published_at ?? now()) : null);
 

@@ -204,7 +204,7 @@ class ConferenceAgendaTest extends TestCase
         // Both day chips stay and keep the mine flag; "My agenda" is the current one with the count.
         $this->assertStringContainsString('?day=2027-11-10&amp;mine=1', $html);
         $this->assertStringContainsString('?day=2027-11-09&amp;mine=1', $html);
-        $this->assertMatchesRegularExpression('/href="[^"]*\?day=2027-11-09"\s+aria-current="true"\s*>My agenda \(<span data-agenda-count>2<\/span>\)/', $html);
+        $this->assertMatchesRegularExpression('/href="[^"]*\?day=2027-11-09"\s+aria-current="true"\s*><span>My agenda \(<span data-agenda-count>2<\/span>\)/', $html);
         $this->assertStringContainsString('class="x-chip-sep"', $html);
         // The buttons of the agenda view carry the flag.
         $this->assertStringContainsString('name="mine" value="1"', $html);
@@ -212,7 +212,7 @@ class ConferenceAgendaTest extends TestCase
         $this->actingAs($this->member)->get($this->programUrl('?day=2027-11-10&mine=1'))->assertOk()->assertSee('Invented day two talk in my agenda')->assertDontSee('Invented talk in my agenda');
         // Without the flag everything shows and the chip links to the agenda view.
         $normal = $this->actingAs($this->member)->get($this->programUrl('?day=2027-11-09'))->assertOk()->assertSee('Invented talk not in it')->getContent();
-        $this->assertMatchesRegularExpression('/\?day=2027-11-09&amp;mine=1"\s*>My agenda/', $normal);
+        $this->assertMatchesRegularExpression('/\?day=2027-11-09&amp;mine=1"\s*><span>My agenda/', $normal);
     }
 
     public function test_my_agenda_empty_day_text(): void

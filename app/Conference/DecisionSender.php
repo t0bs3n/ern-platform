@@ -6,10 +6,12 @@ use App\Auth\Permissions;
 use App\Enums\Role;
 use App\Mail\SubmissionDecided;
 use App\Members\MailingSender;
+use App\Members\SmtpAnswer;
 use App\Models\Conference;
 use App\Models\ContentLog;
 use App\Models\Submission;
 use App\Models\SubmissionDecision;
+use App\Models\SystemValue;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,6 +46,9 @@ final class DecisionSender
 
     /** After this many failed runs the request is emptied and the row is listed ("Could not be sent"). */
     public const MAX_FAILURES = 3;
+
+    /** After two e-mails in a row that the mail server did not confirm, so many minutes lie between two tries (R1-86). */
+    public const UNCONFIRMED_WAIT_MINUTES = 60;
 
     /** The most references the card lists. */
     public const LISTED_MAX = 20;
@@ -94,7 +99,7 @@ final class DecisionSender
      */
     public function send(Submission $submission, User $by, int $seen): string
     {
-        return DB::transaction(function () use ($submission, $by, $seen): string {
+        $done = DB::transaction(function () use ($submission, $by, $seen): string {
             [$locked, $person] = $this->decisions->lock($submission, $by);
             $round = FinalDecision::currentRound($locked);
             $row = $round === null ? null : $locked->decisions()->where('round', $round)->first();
@@ -119,6 +124,11 @@ final class DecisionSender
 
             return 'sent';
         });
+        if ($done === 'sent') {
+            self::confirmed();
+        }
+
+        return $done;
     }
 
     /**
@@ -165,6 +175,8 @@ final class DecisionSender
      */
     public static function unmarkAfterRestore(): int
     {
+        self::confirmed();
+
         return SubmissionDecision::query()->whereNotNull('send_requested_at')->whereNull('sent_at')->toBase()->update([
             'send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 0, 'updated_at' => now(),
         ]);
@@ -178,15 +190,19 @@ final class DecisionSender
 
     /**
      * One run of the every-minute job: the oldest waiting rows of all conferences, each sent in its own transaction. A failed e-mail
-     * stops the run (a broken mail server is not asked twenty times).
+     * stops the run (a broken mail server is not asked twenty times). When the mail server leaves two in a row unconfirmed, only one
+     * more goes out an hour, until one is confirmed: each of those authors gets an e-mail whose link does not work (R1-86). "Send to the author" never waits: a person sees each answer.
      *
-     * @return array{sent: int, listed: int, skipped: int, failed: bool}
+     * @return array{sent: int, listed: int, skipped: int, failed: bool, waiting: bool}
      */
     public function run(): array
     {
-        $result = ['sent' => 0, 'listed' => 0, 'skipped' => 0, 'failed' => false];
+        $result = ['sent' => 0, 'listed' => 0, 'skipped' => 0, 'failed' => false, 'waiting' => false];
         if (! MailingSender::enabled()) {
             return $result;
+        }
+        if (self::isPaused()) {
+            return ['waiting' => true] + $result;
         }
 
         $batch = max(1, min(20, (int) config('ern.decisions.batch', 20)));
@@ -203,8 +219,11 @@ final class DecisionSender
             }
             try {
                 $outcome = $this->runOne((int) $row->id, (int) $row->submission_id);
-            } catch (DecisionSendFailed) {
-                $this->recordFailure((int) $row->id, (int) $row->submission_id);
+            } catch (DecisionSendFailed $failed) {
+                $this->recordFailure((int) $row->id, (int) $row->submission_id, $failed->unclear);
+                if ($failed->unclear) {
+                    self::unconfirmed();
+                }
                 $result['failed'] = true;
 
                 break;
@@ -220,6 +239,7 @@ final class DecisionSender
 
             if ($outcome === 'sent') {
                 $result['sent']++;
+                self::confirmed();
                 if ($i < $waiting->count() - 1) {
                     Sleep::for($pauseMs)->milliseconds();
                 }
@@ -231,6 +251,26 @@ final class DecisionSender
         }
 
         return $result;
+    }
+
+    /** Whether the sending waits because the mail server confirms nothing. */
+    public static function isPaused(): bool
+    {
+        return SystemValue::time(SystemValue::DECISIONS_WAIT_UNTIL)?->isFuture() ?? false;
+    }
+
+    private static function unconfirmed(): void
+    {
+        // One of last month says nothing about the mail server of today.
+        if (SystemValue::time(SystemValue::DECISIONS_UNCONFIRMED_AT)?->isAfter(now()->subDay())) {
+            SystemValue::put(SystemValue::DECISIONS_WAIT_UNTIL, CarbonImmutable::now('UTC')->addMinutes(self::UNCONFIRMED_WAIT_MINUTES)->toIso8601String());
+        }
+        SystemValue::put(SystemValue::DECISIONS_UNCONFIRMED_AT, CarbonImmutable::now('UTC')->toIso8601String());
+    }
+
+    private static function confirmed(): void
+    {
+        SystemValue::forget(SystemValue::DECISIONS_UNCONFIRMED_AT, SystemValue::DECISIONS_WAIT_UNTIL);
     }
 
     /** @return 'sent'|'listed'|'skipped' */
@@ -273,10 +313,13 @@ final class DecisionSender
         });
     }
 
-    /** The e-mail failed: a second short transaction (submission first) counts the failure and lists the row at the third. */
-    private function recordFailure(int $decisionId, int $submissionId): void
+    /**
+     * The e-mail failed: a second short transaction (submission first) counts the failure and lists the row at the third. An e-mail
+     * that the server took without confirming it is listed at once (R1-86): a person decides whether it goes out again.
+     */
+    private function recordFailure(int $decisionId, int $submissionId, bool $unclear = false): void
     {
-        DB::transaction(function () use ($decisionId, $submissionId): void {
+        DB::transaction(function () use ($decisionId, $submissionId, $unclear): void {
             if (Submission::query()->whereKey($submissionId)->lockForUpdate()->first() === null) {
                 return;
             }
@@ -284,7 +327,7 @@ final class DecisionSender
             if ($row === null || $row->sent_at !== null || $row->send_requested_at === null) {
                 return;
             }
-            $failures = (int) $row->send_failures + 1;
+            $failures = $unclear ? self::MAX_FAILURES : (int) $row->send_failures + 1;
             if ($failures >= self::MAX_FAILURES) {
                 $this->unmark($row, $failures);
 
@@ -324,7 +367,7 @@ final class DecisionSender
             // The class only: the message of a mail server can hold the address.
             Log::warning('A decision could not be sent.', ['decision' => $row->id, 'error' => $e::class]);
 
-            throw new DecisionSendFailed;
+            throw new DecisionSendFailed(SmtpAnswer::handedOver($e));
         }
     }
 
@@ -388,7 +431,7 @@ final class DecisionSender
     /**
      * The numbers of the card "Send decisions" and of the confirmation page, for one person: aggregate queries only.
      *
-     * @return array{saved: int, datePassed: int, waiting: int, sentOf: int, markedOf: int, listed: list<string>, listedMore: int}
+     * @return array{saved: int, datePassed: int, waiting: int, sentOf: int, markedOf: int, listed: list<string>, listedMore: int, paused: bool}
      */
     public static function counts(Conference $conference, User $person): array
     {
@@ -417,6 +460,7 @@ final class DecisionSender
         return [
             'saved' => (clone $saved)->count(), 'datePassed' => $datePassed, 'waiting' => $waiting,
             'sentOf' => $sentOf, 'markedOf' => $markedOf, 'listed' => $listed, 'listedMore' => max(0, $listedCount - count($listed)),
+            'paused' => $waiting > 0 && self::isPaused(),
         ];
     }
 }

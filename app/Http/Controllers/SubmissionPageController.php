@@ -342,11 +342,15 @@ class SubmissionPageController extends Controller
         if ($result === 'gone') {
             return self::gone();
         }
-        if ($result === 'submitted') {
+
+        // Another tab can have sent or deleted it meanwhile: the page needs the row as it is now, with its reference number (R1-86).
+        $submission = $submission->fresh();
+        if ($submission === null) {
+            return self::gone();
+        }
+        if ($result === 'submitted' || $submission->status !== Submission::DRAFT) {
             return self::render($submission, $conference, 'submitted', [], notice: self::SUBMITTED_ALREADY);
         }
-
-        $submission->refresh();
 
         return self::render($submission, $conference, 'form', SubmissionForm::typedOf($submission), notice: 'Your draft is saved.');
     }

@@ -81,7 +81,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // A note about the atlas is never kept either (R9-24): the session row holds the IP address.
         $exceptions->dontFlash(AtlasReportController::FIELDS);
         // A ballot is never kept in the session (R8-13, docs/DATA_MODEL.md "Secret ballots" point 5): not the answer, not the ticks.
-        $exceptions->dontFlash(['ballot_answer', 'ballot_candidates', 'ballot_abstain']);
+        $exceptions->dontFlash(['ballot_answer', 'ballot_candidates', 'ballot_abstain', 'ballot_end']);
 
         // Who may not see a record is not told whether it exists (R1-83).
         $exceptions->map(ModelNotFoundException::class, fn (ModelNotFoundException $e) => RefusedFirst::instead($e));

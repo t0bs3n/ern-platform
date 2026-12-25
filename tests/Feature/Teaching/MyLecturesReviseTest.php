@@ -57,6 +57,8 @@ class MyLecturesReviseTest extends TestCase
             ->assertSee('Stored materials.')->assertSee('Stored support.')->assertSee('Name:')->assertSee('Ada Beispiel')->assertSee('E-mail address:')
             ->assertSee('ada@example.test')->assertSee('To change them, write to the lecture team at')->getContent();
         $this->assertStringContainsString('id="r'.$proposal->id.'-title"', $html);
+        $this->assertStringContainsString('>The lecture</h2>', $html);
+        $this->assertStringContainsString('>Materials and support</h2>', $html);
         $this->assertStringNotContainsString('name="name"', $html);
         $this->assertStringNotContainsString('name="email"', $html);
         $this->assertMatchesRegularExpression('/<option value="Master" selected>/', $html);

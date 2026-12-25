@@ -18,9 +18,9 @@
                                     @if ($post->status !== \App\Models\News::PUBLISHED)
                                         Draft
                                     @elseif ($post->isPublic())
-                                        {{ $post->published_at->format('j M Y') }}
+                                        {{ $post->day()->format('j M Y') }}
                                     @else
-                                        Scheduled, {{ $post->published_at?->format('j M Y') }}
+                                        Scheduled, {{ $post->day()?->format('j M Y') }}
                                     @endif
                                 </small>
                             </span>

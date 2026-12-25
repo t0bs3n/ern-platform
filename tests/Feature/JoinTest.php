@@ -52,7 +52,7 @@ class JoinTest extends TestCase
             ->assertSee('Fields marked with')
             ->assertSee('University or organization')
             ->assertSee('Please choose')
-            ->assertSee('A few keywords are enough. Other members find you by them.')
+            ->assertSee('A few keywords are enough, separated by commas. Other members find you by them.')
             ->assertSee('Optional. With it you get the member role on the ERN Discord.')
             ->assertSee('href="'.url('/code-of-conduct').'"', false)
             ->assertSee('href="'.url('/privacy').'"', false)

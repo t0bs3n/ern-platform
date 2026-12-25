@@ -98,7 +98,7 @@
                         <div class="x-row x-between" style="margin-bottom:1rem"><h2 class="x-h2" style="margin:0">From the ERN</h2><a class="x-small" href="{{ route('news.index') }}">All news</a></div>
                         <ul class="x-list">
                             @foreach ($news as $post)
-                                <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ route('news.show', $post->slug) }}"><span class="x-item-meta">{{ $post->published_at->format('j M Y') }}</span><span class="x-item-title">{{ $post->title }}</span></a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
+                                <li class="x-item"><div class="x-item-row"><a class="x-item-main" href="{{ route('news.show', $post->slug) }}"><span class="x-item-meta">{{ $post->day()->format('j M Y') }}</span><span class="x-item-title">{{ $post->title }}</span></a><span class="x-item-side"><x-icon name="arrow" /></span></div></li>
                             @endforeach
                         </ul>
                     </div>

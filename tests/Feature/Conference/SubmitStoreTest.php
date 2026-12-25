@@ -458,7 +458,7 @@ class SubmitStoreTest extends TestCase
         }
 
         $this->send($this->valid(), ip: '2001:db8:1:2:ffff::9')->assertStatus(429);
-        $this->send($this->valid(), ip: '2001:db8:1:3::1')->assertOk();
+        $this->send($this->valid(), ip: '2001:db8:1:300::1')->assertOk();
     }
 
     public function test_the_address_and_member_limits_of_5_a_day(): void

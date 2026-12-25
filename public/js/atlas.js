@@ -410,6 +410,10 @@
             const parts = circle.name.split(' ').length > 2 ? circle.name.split(/ (?=and )/) : [circle.name];
             const top = circle.y > height - 60 ? -circle.r - 6 - parts.length * 14 : circle.r + 14;
             text.style('font-size', '12px');
+            // The name stays inside the picture at the left and the right edge.
+            const half = Math.max(...parts.map((part) => part.length)) * 3.6;
+            const shift = Math.max(0, half - circle.x) - Math.max(0, circle.x + half - width);
+            text.attr('transform', 'translate(' + shift + ',0)');
             [...parts, number(circle.list.length)].forEach((line, at) => add(line, top + at * 14, at < parts.length ? 600 : 400));
         }
     }

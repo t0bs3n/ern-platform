@@ -28,7 +28,7 @@
                         <a href="{{ $conference->videos_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline x-btn-sm"><x-icon name="video" />Videos on YouTube<span class="x-vh"> (opens in a new tab)</span></a>
                     @endif
                 </div>
-                @if ($conference->old_summary_url)
+                @if ($conference->old_summary_url && ! \App\Support\OwnAddresses::isOwnDomain($conference->old_summary_url))
                     <p class="x-small" style="margin-top:1rem"><a href="{{ $conference->old_summary_url }}" target="_blank" rel="noopener noreferrer">Full summary on the current site<span class="x-vh"> (opens in a new tab)</span></a></p>
                 @endif
             </aside>

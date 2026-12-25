@@ -99,7 +99,7 @@ class TeachingGuidePageTest extends TestCase
     {
         $short = $this->unit(['recording_minutes' => 15]);
         $html = $this->guide($short, '?plan=60');
-        $this->assertStringContainsString('<td style="white-space:nowrap;font-weight:600">25 min</td><td>Discuss the seminar questions in groups</td>', $html);
+        $this->assertStringContainsString('<th scope="row" style="white-space:nowrap;color:inherit">25 min</th><td>Discuss the seminar questions in groups</td>', $html);
         $this->assertStringContainsString('The recording runs 15 minutes and is used in full.', $html);
 
         $long = $this->unit(['title' => 'A very long invented lecture', 'recording_minutes' => 90]);

@@ -308,7 +308,7 @@ class TeachingSeriesLecturePageTest extends TestCase
         foreach (['<dt>Watch</dt>', '<dt>Ask a question</dt>', '<dt>With a class</dt>', '<dt>Afterwards</dt>'] as $row) {
             $this->assertStringContainsString($row, $html);
         }
-        $this->assertStringContainsString('<a href="'.url('/teaching/guide').'">course guide</a>', $html);
+        $this->assertStringContainsString('<a class="x-u" href="'.url('/teaching/guide').'">course guide</a>', $html);
     }
 
     public function test_team_text_is_escaped_on_the_page(): void

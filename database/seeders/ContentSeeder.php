@@ -8,6 +8,7 @@ use App\Models\Page;
 use App\Models\TeamMember;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The public ERN content from the mockup (docs/mockup/data.json: `news` and `pages`),
@@ -67,22 +68,23 @@ class ContentSeeder extends Seeder
             }
         }
 
+        // Only on a site without any news: a post that somebody deleted must not come back when the marker file of the
+        // first load is lost (R1-86). All or none, so that a load that broke off can run again.
         // Oldest first, so that of two posts of one day the newer one has the higher number.
-        foreach (array_reverse(NewsPosts::all()) as $post) {
-            if (News::where('slug', $post['slug'])->exists()) {
-                continue;
+        $posts = News::exists() ? [] : array_reverse(NewsPosts::all());
+        DB::transaction(function () use ($posts): void {
+            foreach ($posts as $post) {
+                $news = new News([
+                    'title' => $post['title'],
+                    'category' => $post['category'],
+                    'summary' => $post['summary'],
+                    'body' => $post['body'],
+                    'status' => News::PUBLISHED,
+                    'published_at' => Carbon::parse($post['published_at'], 'UTC')->setTime(9, 0),
+                ]);
+                $news->slug = $post['slug'];
+                $news->save();
             }
-
-            $news = new News([
-                'title' => $post['title'],
-                'category' => $post['category'],
-                'summary' => $post['summary'],
-                'body' => $post['body'],
-                'status' => News::PUBLISHED,
-                'published_at' => Carbon::parse($post['published_at'], 'UTC')->setTime(9, 0),
-            ]);
-            $news->slug = $post['slug'];
-            $news->save();
-        }
+        });
     }
 }

@@ -64,8 +64,8 @@
         if (!line) { return; }
         try {
             var zone = new Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-            line.textContent = 'Times are shown in your own time zone' + (zone ? ' (' + zone.replace(/_/g, ' ') + ')' : '') +
-                '. Dates without a time are deadlines that end with the day.';
+            line.textContent = 'Times are local to the event, with your own time' + (zone ? ' (' + zone.replace(/_/g, ' ') + ')' : '') +
+                ' in brackets. Dates without a time are deadlines that end with the day.';
         } catch (error) {
             // The text stays as the server wrote it.
         }
@@ -137,8 +137,15 @@
     // Without JavaScript the button stays and does the same.
     Array.prototype.forEach.call(document.querySelectorAll('form[data-live-filter]'), function (form) {
         Array.prototype.forEach.call(form.querySelectorAll('[data-live-filter-hide]'), function (button) { button.hidden = true; });
-        form.addEventListener('change', function () { form.submit(); });
+        // Not the search field: leaving it is no wish to search. After the reload the focus is back on the same choice (R1-86).
+        form.addEventListener('change', function (event) {
+            if (event.target.type === 'search') { return; }
+            if (event.target.id) { form.action = form.action.split('#')[0] + '#' + event.target.id; }
+            form.submit();
+        });
     });
+    var filterField = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
+    if (filterField && filterField.form && filterField.form.hasAttribute('data-live-filter')) { filterField.focus(); }
     // After a change of "How often" in the saved library (R6-06) the page reloads: focus goes back to the same field.
     if (/^#emails-\d+$/.test(location.hash)) {
         var emailsField = document.getElementById(location.hash.slice(1));
@@ -1140,6 +1147,18 @@
 
     // Voting (R8-13): when the page comes back from the browser's history (the back button), no choice stays ticked, so the next
     // person on a borrowed device sees nothing. Comfort only: the server also sends the page with no-store and autocomplete off.
+    // Yes, No and Abstain make requests of different length, and the length can be seen from outside although the content is encrypted.
+    // The last field fills every ballot up to the same length (R1-86). Its last letters say that the whole form arrived.
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form.matches || !form.matches('form[data-ballot]') || !form.elements.ballot_end || !window.FormData || !window.URLSearchParams) { return; }
+        var end = form.elements.ballot_end;
+        end.value = 'end';
+        var sent = new URLSearchParams(new FormData(form));
+        if (event.submitter && event.submitter.name) { sent.append(event.submitter.name, event.submitter.value); }
+        end.value = new Array(Math.max(0, 1024 - sent.toString().length) + 1).join('x') + 'end';
+    });
+
     // Only the ballot boxes are cleared, so the page that shows a refusal with choices ticked again is cleared too.
     window.addEventListener('pageshow', function (event) {
         if (!event.persisted) {

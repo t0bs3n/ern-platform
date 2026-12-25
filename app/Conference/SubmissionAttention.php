@@ -144,7 +144,19 @@ final class SubmissionAttention
             ->pluck('total', 'conference_id')->all();
         $complete = [];
         $revised = [];
+        $forAdmins = [];
+        $onlyAdmins = SubmissionConflicts::onlyForAdmins(array_map(fn (Submission $row) => (int) $row->id, array_values($rows)));
         foreach ($rows as $row) {
+            if ($row->editor_conflict || in_array((int) $row->id, $onlyAdmins, true)) {
+                // The final editor cannot decide this one. The line says who has to (R1-86).
+                if (($row->status === Submission::SUBMITTED && ! $row->decided_round_one
+                        && ReviewStatus::of((int) $row->open_reviews_count, (int) $row->done_reviews_count) === ReviewStatus::COMPLETE)
+                    || ($row->status === Submission::REVISED && ! $row->decided_round_two)) {
+                    $forAdmins[] = $row->conference_id;
+                }
+
+                continue;
+            }
             if ($row->status === Submission::SUBMITTED && ! $row->decided_round_one
                 && ReviewStatus::of((int) $row->open_reviews_count, (int) $row->done_reviews_count) === ReviewStatus::COMPLETE) {
                 $complete[] = $row->conference_id;
@@ -162,6 +174,10 @@ final class SubmissionAttention
         if ($complete !== []) {
             $n = count($complete);
             $lines[] = ['text' => $n.' submission'.($n > 1 ? 's have all their reviews and wait' : ' has all its reviews and waits').' for a decision', 'owner' => 'Final editor', 'action' => 'Decide', 'url' => $this->urlFor($complete, $conferences)];
+        }
+        if ($forAdmins !== []) {
+            $n = count($forAdmins);
+            $lines[] = ['text' => $n.' submission'.($n > 1 ? 's wait' : ' waits').' for a decision by an admin, because the final editor has a conflict of interest', 'owner' => 'Admin', 'action' => 'Decide', 'url' => $this->urlFor($forAdmins, $conferences)];
         }
         if ($revised !== []) {
             $n = count($revised);

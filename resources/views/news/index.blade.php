@@ -20,7 +20,7 @@
             <div class="news-grid">
                 @foreach ($news as $post)
                     <a class="news-card focus-ring" href="{{ route('news.show', $post->slug) }}">
-                        <div class="news-date"><x-icon name="cal" />{{ $post->published_at->format('j M Y') }}</div>
+                        <div class="news-date"><x-icon name="cal" />{{ $post->day()->format('j M Y') }}</div>
                         <h2 class="x-news-h">{{ $post->title }}</h2>
                         <p>{{ $post->summary }}</p>
                         <span class="x-newsfoot">Read the post <x-icon name="arrow" /></span>

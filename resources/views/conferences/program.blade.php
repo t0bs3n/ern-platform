@@ -42,11 +42,11 @@
                     @endforeach
                     @if ($agenda !== null)
                         <span class="x-chip-sep" aria-hidden="true"></span>
-                        <a class="x-chip" href="{{ route('conferences.show', [$conference, 'program']) }}?day={{ $day }}{{ $onMine ? '' : '&mine=1' }}" @if ($onMine) aria-current="true" @endif>My agenda (<span data-agenda-count>{{ $agenda['count'] }}</span>)</a>
+                        <a class="x-chip" href="{{ route('conferences.show', [$conference, 'program']) }}?day={{ $day }}{{ $onMine ? '' : '&mine=1' }}" @if ($onMine) aria-current="true" @endif><span>My agenda (<span data-agenda-count>{{ $agenda['count'] }}</span>)</span></a>
                     @endif
                     @if ($guestAgenda !== null)
                         <span class="x-chip-sep" aria-hidden="true" hidden data-agenda-guest-chip></span>
-                        <a class="x-chip" hidden data-agenda-guest-chip href="{{ $programUrl }}?day={{ $day }}{{ $guestMine ? '' : '&mine=1' }}" @if ($guestMine) aria-current="true" @endif>My agenda (<span data-agenda-guest-count>0</span>)</a>
+                        <a class="x-chip" hidden data-agenda-guest-chip href="{{ $programUrl }}?day={{ $day }}{{ $guestMine ? '' : '&mine=1' }}" @if ($guestMine) aria-current="true" @endif><span>My agenda (<span data-agenda-guest-count>0</span>)</span></a>
                     @endif
                 </div>
             @endif

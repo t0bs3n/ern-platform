@@ -119,7 +119,7 @@ class BallotSecrecyTest extends TestCase
         $member = $this->voter($this->assembly);
         $before = $this->snapshot();
 
-        $this->actingAs($member)->post('/members/assemblies/'.$this->assembly->id.'/votes/'.$this->question->id.'/ballot', ['ballot_answer' => 'yes'])->assertRedirect();
+        $this->actingAs($member)->post('/members/assemblies/'.$this->assembly->id.'/votes/'.$this->question->id.'/ballot', ['ballot_end' => 'end', 'ballot_answer' => 'yes'])->assertRedirect();
         $after = $this->snapshot();
 
         $changed = [];

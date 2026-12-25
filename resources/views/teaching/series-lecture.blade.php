@@ -90,7 +90,7 @@
                     <dl class="x-facts x-small">
                         <div><dt>Watch</dt><dd>On ERN Live, on this site. You need no account.</dd></div>
                         <div><dt>Ask a question</dt><dd>In the chat, which needs a free Twitch account. Without one, send your question to your teacher beforehand.</dd></div>
-                        <div><dt>With a class</dt><dd>Watch together, or let students watch the recording. The <a href="{{ route('teaching.guide') }}">course guide</a> has the details.</dd></div>
+                        <div><dt>With a class</dt><dd>Watch together, or let students watch the recording. The <a class="x-u" href="{{ route('teaching.guide') }}">course guide</a> has the details.</dd></div>
                         <div><dt>Afterwards</dt><dd>The full recording appears on this page, then the teaching unit.</dd></div>
                     </dl>
                 </div>

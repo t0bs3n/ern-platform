@@ -74,6 +74,10 @@ final class SearchDigestSender
         $began = now()->getTimestamp();
 
         $candidates = $this->digest->candidates($start, $limit)->values();
+        if ($candidates->isEmpty()) {
+            // Nobody waits for an e-mail, so the overview has nothing to warn about (R1-86).
+            SystemValue::forget(SystemValue::DIGESTS_PAUSED_AT);
+        }
         if (self::isDoubtful()) {
             // Perhaps a block of all our e-mails: few tries, each with the next member, so that nobody stands in the way of the others.
             if (SystemValue::time(SystemValue::DIGESTS_TRIED_AT)?->gt($start->subMinutes(self::RETRY_MINUTES))) {
@@ -95,6 +99,20 @@ final class SearchDigestSender
                 if ($outcome === 'sent') {
                     $result['sent']++;
                     $attempted = true;
+                } elseif ($outcome === 'unconfirmed') {
+                    $result['sent']++;
+                    $attempted = true;
+                    if (self::isDoubtful()) {
+                        // Two in a row are about the server: the next try is a quarter of an hour later (R1-86).
+                        SystemValue::put(SystemValue::DIGESTS_REFUSED_USER, (string) $userId);
+                        SystemValue::put(SystemValue::DIGESTS_TRIED_AT, CarbonImmutable::now('UTC')->toIso8601String());
+                        if (SystemValue::time(SystemValue::DIGESTS_PAUSED_AT) === null) {
+                            SystemValue::put(SystemValue::DIGESTS_PAUSED_AT, CarbonImmutable::now('UTC')->toIso8601String());
+                        }
+                        $result['stopped'] = true;
+                        break;
+                    }
+                    SystemValue::put(SystemValue::DIGESTS_LAST_SKIPPED, (string) $userId);
                 } elseif ($outcome === 'quiet') {
                     $result['quiet']++;
                 }
@@ -134,7 +152,7 @@ final class SearchDigestSender
     /**
      * One member, one transaction.
      *
-     * @return 'sent'|'quiet'|'none'|'skip' skip: the member may not get it any more; none: nothing is due any more; quiet: nothing new
+     * @return 'sent'|'unconfirmed'|'quiet'|'none'|'skip' unconfirmed: the mail server had the whole e-mail and did not answer; skip: the member may not get it any more; none: nothing is due any more; quiet: nothing new
      *
      * @throws DigestSendFailed
      */
@@ -200,6 +218,12 @@ final class SearchDigestSender
                 // One recipient: the bare address, no name, no Cc, no Bcc. Sent at once, never queued.
                 Mail::to($address)->send($mail);
             } catch (Throwable $e) {
+                if (SmtpAnswer::handedOver($e)) {
+                    // Most likely sent: the times move on, so that the member does not get it again every minute (R1-86).
+                    Log::warning('The mail server did not confirm a saved-search e-mail.', ['member' => $user->id, 'error' => $e::class]);
+
+                    return 'unconfirmed';
+                }
                 // Never the message and never rethrown as it is (an answer of the mail server can hold the address): the class and the code only.
                 throw new DigestSendFailed($e::class, SmtpAnswer::code($e), $e instanceof MimeException || SmtpAnswer::refusesRecipient($e), SmtpAnswer::refusesForGood($e));
             }

@@ -10,6 +10,7 @@
                     <form method="POST" action="{{ $resend['action'] }}">
                         @csrf
                         <input type="hidden" name="expires" value="{{ $resend['expires'] }}">
+                        <input type="hidden" name="hash" value="{{ $resend['hash'] }}">
                         <input type="hidden" name="signature" value="{{ $resend['signature'] }}">
                         <button class="btn btn-primary" type="submit">Send a new link</button>
                     </form>

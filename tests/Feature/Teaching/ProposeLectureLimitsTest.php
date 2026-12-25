@@ -76,7 +76,7 @@ class ProposeLectureLimitsTest extends TestCase
         $this->send('2001:db8:1:2:aaaa::5', $this->valid());
 
         $this->send('2001:db8:1:2:bbbb::9', $this->valid())->assertSessionHasErrors('limit');
-        $this->send('2001:db8:1:3::1', $this->valid())->assertSessionHasNoErrors();
+        $this->send('2001:db8:1:300::1', $this->valid())->assertSessionHasNoErrors();
         $this->assertSame(4, LectureProposal::count());
     }
 

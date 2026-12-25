@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\MinutesUploadRequest;
 use App\Http\Requests\Admin\RecordNamesRequest;
 use App\Models\Assembly;
 use App\Models\MemberAdminLog;
+use App\Support\SeenStamp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -20,6 +21,9 @@ use Illuminate\View\View;
  */
 class AssemblyRecordController extends Controller
 {
+    /** What the form of the names shows and saves (App\Support\SeenStamp). */
+    public const NAME_COLUMNS = ['chair_name', 'minute_taker_name'];
+
     public const NO_SHEET = 'The result sheet exists once the assembly has started.';
 
     public const NAMES_TOO_EARLY = 'The names can be saved once the invitation has gone out.';
@@ -36,7 +40,7 @@ class AssemblyRecordController extends Controller
     public function names(RecordNamesRequest $request, Assembly $assembly): RedirectResponse
     {
         $names = $request->names();
-        $error = DB::transaction(function () use ($assembly, $names): ?string {
+        $error = DB::transaction(function () use ($request, $assembly, $names): ?string {
             $locked = Assembly::query()->lockForUpdate()->find($assembly->id);
             if ($locked === null) {
                 return 'Nothing changed: the assembly is gone already.';
@@ -47,6 +51,7 @@ class AssemblyRecordController extends Controller
             if (! in_array($locked->status, [Assembly::INVITED, Assembly::OPEN, Assembly::ENDED], true)) {
                 return self::NAMES_TOO_EARLY;
             }
+            SeenStamp::check($request, $locked, self::NAME_COLUMNS);
             $locked->forceFill($names)->save();
 
             return null;

@@ -35,7 +35,7 @@ class ServerScriptTest extends TestCase
             # The lock is the real one. It is not in the list of calls.
             if [ "$1" = "-r" ] && [[ "$2" == *flock* ]]; then [ -z "${STUB_LOCK_CODE:-}" ] || exit "$STUB_LOCK_CODE"; exec "$STUB_REAL_PHP" "$@"; fi
             echo "$(basename "$PWD") $*" >> "$STUB_LOG"
-            if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ] || exit 1; [ -z "${STUB_NO_FILEINFO:-}" ] || exit 3; [ -z "${STUB_NO_ZIP:-}" ] || exit 4; [ -z "${STUB_NO_GD:-}" ] || exit 5; [ -z "${STUB_NO_EXIF:-}" ] || exit 6; [ -z "${STUB_NO_SIMPLEXML:-}" ] || exit 7; [ -z "${STUB_NO_CURL:-}" ] || exit 8; exit 0; fi
+            if [ "$1" = "-r" ] && [[ "$2" == *intl* ]]; then [ -z "${STUB_NO_INTL:-}" ] || exit 1; [ -z "${STUB_NO_FILEINFO:-}" ] || exit 3; [ -z "${STUB_NO_ZIP:-}" ] || exit 4; [ -z "${STUB_NO_GD:-}" ] || exit 5; [ -z "${STUB_NO_EXIF:-}" ] || exit 6; [ -z "${STUB_NO_SIMPLEXML:-}" ] || exit 7; [ -z "${STUB_NO_CURL:-}" ] || exit 8; [ -z "${STUB_NO_SODIUM:-}" ] || exit 9; [ -z "${STUB_NO_ZLIB:-}" ] || exit 10; [ -z "${STUB_NO_PDO_MYSQL:-}" ] || exit 11; exit 0; fi
             if [ "$1" = "-r" ]; then [ -z "${STUB_PHP_OLD:-}" ]; exit $?; fi
             # What the framework does with a line it cannot read: it prints the value, whatever the command is.
             if [ -n "${STUB_BROKEN_ENV:-}" ]; then echo "The environment file is invalid!" >&2; echo "Failed to parse dotenv file. Encountered unexpected whitespace at [invented pass word]." >&2; exit 1; fi
@@ -265,6 +265,40 @@ class ServerScriptTest extends TestCase
         $this->assertStringContainsString('has no curl extension. Switch it on in the customer area (PHP settings) and upload again.', $out);
         $this->assertNull($this->current());
         $this->assertCount(2, $this->calls());
+    }
+
+    #[TestWith(['STUB_NO_SODIUM', 'sodium'])]
+    #[TestWith(['STUB_NO_ZLIB', 'zlib'])]
+    #[TestWith(['STUB_NO_PDO_MYSQL', 'pdo_mysql'])]
+    public function test_the_extensions_for_backups_and_the_database_are_named_too(string $switch, string $name): void
+    {
+        $this->release('20270101-100000-aaaaaaa');
+
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', [$switch => '1']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('has no '.$name.' extension.', $out);
+        $this->assertNull($this->current());
+    }
+
+    /** R1-86: a wrong folder in the settings of staging must not change the live site. */
+    public function test_a_staging_run_never_touches_the_folder_of_the_live_site(): void
+    {
+        File::ensureDirectoryExists($this->root.'/shared');
+        File::put($this->root.'/shared/.env', "APP_ENV=production\nAPP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+        foreach (['activate 20270101-100000-aaaaaaa', 'rollback'] as $args) {
+            [$code, $out] = $this->server($args, ['ERN_TARGET' => 'staging']);
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString('belongs to the live site. Nothing was changed.', $out);
+            $this->assertNull($this->current());
+        }
+        foreach ($this->calls() as $call) {
+            $this->assertDoesNotMatchRegularExpression('/ (migrate|down|ern:)/', $call);
+        }
+
+        [$code] = $this->server('activate 20270101-100000-aaaaaaa', ['ERN_TARGET' => 'live']);
+        $this->assertSame(0, $code);
     }
 
     public function test_the_extension_stops_come_in_order_when_several_are_missing(): void

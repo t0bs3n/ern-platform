@@ -59,6 +59,9 @@ class LaunchCheckTest extends TestCase
             'app.url' => 'https://esportsresearch.net',
             'session.secure' => true,
             'mail.default' => 'smtp',
+            'mail.mailers.smtp.host' => 'mail.example.test',
+            'mail.mailers.smtp.username' => 'example',
+            'mail.mailers.smtp.password' => 'FAKE-PASSWORD-must-not-appear',
             'mail.from.address' => 'platform@esportsresearch.net',
             'ern.concern.address' => 'ombudsperson@example.test',
             'ern.schedule_token' => str_repeat('t', 64),
@@ -656,6 +659,27 @@ class LaunchCheckTest extends TestCase
             [$code, $output] = $this->check();
             $this->assertNotSame(0, $code, $value);
             $this->assertStringContainsString('ERN_TEMPORARY_HOST in shared/.env is not an address below', $output);
+        }
+    }
+
+    /** R1-86: any note to the board, not only the word "confirm". A link is none. */
+    public function test_a_note_in_square_brackets_in_the_privacy_policy_refuses(): void
+    {
+        $this->ready();
+        Page::where('slug', 'privacy')->update(['body' => 'We keep it for two years [the board confirms].']);
+        $this->assertRefusedWith('The privacy policy still has notes in square brackets');
+
+        Page::where('slug', 'privacy')->update(['body' => 'Write to [the board](mailto:board@example.test).']);
+        [$code, $out] = $this->check();
+        $this->assertSame(0, $code, $out);
+    }
+
+    public function test_an_empty_mail_setting_refuses(): void
+    {
+        foreach (['host' => 'MAIL_HOST', 'username' => 'MAIL_USERNAME', 'password' => 'MAIL_PASSWORD'] as $key => $line) {
+            $this->ready();
+            config(['mail.mailers.smtp.'.$key => '']);
+            $this->assertRefusedWith($line.' in shared/.env is empty. No e-mail can be sent.');
         }
     }
 }

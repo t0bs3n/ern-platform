@@ -836,4 +836,22 @@ class SubmissionDraftPageTest extends TestCase
         $this->conference->forceFill(['status' => Conference::UPCOMING, 'submissions_on_platform' => false])->save();
         $this->get($this->path($token))->assertOk()->assertSee('The deadline has passed. This draft was not submitted.');
     }
+
+    /** R1-86: another tab sends the draft while this one saves it. The page showed an error, because it had no reference number yet. */
+    public function test_a_save_while_another_tab_submits_shows_the_submission(): void
+    {
+        Mail::fake();
+        [$row, $token] = $this->makeDraft();
+        $done = false;
+        Event::listen(TransactionBeginning::class, function () use (&$done, $row): void {
+            if (! $done) {
+                $done = true;
+                DB::table('submissions')->where('id', $row->id)->update(['status' => Submission::SUBMITTED, 'submitted_at' => now(), 'reference' => 'EXNEXT-001']);
+            }
+        });
+
+        $this->act($token, ['sub_title' => 'Too late a change'], 'draft')->assertOk()
+            ->assertSee('This abstract was submitted already. The changes were not saved.')->assertSee('Reference number EXNEXT-001')->assertDontSee('Too late a change');
+        $this->assertTrue($done);
+    }
 }

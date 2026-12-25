@@ -60,7 +60,7 @@ class MemberAssemblyPagesTest extends TestCase
             ->assertSee('12 March 2027')
             ->assertSee('18:00 (Berlin time)')
             ->assertSee('In person')
-            ->assertSee('<ol>', false)
+            ->assertSee('<ol style="overflow-wrap:anywhere">', false)
             ->assertSeeInOrder(['Agenda', '<li>Welcome</li>', '<li>Reports</li>'], false);
     }
 

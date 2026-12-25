@@ -81,6 +81,27 @@ final class SubmissionConflicts
     }
 
     /**
+     * Those of the submissions that every holder of the final editor role is kept away from: their own, or a conflict of
+     * interest that they declared, also by handing back a review (R5-45). Only an admin can decide them, and the pages say so
+     * (R1-86). Without a final editor the list is empty: then nobody is kept away.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    public static function onlyForAdmins(array $ids): array
+    {
+        $editors = User::query()->whereRelation('roles', 'role', Role::FinalEditor->value)->whereNull('membership_ended_at')->get();
+        if ($ids === [] || $editors->isEmpty()) {
+            return [];
+        }
+        foreach ($editors as $editor) {
+            $ids = array_values(array_intersect($ids, self::hiddenFrom($editor)->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all()));
+        }
+
+        return $ids;
+    }
+
+    /**
      * Before the address of an account changes (R5-42): submissions that only the address marks as this person's own are linked
      * to the account, so they stay their own and their reviews stay hidden. The address belongs to the account, so this is no
      * guess (Tobi, 22 December 2026). For people of the review team only: nobody else could see reviews. Call it inside the

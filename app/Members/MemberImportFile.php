@@ -58,7 +58,7 @@ final class MemberImportFile
 
     private const FALLBACK = [
         'email' => 'e-mail address not valid',
-        'member_since' => 'member since not a date',
+        'member_since' => 'member since not a date like 2019-03-14, from 2000 until today',
     ];
 
     /**

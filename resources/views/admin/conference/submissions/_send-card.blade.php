@@ -7,8 +7,11 @@
         @if ($card['waiting'] > 0)
             <p class="x-small" style="margin:0" role="status"><strong>Sending: {{ $card['sentOf'] }} of {{ $card['markedOf'] }}</strong></p>
         @endif
+        @if ($card['paused'])
+            <p class="x-small" style="margin:0">Paused: the mail server did not confirm the last e-mails. Sending tries again once an hour, with the next decision. You do not have to start it again.</p>
+        @endif
         @if ($card['listed'] !== [])
-            <p class="x-small" style="margin:0">Could not be sent: {{ implode(', ', $card['listed']) }}@if ($card['listedMore'] > 0) and {{ $card['listedMore'] }} more @endif</p>
+            <p class="x-small" style="margin:0">Could not be sent, or was not confirmed by the mail server: {{ implode(', ', $card['listed']) }}@if ($card['listedMore'] > 0) and {{ $card['listedMore'] }} more @endif</p>
             <p class="x-small x-muted" style="margin:0">Send each one from its page, or press Send all saved decisions again.</p>
         @endif
         <div class="x-row"><a class="btn btn-outline x-btn-sm" href="{{ route('admin.conference.submissions.send-all', $conference) }}">Send all saved decisions</a></div>

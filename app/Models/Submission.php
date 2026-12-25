@@ -42,8 +42,6 @@ class Submission extends Model
     /** Lengths for the form (R5-03, R5-04) and the copy into abstracts (R5-14). The formats and headings are in SubmissionWindow. */
     public const TITLE = 300;
 
-    public const NAME = 150;
-
     public const AFFILIATION = 150;
 
     public const COAUTHOR_LINES = 29;

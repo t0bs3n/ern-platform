@@ -29,7 +29,8 @@ class ResetUserPassword implements ResetsUserPasswords
         Validator::make($input, ['password' => $this->passwordRules()], $this->passwordMessages())->validate();
 
         // The model casts the password to a hash.
-        $user->forceFill(['password' => $input['password']])->save();
+        // Somebody with the old password may have asked for another e-mail address: that request ends too (R1-86).
+        $user->forceFill(['password' => $input['password'], 'pending_email' => null, 'pending_email_requested_at' => null])->save();
 
         // A new password starts the code counters of this member afresh (R1-29), so that someone who
         // used up the tries with a stolen password cannot keep the real member out. Two-factor stays on.

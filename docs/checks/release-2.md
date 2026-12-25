@@ -33,6 +33,8 @@ Send the filled-in sheet to Tobi. He passes it to Claude, and each finding becom
 
 ## As a visitor (not signed in)
 
+**Do tasks 2, 6 and 7 after task 20.** Until then all topics show "(0)", there is no reading list and the feeds are empty, and that is not a fault.
+
 | # | What to do | What should happen | Compare with |
 |---|---|---|---|
 | 1 | Open "Database" in the menu. Look at the page, then type a word in the search field and press the search button. Try a second word, then a word that does not exist, such as `zzqx`. | The page "Esports Research Database" shows the two tabs "Search" and "Reading lists", the search field and the block "What is in the database, and how current it is". The result line reads "N of M entries" (or "All M entries" without a word), and the words you typed are marked in the results. For `zzqx` it says "Nothing found. Try another word or remove a filter." The page never scrolls sideways on the phone. | `#database` |

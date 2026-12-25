@@ -36,7 +36,7 @@
                 @elseif ($mailing->status === \App\Models\MemberMailing::SENDING)
                     <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}. {{ $of }} so far.</p>
                 @elseif ($mailing->status === \App\Models\MemberMailing::PAUSED)
-                    <p class="x-small" style="margin:0">Paused since {{ $time($mailing->paused_at ?? $mailing->updated_at) }}: the mail server refused an e-mail. Sending tries again every minute.</p>
+                    <p class="x-small" style="margin:0">Paused since {{ $time($mailing->paused_at ?? $mailing->updated_at) }}: {{ $mailing->pauseWords() }}</p>
                     @if ($stuck = $mailing->stuckAt())
                         <p class="x-small" style="margin:0">The mail server has refused the e-mail to <a class="x-link" href="{{ route('admin.members.show', $stuck) }}">{{ $stuck->full_name }}</a> three times, and the one before it as well. It may be blocking all e-mails of the platform: send a test e-mail from the System page. If the test arrives, ask this member for another address. When it is changed, sending goes on.</p>
                     @endif
@@ -47,7 +47,7 @@
                     <p class="x-small" style="margin:0">Started {{ $time($mailing->started_at) }}, stopped {{ $time($mailing->finished_at) }}. {{ $of }}.</p>
                 @endif
                 @if (! $mailing->isActive() && $failedNames !== [])
-                    <p class="x-small" style="margin:0">Could not be sent to {{ count($failedNames) }}: {{ implode(', ', $failedNames) }}.</p>
+                    <p class="x-small" style="margin:0">Could not be sent, or was not confirmed by the mail server ({{ count($failedNames) }}): {{ implode(', ', $failedNames) }}.</p>
                 @endif
             </section>
             @if ($mailing->isActive())

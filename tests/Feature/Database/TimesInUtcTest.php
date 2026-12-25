@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Backup\SqlDumper;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
@@ -189,5 +190,32 @@ class TimesInUtcTest extends TestCase
         DB::connection('before')->table('users')->where('id', array_key_first($rows))->update(['created_at' => '2027-03-28 02:30:00']);
         $this->assertSame('2027-03-28 02:30:00', DB::table('users')->where('id', array_key_first($rows))->value('created_at'));
         DB::purge('before');
+    }
+
+    /** R1-86: the backup that the upload makes directly before the change of R1-60 must bring the right times back. */
+    public function test_a_backup_of_the_old_columns_restores_to_the_right_times(): void
+    {
+        $this->onlyOnTheServersDatabase();
+        $rows = $this->oldRows('DEFAULT');
+        $file = storage_path('framework/testing/old-times-'.getmypid().'.sql.gz');
+        File::ensureDirectoryExists(dirname($file));
+
+        $out = gzopen($file, 'wb');
+        DB::statement("SET time_zone = '+02:00'");
+        app(SqlDumper::class)->dump($out);
+        gzclose($out);
+        $this->assertSame('+02:00', DB::selectOne('SELECT @@session.time_zone AS z')->z, 'The connection keeps the zone it had.');
+        DB::statement("SET time_zone = '+00:00'");
+        DB::table('member_admin_log')->delete();
+        DB::table('users')->delete();
+        $in = gzopen($file, 'rb');
+        app(SqlDumper::class)->restore($in);
+        gzclose($in);
+        File::delete($file);
+        // As ern:restore-backup does it: the rows were written in UTC.
+        config(['database.stored_times_zone' => '+00:00']);
+        $this->migrateTimes();
+
+        $this->assertSameTimes($rows);
     }
 }

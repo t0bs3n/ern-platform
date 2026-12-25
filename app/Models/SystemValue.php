@@ -54,6 +54,11 @@ class SystemValue extends Model
     /** The last refused try while one member after the other is refused (R6-22). */
     public const DIGESTS_TRIED_AT = 'digests_tried_at';
 
+    /** The decisions to the authors (R1-86): the mail server did not confirm the last one, and until when the sending waits. */
+    public const DECISIONS_UNCONFIRMED_AT = 'decisions_unconfirmed_at';
+
+    public const DECISIONS_WAIT_UNTIL = 'decisions_wait_until';
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;

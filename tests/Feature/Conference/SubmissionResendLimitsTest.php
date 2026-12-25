@@ -31,7 +31,7 @@ class SubmissionResendLimitsTest extends TestCase
         return $this->withServerVariables(['REMOTE_ADDR' => $ip])->post('/submissions/link', ['email' => $email] + $more);
     }
 
-    public function test_five_an_hour_per_network_and_ipv6_by_64_block(): void
+    public function test_five_an_hour_per_network_and_ipv6_by_56_block(): void
     {
         for ($i = 1; $i <= 5; $i++) {
             $this->post_('203.0.113.7', "a$i@example.test")->assertSessionHas('status');
@@ -46,7 +46,7 @@ class SubmissionResendLimitsTest extends TestCase
             $this->post_('2001:db8:1:2::'.$i, "b$i@example.test")->assertSessionHas('status');
         }
         $this->post_('2001:db8:1:2:ffff::9', 'b6@example.test')->assertSessionHasErrors('limit');
-        $this->post_('2001:db8:1:3::1', 'b7@example.test')->assertSessionHas('status');
+        $this->post_('2001:db8:1:300::1', 'b7@example.test')->assertSessionHas('status');
 
         // An hour later the network is free again.
         $this->travelTo('2027-03-01 10:00:01');
@@ -79,10 +79,10 @@ class SubmissionResendLimitsTest extends TestCase
 
     public function test_a_post_counts_before_validation_and_honeypot(): void
     {
-        $this->post_('203.0.113.4', '')->assertSessionHasErrors('email');
-        $this->post_('203.0.113.4', '')->assertSessionHasErrors('email');
-        // Two posts with the same (empty) address were counted: the third is stopped before it is read.
-        $this->post_('203.0.113.4', '')->assertSessionHasErrors('limit');
+        $this->post_('203.0.113.4', 'no address')->assertSessionHasErrors('email');
+        $this->post_('203.0.113.4', 'no address')->assertSessionHasErrors('email');
+        // Two posts with the same (wrong) address were counted: the third is stopped before it is read.
+        $this->post_('203.0.113.4', 'no address')->assertSessionHasErrors('limit');
 
         // A robot's posts count too.
         $this->post_('203.0.113.5', 'robot@example.test', ['website' => 'x'])->assertSessionHas('status');

@@ -147,7 +147,7 @@ class PasswordConfirmationTest extends TestCase
 
         $this->post('/members/confirm-password', ['password' => self::RIGHT])->assertRedirect($this->formPage());
         $this->get($this->formPage())->assertOk()
-            ->assertSee('Password confirmed. Nothing has happened yet: please press the button again.');
+            ->assertSee('Password confirmed. Nothing has been saved or done yet. If you changed something on this page, change it again. Then press the button.');
         $this->assertSame(['member'], $this->memberRoles());
 
         $this->putRoles()->assertSessionHas('status');

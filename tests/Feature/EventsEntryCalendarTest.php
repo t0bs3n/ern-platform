@@ -168,10 +168,10 @@ class EventsEntryCalendarTest extends TestCase
 
         $this->assertSame(5, substr_count($page, '>Add to calendar</a>'), 'one button per row: event, lecture, two key dates, conference');
         $this->assertSame(substr_count($page, '<li class="x-item"'), substr_count($page, '>Add to calendar</a>'));
-        $this->assertStringContainsString('href="'.url('/events/event-'.$event->id.'.ics').'" aria-label="Add A &lt;b&gt;meeting&lt;/b&gt; (example) to my calendar"', $page);
-        $this->assertStringContainsString('href="'.url('/events/conference-exconf-cal.ics').'" aria-label="Add EXCONF-CAL: An invented conference theme to my calendar"', $page);
+        $this->assertStringContainsString('href="'.url('/events/event-'.$event->id.'.ics').'" aria-label="Add to calendar: A &lt;b&gt;meeting&lt;/b&gt; (example)"', $page);
+        $this->assertStringContainsString('href="'.url('/events/conference-exconf-cal.ics').'" aria-label="Add to calendar: EXCONF-CAL: An invented conference theme"', $page);
         $this->assertStringContainsString('href="'.url('/events/conference-exconf-cal-date-1.ics').'"', $page);
-        $this->assertStringContainsString('href="'.url('/teaching/series/2027/2.ics').'" aria-label="Add Lecture 2: An invented lecture title to my calendar"', $page);
+        $this->assertStringContainsString('href="'.url('/teaching/series/2027/2.ics').'" aria-label="Add to calendar: Lecture 2: An invented lecture title"', $page);
         $this->assertStringNotContainsString('/events/series-lecture-', $page);
         $this->assertSame(1, substr_count($page, '<h1'));
 

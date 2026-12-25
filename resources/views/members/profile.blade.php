@@ -47,7 +47,7 @@
             <x-field name="country" label="Country" :value="old('country', $member->country)" autocomplete="country-name" />
             <x-field name="city" label="City" :value="old('city', $member->city)" autocomplete="address-level2" help="Only you and the admins see your city." />
             <x-select name="career_stage" label="Status" :options="\App\Models\User::CAREER_STAGES" :value="old('career_stage', $member->career_stage)" />
-            <x-textarea name="interests" label="Research interests" rows="3" :value="old('interests', $member->interests)" />
+            <x-textarea name="interests" label="Research interests" rows="3" :value="old('interests', $member->interests)" help="Keywords, separated by commas." />
             <x-field name="orcid" label="ORCID iD" :value="old('orcid', $member->orcid)" help="In the form 0000-0000-0000-0000." />
             <x-field name="discord_name" label="Discord name" :value="old('discord_name', $member->discord_name)" />
 
@@ -147,7 +147,7 @@
         <form class="x-card" method="POST" action="{{ route('members.profile.end') }}" novalidate>
             @csrf
             <h2 class="x-card-h">End my membership</h2>
-            <p class="x-small">Sending this ends your ERN membership. The board does not have to agree and there is no notice period (§ 6 of the statutes). The board confirms by e-mail. Within one month your account is anonymized: your name and contact details are removed from the platform.</p>
+            <p class="x-small">Sending this ends your ERN membership. The board does not have to agree and there is no notice period (§ 6 of the statutes). The board confirms by e-mail. Within one month your account is anonymized: your name and contact details are removed from the platform. Your name stays where it belongs to a record: attendance and candidates of a General Assembly, submissions and lectures.</p>
             <label class="x-check" for="f-confirm"><input type="checkbox" id="f-confirm" name="confirm" value="1" @error('confirm') aria-invalid="true" aria-describedby="f-confirm-err" @enderror><span>I want to end my ERN membership</span></label>
             <x-field-error name="confirm" id="f-confirm" />
             <div style="margin-top:.75rem"><button class="btn btn-outline" type="submit">End my membership</button></div>

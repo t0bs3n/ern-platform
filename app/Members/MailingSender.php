@@ -39,6 +39,9 @@ final class MailingSender
     /** After this many runs in a row in which the server refused the address of the same member (bad mailbox), the member is listed and skipped. */
     public const PERMANENT_REFUSALS = 3;
 
+    /** While the mail server confirms nothing, so many minutes lie between two tries, each with the next member (R1-86). */
+    public const UNCONFIRMED_WAIT_MINUTES = 60;
+
     /** Sending is switched on only with the real mailer and a from address. */
     public static function enabled(): bool
     {
@@ -59,6 +62,10 @@ final class MailingSender
             return $result;
         }
         $result['mailing'] = (int) $id;
+        if (MemberMailing::query()->whereKey($id)->where('status', MemberMailing::PAUSED)->where('pause_reason', MemberMailing::PAUSE_UNCONFIRMED)
+            ->where('updated_at', '>', now()->subMinutes(self::UNCONFIRMED_WAIT_MINUTES))->exists()) {
+            return $result;
+        }
 
         $batch = max(1, min(60, (int) config('ern.mailing.batch', 40)));
         $pauseMs = max(200, (int) config('ern.mailing.pause_ms', 1000));
@@ -155,6 +162,21 @@ final class MailingSender
             // Never the message (an answer of the mail server can hold the address), never rethrown: the class and the numeric code only.
             // The message is read only to classify the answer (the enhanced status code), never stored or logged.
             $code = SmtpAnswer::code($e);
+            if (SmtpAnswer::handedOver($e)) {
+                // Most likely sent. The member is listed, so that somebody can ask, and does not get it again every minute (R1-86).
+                // Two in a row are about the server, not about the member: then sending pauses, or everybody would be listed within minutes.
+                $again = $this->lastWasListed($mailing);
+                $this->listAsFailed($mailing, $member);
+                if ($again) {
+                    Log::warning('An e-mail to all members: the mail server confirms nothing. Sending paused.', ['mailing' => $mailing->id, 'member' => $member->id, 'error' => $e::class]);
+                    $mailing->forceFill(['status' => MemberMailing::PAUSED, 'pause_reason' => MemberMailing::PAUSE_UNCONFIRMED, 'paused_at' => $mailing->paused_at ?? now()])->save();
+
+                    return 'paused';
+                }
+                Log::warning('An e-mail to all members: the mail server did not confirm one e-mail; sending goes on.', ['mailing' => $mailing->id, 'member' => $member->id, 'error' => $e::class]);
+
+                return 'skipped';
+            }
             $refused = SmtpAnswer::refusesForGood($e);
 
             // The count belongs to one member: another member than the one counted starts at one again.

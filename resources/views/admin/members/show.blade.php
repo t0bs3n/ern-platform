@@ -95,7 +95,7 @@
                 <form method="POST" action="{{ route('admin.members.end-request.destroy', $member) }}">
                     @csrf
                     @method('DELETE')
-                    <p class="x-small x-muted">Only if the request was sent by mistake and the member withdrew it at once. The membership continues.</p>
+                    <p class="x-small x-muted" style="margin-bottom:.5rem">Only if the request was sent by mistake and the member withdrew it at once. The membership continues.</p>
                     <button class="btn btn-outline" type="submit">Mark as handled</button>
                 </form>
             @endif

@@ -48,7 +48,7 @@
                             <x-field name="city" label="City" mark="optional" :value="old('city')" autocomplete="address-level2" />
                         </div>
                         <x-select name="career_stage" label="I am a" mark="required" :options="\App\Models\User::CAREER_STAGES" :value="old('career_stage')" />
-                        <x-textarea name="interests" label="Research interests" mark="optional" rows="3" :value="old('interests')" help="A few keywords are enough. Other members find you by them." />
+                        <x-textarea name="interests" label="Research interests" mark="optional" rows="3" :value="old('interests')" help="A few keywords are enough, separated by commas. Other members find you by them." />
                         <x-field name="discord_name" label="Discord name" mark="optional" :value="old('discord_name')" help="Optional. With it you get the member role on the ERN Discord." />
 
                         {{-- For spam robots only: people never see or fill this field. --}}

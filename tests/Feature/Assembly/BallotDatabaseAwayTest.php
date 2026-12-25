@@ -37,7 +37,7 @@ class BallotDatabaseAwayTest extends TestCase
         Schema::rename('assembly_candidates', 'assembly_candidates_away');
 
         try {
-            $this->actingAs($member)->post('/members/assemblies/'.$assembly->id.'/votes/'.$election->id.'/ballot', ['ballot_candidates' => ['7700', '7702']])->assertStatus(500);
+            $this->actingAs($member)->post('/members/assemblies/'.$assembly->id.'/votes/'.$election->id.'/ballot', ['ballot_end' => 'end', 'ballot_candidates' => ['7700', '7702']])->assertStatus(500);
         } finally {
             Schema::rename('assembly_candidates_away', 'assembly_candidates');
         }

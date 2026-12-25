@@ -198,6 +198,11 @@ final class StrictCsv
             throw new MemberImportException('The file is not saved as UTF-8. In the spreadsheet choose "CSV UTF-8" when saving. '.$this->nothing);
         }
 
+        // A file that was cut off inside a quoted cell reads as one shorter file without a single problem (R1-86).
+        if (substr_count($content, '"') % 2 !== 0) {
+            throw new MemberImportException('The file has an odd number of quotation marks, so it is probably not complete. Save it again in the spreadsheet and upload it again. '.$this->nothing);
+        }
+
         return str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content;
     }
 
@@ -217,6 +222,10 @@ final class StrictCsv
             fclose($stream);
 
             $names = array_map(fn ($c) => $this->columnName((string) $c), $cells);
+            // Columns that were emptied but not deleted.
+            if (count($names) > 1 && count(array_keys($names, '', true)) > 0 && array_diff($this->required, $names) === []) {
+                throw new MemberImportException('Column '.(array_search('', $names, true) + 1).' has no name in the first row. Delete the empty columns in the spreadsheet and save the file again. '.$this->nothing);
+            }
             if (count(array_intersect($this->required, $names)) !== count($this->required) || count($names) !== count(array_unique($names))) {
                 continue;
             }

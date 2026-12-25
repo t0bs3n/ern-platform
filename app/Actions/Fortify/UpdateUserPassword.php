@@ -33,7 +33,8 @@ class UpdateUserPassword implements UpdatesUserPasswords
 
         // The model casts the password to a hash. The same user object the guard holds, so that the
         // session of this device stores the new hash at the end of the request and stays signed in.
-        $user->forceFill(['password' => $input['password']])->save();
+        // A request for another e-mail address ends too, as after a reset (R1-86).
+        $user->forceFill(['password' => $input['password'], 'pending_email' => null, 'pending_email_requested_at' => null])->save();
 
         $session = request()->session();
         $session->regenerate();

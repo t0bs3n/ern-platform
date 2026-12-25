@@ -48,9 +48,9 @@
                     </div></nav>
                 </div>
                 <div class="x-table" style="margin:0"><table class="x-plaintable" aria-labelledby="plan-h"><tbody>
-                    <tr><td style="white-space:nowrap;font-weight:600">Before class</td><td>{{ implode('. ', $plan['before']) }}.</td></tr>
+                    <tr><th scope="row" style="white-space:nowrap;color:inherit">Before class</th><td>{{ implode('. ', $plan['before']) }}.</td></tr>
                     @foreach ($plan['rows'] as [$when, $what])
-                        <tr><td style="white-space:nowrap;font-weight:600">{{ $when }}</td><td>{{ $what }}</td></tr>
+                        <tr><th scope="row" style="white-space:nowrap;color:inherit">{{ $when }}</th><td>{{ $what }}</td></tr>
                     @endforeach
                 </tbody></table></div>
                 @if ($minutes > 0)
@@ -59,7 +59,7 @@
             </div>
 
             <div class="x-card">
-                <h2 style="font-size:1.125rem">Before the class</h2>
+                <h2 style="margin:0 0 .75rem;font-size:1.125rem">Before the class</h2>
                 @php
                     $checks = array_values(array_filter([
                         $minutes > 0 ? 'Watch the recording once ('.$minutes.' minutes)' : 'Watch the recording once',
@@ -77,28 +77,28 @@
             </div>
 
             @if (filled($unit->activity))
-                <div class="x-card"><h2 style="font-size:1.125rem">Activity</h2><p style="margin:0">{{ $unit->activity }}</p></div>
+                <div class="x-card"><h2 style="margin:0 0 .75rem;font-size:1.125rem">Activity</h2><p style="margin:0">{{ $unit->activity }}</p></div>
             @endif
 
             <div class="x-card">
-                <h2 style="font-size:1.125rem">Tips for the discussion</h2>
+                <h2 style="margin:0 0 .75rem;font-size:1.125rem">Tips for the discussion</h2>
                 <ul class="x-small x-botlist" style="margin:0"><li>Start with what students wrote down before the lecture. It shows what changed.</li><li>Ask for the evidence behind a claim before asking for opinions.</li><li>Close with one open question the lecture did not answer.</li></ul>
             </div>
 
             <div class="x-card">
-                <h2 style="font-size:1.125rem">Optional assessment</h2>
+                <h2 style="margin:0 0 .75rem;font-size:1.125rem">Optional assessment</h2>
                 <p class="x-small" style="margin:0">A reflection note of about 200 words, or a written answer to one seminar question. Inside the autumn course, only the essay at the end is graded. <a href="{{ route('teaching.guide') }}#sec-essay">What the essay means</a></p>
             </div>
 
             @if ($abstract !== null)
                 <div class="x-card">
-                    <h2 style="font-size:1.125rem">Optional</h2>
+                    <h2 style="margin:0 0 .75rem;font-size:1.125rem">Optional</h2>
                     <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('conferences.abstract', [$abstract->conference->slug, $abstract->id]) }}">The abstract with all references</a></p>
                 </div>
             @endif
 
             <div class="x-card">
-                <h2 style="font-size:1.125rem">What you may do with the materials</h2>
+                <h2 style="margin:0 0 .75rem;font-size:1.125rem">What you may do with the materials</h2>
                 <dl class="x-facts x-small">
                     <div><dt>Recording</dt><dd>Show it or link to it. Do not upload it elsewhere.</dd></div>
                     <div><dt>Slides</dt><dd>{{ $slideText }}</dd></div>

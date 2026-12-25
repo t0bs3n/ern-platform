@@ -65,7 +65,7 @@
                             @foreach ($works as $work)
                                 <div>
                                     <label class="x-check" for="f-{{ $work['key'] }}"><input type="checkbox" id="f-{{ $work['key'] }}" name="works[]" value="{{ $work['key'] }}" @checked(in_array($work['key'], $ticked, true))><span>{{ $work['title'] }}</span></label>
-                                    <span class="x-small x-muted" style="display:block;padding-left:1.75rem">{{ implode(' · ', array_filter([$work['year'], $work['where'], $work['tag']])) }} · <a href="{{ $work['url'] }}">Open<span class="x-vh"> {{ $work['title'] }}</span></a></span>
+                                    <span class="x-small x-muted" style="display:block;padding-left:1.75rem">{{ implode(' · ', array_filter([$work['year'], $work['where'], $work['tag']])) }} · <a class="x-u" href="{{ $work['url'] }}">Open<span class="x-vh"> {{ $work['title'] }}</span></a></span>
                                 </div>
                             @endforeach
                         </div>

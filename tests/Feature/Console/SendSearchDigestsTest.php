@@ -599,7 +599,7 @@ class SendSearchDigestsTest extends TestCase
         $this->assertSame('2027-02-02 10:00:00', $this->checked($two));
         $this->assertSame('2027-02-02 11:00:00', $this->checked($three));
         $this->assertSame(self::CUT_OFF, $this->checked($one));
-        $this->assertSame("Saved-search e-mails: sent 1, nothing new 0, not addressable 0. The mail server refused an e-mail: the run stopped.\n", $out);
+        $this->assertSame("Saved-search e-mails: sent 1, nothing new 0, not addressable 0. The mail server refused an e-mail or did not confirm it: the run stopped.\n", $out);
         $this->assertNotNull(SystemValue::time(SystemValue::DIGESTS_PAUSED_AT));
 
         $this->transport->failure = null;
@@ -1040,6 +1040,45 @@ class SendSearchDigestsTest extends TestCase
 
         $this->assertSame([['one@example.test'], ['two@example.test']], array_map(fn ($m) => $m['recipients'], $this->transport->messages));
         $this->assertStringNotContainsString('one@example.test', $this->transport->messages[1]['text'].$this->transport->messages[1]['html']);
+    }
+
+    /** R1-86: the member most likely has the e-mail, so the times move on. Two in a row are about the server: then the run stops. */
+    public function test_unconfirmed_e_mails_are_not_repeated_and_two_in_a_row_stop_the_run(): void
+    {
+        $this->entry('Esports (example)', '2027-02-09 12:00:00');
+        $ids = [];
+        foreach (['a', 'b', 'c'] as $i => $name) {
+            $ids[] = $this->search($this->member($name.'@example.test'), checked: '2027-02-02 0'.($i + 1).':00:00');
+        }
+        $silent = true;
+        $this->transport->failure = function () use (&$silent) {
+            $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+            $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+
+            return $silent ? $e : null;
+        };
+
+        $this->runJob();
+        $this->assertSame([self::CUT_OFF, self::CUT_OFF, '2027-02-02 03:00:00'], array_map($this->checked(...), $ids));
+        $this->assertNotNull(SystemValue::time(SystemValue::DIGESTS_PAUSED_AT));
+
+        $silent = false;
+        $this->travel(10)->minutes();
+        $this->runJob();
+        $this->assertSame([], $this->addressesSent());
+        $this->travel(6)->minutes();
+        $this->runJob();
+        $this->assertSame(['c@example.test'], $this->addressesSent());
+        $this->assertNull(SystemValue::time(SystemValue::DIGESTS_PAUSED_AT));
+    }
+
+    public function test_the_warning_goes_when_nobody_waits_for_an_e_mail(): void
+    {
+        SystemValue::put(SystemValue::DIGESTS_PAUSED_AT, now()->subDay()->toIso8601String());
+
+        $this->runJob();
+
+        $this->assertNull(SystemValue::time(SystemValue::DIGESTS_PAUSED_AT));
     }
 }
 

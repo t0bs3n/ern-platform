@@ -23,6 +23,9 @@ use Illuminate\Support\ViewErrorBag;
  */
 class MemberBallotController extends Controller
 {
+    /** The last characters of the last field. A script fills the field up before it, so that every ballot has the same length (R1-86). */
+    public const END = 'end';
+
     public function cast(Request $request, string $assembly, string $vote, CastBallot $caster): RedirectResponse|Response
     {
         $assembly = Assembly::visibleToMembers()->findOrFail($assembly);
@@ -30,16 +33,24 @@ class MemberBallotController extends Controller
         $me = $request->user();
 
         try {
+            // A lost connection can cut the form off anywhere. Its last field says that everything before it is there (R1-86).
+            $end = $request->input('ballot_end');
             // The vote's own kind decides the method. A post whose fields belong to the other kind goes to the other method,
             // which refuses it and stores nothing.
-            if ($vote->kind === AssemblyVote::QUESTION) {
+            if (! is_string($end) || ! str_ends_with($end, self::END)) {
+                $error = $caster->refuse($me, $vote, CastBallot::NOT_COMPLETE);
+            } elseif ($vote->kind === AssemblyVote::QUESTION) {
                 $error = $request->has('ballot_candidates') || $request->has('ballot_abstain')
                     ? $caster->election($me, $vote, [])
                     : $caster->question($me, $vote, $request->input('ballot_answer'));
             } else {
                 $error = $request->has('ballot_answer')
                     ? $caster->question($me, $vote, null)
-                    : $caster->election($me, $vote, $request->has('ballot_abstain') ? [] : $request->input('ballot_candidates', []));
+                    : match (true) {
+                        $request->has('ballot_abstain') => $caster->election($me, $vote, []),
+                        in_array($request->input('ballot_candidates', []), [null, '', []], true) => $caster->refuse($me, $vote, CastBallot::CHOICE_NONE),
+                        default => $caster->election($me, $vote, $request->input('ballot_candidates')),
+                    };
             }
         } catch (BallotNotStored) {
             // No member, no vote and no choice in the log line.

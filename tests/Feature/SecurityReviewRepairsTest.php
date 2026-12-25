@@ -50,7 +50,7 @@ class SecurityReviewRepairsTest extends TestCase
         ];
     }
 
-    /** One connection owns a whole /64 block of IPv6, so counting single addresses is no limit. */
+    /** One connection often owns a whole /56 block of IPv6, so counting single addresses is no limit. */
     #[DataProvider('forms')]
     public function test_the_limits_count_an_ipv6_block_as_one_network(string $url, int $limit): void
     {
@@ -62,7 +62,7 @@ class SecurityReviewRepairsTest extends TestCase
         }
 
         $this->assertSame(429, $send('2001:db8:1:1::ffff', 98));
-        $this->assertNotSame(429, $send('2001:db8:1:2::1', 99));
+        $this->assertNotSame(429, $send('2001:db8:1:200::1', 99));
     }
 
     public function test_a_search_uses_the_first_ten_words(): void

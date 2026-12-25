@@ -743,4 +743,59 @@ class SendMemberMailingsTest extends TestCase
         $this->assertSame([$first->id, $second->id], MemberMailingFailure::where('reason', MemberMailingFailure::UNUSABLE)->orderBy('user_id')->pluck('user_id')->all());
         $this->assertStringNotContainsString('@', json_encode($this->logged));
     }
+
+    private function silence(): TransportException
+    {
+        $e = new TransportException('Connection to "mail.example.test:465" has been closed unexpectedly.');
+        $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+
+        return $e;
+    }
+
+    /** R1-86: the member most likely has the e-mail, so it does not go out a second time, and the others still get theirs. */
+    public function test_one_unconfirmed_e_mail_is_listed_and_the_others_go_on(): void
+    {
+        // The admin gets it too.
+        [$a, $b, $c] = $this->members(3);
+        $this->transport->failure = fn (string $to) => $to === $b->email ? $this->silence() : null;
+        $mailing = $this->mailing();
+
+        $this->runJob();
+        $this->runJob();
+
+        $this->assertNotContains($b->email, $this->addressesSent());
+        $this->assertContains($a->email, $this->addressesSent());
+        $this->assertContains($c->email, $this->addressesSent());
+        $this->assertSame([MemberMailing::SENT, 3, 1], [$mailing->fresh()->status, $mailing->fresh()->sent_count, $mailing->fresh()->failed_count]);
+    }
+
+    /** R1-86: a server that never confirms must not make the whole e-mail "sent" with nobody confirmed. */
+    public function test_a_server_that_confirms_nothing_pauses_the_e_mail_and_is_tried_once_an_hour(): void
+    {
+        $this->members(6);
+        $silent = true;
+        $this->transport->failure = function () use (&$silent) {
+            return $silent ? $this->silence() : null;
+        };
+        $mailing = $this->mailing();
+
+        $this->runJob();
+        $this->assertSame([MemberMailing::PAUSED, MemberMailing::PAUSE_UNCONFIRMED, 2], [$mailing->fresh()->status, $mailing->fresh()->pause_reason, $mailing->fresh()->failed_count]);
+        $since = $mailing->fresh()->paused_at;
+
+        $this->travel(59)->minutes();
+        $this->runJob();
+        $this->assertSame(2, $mailing->fresh()->failed_count);
+
+        $this->travel(2)->minutes();
+        $this->runJob();
+        $this->runJob();
+        $this->assertSame(3, $mailing->fresh()->failed_count);
+        $this->assertEquals($since, $mailing->fresh()->paused_at, 'The overview counts from the first pause.');
+
+        $silent = false;
+        $this->travel(61)->minutes();
+        $this->runJob();
+        $this->assertSame([MemberMailing::SENT, 4, 3], [$mailing->fresh()->status, $mailing->fresh()->sent_count, $mailing->fresh()->failed_count]);
+    }
 }

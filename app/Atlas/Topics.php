@@ -114,12 +114,6 @@ final class Topics
         return FixedList::read('map.json')['layouts'];
     }
 
-    /** @return list<string> The new topics that one of the six earlier topics stands for. */
-    public static function ofEarlier(string $name): array
-    {
-        return self::EARLIER[$name] ?? [];
-    }
-
     /** @return array<string, array{name: string, short: string, about: string, themes: list<string>}> */
     private static function topics(): array
     {

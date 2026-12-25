@@ -24,7 +24,7 @@
                 <li>There {{ $notes === 1 ? 'is 1 open note' : 'are '.$notes.' open notes' }} with a text about this person. <a href="{{ route('admin.database.reports') }}">Read {{ $notes === 1 ? 'it' : 'them' }} first</a>.</li>
             @endif
             <li>Mark the person in the people file too, the same day.</li>
-            <li>If works of somebody else stand under this name, <a href="{{ route('admin.database.people.show', $person->id) }}">separate them first</a>. Otherwise the other person disappears too.</li>
+            <li>If works of somebody else stand under this name, <a class="x-u" href="{{ route('admin.database.people.show', $person->id) }}">separate them first</a>. Otherwise the other person disappears too.</li>
             @php $open = $similar->reject(\App\Atlas\PeopleDesk::objected(...)); @endphp
             @if ($open->isNotEmpty())
                 <li>These people have a similar name. If one of them is the same person, take them out too:

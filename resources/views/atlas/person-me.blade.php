@@ -13,8 +13,8 @@
                     <li>Signed-in members will see a link from this page to your researcher page. Guests and search engines do not see it.</li>
                     <li>Nothing from your account goes into the atlas.</li>
                     <li>You can be linked to one page. You can remove the link at any time under My details.</li>
-                    <li>Choose only your own page. Are works of somebody else listed here? <a href="{{ route('atlas.report', ['person' => $person->slug]) }}">Report a problem</a> first.</li>
-                    <li>You do not want to be in the atlas at all? <a href="{{ route('atlas.report', ['person' => $person->slug, 'about' => 'objection']) }}">I do not want to be listed</a>.</li>
+                    <li>Choose only your own page. Are works of somebody else listed here? <a class="x-u" href="{{ route('atlas.report', ['person' => $person->slug]) }}">Report a problem</a> first.</li>
+                    <li>You do not want to be in the atlas at all? <a class="x-u" href="{{ route('atlas.report', ['person' => $person->slug, 'about' => 'objection']) }}">I do not want to be listed</a>.</li>
                 </ul>
                 <form method="POST" action="{{ route('atlas.person.me.store', $person->slug) }}">
                     @csrf

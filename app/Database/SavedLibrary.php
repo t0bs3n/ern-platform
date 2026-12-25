@@ -2,6 +2,7 @@
 
 namespace App\Database;
 
+use App\Members\StillMember;
 use App\Models\Publication;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -23,7 +24,7 @@ final class SavedLibrary
     {
         return DB::transaction(function () use ($user, $publication) {
             // One member's saves run one after the other, so the limit cannot be passed by racing.
-            User::whereKey($user->id)->lockForUpdate()->first();
+            StillMember::lock($user);
             $rows = DB::table('saved_publications')->where('user_id', $user->id);
 
             if ((clone $rows)->where('publication_id', $publication->id)->exists()) {
@@ -52,7 +53,7 @@ final class SavedLibrary
     public function addMany(User $user, Collection $publications): array
     {
         return DB::transaction(function () use ($user, $publications) {
-            User::whereKey($user->id)->lockForUpdate()->first();
+            StillMember::lock($user);
             $rows = DB::table('saved_publications')->where('user_id', $user->id);
             $ids = $publications->pluck('id')->unique()->values();
 
