@@ -904,6 +904,18 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: Tests for the mistakes built in on purpose that no test noticed, and a guard for unescaped output. See `docs/briefs/R1-87.md`.
 - Test: The whole test run, on both databases.
 
+### [x] R1-88 Two leftovers in the code (2026-12-25)
+- Needs: R1-86
+- Can: Nobody sees a difference.
+- Do: Delete the model `ConferenceAgendaItem` (`App\Conference\MemberAgenda` reads and writes its table without it) and the field `actorId` of the event `AdminRoleChanged`, which nothing reads. The table stays. Tobi agreed on 25 December 2026.
+- Test: The tests of the agenda and of the alert for a new admin.
+
+### [x] R1-89 The board of 2027, the full summaries and who sees a report (2026-12-25)
+- Needs: R1-86
+- Can: "About Us" shows the board of 2027. The past conferences ERNC21, 22, 24 and 25 show their full summaries. "Report a Concern" says who sees a report.
+- Do: The start content, a migration for servers that already loaded it (only where nobody changed the text or the list), and one sentence on the concern page. See `docs/briefs/R1-89.md`.
+- Test: The new content, the migration on old content, and that changed content stays.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

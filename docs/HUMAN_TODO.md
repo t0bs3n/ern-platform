@@ -371,10 +371,8 @@ The platform collects no date of birth, postal address or phone number, although
 
 ## Decisions from the check of 25 December 2026 (R1-86)
 
-- **"About Us" still shows the board of 2026.** Four of the nine names changed with the election. Change them under Content, People, before the site goes live.
-- **Wording for "Report a Concern".** The page says that serious cases may be shared with the board or with authorities. The draft of the privacy policy says: only with the consent of the person who reports, or where the law requires it. Agree one wording with the Ombudsperson. The page keeps the text that the board and the Ombudsperson approved until then.
-- **Old conference summaries:** "Summary" links to the old website are hidden once the old address belongs to this platform. Should a text be taken over first? Tell Claude which.
-- **Member directory:** 300 members fit in 14 page views, and a signed-in member may load 120 pages a minute. A member can therefore copy the directory. Leave it, or make the limit stricter?
+- **"Report a Concern", before the site goes live.** The page now says: "The Ombudsperson shares your report with the ERN executive committee or with authorities only if you agree, or if the law requires it." Ask the Ombudsperson to confirm the sentence.
+- **After the next upload to staging,** look at "About Us": the board of 2027, and four new names under "Former ERN Board Members". A list that somebody changed on staging is left as it is; then change it under Content, People.
 - **Introduction, review, facts and video link of a conference** have no form yet. Needed by November 2027, before ERNC27 becomes a past conference.
 
 ## Decisions the board still owes

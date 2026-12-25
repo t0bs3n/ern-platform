@@ -13,7 +13,6 @@ class AdminRoleChanged implements ShouldDispatchAfterCommit
 
     public function __construct(
         public readonly int $memberId,
-        public readonly ?int $actorId,
         public readonly bool $given,
         public readonly CarbonImmutable $at,
     ) {}
