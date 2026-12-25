@@ -474,8 +474,9 @@ class ServerScriptTest extends TestCase
 
     #[TestWith(['config:cache', 'The settings could not be prepared for the previous version. Nothing was switched. Tell Claude.', 'b'])]
     #[TestWith(['route:cache', 'The addresses could not be prepared for the previous version. Nothing was switched. Tell Claude.', 'b'])]
-    #[TestWith(['down', 'Going back failed. The site is still on the version of before. Tell Claude.', 'b'])]
+    #[TestWith(['down', 'Going back failed. The site is still on the version you wanted to leave. Tell Claude.', 'b'])]
     #[TestWith(['view:cache', 'The previous version is in place, but the last step failed. Look at the site and tell Claude.', 'a'])]
+    #[TestWith(['up', 'The previous version is in place, but the last step failed. Look at the site and tell Claude.', 'a'])]
     public function test_a_failed_way_back_says_so_in_one_fixed_sentence(string $step, string $sentence, string $now): void
     {
         File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");

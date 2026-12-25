@@ -462,6 +462,7 @@ class ImportLiteraturePeopleTest extends TestCase
         $this->assertFalse(People::isPublic($this->p('p2')));
 
         // Released by hand: the same file, and a small correction of the name, do not hold the person again.
+        $this->travel(1)->minutes();
         $lead = User::factory()->withRoles(Role::DatabaseLead)->create();
         app(PeopleDesk::class)->show($this->p('p2')->id, PeopleDesk::stamp($this->p('p2')), $lead);
         $this->assertSame('shown', $this->p('p2')->state);
@@ -503,7 +504,8 @@ class ImportLiteraturePeopleTest extends TestCase
         // Another person after all. The next correction does not ask again, but a later objection does.
         $this->travel(1)->minutes();
         app(PeopleDesk::class)->show($this->p('p2')->id, PeopleDesk::stamp($this->p('p2')), User::factory()->withRoles(Role::DatabaseLead)->create());
-        $this->imported('people', [$short('Alex B. Example')]);
+        // The file still lists the person who objected, as it always does.
+        $this->imported('people', [$this->person(), $short('Alex B. Example')]);
         $this->assertSame('shown', $this->p('p2')->state);
 
         $this->travel(1)->minutes();

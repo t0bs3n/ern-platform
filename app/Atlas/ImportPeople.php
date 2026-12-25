@@ -228,10 +228,10 @@ final class ImportPeople
         return self::fits($after, array_values(array_filter($objectors, fn (Researcher $one) => ! self::releasedFrom($person, $one) || ! self::fits($person, [$one]))));
     }
 
-    /** Has somebody decided by hand, after this objection, that the person is another one? */
+    /** Has somebody decided by hand, after this objection, that the person is another one? In the same second nobody knows, so no. */
     private static function releasedFrom(Researcher $person, Researcher $objector): bool
     {
-        return $person->released_at !== null && $objector->objected_at !== null && $person->released_at->gte($objector->objected_at);
+        return $person->released_at !== null && $objector->objected_at !== null && $person->released_at->gt($objector->objected_at);
     }
 
     /** @param  list<Researcher>  $objectors */

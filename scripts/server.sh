@@ -335,7 +335,7 @@ on_failed_rollback() {
     if [ "$(current_release)" = "$RELEASE" ]; then
         printf 'STOPPED: The previous version is in place, but the last step failed. Look at the site and tell Claude.\n' >&2
     else
-        printf 'STOPPED: Going back failed. The site is still on the version of before. Tell Claude.\n' >&2
+        printf 'STOPPED: Going back failed. The site is still on the version you wanted to leave. Tell Claude.\n' >&2
     fi
 }
 
