@@ -5,17 +5,24 @@ namespace Tests\Feature;
 use App\Enums\Role;
 use App\Mail\ApplicationDeclined;
 use App\Mail\ApplicationReceived;
+use App\Mail\MemberInvitation;
+use App\Mail\PasswordWasReset;
 use App\Mail\WelcomeMember;
 use App\Members\ActivationLink;
 use App\Models\MembershipApplication;
 use App\Models\User;
 use App\Support\FormMailCap;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter as RateLimiterFacade;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -243,5 +250,44 @@ class FormMailCapTest extends TestCase
         $this->actingAs(User::factory()->create())->get('/admin')->assertForbidden();
         $this->app['auth']->forgetGuards();
         $this->get('/admin')->assertRedirect('/members/sign-in');
+    }
+
+    public function test_the_notice_after_a_changed_password_and_the_invitations_go_out_above_the_cap(): void
+    {
+        $this->cap(1);
+        $this->join();
+        $member = User::factory()->create(['email' => 'member@example.test']);
+
+        $this->post('/members/reset-password', [
+            'token' => Password::createToken($member), 'email' => $member->email,
+            'password' => 'a-new-password', 'password_confirmation' => 'a-new-password',
+        ])->assertRedirect('/members/sign-in');
+        Mail::assertSent(PasswordWasReset::class, 1);
+
+        Sleep::fake();
+        $this->app['env'] = 'production';
+        config(['app.env' => 'production', 'mail.default' => 'smtp', 'mail.mailers.smtp' => ['transport' => 'array']]);
+        User::factory()->withoutPassword()->create(['imported_at' => now()]);
+        $this->artisan('ern:invite-members')->assertSuccessful();
+        Mail::assertSent(MemberInvitation::class, 1);
+
+        $this->assertSame(1, FormMailCap::sentToday());
+        $this->assertNull(FormMailCap::heldSentence());
+    }
+
+    /** The server keeps the counters in the database, the other tests in memory. */
+    public function test_the_cap_works_with_the_cache_of_the_server(): void
+    {
+        config(['cache.default' => 'database']);
+        $this->app->forgetInstance(RateLimiter::class);
+        RateLimiterFacade::clearResolvedInstances();
+        $this->cap(1);
+
+        $this->assertTrue(FormMailCap::allow());
+        $this->assertFalse(FormMailCap::allow());
+        $this->assertFalse(FormMailCap::allow());
+        $this->assertSame(1, FormMailCap::sentToday());
+        $this->assertStringContainsString('Not sent today: 2.', FormMailCap::heldSentence());
+        $this->assertGreaterThan(0, DB::table('cache')->count());
     }
 }

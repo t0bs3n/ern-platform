@@ -126,11 +126,15 @@ class RestoreSwitchesTest extends TestCase
     public function test_a_backup_from_before_the_switch_keeps_messages_off(): void
     {
         $other = $this->person('Later', self::ON);
+        $ended = $this->person('Ended', self::OFF);
+        $ended->forceFill(['membership_ended_at' => now()])->save();
         $migration = 'database/migrations/2027_02_14_100000_add_members_may_write_to_users.php';
         $this->artisan('migrate:rollback', ['--path' => $migration, '--force' => true])->assertSuccessful();
         $this->assertFalse(Schema::hasColumn('users', 'members_may_write'));
         $file = $this->backup();
         $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+        $this->assertTrue($this->member->fresh()->members_may_write);
+        $this->assertFalse($ended->fresh()->members_may_write);
         $this->member->forceFill(['members_may_write' => false])->save();
 
         $this->restore($file);

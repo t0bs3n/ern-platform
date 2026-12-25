@@ -121,7 +121,7 @@ You can read the public pages without an account. We do not use analytics, track
 
 **The session record.** For each session the server keeps a short record (for example the protection code for forms, the address of the last page you opened on this site with its search words, the text of a form that was sent back to you for a correction and, if you are signed in, your account). It holds no internet address and no browser details. It expires about two hours after your last page view and is deleted within a day after that.
 
-**Limits against misuse.** To stop automated misuse, the site counts some requests, for example sign-in attempts, form sends, searches in the research database and requests for the feeds, per network. These counters are kept only in coded form (a keyed code, not your address) and expire within hours, at most within a day.
+**Limits against misuse.** To stop automated misuse, the site counts some requests, for example sign-in attempts, form sends, searches in the research database and requests for the feeds, per network, or per member account for some pages of the member area. These counters are kept only in coded form (a keyed code, not your address) and expire within hours, at most within a day.
 
 **Server logs.** Our hosting provider keeps no access logs for this site (checked on 8 December 2026). The site keeps its own technical error log. It records errors and warnings so we can fix them. It is deleted after 14 days. An entry can contain the values of a database request that failed, so in rare cases it can contain text that someone typed into a form.
 

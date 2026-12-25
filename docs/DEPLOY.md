@@ -163,6 +163,7 @@ Going back only switches to a version that really was live. Uploads that stopped
 What going back does **not** undo:
 
 - changes to the database by the newer version (new tables or columns stay; data entered since stays). One case matters: R2-27 gives the database search index a sixth column (the keywords). Going back to a version from before R2-27 leaves that index in place, and the old search code then fails on words until the next upload brings R2-27 again. A second case: an entry published by a version from before R9-03 (after going back, or in the two minutes of an upload) counts as not reviewed afterwards. From R9-12 on, the Database Lead can mark it as reviewed.
+  A third case: going back to a version from before R1-47. Members who switched off "Members may write to me" can get messages again until the next upload. Their choice is kept.
   The change of the time columns (R1-60) needs nothing: the version before reads and writes them correctly.
 - a first-time content load
 - changes you made to `.env`

@@ -3326,7 +3326,7 @@ Planned on 20 December 2026 by `/plan-release 6`. Mockup: `js/60-members.js` (`m
 
 The mockup has no screen for the editor's check of headlines, the e-mail itself, the stop page or a month grid. The tasks build them from the mockup's parts (`x-list`, `x-item`, `x-card`, `x-chips`, `x-tag`) and list their new wording.
 
-Release 6 needs release 1, release 2 (publications, the queue, saved searches and their feed) and the e-mail sending of R8-06 and R5-11. It goes live after the cutover (R1-23) and after the database is live (R2-26), because new articles and saved-search e-mails need real entries. The open tasks R1-45 (limits for e-mails, search and feeds) and R1-51 (the 15-minute cache of `/feed/news.xml` and `/events.ics`) are not built yet and are not needed by this release; R6-08 keeps its own sending within the mailbox limit without them.
+Release 6 needs release 1, release 2 (publications, the queue, saved searches and their feed) and the e-mail sending of R8-06 and R5-11. It goes live after the cutover (R1-23) and after the database is live (R2-26), because new articles and saved-search e-mails need real entries. R1-45 (limits for e-mails, search and feeds) and R1-51 (the 15-minute cache of `/feed/news.xml` and `/events.ics`) are built and not needed by this release; R6-08 keeps its own sending within the mailbox limit.
 
 Applies to every task of this release:
 
