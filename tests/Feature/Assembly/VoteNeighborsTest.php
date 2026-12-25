@@ -204,8 +204,21 @@ class VoteNeighborsTest extends TestCase
         $this->assertNull(app(Eligibility::class)->check($me, $vote));
 
         $draft = $this->vote($this->mine, AssemblyVote::DRAFT);
-        $page = $this->actingAs($this->admin)->get($this->path($this->mine, $draft).'?for=leave-out&q=Neighbor')->assertOk();
+        $page = $this->actingAs($this->admin)->get($this->path($this->mine, $draft).'?for=left-out&q=Neighbor')->assertOk();
         $this->assertSame([], $page->viewData('leftOut')->all());
+        $this->assertSame([$me->id], $page->viewData('hits')->pluck('id')->all());
+    }
+
+    public function test_a_refused_ballot_ticks_only_candidates_of_this_election_again(): void
+    {
+        $me = $this->voter($this->mine);
+        $strange = $this->candidate($this->vote($this->mine, AssemblyVote::CLOSED, ['kind' => AssemblyVote::ELECTION]));
+        $vote = $this->vote($this->mine, AssemblyVote::OPEN, ['kind' => AssemblyVote::ELECTION, 'places' => 1]);
+        $own = $this->candidate($vote);
+
+        $page = $this->actingAs($me)->post('/members/assemblies/'.$this->mine->id.'/votes/'.$vote->id.'/ballot', ['ballot_candidates' => [(string) $strange->id, (string) $own->id]]);
+        $page->assertStatus(422);
+        $this->assertSame([$own->id], $page->viewData('typed')[$vote->id]);
     }
 
     public function test_the_page_of_a_discharge_names_only_who_was_left_out_of_this_vote(): void

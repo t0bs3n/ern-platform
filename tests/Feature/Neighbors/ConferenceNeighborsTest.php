@@ -97,6 +97,7 @@ class ConferenceNeighborsTest extends TestCase
 
         $page = $this->actingAs(User::factory()->withRoles(Role::Admin)->create())->get('/admin/conference/mineconf/claims')->assertOk();
         $this->assertCount(1, $page->viewData('claims'));
+        $this->assertSame(['open' => 1, 'confirmed' => 1, 'refused' => 0], $page->viewData('counts'));
     }
 
     public function test_the_page_of_an_abstract_shows_the_own_claim_on_it_and_its_own_transcript(): void

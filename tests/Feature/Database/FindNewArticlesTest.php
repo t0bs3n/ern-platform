@@ -96,6 +96,15 @@ class FindNewArticlesTest extends TestCase
         return (new ArticleSearch)->run($sources, CarbonImmutable::now()->addMinutes(ArticleSearch::RUN_MINUTES));
     }
 
+    /** R1-84: another entry or found article of the same source does not make a new work known. */
+    public function test_a_different_work_of_the_same_source_is_still_new(): void
+    {
+        Publication::factory()->create()->forceFill(['source' => 'crossref', 'source_id' => 'published'])->save();
+
+        $this->assertSame(1, $this->search(['crossref' => $this->fake('Crossref', [$this->work('a')])])['crossref']['new']);
+        $this->assertSame(1, $this->search(['crossref' => $this->fake('Crossref', [$this->work('a'), $this->work('b'), $this->work('published')])])['crossref']['new']);
+    }
+
     public function test_new_works_become_candidates_with_status_new(): void
     {
         $result = $this->search(['crossref' => $this->fake('Crossref', [$this->work('a', '10.5555/A.1')])]);
