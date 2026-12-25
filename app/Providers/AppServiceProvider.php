@@ -87,7 +87,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Writing to another member through the directory (R1-13): never to oneself, only to listed members
-        // who accept messages (R1-54: open to collaboration; the refusal is the same 403 as for oneself).
+        // who accept messages (R1-54, R1-47: open to collaboration and "Members may write to me"; the refusal is the same 403 as for oneself).
         Gate::define('contact-member', fn (User $sender, User $recipient) => $sender->hasRole(Role::Member)
             && ! $sender->is($recipient)
             && $recipient->acceptsMessages()

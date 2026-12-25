@@ -327,7 +327,7 @@ class RestoreBackup extends Command
         if (! $before['known']) {
             $this->warn('The reference numbers and roles of before may not be known. Check every role on the System page, and tell Claude before new submissions come in.');
         }
-        $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name, link to the atlas): '.$switchedOff.' members.');
+        $this->info('Switches that members had turned off are off again (photo on About Us, directory, Discord name, messages from members, link to the atlas): '.$switchedOff.' members.');
         $this->info('Requests to end the membership put back: '.$wishes['left'].'. Invitations by post switched on again: '.$wishes['post'].'.');
         if ($wishes['left_again'] + $wishes['post_again'] > 0) {
             $this->warn('From the backup, and not so before the restore: '.$wishes['left_again'].' members marked as leaving, '.$wishes['post_again'].' members with invitations by post. They may have taken it back since. Ask them before you end a membership or send a letter.');
@@ -342,7 +342,7 @@ class RestoreBackup extends Command
             $this->warn('Not all switches that were off before may be known, so something hidden may be visible again. Ask the members to check "My details".');
         }
         if ($hidden > 0) {
-            $this->warn('What some members had switched off is lost, so everything of theirs is hidden now: photo on About Us, directory, Discord name and link to the atlas. Members changed: '.$hidden.'. Tell the members today to switch on again under "My details" what they want to show.');
+            $this->warn('What some members had switched off is lost, so everything of theirs is hidden now: photo on About Us, directory, Discord name, messages from members and link to the atlas. Members changed: '.$hidden.'. Tell the members today to switch on again under "My details" what they want to show.');
         }
         $this->warn('E-mail addresses that members changed after the backup are back to the old ones, and a new password link would go there. Ask the members today to check their address under "My profile".');
         $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');

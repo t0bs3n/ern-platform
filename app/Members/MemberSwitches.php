@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 /**
- * The switches with which members hide themselves, kept through a restore (R1-63): the photo on About Us, the entry in the directory and
- * the Discord name in it. What was off before the restore is off after it. None of these is ever switched on. The link to the atlas (R9-25) is
+ * The switches with which members hide themselves, kept through a restore (R1-63): the photo on About Us, the entry in the directory,
+ * the Discord name in it and "Members may write to me" (R1-47). What was off before the restore is off after it. None of these is ever switched on. The link to the atlas (R9-25) is
  * kept in the same way: a link comes back only if it is the one the member had before the restore.
  *
  * While the restore runs, the list also lies outside the database (shared/storage/app/restore-switches.txt), because a second restore after
@@ -24,7 +24,7 @@ use RuntimeException;
 class MemberSwitches
 {
     /** The word in the file and its column. */
-    private const COLUMNS = ['photo' => 'show_photo_on_about', 'directory' => 'listed_in_directory', 'discord' => 'show_discord_in_directory'];
+    private const COLUMNS = ['photo' => 'show_photo_on_about', 'directory' => 'listed_in_directory', 'discord' => 'show_discord_in_directory', 'messages' => 'members_may_write'];
 
     /** The word for "no link to the atlas". With a link it is "atlas-<person>-<creation time of the person>": only this one may stay. */
     private const ATLAS = 'atlas';
@@ -44,7 +44,7 @@ class MemberSwitches
 
     private const POST = 'post';
 
-    private const WORD = 'on|photo|directory|discord|atlas(?:-\d+-\d+)?|left-\d+|post-\d+';
+    private const WORD = 'on|photo|directory|discord|messages|atlas(?:-\d+-\d+)?|left-\d+|post-\d+';
 
     private const KEEP_DAYS = 31;
 
@@ -293,7 +293,7 @@ class MemberSwitches
     }
 
     /**
-     * Hides every member whom the list does not know: photo, directory, Discord name and link to the atlas. Each of them switches on again
+     * Hides every member whom the list does not know: photo, directory, Discord name, messages from members and link to the atlas. Each of them switches on again
      * what should be seen. After apply() and before the site opens.
      *
      * @param  array<string, list<string>>  $off

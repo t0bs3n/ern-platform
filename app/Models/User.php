@@ -30,7 +30,7 @@ use Throwable;
 #[Fillable([
     'first_name', 'last_name', 'slug', 'email', 'password', 'institution', 'country', 'city',
     'career_stage', 'interests', 'orcid', 'discord_name', 'listed_in_directory',
-    'open_to_collaboration', 'show_discord_in_directory',
+    'open_to_collaboration', 'members_may_write', 'show_discord_in_directory',
 ])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'photo_path', 'researcher_id'])]
 class User extends Authenticatable
@@ -78,6 +78,7 @@ class User extends Authenticatable
             'invited_at' => 'datetime',
             'listed_in_directory' => 'boolean',
             'open_to_collaboration' => 'boolean',
+            'members_may_write' => 'boolean',
             'show_discord_in_directory' => 'boolean',
             'membership_kind' => MembershipKind::class,
             'honorary' => 'boolean',
@@ -181,7 +182,7 @@ class User extends Authenticatable
     /** Columns a directory page may read. Never the e-mail address. */
     public const DIRECTORY_COLUMNS = [
         'id', 'slug', 'first_name', 'last_name', 'institution', 'country', 'career_stage',
-        'interests', 'orcid', 'discord_name', 'show_discord_in_directory', 'open_to_collaboration',
+        'interests', 'orcid', 'discord_name', 'show_discord_in_directory', 'open_to_collaboration', 'members_may_write',
         // Only to know whether there is a photo (R8-17). The path is never printed.
         'photo_path',
     ];
@@ -229,13 +230,12 @@ class User extends Authenticatable
     }
 
     /**
-     * Whether other members may write to this member through ERN (R1-54). Today: open to collaboration.
-     * R1-47 (SEC-25, "Members may write to me") adds its switch here, and only here: the researcher page
-     * and the send action both ask this one method.
+     * Whether other members may write to this member through ERN: open to collaboration (R1-54) and "Members may write to me"
+     * (R1-47, SEC-25), both. The researcher page and the send action ask this one method.
      */
     public function acceptsMessages(): bool
     {
-        return (bool) $this->open_to_collaboration;
+        return $this->open_to_collaboration && $this->members_may_write;
     }
 
     /** @return list<string> the research interests as tags */

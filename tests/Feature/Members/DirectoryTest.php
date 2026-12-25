@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Members;
 
+use App\Enums\Role;
 use App\Mail\MemberMessage;
 use App\Models\User;
 use App\Support\LimitKey;
@@ -230,6 +231,40 @@ class DirectoryTest extends TestCase
         $this->listed->update(['open_to_collaboration' => true]);
         $this->actingAs($this->me)->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hello Rafael'])->assertRedirect();
         Mail::assertSentCount(1);
+    }
+
+    /** R1-47: a member can stay listed and open to collaboration, and refuse messages. */
+    public function test_with_members_may_write_switched_off_the_form_is_gone_and_a_forged_send_is_refused(): void
+    {
+        $this->listed->update(['members_may_write' => false]);
+        $admin = User::factory()->withRoles(Role::Admin)->create();
+
+        $this->actingAs($this->me)->get('/members/directory')->assertSee('Rafael Monteiro');
+        foreach ([$this->me, $admin] as $sender) {
+            $this->actingAs($sender)->get('/members/rafael-monteiro')->assertOk()->assertSee('Collaboration')
+                ->assertDontSee('Send through ERN')->assertDontSee('contact_message');
+            foreach (['Hello Rafael', ''] as $text) {
+                $this->actingAs($sender)->post('/members/rafael-monteiro/contact', ['contact_message' => $text])->assertForbidden();
+            }
+        }
+        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
+
+        $this->listed->update(['members_may_write' => true]);
+        $this->actingAs($this->me)->get('/members/rafael-monteiro')->assertSee('Send through ERN');
+        $this->actingAs($this->me)->post('/members/rafael-monteiro/contact', ['contact_message' => 'Hello Rafael'])->assertRedirect();
+        Mail::assertSentCount(1);
+    }
+
+    /** R1-47: ERN's own line, after the message, in both forms of the e-mail. */
+    public function test_every_message_says_how_to_report_misuse(): void
+    {
+        $mail = new MemberMessage($this->me, $this->listed, 'Hello Rafael');
+
+        $this->assertMatchesRegularExpression('#Hello Rafael</blockquote>.*To report misuse, use the form "<a href="'.preg_quote(route('concern')).'"[^>]*>Report a concern</a>"\.#s', $mail->render());
+        $mail->assertSeeInOrderInText(['Hello Rafael', 'untick "Members may write to me" under "My details"', 'To report misuse, use the form "Report a concern": '.route('concern')]);
+        $mail->assertDontSeeInHtml('rafael@example.test');
+        $mail->assertDontSeeInText('rafael@example.test');
     }
 
     public function test_the_own_page_has_no_contact_form(): void

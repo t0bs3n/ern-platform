@@ -58,11 +58,15 @@
             @foreach ([
                 'listed_in_directory' => 'Show me in the member directory',
                 'open_to_collaboration' => 'I am open to collaboration requests',
+                'members_may_write' => 'Members may write to me',
                 'show_discord_in_directory' => 'Show my Discord name in the member directory',
             ] as $field => $label)
-                <label class="x-check" for="f-{{ $field }}"><input type="checkbox" id="f-{{ $field }}" name="{{ $field }}" value="1" @checked($detailsSent ? old($field) : $member->{$field})><span>{{ $label }}</span></label>
+                <label class="x-check" for="f-{{ $field }}"><input type="checkbox" id="f-{{ $field }}" name="{{ $field }}" value="1" @if ($field === 'members_may_write') aria-describedby="f-members_may_write-help" @endif @checked($detailsSent ? old($field) : $member->{$field})><span>{{ $label }}</span></label>
                 @if ($field === 'listed_in_directory' && $atlasPerson)
                     <p class="x-small x-muted">If you switch this off, your link to the atlas is removed.</p>
+                @endif
+                @if ($field === 'members_may_write')
+                    <p class="x-small x-muted" id="f-members_may_write-help">If you are listed and open to collaboration, other members can write to you with a form on your page. Your e-mail address stays private until you answer. Switch this off to stay listed without getting messages.</p>
                 @endif
             @endforeach
             @if (\App\Models\TeamMember::linkedTo($member))

@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -28,9 +29,9 @@ class RestoreSwitchesTest extends TestCase
 {
     use DatabaseMigrations;
 
-    private const OFF = ['show_photo_on_about' => false, 'listed_in_directory' => false, 'show_discord_in_directory' => false];
+    private const OFF = ['show_photo_on_about' => false, 'listed_in_directory' => false, 'show_discord_in_directory' => false, 'members_may_write' => false];
 
-    private const ON = ['show_photo_on_about' => true, 'listed_in_directory' => true, 'show_discord_in_directory' => true];
+    private const ON = ['show_photo_on_about' => true, 'listed_in_directory' => true, 'show_discord_in_directory' => true, 'members_may_write' => true];
 
     private User $member;
 
@@ -105,7 +106,7 @@ class RestoreSwitchesTest extends TestCase
     /** @return array<string, array{string}> */
     public static function each(): array
     {
-        return ['photo' => ['show_photo_on_about'], 'directory' => ['listed_in_directory'], 'discord' => ['show_discord_in_directory']];
+        return ['photo' => ['show_photo_on_about'], 'directory' => ['listed_in_directory'], 'discord' => ['show_discord_in_directory'], 'messages' => ['members_may_write']];
     }
 
     #[DataProvider('each')]
@@ -117,8 +118,25 @@ class RestoreSwitchesTest extends TestCase
         $out = $this->restore($file);
 
         $this->same([$column => false] + self::ON, $this->member);
-        $this->assertStringContainsString('Switches that members had turned off are off again (photo on About Us, directory, Discord name, link to the atlas): 1 members.', $out);
+        $this->assertStringContainsString('Switches that members had turned off are off again (photo on About Us, directory, Discord name, messages from members, link to the atlas): 1 members.', $out);
         $this->assertFileDoesNotExist(config('ern.restore_switches'));
+    }
+
+    /** R1-47: a backup from before the switch existed must not bring the messages back. */
+    public function test_a_backup_from_before_the_switch_keeps_messages_off(): void
+    {
+        $other = $this->person('Later', self::ON);
+        $migration = 'database/migrations/2027_02_14_100000_add_members_may_write_to_users.php';
+        $this->artisan('migrate:rollback', ['--path' => $migration, '--force' => true])->assertSuccessful();
+        $this->assertFalse(Schema::hasColumn('users', 'members_may_write'));
+        $file = $this->backup();
+        $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+        $this->member->forceFill(['members_may_write' => false])->save();
+
+        $this->restore($file);
+
+        $this->same(['members_may_write' => false] + self::ON, $this->member);
+        $this->same(self::ON, $other);
     }
 
     /** R1-72: the backup does not know that the member has left, so the member must not be shown again. */
@@ -146,7 +164,7 @@ class RestoreSwitchesTest extends TestCase
 
         $this->same($off, $hidden);
         $this->same(self::ON, $this->member);
-        $this->assertStringContainsString('Discord name, link to the atlas): 0 members.', $out);
+        $this->assertStringContainsString('Discord name, messages from members, link to the atlas): 0 members.', $out);
     }
 
     public function test_a_member_made_after_the_backup_and_a_reused_number_tell_nothing_about_others(): void
@@ -174,7 +192,7 @@ class RestoreSwitchesTest extends TestCase
 
         $this->same(array_fill_keys(array_keys(self::ON), false), $this->member);
         $this->assertStringContainsString('Ended memberships applied again: 1.', $out);
-        $this->assertStringContainsString('Discord name, link to the atlas): 0 members.', $out);
+        $this->assertStringContainsString('Discord name, messages from members, link to the atlas): 0 members.', $out);
     }
 
     public function test_the_photo_address_and_the_directory_do_not_come_back(): void
@@ -237,7 +255,7 @@ class RestoreSwitchesTest extends TestCase
 
         $this->restore($file);
 
-        $this->same(['show_photo_on_about' => false, 'show_discord_in_directory' => false, 'listed_in_directory' => true], $this->member);
+        $this->same(['show_photo_on_about' => false, 'show_discord_in_directory' => false] + self::ON, $this->member);
     }
 
     public function test_a_list_without_a_mark_is_not_believed_and_is_deleted_after_a_day(): void
@@ -415,12 +433,12 @@ class RestoreSwitchesTest extends TestCase
     {
         $this->link(Researcher::factory()->withWorks(4)->create());
         $changed = DB::table('users')->where(fn ($query) => $query->where('show_photo_on_about', true)->orWhere('listed_in_directory', true)
-            ->orWhere('show_discord_in_directory', true))->count();
+            ->orWhere('show_discord_in_directory', true)->orWhere('members_may_write', true))->count();
         $file = $this->backup();
         Artisan::call('db:wipe', ['--force' => true]);
 
         $out = $this->restore($file);
-        $this->assertStringContainsString('everything of theirs is hidden now: photo on About Us, directory, Discord name and link to the atlas. Members changed: '.$changed.'.', $out);
+        $this->assertStringContainsString('everything of theirs is hidden now: photo on About Us, directory, Discord name, messages from members and link to the atlas. Members changed: '.$changed.'.', $out);
         $this->same(self::OFF, $this->member);
         $this->assertNull($this->linked());
 

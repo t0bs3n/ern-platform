@@ -562,9 +562,9 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
   - The hosting checks are in `docs/HUMAN_TODO.md`, R1-46. If a lost SSH connection can stop `artisan migrate` halfway, Claude adds a task to run the server step detached.
 - Test: `composer.json` has no unused plugin entry. A new log file is readable by its owner only. The reset limit. The help line on the Members tab.
 
-### [ ] R1-47 "Members may write to me"
+### [x] R1-47 "Members may write to me" (2026-12-25)
 - Model: opus
-- Needs: R1-23, R1-13
+- Needs: R1-13 (built before the cutover, decided by Tobi on 25 December 2026)
 - Can: A listed member refuses messages from other members and stays listed, and whoever gets an unwanted message knows how to report it (SEC-25, decided by Tobi on 7 December 2026).
 - Mockup: `js/60-members.js` (profile and researcher page; the switch and the line are new)
 - Do:

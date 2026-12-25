@@ -32,7 +32,7 @@ final class AnonymizeMember
     /** Emptied: the profile, contact and security fields. */
     public const CLEARED_COLUMNS = [
         'first_name', 'last_name', 'email_verified_at', 'institution', 'country', 'city', 'career_stage',
-        'interests', 'orcid', 'discord_name', 'listed_in_directory', 'open_to_collaboration',
+        'interests', 'orcid', 'discord_name', 'listed_in_directory', 'open_to_collaboration', 'members_may_write',
         'show_discord_in_directory', 'pending_email', 'pending_email_requested_at',
         'membership_end_requested_at', 'two_factor_secret', 'two_factor_recovery_codes',
         'two_factor_confirmed_at', 'approved_at', 'imported_at', 'invited_at', 'membership_kind', 'honorary',
@@ -175,7 +175,7 @@ final class AnonymizeMember
             $this->unlinkAboutUs($member, $endedAt);
 
             $cleared = array_fill_keys(self::CLEARED_COLUMNS, null);
-            foreach (['listed_in_directory', 'open_to_collaboration', 'show_discord_in_directory', 'honorary', 'invite_by_post', 'show_photo_on_about'] as $flag) {
+            foreach (['listed_in_directory', 'open_to_collaboration', 'members_may_write', 'show_discord_in_directory', 'honorary', 'invite_by_post', 'show_photo_on_about'] as $flag) {
                 $cleared[$flag] = false;
             }
             $cleared['first_name'] = '';
