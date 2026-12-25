@@ -17,7 +17,7 @@ class CleanBrokenInput
     {
         // The site's own address with somebody else's port would go into the links of e-mails (R1-86). Only a port that is written out counts.
         if (preg_match('/:(\d+)$/D', (string) $request->headers->get('Host'), $port) === 1 && ! app()->environment('local', 'testing')) {
-            abort_unless(in_array((int) $port[1], [$request->isSecure() ? 443 : 80, (int) parse_url((string) config('app.url'), PHP_URL_PORT)], true), 400);
+            abort_unless(in_array((int) $port[1], array_filter([$request->isSecure() ? 443 : 80, parse_url((string) config('app.url'), PHP_URL_PORT)]), true), 400);
         }
         $this->clean($request->query);
         // A page number that does not fit into a whole number (R1-86).

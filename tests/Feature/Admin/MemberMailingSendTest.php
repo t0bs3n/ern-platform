@@ -232,6 +232,9 @@ class MemberMailingSendTest extends TestCase
         $this->asAdmin()->get('/admin/members/mailings/'.$paused->id)->assertOk()
             ->assertSee('Paused since 10 December 2026, 09:20 UTC: the mail server refused an e-mail. Sending tries again every minute.')
             ->assertSee('Sent to 12 of 40 members so far.');
+        $paused->forceFill(['pause_reason' => MemberMailing::PAUSE_UNCONFIRMED])->save();
+        $this->asAdmin()->get('/admin/members/mailings/'.$paused->id)->assertOk()->assertDontSee('every minute')
+            ->assertSee('the mail server did not confirm the last e-mails. Sending tries again once an hour, with the next member.');
 
         $sent = $this->mailing(array_merge($started, ['finished_at' => '2026-12-10 09:40:00', 'sent_count' => 40]), MemberMailing::SENT);
         $this->asAdmin()->get('/admin/members/mailings/'.$sent->id)->assertOk()

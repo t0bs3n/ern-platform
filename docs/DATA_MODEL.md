@@ -329,7 +329,7 @@ Kept 2 years (R1-39).
 
 `system_values` also holds the article check's keys (R2-18): `classifier.day` (UTC date of the count), `classifier.calls` (requests sent that day), `classifier.last_error` (one fixed text, never an answer, an address or a key), `classifier.last_run` (time). Only `App\Database\ClassifierStatus` reads and writes them. The check writes `esports`, `suggested_topics`, `classifier_note`, `classified_at` and `classify_attempts` of a candidate and nothing else. `suggested_topics` is filled only when the answer is esports.
 
-`system_values` also holds five keys of the saved-search e-mails (R6-08, no migration): `digests_paused_at` (ISO time of the first refusal of a run that has not been followed by a sent e-mail), `digests_refused_user` and `digests_refused_runs` (the member whose e-mail the mail server refused for good, 550 to 554, and in how many runs in a row; numbers only). `digests_last_skipped` (R6-22): the member skipped last while nothing was sent since; it keeps a second one from being skipped. `digests_tried_at` (R6-22): the last refused try in that state; the next one is 15 minutes later, with the next member. Only `App\Database\SearchDigestSender` writes them.
+`system_values` also holds five keys of the saved-search e-mails (R6-08, no migration): `digests_paused_at` (ISO time of the first refusal of a run that has not been followed by a sent e-mail), `digests_refused_user` and `digests_refused_runs` (the member whose e-mail the mail server refused for good, 550 to 554, and in how many runs in a row; numbers only). `digests_last_skipped` (R6-22): the member skipped last while nothing was sent since; it keeps a second one from being skipped. `digests_tried_at` (R6-22): the last refused try in that state; the next one is 15 minutes later, with the next member. Since R1-86 an e-mail that the mail server took but did not confirm sets the same values, except the count of refusals, and the time of the pause is emptied when nobody waits for an e-mail. Only `App\Database\SearchDigestSender` writes them.
 
 ### Code that connects it
 
@@ -700,7 +700,7 @@ One message to all approved members (DECISIONS: "an admin can e-mail one message
 | cursor_user_id | unsigned bigint, default 0 | The last member id handled. Sending goes on above it. |
 | recipients_count | unsigned int, nullable | Members to receive it when sending started. |
 | sent_count, failed_count, by_post_count | unsigned int, default 0 | `by_post_count`: members left out because of `invite_by_post` (invitations only). |
-| pause_reason | string(20), nullable | A fixed word: `mail-server`, `unconfirmed` (two e-mails in a row without an answer, next try after an hour, R1-86), `limit`. Never an error text. |
+| pause_reason | string(20), nullable | A fixed word: `mail-server`, `unconfirmed` (an e-mail without an answer directly after another member who was listed, next try after an hour, R1-86), `limit`. Never an error text. |
 | paused_at | timestamp, nullable | When the current pause began (R8-06). |
 | refused_runs | tinyint unsigned, default 0 | How many runs in a row the mail server refused the same member (R8-06). |
 | refused_user_id | unsigned bigint, nullable, no foreign key | The member these refusals are about. `REFERENCES`: `unlink`; listed in `WITHOUT_FOREIGN_KEY`. |
@@ -1504,7 +1504,7 @@ Keeping (question 5): `waiting` rows are deleted 30 days after `found_at`; `left
 
 ### Values in `system_values` (no new table)
 
-`digests_paused_at`: the time the saved-search e-mails first failed with a mail server error and the run stopped (set only when empty, emptied by the next e-mail that goes out). An overview line for admins after 30 minutes (R6-11). Not kept across a restore.
+`digests_paused_at`: the time the saved-search e-mails first failed with a mail server error, or two in a row were not confirmed, and the run stopped (set only when empty, emptied by the next e-mail that goes out or when nobody waits for one). An overview line for admins after 30 minutes (R6-11). Not kept across a restore.
 
 ### The records after a restore (R6-10)
 

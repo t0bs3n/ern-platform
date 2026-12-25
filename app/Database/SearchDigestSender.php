@@ -74,6 +74,10 @@ final class SearchDigestSender
         $began = now()->getTimestamp();
 
         $candidates = $this->digest->candidates($start, $limit)->values();
+        if ($candidates->isEmpty()) {
+            // Nobody waits for an e-mail, so the overview has nothing to warn about (R1-86).
+            SystemValue::forget(SystemValue::DIGESTS_PAUSED_AT);
+        }
         if (self::isDoubtful()) {
             // Perhaps a block of all our e-mails: few tries, each with the next member, so that nobody stands in the way of the others.
             if (SystemValue::time(SystemValue::DIGESTS_TRIED_AT)?->gt($start->subMinutes(self::RETRY_MINUTES))) {

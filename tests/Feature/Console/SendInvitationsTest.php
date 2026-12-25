@@ -387,4 +387,31 @@ class SendInvitationsTest extends TestCase
         $this->assertSame(MemberMailing::SENT, $mailing->fresh()->status);
         $this->assertSame(3, $mailing->fresh()->sent_count);
     }
+
+    /** R1-86: with a mail server that confirms nothing, an invitation waits, says why, and can be stopped by canceling the assembly. */
+    public function test_an_invitation_pauses_when_the_mail_server_confirms_nothing(): void
+    {
+        $this->members(4);
+        $this->transport->failure = function () {
+            $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+            $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+
+            return $e;
+        };
+        $assembly = $this->assembly();
+        $mailing = $this->invitation($assembly);
+
+        $this->runJob();
+        $this->runJob();
+
+        $this->assertSame([MemberMailing::PAUSED, MemberMailing::PAUSE_UNCONFIRMED, 2, 0], [$mailing->fresh()->status, $mailing->fresh()->pause_reason, $mailing->fresh()->failed_count, $mailing->fresh()->sent_count]);
+        $this->actingAs($this->admin)->get('/admin/assembly/'.$assembly->id)->assertOk()->assertSee('Sending tries again once an hour, with the next member.');
+
+        $assembly->forceFill(['status' => Assembly::CANCELED])->save();
+        $this->transport->failure = null;
+        $this->travel(61)->minutes();
+        $this->runJob();
+        $this->assertSame(MemberMailing::CANCELED, $mailing->fresh()->status);
+        $this->assertSame([], $this->addressesSent());
+    }
 }

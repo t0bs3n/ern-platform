@@ -32,12 +32,12 @@ class SendSearchDigests extends Command
         }
 
         if ($run['state'] === 'waiting') {
-            $this->line('The mail server refused the last saved-search e-mails: the next try is a few minutes away.');
+            $this->line('The mail server refused the last saved-search e-mails or did not confirm them: the next try is a few minutes away.');
 
             return self::SUCCESS;
         }
 
-        $this->line('Saved-search e-mails: sent '.$run['sent'].', nothing new '.$run['quiet'].', not addressable '.$run['unusable'].'.'.($run['errors'] > 0 ? ' Could not be handled: '.$run['errors'].'.' : '').($run['stopped'] ? ' The mail server refused an e-mail: the run stopped.' : ''));
+        $this->line('Saved-search e-mails: sent '.$run['sent'].', nothing new '.$run['quiet'].', not addressable '.$run['unusable'].'.'.($run['errors'] > 0 ? ' Could not be handled: '.$run['errors'].'.' : '').($run['stopped'] ? ' The mail server refused an e-mail or did not confirm it: the run stopped.' : ''));
 
         return self::SUCCESS;
     }

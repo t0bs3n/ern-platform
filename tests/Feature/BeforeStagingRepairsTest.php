@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Backup\BeforeRestore;
 use App\Conference\DecisionSendFailed;
 use App\Enums\Role;
+use App\Http\Middleware\CleanBrokenInput;
 use App\Mail\MemberMailingMail;
 use App\Members\ActivationLink;
 use App\Members\StillMember;
@@ -15,16 +16,17 @@ use App\Models\News;
 use App\Models\SubmissionReview;
 use App\Models\User;
 use App\Support\LimitKey;
-use App\Support\OneAtATime;
 use App\Support\OwnAddresses;
 use Database\Seeders\ContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\Support\SendsDecisions;
@@ -247,9 +249,29 @@ class BeforeStagingRepairsTest extends TestCase
             }
         });
 
-        $second = OneAtATime::run('join', LimitKey::email($form['email']), fn () => MembershipApplication::addressIsTaken($form['email']));
+        $this->post('/join', $form + ['institution' => 'Example University (example)', 'country' => 'Norway', 'city' => 'Kristiansand', 'career_stage' => 'PhD student', 'interests' => 'Esports', 'agree' => '1'])
+            ->assertSessionHasNoErrors()->assertRedirect('/join');
 
-        $this->assertTrue($second);
+        Sleep::assertSleptTimes(1);
         $this->assertSame(1, $stored());
+    }
+
+    /** The port of the address goes into the links of e-mails, so only the site's own port is taken. */
+    public function test_a_foreign_port_in_the_address_is_refused_on_the_server(): void
+    {
+        config(['app.url' => 'https://ern.example']);
+        $answer = function (string $host): int {
+            $request = Request::create('https://ern.example/', 'GET');
+            $request->headers->set('Host', $host);
+            try {
+                return app(CleanBrokenInput::class)->handle($request, fn () => response('ok'))->getStatusCode();
+            } catch (HttpException $e) {
+                return $e->getStatusCode();
+            }
+        };
+        $this->app['env'] = 'production';
+        foreach (['ern.example' => 200, 'ern.example:443' => 200, 'ern.example:80' => 400, 'ern.example:8443' => 400, 'ern.example:00' => 400] as $host => $status) {
+            $this->assertSame($status, $answer($host), $host);
+        }
     }
 }
