@@ -726,4 +726,21 @@ class SendMemberMailingsTest extends TestCase
         $this->assertSame(MemberMailing::SENT, $mailing->fresh()->status);
         $page()->assertDontSee('three times, and the one before it as well');
     }
+
+    /** R1-83: such an address was accepted once and then held up the e-mail for everybody after it. */
+    public function test_an_address_that_no_mail_server_takes_is_listed_at_once_and_the_others_get_the_e_mail(): void
+    {
+        [$first, $second, $third] = $this->members(3);
+        $first->forceFill(['email' => 'jörg@example.org'])->save();
+        $second->forceFill(['email' => 'jorg@gmail'])->save();
+        $mailing = $this->mailing();
+
+        $this->runJob();
+
+        $this->assertSame(['admin0@example.test', $third->email], $this->addressesSent());
+        $this->assertSame(MemberMailing::SENT, $mailing->fresh()->status);
+        $this->assertSame(2, $mailing->fresh()->failed_count);
+        $this->assertSame([$first->id, $second->id], MemberMailingFailure::where('reason', MemberMailingFailure::UNUSABLE)->orderBy('user_id')->pluck('user_id')->all());
+        $this->assertStringNotContainsString('@', json_encode($this->logged));
+    }
 }

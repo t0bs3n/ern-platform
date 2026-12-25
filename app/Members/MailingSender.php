@@ -9,6 +9,7 @@ use App\Models\MemberAdminLog;
 use App\Models\MemberMailing;
 use App\Models\MemberMailingFailure;
 use App\Models\User;
+use App\Rules\SendableAddress;
 use Illuminate\Contracts\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -127,6 +128,15 @@ final class MailingSender
             $mailing->forceFill(['by_post_count' => $mailing->by_post_count + 1, 'cursor_user_id' => $member->id, 'status' => MemberMailing::SENDING])->save();
 
             return 'by_post';
+        }
+
+        // An address that no mail server takes (R1-83): found out here, so that the answer of the server does not matter. Forms and
+        // imports refuse it now, but an older one or one from a backup can still be there.
+        if (! SendableAddress::accepts((string) $member->email)) {
+            $this->listAsFailed($mailing, $member);
+            Log::warning('An e-mail to all members could not be addressed.', ['mailing' => $mailing->id, 'member' => $member->id]);
+
+            return 'skipped';
         }
 
         // A new e-mail object for every member, built outside the try: a wrong kind is a bug, not a mail server problem.

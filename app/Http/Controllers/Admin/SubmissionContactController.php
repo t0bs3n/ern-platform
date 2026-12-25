@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\SubmissionAddressChanged;
 use App\Models\Conference;
 use App\Models\Submission;
+use App\Rules\SendableAddress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -40,7 +41,7 @@ class SubmissionContactController extends Controller
     {
         $input = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:'.SubmissionForm::NAME],
-            'email' => ['required', 'string', 'max:255', 'email:rfc'],
+            'email' => ['required', 'string', 'max:255', 'email:rfc', new SendableAddress],
             'contact_hash' => ['required', 'string', 'size:64'],
         ], [
             'name.*' => 'Enter the corresponding author’s name, at most '.SubmissionForm::NAME.' characters.',

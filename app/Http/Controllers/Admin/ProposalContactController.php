@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\MyLecturesLink;
 use App\Mail\ProposalAddressChanged;
 use App\Models\LectureProposal;
+use App\Rules\SendableAddress;
 use App\Teaching\ProposalContact;
 use App\Teaching\ProposalLink;
 use App\Teaching\ProposalRefused;
@@ -41,7 +42,7 @@ class ProposalContactController extends Controller
     {
         $input = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'string', 'max:255', 'email:rfc'],
+            'email' => ['required', 'string', 'max:255', 'email:rfc', new SendableAddress],
             'contact_hash' => ['required', 'string', 'size:64'],
         ], [
             'name.required' => 'Enter the speaker’s name.',

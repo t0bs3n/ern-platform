@@ -26,6 +26,7 @@ use App\Models\MembershipDecision;
 use App\Models\TeamMember;
 use App\Models\TeamSignIn;
 use App\Models\User;
+use App\Rules\SendableAddress;
 use App\Support\Input;
 use App\Teaching\ProposalStatus;
 use Illuminate\Database\DeadlockException;
@@ -127,7 +128,7 @@ class ProfileController extends Controller
     public function requestEmailChange(Request $request): RedirectResponse
     {
         $request->validate([
-            'new_email' => ['required', 'string', 'max:255', 'email:rfc'],
+            'new_email' => ['required', 'string', 'max:255', 'email:rfc', new SendableAddress],
             'current_password' => ['bail', 'required', 'string', 'current_password'],
         ], [
             'new_email.required' => 'This field is needed.',

@@ -3,6 +3,7 @@
 namespace App\Members;
 
 use App\Models\User;
+use App\Rules\SendableAddress;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -153,7 +154,7 @@ final class MemberImportFile
         $validator = Validator::make($values, [
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email:rfc', 'max:255', 'not_regex:/\.invalid$/i'],
+            'email' => ['required', 'email:rfc', new SendableAddress, 'max:255', 'not_regex:/\.invalid$/i'],
             'institution' => ['nullable', 'string', 'max:255'],
             'country' => ['nullable', 'string', 'max:100'],
             'city' => ['nullable', 'string', 'max:100'],

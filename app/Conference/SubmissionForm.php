@@ -5,6 +5,7 @@ namespace App\Conference;
 use App\Models\Conference;
 use App\Models\Submission;
 use App\Models\User;
+use App\Rules\SendableAddress;
 use App\Support\Input;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -144,7 +145,7 @@ final class SubmissionForm
         if (! $member) {
             $rules['sub_name'] = ['required', 'string', 'max:'.self::NAME];
             if ($withEmail) {
-                $rules['sub_email'] = ['required', 'string', 'email:rfc', 'max:'.self::EMAIL];
+                $rules['sub_email'] = ['required', 'string', 'email:rfc', new SendableAddress, 'max:'.self::EMAIL];
             }
         }
         $rules['sub_affiliation'] = ['required', 'string', 'max:'.Submission::AFFILIATION];
@@ -180,7 +181,7 @@ final class SubmissionForm
         if (! $member) {
             $rules['sub_name'] = ['nullable', 'string', 'max:'.self::NAME];
             if ($withEmail) {
-                $rules['sub_email'] = ['required', 'string', 'email:rfc', 'max:'.self::EMAIL];
+                $rules['sub_email'] = ['required', 'string', 'email:rfc', new SendableAddress, 'max:'.self::EMAIL];
             }
         }
         $rules['sub_affiliation'] = ['nullable', 'string', 'max:'.Submission::AFFILIATION];

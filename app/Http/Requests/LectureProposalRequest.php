@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\LectureProposal;
 use App\Models\User;
+use App\Rules\SendableAddress;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -91,7 +92,7 @@ class LectureProposalRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:'.self::LIMITS['name']],
-            'email' => ['required', 'string', 'max:'.self::LIMITS['email'], 'email:rfc'],
+            'email' => ['required', 'string', 'max:'.self::LIMITS['email'], 'email:rfc', new SendableAddress],
             'expertise' => ['nullable', 'string', 'max:'.self::LIMITS['expertise']],
             'availability' => ['nullable', 'string', 'max:'.self::LIMITS['availability']],
             'timezone_note' => ['nullable', 'string', 'max:'.self::LIMITS['timezone_note']],

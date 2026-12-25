@@ -39,7 +39,12 @@ class MemberSwitches
 
     private const END = 'end';
 
-    private const WORD = 'on|photo|directory|discord|atlas(?:-\d+-\d+)?';
+    /** "End my membership" was sent, or invitations by post are on, each with its time (R1-83). A restore must not lose them. */
+    private const LEFT = 'left';
+
+    private const POST = 'post';
+
+    private const WORD = 'on|photo|directory|discord|atlas(?:-\d+-\d+)?|left-\d+|post-\d+';
 
     private const KEEP_DAYS = 31;
 
@@ -89,13 +94,20 @@ class MemberSwitches
         $off = [];
         // Whoever sent "End my membership" is shown nowhere (R1-72). A backup from before does not know it, so everything counts as off.
         $left = Schema::hasColumn('users', 'membership_end_requested_at') ? ['membership_end_requested_at'] : [];
-        foreach (DB::table('users')->select(['id', 'created_at', ...$left, ...$links, ...array_values($columns)])->orderBy('id')->cursor() as $row) {
+        $post = Schema::hasColumn('users', 'invite_by_post') && Schema::hasColumn('users', 'invite_by_post_at') ? ['invite_by_post', 'invite_by_post_at'] : [];
+        foreach (DB::table('users')->select(['id', 'created_at', ...$left, ...$post, ...$links, ...array_values($columns)])->orderBy('id')->cursor() as $row) {
             $leaves = $left !== [] && $row->membership_end_requested_at !== null;
             $words = $leaves
                 ? array_keys($columns)
                 : array_keys(array_filter($columns, fn (string $column) => ! $row->{$column}));
             if ($links !== []) {
                 $words[] = $leaves ? self::ATLAS : self::link($row->researcher_id, $people);
+            }
+            if ($leaves) {
+                $words[] = self::LEFT.'-'.CarbonImmutable::parse($row->membership_end_requested_at, 'UTC')->getTimestamp();
+            }
+            if ($post !== [] && $row->invite_by_post) {
+                $words[] = self::POST.'-'.CarbonImmutable::parse($row->invite_by_post_at ?? now('UTC'), 'UTC')->getTimestamp();
             }
             $off[self::key($row)] = $words === [] ? [self::ON] : $words;
         }
@@ -182,6 +194,49 @@ class MemberSwitches
     }
 
     /**
+     * Puts back "End my membership" and "invitations by post" that are newer than the backup (R1-83). The earliest time counts. The
+     * same rule as in `apply()`: only a row whose id and creation time both match. Whose membership has ended keeps nothing.
+     *
+     * @param  array<string, list<string>>  $off
+     * @return array{left: int, post: int} the number of members of each
+     */
+    public function applyWishes(array $off): array
+    {
+        return DB::transaction(function () use ($off): array {
+            $count = [self::LEFT => 0, self::POST => 0];
+            $rows = DB::table('users')->whereNull('membership_ended_at')->select(['id', 'created_at', 'membership_end_requested_at', 'invite_by_post'])->orderBy('id')->get();
+            foreach ($rows as $row) {
+                $times = [];
+                foreach ($off[self::key($row)] ?? [] as $word) {
+                    if (($wish = self::wish($word)) !== null) {
+                        $times[$wish[0]] = min($times[$wish[0]] ?? PHP_INT_MAX, $wish[1]);
+                    }
+                }
+                $values = [];
+                if (isset($times[self::LEFT]) && $row->membership_end_requested_at === null) {
+                    $values['membership_end_requested_at'] = CarbonImmutable::createFromTimestampUTC($times[self::LEFT])->toDateTimeString();
+                    $count[self::LEFT]++;
+                }
+                if (isset($times[self::POST]) && ! $row->invite_by_post) {
+                    $values += ['invite_by_post' => true, 'invite_by_post_at' => CarbonImmutable::createFromTimestampUTC($times[self::POST])->toDateTimeString()];
+                    $count[self::POST]++;
+                }
+                if ($values !== []) {
+                    DB::table('users')->where('id', $row->id)->update($values);
+                }
+            }
+
+            return $count;
+        });
+    }
+
+    /** @return array{string, int}|null the wish and its time, null for a switch */
+    private static function wish(string $word): ?array
+    {
+        return preg_match('/\A('.self::LEFT.'|'.self::POST.')-(\d+)\z/', $word, $m) === 1 ? [$m[1], (int) $m[2]] : null;
+    }
+
+    /**
      * Switches off what the list names and what is on. Only a row whose id and creation time both match: a member made after the backup
      * is gone, and the id may belong to someone else.
      *
@@ -197,7 +252,7 @@ class MemberSwitches
             foreach ($rows as $row) {
                 $values = [];
                 foreach ($off[self::key($row)] ?? [] as $word) {
-                    if ($word === self::ON) {
+                    if ($word === self::ON || self::wish($word) !== null) {
                         continue;
                     }
                     if (str_starts_with($word, self::ATLAS)) {

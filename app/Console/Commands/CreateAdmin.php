@@ -7,6 +7,7 @@ use App\Events\AdminRoleChanged;
 use App\Models\MemberAdminLog;
 use App\Models\User;
 use App\Models\UserRole;
+use App\Rules\SendableAddress;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -35,7 +36,7 @@ class CreateAdmin extends Command
     {
         $email = Str::lower(trim((string) ($this->argument('email') ?? fgets(self::$addressStream ?? STDIN))));
 
-        if (Validator::make(['email' => $email], ['email' => ['required', 'email:rfc', 'max:255']])->fails()) {
+        if (Validator::make(['email' => $email], ['email' => ['required', 'email:rfc', new SendableAddress, 'max:255']])->fails()) {
             $this->error('This is not a valid e-mail address. Nothing was created.');
 
             return self::FAILURE;
