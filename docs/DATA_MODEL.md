@@ -1751,7 +1751,7 @@ One person who wrote works in the database. Not a member and not an account.
 | orcid | string(19), nullable, unique | Matching only, never shown. |
 | state | string(10), default `shown` | `shown`, `held` (perhaps a person who objected, a person must check), `objected` |
 | objected_at | dateTime, nullable | |
-| released_at | dateTime, nullable | When the Database Lead decided "A different person: show" (R1-84). An import with another name does not hold the person again because of an objection from before. |
+| released_at | dateTime, nullable | When the Database Lead decided "A different person: show" (R1-84). An import with another name does not hold the person again because of an objection from before, if the name of before was already similar to that one. |
 | map_x, map_y | float, nullable | Place in the drawing, with one decimal. Written by the nightly run (`App\Atlas\PeopleLayout`, R9-16) without touching `updated_at`. Places change only when a public person or a work together was added or went away (checksum `atlas.people_drawn` in `system_values`). Empty for somebody new until the night. Emptied by an objection. |
 | created_at, updated_at | dateTime, nullable | |
 

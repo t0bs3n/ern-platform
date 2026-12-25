@@ -484,6 +484,21 @@ class ImportLiteraturePeopleTest extends TestCase
         $this->assertSame('held', $this->p('p2')->state);
     }
 
+    /** R1-84: in the same second nobody knows what came first, so the person is held. */
+    public function test_a_release_in_the_same_second_as_the_objection_does_not_count(): void
+    {
+        $this->freezeSecond();
+        $short = fn (string $name): array => $this->person(['person' => 'p2', 'name' => $name, 'family_name' => 'Example']);
+        $this->imported('people', [$this->person(), $short('A. Example')]);
+        $objector = $this->p('p1001');
+        $objector->forceFill(['name' => 'Alex Example', 'family_name' => 'Example'])->save();
+        Objection::store($objector);
+        $this->p('p2')->forceFill(['released_at' => now()])->save();
+
+        $this->imported('people', [$short('Alex Example')]);
+        $this->assertSame('held', $this->p('p2')->state);
+    }
+
     /** R1-84: the short name fitted already, and the full one must not come back on its own. */
     public function test_a_short_name_that_becomes_the_full_name_of_somebody_who_objected_is_held(): void
     {
