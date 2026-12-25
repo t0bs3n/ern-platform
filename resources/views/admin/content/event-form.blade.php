@@ -55,7 +55,7 @@
                 @method('DELETE')
                 <h2 class="x-card-h">Remove the event</h2>
                 <p class="x-small x-muted">It disappears from the list and from everyone's calendar.</p>
-                <button class="btn btn-outline" type="submit">Remove {{ $event->title }}</button>
+                <button class="btn btn-outline x-btn-wrap" type="submit">Remove {{ $event->title }}</button>
             </form>
         @endif
     </div>

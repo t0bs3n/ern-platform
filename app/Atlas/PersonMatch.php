@@ -73,7 +73,7 @@ final class PersonMatch
             }
         }
 
-        // Nørgård fits Norgaard: one letter written out and the other not (R1-86).
+        // Nørgård fits Norgaard (one letter written out and the other not), and Đorđević fits Djordjevic (R1-86).
         if (self::fits(self::contractedParts(self::parts((string) $a->name, (string) $a->family_name)), self::contractedParts(self::parts((string) $b->name, (string) $b->family_name)))) {
             return self::PERHAPS;
         }
@@ -100,6 +100,8 @@ final class PersonMatch
         $a = self::parts((string) $person->name, (string) $person->family_name)['given'];
         $b = self::parts($name, '')['given'];
 
+        [$a, $b] = [array_map(self::contracted(...), $a), array_map(self::contracted(...), $b)];
+
         return $a === [] || $b === [] || array_filter($a, fn (string $x) => array_filter($b, fn (string $y) => str_starts_with($x, $y) || str_starts_with($y, $x)) !== []) !== [];
     }
 
@@ -120,6 +122,19 @@ final class PersonMatch
     public static function familyWords(string $name, string $familyName): array
     {
         return array_values(array_unique([...self::parts($name, $familyName)['family'], ...self::parts($name, $familyName, true)['family']]));
+    }
+
+    /**
+     * The same words as patterns for LIKE that find every spelling `compare` accepts: "no%rga%rd%" finds norgard, noergaard and
+     * norgaard. They find more than that, so `compare` always decides (R1-86).
+     *
+     * @return list<string>
+     */
+    public static function familyPatterns(string $name, string $familyName): array
+    {
+        $patterns = array_map(fn (string $word) => '%'.preg_replace('/([aoud])/', '$1%', self::contracted($word)).'%', self::parts($name, $familyName)['family']);
+
+        return array_values(array_unique(array_filter($patterns, fn (string $pattern) => mb_strlen(str_replace('%', '', $pattern)) > 2)));
     }
 
     /** Small letters without accents, one space between the words. Letters of other scripts than Latin, Greek and Cyrillic stay. */
@@ -228,7 +243,7 @@ final class PersonMatch
     private static function contracted(string $word): string
     {
         // Not after a vowel: "Bauer" is no "Baur".
-        return (string) preg_replace('/(?<![aeiouq])(?:(a)[ae]|(o)e|(u)e)/', '$1$2$3', $word);
+        return (string) preg_replace('/(?<![aeiouq])(?:(a)[ae]|(o)e|(u)e)/', '$1$2$3', str_replace('dj', 'd', $word));
     }
 
     private static function rough(string $word): string

@@ -32,7 +32,7 @@
                 @csrf
                 @method('DELETE')
                 <h2 class="x-card-h">Remove the notice</h2>
-                <button class="btn btn-outline" type="submit">Remove {{ $notice->title }}</button>
+                <button class="btn btn-outline x-btn-wrap" type="submit">Remove {{ $notice->title }}</button>
             </form>
         @endif
     </div>

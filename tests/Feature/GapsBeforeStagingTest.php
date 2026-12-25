@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Atlas\PersonMatch;
+use App\Atlas\SimilarPeople;
 use App\Backup\UnfinishedRestore;
 use App\Calendar\EventCalendar;
 use App\Conference\SponsorLogo;
+use App\Conference\SubmissionForm;
 use App\Database\SearchDigest;
 use App\Enums\Role;
+use App\Http\Controllers\AtlasReportController;
 use App\Members\AnonymizeMember;
 use App\Members\ErasureList;
 use App\Members\ProfilePhoto;
@@ -26,7 +29,9 @@ use App\Support\Markdown;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -134,7 +139,7 @@ class GapsBeforeStagingTest extends TestCase
         $fields = (new \ReflectionProperty($handler, 'dontFlash'))->getValue($handler);
 
         foreach (['contact_message', 'searches', 'slugs', 'ids', 'concern_event_other', 'concern_type_other', 'concern_description', 'concern_more', 'concern_first', 'concern_last', 'concern_email',
-            'ballot_answer', 'ballot_candidates', 'ballot_abstain', 'ballot_end', 'password', 'password_confirmation', 'current_password'] as $field) {
+            'ballot_answer', 'ballot_candidates', 'ballot_abstain', 'ballot_end', 'password', 'password_confirmation', 'current_password', ...SubmissionForm::allFields(), ...AtlasReportController::FIELDS] as $field) {
             $this->assertContains($field, $fields);
         }
     }
@@ -260,6 +265,8 @@ class GapsBeforeStagingTest extends TestCase
             'both letters written out differently' => ['Jens Nørgård', 'Jens Norgaard', true],
             'the other way round' => ['Jens Noergaard', 'Jens Nørgård', true],
             'one of two' => ['Jens Norgård', 'Jens Noergaard', true],
+            'a letter with a stroke' => ['Mila Đorđević', 'Mila Djordjevic', true],
+            'a letter with a stroke, only half written out' => ['Mila Đorđević', 'Mila Djordevic', true],
             'another family name' => ['Jens Bauer', 'Jens Baur', false],
             'another person' => ['Jens Nørgård', 'Jens Nordgren', false],
         ];
@@ -276,5 +283,47 @@ class GapsBeforeStagingTest extends TestCase
         $result = PersonMatch::compare($a, $b);
         $this->assertSame($result, PersonMatch::compare($b, $a));
         $this->assertSame($similar, in_array($result, [PersonMatch::PERHAPS, PersonMatch::SAME], true), $result);
+    }
+
+    /** The hint after "Take out" names every spelling that the import would treat as the same person. */
+    public function test_the_list_of_similar_people_finds_every_spelling(): void
+    {
+        $make = fn (string $name) => Researcher::factory()->create(['name' => $name, 'family_name' => explode(' ', $name)[1], 'match_name' => PersonMatch::matchName($name, explode(' ', $name)[1])]);
+        $groups = [['Ida Nørgård', 'Ida Norgaard', 'Ida Noergaard', 'Ida Norgard'], ['Mila Đorđević', 'Mila Djordjevic', 'Mila Dordevic'], ['Jens Müllfeld', 'Jens Muellfeld', 'Jens Mullfeld']];
+        $people = array_map(fn (array $names) => array_map($make, $names), $groups);
+        $make('Ida Nordgren');
+
+        foreach ($people as $group) {
+            foreach ($group as $person) {
+                $expected = collect($group)->where('id', '!=', $person->id)->pluck('name')->sort()->values()->all();
+                $this->assertSame($expected, SimilarPeople::othersLike($person)->pluck('name')->sort()->values()->all(), $person->name);
+            }
+        }
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function doubleSaves(): array
+    {
+        return [
+            'a review' => ['admin/conference/reviews/7', false],
+            'a decision' => ['admin/conference/ernc27/submissions/7/decision', false],
+            'a member' => ['admin/members/7', false],
+            'news' => ['admin/content/news', true],
+        ];
+    }
+
+    /** After two saves at one moment the form shows its text again, but a review or a decision never goes into the session. */
+    #[DataProvider('doubleSaves')]
+    public function test_a_double_save_never_keeps_a_review_in_the_session(string $path, bool $kept): void
+    {
+        $request = Request::create('/'.$path, 'POST', ['text' => 'Quokka words']);
+        $request->setLaravelSession($this->app['session.store']);
+        $this->app->instance('request', $request);
+        $twice = new UniqueConstraintViolationException('sqlite', 'insert', [], new \Exception('twice'));
+
+        $this->assertSame(302, app(ExceptionHandler::class)->render($request, $twice)->getStatusCode());
+
+        $this->assertStringContainsString('Not saved.', (string) session('status'));
+        $this->assertSame($kept, str_contains((string) json_encode(session()->all()), 'Quokka words'));
     }
 }

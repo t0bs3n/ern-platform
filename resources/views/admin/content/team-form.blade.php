@@ -93,7 +93,7 @@
                 @method('DELETE')
                 <h2 class="x-card-h">Remove from About Us</h2>
                 <p class="x-small x-muted">{{ $person->shownName() }} is no longer shown. This cannot be undone, but the person can be added again.</p>
-                <button class="btn btn-outline" type="submit">Remove {{ $person->shownName() }}</button>
+                <button class="btn btn-outline x-btn-wrap" type="submit">Remove {{ $person->shownName() }}</button>
             </form>
         @endif
     </div>

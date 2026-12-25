@@ -28,8 +28,8 @@ final class ProposalNews
     public const KINDS = [
         'feedback' => ['sentence' => 'The lecture team has written feedback on your proposal.', 'status' => null],
         'selected' => ['sentence' => 'The lecture team has selected your proposal for the autumn series. We will agree a date with you.', 'status' => 'Selected'],
-        'needs_changes' => ['sentence' => 'The lecture team asks you to revise the proposal. Read the feedback in My lectures, then send it again.', 'status' => ProposalStatus::OUTCOME_LABELS['needs_changes']],
-        'declined' => ['sentence' => 'The proposal was not selected for this autumn. Thank you for offering it. The feedback in My lectures says why.', 'status' => ProposalStatus::OUTCOME_LABELS['declined']],
+        'needs_changes' => ['sentence' => 'The lecture team asks you to revise the proposal. Open My lectures to see whether there is feedback, then send it again.', 'status' => ProposalStatus::OUTCOME_LABELS['needs_changes']],
+        'declined' => ['sentence' => 'The proposal was not selected for this autumn. Thank you for offering it. If the team wrote feedback, you find it in My lectures.', 'status' => ProposalStatus::OUTCOME_LABELS['declined']],
         'deferred' => ['sentence' => ProposalStatus::OUTCOME_MESSAGES['deferred'], 'status' => ProposalStatus::OUTCOME_LABELS['deferred']],
         'canceled' => ['sentence' => ProposalStatus::OUTCOME_MESSAGES['canceled'], 'status' => ProposalStatus::OUTCOME_LABELS['canceled']],
         'listed' => ['sentence' => 'Your lecture is now listed in the public program of the autumn series, with your name and the title and description of your proposal. You find your date in My lectures.', 'status' => null],

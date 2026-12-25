@@ -23,12 +23,28 @@ final class SimilarPeople
     {
         $words = PersonMatch::familyWords((string) $person->name, (string) $person->family_name);
 
-        return $words === [] ? collect() : self::like($person, Researcher::query()
-            ->where(function ($query) use ($words): void {
-                foreach ($words as $word) {
-                    $query->orWhereRaw("match_name LIKE ? ESCAPE '!'", [Like::contains($word)]);
+        if ($words === []) {
+            return collect();
+        }
+        // The names written the same way first, then the other spellings, so that a frequent pattern never pushes out the plain ones (R1-86).
+        $same = self::named(array_map(Like::contains(...), $words));
+        $others = self::named(PersonMatch::familyPatterns((string) $person->name, (string) $person->family_name));
+
+        return self::like($person, $same->concat($others)->unique('id')->sortBy([['name', 'asc'], ['id', 'asc']])->values());
+    }
+
+    /**
+     * @param  list<string>  $patterns
+     * @return Collection<int, Researcher>
+     */
+    private static function named(array $patterns): Collection
+    {
+        return $patterns === [] ? collect() : Researcher::query()
+            ->where(function ($query) use ($patterns): void {
+                foreach ($patterns as $pattern) {
+                    $query->orWhereRaw("match_name LIKE ? ESCAPE '!'", [$pattern]);
                 }
-            })->orderBy('name')->orderBy('id')->limit(self::MOST)->get());
+            })->orderBy('name')->orderBy('id')->limit(self::MOST)->get()->toBase();
     }
 
     /**

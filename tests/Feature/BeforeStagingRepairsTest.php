@@ -274,4 +274,22 @@ class BeforeStagingRepairsTest extends TestCase
             $this->assertSame($status, $answer($host), $host);
         }
     }
+
+    /** Half past midnight in Germany is still the day before in UTC. The post carries the German day, also after it is saved again. */
+    public function test_news_of_the_first_hour_carry_the_german_day(): void
+    {
+        $this->travelTo('2027-03-10 23:30:00');
+        $editor = User::factory()->withRoles(Role::Editor)->create();
+        $form = ['title' => 'Quokka news', 'category' => 'News', 'summary' => 'Short.', 'body' => 'Text.', 'status' => News::PUBLISHED, 'published_at' => '2027-03-11'];
+        $this->actingAs($editor)->post('/admin/content/news', $form)->assertSessionHasNoErrors();
+        $post = News::where('title', 'Quokka news')->sole();
+
+        $this->get('/news/'.$post->slug)->assertOk()->assertSee('11 March 2027')->assertDontSee('10 March 2027');
+        $this->get('/news')->assertOk()->assertSee('11 Mar 2027');
+        $this->get('/admin/content/news/'.$post->id)->assertOk()->assertSee('value="2027-03-11"', false);
+
+        $this->travel(3)->hours();
+        $this->put('/admin/content/news/'.$post->id, $form)->assertSessionHasNoErrors();
+        $this->assertSame('2027-03-10 23:30:00', $post->fresh()->published_at->toDateTimeString());
+    }
 }

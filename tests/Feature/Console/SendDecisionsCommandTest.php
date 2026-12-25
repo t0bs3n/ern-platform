@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\ContentLog;
 use App\Models\Submission;
 use App\Models\SubmissionDecision;
+use App\Models\SystemValue;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
@@ -416,5 +417,44 @@ class SendDecisionsCommandTest extends TestCase
         $this->assertSame('* * * * *', $event->expression);
         $this->assertTrue($event->withoutOverlapping);
         $this->assertSame(10, $event->expiresAt);
+    }
+
+    /** R1-86: every unconfirmed decision is an e-mail whose link does not work, so a silent mail server is asked only once an hour. */
+    public function test_two_unconfirmed_decisions_in_a_row_pause_the_sending(): void
+    {
+        $rows = array_map(fn () => $this->waiting(), range(1, 5));
+        $silent = true;
+        $this->transport->failure = function () use (&$silent) {
+            $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+            $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+
+            return $silent ? $e : null;
+        };
+        $listed = fn (): int => SubmissionDecision::where('send_failures', '>=', 3)->count();
+
+        $this->runJob();
+        $this->assertSame(1, $listed());
+        $this->travel(1)->minutes();
+        $this->runJob();
+        $this->assertSame(2, $listed());
+
+        $this->travel(59)->minutes();
+        $this->assertSame("The mail server did not confirm the last decisions: the next try is at most an hour away.\n", $this->runJob()[1]);
+        $this->assertSame(2, $listed());
+        $this->actingAs($this->editor)->get('/admin/conference/ernc28/submissions')->assertOk()->assertSee('Paused: the mail server did not confirm the last e-mails.');
+
+        $this->travel(2)->minutes();
+        $this->runJob();
+        $this->runJob();
+        $this->assertSame(3, $listed());
+
+        $silent = false;
+        $this->travel(61)->minutes();
+        $this->runJob();
+        $this->assertSame(2, SubmissionDecision::whereNotNull('sent_at')->count());
+        $this->assertSame(3, $listed());
+        $this->assertCount(5, $rows);
+        $this->actingAs($this->editor)->get('/admin/conference/ernc28/submissions')->assertOk()->assertDontSee('Paused: the mail server');
+        $this->assertSame(0, SystemValue::where('key', 'like', 'decisions_%')->count());
     }
 }

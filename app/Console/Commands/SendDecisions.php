@@ -25,6 +25,11 @@ class SendDecisions extends Command
         }
 
         $run = $sender->run();
+        if ($run['waiting']) {
+            $this->line('The mail server did not confirm the last decisions: the next try is at most an hour away.');
+
+            return self::SUCCESS;
+        }
         $this->line('Decisions: sent '.$run['sent'].', could not be sent '.$run['listed'].', skipped '.$run['skipped'].'.'.($run['failed'] ? ' The mail server refused an e-mail: the run stopped.' : ''));
 
         return self::SUCCESS;

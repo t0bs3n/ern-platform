@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Markdown;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -62,5 +63,11 @@ class News extends Model
         }
 
         return $slug;
+    }
+
+    /** The day the post carries, in German time: just after midnight in Germany it is still the day before in UTC (R1-86). */
+    public function day(): ?CarbonInterface
+    {
+        return $this->published_at?->copy()->setTimezone((string) config('ern.event_timezone'));
     }
 }

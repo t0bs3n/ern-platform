@@ -2706,6 +2706,8 @@ a.x-tr-seg { text-decoration: none; }
 /* A long topic, a long name in a button (R1-86). */
 .x-tag { max-width: 100%; overflow-wrap: anywhere; }
 .btn { max-width: 100%; }
+.x-btn-wrap { height: auto; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.x-filters, .x-filters > * { min-width: 0; max-width: 100%; }
 
 /* Accessibility and phone pass (R4-28): a sponsor's long name wraps on a phone instead of widening the page. */
 .x-sp-name { max-width: 100%; }
