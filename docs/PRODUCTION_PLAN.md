@@ -14,7 +14,7 @@ The plan rests on six assumptions. If one is wrong, the plan changes.
 2. **No server administration.** The platform runs on the existing all-inkl.com Premium web hosting (PHP and MySQL, with SSH access), where the provider looks after the server. No Node.js on the server.
 3. **The hosting can do four things**: run a current PHP version, point a domain at a subfolder, run scheduled jobs (cron), and send e-mail. This is tested in release 0 before anything else is built.
 4. **The work is done by Tobi and one or two volunteers, with Claude doing most of the coding.** There is no hired developer.
-5. **The ERNC27 call stays on the current site.** Submissions run until 4 January 2027 and decisions go out on 15 March 2027 with the existing form and review screens. We do not move a running call.
+5. **The ERNC27 call stays on the current site.** Submissions run until 31 January 2027 (extended on 26 December 2026) and decisions go out on 15 March 2027 with the existing form and review screens. We do not move a running call.
 6. **Membership stays free**, abstracts can be submitted without an account, and no approval time is promised to applicants.
 
 ## 2. What we build, and what we leave out

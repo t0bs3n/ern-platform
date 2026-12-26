@@ -14,14 +14,15 @@ The details of each point are further down under its task number. Merge the open
 - **R6-16:** ask The Esports Advocate by e-mail for written permission to keep its headlines in the platform; name the editors who check the headlines. The Esports Radar and Esports Pulse only if they give written permission.
 - **R1-60 on staging (5 minutes):** before the next upload, open System, Logs, and write down the times of two lines. After the upload: System shows "Database clock: UTC. This is right.", and the same lines show exactly the same times. If one differs, change nothing and tell Claude.
 - **R1-35:** a separate SSH key for live, stored only in the `live` environment on GitHub; keep the WordPress of `alsob.de` updated.
+- **Board: confirm one date.** The encrypted copy of the old website with personal data is kept by Tobi until 9 February 2028 (90 days after ERNC27 ends) and then deleted (decided by Tobi on 26 December 2026).
 - **Second keeper of the backup key** (R1-33): ask the second chair of the board whether they keep the private key with you, become the second admin and help on the day of the cutover (planned so on 24 December 2026).
-- **R4-25:** collect each ERNC27 sponsor's logo (PNG or JPEG) and agreement (an e-mail is enough).
+- **R4-25, later:** there are no ERNC27 sponsors yet (Tobi, 26 December 2026). Once there are, collect each logo (PNG or JPEG) and agreement (an e-mail is enough).
 - **R4-26:** the registration details of the ERNC27 host.
 - **R8-26:** the board's list of ordinary and extraordinary members.
 - **Before the first assembly:** on About Us, link every board entry to the member's account (R8-36 leaves the board out of the discharge vote only for linked entries).
 - **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` (the day must be one of the conference days) and import the list again (`docs/DEPLOY.md`, "Places in the program").
 - **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
-- **ERNC27 call on the current website, before 4 January 2027:** say in the call text that the deadline is the end of the day anywhere on Earth, and that revised abstracts go by e-mail to ernc@esportsresearch.net. Check that the form there stays open until 5 January, 12:59 German time.
+- **ERNC27 call on the current website, before 4 January 2027:** say in the call text that the deadline is extended to 31 January 2027, the end of the day anywhere on Earth, and that revised abstracts go by e-mail to ernc@esportsresearch.net. Check that the form there stays open until 1 February, 12:59 German time. Extended by Tobi on 26 December 2026; the decisions stay on 15 March. If you publish a news post about it, tell Claude the address, so that the platform gets it too.
 
 **Waiting for answers from others**
 - **R5-25:** the ERNC28 dates, strands and the approved call text (until then the ERNC27 call text stands in).
@@ -29,13 +30,13 @@ The details of each point are further down under its task number. Merge the open
 - **R2-21:** the contact address and the OpenAlex key in the `.env` of staging and live (yourself, never through Claude).
 
 **Privacy policies (the board, with the lists Claude wrote)**
-- R2-22 (database), R3-27 step 3 (teaching library), R4-24 (conference pages), R5-21 (submissions and review), R6-15 (release 6), R8-23 (General Assembly and photos). Most placeholders are filled; still open: 7 and 30 (all-inkl), 20 (Discord), 22 (date). Before going live, someone with data protection experience reads the whole policy once and checks on purpose that Koofr's free account without a processing agreement is acceptable (placeholder 8).
+- R2-22 (database), R3-27 step 3 (teaching library), R4-24 (conference pages), R5-21 (submissions and review), R6-15 (release 6), R8-23 (General Assembly and photos). Most placeholders are filled; still open: 7 and 30 (all-inkl), 20 (Discord), 22 (date). Sixteen open points were answered on 26 December 2026 (`docs/DECISIONS.md`). Before going live, the board confirms the text once as a whole, and someone with data protection experience reads the whole policy once and checks on purpose that Koofr's free account without a processing agreement is acceptable (placeholder 8).
 
 **Release checks on staging (a person who did not build it)**
 - R1-22, R2-25, R3-30, R4-30, R5-27, R6-20 (two sittings a week apart), R8-29 (with a trial vote of the board).
 
 **The cutover and going live, in this order**
-- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. **Answer its ten questions first.** Live gets its own folder `ern-live`; `ern-next` is staging. Afterwards delete the column with dates of birth from the old member list.
+- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. Its ten questions are answered; the second chair of the board still has to agree to question 5. The day is Tuesday, 13 April 2027. Live gets its own folder `ern-live`; `ern-next` is staging. Afterwards delete the column with dates of birth from the old member list.
 - Then going live per release: R2-26, R3-31, R4-31 (the abstracts import on live), R5-28, R6-21, R8-30.
 
 ## Every run: merge the pull request
@@ -118,7 +119,8 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
   2. Whether the database server keeps a binary log or a general query log or a slow query log, and for how long (placeholder 30, R8-25).
   3. Whether an SSH command keeps running when the connection drops, for example during `artisan migrate` (R1-46).
   4. The Return-Path of e-mails sent to the concern address (R1-17).
-  5. The sending limit of the mailbox (R1-45; R6-17 is done).
+  5. The sending limit of the mailbox: per 10 minutes, per hour and per day (R1-45; R6-17 is done).
+  6. Why SSH refuses the key for uploads since 22 December 2026, although it is stored as active (send this in early January, if it still fails then).
 - **R1-33 Place for the encrypted backup copy.** Decided on 9 December 2026: Koofr (Slovenia, free plan), on an account registered to an ERN e-mail address, not a personal one. The private key is kept offline by Tobi and one board member (Tobi names who; still open on 21 December 2026). When R1-34 is built: create the Koofr account, make a folder for the copies and an app password in Koofr's settings, and put the WebDAV address, the user and the app password into `ERN_BACKUP_DAV_URL=`, `ERN_BACKUP_DAV_USER=` and `ERN_BACKUP_DAV_PASSWORD=` in `ern-live/shared/.env` on live. Never paste them here. Koofr says on its own site that the first 10 GB are free (Tobi, 9 December 2026); the copies need far less.
   - **How to do it (R1-34 is built):** `docs/DEPLOY.md`, section "Encrypted copy off-site", has every step in plain words: make the key pair on your own computer (type it yourself, never through Claude), put the public line and the three Koofr values into the live `.env`, and hand the private key to its keepers.
   - **Test on staging first (decided 9 December 2026).** You may fill the four lines on staging with a throwaway key pair and a separate Koofr test folder (staging has invented members only). Throw both away before the cutover: delete the four lines in staging's `.env`, the test folder and the throwaway private key file.
@@ -331,7 +333,7 @@ The platform collects no date of birth, postal address or phone number, although
 - **R8-23 Privacy policy for the General Assembly and the photos (about 30 minutes for you, plus the board).**
   1. When R8-22 is built, Claude gives you `docs/privacy-release-8.md`: a plain list of what release 8 stores, who sees it and when it is deleted.
   2. The board writes section 5 of the privacy policy from it (the draft in `docs/privacy-policy-draft.md` is updated by R8-22), and adds: the kind of membership and the honorary mark; the switch for invitations by post; that the member export now holds e-mail addresses; the profile photo (optional, members only, on About Us only with the member's own switch); that attendance lists with names, and the names and counts of candidates, are kept as long as the association exists, also after a member leaves; what happens to an About Us entry when a former board member leaves (question 5).
-  3. Confirm or change the keeping period Claude proposed for e-mails to all members (2 years; invitations as long as their assembly).
+  3. Confirm or change the keeping period Claude proposed for e-mails to all members (2 years; invitations as long as their assembly). **Confirmed 26 December 2026.**
   Where to start: `docs/privacy-release-8.md` is written (R8-22). Part 8 lists the points the board decides. In the draft policy, every new sentence for release 8 carries the marker "[applies once release 8 is live]", and the periods not yet confirmed carry "[proposed: the board confirms]". Two new placeholders (30 and 31) are at the top of the draft.
   4. Type `/done R8-23`. Must be done before release 8 goes live.
 - **R8-24 The statutes check (about one hour for the board).** Claude's summary of the statutes is a working summary; the German text is binding. Please check these points against it and tell Claude the answers (they are not secrets):

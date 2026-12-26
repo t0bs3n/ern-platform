@@ -337,3 +337,6 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-25 R1-88: Two leftovers in the code that nothing used are deleted.
 - 2026-12-25 R1-89: "About Us" shows the board of 2027, four past conferences show their full summaries, and "Report a Concern" says who sees a report.
 - 2026-12-26 R1-90: A decision whose e-mail may have arrived never goes out again by itself, and Michael and Michal are two people in the atlas.
+- 2026-12-26 R1-23: The day of the move is Tuesday, 13 April 2027, and the copy of the old website with personal data is kept until 9 February 2028.
+- 2026-12-26 R5-46: Reviewers read that abstracts are confidential and that comments may be passed on without their name, and sixteen privacy questions are answered.
+- 2026-12-26 R1-91: The ERNC27 call runs until 31 January 2027, the end of the day anywhere on Earth.

@@ -17,7 +17,7 @@ class ConferencePagesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // Before the ERNC27 call ends (4 January 2027).
+        // Before the ERNC27 call ends (31 January 2027).
         $this->travelTo('2026-12-22 12:00:00');
         $this->seed(ContentSeeder::class);
     }
@@ -29,7 +29,7 @@ class ConferencePagesTest extends TestCase
             ->assertSee('9 to 11 November 2027')
             ->assertSee('NC State University, Raleigh, USA')
             ->assertSee('Abstract deadline:')
-            ->assertSee('Monday 4 January 2027')
+            ->assertSee('Sunday 31 January 2027')
             ->assertSee('Read the Call for Abstracts')
             ->assertSee('Past ERN Conferences')
             ->getContent();
@@ -70,7 +70,7 @@ class ConferencePagesTest extends TestCase
                 ->assertSee('<h1>ERNC27: Think &amp; Do</h1>', false)
                 ->assertSee('Where Research, Competition &amp; Community Converge', false)
                 ->assertSee('At a glance')
-                ->assertSee('4 January 2027')
+                ->assertSee('31 January 2027')
                 ->assertSee('<h2 id="sec-contribution-formats">Contribution formats</h2>', false)
                 ->assertSee('href="#sec-key-dates"', false)
                 ->assertSee('Submit an abstract');

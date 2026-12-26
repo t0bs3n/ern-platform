@@ -360,7 +360,7 @@ class MemberListAndRightsTest extends TestCase
     {
         $html = $this->actingAs($this->admin)->get('/admin/members')->assertOk()->getContent();
 
-        $note = 'The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done.';
+        $note = 'The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done, after 30 days at the latest.';
         $this->assertStringContainsString('id="export-note"', $html);
         $this->assertStringContainsString($note, $html);
         $this->assertStringContainsString('aria-describedby="export-note"', $html);

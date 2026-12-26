@@ -916,6 +916,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The start content, a migration for servers that already loaded it (only where nobody changed the text or the list), and one sentence on the concern page. See `docs/briefs/R1-89.md`.
 - Test: The new content, the migration on old content, and that changed content stays.
 
+### [x] R1-91 The ERNC27 call runs until 31 January 2027 (2026-12-26)
+- Needs: R1-68
+- Can: The platform shows the extended deadline in the call, the key dates, the events and the Submit tab.
+- Do: The start content and a migration for servers that already loaded it (only values nobody changed).
+- Test: The new date, the migration on old content, the moment of closing, and that changed content stays.
+
 ### [x] R1-90 Five small points of the third check (2026-12-26)
 - Needs: R1-89
 - Can: An author never gets the same decision twice because the mail server or the database did not answer in time. A corrected first name ends the connection with the other person in the atlas.
@@ -3349,6 +3355,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Can: Nobody decides about a submission of a colleague by changing the role. Decided by Tobi on 24 December 2026.
 - Do: Handing back a review with "conflict" writes the person into `submission_editor_conflicts`. Earlier ones are added by the migration. Somebody else decides: another final editor or an admin.
 - Test: Final editor, conference team and admin are each refused after handing back; somebody else still decides; earlier conflicts count.
+
+### [x] R5-46 Sixteen privacy answers and what reviewers read (2026-12-26)
+- Needs: R5-45
+- Can: Reviewers read on the review page that an abstract is confidential and that the editor may pass their comments on without their name. The member export says when the file is deleted.
+- Do: The answers of 26 December 2026 in the policy draft, `docs/DECISIONS.md` and the lists of the releases; two sentences on the platform. No migration.
+- Test: Both sentences; a closed review still shows the confidentiality sentence.
 
 ## Release 6: Feeds and calendar
 

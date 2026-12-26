@@ -21,6 +21,7 @@
         @if ($canChange && $conflictRule !== '')
             <p style="margin:0">{{ $conflictRule }}</p>
         @endif
+        <p style="margin:0">This abstract is confidential. Do not share it, and do not use its ideas or results before it is published.</p>
 
         @if ($canChange)
             <form method="post" action="{{ route('admin.conference.reviews.update', $review) }}" class="x-stack" style="gap:1rem">
@@ -33,7 +34,7 @@
                     @endforeach
                     <x-field-error name="recommendation" id="f-recommendation" />
                 </fieldset>
-                <x-textarea name="comments" label="Your comments for the final editor" mark="required" rows="10" :value="old('comments', $review->comments)" help="The final editor reads them. Authors see only what the editor writes to them." />
+                <x-textarea name="comments" label="Your comments for the final editor" mark="required" rows="10" :value="old('comments', $review->comments)" help="The final editor and the conference team read them. The editor may pass them on to the authors, without your name." />
                 <div class="x-row"><button class="btn btn-primary x-btn-sm" type="submit">Save the review</button></div>
             </form>
             <p class="x-small" style="margin:0"><a class="x-link" href="{{ route('admin.conference.reviews.conflict', $review) }}">I cannot review this: conflict of interest</a></p>

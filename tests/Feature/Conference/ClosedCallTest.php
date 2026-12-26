@@ -117,7 +117,7 @@ class ClosedCallTest extends TestCase
         $this->travelTo('2027-04-01 12:00:00');
 
         $this->get('/submission/')->assertStatus(301)->assertRedirect('/conferences/ernc27/submit');
-        $this->get('/conferences/ernc27/submit')->assertOk()->assertSee('The call is closed.')->assertSee('Monday 4 January 2027, 23:59 (anywhere on Earth)');
+        $this->get('/conferences/ernc27/submit')->assertOk()->assertSee('The call is closed.')->assertSee('Sunday 31 January 2027, 23:59 (anywhere on Earth)');
     }
 
     public function test_the_call_text_has_no_link_to_the_old_form_or_its_files(): void
@@ -165,7 +165,9 @@ class ClosedCallTest extends TestCase
         $this->seed(ContentSeeder::class);
         $page = fn () => DB::table('pages')->where('slug', 'ernc27-call-for-abstracts');
         $conference = fn () => DB::table('conferences')->where('slug', 'ernc27');
-        $new = (string) $page()->value('body');
+        // The content as it was before the call was extended (R1-91).
+        $new = str_replace('| Sunday 31 January 2027 | Extended deadline', '| Monday 4 January 2027 | Deadline', (string) $page()->value('body'));
+        $this->assertStringContainsString('| Monday 4 January 2027 | Deadline', $new);
         $this->assertStringContainsString('(end of the day, anywhere on Earth) |', $new);
         $this->assertStringContainsString('by e-mail to ernc@esportsresearch.net |', $new);
         $migration = require database_path('migrations/2027_02_03_100000_end_the_ernc27_call_anywhere_on_earth.php');
@@ -198,5 +200,47 @@ class ClosedCallTest extends TestCase
         $migration->up();
         $this->assertSame('| Monday 4 January 2027 | Changed by the team |', $page()->value('body'));
         $this->assertStringStartsWith('2027-01-12 04:59:00', (string) $conference()->value('submission_deadline_at'));
+    }
+
+    /** R1-91: the call runs until 31 January 2027. */
+    public function test_the_ernc27_call_is_extended_on_a_server_that_loaded_the_old_content(): void
+    {
+        $this->seed(ContentSeeder::class);
+        $page = fn () => DB::table('pages')->where('slug', 'ernc27-call-for-abstracts');
+        $conference = fn () => DB::table('conferences')->where('slug', 'ernc27');
+        $migration = require database_path('migrations/2027_02_16_100000_extend_the_ernc27_call.php');
+        $new = (string) $page()->value('body');
+        $dates = Conference::where('slug', 'ernc27')->firstOrFail()->key_dates;
+        $this->assertSame('2027-01-31', collect($dates)->firstWhere('label', 'Abstract deadline')['date']);
+        $old = str_replace('| Sunday 31 January 2027 | Extended deadline', '| Monday 4 January 2027 | Deadline', $new);
+        $this->assertNotSame($new, $old);
+        $oldDates = array_map(fn (array $entry) => $entry['label'] === 'Abstract deadline' ? [...$entry, 'date' => '2027-01-04'] : $entry, $dates);
+
+        // Also when the text was saved once in the admin area: the browser sends \r\n.
+        foreach ([[$old, $new], [str_replace("\n", "\r\n", $old), str_replace("\n", "\r\n", $new)]] as [$before, $after]) {
+            $page()->update(['body' => $before]);
+            $conference()->update(['submission_deadline_at' => '2027-01-05 11:59:00', 'key_dates' => json_encode($oldDates)]);
+            $migration->up();
+            $migration->up();
+            $this->assertSame($after, $page()->value('body'));
+            $loaded = Conference::where('slug', 'ernc27')->firstOrFail();
+            $this->assertEquals($dates, $loaded->key_dates);
+            $this->assertSame('Sunday 31 January 2027, 23:59 (anywhere on Earth)', $loaded->submissionWindow()->deadlineText());
+        }
+
+        $this->travelTo('2027-02-01 11:58:59');
+        $this->assertFalse($loaded->submissionWindow()->callIsOver());
+        $this->travelTo('2027-02-01 11:59:00');
+        $this->assertTrue($loaded->submissionWindow()->callIsOver());
+
+        // What the team changed stays.
+        $own = json_encode([['label' => 'Abstract deadline', 'date' => '2027-01-20'], ['label' => 'Another date', 'date' => '2027-01-04']]);
+        $page()->update(['body' => '| Monday 4 January 2027 | Changed by the team |']);
+        $conference()->update(['submission_deadline_at' => '2027-01-21 04:59:00', 'key_dates' => $own]);
+        $migration->up();
+        $this->assertSame('| Monday 4 January 2027 | Changed by the team |', $page()->value('body'));
+        $this->assertStringStartsWith('2027-01-21 04:59:00', (string) $conference()->value('submission_deadline_at'));
+        // MySQL sorts the keys of a JSON object.
+        $this->assertEquals(json_decode($own, true), Conference::where('slug', 'ernc27')->firstOrFail()->key_dates);
     }
 }

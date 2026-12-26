@@ -708,7 +708,7 @@ One message to all approved members (DECISIONS: "an admin can e-mail one message
 
 At most one mailing is `sending` or `paused` at a time; others wait. Who reads and writes: admins (gate `manage-members`), and the sending command. Members never see this table.
 
-Kept: `general` mailings 2 years after `finished_at` (or after `created_at` for drafts and canceled ones), deleted by the daily job of R8-06; `invitation` mailings as long as their assembly (the proof of the calling). Proposed in the safe direction; Tobi confirms with the privacy text (R8-23).
+Kept: `general` mailings 2 years after `finished_at` (or after `created_at` for drafts and canceled ones), deleted by the daily job of R8-06; `invitation` mailings as long as their assembly (the proof of the calling). Decided by Tobi on 26 December 2026.
 
 As built by R8-05: the table has every column above except `assembly_id`. R8-08 adds it together with `assemblies.invitation_mailing_id` (the two keys point at each other, so one migration adds both). The timestamp columns are explicitly nullable (MySQL and MariaDB). Written only by R8-05: `kind` `general`, `status` `draft`, `subject`, `body`, `created_by`; the other columns wait for R8-06. A draft can be changed and deleted; any other status is read-only. A mailing of kind `invitation` is never shown or changed on the e-mail pages of R8-05. The recipients are chosen in one class, `App\Members\MailingRecipients`: approved members whose membership has not ended and who have not sent "End my membership" (decided by Tobi, 9 December 2026, the same rule as the export). `created_by` and `sent_by` are in `AnonymizeMember::REFERENCES` as `keep`.
 
@@ -886,7 +886,7 @@ One more limit of the database itself: InnoDB gives every row it writes a hidden
 |---|---|
 | Who has voted (`assembly_voters`), the ballots, the exclusions | When the result is confirmed, or the vote canceled |
 | Assemblies, votes with their counts, candidates with names and counts, attendance with names, the signed minutes | As long as the association exists (decided 9 December 2026). Members read them (§ 15 (7)). |
-| `general` mailings | 2 years after sending (proposed, Tobi confirms in R8-23) |
+| `general` mailings | 2 years after sending (decided 26 December 2026) |
 | `invitation` mailings | With their assembly |
 | `member_mailing_failures` | `general`: 90 days after the mailing finished; `invitation`: 90 days after the assembly date |
 | Kind, honorary mark, invitation-by-post switch, photo | When the membership ends; the photo also when the member removes or replaces it |
@@ -1204,7 +1204,7 @@ Public: nothing of this release is public. An accepted abstract becomes public o
 | Field | Type | Notes |
 |---|---|---|
 | submissions_on_platform | boolean, default false | "Take submissions on this site". Off: `/conferences/{slug}/submit` redirects to `ern.submission_url` (the current website) until `submission_deadline_at`, then shows "The call is closed" (R1-64). Never redirects when that address is on this site. ERNC27 stays off. |
-| submission_deadline_at | datetime (UTC), nullable | Typed as day and time in the conference's zone. Required before the switch can be on. After it, nothing can be saved or submitted. With the switch off it says when the call on the old website is over (ERNC27: 4 January 2027, 23:59 anywhere on Earth, which is 5 January, 11:59 UTC; R1-64, R1-68). |
+| submission_deadline_at | datetime (UTC), nullable | Typed as day and time in the conference's zone. Required before the switch can be on. After it, nothing can be saved or submitted. With the switch off it says when the call on the old website is over (ERNC27: 31 January 2027, 23:59 anywhere on Earth, which is 1 February, 11:59 UTC; R1-64, R1-68, R1-91). |
 | decisions_on | date, nullable | Shown in "What happens next" and on the submission page. |
 | revisions_due_on | date, nullable | A revision is accepted until the end of this day in the conference's zone. |
 | register_by_on | date, nullable | "At least one author registers by <date>". |

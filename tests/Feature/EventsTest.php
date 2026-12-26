@@ -41,7 +41,7 @@ class EventsTest extends TestCase
             ->assertDontSee('ERNC27: submissions open')
             ->assertSee('Wednesday 16 December 2026, 14:00 to 16:00 (Oslo time)')
             ->assertSee('ERNC27: abstract deadline')
-            ->assertSee('Monday 4 January 2027')
+            ->assertSee('Sunday 31 January 2027')
             ->assertSee('9 to 11 November 2027');
 
         $response->assertSeeInOrder(['A deadline today', 'General Assembly 2026', 'ERNC27: abstract deadline', 'ERNC27: decisions', 'ERNC27: Think &amp; Do'], false);
@@ -82,8 +82,8 @@ class EventsTest extends TestCase
         $this->assertStringContainsString('DTSTART;TZID=America/New_York:20270320T100000', $ics);
         $this->assertStringContainsString('TZOFFSETTO:+0100', $ics);
         $this->assertStringContainsString('TZOFFSETTO:-0400', $ics);
-        $this->assertStringContainsString('DTSTART;VALUE=DATE:20270104', $ics);
-        $this->assertStringContainsString('DTEND;VALUE=DATE:20270105', $ics);
+        $this->assertStringContainsString('DTSTART;VALUE=DATE:20270131', $ics);
+        $this->assertStringContainsString('DTEND;VALUE=DATE:20270201', $ics);
         $this->assertStringContainsString('DTSTART;VALUE=DATE:20271109', $ics);
         $this->assertStringContainsString('DTEND;VALUE=DATE:20271112', $ics);
         $this->assertStringContainsString('SUMMARY:General Assembly 2026\, with "quotes"\; and commas', $ics);

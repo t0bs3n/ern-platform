@@ -25,8 +25,8 @@ The names of the menus at all-inkl may differ a little from the words here. They
 
 | Date | What |
 |---|---|
-| Before 4 January 2027 | The call on the old website says that the deadline is the end of the day anywhere on Earth, and that revised abstracts go to ernc@esportsresearch.net |
-| 5 January 2027, 13:00 German time | Close the old form at this time or later. The call ends at 12:59 |
+| Before 4 January 2027 | The call on the old website says that the deadline is extended to 31 January 2027, end of the day anywhere on Earth, and that revised abstracts go to ernc@esportsresearch.net |
+| 1 February 2027, 13:00 German time | Close the old form at this time or later. The call ends at 12:59 |
 | 15 March 2027 | ERNC27 decisions, made by hand or on the old website |
 | 28 March 2027 | The clocks change. Do not move in this week |
 | 31 March 2027 | Revised abstracts by e-mail. The move does not have to wait for them |
@@ -34,7 +34,7 @@ The names of the menus at all-inkl may differ a little from the words here. They
 
 **No move before every ERNC27 decision is sent and the submissions of ERNC26 and ERNC27 are exported.**
 
-Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free days after it.
+**The day: Tuesday, 13 April 2027, in the morning** (decided by Tobi on 26 December 2026), with two free days after it. If the release checks or the privacy policy are not finished by then, take a later Tuesday or Wednesday.
 
 ### Questions to answer first
 
@@ -42,11 +42,11 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 |---|---|---|
 | 1 | The first upload to live brings everything at once: conferences, database, teaching, member area, General Assembly. There is no switch per release. Finish all release checks and the whole privacy policy first, or hide unfinished areas? | Finish them first. If time is short, Claude builds a task that hides an area. **Answered 24 December 2026: finish everything first** |
 | 2 | Folder `ern-live` and the address `live.esportsresearch.net`, open to anybody for about a week? | **Answered 24 December 2026: yes** |
-| 3 | Which day? | See above |
+| 3 | Which day? | **Answered 26 December 2026: Tuesday, 13 April 2027** |
 | 4 | Invitations on the same day or the next morning? | **Answered 24 December 2026: the next morning,** after the first night's backup |
 | 5 | Who is the second admin, the second keeper of the backup key, and the helper on the day? | **Planned 24 December 2026: the second chair of the board for all three.** They still have to agree |
-| 6 | What do the forms of the old website store: applications, concern reports, reviews? | Look at the names of the forms only. **Concern reports are opened by the Ombudsperson only** |
-| 7 | How long is the copy of the old website kept, by whom, and encrypted? | Public pages without a limit. Personal data encrypted, only what is needed, with an end date set by the board, for example 90 days after ERNC27 |
+| 6 | What do the forms of the old website store: applications, concern reports, reviews? | **Answered 26 December 2026:** the submissions are stored in WordPress. The membership applications are not in WordPress: "Become a Member" leads to a Google form. The concern form only sends an e-mail and stores nothing (answer of Tobi, not checked in the database). **Concern reports are opened by the Ombudsperson only** |
+| 7 | How long is the copy of the old website kept, by whom, and encrypted? | **Answered 26 December 2026:** public pages without a limit. Personal data encrypted, only what is needed, kept by Tobi until 9 February 2028 (90 days after ERNC27 ends), then deleted. The board confirms the date |
 | 8 | What happens to applications that are open on the old website on the day? | **Answered 24 December 2026: decide them before the export.** Later ones apply again |
 | 9 | Build the open tasks R1-46, R1-50 and R1-51 before the move, as the architecture review advises? | Done, all three are built |
 | 10 | One platform mailbox for staging and live? | **Answered 24 December 2026: yes for now,** and no large e-mails from staging |
@@ -121,7 +121,7 @@ Recommended: a Tuesday or Wednesday morning from 13 April 2027, with two free da
 Start about 09:00. **No upload on this day.**
 
 - [ ] **26. A last look at `live.esportsresearch.net`.** The site opens and last night's backup is there. **Write down the full name of that backup:** in the hosting's file manager, folder `ern-live/shared/storage/app/backups`, the newest file that begins with `db-`. You need it for the way back. **If anything is red, do not move today.**
-- [ ] **27. Old website:** close the application form with a sentence that it opens again tomorrow. Export the member list. If it is kept inside the old WordPress, do it now: its admin pages cannot be opened after step 29.
+- [ ] **27. Old website:** close the application form (the Google form behind "Become a Member": in Google Forms, stop accepting responses) with a sentence that it opens again tomorrow. On the next day the new platform takes the applications, so the Google form stays closed for good. Export the member list. If it is kept inside the old WordPress, do it now: its admin pages cannot be opened after step 29.
 - [ ] **28. Write down how the domain is set today:** folder, **PHP version**, HTTPS. Take a picture of the screen, also of the DNS page. You need this for the way back. **Also write down every subdomain of `esportsresearch.net` and its folder.** `2027.esportsresearch.net` is in use for the ERNC27 call. Today it forwards to `https://esportsresearch.net/ernc27_cfa/`, and the new platform leads that address to the ERNC27 page. So it keeps working if the forwarding stays as it is. If another subdomain points into the folder of the old website, ask Claude before the day.
 - [ ] **29. Move the domain.** In the settings of `esportsresearch.net`: folder `ern-live/current/public` and PHP 8.5. HTTPS stays forced. **Change nothing else**, see "E-mail". Open the site in a private window.
   - An error page: check the PHP version first.
@@ -143,7 +143,7 @@ Start about 09:00. **No upload on this day.**
 
 - [ ] **38. The next morning:** last night's backup is there. Then "Import members", step "send invitations", batch 25. Ask one member whether the link opens. Then 50 per hour until it says that every imported member has an invitation.
 - [ ] **39. Every day of the first week:** the System page, "Needs attention", and what members write.
-- [ ] **40. Delete the dates of birth** from the old member list, wherever it is kept.
+- [ ] **40. Delete the dates of birth** from the old member list, wherever it is kept. Look at the answers of the Google form for applications and the table behind it too. Claude suggests deleting both once the import is checked; the board decides.
 - [ ] **41. After 14 days, decide:** does the old website go for good? See "The old website".
 - [ ] **42. Then:** remove the line `ERN_TEMPORARY_HOST` from `ern-live/shared/.env` and run "Deploy to live" once, so that this takes effect. Then look at the scheduled job in the customer area: it must call the new address (step 30). If it still calls `live.`, change it first. Otherwise neither backups nor e-mails run afterwards, and nobody notices. After that, remove the address `live.esportsresearch.net`. **Only the address, never the folder `ern-live`:** that folder is the live site. The next steps of the releases follow: R8-26, R2-26, R3-31, R4-31, R5-28, R6-21, R8-30, and for the atlas R9-32 and R9-34. Leave two weeks between them.
 
@@ -204,7 +204,9 @@ Decided so far:
 - The old website stays ready for two weeks, behind a password.
 - ERN keeps no dates of birth, postal addresses or phone numbers of members.
 
-Not decided: questions 6 and 7 above. A full copy of the database may hold dates of birth or concern reports that the privacy policy says ERN does not have. Answer both questions before step 25. Claude never sees this data.
+- The copy with personal data is encrypted, kept by Tobi and deleted on 9 February 2028. The board confirms this date.
+
+The concern form sends its reports by e-mail only. A full copy of the database may still hold dates of birth. Before step 25, read only the names in the menu on the left of the old WordPress: if one of them is about concerns or reports after all, do not open it, stop and ask the Ombudsperson. Claude never sees this data.
 
 ## The rehearsal
 

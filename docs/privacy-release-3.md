@@ -261,6 +261,8 @@ Points about the wording for the board to look at:
 
 ## 7. Open points for the board
 
+**Answered by Tobi on 26 December 2026: points 1, 3 and 4.** The answers are in `docs/DECISIONS.md` ("Sixteen privacy answers") and in the policy draft. The board confirms the whole text once at the end.
+
 1. **Agreement of speakers added by hand before their name is published.** The program shows name, title and description once the lecture team publishes it. For the 2027 speakers entered by hand, the platform asks the lecture team to tick that the speaker agreed, stores the time, and does not publish the speaker without it (task R3-34). It does not store how the agreement was given or the proof. The board should decide how the lecture team gets it (for example in writing, before "Publish the program"), where that is kept, and for how long. The first e-mail may be the only notice before the speaker's data is stored.
 2. **Members who end their membership.** The account is anonymized (name and contact details removed), but proposals keep their own copy of name and e-mail address until the deletion periods run out, which can be up to 18 months or more. The policy sentence about ending a membership ("name and contact details removed within one month") should say that lecture proposals follow their own periods, or the board should decide that proposals are deleted or anonymized with the account. Tobi decided on 8 December 2026 that they stay unlinked; the board must write it into the policy.
 3. **Paper permissions.** For speakers whose permission was given on paper, the platform stores only the date. Where is the paper kept, who has access, and for how long? The same for written agreement under point 1.

@@ -88,7 +88,7 @@ class HomePageTest extends TestCase
         $this->get('/')
             ->assertSee('Coming up')
             ->assertSee('ERNC27: abstract deadline')
-            ->assertSee('Monday 4 January 2027')
+            ->assertSee('Sunday 31 January 2027')
             ->assertSee('ERNC27: registration opens')
             ->assertDontSee('ERNC27: submissions open');
 

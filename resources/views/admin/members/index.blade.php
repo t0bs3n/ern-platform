@@ -93,7 +93,7 @@
                 <a class="x-link" href="{{ route('admin.members.mailings.index') }}">E-mails to all members</a>
                 <form method="POST" action="{{ route('admin.members.export') }}">
                     @csrf
-                    <p class="x-small x-muted" id="export-note" style="margin:0 0 .5rem;max-width:22rem">The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done.</p>
+                    <p class="x-small x-muted" id="export-note" style="margin:0 0 .5rem;max-width:22rem">The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done, after 30 days at the latest.</p>
                     <button class="btn btn-outline x-btn-sm" type="submit" aria-describedby="export-note">Export the list</button>
                 </form>
             </div>
