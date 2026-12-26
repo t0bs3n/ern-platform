@@ -14,6 +14,7 @@ The details of each point are further down under its task number. Merge the open
 - **R6-16:** ask The Esports Advocate by e-mail for written permission to keep its headlines in the platform; name the editors who check the headlines. The Esports Radar and Esports Pulse only if they give written permission.
 - **R1-60 on staging (5 minutes):** before the next upload, open System, Logs, and write down the times of two lines. After the upload: System shows "Database clock: UTC. This is right.", and the same lines show exactly the same times. If one differs, change nothing and tell Claude.
 - **R1-35:** a separate SSH key for live, stored only in the `live` environment on GitHub; keep the WordPress of `alsob.de` updated.
+- **Board: confirm one date.** The encrypted copy of the old website with personal data is kept by Tobi until 9 February 2028 (90 days after ERNC27 ends) and then deleted (decided by Tobi on 26 December 2026).
 - **Second keeper of the backup key** (R1-33): ask the second chair of the board whether they keep the private key with you, become the second admin and help on the day of the cutover (planned so on 24 December 2026).
 - **R4-25:** collect each ERNC27 sponsor's logo (PNG or JPEG) and agreement (an e-mail is enough).
 - **R4-26:** the registration details of the ERNC27 host.
@@ -35,7 +36,7 @@ The details of each point are further down under its task number. Merge the open
 - R1-22, R2-25, R3-30, R4-30, R5-27, R6-20 (two sittings a week apart), R8-29 (with a trial vote of the board).
 
 **The cutover and going live, in this order**
-- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. **Answer its ten questions first.** Live gets its own folder `ern-live`; `ern-next` is staging. Afterwards delete the column with dates of birth from the old member list.
+- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. Nine of its ten questions are answered; open is question 6, what the concern form of the old website stores (how to look: `docs/CUTOVER.md`, "The old website"). The day is Tuesday, 13 April 2027. Live gets its own folder `ern-live`; `ern-next` is staging. Afterwards delete the column with dates of birth from the old member list.
 - Then going live per release: R2-26, R3-31, R4-31 (the abstracts import on live), R5-28, R6-21, R8-30.
 
 ## Every run: merge the pull request
