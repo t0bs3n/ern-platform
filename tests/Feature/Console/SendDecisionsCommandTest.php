@@ -618,6 +618,7 @@ class SendDecisionsCommandTest extends TestCase
         $this->transport->failure = null;
         $this->travel(3)->days();
         $this->post($this->sendUrl($row->submission), $this->seen($row->submission))->assertSessionHasErrors(['decision' => FinalDecision::MAY_HAVE_ARRIVED]);
+        $this->post($this->sendUrl($row->submission), $this->seen($row->submission) + ['knows' => $row->fresh()->send_failures + 1])->assertSessionHasErrors(['decision' => FinalDecision::MAY_HAVE_ARRIVED]);
         $this->assertSame(0, app(DecisionSender::class)->markAll($this->conference, $this->editor));
         $this->assertSame([], $this->addressesSent());
         $this->post($this->sendUrl($row->submission), $this->seen($row->submission) + ['knows' => $row->fresh()->send_failures])->assertSessionHasNoErrors();
@@ -646,6 +647,27 @@ class SendDecisionsCommandTest extends TestCase
         $this->assertSame([], $this->addressesSent());
         $this->assertEquals($before->send_requested_at, $row->fresh()->send_requested_at);
         $this->assertSame([$before->send_requested_by, 1], [$row->fresh()->send_requested_by, $row->fresh()->send_failures]);
+    }
+
+    /** MySQL reads after the wait for the lock what was true before it, so the update has the conditions again. */
+    public function test_send_all_does_not_mark_a_decision_that_went_out_after_the_list_was_read(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org', ['send_requested_at' => null, 'send_requested_by' => null]);
+        $locked = false;
+        $done = false;
+        DB::listen(function ($query) use (&$locked, &$done, $row): void {
+            $locked = $locked || str_contains($query->sql, 'order by "id"') || str_contains($query->sql, 'order by `id`');
+            if ($locked && ! $done && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'submission_decisions')) {
+                $done = true;
+                DB::table('submission_decisions')->where('id', $row->id)->update(['send_failures' => 10]);
+            }
+        });
+
+        $this->assertSame(0, app(DecisionSender::class)->markAll($this->conference, $this->editor));
+
+        $this->assertTrue($done);
+        $this->assertNull($row->fresh()->send_requested_at);
+        $this->assertSame(10, $row->fresh()->send_failures);
     }
 
     public function test_change_the_decision_needs_the_warning_too_and_says_it_again(): void

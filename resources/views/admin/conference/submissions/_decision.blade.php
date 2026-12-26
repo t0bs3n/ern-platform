@@ -24,7 +24,7 @@
 @if ($decision !== null)
     <p class="x-small" style="margin-bottom:.5rem"><strong>Decision: {{ \App\Models\SubmissionDecision::RESULTS[$decision->result] ?? '' }}</strong> · {{ $sent ? 'sent on '.$sentOn : ($waiting ? 'waiting to be sent' : ($decision->mayHaveArrived() ? 'not marked as sent' : 'saved, not sent yet')) }}</p>
     @if ($decision->mayHaveArrived())
-        <p class="x-small" style="margin:0 0 .5rem"><strong>The author may have it already.</strong> The e-mail is on its way, or the mail server did not confirm it. The link in that e-mail does not work. Ask the author before you send the decision again or change it.</p>
+        <p class="x-small" style="margin:0 0 .5rem"><strong>The author may have it already.</strong> The e-mail is on its way, or the mail server did not confirm it. If this page still says so in a minute, the link in that e-mail does not work. Ask the author before you send the decision again or change it.</p>
     @endif
     @if ($savedOn !== null)
         <p class="x-small x-muted" style="margin:0 0 .5rem">Saved{{ $saver !== null ? ' by '.$saver : '' }} on {{ $savedOn }} ({{ $conference->time_label }})</p>
