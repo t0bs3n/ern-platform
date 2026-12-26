@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\ContentLog;
 use App\Models\Submission;
+use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -88,7 +89,7 @@ class ReviewFormTest extends TestCase
         $html = $this->page();
 
         foreach (['Gwendolyn Marsh-Quill', 'Thistledown Polytechnic (example)', 'Hugo Brandt', 'Fennel University (example)', 'Ida Lund', $this->submission->reference, 'Your recommendation', 'Acceptance subject to revisions', 'Save the review', 'I cannot review this: conflict of interest',
-            'The final editor reads them. Authors see only what the editor writes to them.', 'Your comments for the final editor'] as $text) {
+            'The final editor and the conference team read them. The editor may pass them on to the authors, without your name.', 'This abstract is confidential. Do not share it, and do not use its ideas or results before it is published.', 'Your comments for the final editor'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
         $this->assertStringContainsString('<title>'.$this->submission->reference.' | My reviews | Admin area', $html);
@@ -105,6 +106,16 @@ class ReviewFormTest extends TestCase
         foreach (['gwendolyn.secret@example.org', 'Foreign Quokka Opinion', 'Zoltan', 'Otherreviewer', 'Not decided', 'In review', 'Reviews complete', 'Received', 'Sent to author', 'February', '2029-02-03', 'Submitted on'] as $word) {
             $this->assertStringNotContainsString($word, $html);
         }
+    }
+
+    public function test_a_closed_review_still_says_that_the_abstract_is_confidential(): void
+    {
+        SubmissionDecision::factory()->create(['submission_id' => $this->submission->id]);
+
+        $html = $this->page();
+        $this->assertStringContainsString('Your review can no longer be changed.', $html);
+        $this->assertStringContainsString('This abstract is confidential.', $html);
+        $this->assertStringNotContainsString('Save the review', $html);
     }
 
     public function test_the_board_conflict_rule_is_shown_by_default(): void

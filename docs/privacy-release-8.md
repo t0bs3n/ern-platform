@@ -89,7 +89,7 @@ Admin account numbers are kept in e-mails to all members (`created_by`, `sent_by
 
 ### 1.8 The member export
 
-Release 8 adds the e-mail address, the kind, the honorary mark and the post switch to the member export, besides the earlier columns. Who is in it: members who are approved, not ended and have not sent "End my membership". The file is streamed to the admin and never stored on the server. Every export writes one log line `list_exported` (admin id and the number of rows, no name, no address). The page tells the admin: "The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done." Admin only, with a fresh password check.
+Release 8 adds the e-mail address, the kind, the honorary mark and the post switch to the member export, besides the earlier columns. Who is in it: members who are approved, not ended and have not sent "End my membership". The file is streamed to the admin and never stored on the server. Every export writes one log line `list_exported` (admin id and the number of rows, no name, no address). The page tells the admin: "The file holds e-mail addresses. Keep it on your own computer, do not forward it, and delete it when you are done, after 30 days at the latest." Admin only, with a fresh password check.
 
 ### 1.9 Visitors
 
@@ -149,12 +149,12 @@ After a restore of a backup:
 | Who has voted, ballots | The result is confirmed, or the vote is canceled. Never in a backup |
 | Members left out of a vote | The result is confirmed, or the vote is canceled. They are in the nightly backup and the weekly encrypted copy for up to 30 days |
 | Assemblies, votes with their counts, candidates with names and counts, attendance with names, the signed minutes (PDF) | As long as the association exists (decided 9 December 2026), also after a member leaves |
-| E-mails to all members (subject, text, counts) | 2 years after sending, or after creation for drafts and canceled ones **[proposed: the board confirms in R8-23]** |
-| Invitation mailings | As long as their assembly **[proposed: the board confirms]** |
+| E-mails to all members (subject, text, counts) | 2 years after sending, or after creation for drafts and canceled ones (decided by Tobi on 26 December 2026) |
+| Invitation mailings | As long as their assembly (decided by Tobi on 26 December 2026) |
 | List of members an e-mail could not reach | General e-mail: 90 days after finishing. Invitation: 90 days after the assembly date. At once when the member's membership ends |
 | Kind, honorary mark, post switch and its time | Until the membership ends |
 | Photo and the About Us switch | Until the member removes or replaces the photo (the file is deleted at once), or the membership ends |
-| About Us link, name copy, terms | The entry stays. A former board entry (name and years) has no end date **[proposed: the board confirms]** |
+| About Us link, name copy, terms | The entry stays. A former board entry (name and years) has no end date (decided by Tobi on 26 December 2026) |
 | Log lines of this release (`member_admin_log`, `content_log`) | 2 years |
 | Technical log | 14 days |
 | Counters for limits | Hours |
@@ -207,6 +207,8 @@ None new. The photo is cleaned on our own server with PHP (GD, exif). The hostin
 ---
 
 ## 8. Open points for the board
+
+**Answered by Tobi on 26 December 2026: points 1, 3 and 7.** The answers are in `docs/DECISIONS.md` ("Sixteen privacy answers") and in the policy draft. The board confirms the whole text once at the end.
 
 1. **Keeping periods for e-mails to all members (2 years) and for invitations (as long as their assembly).** Proposed in the safe direction. Confirm in R8-23 step 3.
 2. **The limit of secrecy and the hosting's database logs.** Confirm the wording of the paragraph "Limits of secrecy" after R8-24 point 5 and R8-25.

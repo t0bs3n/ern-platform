@@ -61,7 +61,7 @@ The link itself exists only in the e-mail that carries it and in the author's br
 
 Reviewers read the author's name, institution and co-authors with the abstract (question 1, 13 December 2026). Only a person's own abstract is blocked by the platform; every other conflict is declared by the reviewer, and the platform does no matching of names or institutions (question 2). A review can be changed until the final editor has saved a decision (a saved decision locks it; "Change the decision" opens it again). A finished review can also be handed back until then. A reviewer who is not able to review any more (membership ended, role removed, "End my membership" sent) is not offered as a reviewer, and an open assignment of theirs counts as a free place.
 
-The review page tells the reviewer: "The final editor reads them. Authors see only what the editor writes to them." It does not say that the editor may pass the comments on word for word, so reviewers may not expect it (open point 5). The reviewer's own reviews (recommendation, comments, times, also the handed-back ones) are in their "Download my data" as `reviews_written` (1.8).
+The review page tells the reviewer that the abstract is confidential, and about the comments: "The final editor and the conference team read them. The editor may pass them on to the authors, without your name." (R5-46, 26 December 2026). The reviewer's own reviews (recommendation, comments, times, also the handed-back ones) are in their "Download my data" as `reviews_written` (1.8).
 
 ### 1.4 The final editor: the decision (table `submission_decisions`)
 
@@ -105,7 +105,7 @@ Not in a download: the final editor's own decisions, a team member's actions, an
 - A submission of the member **stays**, with its own copy of name and e-mail address and its private link, until its normal deletion (part 4). The account link is emptied. The submission keeps working through its private link. The member's page for it no longer exists. (The same as for lecture proposals.)
 - A review the member wrote **stays** as "Reviewer 1" or "Reviewer 2" with its text, and the reviewer's number is emptied. An open assignment becomes a free place.
 - The numbers of team members in `assigned_by`, `decided_by` and `send_requested_by` and in the log lines stay.
-- Nothing is deleted at once. **[not confirmed that the board wants this. Part 9 point 1]**
+- Nothing is deleted at once (decided by Tobi on 26 December 2026). An admin deletes a submission earlier on request; a finished review goes only with its submission.
 
 ---
 
@@ -157,7 +157,7 @@ A robot (a filled honeypot field) and the same address with the same title withi
 | The same rules when a date is missing (for example the team emptied the deadline) | 90 days after the conference's last day. Nothing is kept for good (decided 20 December 2026) |
 | Reviews and decisions | With their submission, never longer |
 | On request | At once, by an admin after the fresh password check (4.2) |
-| An abstract draft made from an accepted submission, and what was published | With the conference archive, no end date, as in release 4 (`docs/privacy-release-4.md`, part 4) **[proposed: the board confirms]** |
+| An abstract draft made from an accepted submission, and what was published | With the conference archive, no end date, as in release 4 (`docs/privacy-release-4.md`, part 4) (decided by Tobi on 26 December 2026) |
 | Log lines of this release (`content_log`) | 2 years. Numbers and action words only |
 | Restore record files `submissions-YYYY-MM.txt` | 45 days after the end of their month |
 | Nightly database backups | 30 days. They hold submissions, reviews and decisions, so deleted data stays in them for up to 30 more days |
@@ -230,6 +230,8 @@ None added by this release. The pages load nothing from outside, no analytics, n
 ---
 
 ## 9. Open points for the board
+
+**Answered by Tobi on 26 December 2026: points 1, 2, 5, 6, 8, 9, 10 (the periods) and 14.** The answers are in `docs/DECISIONS.md` ("Sixteen privacy answers") and in the policy draft. The board confirms the whole text once at the end.
 
 1. **Members who leave.** A member's submissions and written reviews stay after the membership ends, unlinked from the account but with their own name and address, until their normal deletion (up to 90 days after the conference's last day). This is the same rule as for lecture proposals. Decide whether this is right, or whether leaving should offer to delete the member's submissions and reviews at once. The member can no longer open the submission through the account (the private link still works), and "Download my data" is no longer available to them.
 2. **An author asks to see the reviews.** The platform shows no review to the author and never a reviewer's name. But the final editor may copy the reviewers' comments, without names, into the feedback, and the author then reads them and can download them. A request for access (Art. 15) can reach the reviewers' comments about a named person. Decide how the board answers such a request and whether the privacy policy says that reviews go to the final editor and the conference team, and that the final editor may pass comments on without names.

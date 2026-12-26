@@ -3350,6 +3350,12 @@ When Tobi answers a question, write under it `Answered <date>: <answer>` and rec
 - Do: Handing back a review with "conflict" writes the person into `submission_editor_conflicts`. Earlier ones are added by the migration. Somebody else decides: another final editor or an admin.
 - Test: Final editor, conference team and admin are each refused after handing back; somebody else still decides; earlier conflicts count.
 
+### [x] R5-46 Sixteen privacy answers and what reviewers read (2026-12-26)
+- Needs: R5-45
+- Can: Reviewers read on the review page that an abstract is confidential and that the editor may pass their comments on without their name. The member export says when the file is deleted.
+- Do: The answers of 26 December 2026 in the policy draft, `docs/DECISIONS.md` and the lists of the releases; two sentences on the platform. No migration.
+- Test: Both sentences; a closed review still shows the confidentiality sentence.
+
 ## Release 6: Feeds and calendar
 
 Planned on 20 December 2026 by `/plan-release 6`. Mockup: `js/60-members.js` (`memBody`: the tabs "New articles" and "Press" with their lead lines, rows and the source chips; `members`: the tab row and "What members find here"), `js/35-saved.js` (Saved searches: "How often" with "Every week", "Every month", "No e-mail", "You get an e-mail when new entries match.", "Sign in to get an e-mail when new entries match."), `js/45-events.js` (`events`, `evRow`, `evWhen`: "Add to calendar", "your time", "Times are shown in your own time zone"), `js/65-admin.js` (Content tab: the block "Press sources", "Add a source", "Web address", "collected every day"), `js/10-home.js` (the news page box "More in your member area" and its guest version "More for members"), `js/90-router.js` (`presssrc`, `savesearch`: "Search saved in your library. You get an e-mail when new entries match."; the `ss-` change: "Saved: every week."). Data model: `docs/DATA_MODEL.md`, section "Release 6". The release adds three tables (`press_sources`, `press_items`, `digest_stop_links`) and two columns on `saved_searches`.

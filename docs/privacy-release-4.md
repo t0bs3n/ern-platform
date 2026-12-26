@@ -42,7 +42,7 @@ How an author asks for a correction or removal. The platform has no form for it.
 - **Correction:** the conference team edits the abstract in the Conference tab. The change shows at once.
 - **Removal from the site:** the conference team presses "Hide". The page, its place in the program and the keyword and author links disappear from the conference pages at once. Nothing is deleted (decided 12 December 2026).
 - **Deleting the record:** an admin can delete the abstract, after the fresh password check. Its page, its place in the program, its recording link, its agreement history and the agenda rows and author claims that point to it are removed with it.
-- **The published PDF stays.** The Book of Abstracts as a file is the record of what was published (decided 12 December 2026). It is a public document, served from our server. A hidden or deleted abstract is not removed from it. **[not confirmed: how an author whose name is in a PDF asks for more than that, and who decides. Part 8 point 2]** The books of ERNC21 and ERNC22 print the authors' e-mail addresses; they are shown exactly as printed (Tobi, 21 December 2026). The books of ERNC24, ERNC25 and ERNC26 print none. There was no ERNC23.
+- **The published PDF stays.** The Book of Abstracts as a file is the record of what was published (decided 12 December 2026). It is a public document, served from our server. A hidden or deleted abstract is not removed from it. The books of ERNC21 and ERNC22 print the authors' e-mail addresses; they are shown as printed (Tobi, 21 December 2026), and an address is taken out of the PDF on request (decided by Tobi on 26 December 2026). The books of ERNC24, ERNC25 and ERNC26 print none. There was no ERNC23.
 
 ### 1.2 Presenters: recording, transcript and the record of their agreement
 
@@ -60,7 +60,7 @@ Rules:
 - **Unticking** takes the recording and its transcript off the page at once. The link, transcript, place and date stay stored so the box can be ticked again, and the history keeps every earlier agreement.
 - **The two withheld talks** can never be saved with a recording, a transcript, "in preparation", an agreement or its source and date. The database refuses it and the page checks again each time it is built.
 - **The agreement itself** is given outside the platform: for ERNC26, Tobi confirms from the board's records that the presenters of the talks on the ERN YouTube channel agreed; for ERNC27, the host's registration terms or a short form at the conference say it (question 2). The platform stores only that it was given, how, and when. **[not confirmed: where the board keeps those records and the registration terms, and for how long. Part 8 point 3]**
-- **A video on YouTube or Twitch stays there** until it is taken down there, whatever the platform shows. Taking the recording off the platform does not remove the video from the provider. The teaching rule (the policy, section 7) is the model: ERN takes it down on the same day. **[not confirmed: whether the same promise is meant for conference recordings. Part 8 point 4]**
+- **A video on YouTube or Twitch stays there** until it is taken down there, whatever the platform shows. Taking the recording off the platform does not remove the video from the provider. The teaching rule (the policy, section 7) is the model: ERN takes it down on the same day. The same holds for conference recordings (decided by Tobi on 26 December 2026).
 - **A teaching unit can link to its abstract** and the abstract to the unit (R4-21), only when both are public and neither title is withheld.
 
 ### 1.3 Keynote speakers and moderators (the speaker line)
@@ -108,7 +108,7 @@ Rules:
 | The day the sponsor agreed to be shown (`agreed_on`) | "Show on the site" cannot be ticked without it, and a future day is refused | Conference team and admins | Never |
 | Log lines (kind `sponsor`, ids only): `created`, `edited`, `deleted`, `agreement`, `published`, `hidden` | Proof | Admins | Never |
 
-Not stored: a contact person, an address, a contract, the agreement itself. The agreement (an e-mail is enough, R4-25) stays outside the platform. **[not confirmed: where the board keeps these e-mails and for how long. Part 8 point 6]**
+Not stored: a contact person, an address, a contract, the agreement itself. The agreement (an e-mail is enough, R4-25) stays outside the platform. It is kept in the ERN folder as long as the content is online, then 3 years (decided by Tobi on 26 December 2026).
 
 Sponsors of past conferences stay on that conference's pages as a record, never on the start page or a new conference (decided 12 December 2026). The conference team removes a sponsor (the logo file goes with it) or unticks "Show on the site" at any time. A sponsor is a company or an organization. **[not confirmed: if a sponsor is a person or a sole trader, the name is personal data. The platform does not tell them apart]**
 
@@ -160,7 +160,7 @@ Decided on 12 December 2026 (question 1). Not built when this list was written. 
 | A member's agenda rows | The member removes a talk; the slot or its abstract is deleted; the membership ends; or 90 days after the conference's last day (daily job, also after a restore) |
 | A visitor's agenda | Never on the server. In the browser until the visitor clears the site's data |
 | Slot numbers in a request for a calendar file | Not kept. Made, sent, forgotten |
-| Abstracts (names, institutions, text), with the recording link, the transcript and the agreement record | With the conference's archive, no end date **[proposed: the board confirms]**. Hidden at once on request. Deleted by an admin on request |
+| Abstracts (names, institutions, text), with the recording link, the transcript and the agreement record | With the conference's archive, no end date (decided by Tobi on 26 December 2026). Hidden at once on request. Deleted by an admin on request |
 | The agreement (source and date) | As long as the abstract exists, also after the box is unticked (proof) |
 | The history of the agreement | As long as the abstract exists. Deleted with it. The number of the team member is emptied when that membership ends |
 | An author claim | Waiting or confirmed: until the member removes it, the abstract is deleted or the membership ends. Refused: 90 days after the decision. The note is emptied at the decision |
@@ -217,6 +217,8 @@ Authors and presenters (members or not) cannot change or remove anything themsel
 ---
 
 ## 8. Open points for the board
+
+**Answered by Tobi on 26 December 2026: points 1 to 6, 8 and 11.** The answers are in `docs/DECISIONS.md` ("Sixteen privacy answers") and in the policy draft. The board confirms the whole text once at the end.
 
 1. **Books that print e-mail addresses.** The books are shown exactly as printed (decided 12 December 2026). Tobi checks whether any book prints authors' e-mail addresses in R4-27 (about 20 minutes, with the upload limits). If one does: the PDF shows them, the platform's abstract pages do not (the import refuses an e-mail column), and a hand-typed byline could. Decide whether to keep the PDF as printed, and what to do for an address that someone asks to have removed.
 2. **An author asks to be taken out of a published book.** Hiding the abstract page does not change the PDF (decided 12 December 2026). Decide who answers such a request, in what time, and whether a book may ever be replaced by a version without a name. The policy draft says the PDF stays as the record, marked for the board to confirm.

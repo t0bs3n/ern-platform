@@ -27,16 +27,16 @@ How to read it:
 13. Answered 21 December 2026: the association does not collect or keep them. The old member list still has dates of birth: that column is removed after the cutover (`docs/HUMAN_TODO.md`, R1-19).
 14. (resolved: release 8 adds a profile switch for this, see section 5)
 15. (decided by Tobi on 9 December 2026: see section 5)
-16. Answered 21 December 2026: by e-mail, kept as long as the teaching unit is online.
-17. Answered 21 December 2026: scanned in the ERN folder, kept as long as the teaching unit is online.
+16. Answered 21 December 2026: by e-mail, kept as long as the teaching unit is online, then 3 years (the 3 years: 26 December 2026).
+17. Answered 21 December 2026: scanned in the ERN folder, kept as long as the teaching unit is online, then 3 years (the 3 years: 26 December 2026).
 18. Answered 21 December 2026: yes, as part of the archive, as long as the unit is online.
 19. Answered 21 December 2026: YouTube (Google) and Twitch (Amazon) under the EU-US Data Privacy Framework; [safeguard for Anthropic] stays open until the article check is switched on. To be confirmed in the final data protection review.
 20. [how the Discord member role is given] (open: Discord is being tidied up in a separate project)
-21. Answered 21 December 2026: a short standard paragraph (section 3, "Social media").
+21. Answered 21 December 2026: a short standard paragraph (section 3, "Social media"). Extended on 26 December 2026 by ERN's own pages; the final data protection review checks it.
 22. [date of this version] (set when the policy is published)
 23. Answered 21 December 2026: the 1st and the 2nd chair, each alone, in and out of court (statutes § 9 (5)).
 24. Answered 21 December 2026: ALL-INKL.COM - Neue Medien Münnich, Hauptstraße 68, 02742 Friedersdorf, Germany.
-25. Answered 21 December 2026: the board asks that member first and passes the details on only with their agreement (the easier way is "Send through ERN").
+25. Answered 21 December 2026, changed on 26 December 2026: ERN hands out nothing. The board forwards the message to that member, who decides whether to answer (the easier way is "Send through ERN").
 26. Answered 21 December 2026: no, only what members make public themselves (directory, board on About Us).
 27. Answered 21 December 2026: yes, in the board minutes, as long as the association exists.
 28. Answered 21 December 2026: only with the reporter's consent, or where the law requires it.
@@ -54,22 +54,22 @@ How to read it:
 3. **Data the association keeps (§ 4 (5)).** The statutes list date of birth, address and phone number. The platform collects none of these. It collects other data the statutes do not list (institution, country, city, career stage, research interests, ORCID iD, Discord name). Decide whether the association keeps the listed data anywhere else (for example the old member list), and whether the statutes or the policy should list what is really kept.
 4. **Kind of membership (§ 4, § 15). Built in release 8.** The platform stores whether a member is ordinary or extraordinary, and the honorary mark. Members who were already there start as "Not set" until the board's list is loaded (R8-26). New members get a kind when they are approved or with the import. It does not store association penalties. Section 5 describes it.
 5. **E-mail invitations (§ 13 (4)). Built in release 8.** Members can switch on "Send assembly invitations by post, not by e-mail"; admins see the list "Invite in writing". The platform holds no postal address, so the board writes the letters from its own records (placeholder 13).
-6. **Contact details for other members (§ 4 (5) sentence 3).** The statutes allow giving a member's name, address, phone and e-mail to another member who asks. The platform never shows e-mail addresses and lists only members who choose to be listed. Decide how such requests are handled (for example: by the board, after telling the member).
-7. **Publication in association media (§ 4 (5) sentence 2).** The statutes allow publishing name, date of birth and association data. Decide whether ERN does this, and whether the date of birth should be part of it.
+6. **Contact details for other members (§ 4 (5) sentence 3).** The statutes allow giving a member's name, address, phone and e-mail to another member who asks. The platform never shows e-mail addresses and lists only members who choose to be listed. **Decided by Tobi on 26 December 2026:** ERN hands out nothing and forwards the message to the member, who decides whether to answer.
+7. **Publication in association media (§ 4 (5) sentence 2).** The statutes allow publishing name, date of birth and association data. **Decided:** ERN does not do this, and it never publishes a date of birth (Tobi, 21 and 26 December 2026).
 8. **Minutes (§ 15). Built in release 8.** The platform keeps the attendance list, the results and the signed minutes as PDF; members read them on the assembly page; all kept as long as the association exists (decided by Tobi on 9 December 2026). The PDF is not in the backups: the board keeps the signed original (placeholder 31).
 9. **Online voting and its limits.** The board checks the voting rules and the limit of secrecy against the German statutes (R8-24). The paragraph "Limits of secrecy" in section 5 depends on that answer and on all-inkl's answer about database logs (R8-25, placeholder 30).
-10. **Teaching library.** Open points from `docs/privacy-release-3.md`, part 7: proof of a hand-added speaker's agreement, paper permissions, past lectures keeping the speaker's name, how guests ask for a copy of their data.
+10. **Teaching library.** Answered on 26 December 2026 (`docs/DECISIONS.md`, "Sixteen privacy answers"): proof of a hand-added speaker's agreement, paper permissions, past lectures keeping the speaker's name. Guests ask for a copy of their data by e-mail (section 14).
 11. **Hosting and processors.** Ask all-inkl for its own backup period and whether it keeps copies of sent e-mail. Check that a processing agreement (Auftragsverarbeitungsvertrag) with all-inkl exists. The same for the cloud storage of the encrypted copy.
 12. **Built, live with the next upload:** the switch "Members may write to me" (R1-47) and the role history in "Download my data" (R1-49). The policy marks these parts. Release 8 (General Assembly, profile photos, About Us links, the export with e-mail addresses) goes live with the same first upload, so its parts carry no marker any more.
 13. **Concern form wording (9 December 2026, built in R1-17; changed by Tobi on 25 December 2026, R1-89).** The form keeps the text the board and the Ombudsperson approved on the current site, including "represented by its Chairperson" as controller, except for one sentence: the Ombudsperson shares a report with the "executive committee" or with authorities only if the person agrees, or if the law requires it. The Ombudsperson still confirms that sentence before the site goes live. The website sends a report only to the Ombudsperson's mailbox, which only the Ombudsperson reads. Section 9 follows what was built. Points 10 and 28 are answered (21 December 2026).
-14. **Social media.** The old policy has a section "Social Media Presence". The platform only links to ERN's pages on X, LinkedIn, Twitch, Discord and YouTube. The board writes that section, or leaves it out.
-15. **E-mails to all members: keeping period (R8-23).** E-mails to all members are kept 2 years after sending and invitations as long as their assembly; both are proposals, and the board confirms them. The text an admin types may name people.
-16. **Former board members (R8-23).** A former board member keeps name and years on "About Us" with no end date. The board confirms this and decides what happens if one asks to be removed.
+14. **Social media.** Written on 26 December 2026 (section 3). The final data protection review checks it, above all the sentence on LinkedIn.
+15. **E-mails to all members: keeping period (R8-23).** E-mails to all members are kept 2 years after sending and invitations as long as their assembly; both periods were decided by Tobi on 26 December 2026. The text an admin types may name people.
+16. **Former board members (R8-23).** A former board member keeps name and years on "About Us" with no end date. **Decided by Tobi on 26 December 2026:** they stay. If somebody asks to be removed, Tobi decides the single case, ideally the second chair.
 17. **About Us and the profile (decided 12 December 2026, R8-32).** A linked member is told on "My details" that name and institution are shown publicly on "About Us". The profile of a former board member says nothing about the years that stay; the board decides whether it should.
-18. **The member export (R8-23).** It holds e-mail addresses and lives on admins' computers: the board decides who may have it and when it is deleted.
+18. **The member export (R8-23).** It holds e-mail addresses and lives on admins' computers: **decided by Tobi on 26 December 2026:** admins only, deleted after use and after 30 days at the latest.
 
-19. **Conference pages (R4-23). Built in release 4, with the import of accepted abstracts (R4-08, R4-17).** Open points are in `docs/privacy-release-4.md`, part 8: books that print e-mail addresses (Tobi checks in R4-27), an author who asks to leave a published book, where the proof of the presenters' agreement is kept, taking a video down on YouTube or Twitch, keynote speakers' agreement, sponsors' agreements, the export of the old site, no end date for abstracts, and that a restore does not re-apply an unticked agreement. Section 8 carries no marker any more: release 4 goes live with the first upload.
-20. **Sending an abstract and review (R5-20). Built in release 5, not live, with the spreadsheet export (R5-15).** Open points are in `docs/privacy-release-5.md`, part 9 (15 points): members who leave, authors asking to see reviews, the sentence on "My details", reviewers' names and the handed-back mark, a confidentiality rule for reviewers, co-authors, copies of e-mails and links, deletion on request, copied abstracts, keeping periods and legal bases, backups, who looks at the e-mail address, hosting items, the export and search engines.
+19. **Conference pages (R4-23). Built in release 4, with the import of accepted abstracts (R4-08, R4-17).** The points of `docs/privacy-release-4.md`, part 8, were answered on 26 December 2026, except the export of the old site (point 7), search engines (10) and the hosting (12). Section 8 carries no marker any more: release 4 goes live with the first upload.
+20. **Sending an abstract and review (R5-20). Built in release 5, not live, with the spreadsheet export (R5-15).** Most points of `docs/privacy-release-5.md`, part 9, were answered on 26 December 2026. Still open: the sentence on "My details" (point 3), the handed-back mark (4), copies of e-mails and links (7), the legal bases (10), backups (11), who looks at the e-mail address (12), the hosting (13) and search engines (15).
 
 ---
 
@@ -107,7 +107,7 @@ This policy covers:
 - the admin area, as far as it holds data about you;
 - the association's member register, as far as the platform is part of it.
 
-It does not cover other websites that we link to, such as YouTube, Twitch, ORCID, Discord, X or LinkedIn. They have their own privacy policies.
+It does not cover other websites that we link to, such as YouTube, Twitch, ORCID, Discord, X or LinkedIn. They have their own privacy policies. What ERN itself does on its own pages there is in section 3, "Social media".
 
 Where a section is marked "[applies once ... is live]", it describes a part of the platform that is planned but not yet in use.
 
@@ -162,7 +162,9 @@ The server itself contacts a few outside services. None of these requests contai
 
 ### Social media
 
-ERN has pages on X, LinkedIn, Twitch, Discord and YouTube. This website only links to them: the icons in the footer are plain links, and nothing from these services loads until you click. Videos from YouTube and Twitch load only after you press "Play here" (see "Embedded videos"). For the pages themselves, the providers' own privacy policies apply.
+ERN has pages on X, LinkedIn, Twitch, Discord and YouTube. This website only links to them: the icons in the footer are plain links, and nothing from these services loads until you click. Videos from YouTube and Twitch load only after you press "Play here" (see "Embedded videos"). For the pages themselves, the providers' own privacy policies apply too.
+
+**On ERN's own pages there.** If you follow ERN, comment or write to us on one of these services, we see your profile name and what you wrote. We use it to answer you and to run our pages, because we have a legitimate interest in talking with people about esports research (Art. 6 (1) (f) GDPR). We do not copy it into the platform. The provider also processes your data for its own purposes, and possibly outside the EU. Some services show us visitor numbers without names. For those numbers on LinkedIn, LinkedIn and ERN are responsible together (Art. 26 GDPR). You can use this website without these services, and you can always write to us by e-mail instead.
 
 ## 4. Membership
 
@@ -198,7 +200,7 @@ Only admins (board members hold this role) see applications. If the board confir
 
 If you were on the association's member list before the platform started, your name, e-mail address and the details the list held (institution, country, city, career stage, research interests, ORCID iD, Discord name, member since) were imported once into the platform. You then received an invitation e-mail.
 
-**Who sees your account.** You see and change your own details. Admins see member accounts in the admin area and can export a member list as a spreadsheet. That list holds name, e-mail address, career stage, institution, country, member since, kind of membership, whether you are an honorary member, whether you asked for assembly invitations by post, roles. Members who asked to end their membership are not in it. The board uses it to invite members to the General Assembly and to keep the register of members. Every export is recorded.
+**Who sees your account.** You see and change your own details. Admins see member accounts in the admin area and can export a member list as a spreadsheet. That list holds name, e-mail address, career stage, institution, country, member since, kind of membership, whether you are an honorary member, whether you asked for assembly invitations by post, roles. Members who asked to end their membership are not in it. The board uses it to invite members to the General Assembly and to keep the register of members. Every export is recorded. The file is deleted after use, after 30 days at the latest.
 
 ### The member directory and researcher pages
 
@@ -220,15 +222,15 @@ A signed-in member can write to a listed member who is open to collaboration, wi
 
 ### Requests for another member's contact details
 
-Under § 4 (5) sentence 3 of the statutes, the association may give a member's name, address, phone number and e-mail address (never the date of birth) electronically to another member who asks for it. The platform does not do this by itself. Such requests go to the board. The board asks that member first and passes the details on only with their agreement. The easier way is "Send through ERN" (below).
+Under § 4 (5) sentence 3 of the statutes, the association may give a member's name, address, phone number and e-mail address (never the date of birth) electronically to another member who asks for it. The platform does not do this by itself. Such requests go to the board. The board hands out no contact details. It forwards your message to that member, who decides whether to answer. The easier way is "Send through ERN" (above).
 
 ### Publication in association media
 
-Under § 4 (5) sentence 2 of the statutes, the association may publish a member's name, date of birth and association data (joining, leaving, honors, penalties) in its media when there is an occasion. ERN does not do this: it publishes what members make public themselves (the member directory, the board on About Us). News posts can name people in connection with an event, for example a board election or a talk; posts from the earlier website are kept. [the board confirms] If you want your name removed from a post, write to board@esportsresearch.net.
+Under § 4 (5) sentence 2 of the statutes, the association may publish a member's name, date of birth and association data (joining, leaving, honors, penalties) in its media when there is an occasion. ERN does not do this: it publishes what members make public themselves (the member directory, the board on About Us). News posts can name people in connection with an event, for example a board election or a talk; posts from the earlier website are kept. ERN never publishes a date of birth. If you want your name removed from a post, write to board@esportsresearch.net.
 
 ### About Us: the board and volunteers
 
-The "About Us" page shows the names and roles of the board and the volunteers, with their agreement. An entry can be linked to a member account. Then the page shows the name and the institution from that member's profile, as they are now, and the photo only if the member switches on "Show my photo on About Us" under "My details" (off by default). A photo can stay in browsers and caches for up to 5 minutes after it is switched off or removed. Signed-in members also get a link to the member's researcher page, if the member is listed. Each board entry has a term. When it ends, the entry moves to "Former ERN Board Members" with the name and the years only, without institution, photo or link. After a board election an admin can update the board list from the result; this does not change anyone's admin rights. If a former board member leaves ERN, the entry is unlinked, the institution and the photo are removed, and the name with the years stays under "Former ERN Board Members" as part of the association's history. If you are a volunteer on the page and linked to your account, the entry is removed from "About Us" when your membership ends.
+The "About Us" page shows the names and roles of the board and the volunteers, with their agreement. An entry can be linked to a member account. Then the page shows the name and the institution from that member's profile, as they are now, and the photo only if the member switches on "Show my photo on About Us" under "My details" (off by default). A photo can stay in browsers and caches for up to 5 minutes after it is switched off or removed. Signed-in members also get a link to the member's researcher page, if the member is listed. Each board entry has a term. When it ends, the entry moves to "Former ERN Board Members" with the name and the years only, without institution, photo or link. After a board election an admin can update the board list from the result; this does not change anyone's admin rights. If a former board member leaves ERN, the entry is unlinked, the institution and the photo are removed, and the name with the years stays under "Former ERN Board Members" as part of the association's history. If you want to be taken out, write to board@esportsresearch.net; ERN decides each case. If you are a volunteer on the page and linked to your account, the entry is removed from "About Us" when your membership ends.
 
 ### Leaving
 
@@ -244,7 +246,7 @@ Within one month of your declaration, an admin ends your membership on the platf
 - your name on the attendance lists of assemblies you attended, and, if you were a candidate or a vote was about you, your name in that result: the minutes need them (§ 15 (6) of the statutes);
 - if you were on the board, your name and years under "Former ERN Board Members" on "About Us". A linked volunteer entry does not stay: it is removed from "About Us";
 - your lecture proposals, if you sent any. They are unlinked from your account, keep their own copy of your name and e-mail address, and follow the deletion periods of section 7. You can still reach them with the private link.
-- your abstracts sent to a conference and the reviews you wrote, if any. They are unlinked from your account in the same way: a submission keeps its own copy of your name and e-mail address and its private link, a review stays as "Reviewer 1" or "Reviewer 2" with its text, and both follow the deletion periods of section 8. [marked for the board: confirm that they stay, or that they are deleted when you leave]
+- your abstracts sent to a conference and the reviews you wrote, if any. They are unlinked from your account in the same way: a submission keeps its own copy of your name and e-mail address and its private link, a review stays as "Reviewer 1" or "Reviewer 2" with its text, and both follow the deletion periods of section 8. If you want a submission deleted earlier, write to ernc@esportsresearch.net.
 
 The platform also keeps a list of ended memberships outside the database. It holds only coded values for each ending (the account and its application) and the date, no names and no member numbers. If an older backup is ever restored, the platform uses this list to anonymize the account again, and to delete the membership application it came from, before the site comes back.
 
@@ -274,7 +276,7 @@ A member can be expelled by the General Assembly on the board's request; the mem
 
 **Results and minutes.** After a vote closes, every member can read its result on the assembly page. The minutes are written and signed outside the platform. An admin uploads the signed minutes as a PDF, and every member can download it from the assembly page (§ 15 (7)). The platform's result sheet for the minute taker holds the chair, the minute taker, the names of the members present and the results. No page shows who voted or when anyone voted.
 
-**How long.** Assemblies, attendance lists with names, votes with their counts, candidates with their names and counts, and the signed minutes are kept as long as the association exists, as the record of its decisions, also after a member leaves. The record of who has voted, the ballots and the list of members left out of a vote are deleted when the result is confirmed or the vote is canceled. Copies of the list of members left out stay in our backups for up to 30 days and in the hosting provider's copies for up to about 12 days. E-mails to all members are kept for 2 years after sending [proposed: the board confirms]; an invitation is kept as long as its assembly. The short list of members an e-mail could not reach is deleted 90 days after sending (for an invitation, 90 days after the assembly), and at once when a membership ends. The signed minutes are not in our nightly backups. The board keeps the signed original in its ERN folder, as long as the association exists.
+**How long.** Assemblies, attendance lists with names, votes with their counts, candidates with their names and counts, and the signed minutes are kept as long as the association exists, as the record of its decisions, also after a member leaves. The record of who has voted, the ballots and the list of members left out of a vote are deleted when the result is confirmed or the vote is canceled. Copies of the list of members left out stay in our backups for up to 30 days and in the hosting provider's copies for up to about 12 days. E-mails to all members are kept for 2 years after sending; an invitation is kept as long as its assembly. The short list of members an e-mail could not reach is deleted 90 days after sending (for an invitation, 90 days after the assembly), and at once when a membership ends. The signed minutes are not in our nightly backups. The board keeps the signed original in its ERN folder, as long as the association exists.
 
 ## 6. The research database
 
@@ -316,7 +318,7 @@ If you are a signed-in member, the proposal is linked to your account and a copy
 
 **Who sees it.** You (with your private link, or in "My lectures" as a member) and the lecture team. The lecture team also writes feedback, which you see in "My lectures", and internal notes, which only the lecture team sees.
 
-**Speakers added by the lecture team.** The lecture team can enter a speaker itself (for example the selected speakers of 2027). It stores the same details. The lecture team must confirm that the speaker agreed to the publication of name, title and description, and the time of that confirmation is stored. The speaker learns of the entry from the e-mail "Your lecture on the ERN platform", or later when the team sends a private link. The lecture team keeps the speaker's agreement as an e-mail, as long as the teaching unit is online.
+**Speakers added by the lecture team.** The lecture team can enter a speaker itself (for example the selected speakers of 2027). It stores the same details. The lecture team must confirm that the speaker agreed to the publication of name, title and description, and the time of that confirmation is stored. The speaker learns of the entry from the e-mail "Your lecture on the ERN platform", or later when the team sends a private link. The lecture team keeps the speaker's agreement as an e-mail, as long as the teaching unit is online, then 3 years.
 
 **The private link.** You get a private link to "My lectures" by e-mail. Anyone with the link can see and change the proposal, so do not forward it. ERN stores only a code of the link, never the link itself. "Send me my link again" sends a new link to the address of the proposal, and old links stop working. Nothing is stored about such a request.
 
@@ -327,7 +329,7 @@ If you are a signed-in member, the proposal is linked to your account and a copy
 - When the lecture team publishes the program: your name (without institution), the title, the description and the level of your lecture. Your name never appears in the events list or in calendar files.
 - When a teaching unit is published, and only if you allowed it: the recording, its transcript (your spoken words) and the speaker line. Your slides only if you allowed sharing them.
 
-If you withdraw, or the lecture is canceled, it leaves the public program at once. Past lectures keep their public entry (name, title, description, level) as part of the archive, also when the teaching unit is no longer online. If you want your name removed, write to board@esportsresearch.net.
+If you withdraw, or the lecture is canceled, it leaves the public program at once. Past lectures keep their public entry (name, title, description, level) as part of the archive, also when the teaching unit is no longer online. If you want your name removed, write to board@esportsresearch.net; ERN decides each case.
 
 ### Your permissions
 
@@ -337,7 +339,7 @@ From the step "Scheduled", you give or refuse three permissions in "My lectures"
 - If you withdraw both slide permissions, your slides file is deleted.
 - Packages that teachers have already downloaded cannot be called back.
 
-Older permissions may have been given on paper. Then the platform stores only "Given on paper" and the date. The paper is scanned and kept in the ERN folder as long as the teaching unit is online.
+Older permissions may have been given on paper. Then the platform stores only "Given on paper" and the date. The paper is scanned and kept in the ERN folder as long as the teaching unit is online, then 3 years.
 
 ### Materials
 
@@ -379,21 +381,21 @@ ERN's conferences have pages on the site: the call, registration, the program, t
 
 ### Authors of abstracts
 
-An abstract page shows what a Book of Abstracts prints: the title, the authors' names and institutions, the text, keywords and references. These pages are public once the conference team has published them. The data comes from the accepted abstracts of the conference, entered by the conference team or imported once from the earlier site. The abstract page shows no e-mail address, no reviews and nothing about abstracts that were not accepted. What the platform stores when you submit an abstract is described under submissions. The Books of Abstracts of ERNC21 and ERNC22 print the authors' e-mail addresses; they are shown exactly as they were printed.
+An abstract page shows what a Book of Abstracts prints: the title, the authors' names and institutions, the text, keywords and references. These pages are public once the conference team has published them. The data comes from the accepted abstracts of the conference, entered by the conference team or imported once from the earlier site. The abstract page shows no e-mail address, no reviews and nothing about abstracts that were not accepted. What the platform stores when you submit an abstract is described under submissions. The Books of Abstracts of ERNC21 and ERNC22 print the authors' e-mail addresses; they are shown as they were printed, until an author asks us to take the address out.
 
 The Book of Abstracts as a PDF is a public document on our server. It stays as the record of what was published, also when an abstract page is hidden.
 
-**Corrections and removal.** Write to ernc@esportsresearch.net. The conference team corrects the abstract page, or hides it, and it disappears from the conference pages at once. An admin can delete it completely on request. The published PDF stays. [marked for the board: confirm that the PDF stays, and who answers requests]
+**Corrections and removal.** Write to ernc@esportsresearch.net. The conference team corrects the abstract page, or hides it on your request, and it disappears from the conference pages at once. Whether an abstract is deleted for good, or a name is taken out of it, ERN decides in each case. The published PDF stays as it was printed, with one exception: if it shows your e-mail address, we take the address out on request.
 
 ### Recordings and transcripts
 
-A talk's page shows a recording and its transcript only when the conference team has recorded that the presenters agreed, where they agreed (at registration or in writing) and on which day. We store those three facts and the history of changes to them, with the number of the team member who saved the change, no name. The transcript contains the words spoken in the recording, also those of people who asked a question. Without the agreement nothing is shown, and a talk then shows nothing about a video. If you withdraw your agreement, the conference team removes the recording and the transcript from the page at once. A video on YouTube or Twitch stays there until it is taken down there. [marked for the board: confirm that ERN takes it down on the same day, as for lectures] A few talks, whose presenters asked not to be uploaded, never show a recording or a transcript.
+A talk's page shows a recording and its transcript only when the conference team has recorded that the presenters agreed, where they agreed (at registration or in writing) and on which day. We store those three facts and the history of changes to them, with the number of the team member who saved the change, no name. The transcript contains the words spoken in the recording, also those of people who asked a question. Without the agreement nothing is shown, and a talk then shows nothing about a video. If you withdraw your agreement, the conference team removes the recording and the transcript from the page at once. A video on YouTube or Twitch stays there until it is taken down there; ERN takes it down on the same day. A few talks, whose presenters asked not to be uploaded, never show a recording or a transcript.
 
 The recording loads from YouTube or Twitch only after you press "Play here" (section 3).
 
 ### Keynote speakers and moderators
 
-The program names the keynote speakers and moderators of items that have no abstract. [marked for the board: how the board records their agreement]
+The program names the keynote speakers and moderators of items that have no abstract. They agree beforehand, for example by e-mail. ERN keeps that agreement in the ERN folder as long as the content is online, then 3 years.
 
 ### Your agenda and your claims (members)
 
@@ -427,13 +429,13 @@ When a conference takes submissions on this site, anyone can send an abstract, w
 
 **E-mails.** We send you e-mail when you save a draft, when you submit, when you send a revision, when a decision is sent, when you ask for a new link, and when the conference team makes a new link or changes the address of your submission (the old address gets a notice). They hold the conference name, the reference number, the decision (Accepted, Revisions requested, Not accepted) and, where it fits, your private link. They never repeat the title, your name, the text of your abstract or the final editor's feedback. We send reviewers one e-mail when they are asked to review (the conference name and a link to "My reviews").
 
-**When your abstract is accepted.** After the decision was sent, the conference team can make an abstract draft from your submission: title, format, text, keywords, references and the names and institutions of all authors as you typed them. It never takes your e-mail address, the days, a review or a decision. The abstract is public only when the conference team publishes it, and then the rules of "Authors of abstracts" above apply. It stays in the archive when your submission is deleted. The conference team can also download the accepted abstracts as a spreadsheet to lay out the Book of Abstracts: number, title, format, text, keywords, references, and the names and institutions of the authors. [marked for the board: confirm]
+**When your abstract is accepted.** After the decision was sent, the conference team can make an abstract draft from your submission: title, format, text, keywords, references and the names and institutions of all authors as you typed them. It never takes your e-mail address, the days, a review or a decision. The abstract is public only when the conference team publishes it, and then the rules of "Authors of abstracts" above apply. It stays in the archive when your submission is deleted. The conference team can also download the accepted abstracts as a spreadsheet to lay out the Book of Abstracts: number, title, format, text, keywords, references, and the names and institutions of the authors. Only the conference team and admins can download it, and the copy is deleted when the book is done.
 
-**Reviewers and the final editor.** We store which reviewer was asked to review which abstract, the recommendation, the comments, and the times. A review can be changed until the final editor has saved a decision. A reviewer can hand a review back because of a conflict of interest; the text is deleted, no reason is stored, and the reviewer is never offered that abstract again and no longer sees it in any role. The conference team and the final editor see the reviewers' names. The final editor's decision and feedback are stored with the editor's number and the time. The final editor may copy the comments of the reviewers, without names, into the feedback for the authors. Members find their own reviews in "Download my data". [marked for the board: whether authors may ask to see reviews, a confidentiality rule for reviewers, and telling reviewers that their comments may be passed on]
+**Reviewers and the final editor.** We store which reviewer was asked to review which abstract, the recommendation, the comments, and the times. A review can be changed until the final editor has saved a decision. A reviewer can hand a review back because of a conflict of interest; the text is deleted, no reason is stored, and the reviewer is never offered that abstract again and no longer sees it in any role. The conference team and the final editor see the reviewers' names. The final editor's decision and feedback are stored with the editor's number and the time. The final editor may copy the comments of the reviewers, without names, into the feedback for the authors. Members find their own reviews in "Download my data". Authors can ask to see the comments on their abstract, but not who wrote them. The review page tells reviewers that abstracts are confidential and that their comments may be passed on without their name.
 
 **Corrections and removal.** Write to ernc@esportsresearch.net. The conference team can correct your name or address, or make a new link. An admin can delete your submission at once, with its reviews and decisions, after your request. A draft you can delete yourself.
 
-**How long.** A draft that was never submitted is deleted 30 days after the submission deadline. A submission that was not accepted is deleted 90 days after the decision was sent. A submission for which revisions were requested and never sent is deleted 90 days after the revision day. Every other submission, accepted ones included, is deleted 90 days after the conference's last day. Reviews and decisions are deleted with their submission. If a date is missing, 90 days after the conference's last day counts. [marked for the board: confirm]
+**How long.** A draft that was never submitted is deleted 30 days after the submission deadline. A submission that was not accepted is deleted 90 days after the decision was sent. A submission for which revisions were requested and never sent is deleted 90 days after the revision day. Every other submission, accepted ones included, is deleted 90 days after the conference's last day. Reviews and decisions are deleted with their submission. If a date is missing, 90 days after the conference's last day counts.
 
 **Limits and robots.** To stop abuse we count sends by network and by address in coded form for at most a day. We do not store internet addresses.
 
@@ -487,19 +489,19 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 | The closed list of people who were taken out of the atlas | No end date, because it keeps them out; on request [the board confirms]. [applies once release 9 is live] |
 | Lecture proposals, feedback, notes, slides | See the table in section 7 |
 | Teaching unit and the speaker's permission record | As long as the unit exists |
-| Public program entry of past lectures | As part of the archive, without an end date; your name is removed on request |
+| Public program entry of past lectures | As part of the archive, without an end date; if you want your name removed, ERN decides each case |
 | Record of withdrawn permissions (numbers only) | About 45 days after the end of its month |
 | List of ended memberships (coded, no names) | Kept for good, so an ending is never undone by a restore |
-| Paper permissions | Scanned in the ERN folder, as long as the teaching unit is online |
+| Paper permissions | Scanned in the ERN folder, as long as the teaching unit is online, then 3 years |
 | Concern reports | Not stored by the platform; the Ombudsperson keeps them until the case is closed, at most 3 years |
 | Kind of membership, honorary mark, choice of invitations by post | While you are a member |
 | Profile photo | Until you remove or replace it, or your membership ends |
 | Assemblies, attendance lists with names, votes with counts, candidates with names and counts, signed minutes | As long as the association exists |
 | Who has voted, ballots | Until the result is confirmed or the vote is canceled; never in our own backups, up to about 12 days in the hosting provider's copies |
 | Members left out of a vote | Until the result is confirmed or the vote is canceled; then up to 30 days in our backups and up to about 12 days in the hosting provider's copies |
-| E-mails to all members (subject, text, counts) | 2 years after sending [proposed: the board confirms]; an invitation as long as its assembly |
+| E-mails to all members (subject, text, counts) | 2 years after sending; an invitation as long as its assembly |
 | List of members an e-mail could not reach | 90 days after sending (an invitation: 90 days after the assembly), or when the membership ends |
-| Former board members on About Us (name and years) | No end date: part of the association's history [the board confirms] |
+| Former board members on About Us (name and years) | No end date: part of the association's history |
 | Choice of e-mails for a saved search, and when we last looked | With the search: until you remove it, or your membership ends |
 | Coded link of a saved-search e-mail, with the time it was sent | 180 days, or until your membership ends |
 | Press headlines waiting for a check, left out or taken down | 30 days after they were found or decided [proposed: the board confirms] |
@@ -508,11 +510,11 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 | Your conference agenda (account) | Until you remove a talk, your membership ends, or 90 days after the conference's last day. |
 | Your conference agenda without an account | On your device, until you clear this site's data. |
 | Author claim on an abstract | Until you withdraw it or your membership ends; refused: 90 days after the decision. |
-| Abstracts with authors' names and institutions, recording and transcript, record of the presenters' agreement, sponsors | As long as the conference archive exists, hidden at once on request [the board confirms]. |
+| Abstracts with authors' names and institutions, recording and transcript, record of the presenters' agreement, sponsors | As long as the conference archive exists, hidden at once on request. |
 | Draft abstract that was never submitted | 30 days after the conference's submission deadline, or when you delete it |
 | Submitted abstract that was not accepted | 90 days after the decision was sent |
 | Submitted abstract with "Revisions requested" that was never revised | 90 days after the revision day |
-| Every other submitted abstract, accepted ones included | 90 days after the conference's last day [the board confirms] |
+| Every other submitted abstract, accepted ones included | 90 days after the conference's last day |
 | Reviews and the final editor's decisions | With their submission |
 | Restore record of deleted submissions (numbers only) | About 45 days after the end of its month |
 | Restore record of abstracts taken down and of people taken out of the atlas (numbers only) | About 45 days after the end of its month [applies once release 9 is live] |
@@ -529,7 +531,7 @@ The e-mail passes through ERN's mailbox at the hosting provider and is kept in t
 - **Membership and its administration** (applying, your account, your kind of membership, invitations, attendance, voting, leaving): Art. 6 (1) (b) GDPR, as needed for your membership under the statutes.
 - **The record of the General Assembly** (attendance lists, results, candidates, signed minutes), kept after a member leaves: Art. 6 (1) (b) and (f) GDPR, because the statutes require the minutes to name the members present and the exact results (§ 15 (6)), and the association has a legitimate interest in proving its decisions. [the board's advisor confirms]
 - **Legal duties** (for example keeping records the association must keep by law, answering your data protection requests): Art. 6 (1) (c) GDPR.
-- **Legitimate interests** of ERN (Art. 6 (1) (f) GDPR): running a secure website (session cookie, limits, error log, backups, records of admin actions), the research database and its outside sources, the member directory's messages between members, problem reports, the lecture program and proposals, the concern form, and keeping proof of permissions given, and showing the names and years of former board members on About Us. Our interest is to run the network's activities safely and reliably. You can object (section 14).
+- **Legitimate interests** of ERN (Art. 6 (1) (f) GDPR): running a secure website (session cookie, limits, error log, backups, records of admin actions), the research database and its outside sources, the member directory's messages between members, problem reports, the lecture program and proposals, the concern form, and keeping proof of permissions given, showing the names and years of former board members on About Us, and talking with people on ERN's own pages in social media. Our interest is to run the network's activities safely and reliably. You can object (section 14).
 - **Consent** (Art. 6 (1) (a) GDPR): listing yourself in the member directory and showing your Discord name; your profile photo and showing it on About Us; the speaker permissions for recordings, transcripts and slides; publishing a speaker's name in the program; loading a YouTube or Twitch player; saving in your browser without an account. You can withdraw consent at any time, with effect for the future.
 - **The conference archive and pages** (authors' names and institutions, the program, sponsors): Art. 6 (1) (f) GDPR, the interest of ERN and of research in a public record of its conferences. Recordings and transcripts: your agreement (Art. 6 (1) (a)). Your agenda and your claims: Art. 6 (1) (b) and (a) [the board's advisor confirms]. Sponsors: the sponsor's agreement. You can object (section 14). [marked for the board]
 - **Sending an abstract and its review**: for authors, taking part in the call for abstracts, Art. 6 (1) (b) GDPR; for reviewers and the final editor, and the review process itself, the legitimate interest of ERN in a fair review, Art. 6 (1) (f). The co-authors named by the corresponding author: the same interest and the corresponding author's confirmation that they agree; they can ask the conference team for correction or removal. [the board's advisor confirms]
@@ -589,7 +591,7 @@ It does not contain:
 
 Speakers without an account, and anyone else, can ask for access by writing to board@esportsresearch.net, or to the lecture team for lecture proposals.
 
-To use your rights, write to board@esportsresearch.net. We answer within one month.
+To use your rights, write to board@esportsresearch.net. For anything about a conference you can also write to ernc@esportsresearch.net. We aim to answer within 14 days, and we answer within one month at the latest.
 
 ## 15. Changes to this policy
 
