@@ -133,11 +133,11 @@ class PersonMatchTest extends TestCase
     public function test_a_line_of_authors_is_matched_strictly_by_the_first_name(): void
     {
         $person = fn (string $name, string $family) => (new Researcher)->forceFill(['name' => $name, 'family_name' => $family]);
-        foreach ([['Alex Example', 'Example', 'A. Example'], ['A. Example', 'Example', 'Alex Q. Example'], ['Alex Example', 'Example', 'Alex Example Jr.'], ['Đorđe Example', 'Example', 'Djordje Example'],
+        foreach ([['Alex Example', 'Example', 'A. Example'], ['A. Example', 'Example', 'Alex Q. Example'], ['Alex Example', 'Example', 'Alex Example Jr.'], ['Đorđe Example', 'Example', 'Djordje Example'], ['Djordje Example', 'Example', 'Đorđe Example'], ['Jörg Example', 'Example', 'Joerg Example'], ['Joerg Example', 'Example', "Jo\u{0308}rg Example"], ['Anna-Søren Example', 'Example', 'Soeren Example'],
             ['Alex Müllfeld', 'Müllfeld', 'Alex Muellfeld'], ['李娜', '李', '李娜']] as [$name, $family, $line]) {
             $this->assertTrue(PersonMatch::isWrittenAs($person($name, $family), $line), $line);
         }
-        foreach ([['Anna Example', 'Example', 'Alex Example'], ['Joe Example', 'Example', 'Jonas Example'], ['Jonas Example', 'Example', 'Joe Example'], ['Mae Example', 'Example', 'Maria Example'], ['李娜', '李', '王伟'], ['Alex Example', 'Example', 'Alex Sample'], ['Alex Example', 'Example', '']] as [$name, $family, $line]) {
+        foreach ([['Anna Example', 'Example', 'Alex Example'], ['Joe Example', 'Example', 'Jonas Example'], ['Michael Example', 'Example', 'Michal Example'], ['Rafal Example', 'Example', 'Rafael Example'], ['Nadja Example', 'Example', 'Nada Example'], ['Michael Müllfeld', 'Müllfeld', 'Michal Müllfeld'], ['Jonas Example', 'Example', 'Joe Example'], ['Mae Example', 'Example', 'Maria Example'], ['李娜', '李', '王伟'], ['Alex Example', 'Example', 'Alex Sample'], ['Alex Example', 'Example', '']] as [$name, $family, $line]) {
             $this->assertFalse(PersonMatch::isWrittenAs($person($name, $family), $line), $line);
         }
     }

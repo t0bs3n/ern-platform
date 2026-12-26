@@ -99,10 +99,26 @@ final class PersonMatch
         }
         $a = self::parts((string) $person->name, (string) $person->family_name)['given'];
         $b = self::parts($name, '')['given'];
+        $special = [self::specialWords((string) $person->name), self::specialWords($name)];
 
         return $a === [] || $b === [] || array_filter($a, fn (string $x) => array_filter($b, fn (string $y) => str_starts_with($x, $y) || str_starts_with($y, $x)
-            // Đorđe and Djordje. Only the whole word: "Joe" is not the beginning of "Jonas".
-            || self::contracted($x) === self::contracted($y)) !== []) !== [];
+            // Đorđe and Djordje. Only the whole word, and only when one of the two has such a letter: Michael is not Michal.
+            || (self::contracted($x) === self::contracted($y) && (in_array($x, $special[0], true) || in_array($y, $special[1], true)))) !== []) !== [];
+    }
+
+    /**
+     * The words of a name with a letter that can be written in two ways (ö, ø, å, đ), as `fold()` writes them.
+     *
+     * @return list<string>
+     */
+    private static function specialWords(string $name): array
+    {
+        if (! mb_check_encoding($name, 'UTF-8')) {
+            return [];
+        }
+        $words = preg_split('/[\s\p{Pd}.,]+/u', (string) Normalizer::normalize($name, Normalizer::FORM_C)) ?: [];
+
+        return array_values(array_map(self::fold(...), array_filter($words, fn (string $word) => preg_match('/[đĐ'.implode('', array_keys(self::WRITTEN_OUT)).']/u', $word) === 1)));
     }
 
     /** Family name and first initial: "example a". */

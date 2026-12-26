@@ -59,6 +59,9 @@ final class DecisionSender
         SubmissionDecision::REJECT => Submission::REJECTED,
     ];
 
+    /** The mail server has the e-mail of this sending, or may have it: after that no error may lead to a second e-mail by itself (R1-90). */
+    private bool $handedOver = false;
+
     public function __construct(private readonly FinalDecision $decisions) {}
 
     /** The e-mail of a decision, for the sending and for the preview (the link is null in the preview). */
@@ -95,11 +98,35 @@ final class DecisionSender
      * @return 'sent'|'already'
      *
      * @throws FinalDecisionException a refusal with its sentence (or the status to answer with)
-     * @throws DecisionSendFailed the e-mail could not be sent; nothing was changed
+     * @throws DecisionSendFailed the e-mail could not be sent, or nobody knows (then a waiting decision is listed and the job leaves it alone)
      */
     public function send(Submission $submission, User $by, int $seen): string
     {
-        $done = DB::transaction(function () use ($submission, $by, $seen): string {
+        $this->handedOver = false;
+        try {
+            $done = $this->sendNow($submission, $by, $seen);
+        } catch (Throwable $e) {
+            if (! $this->handedOver) {
+                throw $e;
+            }
+            if (! $e instanceof DecisionSendFailed) {
+                Log::warning('A decision could not be sent.', ['decision' => $seen, 'error' => $e::class]);
+            }
+            $this->recordFailure($seen, (int) $submission->id, true);
+
+            throw new DecisionSendFailed(true);
+        }
+        if ($done === 'sent') {
+            self::confirmed();
+        }
+
+        return $done;
+    }
+
+    /** @return 'sent'|'already' */
+    private function sendNow(Submission $submission, User $by, int $seen): string
+    {
+        return DB::transaction(function () use ($submission, $by, $seen): string {
             [$locked, $person] = $this->decisions->lock($submission, $by);
             $round = FinalDecision::currentRound($locked);
             $row = $round === null ? null : $locked->decisions()->where('round', $round)->first();
@@ -124,11 +151,6 @@ final class DecisionSender
 
             return 'sent';
         });
-        if ($done === 'sent') {
-            self::confirmed();
-        }
-
-        return $done;
     }
 
     /**
@@ -217,21 +239,20 @@ final class DecisionSender
             if ($i > 0 && now()->getTimestamp() - $began >= $budget) {
                 break;
             }
+            $this->handedOver = false;
             try {
                 $outcome = $this->runOne((int) $row->id, (int) $row->submission_id);
-            } catch (DecisionSendFailed $failed) {
-                $this->recordFailure((int) $row->id, (int) $row->submission_id, $failed->unclear);
-                if ($failed->unclear) {
+            } catch (Throwable $e) {
+                // Not only the mail server: a bug or a database error too. The class and the decision id only (`deliver` has logged its
+                // own). The row counts a failure, so one bad row is listed after three runs instead of stalling the sending for ever.
+                if (! $e instanceof DecisionSendFailed) {
+                    Log::warning('A decision could not be sent.', ['decision' => $row->id, 'error' => $e::class]);
+                }
+                // Also when the database closed the connection while the mail server took its time: the e-mail is out (R1-90).
+                $this->recordFailure((int) $row->id, (int) $row->submission_id, $this->handedOver);
+                if ($this->handedOver) {
                     self::unconfirmed();
                 }
-                $result['failed'] = true;
-
-                break;
-            } catch (Throwable $e) {
-                // Anything else (a bug, a database error): the class and the decision id only. The row counts a failure, so one bad
-                // row is listed after three runs instead of stalling the sending for ever.
-                Log::warning('A decision could not be sent.', ['decision' => $row->id, 'error' => $e::class]);
-                $this->recordFailure((int) $row->id, (int) $row->submission_id);
                 $result['failed'] = true;
 
                 break;
@@ -363,11 +384,13 @@ final class DecisionSender
         try {
             // The bare address, no name, no Cc, no Bcc; sent at once, never queued, so the link is never stored.
             Mail::to((string) $locked->email)->send(self::mailFor($conference, $locked, $row, SubmissionLink::url($token)));
+            $this->handedOver = true;
         } catch (Throwable $e) {
+            $this->handedOver = SmtpAnswer::handedOver($e);
             // The class only: the message of a mail server can hold the address.
             Log::warning('A decision could not be sent.', ['decision' => $row->id, 'error' => $e::class]);
 
-            throw new DecisionSendFailed(SmtpAnswer::handedOver($e));
+            throw new DecisionSendFailed($this->handedOver);
         }
     }
 

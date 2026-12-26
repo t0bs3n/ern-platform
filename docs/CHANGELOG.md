@@ -336,3 +336,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-25 R1-87: Tests for places in voting, privacy, security and backup where a mistake went unnoticed.
 - 2026-12-25 R1-88: Two leftovers in the code that nothing used are deleted.
 - 2026-12-25 R1-89: "About Us" shows the board of 2027, four past conferences show their full summaries, and "Report a Concern" says who sees a report.
+- 2026-12-26 R1-90: A decision whose e-mail may have arrived never goes out again by itself, and Michael and Michal are two people in the atlas.
