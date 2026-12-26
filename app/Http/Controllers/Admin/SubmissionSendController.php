@@ -32,7 +32,7 @@ class SubmissionSendController extends Controller
     {
         $back = redirect()->to(route('admin.conference.submissions.show', [$conference, $submission]).'#decision');
         try {
-            $done = $this->sender->send($submission, $request->user(), Input::number($request->input('decision')));
+            $done = $this->sender->send($submission, $request->user(), Input::number($request->input('decision')), Input::number($request->input('knows')));
         } catch (FinalDecisionException $refusal) {
             if ($refusal->abort !== null) {
                 abort($refusal->abort);
@@ -55,6 +55,7 @@ class SubmissionSendController extends Controller
             'conference' => $conference,
             'saved' => $counts['saved'],
             'datePassed' => $counts['datePassed'],
+            'unclear' => count($counts['unclear']) + $counts['unclearMore'],
             'enabled' => MailingSender::enabled(),
         ]);
     }

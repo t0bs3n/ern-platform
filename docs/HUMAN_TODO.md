@@ -259,7 +259,7 @@ Real submissions never go to Claude, staging or GitHub. Staging and the tests us
 
 ### Release 5 after the launch
 
-- **On the decision day:** the final editor checks that every submission has a saved decision, presses "Send all saved decisions" and waits: the platform sends about 20 a minute. The card shows "Sending: N of M". A line "Could not be sent, or was not confirmed by the mail server" names reference numbers only; the conference team then writes to those authors from the ERN mailbox.
+- **On the decision day:** the final editor checks that every submission has a saved decision, presses "Send all saved decisions" and waits: the platform sends about 20 a minute. The card shows "Sending: N of M". A line "Could not be sent" or "Being sent, or not confirmed by the mail server" names reference numbers only. Authors in the second line may have the e-mail already: ask them before you send it again. If it still does not work, the conference team writes to these authors from the ERN mailbox.
 - **When an author asks for deletion:** an admin deletes the submission (Admin area, Conference, the conference, Submissions, the submission, "Delete", with the password). If an abstract was already made from it and published, the conference team hides or deletes that abstract as in release 4.
 - **When an author lost the link:** they use "Send me my link again" on the Submit tab or on the submission page. If their address was mistyped, the conference team corrects it and sends a new link.
 - **After a restore during an open call:** follow `docs/DEPLOY.md` (R5-19): the conference team adds a line to the call asking those who submitted after the backup date to submit again, and the final editor checks the waiting decisions before sending.

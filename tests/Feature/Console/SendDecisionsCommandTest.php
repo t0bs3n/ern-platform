@@ -4,6 +4,7 @@ namespace Tests\Feature\Console;
 
 use App\Conference\DecisionSender;
 use App\Conference\DecisionSendFailed;
+use App\Conference\FinalDecision;
 use App\Conference\FinalDecisionException;
 use App\Enums\Role;
 use App\Models\ContentLog;
@@ -580,7 +581,7 @@ class SendDecisionsCommandTest extends TestCase
                 app(DecisionSender::class)->send($row->submission, $this->editor, $row->id);
                 $this->fail('It was sent again.');
             } catch (FinalDecisionException $busy) {
-                $this->assertSame(DecisionSender::BUSY, $busy->getMessage());
+                $this->assertSame(FinalDecision::MAY_HAVE_ARRIVED, $busy->getMessage());
             }
         });
     }
@@ -613,11 +614,13 @@ class SendDecisionsCommandTest extends TestCase
         $this->assertSame(1, $mails);
         $this->assertListed($row);
 
-        // Later a person can send it again, by its own button or with all others.
+        // However late, an old page and "Send all" do not send it again. The page with the warning does.
         $this->transport->failure = null;
-        $this->travel(5)->minutes();
-        $this->assertSame(1, DecisionSender::counts($this->conference, $this->editor)['saved']);
-        $this->assertSame('sent', app(DecisionSender::class)->send($row->submission->fresh(), $this->editor, $row->id));
+        $this->travel(3)->days();
+        $this->post($this->sendUrl($row->submission), $this->seen($row->submission))->assertSessionHasErrors(['decision' => FinalDecision::MAY_HAVE_ARRIVED]);
+        $this->assertSame(0, app(DecisionSender::class)->markAll($this->conference, $this->editor));
+        $this->assertSame([], $this->addressesSent());
+        $this->post($this->sendUrl($row->submission), $this->seen($row->submission) + ['knows' => $row->fresh()->send_failures])->assertSessionHasNoErrors();
         $this->assertSame(['a@example.org'], $this->addressesSent());
     }
 
@@ -645,17 +648,31 @@ class SendDecisionsCommandTest extends TestCase
         $this->assertSame([$before->send_requested_by, 1], [$row->fresh()->send_requested_by, $row->fresh()->send_failures]);
     }
 
-    /** A listed decision that the mail server refuses by hand is not held: nothing is on its way. */
-    public function test_a_listed_decision_that_is_refused_by_hand_can_be_sent_again_at_once(): void
+    public function test_change_the_decision_needs_the_warning_too_and_says_it_again(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org', ['send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 12]);
+        $url = $this->base($row->submission).'/decision';
+
+        foreach ([[], ['knows' => 11], ['knows' => ['12']]] as $old) {
+            $this->actingAs($this->editor)->delete($url, ['decision' => $row->id] + $old)->assertSessionHasErrors(['decision' => FinalDecision::MAY_HAVE_ARRIVED]);
+            $this->assertNotNull($row->fresh());
+        }
+        $this->delete($url, ['decision' => $row->id, 'knows' => 12])->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'The decision is removed. You can change it now. An e-mail with the old decision may have reached the author. Ask the author before you send a new one.');
+        $this->assertNull($row->fresh());
+    }
+
+    /** What nobody knows about the first e-mail stays on the page when the next one is refused. */
+    public function test_a_refused_second_try_keeps_the_warning(): void
     {
         $row = $this->waiting('accept', 'a@example.org', ['send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 10]);
-        $this->travel(6)->minutes();
         $this->transport->failure = fn () => new TransportException('Connection refused');
-        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission))
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission) + ['knows' => 10])
             ->assertSessionHasErrors(['decision' => DecisionSendFailed::MESSAGE]);
+        $this->assertSame(10, $row->fresh()->send_failures);
         $this->transport->failure = null;
 
-        $this->post($this->sendUrl($row->submission), $this->seen($row->submission))->assertSessionHasNoErrors();
+        $this->post($this->sendUrl($row->submission), $this->seen($row->submission) + ['knows' => 10])->assertSessionHasNoErrors();
         $this->assertSame(['a@example.org'], $this->addressesSent());
     }
 

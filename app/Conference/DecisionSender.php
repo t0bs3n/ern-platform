@@ -33,7 +33,7 @@ use Throwable;
  * decision is put back as it was: the old link still works and nothing says "sent". The token lives only in a local variable:
  * never in the session, a flash, a log, an answer or a job.
  *
- * So no author gets a decision twice without a person asking for it (R1-90). Whatever happens after the e-mail (no answer, a lost
+ * So no author gets a decision twice, unless a person asks for it who has read that the first e-mail may have arrived (R1-90). Whatever happens after the e-mail (no answer, a lost
  * database, a killed process, another run at the same moment), the decision is out of the queue already and stands on the card.
  */
 final class DecisionSender
@@ -59,13 +59,7 @@ final class DecisionSender
         SubmissionDecision::REJECT => Submission::REJECTED,
     ];
 
-    public const BUSY = 'This decision is being sent, or the mail server did not confirm it a moment ago. Please open this page again in five minutes.';
-
-    /** `send_failures` from here on: the e-mail is on its way, or nobody knows whether it arrived. */
-    private const ON_ITS_WAY = 10;
-
-    /** So long nobody can send such a decision again: whoever presses a button meanwhile cannot know how it ended (R1-90). */
-    private const HOLD_MINUTES = 5;
+    public const BUSY = 'This decision is being sent at this moment. Please open the page again.';
 
     /** The mail server has the e-mail of this sending, or may have it: the decision then stays out of the queue (R1-90). */
     private bool $handedOver = false;
@@ -104,21 +98,22 @@ final class DecisionSender
 
     /**
      * "Send to the author": the decision of the current round, now. `$seen` is the id of the decision the page showed: another
-     * one is not sent, because nobody has read its preview (R5-42). Returns `sent` or `already` (a double click, another tab).
+     * one is not sent, because nobody has read its preview (R5-42). `$knows` is the number of the sending that may have arrived
+     * already, as the page showed it with its warning: without it such a decision is not sent again (R1-90). Returns `sent` or `already` (a double click, another tab).
      *
      * @return 'sent'|'already'
      *
      * @throws FinalDecisionException a refusal with its sentence (or the status to answer with)
      * @throws DecisionSendFailed the e-mail could not be sent, or nobody knows (then it is listed and the job leaves it alone)
      */
-    public function send(Submission $submission, User $by, int $seen): string
+    public function send(Submission $submission, User $by, int $seen, int $knows = 0): string
     {
         $this->begin();
-        $free = DB::transaction(function () use ($submission, $by, $seen): bool {
+        $free = DB::transaction(function () use ($submission, $by, $seen, $knows): bool {
             $ready = $this->ready($submission, $by, $seen);
             if ($ready !== null) {
-                if ((int) $ready[1]->send_failures >= self::ON_ITS_WAY && $ready[1]->updated_at?->isAfter(self::holdSince())) {
-                    throw new FinalDecisionException(self::BUSY);
+                if ($ready[1]->mayHaveArrived() && (int) $ready[1]->send_failures !== $knows) {
+                    throw new FinalDecisionException(FinalDecision::MAY_HAVE_ARRIVED);
                 }
                 $this->take($ready[1]);
             }
@@ -197,8 +192,8 @@ final class DecisionSender
 
     /**
      * "Send all saved decisions", the marking: every saved, unsent decision of the conference that this person may decide gets
-     * `send_requested_at` and `send_requested_by`; a waiting row keeps its time, a listed one is marked again, unless its e-mail is
-     * on its way or was not confirmed in the last minutes. The person's own
+     * `send_requested_at` and `send_requested_by`; a waiting row keeps its time, a listed one is marked again, unless its e-mail
+     * may have arrived already. The person's own
      * submission and, for a holder of the final editor role, a submission with a declared conflict are never touched. Returns how
      * many rows were newly marked.
      *
@@ -219,16 +214,17 @@ final class DecisionSender
             }
             Submission::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
 
-            $rows = self::notHeld(self::eligible($conference, $person))->whereIn('submissions.id', $ids)->whereNull('submission_decisions.send_requested_at')
+            // The conditions stand in the update again: after the wait for the lock MySQL still reads what was true before it.
+            $rows = self::surelyNotSent(self::eligible($conference, $person))->whereIn('submissions.id', $ids)->whereNull('submission_decisions.send_requested_at')
                 ->pluck('submission_decisions.id')->all();
             if ($rows === []) {
                 return 0;
             }
-            SubmissionDecision::query()->whereIn('id', $rows)->whereNull('sent_at')->update([
-                'send_requested_at' => now(), 'send_requested_by' => $person->id, 'send_failures' => 0,
-            ]);
 
-            return count($rows);
+            return SubmissionDecision::query()->whereIn('id', $rows)->whereNull('sent_at')->whereNull('send_requested_at')
+                ->where('send_failures', '<', SubmissionDecision::MAY_HAVE_ARRIVED)->update([
+                    'send_requested_at' => now(), 'send_requested_by' => $person->id, 'send_failures' => 0,
+                ]);
         });
     }
 
@@ -411,24 +407,20 @@ final class DecisionSender
     private function take(SubmissionDecision $row): void
     {
         $failures = (int) $row->send_failures;
-        $number = $failures < self::ON_ITS_WAY || $failures >= 250 ? self::ON_ITS_WAY : $failures + 1;
+        $number = $failures < SubmissionDecision::MAY_HAVE_ARRIVED || $failures >= 250 ? SubmissionDecision::MAY_HAVE_ARRIVED : $failures + 1;
         $this->taken = ['number' => $number, 'at' => $row->send_requested_at, 'by' => $row->send_requested_by, 'failures' => $failures];
         $this->unmark($row, $number);
     }
 
-    private static function holdSince(): CarbonImmutable
-    {
-        return CarbonImmutable::now()->subMinutes(self::HOLD_MINUTES);
-    }
-
     /**
+     * Without the decisions that may have arrived already: only a person who read that sends such a one again, from its own page.
+     *
      * @param  Builder<SubmissionDecision>  $rows
      * @return Builder<SubmissionDecision>
      */
-    private static function notHeld(Builder $rows): Builder
+    private static function surelyNotSent(Builder $rows): Builder
     {
-        return $rows->where(fn (Builder $row) => $row->where('submission_decisions.send_failures', '<', self::ON_ITS_WAY)
-            ->orWhere('submission_decisions.updated_at', '<=', self::holdSince()));
+        return $rows->where('submission_decisions.send_failures', '<', SubmissionDecision::MAY_HAVE_ARRIVED);
     }
 
     private function isOurs(SubmissionDecision $row): bool
@@ -448,7 +440,7 @@ final class DecisionSender
                 return;
             }
             $before = $this->taken ?? ['at' => $row->send_requested_at, 'by' => $row->send_requested_by, 'failures' => (int) $row->send_failures];
-            $failures = min($before['failures'] + $more, self::MAX_FAILURES);
+            $failures = $before['failures'] + $more;
             if ($more > 0 && $failures >= self::MAX_FAILURES) {
                 $this->unmark($row, $failures);
 
@@ -563,11 +555,11 @@ final class DecisionSender
     /**
      * The numbers of the card "Send decisions" and of the confirmation page, for one person: aggregate queries only.
      *
-     * @return array{saved: int, datePassed: int, waiting: int, sentOf: int, markedOf: int, listed: list<string>, listedMore: int, paused: bool}
+     * @return array{saved: int, datePassed: int, waiting: int, sentOf: int, markedOf: int, listed: list<string>, listedMore: int, unclear: list<string>, unclearMore: int, paused: bool}
      */
     public static function counts(Conference $conference, User $person): array
     {
-        $saved = self::notHeld(self::eligible($conference, $person))->whereNull('submission_decisions.send_requested_at');
+        $saved = self::surelyNotSent(self::eligible($conference, $person))->whereNull('submission_decisions.send_requested_at');
         $datePassed = self::dateMissing($conference)
             ? (clone $saved)->where('submission_decisions.result', SubmissionDecision::REVISE)->count()
             : 0;
@@ -583,15 +575,21 @@ final class DecisionSender
             $sentOf = (clone $marked)->whereNotNull('submission_decisions.sent_at')->count();
         }
 
-        $listedRows = self::eligible($conference, $person)->whereNull('submission_decisions.send_requested_at')
-            ->where('submission_decisions.send_failures', '>=', self::MAX_FAILURES);
-        $listedCount = (clone $listedRows)->count();
-        $listed = $listedCount === 0 ? [] : (clone $listedRows)->orderBy('submissions.reference')->limit(self::LISTED_MAX)->pluck('submissions.reference')
-            ->map(fn ($reference) => (string) $reference)->all();
+        $names = function (Builder $rows): array {
+            $count = (clone $rows)->count();
+            $names = $count === 0 ? [] : (clone $rows)->orderBy('submissions.reference')->limit(self::LISTED_MAX)->pluck('submissions.reference')
+                ->map(fn ($reference) => (string) $reference)->all();
+
+            return [$names, max(0, $count - count($names))];
+        };
+        [$listed, $listedMore] = $names((clone $saved)->where('submission_decisions.send_failures', '>=', self::MAX_FAILURES));
+        [$unclear, $unclearMore] = $names(self::eligible($conference, $person)->whereNull('submission_decisions.send_requested_at')
+            ->where('submission_decisions.send_failures', '>=', SubmissionDecision::MAY_HAVE_ARRIVED));
 
         return [
             'saved' => (clone $saved)->count(), 'datePassed' => $datePassed, 'waiting' => $waiting,
-            'sentOf' => $sentOf, 'markedOf' => $markedOf, 'listed' => $listed, 'listedMore' => max(0, $listedCount - count($listed)),
+            'sentOf' => $sentOf, 'markedOf' => $markedOf, 'listed' => $listed, 'listedMore' => $listedMore,
+            'unclear' => $unclear, 'unclearMore' => $unclearMore,
             'paused' => $waiting > 0 && self::isPaused(),
         ];
     }
