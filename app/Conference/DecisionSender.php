@@ -59,7 +59,13 @@ final class DecisionSender
         SubmissionDecision::REJECT => Submission::REJECTED,
     ];
 
-    public const BUSY = 'This decision is being sent at this moment. Please open the page again.';
+    public const BUSY = 'This decision is being sent, or the mail server did not confirm it a moment ago. Please open this page again in five minutes.';
+
+    /** `send_failures` from here on: the e-mail is on its way, or nobody knows whether it arrived. */
+    private const ON_ITS_WAY = 10;
+
+    /** So long nobody can send such a decision again: whoever presses a button meanwhile cannot know how it ended (R1-90). */
+    private const HOLD_MINUTES = 5;
 
     /** The mail server has the e-mail of this sending, or may have it: the decision then stays out of the queue (R1-90). */
     private bool $handedOver = false;
@@ -111,6 +117,9 @@ final class DecisionSender
         $free = DB::transaction(function () use ($submission, $by, $seen): bool {
             $ready = $this->ready($submission, $by, $seen);
             if ($ready !== null) {
+                if ((int) $ready[1]->send_failures >= self::ON_ITS_WAY && $ready[1]->updated_at?->isAfter(self::holdSince())) {
+                    throw new FinalDecisionException(self::BUSY);
+                }
                 $this->take($ready[1]);
             }
 
@@ -188,7 +197,8 @@ final class DecisionSender
 
     /**
      * "Send all saved decisions", the marking: every saved, unsent decision of the conference that this person may decide gets
-     * `send_requested_at` and `send_requested_by`; a waiting row keeps its time, a listed one is marked again. The person's own
+     * `send_requested_at` and `send_requested_by`; a waiting row keeps its time, a listed one is marked again, unless its e-mail is
+     * on its way or was not confirmed in the last minutes. The person's own
      * submission and, for a holder of the final editor role, a submission with a declared conflict are never touched. Returns how
      * many rows were newly marked.
      *
@@ -209,7 +219,7 @@ final class DecisionSender
             }
             Submission::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
 
-            $rows = self::eligible($conference, $person)->whereIn('submissions.id', $ids)->whereNull('submission_decisions.send_requested_at')
+            $rows = self::notHeld(self::eligible($conference, $person))->whereIn('submissions.id', $ids)->whereNull('submission_decisions.send_requested_at')
                 ->pluck('submission_decisions.id')->all();
             if ($rows === []) {
                 return 0;
@@ -401,9 +411,24 @@ final class DecisionSender
     private function take(SubmissionDecision $row): void
     {
         $failures = (int) $row->send_failures;
-        $number = $failures < self::MAX_FAILURES || $failures >= 250 ? self::MAX_FAILURES : $failures + 1;
+        $number = $failures < self::ON_ITS_WAY || $failures >= 250 ? self::ON_ITS_WAY : $failures + 1;
         $this->taken = ['number' => $number, 'at' => $row->send_requested_at, 'by' => $row->send_requested_by, 'failures' => $failures];
         $this->unmark($row, $number);
+    }
+
+    private static function holdSince(): CarbonImmutable
+    {
+        return CarbonImmutable::now()->subMinutes(self::HOLD_MINUTES);
+    }
+
+    /**
+     * @param  Builder<SubmissionDecision>  $rows
+     * @return Builder<SubmissionDecision>
+     */
+    private static function notHeld(Builder $rows): Builder
+    {
+        return $rows->where(fn (Builder $row) => $row->where('submission_decisions.send_failures', '<', self::ON_ITS_WAY)
+            ->orWhere('submission_decisions.updated_at', '<=', self::holdSince()));
     }
 
     private function isOurs(SubmissionDecision $row): bool
@@ -423,7 +448,7 @@ final class DecisionSender
                 return;
             }
             $before = $this->taken ?? ['at' => $row->send_requested_at, 'by' => $row->send_requested_by, 'failures' => (int) $row->send_failures];
-            $failures = $before['failures'] + $more;
+            $failures = min($before['failures'] + $more, self::MAX_FAILURES);
             if ($more > 0 && $failures >= self::MAX_FAILURES) {
                 $this->unmark($row, $failures);
 
@@ -542,7 +567,7 @@ final class DecisionSender
      */
     public static function counts(Conference $conference, User $person): array
     {
-        $saved = self::eligible($conference, $person)->whereNull('submission_decisions.send_requested_at');
+        $saved = self::notHeld(self::eligible($conference, $person))->whereNull('submission_decisions.send_requested_at');
         $datePassed = self::dateMissing($conference)
             ? (clone $saved)->where('submission_decisions.result', SubmissionDecision::REVISE)->count()
             : 0;

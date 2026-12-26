@@ -4,12 +4,14 @@ namespace Tests\Feature\Console;
 
 use App\Conference\DecisionSender;
 use App\Conference\DecisionSendFailed;
+use App\Conference\FinalDecisionException;
 use App\Enums\Role;
 use App\Models\ContentLog;
 use App\Models\Submission;
 use App\Models\SubmissionDecision;
 use App\Models\SystemValue;
 use App\Models\User;
+use Closure;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Events\TransactionCommitted;
@@ -546,7 +548,7 @@ class SendDecisionsCommandTest extends TestCase
             }
             $broken = true;
             DB::table('submissions')->where('id', $row->submission_id)->update(['status' => Submission::SUBMITTED]);
-            DB::table('submission_decisions')->where('id', $row->id)->update(['sent_at' => null, 'send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => DecisionSender::MAX_FAILURES]);
+            DB::table('submission_decisions')->where('id', $row->id)->update(['sent_at' => null, 'send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 10]);
 
             throw new PDOException('MySQL server has gone away');
         });
@@ -563,6 +565,28 @@ class SendDecisionsCommandTest extends TestCase
     /** The every-minute job waits for the same submission while the mail server hangs, and is next as soon as it is free. */
     public function test_the_job_right_after_an_unconfirmed_e_mail_by_hand_sends_nothing(): void
     {
+        $this->sendUnconfirmedAndRightAfterIt(fn () => app(DecisionSender::class)->run());
+    }
+
+    public function test_send_all_pressed_during_an_unconfirmed_e_mail_does_not_send_it_again(): void
+    {
+        $this->sendUnconfirmedAndRightAfterIt(fn () => $this->assertSame(0, app(DecisionSender::class)->markAll($this->conference, $this->editor)));
+    }
+
+    public function test_a_second_press_during_an_unconfirmed_e_mail_does_not_send_it_again(): void
+    {
+        $this->sendUnconfirmedAndRightAfterIt(function (SubmissionDecision $row): void {
+            try {
+                app(DecisionSender::class)->send($row->submission, $this->editor, $row->id);
+                $this->fail('It was sent again.');
+            } catch (FinalDecisionException $busy) {
+                $this->assertSame(DecisionSender::BUSY, $busy->getMessage());
+            }
+        });
+    }
+
+    private function sendUnconfirmedAndRightAfterIt(Closure $then): void
+    {
         $row = $this->waiting('accept', 'a@example.org');
         $mails = 0;
         $this->transport->failure = function () use (&$mails) {
@@ -573,10 +597,10 @@ class SendDecisionsCommandTest extends TestCase
             return $e;
         };
         $ran = false;
-        Events::listen(TransactionRolledBack::class, function () use (&$ran): void {
+        Events::listen(TransactionRolledBack::class, function () use (&$ran, $then, $row): void {
             if (! $ran) {
                 $ran = true;
-                app(DecisionSender::class)->run();
+                $then($row);
             }
         });
 
@@ -584,8 +608,55 @@ class SendDecisionsCommandTest extends TestCase
             ->assertSessionHasErrors(['decision' => DecisionSendFailed::UNCLEAR]);
 
         $this->assertTrue($ran);
+        $this->travel(1)->minutes();
+        $this->runJob();
         $this->assertSame(1, $mails);
         $this->assertListed($row);
+
+        // Later a person can send it again, by its own button or with all others.
+        $this->transport->failure = null;
+        $this->travel(5)->minutes();
+        $this->assertSame(1, DecisionSender::counts($this->conference, $this->editor)['saved']);
+        $this->assertSame('sent', app(DecisionSender::class)->send($row->submission->fresh(), $this->editor, $row->id));
+        $this->assertSame(['a@example.org'], $this->addressesSent());
+    }
+
+    public function test_a_role_lost_between_the_two_steps_sends_nothing_and_puts_the_decision_back(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org', ['send_failures' => 1]);
+        $before = $row->fresh();
+        $done = false;
+        Events::listen(TransactionCommitted::class, function () use (&$done): void {
+            if (! $done) {
+                $done = true;
+                $this->editor->roles()->delete();
+            }
+        });
+
+        try {
+            app(DecisionSender::class)->send($row->submission, $this->editor, $row->id);
+            $this->fail('It was sent.');
+        } catch (FinalDecisionException $refusal) {
+            $this->assertSame(403, $refusal->abort);
+        }
+
+        $this->assertSame([], $this->addressesSent());
+        $this->assertEquals($before->send_requested_at, $row->fresh()->send_requested_at);
+        $this->assertSame([$before->send_requested_by, 1], [$row->fresh()->send_requested_by, $row->fresh()->send_failures]);
+    }
+
+    /** A listed decision that the mail server refuses by hand is not held: nothing is on its way. */
+    public function test_a_listed_decision_that_is_refused_by_hand_can_be_sent_again_at_once(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org', ['send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 10]);
+        $this->travel(6)->minutes();
+        $this->transport->failure = fn () => new TransportException('Connection refused');
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission))
+            ->assertSessionHasErrors(['decision' => DecisionSendFailed::MESSAGE]);
+        $this->transport->failure = null;
+
+        $this->post($this->sendUrl($row->submission), $this->seen($row->submission))->assertSessionHasNoErrors();
+        $this->assertSame(['a@example.org'], $this->addressesSent());
     }
 
     public function test_the_decision_is_out_of_the_queue_before_the_e_mail_goes_out(): void
@@ -606,7 +677,7 @@ class SendDecisionsCommandTest extends TestCase
 
         $this->runJob();
 
-        $this->assertSame(DecisionSender::MAX_FAILURES, (int) $number);
+        $this->assertSame(10, (int) $number);
         $this->assertCount(1, $seen);
         $this->assertEquals($at, $row->fresh()->send_requested_at);
         $this->assertSame(0, $row->fresh()->send_failures);

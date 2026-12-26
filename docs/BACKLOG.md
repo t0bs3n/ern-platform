@@ -916,7 +916,8 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The start content, a migration for servers that already loaded it (only where nobody changed the text or the list), and one sentence on the concern page. See `docs/briefs/R1-89.md`.
 - Test: The new content, the migration on old content, and that changed content stays.
 
-### [x] R1-90 Five small points of the third check (2026-12-26)
+### [!] R1-90 Five small points of the third check
+- Blocked: two review rounds each found a way in which an author gets a decision twice. Both are repaired and tested, but the repair of the second one is not reviewed. Tobi decides about a third round. Do not merge before it.
 - Needs: R1-89
 - Can: An author never gets the same decision twice because the mail server or the database did not answer in time. A corrected first name ends the connection with the other person in the atlas.
 - Do: The five findings of the check of `634ec5e`, see `docs/briefs/R1-90.md`. No migration.
