@@ -50,13 +50,13 @@ class SubmissionDecisionController extends Controller
     {
         $back = $this->back($conference, $submission);
         try {
-            $held = $this->decisions->remove($submission, $request->user(), Input::number($request->input('decision')));
+            $held = $this->decisions->remove($submission, $request->user(), Input::number($request->input('decision')), Input::number($request->input('knows')));
         } catch (FinalDecisionException $refusal) {
             return $this->refused($refusal, $back);
         }
 
         return $back->withInput(['result' => $held['result'], 'feedback' => (string) $held['feedback']])
-            ->with('status', 'The decision is removed. You can change it now.');
+            ->with('status', 'The decision is removed. You can change it now.'.($held['arrived'] ? ' An e-mail with the old decision may have reached the author. Ask the author before you send a new one.' : ''));
     }
 
     public function declareConflict(Request $request, Conference $conference, Submission $submission): RedirectResponse

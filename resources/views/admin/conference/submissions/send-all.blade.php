@@ -8,6 +8,9 @@
 
     <div class="x-card x-stack" style="gap:1rem">
         <h2 class="x-card-h" style="margin:0">Send all saved decisions</h2>
+        @if ($unclear > 0)
+            <p style="margin:0">{{ $unclear }} not counted here, because the author may have the e-mail already. The card on the page before names {{ $unclear === 1 ? 'it' : 'them' }}.</p>
+        @endif
         @if (! $enabled)
             <p style="margin:0">Sending is switched off: the mail settings are not complete.</p>
         @elseif ($saved === 0)

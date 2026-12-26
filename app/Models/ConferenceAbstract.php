@@ -248,7 +248,8 @@ class ConferenceAbstract extends Model
 
     /**
      * Ends the connection with every person who was among the authors before and is not any more (R9-36). A short or a full first
-     * name, an accent or a title before the name is still the same person; another first name is not. After that an import
+     * name, an accent or a title before the name is still the same person; another first name is not, and neither is Jorg after Joerg (it could be another
+     * name, like Michal after Michael). After that an import
      * does not connect people here again.
      *
      * @param  array<mixed>  $before

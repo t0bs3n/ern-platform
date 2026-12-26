@@ -86,10 +86,31 @@ class SubmissionSendCardTest extends TestCase
 
         $card = $this->card($this->list());
 
-        $this->assertStringContainsString('Could not be sent, or was not confirmed by the mail server: '.$this->submission->reference.', '.$two->submission->reference, $card);
+        $this->assertStringContainsString('Could not be sent: '.$this->submission->reference.', '.$two->submission->reference, $card);
         $this->assertStringContainsString('Send each one from its page, or press Send all saved decisions again.', $card);
         $this->assertStringContainsString('3 saved and not sent.', $card);
         $this->assertNotNull($one);
+    }
+
+    /** R1-90: whoever sends it again has read that the author may have it already. */
+    public function test_a_decision_that_may_have_arrived_has_its_own_line_and_a_warning_on_its_page(): void
+    {
+        $this->saved('accept', null, ['send_failures' => 10]);
+        $this->saved('accept', $this->another('b@example.org'), ['send_failures' => 3]);
+        $reference = $this->submission->reference;
+
+        $card = $this->card($this->list());
+        $this->assertStringContainsString('1 saved and not sent.', $card);
+        $this->assertStringContainsString('Being sent, or not confirmed by the mail server: '.$reference, $card);
+        $this->assertStringNotContainsString('Could not be sent: '.$reference, $card);
+
+        $this->actingAs($this->editor)->get($this->sendAllUrl())->assertOk()->assertSee('1 saved and not sent.')
+            ->assertSee('1 not counted here, because the author may have the e-mail already.');
+
+        $page = $this->get($this->base())->assertOk()->assertSee('The author may have it already.')->assertDontSee('saved, not sent yet')->getContent();
+        $this->assertSame(2, substr_count($page, '<input type="hidden" name="knows" value="10">'));
+        $this->get('/admin/conference/ernc28/submissions/'.SubmissionDecision::query()->latest('id')->value('submission_id'))
+            ->assertOk()->assertDontSee('The author may have it already.')->assertDontSee('name="knows"', false);
     }
 
     public function test_the_card_never_counts_or_names_the_viewers_own_submission(): void
@@ -126,7 +147,7 @@ class SubmissionSendCardTest extends TestCase
         $adminCard = $this->card($this->list($this->admin));
         $this->assertStringContainsString('1 saved and not sent.', $adminCard);
         $this->assertStringContainsString('Sending: 0 of 1', $adminCard);
-        $this->assertStringContainsString('Could not be sent, or was not confirmed by the mail server: '.$listed->reference, $adminCard);
+        $this->assertStringContainsString('Could not be sent: '.$listed->reference, $adminCard);
     }
 
     public function test_the_column_shows_the_date_in_the_conference_zone_or_not_sent(): void

@@ -42,6 +42,8 @@ final class FinalDecision
 
     public const CHANGED = 'Somebody changed the decision meanwhile. This page shows it as it is now. Please read it again.';
 
+    public const MAY_HAVE_ARRIVED = 'An e-mail with this decision may have reached the author already. Please ask the author first. This page now lets you send or change it.';
+
     public const NO_DECISION = 'There is no saved decision to change.';
 
     public const CHANGE_FIRST = 'Change the decision first. Then hand it to an admin.';
@@ -170,16 +172,18 @@ final class FinalDecision
     /**
      * `$seen` is the id of the decision the page showed: another one now is not touched (R5-42).
      *
+     * `$knows` is the number of the sending that may have arrived, as the page showed it with its warning (R1-90).
+     *
      * "Change the decision": deletes the unsent decision of the current round. Returns what it held, so that the form can be
      * filled again and no text is lost.
      *
-     * @return array{result: string, feedback: ?string}
+     * @return array{result: string, feedback: ?string, arrived: bool}
      *
      * @throws FinalDecisionException
      */
-    public function remove(Submission $submission, User $by, int $seen): array
+    public function remove(Submission $submission, User $by, int $seen, int $knows = 0): array
     {
-        return DB::transaction(function () use ($submission, $by, $seen): array {
+        return DB::transaction(function () use ($submission, $by, $seen, $knows): array {
             [$locked, $person] = $this->lock($submission, $by);
             $round = self::currentRound($locked);
             $row = $round === null ? null : $locked->decisions()->where('round', $round)->first();
@@ -194,7 +198,11 @@ final class FinalDecision
                 throw new FinalDecisionException(self::CHANGED);
             }
 
-            $held = ['result' => (string) $row->result, 'feedback' => $row->feedback];
+            if ($row->mayHaveArrived() && (int) $row->send_failures !== $knows) {
+                throw new FinalDecisionException(self::MAY_HAVE_ARRIVED);
+            }
+
+            $held = ['result' => (string) $row->result, 'feedback' => $row->feedback, 'arrived' => $row->mayHaveArrived()];
             $row->delete();
             ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::DECISION_REMOVED, $person->id, $locked->id);
 

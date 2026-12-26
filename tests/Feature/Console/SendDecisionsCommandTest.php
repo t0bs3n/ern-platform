@@ -3,21 +3,30 @@
 namespace Tests\Feature\Console;
 
 use App\Conference\DecisionSender;
+use App\Conference\DecisionSendFailed;
+use App\Conference\FinalDecision;
+use App\Conference\FinalDecisionException;
 use App\Enums\Role;
 use App\Models\ContentLog;
 use App\Models\Submission;
 use App\Models\SubmissionDecision;
 use App\Models\SystemValue;
 use App\Models\User;
+use Closure;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as Events;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use LogicException;
+use PDOException;
+use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\Support\SendsDecisions;
 use Tests\TestCase;
@@ -471,5 +480,289 @@ class SendDecisionsCommandTest extends TestCase
 
         $this->assertSame(1, SubmissionDecision::where('send_failures', '>=', 3)->count());
         $this->assertFalse(DecisionSender::isPaused());
+    }
+
+    /** R1-90: the person asks the author first, so the job must not send it a second time after the pause. */
+    public function test_a_waiting_decision_sent_by_hand_without_a_confirmation_leaves_the_queue(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+        $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+        $this->transport->failure = fn () => $e;
+
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission))
+            ->assertSessionHasErrors(['decision' => DecisionSendFailed::UNCLEAR]);
+        $this->assertListed($row);
+
+        $this->transport->failure = null;
+        $this->travel(2)->hours();
+        $this->runJob();
+        $this->assertSame([], $this->addressesSent());
+    }
+
+    public function test_a_waiting_decision_that_the_mail_server_refuses_by_hand_keeps_waiting(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $this->transport->failure = fn () => new TransportException('Connection refused');
+
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission))
+            ->assertSessionHasErrors(['decision' => DecisionSendFailed::MESSAGE]);
+        $this->assertNotNull($row->fresh()->send_requested_at);
+
+        $this->transport->failure = null;
+        $this->runJob();
+        $this->assertSame(['a@example.org'], $this->addressesSent());
+    }
+
+    /** R1-90: the e-mail is out and the database closed the connection before the commit. */
+    public function test_a_database_error_after_the_e_mail_never_sends_it_again(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $this->breakTheCommitAfterTheEmail($row);
+
+        $this->runJob();
+        $this->assertListed($row);
+        $this->travel(2)->hours();
+        $this->runJob();
+        $this->assertSame(['a@example.org'], $this->addressesSent());
+    }
+
+    public function test_a_database_error_after_an_e_mail_by_hand_says_that_it_may_have_arrived(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $this->breakTheCommitAfterTheEmail($row);
+
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission))
+            ->assertSessionHasErrors(['decision' => DecisionSendFailed::UNCLEAR]);
+        $this->assertListed($row);
+        $this->runJob();
+        $this->assertSame(['a@example.org'], $this->addressesSent());
+    }
+
+    /** What a lost connection leaves behind: the changes of the transaction are gone, and an error. */
+    private function breakTheCommitAfterTheEmail(SubmissionDecision $row): void
+    {
+        $broken = false;
+        Events::listen(TransactionCommitted::class, function () use (&$broken, $row): void {
+            if ($broken || $this->transport->messages === []) {
+                return;
+            }
+            $broken = true;
+            DB::table('submissions')->where('id', $row->submission_id)->update(['status' => Submission::SUBMITTED]);
+            DB::table('submission_decisions')->where('id', $row->id)->update(['sent_at' => null, 'send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 10]);
+
+            throw new PDOException('MySQL server has gone away');
+        });
+    }
+
+    private function assertListed(SubmissionDecision $row): void
+    {
+        $row = $row->fresh();
+        $this->assertNull($row->sent_at);
+        $this->assertNull($row->send_requested_at);
+        $this->assertGreaterThanOrEqual(DecisionSender::MAX_FAILURES, $row->send_failures);
+    }
+
+    /** The every-minute job waits for the same submission while the mail server hangs, and is next as soon as it is free. */
+    public function test_the_job_right_after_an_unconfirmed_e_mail_by_hand_sends_nothing(): void
+    {
+        $this->sendUnconfirmedAndRightAfterIt(fn () => app(DecisionSender::class)->run());
+    }
+
+    public function test_send_all_pressed_during_an_unconfirmed_e_mail_does_not_send_it_again(): void
+    {
+        $this->sendUnconfirmedAndRightAfterIt(fn () => $this->assertSame(0, app(DecisionSender::class)->markAll($this->conference, $this->editor)));
+    }
+
+    public function test_a_second_press_during_an_unconfirmed_e_mail_does_not_send_it_again(): void
+    {
+        $this->sendUnconfirmedAndRightAfterIt(function (SubmissionDecision $row): void {
+            try {
+                app(DecisionSender::class)->send($row->submission, $this->editor, $row->id);
+                $this->fail('It was sent again.');
+            } catch (FinalDecisionException $busy) {
+                $this->assertSame(FinalDecision::MAY_HAVE_ARRIVED, $busy->getMessage());
+            }
+        });
+    }
+
+    private function sendUnconfirmedAndRightAfterIt(Closure $then): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $mails = 0;
+        $this->transport->failure = function () use (&$mails) {
+            $mails++;
+            $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+            $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+
+            return $e;
+        };
+        $ran = false;
+        Events::listen(TransactionRolledBack::class, function () use (&$ran, $then, $row): void {
+            if (! $ran) {
+                $ran = true;
+                $then($row);
+            }
+        });
+
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission))
+            ->assertSessionHasErrors(['decision' => DecisionSendFailed::UNCLEAR]);
+
+        $this->assertTrue($ran);
+        $this->travel(1)->minutes();
+        $this->runJob();
+        $this->assertSame(1, $mails);
+        $this->assertListed($row);
+
+        // However late, an old page and "Send all" do not send it again. The page with the warning does.
+        $this->transport->failure = null;
+        $this->travel(3)->days();
+        $this->post($this->sendUrl($row->submission), $this->seen($row->submission))->assertSessionHasErrors(['decision' => FinalDecision::MAY_HAVE_ARRIVED]);
+        $this->post($this->sendUrl($row->submission), $this->seen($row->submission) + ['knows' => $row->fresh()->send_failures + 1])->assertSessionHasErrors(['decision' => FinalDecision::MAY_HAVE_ARRIVED]);
+        $this->assertSame(0, app(DecisionSender::class)->markAll($this->conference, $this->editor));
+        $this->assertSame([], $this->addressesSent());
+        $this->post($this->sendUrl($row->submission), $this->seen($row->submission) + ['knows' => $row->fresh()->send_failures])->assertSessionHasNoErrors();
+        $this->assertSame(['a@example.org'], $this->addressesSent());
+    }
+
+    public function test_a_role_lost_between_the_two_steps_sends_nothing_and_puts_the_decision_back(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org', ['send_failures' => 1]);
+        $before = $row->fresh();
+        $done = false;
+        Events::listen(TransactionCommitted::class, function () use (&$done): void {
+            if (! $done) {
+                $done = true;
+                $this->editor->roles()->delete();
+            }
+        });
+
+        try {
+            app(DecisionSender::class)->send($row->submission, $this->editor, $row->id);
+            $this->fail('It was sent.');
+        } catch (FinalDecisionException $refusal) {
+            $this->assertSame(403, $refusal->abort);
+        }
+
+        $this->assertSame([], $this->addressesSent());
+        $this->assertEquals($before->send_requested_at, $row->fresh()->send_requested_at);
+        $this->assertSame([$before->send_requested_by, 1], [$row->fresh()->send_requested_by, $row->fresh()->send_failures]);
+    }
+
+    /** MySQL reads after the wait for the lock what was true before it, so the update has the conditions again. */
+    public function test_send_all_does_not_mark_a_decision_that_went_out_after_the_list_was_read(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org', ['send_requested_at' => null, 'send_requested_by' => null]);
+        $locked = false;
+        $done = false;
+        DB::listen(function ($query) use (&$locked, &$done, $row): void {
+            $locked = $locked || str_contains($query->sql, 'order by "id"') || str_contains($query->sql, 'order by `id`');
+            if ($locked && ! $done && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'submission_decisions')) {
+                $done = true;
+                DB::table('submission_decisions')->where('id', $row->id)->update(['send_failures' => 10]);
+            }
+        });
+
+        $this->assertSame(0, app(DecisionSender::class)->markAll($this->conference, $this->editor));
+
+        $this->assertTrue($done);
+        $this->assertNull($row->fresh()->send_requested_at);
+        $this->assertSame(10, $row->fresh()->send_failures);
+    }
+
+    public function test_change_the_decision_needs_the_warning_too_and_says_it_again(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org', ['send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 12]);
+        $url = $this->base($row->submission).'/decision';
+
+        foreach ([[], ['knows' => 11], ['knows' => ['12']]] as $old) {
+            $this->actingAs($this->editor)->delete($url, ['decision' => $row->id] + $old)->assertSessionHasErrors(['decision' => FinalDecision::MAY_HAVE_ARRIVED]);
+            $this->assertNotNull($row->fresh());
+        }
+        $this->delete($url, ['decision' => $row->id, 'knows' => 12])->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'The decision is removed. You can change it now. An e-mail with the old decision may have reached the author. Ask the author before you send a new one.');
+        $this->assertNull($row->fresh());
+    }
+
+    /** What nobody knows about the first e-mail stays on the page when the next one is refused. */
+    public function test_a_refused_second_try_keeps_the_warning(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org', ['send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => 10]);
+        $this->transport->failure = fn () => new TransportException('Connection refused');
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission) + ['knows' => 10])
+            ->assertSessionHasErrors(['decision' => DecisionSendFailed::MESSAGE]);
+        $this->assertSame(10, $row->fresh()->send_failures);
+        $this->transport->failure = null;
+
+        $this->post($this->sendUrl($row->submission), $this->seen($row->submission) + ['knows' => 10])->assertSessionHasNoErrors();
+        $this->assertSame(['a@example.org'], $this->addressesSent());
+    }
+
+    public function test_the_decision_is_out_of_the_queue_before_the_e_mail_goes_out(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $at = $row->fresh()->send_requested_at;
+        $seen = [];
+        $this->transport->failure = function () use (&$seen, $row) {
+            $seen[] = $row->fresh()->send_requested_at;
+
+            return null;
+        };
+        // What the first transaction left, before the second one starts.
+        $number = null;
+        Events::listen(TransactionCommitted::class, function () use (&$number, $row): void {
+            $number ??= DB::table('submission_decisions')->where('id', $row->id)->whereNull('send_requested_at')->value('send_failures');
+        });
+
+        $this->runJob();
+
+        $this->assertSame(10, (int) $number);
+        $this->assertCount(1, $seen);
+        $this->assertEquals($at, $row->fresh()->send_requested_at);
+        $this->assertSame(0, $row->fresh()->send_failures);
+        $this->assertNotNull($row->fresh()->sent_at);
+    }
+
+    public function test_a_log_that_cannot_be_written_does_not_send_it_again(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+        $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+        $this->transport->failure = fn () => $e;
+        Log::shouldReceive('warning')->andThrow(new RuntimeException('disk full'));
+
+        Artisan::call('ern:send-decisions');
+
+        $this->assertListed($row);
+    }
+
+    public function test_an_error_after_one_e_mail_leaves_the_next_decision_waiting_and_it_goes_out_later(): void
+    {
+        $first = $this->waiting('accept', 'a@example.org');
+        $next = $this->waiting('accept', 'b@example.org');
+        $this->breakTheCommitAfterTheEmail($first);
+
+        $this->runJob();
+        $this->assertNotNull($next->fresh()->send_requested_at);
+        $this->assertSame(0, $next->fresh()->send_failures);
+        $this->runJob();
+
+        $this->assertSame(['a@example.org', 'b@example.org'], $this->addressesSent());
+        $this->assertListed($first);
+    }
+
+    /** Only the answer of the database got lost: everything is saved, so nobody reads that it is not. */
+    public function test_a_saved_sending_whose_answer_got_lost_counts_as_sent(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        Events::listen(TransactionCommitted::class, function (): void {
+            if ($this->transport->messages !== []) {
+                throw new PDOException('MySQL server has gone away');
+            }
+        });
+
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission))->assertSessionHasNoErrors();
+
+        $this->assertNotNull($row->fresh()->sent_at);
     }
 }

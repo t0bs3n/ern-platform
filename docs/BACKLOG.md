@@ -916,6 +916,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The start content, a migration for servers that already loaded it (only where nobody changed the text or the list), and one sentence on the concern page. See `docs/briefs/R1-89.md`.
 - Test: The new content, the migration on old content, and that changed content stays.
 
+### [x] R1-90 Five small points of the third check (2026-12-26)
+- Needs: R1-89
+- Can: An author never gets the same decision twice because the mail server or the database did not answer in time. A corrected first name ends the connection with the other person in the atlas.
+- Do: The five findings of the check of `634ec5e`, see `docs/briefs/R1-90.md`. No migration.
+- Test: One test for each finding, the one about the day at half past midnight.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

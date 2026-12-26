@@ -232,12 +232,14 @@ class ContentEditingTest extends TestCase
 
     public function test_a_scheduled_post_is_labelled_and_its_image_hidden(): void
     {
+        // Half past midnight in Germany, still the day before in UTC.
+        $this->travelTo('2027-07-01 22:30:00');
         Storage::fake('local');
         Storage::disk('local')->put('news-images/a.png', 'image');
         $news = $this->makeNews(['title' => 'Next week', 'status' => News::PUBLISHED, 'published_at' => now()->addWeek()]);
         $news->forceFill(['image_path' => 'news-images/a.png', 'image_alt' => 'x'])->save();
 
-        $this->actingAs($this->editor())->get('/admin/content')->assertSee('Scheduled, '.now()->addWeek()->format('j M Y'));
+        $this->actingAs($this->editor())->get('/admin/content')->assertSee('Scheduled, 9 Jul 2027');
 
         auth()->logout();
         $this->get('/news/'.$news->slug.'/image')->assertNotFound();

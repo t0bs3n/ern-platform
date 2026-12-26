@@ -86,4 +86,12 @@ class SubmissionDecision extends Model
     {
         return $this->belongsTo(User::class, 'decided_by');
     }
+
+    /** `send_failures` from here on: the e-mail is on its way, or nobody knows whether it arrived. Each such sending has its own number (R1-90). */
+    public const MAY_HAVE_ARRIVED = 10;
+
+    public function mayHaveArrived(): bool
+    {
+        return $this->sent_at === null && (int) $this->send_failures >= self::MAY_HAVE_ARRIVED;
+    }
 }

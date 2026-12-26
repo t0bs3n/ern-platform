@@ -22,7 +22,10 @@
 @endif
 
 @if ($decision !== null)
-    <p class="x-small" style="margin-bottom:.5rem"><strong>Decision: {{ \App\Models\SubmissionDecision::RESULTS[$decision->result] ?? '' }}</strong> · {{ $sent ? 'sent on '.$sentOn : ($waiting ? 'waiting to be sent' : 'saved, not sent yet') }}</p>
+    <p class="x-small" style="margin-bottom:.5rem"><strong>Decision: {{ \App\Models\SubmissionDecision::RESULTS[$decision->result] ?? '' }}</strong> · {{ $sent ? 'sent on '.$sentOn : ($waiting ? 'waiting to be sent' : ($decision->mayHaveArrived() ? 'not marked as sent' : 'saved, not sent yet')) }}</p>
+    @if ($decision->mayHaveArrived())
+        <p class="x-small" style="margin:0 0 .5rem"><strong>The author may have it already.</strong> The e-mail is on its way, or the mail server did not confirm it. If this page still says so in a minute, the link in that e-mail does not work. Ask the author before you send the decision again or change it.</p>
+    @endif
     @if ($savedOn !== null)
         <p class="x-small x-muted" style="margin:0 0 .5rem">Saved{{ $saver !== null ? ' by '.$saver : '' }} on {{ $savedOn }} ({{ $conference->time_label }})</p>
     @endif
@@ -48,12 +51,14 @@
             <form method="post" action="{{ route('admin.conference.submissions.decision.send', [$conference, $submission]) }}">
                 @csrf
                 <input type="hidden" name="decision" value="{{ $decision->id }}">
+                @if ($decision->mayHaveArrived())<input type="hidden" name="knows" value="{{ $decision->send_failures }}">@endif
                 <button class="btn btn-primary x-btn-sm" type="submit">Send to the author</button>
             </form>
             <form method="post" action="{{ route('admin.conference.submissions.decision.destroy', [$conference, $submission]) }}">
                 @csrf
                 @method('DELETE')
                 <input type="hidden" name="decision" value="{{ $decision->id }}">
+                @if ($decision->mayHaveArrived())<input type="hidden" name="knows" value="{{ $decision->send_failures }}">@endif
                 <button class="x-link" type="submit">Change the decision</button>
             </form>
         </div>

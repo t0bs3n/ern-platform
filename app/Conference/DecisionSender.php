@@ -26,15 +26,15 @@ use Throwable;
  * decisions" (`markAll`, which only marks) and the every-minute job `ern:send-decisions` (`run`). The e-mail and the preview in
  * the decision form come from the same `mailFor()`, so they cannot differ.
  *
- * Every sending is one transaction in the order of FinalDecision: the submission row is locked first, the decision is read again,
- * everything is checked again, then (all in the transaction) a new private link is made, the status and `sent_at` are set, the
- * `content_log` line is written and, last, the e-mail goes to the stored address, at once, never queued. If the e-mail fails,
- * everything is rolled back: the old link still works and nothing says "sent". The token lives only in a local variable: never
- * in the session, a flash, a log, an answer or a job.
+ * Every sending is two transactions, each in the order of FinalDecision: the submission row is locked first and the decision is
+ * read and checked. The first one takes the decision out of the queue and lists it as "not confirmed". The second one checks
+ * everything again, makes a new private link, sets the status and `sent_at`, writes the `content_log` line and, last, sends the
+ * e-mail to the stored address, at once, never queued. If the e-mail surely did not go out, the second one is rolled back and the
+ * decision is put back as it was: the old link still works and nothing says "sent". The token lives only in a local variable:
+ * never in the session, a flash, a log, an answer or a job.
  *
- * Two runs, or a button and a run, never send twice: the row is read again under the submission lock with `sent_at` empty. Only a
- * process killed between the e-mail and the commit makes an author get a second e-mail on the next run (the second link works).
- * That side was chosen on purpose: a lost decision is worse.
+ * So no author gets a decision twice, unless a person asks for it who has read that the first e-mail may have arrived (R1-90). Whatever happens after the e-mail (no answer, a lost
+ * database, a killed process, another run at the same moment), the decision is out of the queue already and stands on the card.
  */
 final class DecisionSender
 {
@@ -58,6 +58,14 @@ final class DecisionSender
         SubmissionDecision::REVISE => Submission::REVISING,
         SubmissionDecision::REJECT => Submission::REJECTED,
     ];
+
+    public const BUSY = 'This decision is being sent at this moment. Please open the page again.';
+
+    /** The mail server has the e-mail of this sending, or may have it: the decision then stays out of the queue (R1-90). */
+    private bool $handedOver = false;
+
+    /** @var array{number: int, at: mixed, by: ?int, failures: int}|null what the decision held before this sending took it out of the queue */
+    private ?array $taken = null;
 
     public function __construct(private readonly FinalDecision $decisions) {}
 
@@ -90,40 +98,58 @@ final class DecisionSender
 
     /**
      * "Send to the author": the decision of the current round, now. `$seen` is the id of the decision the page showed: another
-     * one is not sent, because nobody has read its preview (R5-42). Returns `sent` or `already` (a double click, another tab).
+     * one is not sent, because nobody has read its preview (R5-42). `$knows` is the number of the sending that may have arrived
+     * already, as the page showed it with its warning: without it such a decision is not sent again (R1-90). Returns `sent` or `already` (a double click, another tab).
      *
      * @return 'sent'|'already'
      *
      * @throws FinalDecisionException a refusal with its sentence (or the status to answer with)
-     * @throws DecisionSendFailed the e-mail could not be sent; nothing was changed
+     * @throws DecisionSendFailed the e-mail could not be sent, or nobody knows (then it is listed and the job leaves it alone)
      */
-    public function send(Submission $submission, User $by, int $seen): string
+    public function send(Submission $submission, User $by, int $seen, int $knows = 0): string
     {
-        $done = DB::transaction(function () use ($submission, $by, $seen): string {
-            [$locked, $person] = $this->decisions->lock($submission, $by);
-            $round = FinalDecision::currentRound($locked);
-            $row = $round === null ? null : $locked->decisions()->where('round', $round)->first();
-            if ($row === null) {
-                // Nothing is left to decide because the decision was sent (a double click, another tab): a status line, not an error.
-                if ($round === null && $locked->decisions()->whereNotNull('sent_at')->exists()) {
+        $this->begin();
+        $free = DB::transaction(function () use ($submission, $by, $seen, $knows): bool {
+            $ready = $this->ready($submission, $by, $seen);
+            if ($ready !== null) {
+                if ($ready[1]->mayHaveArrived() && (int) $ready[1]->send_failures !== $knows) {
+                    throw new FinalDecisionException(FinalDecision::MAY_HAVE_ARRIVED);
+                }
+                $this->take($ready[1]);
+            }
+
+            return $ready !== null;
+        });
+        if (! $free) {
+            return 'already';
+        }
+
+        try {
+            $done = DB::transaction(function () use ($submission, $by, $seen): string {
+                $ready = $this->ready($submission, $by, $seen);
+                if ($ready === null) {
                     return 'already';
                 }
-                throw new FinalDecisionException(self::NOTHING_TO_SEND);
-            }
-            if ($row->sent_at !== null) {
-                return 'already';
-            }
-            if ((int) $row->id !== $seen) {
-                throw new FinalDecisionException(FinalDecision::CHANGED);
-            }
-            $conference = $locked->conference()->firstOrFail();
-            if ($row->result === SubmissionDecision::REVISE && self::dateMissing($conference)) {
-                throw new FinalDecisionException(self::DATE_PASSED);
-            }
-            $this->deliver($locked, $row, $conference, $person->id);
+                [$locked, $row, $conference, $person] = $ready;
+                if (! $this->isOurs($row)) {
+                    throw new FinalDecisionException(self::BUSY);
+                }
+                $this->deliver($locked, $row, $conference, $person->id);
 
-            return 'sent';
-        });
+                return 'sent';
+            });
+        } catch (Throwable $e) {
+            if (! $this->handedOver) {
+                // Without a database it stays listed: a person sees it.
+                rescue(fn () => $this->putBack($seen, (int) $submission->id, 0), report: false);
+
+                throw $e;
+            }
+            if (! $this->wasSaved($seen)) {
+                throw new DecisionSendFailed(true);
+            }
+            $done = 'sent';
+        }
         if ($done === 'sent') {
             self::confirmed();
         }
@@ -132,8 +158,42 @@ final class DecisionSender
     }
 
     /**
+     * The checks of "Send to the author", with the submission locked. Null when the decision was sent already.
+     *
+     * @return array{Submission, SubmissionDecision, Conference, User}|null
+     *
+     * @throws FinalDecisionException
+     */
+    private function ready(Submission $submission, User $by, int $seen): ?array
+    {
+        [$locked, $person] = $this->decisions->lock($submission, $by);
+        $round = FinalDecision::currentRound($locked);
+        $row = $round === null ? null : $locked->decisions()->where('round', $round)->first();
+        if ($row === null) {
+            // Nothing is left to decide because the decision was sent (a double click, another tab): a status line, not an error.
+            if ($round === null && $locked->decisions()->whereNotNull('sent_at')->exists()) {
+                return null;
+            }
+            throw new FinalDecisionException(self::NOTHING_TO_SEND);
+        }
+        if ($row->sent_at !== null) {
+            return null;
+        }
+        if ((int) $row->id !== $seen) {
+            throw new FinalDecisionException(FinalDecision::CHANGED);
+        }
+        $conference = $locked->conference()->firstOrFail();
+        if ($row->result === SubmissionDecision::REVISE && self::dateMissing($conference)) {
+            throw new FinalDecisionException(self::DATE_PASSED);
+        }
+
+        return [$locked, $row, $conference, $person];
+    }
+
+    /**
      * "Send all saved decisions", the marking: every saved, unsent decision of the conference that this person may decide gets
-     * `send_requested_at` and `send_requested_by`; a waiting row keeps its time, a listed one is marked again. The person's own
+     * `send_requested_at` and `send_requested_by`; a waiting row keeps its time, a listed one is marked again, unless its e-mail
+     * may have arrived already. The person's own
      * submission and, for a holder of the final editor role, a submission with a declared conflict are never touched. Returns how
      * many rows were newly marked.
      *
@@ -154,16 +214,17 @@ final class DecisionSender
             }
             Submission::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
 
-            $rows = self::eligible($conference, $person)->whereIn('submissions.id', $ids)->whereNull('submission_decisions.send_requested_at')
+            // The conditions stand in the update again: after the wait for the lock MySQL still reads what was true before it.
+            $rows = self::surelyNotSent(self::eligible($conference, $person))->whereIn('submissions.id', $ids)->whereNull('submission_decisions.send_requested_at')
                 ->pluck('submission_decisions.id')->all();
             if ($rows === []) {
                 return 0;
             }
-            SubmissionDecision::query()->whereIn('id', $rows)->whereNull('sent_at')->update([
-                'send_requested_at' => now(), 'send_requested_by' => $person->id, 'send_failures' => 0,
-            ]);
 
-            return count($rows);
+            return SubmissionDecision::query()->whereIn('id', $rows)->whereNull('sent_at')->whereNull('send_requested_at')
+                ->where('send_failures', '<', SubmissionDecision::MAY_HAVE_ARRIVED)->update([
+                    'send_requested_at' => now(), 'send_requested_by' => $person->id, 'send_failures' => 0,
+                ]);
         });
     }
 
@@ -217,21 +278,21 @@ final class DecisionSender
             if ($i > 0 && now()->getTimestamp() - $began >= $budget) {
                 break;
             }
+            $this->begin();
             try {
                 $outcome = $this->runOne((int) $row->id, (int) $row->submission_id);
-            } catch (DecisionSendFailed $failed) {
-                $this->recordFailure((int) $row->id, (int) $row->submission_id, $failed->unclear);
-                if ($failed->unclear) {
-                    self::unconfirmed();
-                }
-                $result['failed'] = true;
-
-                break;
             } catch (Throwable $e) {
-                // Anything else (a bug, a database error): the class and the decision id only. The row counts a failure, so one bad
-                // row is listed after three runs instead of stalling the sending for ever.
-                Log::warning('A decision could not be sent.', ['decision' => $row->id, 'error' => $e::class]);
-                $this->recordFailure((int) $row->id, (int) $row->submission_id);
+                // Not only the mail server: a bug or a database error too. What surely did not go out counts a failure, so one bad row is
+                // listed after three runs instead of stalling the sending for ever.
+                if (! $this->handedOver) {
+                    rescue(fn () => $this->putBack((int) $row->id, (int) $row->submission_id, 1), report: false);
+                } elseif (! $this->wasSaved((int) $row->id)) {
+                    rescue(fn () => self::unconfirmed(), report: false);
+                }
+                // The class and the decision id only (`deliver` has logged its own).
+                if (! $e instanceof DecisionSendFailed) {
+                    rescue(fn () => Log::warning('A decision could not be sent.', ['decision' => $row->id, 'error' => $e::class]), report: false);
+                }
                 $result['failed'] = true;
 
                 break;
@@ -276,65 +337,123 @@ final class DecisionSender
     /** @return 'sent'|'listed'|'skipped' */
     private function runOne(int $decisionId, int $submissionId): string
     {
-        return DB::transaction(function () use ($decisionId, $submissionId): string {
-            $locked = Submission::query()->whereKey($submissionId)->lockForUpdate()->first();
-            if ($locked === null || $locked->isDraft()) {
-                return 'skipped';
+        $first = DB::transaction(function () use ($decisionId, $submissionId): ?string {
+            $waiting = $this->waiting($decisionId, $submissionId);
+            if (is_string($waiting)) {
+                return $waiting;
             }
-            $row = SubmissionDecision::query()->whereKey($decisionId)->where('submission_id', $submissionId)->first();
-            if ($row === null || $row->sent_at !== null || $row->send_requested_at === null) {
-                return 'skipped';
-            }
-            // Changed or answered since the press: the mark goes, nothing is sent with old content.
-            if ((int) $row->round !== FinalDecision::currentRound($locked)) {
-                $this->unmark($row, 0);
+            $this->take($waiting[1]);
 
-                return 'skipped';
-            }
-            // The person who pressed "Send all" is checked again: a role lost, a membership ended, their own submission or a
-            // declared conflict (for a holder of the final editor role) since the press means nothing is sent for them.
-            $presser = $row->send_requested_by === null ? null : User::query()->with('roles')->find($row->send_requested_by);
-            if ($presser === null || ! $presser->hasRole(...Permissions::GATES['decide-submissions'])
-                || SubmissionConflicts::isHidden($presser, $locked)
-                || ($locked->editor_conflict && $presser->hasRole(Role::FinalEditor))) {
-                $this->unmark($row, self::MAX_FAILURES);
+            return null;
+        });
 
-                return 'listed';
+        return $first ?? DB::transaction(function () use ($decisionId, $submissionId): string {
+            $waiting = $this->waiting($decisionId, $submissionId);
+            if (is_string($waiting)) {
+                return $waiting;
             }
-            $conference = $locked->conference()->firstOrFail();
-            if ($row->result === SubmissionDecision::REVISE && self::dateMissing($conference)) {
-                $this->unmark($row, self::MAX_FAILURES);
-
-                return 'listed';
-            }
-            $this->deliver($locked, $row, $conference, $row->send_requested_by);
+            [$locked, $row, $conference] = $waiting;
+            $this->deliver($locked, $row, $conference, $this->taken['by'] ?? null);
 
             return 'sent';
         });
     }
 
     /**
-     * The e-mail failed: a second short transaction (submission first) counts the failure and lists the row at the third. An e-mail
-     * that the server took without confirming it is listed at once (R1-86): a person decides whether it goes out again.
+     * The checks of the job, with the submission locked: the decision, or why it is not sent.
+     *
+     * @return array{Submission, SubmissionDecision, Conference}|'listed'|'skipped'
      */
-    private function recordFailure(int $decisionId, int $submissionId, bool $unclear = false): void
+    private function waiting(int $decisionId, int $submissionId): array|string
     {
-        DB::transaction(function () use ($decisionId, $submissionId, $unclear): void {
+        $locked = Submission::query()->whereKey($submissionId)->lockForUpdate()->first();
+        if ($locked === null || $locked->isDraft()) {
+            return 'skipped';
+        }
+        $row = SubmissionDecision::query()->whereKey($decisionId)->where('submission_id', $submissionId)->first();
+        if ($row === null || $row->sent_at !== null || ($this->taken === null ? $row->send_requested_at === null : ! $this->isOurs($row))) {
+            return 'skipped';
+        }
+        // Changed or answered since the press: the mark goes, nothing is sent with old content.
+        if ((int) $row->round !== FinalDecision::currentRound($locked)) {
+            $this->unmark($row, 0);
+
+            return 'skipped';
+        }
+        // The person who pressed "Send all" is checked again: a role lost, a membership ended, their own submission or a
+        // declared conflict (for a holder of the final editor role) since the press means nothing is sent for them.
+        $by = $this->taken === null ? $row->send_requested_by : $this->taken['by'];
+        $presser = $by === null ? null : User::query()->with('roles')->find($by);
+        $conference = $locked->conference()->firstOrFail();
+        if ($presser === null || ! $presser->hasRole(...Permissions::GATES['decide-submissions'])
+            || SubmissionConflicts::isHidden($presser, $locked)
+            || ($locked->editor_conflict && $presser->hasRole(Role::FinalEditor))
+            || ($row->result === SubmissionDecision::REVISE && self::dateMissing($conference))) {
+            $this->unmark($row, self::MAX_FAILURES);
+
+            return 'listed';
+        }
+
+        return [$locked, $row, $conference];
+    }
+
+    private function begin(): void
+    {
+        $this->handedOver = false;
+        $this->taken = null;
+    }
+
+    /** Out of the queue and on the card, before the e-mail. Each sending gets its own number, so that two of them never take each other's place. */
+    private function take(SubmissionDecision $row): void
+    {
+        $failures = (int) $row->send_failures;
+        $number = $failures < SubmissionDecision::MAY_HAVE_ARRIVED || $failures >= 250 ? SubmissionDecision::MAY_HAVE_ARRIVED : $failures + 1;
+        $this->taken = ['number' => $number, 'at' => $row->send_requested_at, 'by' => $row->send_requested_by, 'failures' => $failures];
+        $this->unmark($row, $number);
+    }
+
+    /**
+     * Without the decisions that may have arrived already: only a person who read that sends such a one again, from its own page.
+     *
+     * @param  Builder<SubmissionDecision>  $rows
+     * @return Builder<SubmissionDecision>
+     */
+    private static function surelyNotSent(Builder $rows): Builder
+    {
+        return $rows->where('submission_decisions.send_failures', '<', SubmissionDecision::MAY_HAVE_ARRIVED);
+    }
+
+    private function isOurs(SubmissionDecision $row): bool
+    {
+        return $this->taken !== null && $row->send_requested_at === null && (int) $row->send_failures === $this->taken['number'];
+    }
+
+    /** The e-mail surely did not go out: the decision is again what it was, with `$more` failures. The third failure leaves it listed. */
+    private function putBack(int $decisionId, int $submissionId, int $more): void
+    {
+        DB::transaction(function () use ($decisionId, $submissionId, $more): void {
             if (Submission::query()->whereKey($submissionId)->lockForUpdate()->first() === null) {
                 return;
             }
             $row = SubmissionDecision::query()->whereKey($decisionId)->where('submission_id', $submissionId)->first();
-            if ($row === null || $row->sent_at !== null || $row->send_requested_at === null) {
+            if ($row === null || $row->sent_at !== null || ($this->taken === null ? $row->send_requested_at === null : ! $this->isOurs($row))) {
                 return;
             }
-            $failures = $unclear ? self::MAX_FAILURES : (int) $row->send_failures + 1;
-            if ($failures >= self::MAX_FAILURES) {
+            $before = $this->taken ?? ['at' => $row->send_requested_at, 'by' => $row->send_requested_by, 'failures' => (int) $row->send_failures];
+            $failures = $before['failures'] + $more;
+            if ($more > 0 && $failures >= self::MAX_FAILURES) {
                 $this->unmark($row, $failures);
 
                 return;
             }
-            $row->forceFill(['send_failures' => $failures])->save();
+            $row->forceFill(['send_requested_at' => $before['at'], 'send_requested_by' => $before['by'], 'send_failures' => $failures])->save();
         });
+    }
+
+    /** The database saved everything and only its answer was lost. */
+    private function wasSaved(int $decisionId): bool
+    {
+        return (bool) rescue(fn () => SubmissionDecision::query()->whereKey($decisionId)->whereNotNull('sent_at')->exists(), false, false);
     }
 
     private function unmark(SubmissionDecision $row, int $failures): void
@@ -355,6 +474,9 @@ final class DecisionSender
         $token = SubmissionLink::issue($locked);
         $row->forceFill([
             'sent_at' => now(),
+            // The card counts "sent of" with them.
+            'send_requested_at' => $this->taken['at'] ?? null,
+            'send_requested_by' => $this->taken['by'] ?? null,
             'revisions_due_on' => $revise ? $conference->revisions_due_on?->format('Y-m-d') : null,
             'send_failures' => 0,
         ])->save();
@@ -363,11 +485,13 @@ final class DecisionSender
         try {
             // The bare address, no name, no Cc, no Bcc; sent at once, never queued, so the link is never stored.
             Mail::to((string) $locked->email)->send(self::mailFor($conference, $locked, $row, SubmissionLink::url($token)));
+            $this->handedOver = true;
         } catch (Throwable $e) {
+            $this->handedOver = SmtpAnswer::handedOver($e);
             // The class only: the message of a mail server can hold the address.
-            Log::warning('A decision could not be sent.', ['decision' => $row->id, 'error' => $e::class]);
+            rescue(fn () => Log::warning('A decision could not be sent.', ['decision' => $row->id, 'error' => $e::class]), report: false);
 
-            throw new DecisionSendFailed(SmtpAnswer::handedOver($e));
+            throw new DecisionSendFailed($this->handedOver);
         }
     }
 
@@ -431,11 +555,11 @@ final class DecisionSender
     /**
      * The numbers of the card "Send decisions" and of the confirmation page, for one person: aggregate queries only.
      *
-     * @return array{saved: int, datePassed: int, waiting: int, sentOf: int, markedOf: int, listed: list<string>, listedMore: int, paused: bool}
+     * @return array{saved: int, datePassed: int, waiting: int, sentOf: int, markedOf: int, listed: list<string>, listedMore: int, unclear: list<string>, unclearMore: int, paused: bool}
      */
     public static function counts(Conference $conference, User $person): array
     {
-        $saved = self::eligible($conference, $person)->whereNull('submission_decisions.send_requested_at');
+        $saved = self::surelyNotSent(self::eligible($conference, $person))->whereNull('submission_decisions.send_requested_at');
         $datePassed = self::dateMissing($conference)
             ? (clone $saved)->where('submission_decisions.result', SubmissionDecision::REVISE)->count()
             : 0;
@@ -451,15 +575,21 @@ final class DecisionSender
             $sentOf = (clone $marked)->whereNotNull('submission_decisions.sent_at')->count();
         }
 
-        $listedRows = self::eligible($conference, $person)->whereNull('submission_decisions.send_requested_at')
-            ->where('submission_decisions.send_failures', '>=', self::MAX_FAILURES);
-        $listedCount = (clone $listedRows)->count();
-        $listed = $listedCount === 0 ? [] : (clone $listedRows)->orderBy('submissions.reference')->limit(self::LISTED_MAX)->pluck('submissions.reference')
-            ->map(fn ($reference) => (string) $reference)->all();
+        $names = function (Builder $rows): array {
+            $count = (clone $rows)->count();
+            $names = $count === 0 ? [] : (clone $rows)->orderBy('submissions.reference')->limit(self::LISTED_MAX)->pluck('submissions.reference')
+                ->map(fn ($reference) => (string) $reference)->all();
+
+            return [$names, max(0, $count - count($names))];
+        };
+        [$listed, $listedMore] = $names((clone $saved)->where('submission_decisions.send_failures', '>=', self::MAX_FAILURES));
+        [$unclear, $unclearMore] = $names(self::eligible($conference, $person)->whereNull('submission_decisions.send_requested_at')
+            ->where('submission_decisions.send_failures', '>=', SubmissionDecision::MAY_HAVE_ARRIVED));
 
         return [
             'saved' => (clone $saved)->count(), 'datePassed' => $datePassed, 'waiting' => $waiting,
-            'sentOf' => $sentOf, 'markedOf' => $markedOf, 'listed' => $listed, 'listedMore' => max(0, $listedCount - count($listed)),
+            'sentOf' => $sentOf, 'markedOf' => $markedOf, 'listed' => $listed, 'listedMore' => $listedMore,
+            'unclear' => $unclear, 'unclearMore' => $unclearMore,
             'paused' => $waiting > 0 && self::isPaused(),
         ];
     }
