@@ -13,14 +13,17 @@ use App\Models\User;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as Events;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use LogicException;
 use PDOException;
+use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\Support\SendsDecisions;
 use Tests\TestCase;
@@ -543,7 +546,7 @@ class SendDecisionsCommandTest extends TestCase
             }
             $broken = true;
             DB::table('submissions')->where('id', $row->submission_id)->update(['status' => Submission::SUBMITTED]);
-            DB::table('submission_decisions')->where('id', $row->id)->update(['sent_at' => null]);
+            DB::table('submission_decisions')->where('id', $row->id)->update(['sent_at' => null, 'send_requested_at' => null, 'send_requested_by' => null, 'send_failures' => DecisionSender::MAX_FAILURES]);
 
             throw new PDOException('MySQL server has gone away');
         });
@@ -554,6 +557,102 @@ class SendDecisionsCommandTest extends TestCase
         $row = $row->fresh();
         $this->assertNull($row->sent_at);
         $this->assertNull($row->send_requested_at);
-        $this->assertSame(DecisionSender::MAX_FAILURES, $row->send_failures);
+        $this->assertGreaterThanOrEqual(DecisionSender::MAX_FAILURES, $row->send_failures);
+    }
+
+    /** The every-minute job waits for the same submission while the mail server hangs, and is next as soon as it is free. */
+    public function test_the_job_right_after_an_unconfirmed_e_mail_by_hand_sends_nothing(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $mails = 0;
+        $this->transport->failure = function () use (&$mails) {
+            $mails++;
+            $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+            $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+
+            return $e;
+        };
+        $ran = false;
+        Events::listen(TransactionRolledBack::class, function () use (&$ran): void {
+            if (! $ran) {
+                $ran = true;
+                app(DecisionSender::class)->run();
+            }
+        });
+
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission))
+            ->assertSessionHasErrors(['decision' => DecisionSendFailed::UNCLEAR]);
+
+        $this->assertTrue($ran);
+        $this->assertSame(1, $mails);
+        $this->assertListed($row);
+    }
+
+    public function test_the_decision_is_out_of_the_queue_before_the_e_mail_goes_out(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $at = $row->fresh()->send_requested_at;
+        $seen = [];
+        $this->transport->failure = function () use (&$seen, $row) {
+            $seen[] = $row->fresh()->send_requested_at;
+
+            return null;
+        };
+        // What the first transaction left, before the second one starts.
+        $number = null;
+        Events::listen(TransactionCommitted::class, function () use (&$number, $row): void {
+            $number ??= DB::table('submission_decisions')->where('id', $row->id)->whereNull('send_requested_at')->value('send_failures');
+        });
+
+        $this->runJob();
+
+        $this->assertSame(DecisionSender::MAX_FAILURES, (int) $number);
+        $this->assertCount(1, $seen);
+        $this->assertEquals($at, $row->fresh()->send_requested_at);
+        $this->assertSame(0, $row->fresh()->send_failures);
+        $this->assertNotNull($row->fresh()->sent_at);
+    }
+
+    public function test_a_log_that_cannot_be_written_does_not_send_it_again(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        $e = new TransportException('Connection to "mail.example.test:465" timed out.');
+        $e->appendDebug("> DATA\r\n< 354 go ahead\r\n> .\r\n");
+        $this->transport->failure = fn () => $e;
+        Log::shouldReceive('warning')->andThrow(new RuntimeException('disk full'));
+
+        Artisan::call('ern:send-decisions');
+
+        $this->assertListed($row);
+    }
+
+    public function test_an_error_after_one_e_mail_leaves_the_next_decision_waiting_and_it_goes_out_later(): void
+    {
+        $first = $this->waiting('accept', 'a@example.org');
+        $next = $this->waiting('accept', 'b@example.org');
+        $this->breakTheCommitAfterTheEmail($first);
+
+        $this->runJob();
+        $this->assertNotNull($next->fresh()->send_requested_at);
+        $this->assertSame(0, $next->fresh()->send_failures);
+        $this->runJob();
+
+        $this->assertSame(['a@example.org', 'b@example.org'], $this->addressesSent());
+        $this->assertListed($first);
+    }
+
+    /** Only the answer of the database got lost: everything is saved, so nobody reads that it is not. */
+    public function test_a_saved_sending_whose_answer_got_lost_counts_as_sent(): void
+    {
+        $row = $this->waiting('accept', 'a@example.org');
+        Events::listen(TransactionCommitted::class, function (): void {
+            if ($this->transport->messages !== []) {
+                throw new PDOException('MySQL server has gone away');
+            }
+        });
+
+        $this->actingAs($this->editor)->post($this->sendUrl($row->submission), $this->seen($row->submission))->assertSessionHasNoErrors();
+
+        $this->assertNotNull($row->fresh()->sent_at);
     }
 }

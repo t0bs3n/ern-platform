@@ -116,7 +116,7 @@ final class PersonMatch
         if (! mb_check_encoding($name, 'UTF-8')) {
             return [];
         }
-        $words = preg_split('/[\s\p{Pd}.,]+/u', (string) Normalizer::normalize($name, Normalizer::FORM_C)) ?: [];
+        $words = preg_split('/[^\p{L}\p{M}\x27\x{2019}]+/u', (string) Normalizer::normalize($name, Normalizer::FORM_C)) ?: [];
 
         return array_values(array_map(self::fold(...), array_filter($words, fn (string $word) => preg_match('/[đĐ'.implode('', array_keys(self::WRITTEN_OUT)).']/u', $word) === 1)));
     }
