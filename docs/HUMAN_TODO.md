@@ -36,7 +36,7 @@ The details of each point are further down under its task number. Merge the open
 - R1-22, R2-25, R3-30, R4-30, R5-27, R6-20 (two sittings a week apart), R8-29 (with a trial vote of the board).
 
 **The cutover and going live, in this order**
-- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. Nine of its ten questions are answered; open is question 6, what the concern form of the old website stores (how to look: `docs/CUTOVER.md`, "The old website"). The day is Tuesday, 13 April 2027. Live gets its own folder `ern-live`; `ern-next` is staging. Afterwards delete the column with dates of birth from the old member list.
+- **R1-23 Cutover** (after the ERNC27 decisions are out), with the member import (R1-19). The steps are in `docs/CUTOVER.md`. Its ten questions are answered; the second chair of the board still has to agree to question 5. The day is Tuesday, 13 April 2027. Live gets its own folder `ern-live`; `ern-next` is staging. Afterwards delete the column with dates of birth from the old member list.
 - Then going live per release: R2-26, R3-31, R4-31 (the abstracts import on live), R5-28, R6-21, R8-30.
 
 ## Every run: merge the pull request
@@ -119,7 +119,8 @@ Switch the model to Fable 5.2 with `/model`, then type `/review-architecture`. R
   2. Whether the database server keeps a binary log or a general query log or a slow query log, and for how long (placeholder 30, R8-25).
   3. Whether an SSH command keeps running when the connection drops, for example during `artisan migrate` (R1-46).
   4. The Return-Path of e-mails sent to the concern address (R1-17).
-  5. The sending limit of the mailbox (R1-45; R6-17 is done).
+  5. The sending limit of the mailbox: per 10 minutes, per hour and per day (R1-45; R6-17 is done).
+  6. Why SSH refuses the key for uploads since 22 December 2026, although it is stored as active (send this in early January, if it still fails then).
 - **R1-33 Place for the encrypted backup copy.** Decided on 9 December 2026: Koofr (Slovenia, free plan), on an account registered to an ERN e-mail address, not a personal one. The private key is kept offline by Tobi and one board member (Tobi names who; still open on 21 December 2026). When R1-34 is built: create the Koofr account, make a folder for the copies and an app password in Koofr's settings, and put the WebDAV address, the user and the app password into `ERN_BACKUP_DAV_URL=`, `ERN_BACKUP_DAV_USER=` and `ERN_BACKUP_DAV_PASSWORD=` in `ern-live/shared/.env` on live. Never paste them here. Koofr says on its own site that the first 10 GB are free (Tobi, 9 December 2026); the copies need far less.
   - **How to do it (R1-34 is built):** `docs/DEPLOY.md`, section "Encrypted copy off-site", has every step in plain words: make the key pair on your own computer (type it yourself, never through Claude), put the public line and the three Koofr values into the live `.env`, and hand the private key to its keepers.
   - **Test on staging first (decided 9 December 2026).** You may fill the four lines on staging with a throwaway key pair and a separate Koofr test folder (staging has invented members only). Throw both away before the cutover: delete the four lines in staging's `.env`, the test folder and the throwaway private key file.

@@ -45,7 +45,7 @@ The names of the menus at all-inkl may differ a little from the words here. They
 | 3 | Which day? | **Answered 26 December 2026: Tuesday, 13 April 2027** |
 | 4 | Invitations on the same day or the next morning? | **Answered 24 December 2026: the next morning,** after the first night's backup |
 | 5 | Who is the second admin, the second keeper of the backup key, and the helper on the day? | **Planned 24 December 2026: the second chair of the board for all three.** They still have to agree |
-| 6 | What do the forms of the old website store: applications, concern reports, reviews? | **Partly answered 26 December 2026:** the submissions are stored in WordPress. The membership applications are not in WordPress: "Become a Member" leads to a Google form. Still open: the concern form (page `/concern/`). See "The old website". **Concern reports are opened by the Ombudsperson only** |
+| 6 | What do the forms of the old website store: applications, concern reports, reviews? | **Answered 26 December 2026:** the submissions are stored in WordPress. The membership applications are not in WordPress: "Become a Member" leads to a Google form. The concern form only sends an e-mail and stores nothing (answer of Tobi, not checked in the database). **Concern reports are opened by the Ombudsperson only** |
 | 7 | How long is the copy of the old website kept, by whom, and encrypted? | **Answered 26 December 2026:** public pages without a limit. Personal data encrypted, only what is needed, kept by Tobi until 9 February 2028 (90 days after ERNC27 ends), then deleted. The board confirms the date |
 | 8 | What happens to applications that are open on the old website on the day? | **Answered 24 December 2026: decide them before the export.** Later ones apply again |
 | 9 | Build the open tasks R1-46, R1-50 and R1-51 before the move, as the architecture review advises? | Done, all three are built |
@@ -206,9 +206,7 @@ Decided so far:
 
 - The copy with personal data is encrypted, kept by Tobi and deleted on 9 February 2028. The board confirms this date.
 
-Not decided: what the concern form stores (question 6). A full copy of the database may hold dates of birth or concern reports that the privacy policy says ERN does not have. Answer this before step 25. Claude never sees this data.
-
-**How to find out, without opening an entry:** sign in to the old WordPress as an admin and read only the names in the menu on the left. Is there one for concerns or reports? Do not open it. Tell Claude the names of the menu entries, never what is in them. If there is none, the form most likely only sends an e-mail: ask whoever built the old website, or the Ombudsperson whether they get the reports by e-mail.
+The concern form sends its reports by e-mail only. A full copy of the database may still hold dates of birth. Before step 25, read only the names in the menu on the left of the old WordPress: if one of them is about concerns or reports after all, do not open it, stop and ask the Ombudsperson. Claude never sees this data.
 
 ## The rehearsal
 
