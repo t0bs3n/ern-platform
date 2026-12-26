@@ -80,7 +80,7 @@ Every abstract is peer-reviewed by the ERNC27 Scientific Committee. The outcome 
 | Date | Milestone |
 |---|---|
 | Monday 2 November 2026 | Call for Abstracts published; submissions open |
-| Monday 4 January 2027 | Deadline for presentation and poster abstracts, panel proposals, and workshop proposals (end of the day, anywhere on Earth) |
+| Sunday 31 January 2027 | Extended deadline for presentation and poster abstracts, panel proposals, and workshop proposals (end of the day, anywhere on Earth) |
 | Monday 15 March 2027 | Decisions sent to the corresponding author |
 | Wednesday 31 March 2027 | Revised abstracts due (where revisions were requested), by e-mail to ernc@esportsresearch.net |
 | Saturday 3 April 2027 | Conference registration opens |

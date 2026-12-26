@@ -25,8 +25,8 @@ The names of the menus at all-inkl may differ a little from the words here. They
 
 | Date | What |
 |---|---|
-| Before 4 January 2027 | The call on the old website says that the deadline is the end of the day anywhere on Earth, and that revised abstracts go to ernc@esportsresearch.net |
-| 5 January 2027, 13:00 German time | Close the old form at this time or later. The call ends at 12:59 |
+| Before 4 January 2027 | The call on the old website says that the deadline is extended to 31 January 2027, end of the day anywhere on Earth, and that revised abstracts go to ernc@esportsresearch.net |
+| 1 February 2027, 13:00 German time | Close the old form at this time or later. The call ends at 12:59 |
 | 15 March 2027 | ERNC27 decisions, made by hand or on the old website |
 | 28 March 2027 | The clocks change. Do not move in this week |
 | 31 March 2027 | Revised abstracts by e-mail. The move does not have to wait for them |

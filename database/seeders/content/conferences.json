@@ -12,7 +12,7 @@
     "status": "upcoming",
     "timezone": "America/New_York",
     "time_label": "Raleigh time",
-    "submission_deadline_at": "2027-01-05 11:59:00",
+    "submission_deadline_at": "2027-02-01 11:59:00",
     "intro": "Esports has always lived in three worlds at once, especially in education. It is a field of research that has produced its own handbooks, journals, and degree programs in little more than a decade; it is a competitive practice that spans from the scholastic leagues to world championships; and it is a community of players, fans, organizers, clubs, universities, and cities. These three worlds, however, meet less often than they should.\n\nNC State’s motto, Think & Do, describes the task ERNC27 sets itself. We invite contributions that think about esports, contributions that do something with it, and, above all, those that do both. Three questions run through the conference:\n\n- What can research learn from esports competition and community, and what does it owe them in return?\n- How do esports competitive structures, from collegiate programs to professional circuits, shape the communities around them?\n- When esports research, competition, and community converge, what makes that convergence last?\n",
     "key_dates": [
       {
@@ -21,7 +21,7 @@
       },
       {
         "label": "Abstract deadline",
-        "date": "2027-01-04"
+        "date": "2027-01-31"
       },
       {
         "label": "Decisions",

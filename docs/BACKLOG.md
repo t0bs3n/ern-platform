@@ -916,6 +916,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The start content, a migration for servers that already loaded it (only where nobody changed the text or the list), and one sentence on the concern page. See `docs/briefs/R1-89.md`.
 - Test: The new content, the migration on old content, and that changed content stays.
 
+### [x] R1-91 The ERNC27 call runs until 31 January 2027 (2026-12-26)
+- Needs: R1-68
+- Can: The platform shows the extended deadline in the call, the key dates, the events and the Submit tab.
+- Do: The start content and a migration for servers that already loaded it (only values nobody changed).
+- Test: The new date, the migration on old content, the moment of closing, and that changed content stays.
+
 ### [x] R1-90 Five small points of the third check (2026-12-26)
 - Needs: R1-89
 - Can: An author never gets the same decision twice because the mail server or the database did not answer in time. A corrected first name ends the connection with the other person in the atlas.

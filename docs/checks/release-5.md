@@ -112,7 +112,7 @@ Sign in as E.
 |---|---|---|---|
 | 24 | **T:** in the list press "Create abstract drafts from the accepted submissions", then "Create the abstract drafts". Go back to the list, press "Download the accepted abstracts (CSV)". Open the file in Excel with "Data", "From Text/CSV" (comma, UTF-8), or in Numbers. In Excel do not double-click it: that can show everything in one column. | "Created 2 abstract drafts. Check each one before you publish it." T's own abstract is missing in both, and the page says so. The name of the file ends in `not-complete`. The file has two rows, with the revised text and without e-mail addresses. "Zoë Müller" and "Universität" look right. Delete the file afterwards. | `#admin` |
 | 25 | **T:** open TEST28-002 and look for "Delete this submission". **A:** open it, press the link, type the password if the site asks, and delete it. Open the link from Z's last e-mail. | T does not have the link. A reads what goes with it, then "The submission is deleted." The link does not work anymore. | none (new) |
-| 26 | **T:** open "Edit" at TEST28, take away the tick "Take submissions on this site" and save. **Visitor:** open ERNC27 and its tab "Submit". | **Until 4 January 2027** ERNC27's tab leads to the form on the current website. **After that day** it says "The call is closed." and since when, with the address for questions. | `#ernc27` (Submit) |
+| 26 | **T:** open "Edit" at TEST28, take away the tick "Take submissions on this site" and save. **Visitor:** open ERNC27 and its tab "Submit". | **Until 31 January 2027** ERNC27's tab leads to the form on the current website. **After that day** it says "The call is closed." and since when, with the address for questions. | `#ernc27` (Submit) |
 
 ## The e-mails
 
