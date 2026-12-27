@@ -47,9 +47,9 @@ final class AbstractImportFile
      * Rows are numbered as a spreadsheet shows them: the column-name row is 1. `rows` are the rows to import,
      * `existing` the rows whose ID is on the platform already (skipped, not a problem). Each row holds the
      * fields of the abstract plus `position`, `names_note` and `place` (its place in the program, or null).
-     * `late` are the existing rows that get a place now; `places`, `already`, `rooms` and `sessions` are the counts of the program.
+     * `late` are the existing rows that get a place now, `late_ids` their abstracts; `places`, `already`, `rooms` and `sessions` are the counts of the program.
      *
-     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, existing: list<int>, empty: int, records: int, notes: list<int>, late: array<int, array<string, mixed>>, places: int, already: int, rooms: int, sessions: int, found: array<int, array{?int, ?int}>}
+     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, existing: list<int>, empty: int, records: int, notes: list<int>, late: array<int, array<string, mixed>>, late_ids: array<int, int>, places: int, already: int, rooms: int, sessions: int, found: array<int, array{?int, ?int}>}
      *
      * @throws MemberImportException when the file cannot be used at all
      */
@@ -128,12 +128,12 @@ final class AbstractImportFile
 
         return ['rows' => $rows, 'problems' => $problems, 'existing' => $existing, 'empty' => $parsed['empty'],
             'records' => $parsed['records'], 'notes' => $notes,
-            'late' => array_intersect_key($late, $places), 'places' => count($places), 'already' => $already, 'rooms' => $program['rooms'], 'sessions' => $program['sessions'], 'found' => $program['found']];
+            'late' => array_intersect_key($late, $places), 'late_ids' => array_map(fn (array $values) => $here[mb_strtolower(trim($values['ref']))]->id, array_intersect_key($late, $places)), 'places' => count($places), 'already' => $already, 'rooms' => $program['rooms'], 'sessions' => $program['sessions'], 'found' => $program['found']];
     }
 
     /**
-     * What the trial run has shown and the import must find again (R1-93): the new talks, the talks that get a place with the session
-     * and the room of it, and whether that place shows at once. A talk that the team took out or deleted since then would otherwise come back.
+     * What the trial run has shown and the import must find again (R1-93): the new talks, the talks that get a place (by id: another
+     * talk can have the same ID by now) with the session and the room of it, and whether that place shows at once. A talk that the team took out or deleted since then would otherwise come back.
      *
      * @param  array<string, mixed>  $file
      * @return array<string, mixed>
@@ -141,7 +141,7 @@ final class AbstractImportFile
     public static function plan(Conference $conference, array $file): array
     {
         return ['conference' => $conference->id, 'public' => $file['places'] > 0 && $conference->program_published_at !== null,
-            'new' => array_keys($file['rows']), 'late' => array_keys($file['late']), 'places' => $file['found']];
+            'new' => array_keys($file['rows']), 'late' => $file['late_ids'], 'places' => $file['found']];
     }
 
     /** The refs of this conference, lower case and trimmed. @return list<string> */

@@ -940,6 +940,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The four findings on `85f7fc9` and the same faults in other places, see `docs/briefs/R1-93.md`. No migration.
 - Test: The four supplied tests, made permanent, and tests for the other places.
 
+### [x] R1-94 The four findings of the review of R1-93 (2026-12-27)
+- Needs: R1-93
+- Can: An import also notices what somebody changes while it runs. Two backups never share a second in their names.
+- Do: The four findings on `ef0e24e` and the same fault in the import of literature, see `docs/briefs/R1-94.md`. No migration.
+- Test: The four supplied tests, made permanent, and tests for the other places.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

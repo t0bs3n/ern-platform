@@ -343,3 +343,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-27 R1-92: The five findings of an independent test report are repaired: old uploads are refused, slides and early applications survive a wrong restore, and an import takes only the file of its trial run, with every row complete.
 - 2026-12-27 Security update: nesbot/carbon 3.17.0 for the two advisories published on 26 December 2026 (composer audit was red).
 - 2026-12-27 R1-93: An import stops when its rows would now lead to another member, entry or talk than in the trial run, and a restore can never overwrite the backup it restores.
+- 2026-12-27 R1-94: An import also stops when a change in the very moment it starts would lead a row to another talk or entry, or when the program is published then, and two backups never share a second in their names.

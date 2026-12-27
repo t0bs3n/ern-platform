@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\MakesLiteratureFiles;
+use Tests\Support\WatchesLocks;
 use Tests\TestCase;
 
 /** R9-09: ern:import-literature works. Every title and person is invented. */
@@ -25,6 +26,7 @@ class ImportLiteratureWorksTest extends TestCase
 {
     use MakesLiteratureFiles;
     use RefreshDatabase;
+    use WatchesLocks;
 
     protected function setUp(): void
     {
@@ -666,5 +668,14 @@ class ImportLiteratureWorksTest extends TestCase
         $this->assertSame(0, Artisan::call('ern:import-literature', ['part' => 'works']), Artisan::output());
         $this->assertSame($second->id, $this->w('w2')->id);
         $this->assertSame(2, Publication::count());
+    }
+
+    /** Otherwise an entry corrected in between would get the people and the id of another work, and keep them. */
+    public function test_the_import_locks_the_entries_before_it_looks_at_them(): void
+    {
+        $this->entry();
+        $this->assertSame(0, $this->import('works', [$this->work()], true)[0]);
+
+        $this->assertLocksFirst(['publications'], fn () => $this->imported('works', [$this->work()]));
     }
 }

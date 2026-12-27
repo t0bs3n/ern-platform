@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\HadATrialRun;
+use Tests\Support\WatchesLocks;
 use Tests\TestCase;
 
 /**
@@ -29,7 +30,7 @@ use Tests\TestCase;
  */
 class ImportAbstractsTest extends TestCase
 {
-    use HadATrialRun, RefreshDatabase;
+    use HadATrialRun, RefreshDatabase, WatchesLocks;
 
     private const HEADER = ['ID', 'Conference', 'Status', 'Title', 'Format', 'Authors (byline)', 'Abstract', 'Keywords', 'References', 'Page', 'Session details'];
 
@@ -815,7 +816,7 @@ class ImportAbstractsTest extends TestCase
     {
         $this->place($this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1']]));
         $change = null;
-        // The first query of the import itself locks the conference; just before it, somebody else saves.
+        // The command has read the file. The first query of the transaction locks the conference; just before it, somebody else saves.
         Event::listen(TransactionBeginning::class, function () use (&$change) {
             if ($change !== null) {
                 [$run, $change] = [$change, null];
@@ -839,7 +840,7 @@ class ImportAbstractsTest extends TestCase
         $this->assertTrue($this->fileIsThere());
     }
 
-    public function test_an_abstract_hidden_or_placed_after_the_check_is_left_alone(): void
+    public function test_an_abstract_hidden_or_placed_after_the_check_stops_the_import(): void
     {
         $file = $this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1'], ['Session details' => 'Session 1; 2027-10-29; 09:20-09:40; Room 1'], ['Session details' => 'Session 1; 2027-10-29; 09:40-10:00; Room 1']]);
         $this->place($file);
@@ -860,9 +861,11 @@ class ImportAbstractsTest extends TestCase
 
         [$code, $out] = $this->importRun();
 
-        $this->assertSame(0, $code, $out);
-        $this->assertSame(['ERNC27-002', 'ERNC27-003'], ConferenceSlot::query()->orderBy('starts_at')->get()->map(fn ($slot) => $slot->conferenceAbstract->ref)->all());
-        $this->assertSame('07:30', ConferenceSlot::query()->orderBy('starts_at')->first()->starts_at->format('H:i'));
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform', $out);
+        $this->assertTrue($this->fileIsThere());
+        // The change above is made inside the transaction of the import here, so it is taken back with it.
+        $this->assertSame(['ERNC27-003'], ConferenceSlot::query()->get()->map(fn ($slot) => $slot->conferenceAbstract->ref)->all());
     }
 
     public function test_a_published_abstract_that_gets_its_place_later_shows_in_a_public_program(): void
@@ -1136,6 +1139,89 @@ class ImportAbstractsTest extends TestCase
         $this->assertSame(1, $code, $out);
         $this->assertStringContainsString('Since the trial run, something changed on the platform', $out);
         $this->assertSame([1, 1, 1], [ConferenceAbstract::count(), ConferenceSlot::count(), ConferenceSession::count()]);
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** A is deleted after the trial run, and an accepted submission with the same number becomes an abstract (R1-94). */
+    public function test_a_program_place_cannot_move_to_a_replacement_abstract(): void
+    {
+        $this->place($this->many([['Title' => 'Invented talk A']]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $this->assertSame(0, $this->importRun(['--dry-run' => false])[0]);
+        $a = ConferenceAbstract::sole();
+        $this->place($this->many([[
+            'Title' => 'Invented talk A',
+            'Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1',
+        ]]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+
+        $b = $a->replicate();
+        $a->delete();
+        $b->forceFill(['id' => $a->id + 100, 'title' => 'Invented talk B'])->save();
+        $this->assertSame($a->ref, $b->ref);
+        $this->assertNotSame($a->id, $b->id);
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(0, ConferenceSlot::count(), $out);
+        $this->assertSame(1, $code, $out);
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** The program is published after the command has read the conference and before it locks it (R1-94). */
+    public function test_publication_just_before_the_conference_lock_stops_placement(): void
+    {
+        $this->place($this->many([[]]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $this->assertSame(0, $this->importRun(['--dry-run' => false])[0]);
+        ConferenceAbstract::sole()->forceFill(['status' => ConferenceAbstract::PUBLISHED])->save();
+        $this->assertNull($this->conference->fresh()->program_published_at);
+        $this->place($this->many([[
+            'Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1',
+        ]]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $published = false;
+        Event::listen(TransactionBeginning::class, function () use (&$published) {
+            if (! $published) {
+                $published = true;
+                DB::table('conferences')->where('id', $this->conference->id)
+                    ->update(['program_published_at' => now()]);
+            }
+        });
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertTrue($published);
+        $this->assertSame(0, ConferenceSlot::count(), $out);
+        $this->assertSame(1, $code, $out);
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    public function test_the_import_locks_the_program_before_it_looks_at_it(): void
+    {
+        $this->place($this->many([['Session details' => 'Session 1; 2027-10-29; 09:00-09:20; Room 1']]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+
+        $this->assertLocksFirst(['conferences', 'conference_sessions', 'conference_rooms', 'conference_abstracts'], function (): void {
+            $this->assertSame(0, $this->importRun(['--dry-run' => false])[0]);
+        });
+    }
+
+    /** Between the reading of the file and the lock, somebody makes a talk with the ID of a new row: its text must not get lost without a word. */
+    public function test_a_new_row_whose_id_is_taken_just_before_the_lock_stops_the_import(): void
+    {
+        $this->place($this->many([['Title' => 'Invented talk A']]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $made = false;
+        Event::listen(TransactionBeginning::class, function () use (&$made): void {
+            if (! $made) {
+                $made = true;
+                ConferenceAbstract::factory()->create(['conference_id' => $this->conference->id, 'ref' => 'ERNC27-001', 'title' => 'Invented talk B']);
+            }
+        });
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertTrue($made);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform', $out);
         $this->assertTrue($this->fileIsThere());
     }
 }

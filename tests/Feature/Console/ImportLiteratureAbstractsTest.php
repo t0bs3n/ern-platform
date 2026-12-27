@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\MakesLiteratureFiles;
+use Tests\Support\WatchesLocks;
 use Tests\TestCase;
 
 /** R9-10: ern:import-literature abstracts. Every title and person is invented. */
@@ -24,6 +25,7 @@ class ImportLiteratureAbstractsTest extends TestCase
 {
     use MakesLiteratureFiles;
     use RefreshDatabase;
+    use WatchesLocks;
 
     private Conference $conference;
 
@@ -447,5 +449,11 @@ class ImportLiteratureAbstractsTest extends TestCase
         $this->talk(['title' => 'A talk that is in no row']);
         $this->assertSame(0, Artisan::call('ern:import-literature', ['part' => 'abstracts']), Artisan::output());
         $this->assertSame(['survey', 'a00001'], [$talk->fresh()->method, $talk->fresh()->literature_id]);
+    }
+
+    public function test_the_import_locks_the_talks_before_it_looks_at_them(): void
+    {
+        $this->talk();
+        $this->assertLocksFirst(['conference_abstracts'], fn () => $this->imported('abstracts', [$this->abstractRow()]));
     }
 }

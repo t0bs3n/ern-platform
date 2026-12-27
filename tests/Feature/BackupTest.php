@@ -1508,4 +1508,31 @@ class BackupTest extends TestCase
         $this->assertSame('Bea', $member->fresh()->first_name);
         $this->assertFalse(app()->isDownForMaintenance());
     }
+
+    /** Both kinds of backup share the seconds, also while the other one is still being written (R1-94). */
+    public function test_an_in_progress_unsure_copy_reserves_its_second_for_both_prefixes(): void
+    {
+        Sleep::fake();
+        $this->travelTo('2027-02-03 01:30:00');
+        $disk = Storage::disk('backups');
+        $part = 'unsure-2027-02-03-013000.sql.gz.part';
+        $disk->put($part, 'another writer');
+
+        $this->artisan('ern:backup-database', ['--no-prune' => true])->assertSuccessful();
+        $this->assertSame('another writer', $disk->get($part));
+        $disk->assertMissing('db-2027-02-03-013000.sql.gz');
+        $disk->assertExists('db-2027-02-03-013001.sql.gz');
+    }
+
+    public function test_an_unsure_backup_waits_for_the_second_of_a_backup_that_is_being_written(): void
+    {
+        Sleep::fake();
+        $this->travelTo('2027-02-03 01:30:00');
+        $disk = Storage::disk('backups');
+        $disk->put('db-2027-02-03-013000.sql.gz.part', 'another writer');
+
+        $this->artisan('ern:backup-database', ['--no-prune' => true, '--unsure' => true])->assertSuccessful();
+        $this->assertSame(['db-2027-02-03-013000.sql.gz.part', 'unsure-2027-02-03-013001.sql.gz'], $this->backups());
+        $this->assertSame('another writer', $disk->get('db-2027-02-03-013000.sql.gz.part'));
+    }
 }
