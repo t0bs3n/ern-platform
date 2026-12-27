@@ -83,7 +83,7 @@ class ImportAbstracts extends Command
             return self::FAILURE;
         }
         if ($dry) {
-            return $this->noteTrialRun(AbstractImportFile::PATH) ? self::SUCCESS : self::FAILURE;
+            return $this->noteTrialRun(AbstractImportFile::PATH, AbstractImportFile::plan($conference, $file)) ? self::SUCCESS : self::FAILURE;
         }
 
         return $this->import($conference, $file);
@@ -159,8 +159,8 @@ class ImportAbstracts extends Command
 
         try {
             DB::transaction(function () use ($conference, $file, &$current, &$created, &$withheld, &$skipped, &$program) {
-                if (! TrialRun::use(AbstractImportFile::PATH)) {
-                    throw new MemberImportException(TrialRun::MISSING);
+                if (! TrialRun::use(AbstractImportFile::PATH, AbstractImportFile::plan($conference, $file))) {
+                    throw new MemberImportException(TrialRun::refusal(AbstractImportFile::PATH));
                 }
                 $created = 0;
                 $withheld = 0;
@@ -221,6 +221,10 @@ class ImportAbstracts extends Command
                 }
                 ksort($talks);
                 $program = ImportPlaces::save($locked, $talks, $current);
+                // A session or room renamed in this very moment: the talk would stand in a second one of the old name (R1-93).
+                if ([$program['rooms'], $program['sessions']] !== [$file['rooms'], $file['sessions']]) {
+                    throw new MemberImportException(TrialRun::CHANGED);
+                }
 
                 if ($created > 0 || $program['talks'] > 0) {
                     ContentLog::write(ContentLog::KIND_CONFERENCE, ContentLog::IMPORTED, null, $locked->id);

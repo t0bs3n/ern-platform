@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 
 /**
  * Saves the whole database into private storage (R0-12): storage/app/backups/db-<date>.sql.gz.
@@ -38,6 +39,9 @@ class BackupDatabase extends Command
      * Its own name keeps it out of everything that looks for a backup: "latest", the System page, the off-site copy, the restore by name.
      */
     public const UNSURE_PATTERN = '/^unsure-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz$/';
+
+    /** How many seconds in a row may be taken before a backup gives up. */
+    private const NAME_TRIES = 10;
 
     /** The System page warns when the newest backup is older than this (R1-39). */
     public const WARN_AFTER_HOURS = 26;
@@ -63,9 +67,8 @@ class BackupDatabase extends Command
     {
         $disk = Storage::disk('backups');
         $unsure = $this->option('unsure') || app(UnfinishedRestore::class)->exists();
-        $name = ($unsure ? 'unsure-' : 'db-').now()->utc()->format('Y-m-d-His').'.sql.gz';
         $step = 'folder';
-        $path = null;
+        $part = null;
         $umask = null;
 
         try {
@@ -75,12 +78,14 @@ class BackupDatabase extends Command
                 return self::SUCCESS;
             }
             $disk->makeDirectory('');
-            $path = $disk->path($name);
-
             // Only the owner may read a backup, from its first byte on: it holds personal data.
             $umask = umask(0077);
             $step = 'write';
-            $out = gzopen($path.'.part', 'wb6');
+            $name = $this->reserveName($unsure ? 'unsure-' : 'db-');
+            $path = $disk->path($name);
+            $part = $path.'.part';
+            $this->stopForRestore($unsure);
+            $out = gzopen($part, 'wb6');
             try {
                 app(SqlDumper::class)->dump($out);
                 $step = 'finish';
@@ -93,14 +98,16 @@ class BackupDatabase extends Command
             }
             // Read it back once: only a complete file becomes a backup.
             $step = 'check';
-            $in = gzopen($path.'.part', 'rb');
+            $in = gzopen($part, 'rb');
             try {
                 app(SqlDumper::class)->verify($in);
             } finally {
                 gzclose($in);
             }
+            $this->stopForRestore($unsure);
             $step = 'keep';
-            rename($path.'.part', $path);
+            rename($part, $path);
+            $part = null;
 
             $step = 'prune';
             $deleted = $this->option('no-prune') ? 0 : $this->prune();
@@ -133,9 +140,9 @@ class BackupDatabase extends Command
                 }
             }
         } catch (\Throwable $e) {
-            // A half-written file would hold personal data that the 30-day clean-up never finds.
-            if ($path !== null && is_file($path.'.part')) {
-                unlink($path.'.part');
+            // A half-written file would hold personal data that the 30-day clean-up never finds. $part is set only while the file is ours.
+            if ($part !== null && is_file($part)) {
+                unlink($part);
             }
             // The admins hear about it. The exception is thrown again: the restore (R1-32) knows
             // that its safety copy failed only by this exception, so it must never become an exit code.
@@ -150,6 +157,55 @@ class BackupDatabase extends Command
         $this->info('Saved '.$name.' ('.number_format((int) filesize($path) / 1024, 0).' KB). Deleted '.$deleted.' old backup(s).');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * A restore can have emptied the database since the start of this run (R1-93), while it waited for its name or while it read the
+     * tables. Such a file must not become the newest backup.
+     */
+    private function stopForRestore(bool $unsure): void
+    {
+        if (! $unsure && app(UnfinishedRestore::class)->exists()) {
+            throw new \RuntimeException('A restore started while this backup was made.');
+        }
+    }
+
+    /**
+     * Reserves the name of this second, or of the next free one (R1-93). Two backups can start within one second, most importantly the
+     * safety copy of a restore: under the same name it would replace the backup that is being restored. The half-written file is the
+     * reservation. It is created only if it does not exist, and the finished names are looked at after that: whoever renames a file to
+     * its finished name had the reservation until then. A second is also taken when a finished file of the other kind ("db-" or "unsure-")
+     * has it, because docs/DEPLOY.md tells how to rename one to the other. A later second is waited for: a restore compares the time in
+     * the name with what members did, so a name must never be ahead of the reading.
+     */
+    private function reserveName(string $prefix): string
+    {
+        $disk = Storage::disk('backups');
+        $second = now()->utc()->toImmutable();
+        for ($try = 0; $try < self::NAME_TRIES; $try++, $second = $second->addSecond()) {
+            $stamp = $second->format('Y-m-d-His').'.sql.gz';
+            $part = $disk->path($prefix.$stamp.'.part');
+            $reserved = @fopen($part, 'x');
+            if ($reserved === false) {
+                if (! is_writable(dirname($part))) {
+                    throw new \RuntimeException('The backup file could not be created.');
+                }
+
+                continue;
+            }
+            fclose($reserved);
+            clearstatcache();
+            if (! file_exists($disk->path('db-'.$stamp)) && ! file_exists($disk->path('unsure-'.$stamp))) {
+                if ($try > 0) {
+                    Sleep::until($second);
+                }
+
+                return $prefix.$stamp;
+            }
+            unlink($part);
+        }
+
+        throw new \RuntimeException('There is no free name for the backup file.');
     }
 
     /** A fixed e-mail to every admin (R1-39). It never hides the failure itself: errors here are logged with ids only. */

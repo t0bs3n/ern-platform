@@ -62,13 +62,13 @@ class ImportPublications extends Command
             return self::FAILURE;
         }
         if ($dry) {
-            return $this->noteTrialRun(PublicationImportFile::PATH) ? self::SUCCESS : self::FAILURE;
+            return $this->noteTrialRun(PublicationImportFile::PATH, PublicationImportFile::plan($file)) ? self::SUCCESS : self::FAILURE;
         }
 
         return $this->import($file);
     }
 
-    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, empty: int, records: int}  $file */
+    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, known: array<int, int>, empty: int, records: int}  $file */
     private function report(array $file, bool $dry): void
     {
         $this->line('Rows read: '.$file['records']);
@@ -105,7 +105,7 @@ class ImportPublications extends Command
         $this->problems($file['problems']);
     }
 
-    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, empty: int, records: int}  $file */
+    /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, known: array<int, int>, empty: int, records: int}  $file */
     private function import(array $file): int
     {
         $current = 0;
@@ -115,14 +115,14 @@ class ImportPublications extends Command
 
         try {
             DB::transaction(function () use ($file, &$current, &$created, &$completed, &$skipped) {
-                if (! TrialRun::use(PublicationImportFile::PATH)) {
-                    throw new MemberImportException(TrialRun::MISSING);
+                if (! TrialRun::use(PublicationImportFile::PATH, PublicationImportFile::plan($file))) {
+                    throw new MemberImportException(TrialRun::refusal(PublicationImportFile::PATH));
                 }
                 $created = 0;
                 $completed = 0;
                 $skipped = count($file['existing']) + count($file['ambiguous']) + count($file['other_doi']) + count($file['twice']);
 
-                // The same checks again, now inside the transaction: an entry added since the trial run is skipped.
+                // The same checks again, now inside the transaction: an entry added in this very moment is skipped.
                 $have = PublicationImportFile::existingKeys();
 
                 foreach ($file['rows'] as $number => $values) {

@@ -57,6 +57,12 @@ final class ImportLinks
         ];
     }
 
+    /** Nothing for the note of the trial run (R1-93): this part replaces the whole table, and an id leads to one work only. @return array<string, mixed> */
+    public function decided(): array
+    {
+        return [];
+    }
+
     /**
      * Inside a transaction. Never truncate(): on the server it cannot be taken back.
      *

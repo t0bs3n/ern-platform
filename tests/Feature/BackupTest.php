@@ -39,6 +39,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 /** R0-12: the nightly database backup and the restore. */
@@ -1348,5 +1351,161 @@ class BackupTest extends TestCase
         $this->assertSame([$file, 'unsure-2027-02-03-023000.sql.gz'], $this->backups());
         $this->assertStringContainsString(bin2hex('kept-word'), $this->lines('unsure-2027-02-03-023000.sql.gz'));
         $this->assertSame(['Ada'], User::query()->pluck('first_name')->all());
+    }
+
+    /** R1-93, from an independent report: both files would have had the name of the same second. */
+    public function test_a_safety_copy_cannot_replace_the_selected_backup(): void
+    {
+        Sleep::fake();
+        $this->travelTo('2027-02-03 01:30:00');
+        $member = User::factory()->create(['first_name' => 'Ada']);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        $bytes = Storage::disk('backups')->get($file);
+        $member->forceFill(['first_name' => 'Bea'])->save();
+
+        $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
+            ->expectsOutputToContain('The state before the restore is saved as db-2027-02-03-013001.sql.gz.')
+            ->assertSuccessful();
+
+        $this->assertTrue($bytes === Storage::disk('backups')->get($file), 'The restore changed its own source file.');
+        $this->assertSame([$file, 'db-2027-02-03-013001.sql.gz'], $this->backups());
+        $this->assertSame('Ada', $member->fresh()->first_name);
+        // The newest backup is the state from before the restore, as always: the way back.
+        $this->artisan('ern:restore-backup', ['file' => 'latest', '--force' => true])->assertSuccessful();
+        $this->assertSame('Bea', $member->fresh()->first_name);
+    }
+
+    /** A second is taken by a finished file of both kinds and by one that somebody else is still writing, which is never touched. */
+    public function test_a_backup_takes_the_next_free_second_and_leaves_the_files_of_others_alone(): void
+    {
+        Sleep::fake();
+        $this->travelTo('2027-02-03 01:30:00');
+        $disk = Storage::disk('backups');
+        $others = ['db-2027-02-03-013000.sql.gz', 'unsure-2027-02-03-013001.sql.gz', 'db-2027-02-03-013002.sql.gz.part'];
+        foreach ($others as $name) {
+            $disk->put($name, 'of somebody else');
+        }
+
+        $this->artisan('ern:backup-database', ['--no-prune' => true])->expectsOutputToContain('Saved db-2027-02-03-013003.sql.gz')->assertSuccessful();
+        // It waits until that second has come: a restore compares the time in the name with what members did.
+        Sleep::assertSlept(fn ($duration) => (int) round($duration->totalSeconds) === 3);
+        foreach ($others as $name) {
+            $this->assertSame('of somebody else', $disk->get($name));
+        }
+        $this->assertCount(4, $disk->files());
+
+        // A backup that fails deletes its own half-written file only.
+        $this->mock(SqlDumper::class)->shouldReceive('dump')->andThrow(new \RuntimeException('broken'));
+        try {
+            Artisan::call('ern:backup-database', ['--no-prune' => true]);
+            $this->fail('The backup must fail.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('broken', $e->getMessage());
+        }
+        $this->assertCount(4, $disk->files());
+        $this->assertSame('of somebody else', $disk->get($others[2]));
+    }
+
+    public function test_a_backup_without_a_free_name_fails_and_a_restore_then_changes_nothing(): void
+    {
+        $this->travelTo('2027-02-03 01:30:00');
+        $member = User::factory()->create(['first_name' => 'Ada']);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        $member->forceFill(['first_name' => 'Bea'])->save();
+        for ($i = 1; $i < 10; $i++) {
+            Storage::disk('backups')->put('unsure-2027-02-03-0130'.sprintf('%02d', $i).'.sql.gz', 'x');
+        }
+        $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
+            ->expectsOutputToContain('The safety copy could not be saved (RuntimeException). Nothing was changed.')->assertFailed();
+        $this->assertSame('Bea', $member->fresh()->first_name);
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    /** A restore empties the database while the nightly backup waits for its name, or while it reads the tables. */
+    #[DataProvider('momentsOfARestore')]
+    public function test_a_backup_is_not_kept_when_a_restore_started_meanwhile(bool $whileWaiting): void
+    {
+        Mail::fake();
+        $this->travelTo('2027-02-03 01:30:00');
+        User::factory()->withRoles(Role::Admin)->create();
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $before = $this->backups();
+        $restore = fn () => app(UnfinishedRestore::class)->begin($before[0]);
+        Sleep::fake();
+        $real = new SqlDumper;
+        $this->mock(SqlDumper::class, function ($mock) use ($real, $restore, $whileWaiting): void {
+            $mock->shouldReceive('verify')->andReturnUsing(fn ($in) => $real->verify($in));
+            $mock->shouldReceive('dump')->times($whileWaiting ? 0 : 1)->andReturnUsing(function ($out) use ($real, $restore): void {
+                $real->dump($out);
+                $restore();
+            });
+        });
+        if ($whileWaiting) {
+            Sleep::whenFakingSleep($restore);
+        }
+        try {
+            Artisan::call('ern:backup-database', ['--no-prune' => true]);
+            $this->fail('The backup must fail.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('A restore started while this backup was made.', $e->getMessage());
+        } finally {
+            app(UnfinishedRestore::class)->finish();
+        }
+        $this->assertSame($before, Storage::disk('backups')->files());
+        Mail::assertSent(BackupFailed::class);
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function momentsOfARestore(): array
+    {
+        return ['while it waits for its name' => [true], 'while it reads' => [false]];
+    }
+
+    /** The nightly clean-up deletes the oldest backup right after the restore has checked it. */
+    public function test_a_backup_deleted_after_its_check_is_still_restored(): void
+    {
+        $member = User::factory()->create(['first_name' => 'Ada']);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        $member->forceFill(['first_name' => 'Bea'])->save();
+        $this->travel(1)->minutes();
+        DB::listen(function () use ($file): void {
+            if (app(UnfinishedRestore::class)->exists() && Storage::disk('backups')->exists($file)) {
+                Storage::disk('backups')->delete($file);
+            }
+        });
+
+        $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])->assertSuccessful();
+        Storage::disk('backups')->assertMissing($file);
+        $this->assertSame('Ada', $member->fresh()->first_name);
+    }
+
+    /** Whatever the reason: no new file, no wipe. */
+    public function test_a_restore_without_a_new_safety_copy_changes_nothing(): void
+    {
+        $member = User::factory()->create(['first_name' => 'Ada']);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        $member->forceFill(['first_name' => 'Bea'])->save();
+        // The command says that it worked, and there is no file.
+        Artisan::swap(new class(Artisan::getFacadeRoot())
+        {
+            public function __construct(private Kernel $kernel) {}
+
+            /** @param  array<int, mixed>  $arguments */
+            public function __call(string $method, array $arguments): mixed
+            {
+                return $method === 'call' && $arguments[0] === 'ern:backup-database' ? 0 : $this->kernel->{$method}(...$arguments);
+            }
+        });
+
+        $output = new BufferedOutput;
+        $this->assertSame(1, Artisan::call('ern:restore-backup', ['file' => $file, '--force' => true], $output));
+        $this->assertStringContainsString('The safety copy was not found after it was saved. Nothing was changed.', $output->fetch());
+        $this->assertSame([$file], $this->backups());
+        $this->assertSame('Bea', $member->fresh()->first_name);
+        $this->assertFalse(app()->isDownForMaintenance());
     }
 }

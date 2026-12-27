@@ -105,6 +105,21 @@ final class MemberImportFile
         return ['rows' => $rows, 'problems' => $problems, 'existing' => $existing, 'empty' => $empty, 'records' => $row - 1];
     }
 
+    /**
+     * What the trial run has shown and the import must find again (R1-93): which rows become members. A row that was skipped, because its
+     * address was on the platform, would otherwise become a second account when that member takes a new address in between.
+     *
+     * @param  array<int, mixed>  $rows
+     * @return list<int>
+     */
+    public static function plan(array $rows): array
+    {
+        $numbers = array_keys($rows);
+        sort($numbers);
+
+        return $numbers;
+    }
+
     public static function delete(): bool
     {
         return self::csv()->delete();

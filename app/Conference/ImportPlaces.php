@@ -68,13 +68,14 @@ final class ImportPlaces
      * Checks the places against the program as it is.
      *
      * @param  array<int, Place>  $places  by row number
-     * @return array{refused: array<int, string>, rooms: int, sessions: int} the rows that do not fit with their reason, and how many rooms and sessions are new
+     * @return array{refused: array<int, string>, rooms: int, sessions: int, found: array<int, array{?int, ?int}>} the rows that do not fit with their reason, how many rooms and sessions are new, and the ids of the session and the room of each row (null for a new one)
      */
     public static function check(Conference $conference, array $places): array
     {
         $sessions = self::sessions($conference);
         $rooms = self::rooms($conference);
         $refused = [];
+        $ids = [];
         $newRooms = [];
         $newSessions = [];
         foreach ($places as $number => $place) {
@@ -90,9 +91,10 @@ final class ImportPlaces
             if (! $rooms->has(self::name($place['room']))) {
                 $newRooms[self::name($place['room'])] = true;
             }
+            $ids[$number] = [$found?->id, $rooms->get(self::name($place['room']))?->id];
         }
 
-        return ['refused' => $refused, 'rooms' => count($newRooms), 'sessions' => count($newSessions)];
+        return ['refused' => $refused, 'rooms' => count($newRooms), 'sessions' => count($newSessions), 'found' => $ids];
     }
 
     /**

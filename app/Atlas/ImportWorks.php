@@ -69,6 +69,22 @@ final class ImportWorks
     }
 
     /**
+     * Which row leads to which entry, for the note of the trial run (R1-93). Not what is filled and not who objected: both are read
+     * again at the import, and normal work on the site must not stop it.
+     *
+     * @param  array<string, mixed>  $plan
+     * @return array<string, mixed>
+     */
+    public function decided(array $plan): array
+    {
+        $decided = array_intersect_key($plan, array_flip(['known', 'new', 'give_id', 'merged', 'other_id', 'ambiguous']));
+        // By row: an entry that is found another way now is still the same entry.
+        array_walk($decided, fn (array &$list) => ksort($list));
+
+        return $decided + ['people' => array_column($plan['rows'], 'people')];
+    }
+
+    /**
      * Inside a transaction.
      *
      * @param  array<string, mixed>  $plan

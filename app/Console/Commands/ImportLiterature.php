@@ -116,7 +116,7 @@ class ImportLiterature extends Command
             // One try only: after a clash the whole run starts again by hand, with a trial run.
             $plan = DB::transaction(function () use ($import, $file, $dry, $part, $reader, &$done, &$tried): array {
                 $plan = $import->plan($file['rows']);
-                if (! $dry && $file['problems'] === [] && $plan['problems'] === [] && ($plan['refused'] ?? null) === null && ($tried = TrialRun::use($reader::PATH))) {
+                if (! $dry && $file['problems'] === [] && $plan['problems'] === [] && ($plan['refused'] ?? null) === null && ($tried = TrialRun::use($reader::PATH, $import->decided($plan)))) {
                     $done = $import->write($plan);
                     $this->log($part, $done);
                 }
@@ -152,13 +152,13 @@ class ImportLiterature extends Command
             return $this->stays($csv);
         }
         if ($dry) {
-            $noted = $this->noteTrialRun($reader::PATH);
+            $noted = $this->noteTrialRun($reader::PATH, $import->decided($plan));
             $this->stays($csv);
 
             return $noted ? self::SUCCESS : self::FAILURE;
         }
         if (! $tried) {
-            $this->error(TrialRun::MISSING);
+            $this->error(TrialRun::refusal($reader::PATH));
 
             return $this->stays($csv);
         }

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Search\PublicationQuery;
 use App\Search\PublicationSearch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -622,5 +623,48 @@ class ImportLiteratureWorksTest extends TestCase
         }
         $this->imported('works', $rows);
         $this->assertSame(53, Publication::query()->distinct()->count('language'));
+    }
+
+    /** R1-93: a corrected title sends the row to another entry, or makes a second one of a work that is there. */
+    #[DataProvider('correctedEntries')]
+    public function test_a_row_never_moves_to_another_entry_after_the_trial_run(int $entries, string $shown): void
+    {
+        $this->people();
+        $all = array_map(fn () => $this->entry(), range(1, $entries));
+        [$code, $output] = $this->import('works', [$this->work(['people' => 'p1'])], true);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString($shown, $output);
+        $all[0]->forceFill(['title' => 'A corrected title'])->save();
+        $before = $this->everything();
+
+        // The import alone, with the note of the trial run above.
+        $code = Artisan::call('ern:import-literature', ['part' => 'works']);
+        $output = Artisan::output();
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform for the rows of this file. This run changed nothing, and the file stays on the server.', $output);
+        $this->assertSame($before, $this->everything());
+        Storage::disk('local')->assertExists($this->path('works'));
+    }
+
+    /** @return array<string, array{int, string}> */
+    public static function correctedEntries(): array
+    {
+        return ['one of two entries' => [2, '(skipped, check by hand): rows 2'], 'the only entry' => [1, 'New works: 0']];
+    }
+
+    /** The DOI that the team adds after the trial run finds the same entry, so the import needs no new one. */
+    public function test_a_doi_added_after_the_trial_run_does_not_stop_the_import(): void
+    {
+        $this->entry(['title' => 'The first invented study']);
+        $second = $this->entry(['title' => 'The second invented study']);
+        $rows = [$this->work(['literature_id' => 'w1', 'title' => 'The first invented study', 'doi' => '10.1234/first']),
+            $this->work(['literature_id' => 'w2', 'title' => 'The second invented study', 'doi' => '10.1234/second'])];
+        [$code, $output] = $this->import('works', $rows, true);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('by DOI 0, by title 2', $output);
+        $second->forceFill(['doi' => '10.1234/second'])->save();
+        $this->assertSame(0, Artisan::call('ern:import-literature', ['part' => 'works']), Artisan::output());
+        $this->assertSame($second->id, $this->w('w2')->id);
+        $this->assertSame(2, Publication::count());
     }
 }

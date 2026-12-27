@@ -883,4 +883,44 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame(0, $this->importRun(['--dry-run' => false])[0]);
         $this->assertSame(2, Publication::count());
     }
+
+    /** R1-93: the title of an entry is corrected after the trial run. The row would bring the old version back, or land in another entry. */
+    #[DataProvider('correctedEntries')]
+    public function test_a_corrected_entry_after_the_trial_run_stops_the_import(int $entries, string $shown): void
+    {
+        $all = [];
+        for ($i = 0; $i < $entries; $i++) {
+            $all[] = Publication::factory()->create(['title' => 'An invented title', 'year' => 2022, 'doi' => null, 'abstract' => null, 'keywords' => null]);
+        }
+        $this->place($this->csv([$this->row(['abstract' => 'An invented abstract.'])]));
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString($shown, $out);
+        $all[0]->forceFill(['title' => 'A corrected title'])->save();
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform for the rows of this file. This run changed nothing, and the file stays on the server.', $out);
+        $this->assertSame([$entries, 0], [Publication::count(), Publication::query()->whereNotNull('abstract')->count()]);
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** @return array<string, array{int, string}> */
+    public static function correctedEntries(): array
+    {
+        return ['the only entry' => [1, 'Already there, to complete: 1'], 'one of two entries' => [2, 'Matches more than one entry (skipped): rows 2']];
+    }
+
+    /** What the team fills in after the trial run is kept, and it needs no new one. */
+    public function test_an_entry_filled_after_the_trial_run_does_not_stop_the_import(): void
+    {
+        $entry = Publication::factory()->create(['title' => 'An invented title', 'year' => 2022, 'doi' => null, 'abstract' => null, 'keywords' => null]);
+        $this->place($this->csv([$this->row(['abstract' => 'An invented abstract.']), $this->row(['title' => 'Another invented title'])]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $entry->forceFill(['abstract' => 'Written by the team.'])->save();
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(0, $code, $out);
+        $this->assertSame('Written by the team.', $entry->fresh()->abstract);
+        $this->assertSame(2, Publication::count());
+    }
 }

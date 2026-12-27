@@ -90,6 +90,32 @@ final class MembershipKindsFile
         return ['rows' => $rows, 'problems' => $problems, 'empty' => $parsed['empty'], 'records' => $parsed['records']];
     }
 
+    /**
+     * What the trial run has shown and the import must find again (R1-93): for each row the member and what the member has now, as far as
+     * the file decides it. An address can belong to somebody else by then, who would get the kind that the board gave to the first one,
+     * and what an admin decided by hand since then is not overwritten unseen.
+     *
+     * @param  array<int, array{email: string, kind: string, honorary: string, id: int}>  $rows
+     * @param  array<int, ?User>  $members  by row number
+     * @return list<array{int, int, ?string, ?bool}>
+     */
+    public static function plan(array $rows, array $members): array
+    {
+        $plan = [];
+        foreach ($rows as $number => $values) {
+            $plan[] = [$number, (int) $values['id'], $members[$number]?->membership_kind?->value, $values['honorary'] === self::KEEP ? null : (bool) $members[$number]?->honorary];
+        }
+
+        return $plan;
+    }
+
+    /** @param  array{email: string, kind: string, honorary: string, id: int}  $values */
+    public static function differs(User $member, array $values): bool
+    {
+        return $member->membership_kind?->value !== $values['kind']
+            || ($values['honorary'] !== self::KEEP && $member->honorary !== ($values['honorary'] === 'yes'));
+    }
+
     public static function delete(): bool
     {
         return self::csv()->delete();

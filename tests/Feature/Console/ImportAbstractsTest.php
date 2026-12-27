@@ -104,6 +104,7 @@ class ImportAbstractsTest extends TestCase
     private function importRun(array $options = [], string $short = 'ernc27'): array
     {
         if ($options === []) {
+            $this->trialConference = $short;
             $this->hadATrialRun(AbstractImportFile::PATH);
         }
         $code = Artisan::call('ern:import-abstracts', ['conference' => $short] + $options);
@@ -1063,5 +1064,78 @@ class ImportAbstractsTest extends TestCase
         [$code, $out] = $this->importRun(['--dry-run' => false]);
         $this->assertSame(0, $code, $out);
         $this->assertSame(2, ConferenceAbstract::count());
+    }
+
+    /** R1-93: what the team takes out, deletes, renames or publishes after the trial run is not turned around by the import. */
+    #[DataProvider('decisionsOfTheTeam')]
+    public function test_a_decision_of_the_team_after_the_trial_run_stops_the_import(string $decision): void
+    {
+        $place = 'Session 1; 2027-10-29; 09:%s; Room 1';
+        $first = $this->row(['Session details' => sprintf($place, '00-09:40')]);
+        $this->place($this->csv([$first]));
+        $this->assertSame(0, $this->importRun()[0]);
+        $this->assertSame([1, 1], [ConferenceAbstract::count(), ConferenceSlot::count()]);
+        // The second talk gets a place in the session and the room that are there.
+        $this->place($this->csv([$first, $this->row(['ID' => 'ERNC27-002', 'Title' => 'Another invented title', 'Session details' => sprintf($place, '20-09:40')])]));
+        [$code, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('To place in the program: 1 talk, 0 new rooms, 0 new sessions', $out);
+        $this->assertStringContainsString('In the program already (place not changed): 1', $out);
+
+        match ($decision) {
+            'taken out' => ConferenceSlot::sole()->delete(),
+            'deleted' => [ConferenceSlot::sole()->delete(), ConferenceAbstract::sole()->delete()],
+            'program public' => $this->conference->forceFill(['program_published_at' => now()])->save(),
+            'session renamed' => ConferenceSession::sole()->forceFill(['title' => 'Esports and Health'])->save(),
+            'room renamed' => ConferenceRoom::sole()->forceFill(['name' => 'Aula'])->save(),
+        };
+        $count = fn (): array => [ConferenceAbstract::count(), ConferenceSlot::count(), ConferenceSession::count(), ConferenceRoom::count()];
+        $before = $count();
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform for the rows of this file. This run changed nothing, and the file stays on the server.', $out);
+        $this->assertSame($before, $count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function decisionsOfTheTeam(): array
+    {
+        return ['taken out' => ['taken out'], 'deleted' => ['deleted'], 'program public' => ['program public'],
+            'session renamed' => ['session renamed'], 'room renamed' => ['room renamed']];
+    }
+
+    /** Without a place in the file it makes no difference whether the program is public. */
+    public function test_a_file_without_places_needs_no_new_trial_run_when_the_program_is_published(): void
+    {
+        $this->place($this->csv([$this->row()]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $this->conference->forceFill(['program_published_at' => now()])->save();
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(0, $code, $out);
+    }
+
+    /** The session is renamed right after the import has compared the file with the trial run. */
+    public function test_a_session_renamed_while_the_import_runs_stops_it(): void
+    {
+        $this->place($this->csv([$this->row(['Session details' => 'Session 1; 2027-10-29; 09:00-09:40; Room 1'])]));
+        $this->assertSame(0, $this->importRun()[0]);
+        $this->place($this->csv([$this->row(['ID' => 'ERNC27-002', 'Title' => 'Another invented title', 'Session details' => 'Session 1; 2027-10-29; 09:20-09:40; Room 1'])]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $renamed = false;
+        DB::listen(function ($query) use (&$renamed): void {
+            if (! $renamed && preg_match('/^delete from .?system_values/', $query->sql)) {
+                $renamed = true;
+                DB::table('conference_sessions')->update(['title' => 'Esports and Health']);
+            }
+        });
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertTrue($renamed);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform', $out);
+        $this->assertSame([1, 1, 1], [ConferenceAbstract::count(), ConferenceSlot::count(), ConferenceSession::count()]);
+        $this->assertTrue($this->fileIsThere());
     }
 }

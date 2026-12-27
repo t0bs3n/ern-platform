@@ -89,7 +89,7 @@ class ImportMembers extends Command
             return self::FAILURE;
         }
         if ($dry) {
-            return $this->noteTrialRun(MemberImportFile::PATH) ? self::SUCCESS : self::FAILURE;
+            return $this->noteTrialRun(MemberImportFile::PATH, MemberImportFile::plan($file['rows'])) ? self::SUCCESS : self::FAILURE;
         }
 
         return $this->import($file);
@@ -128,13 +128,12 @@ class ImportMembers extends Command
     {
         $now = CarbonImmutable::now();
         $current = 0;
-        $skipped = count($file['existing']);
         $created = [];
 
         try {
-            DB::transaction(function () use ($file, $now, &$current, &$skipped, &$created) {
-                if (! TrialRun::use(MemberImportFile::PATH)) {
-                    throw new MemberImportException(TrialRun::MISSING);
+            DB::transaction(function () use ($file, $now, &$current, &$created) {
+                if (! TrialRun::use(MemberImportFile::PATH, MemberImportFile::plan($file['rows']))) {
+                    throw new MemberImportException(TrialRun::refusal(MemberImportFile::PATH));
                 }
                 // A plain insert first: a second run at the same moment fails on the key and rolls back.
                 SystemValue::create(['key' => SystemValue::MEMBERS_IMPORTED_AT, 'value' => $now->toDateString()]);
@@ -149,9 +148,9 @@ class ImportMembers extends Command
                         if (isset($created[$hit])) {
                             throw new ImportRowRefused('same e-mail address as row '.$created[$hit]);
                         }
-                        $skipped++;
-
-                        continue;
+                        // Approved or changed since the file was read. The trial run has shown this row as a new member, and the
+                        // import runs once: it must not be used up with less than that (R1-93).
+                        throw new ImportRowRefused('this address is on the platform since a moment ago. Start again with a trial run');
                     }
 
                     $since = $values['member_since'] === null ? $now : CarbonImmutable::createFromFormat('!Y-m-d', $values['member_since'], 'UTC');
@@ -212,7 +211,7 @@ class ImportMembers extends Command
             return self::FAILURE;
         }
 
-        $this->info('Imported '.count($created).' members. Skipped '.$skipped.' already on the platform. The file was deleted from the server. Next: send the invitations.');
+        $this->info('Imported '.count($created).' members. Skipped '.count($file['existing']).' already on the platform. The file was deleted from the server. Next: send the invitations.');
 
         return self::SUCCESS;
     }
