@@ -20,6 +20,8 @@ For up to two minutes after an upload, the server can still answer some requests
 
 **Start one action at a time.** Wait until a run has its green tick or red cross before you start the next upload, going back or restore. GitHub keeps only one waiting run per site and silently cancels an older waiting one. Avoid the time around 03:00 UTC, when the nightly backup runs.
 
+**Never press "Re-run jobs" on an upload (R1-92).** It would put the old code of that run over a newer database. Always start a new upload with **Run workflow**. The same holds for "Go back to the previous version", which would go back one more version, and for "Restore a backup" with `latest`, which would undo the restore. A run never builds its package a second time, and the server refuses a package that is older than the version on the site. Only runs that were started before R1-92 do not know this yet: never run one of them again.
+
 ## Once: set up GitHub (after R0-09)
 
 On github.com, open the repository, then **Settings**.
@@ -114,6 +116,8 @@ Every upload saves the database first and prints the name: "Saved the database f
 | "Database updates that the new version had already made stay. The database from before this upload is saved as ..." | The change of the database was complete, a later step failed. The site works on the previous version. Do not restore anything. Tell Claude. |
 | "Another upload or restore is still running on the server." | An earlier run goes on, although GitHub shows that it has ended. It can also be an import of the literature database. Wait ten minutes, look at the site, then start again if you still need to. If the message comes again, tell Claude. |
 | The run is red **without** a line that begins with "STOPPED" | The connection was lost, and the upload may still be working. **Do not upload again.** Wait ten minutes, look at the site, and give Claude the name behind "Saved the database first". |
+| "This package is not newer than the version on the site." | Somebody pressed "Re-run jobs" on an older upload. Nothing was changed, the site keeps its newer version. For a new upload press **Run workflow**. |
+| "Do not run an upload again with Re-run jobs." | Nothing was uploaded. Press **Run workflow** instead. |
 | "This server does not keep the lock that protects the database" | Nothing was changed. Do not try again. Tell Claude the number behind "code". |
 | "The new version is in place, but the site stays on the maintenance page" | The upload itself worked. Restore the backup that the message names. |
 | "The site stays on the maintenance page, because a restore has not finished" | See "If a restore fails" under "Backups". |
@@ -158,7 +162,7 @@ Going back is refused while a restore has not finished: it would open the site o
 
 It is also refused while an upload, a restore or an import of the literature database is still running on the server: wait ten minutes and look at the site. If it says "The previous version is in place, but the last step failed", do not press the button again, because that goes back one more version. Look at the site and tell Claude. With "Nothing was switched. Tell Claude." or "The site is still on the version you wanted to leave", the site runs on as it was: tell Claude.
 
-Going back only switches to a version that really was live. Uploads that stopped half-way are skipped and removed. The version you went back from is not offered again: if the next upload also misbehaves, going back lands on the last good version.
+Going back only switches to a version that really was live. Uploads that stopped half-way or were refused are skipped, and the next upload removes them. The version you went back from is not offered again: if the next upload also misbehaves, going back lands on the last good version.
 
 What going back does **not** undo:
 
@@ -277,6 +281,15 @@ The members of the old list come into the platform once, on the day of the cutov
 
 A spreadsheet export saved as **CSV UTF-8** (in Excel: "CSV UTF-8 (comma delimited)"), named `members.csv`. Comma or semicolon both work. The first row names the columns. The order is free, the names are compared without capital letters, and spaces or hyphens count as an underscore ("First name" is `first_name`, "E-mail" is `email`). Delete every column the import does not know: a column with another name stops the whole file.
 
+**"Row 18: fewer cells than the first row" (every import, R1-92).** The end of this row is missing in the file. The import cannot know what stood there, so the whole file is refused. An empty cell is fine, a missing one is not. Two causes:
+
+- **Excel leaves out the end of a row** when the last column is empty in many rows. The spreadsheet itself looks right. Move a column that is filled in every row to the end, for example the e-mail address, the title or the ID. The order of the columns is free in every file. Save as CSV UTF-8 again, place the file again and start with a trial run. Do not add commas by hand: a value then easily ends up in the wrong column.
+- **Only the last row is named:** the upload with the file manager was probably cut off. Place the file again.
+
+A file that was cut off exactly at the end of a row looks complete. So always compare `Rows read` in the trial run with your spreadsheet. In the people file of the literature database, compare the number of objections too: the very last cell can be lost without a trace. Best put a column that is filled in every row last.
+
+**The import takes only the file of the last green trial run (every import, R1-92).** If you place another file, upload a new version of the platform, go back to the previous version or restore a backup in between, start the trial run again. The message is "There is no green trial run for exactly this file."
+
 | Column | Needed | Rule | Stored as |
 |---|---|---|---|
 | `first_name` | yes | text, up to 100 characters | first name |
@@ -309,7 +322,7 @@ Every imported member is approved, has the role Member only, has no password, an
    - `Empty rows skipped: N`.
    - `Problems: N`, then `Row 7: e-mail address not valid` and so on. The same address in two rows is reported for both rows.
    A trial run with problems turns the run red. Fix the rows in the spreadsheet, place the file again and repeat the trial run until it is green. A list without a new member is refused as well, so an empty file cannot use up the one import. If you place a new file while an import runs, the new one is not read and stays: the message says so. The file stays on the server after a trial run and after a refused import. If you stop here, delete it with the file manager.
-4. Step **import**. All rows or none: with any problem nothing is imported. After a successful import the file is deleted from the server. Delete your own copy as well. The import runs once: a second try says so and deletes the file.
+4. Step **import**, with the same file as in the green trial run. All rows or none: with any problem nothing is imported. After a successful import the file is deleted from the server. Delete your own copy as well. The import runs once: a second try says so and deletes the file.
 5. Step **send invitations**, with a batch of 25, 50 or 100. Each invitation is an e-mail with a personal link to choose a password (7 days, once). A pause of 2 seconds follows each e-mail, so a run of 50 takes under two minutes. If the mail server refuses one, the run stops, says how many are still waiting and you start it again later. Run it again until it says **Every imported member has an invitation now.** A member who set a password through "Forgot your password?" meanwhile gets no invitation. An expired link renews itself from the page it opens (with the invitation text).
 
 The hosting may limit the number of e-mails per hour (`docs/HUMAN_TODO.md`, R1-45). With a limit of L per hour, run one batch of at most L/2 per hour, so that password e-mails and applications still go out. Example: 300 members and batch 50 make 6 runs, one per hour.
@@ -326,7 +339,7 @@ If the connection drops during a run, start it again: an import that did not fin
 
 If a run stops at the same point every time, the mail server most likely refuses one recipient for good. The run says so and the technical log names the member's number only. Tell Claude: that member is then invited by hand or skipped, so the others can go on.
 
-What is stored: two dates on the member (`imported_at`, `invited_at`), one line in the members log per step ("Imported members from the old member list", "Sent invitations to imported members", with the count) and the date of the import in `system_values`. They go into "Download my data" and are cleared when a membership ends.
+What is stored: two dates on the member (`imported_at`, `invited_at`), one line in the members log per step ("Imported members from the old member list", "Sent invitations to imported members", with the count) and the date of the import in `system_values`. The two dates go into "Download my data" and are cleared when a membership ends. A green trial run also leaves a checksum of the file in `system_values`, until the import, the next trial run or a restore.
 
 ## Setting the kinds of membership (live only)
 
@@ -340,7 +353,7 @@ A spreadsheet export saved as **CSV UTF-8**, named `membership-kinds.csv`. The s
 |---|---|---|
 | `email` | yes | the address the member has on the platform |
 | `kind` | yes | `ordinary` or `extraordinary` (any capitals) |
-| `honorary` | no | `yes` marks an honorary member. `no` or an empty cell removes the mark. Without the column, the marks stay as they are. |
+| `honorary` | no | `yes` marks an honorary member. `no` or an empty cell removes the mark. Best write `yes` or `no` in every row: then Excel cannot leave the cell out (see "fewer cells than the first row" above). Without the column, the marks stay as they are. |
 
 No other column is allowed. A member counts only when they are approved and their membership has not ended. Every other address (unknown, applicant, ended) is reported as "no member with this e-mail address". Members who are not in the file stay as they are. The file cannot set a kind back to "Not set".
 
@@ -349,7 +362,7 @@ No other column is allowed. A member counts only when they are approved and thei
 1. Put `membership-kinds.csv` into `ern-live/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place it reads.
 2. **Actions**, then **Set kinds of membership**, then **Run workflow**. Branch `main`, step **trial run**, type `live`, approve.
 3. Read the numbers: `Rows read`, `Ready: N (O ordinary, E extraordinary)`, `Would change: N`, `Empty rows skipped`, `Problems: N` and rows like `Row 7: no member with this e-mail address`. They name rows, never people. A trial run with problems turns the run red. Fix the rows, place the file again and repeat. The file stays on the server after a trial run and after a refused run. If you stop, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
-4. Step **import**. All rows or none. The file is deleted from the server. Delete your own copy as well. A later run with a new file works too.
+4. Step **import**, with the same file as in the green trial run. All rows or none. The file is deleted from the server. Delete your own copy as well. A later run with a new file works too.
 
 ### What is stored
 
@@ -391,11 +404,11 @@ Answers of Tobi on 21 December 2026: with three or more authors, `and` stands on
 1. Put `abstracts.csv` into `ern-live/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place the import reads. One conference per file.
 2. **Actions**, then **Import abstracts**, then **Run workflow**. Branch `main`, step **trial run**, type the conference's short name in small letters (`ernc27`), type `live`, approve.
 3. Read the numbers. The log names rows and short reasons, never a title, a name or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already imported (skipped)" is not a problem. "author names not found" is a note: the team adds the names in the editor. A trial run with problems turns red: fix the rows, place the file again, repeat. The file stays after a trial run and after a refused import. If you stop here, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
-4. Step **import**. All rows or none. The file is deleted from the server; delete your own copy as well. Every abstract starts as a draft.
+4. Step **import**, with the same file as in the green trial run. All rows or none. The file is deleted from the server; delete your own copy as well. Every abstract starts as a draft.
 5. The conference team opens **Conference**, then the conference, then **Abstracts**, checks each draft (sections, author names for "More by", format, order) and publishes it ("Publish all drafts" publishes the rest at once).
 6. A later file adds only new IDs. Export the whole accepted list again. A new abstract gets the number of its row as its place in the book order; those already on the platform keep theirs. So look at the order afterwards and change the field "Position" where needed. The texts of abstracts already on the platform are never changed. Only a missing place in the program is filled in (see below).
 
-A restore to a backup made before the import removes the imported abstracts, so import the file again afterwards.
+A restore to a backup made before the import removes the imported abstracts, so import the file again afterwards, with a new trial run.
 
 ### Places in the program
 
@@ -453,7 +466,7 @@ No cell may hold a control character, and no cell except `abstract` may hold a l
 1. Put `publications.csv` into `shared/storage/app/private/imports/` in the folder of the site (`ern-next` for staging, `ern-live` for live) with the hosting's file manager. That is the only place the import reads.
 2. **Actions**, then **Import the old database**, then **Run workflow**. Branch `main`, site **staging**, step **trial run**.
 3. Read the numbers: rows read, ready to import, "Already there, to complete" (entries that are in the database already and get an empty abstract or empty keywords filled from the file, with how many of each), rows skipped, the count by type, how many have an abstract and keywords, and the problems. The log names rows and short reasons, never a title, a name, a DOI or a cell. The row number is the one your spreadsheet shows (the column-name row is row 1). "Already in the database" (the same DOI, or the same title and year as an entry of any status) and "Twice in the file" are not problems: the first row wins, and a row that matches an entry is skipped, except that it may complete that entry (see below). "Matches more than one entry" (the same title and year as two entries) is skipped and listed by row. A trial run with problems turns red: fix the rows in the spreadsheet, place the file again, and repeat. The file stays after a trial run and after a refused import.
-4. Step **import**. All rows or none. It prints "Imported N entries. Completed C. Skipped S." The file is deleted from the server. The entries are public at once, with no date ("With the first import"), so they are in no feed, no "New" filter and no saved-search e-mail.
+4. Step **import**, with the same file as in the green trial run. All rows or none. It prints "Imported N entries. Completed C. Skipped S." The file is deleted from the server. The entries are public at once, with no date ("With the first import"), so they are in no feed, no "New" filter and no saved-search e-mail.
 5. Check staging (R2-25): the search, a thesis, a working paper, an entry with an abstract (signed in as a member and as a guest).
 6. After the live upload, do the same on live: **Run workflow**, branch `main`, site **live**, step **trial run**, type the word `live`; then **import** (R2-26).
 7. Delete your own copy of the file.
@@ -519,14 +532,14 @@ The technical log files are kept 14 days. At the cutover, the live `.env` gets `
 What a restore does:
 
 - It shows the "back in a minute" page while it works.
-- It saves the current state first, as the newest backup (not when the database has no tables or not a single member: then there is nothing to save). A wrong restore can therefore be undone by restoring that file. Right after a restore, `latest` means this safety copy, not last night's backup.
+- It saves the current state first, as the newest backup (not when the database has no tables: then there is nothing to save). A wrong restore can therefore be undone by restoring that file. Right after a restore, `latest` means this safety copy, not last night's backup. One exception: when there is not a single member, for example on a new server after a total loss, the copy gets a name that begins with `unsure-`. It is not a way back, see "Copies that are not a backup" below.
 - It leaves a mark on the server that keeps the site closed until the restore is complete (R1-62).
 - It replaces the whole database with the backup.
 - It updates the database to the current version.
 - It runs the automatic clean-ups again, such as deleting declined applications older than 30 days.
 - **General Assembly (R8-41):** results, attendance and changes made after the backup date are lost, and a confirmed vote can come back as a draft. If an assembly took place after the backup, do not hold a vote again and do not start the assembly. Compare with the signed minutes and tell Claude first. The safety copy from before the restore still has the results.
 - It deletes an application again if the member it became has left since (R1-65). Every other application that was decided after the backup is open again: the board decides it again.
-- Slides of lecture proposals that it deletes because they are too old stay on the server for 60 more days, where nobody can open them. So a wrong restore can be undone.
+- Slides of lecture proposals that it deletes because they are too old stay on the server for 60 more days, where nobody can open them. Slides of proposals and teaching units that are newer than the backup stay too, until they are 60 days old, also if you delete the proposal or the unit by hand in the meantime (R1-92). So a wrong restore can be undone.
 - It applies every ended membership on the platform's list again, before the site comes back (see below). It prints how many.
 - It marks every e-mail to all members that was going out (waiting, sending or paused) as stopped, because the place it had reached is as old as the backup and going on would send to many members a second time. It prints how many. If one is missing, write to the members again with a short follow-up.
 - It switches off again what members had switched off before the restore: the photo on About Us, the entry in the directory, the Discord name in it (R1-63) and "Members may write to me" (R1-47). A link to the atlas stays only if it is the one the member had before the restore (R9-25). It never switches anything on. It prints how many members. It switches off these five things for every member it does not know, after a total loss for all members and says so (R1-75).
@@ -561,7 +574,7 @@ Then do this, in this order:
    - They had been **separated from somebody else** after the backup ("These works are by somebody else"). Then their works are back with that other person, and this is public at once. Open that person under Database, People, separate the works again, and **take the new person out again at once**. The people file does not help here.
    - They **came in with an import** after the backup. Then step 2 protects them.
 2. **Always, before anybody imports the people file again:** everybody who objected must have `yes` in the column `objected` of it, also if M is 0. People who came into the platform already marked are not counted in M. If you are not sure, do not import, and tell Claude.
-3. **Do the imports made since the backup again,** people first. Then look under Database, People, "To check": decide again about people who had been released (K), and separate the other works again that were moved after the backup. If one of these separated people had objected, take the new person out again at once.
+3. **Do the imports made since the backup again,** people first, each with a new trial run. Then look under Database, People, "To check": decide again about people who had been released (K), and separate the other works again that were moved after the backup. If one of these separated people had objected, take the new person out again at once.
 4. **An admin deletes a row again** if it had been deleted after the backup. The person is still taken out in the meantime.
 5. **If the restore says that the backup is older than the record,** do this first, before step 1: compare the people with the board's mailbox and take everybody out again who objected.
 6. **Open Database, Reports.** A note that was closed after the backup is open again: close it again. A note or an objection that was sent after the backup is lost, and nobody can tell from whom it came.
@@ -617,7 +630,7 @@ After a restore, ask members who changed their password after the backup date to
 - **A withdrawn permission stays withdrawn.** The platform keeps a small record of withdrawn permissions outside the database, in the same folder as the list of ended memberships (`ern-next/shared/storage/app/erasures/`, one file `withdrawals-YYYY-MM.txt` per month). A line holds only a time, "unit" or "proposal", the row's number and creation time, the word rec, share or adapt, and "speaker" or "team": no name, address, title or text. After the restore, every withdrawal made after the backup is applied again before the site comes back: recording off takes the unit offline, sharing off clears the slides and deletes the slides files. The restore prints "Permissions withdrawn again: N units, M proposals." Nothing is given back and nothing else is deleted. One case is not covered: a speaker who withdrew a permission and gave it back after the backup date has it withdrawn after the restore, and gives it again. A nightly backup deletes month files whose month ended more than 45 days ago. If the backup is older than that, the restore says: "The backup is older than the record of withdrawn permissions. Ask the lecture team which speakers withdrew a permission and check those units." Then ask the lecture team at once, and take those units offline by hand. If a withdrawal could not be written to the record (the disk was full), it stands in the database, but a restore will not repeat it: after any restore, ask the lecture team anyway when a log line or an error mentions it. Never delete or edit these files. The encrypted copy of R1-34 carries this folder too (see "Encrypted copy off-site").
 - **A renewed private link is undone.** The old link works again, and the new one does not. The old link may be the one that was lost or leaked. The lecture team renews again the links it renewed since the backup date, and speakers use "Send me my link again".
 - **A changed speaker address is back to the old one.** Change it again.
-- **A proposal deleted by hand (spam) is back.** Delete it again.
+- **A proposal deleted by hand (spam) is back.** Delete it again, but only when you are sure that the restore was right: the slides that this proposal names are gone for good then. The same holds for a teaching unit.
 - **A lecture that was withdrawn or canceled is in the public program again, and a unit that was taken offline or deleted is public again.** Do both again (R3-36). A recording that may not be shown stays offline by itself.
 - **A slides path may point to a file that was deleted since.** The download then answers "not found", and the speaker uploads the file again.
 
@@ -633,7 +646,7 @@ If a restore fails, the site stays on the "back in a minute" page, so that nobod
 - **"Another restore or an upload is still running on the server"**: the server is still working although the run on GitHub has ended. It can also be an import of the literature database. Wait ten minutes and look at the site. If the message comes again, tell Claude.
 - **You started the restore because an upload stopped while it changed the database:** use the name from that red upload, not the safety copy of the restore. The safety copy holds the half-changed database.
 
-**Copies of a half-filled database (R1-65).** A restore on a site that is down saves its safety copy as `unsure-2027-01-31-101600.sql.gz`, because the database may be half filled. Nothing takes such a file for a backup: not `latest`, not the System page, not the off-site copy, and the restore refuses the name. It is deleted after 30 days like the others. If it turns out that the copy is the good one, and only after Claude has checked that, rename it in the file manager from `unsure-` to `db-` with the same date and time, and restore that name.
+**Copies that are not a backup (R1-65, R1-92).** A restore on a site that is down saves its safety copy as `unsure-2027-01-31-101600.sql.gz`, because the database may be half filled. A restore on a site without a single member does the same: there is no state to go back to, but somebody may have sent an application, a lecture or an abstract already. The log names the file. Nothing takes such a file for a backup: not `latest`, not the System page, not the off-site copy, and the restore refuses the name. It is deleted after 30 days like the others. If it turns out that the copy is the good one, and only after Claude has checked that, rename it in the file manager from `unsure-` to `db-` with the same date and time, and restore that name. Never do this with the copy of a site without members: restoring it would remove the members again. Tell Claude, who writes down how to read the applications out of it. If the copy cannot be saved, for example because the disk is full, the restore stops and changes nothing: free some space or tell Claude.
 
 **The number counters and roles in between (R1-65).** `restore-before.txt` lies beside the mark while a restore runs. It holds the next submission number of each conference and who had which role (member numbers and role words, no names), so that a second try still knows them. It is deleted when the restore works. If a red step says that this list could not be read, delete only this file in the file manager and restore again. The restore then says that the numbers and roles may not be known: check every role on the System page, and tell Claude before new submissions come in.
 
@@ -710,7 +723,7 @@ Never on staging. You need one key holder with the private key file and a comput
 
 ## Importing the literature database (staging first, then live)
 
-Four kinds of files, all **CSV UTF-8**, comma or semicolon between the columns, the first row names the columns in small letters. Every column listed must be there, also when it is empty; any other column stops the file. Several values in one cell are separated by a **semicolon** and the cell stands in quotation marks. One wrong row stops the whole file. No cell holds a line break, HTML or a control character. **No abstracts in any file.**
+Four kinds of files, all **CSV UTF-8**, comma or semicolon between the columns, the first row names the columns in small letters. Every column listed must be there, also when it is empty, and in every row (see "fewer cells than the first row" under "Importing the members"). The order of the columns is free: when you save with Excel, put `person`, `literature_id` or `kind` last. Any other column stops the file. Several values in one cell are separated by a **semicolon** and the cell stands in quotation marks. One wrong row stops the whole file. No cell holds a line break, HTML or a control character. **No abstracts in any file.**
 
 Order: people, works (all parts), abstracts, links. At most 5,000 rows and 10 MB per file (links: 150,000 rows, 5 MB). The ids (`literature_id`, `person`) must be the same in every later export.
 
@@ -797,9 +810,9 @@ The ERN conference abstracts, which the platform has already.
 
 The command is `ern:import-literature` with `people`, `works`, `abstracts` or `links`, each with `--dry-run` for the trial run. Tobi starts them on GitHub (see "How to start it"). The files lie in `shared/storage/app/private/imports/`.
 
-- **Trial run first, for every file.** It says what the import would do and writes nothing. The trial run of the works only makes sense after the people are imported: a works row that names an unknown person refuses the file.
+- **Trial run first, for every file.** It says what the import would do and changes nothing. It only notes a checksum of the file, and the import takes no other file. The trial run of the works only makes sense after the people are imported: a works row that names an unknown person refuses the file.
 - **All rows or none.** A wrong row is named by its number and a fixed word, never by its content. Correct the table, place the file again, start with a trial run.
-- **The same file can come again.** The second time nothing changes. One exception: rows listed as "skipped, check by hand" can be found or come in as new works in the next run, when another row has taken the entry they were unsure about. Look at the trial run before a second import.
+- **The same file can come again,** with a new trial run. The second time nothing changes. One exception: rows listed as "skipped, check by hand" can be found or come in as new works in the next run, when another row has taken the entry they were unsure about. Look at the trial run before a second import.
 - **People:** found by id, then by ORCID. A new person whose name could be somebody who objected is held: nobody sees them until the Database Lead has looked. "Same id or ORCID, but not the same name and ORCID" is listed for a check by hand. Clear these rows up before the works import: their works go to the person who is there.
 - **Works:** found by id, then by DOI, then by title, year and the first author's family name and initial. An entry that is there keeps everything it has, also its review. Only what is empty is filled. The number of citations follows the newer day.
 - **Nobody reviews while an import runs.** A decision in the review list would have to wait for it.
@@ -829,6 +842,8 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 |---|---|
 | "There is no file at ..." | The part or the name of the file is wrong, or it was imported already and deleted. |
 | "Row 12: ..." and "Fix the rows above ..." | Repair the table, place it again, start with a trial run. Tell Claude only the row number and the reason. |
+| "There is no green trial run for exactly this file." | You have not started the trial run, it was red, the file was replaced since, or there was an upload, a going back or a restore in between. Nothing was changed. Start the trial run, read its numbers, then `import`. If you only started `import` a second time, the first one may have worked: the trial run then finds nothing to do. |
+| "Row 18: fewer cells than the first row" | The end of the row is missing in the file. See "The file" under "Importing the members". |
 | "person not in the database (import the people first)" | Import the people file first. |
 | "No link connects two works that are in the database ..." | Import the works and the abstracts first. The old links are still there. |
 | "A restore, an upload or another import is still running ..." | Wait ten minutes, then start again. The file stays. |

@@ -20,6 +20,7 @@ use App\Members\MemberSwitches;
 use App\Members\MemberSwitchesException;
 use App\Members\PrivilegedRoles;
 use App\Members\ReapplyEndedMemberships;
+use App\Members\TrialRun;
 use App\Models\AssemblyVote;
 use App\Models\MemberMailing;
 use App\Models\RestoreRoleDifference;
@@ -167,18 +168,21 @@ class RestoreBackup extends Command
             return self::FAILURE;
         }
         // Without the clean-up: it could delete the old backup that is about to be restored.
-        // A database without tables, or without a single member (a new server after a total loss, where the upload has made the tables),
-        // has nothing to save, and its copy must never be named as a way back (R1-86). A site that was down is different: its database can
-        // be half filled, so it is kept under a name that nothing takes for a backup.
+        // Only a database without tables has nothing to save. One with tables and without a single member is mostly a new server after a
+        // total loss, where the upload has made the tables: its copy must never be named as a way back (R1-86). But somebody can have
+        // applied there already, or the settings name a wrong database, so it is saved all the same (R1-92). It gets the name that nothing
+        // takes for a backup, like the copy of a site that was down, whose database can be half filled.
         $nothing = false;
+        $nobody = false;
         try {
             // Not when an earlier restore stopped after emptying it: the mark knows the way back then.
-            $nothing = ! $marked && (app(SqlDumper::class)->isEmpty() || (! $wasDown && Schema::hasTable('users') && ! DB::table('users')->exists()));
+            $nothing = ! $marked && app(SqlDumper::class)->isEmpty();
+            $nobody = ! $nothing && ! $wasDown && (! Schema::hasTable('users') || ! DB::table('users')->exists());
             $had = $disk->files();
-            $this->info($nothing ? 'There is not a single member in the database, so there is no current state to save.' : 'Saving the current state first.');
+            $this->info($nothing ? 'The database has no tables, so there is no current state to save.' : 'Saving the current state first.');
             // A site that was down may have a half-filled database: then the copy gets a name that nothing takes for a backup (R1-65).
             if (! $nothing) {
-                Artisan::call('ern:backup-database', ['--no-prune' => true, '--unsure' => $wasDown]);
+                Artisan::call('ern:backup-database', ['--no-prune' => true, '--unsure' => $wasDown || $nobody]);
             }
         } catch (\Throwable $e) {
             $this->reopen($wasDown);
@@ -187,7 +191,11 @@ class RestoreBackup extends Command
             return self::FAILURE;
         }
         // The file that was just made, not simply the newest name: a clock that was wrong once can have left a later one.
-        $safety = $nothing ? null : collect($disk->files())->diff($had)->filter(fn ($f) => preg_match($wasDown ? BackupDatabase::UNSURE_PATTERN : self::NAME, $f))->sort()->last();
+        $safety = $nothing ? null : collect($disk->files())->diff($had)->filter(fn ($f) => preg_match($wasDown || $nobody ? BackupDatabase::UNSURE_PATTERN : self::NAME, $f))->sort()->last();
+        if ($nobody) {
+            // Said now: a second try after a stop makes another copy, and only this one holds what was there.
+            $this->info('There is no member in the database. What else is there is saved as '.$safety.'.');
+        }
 
         // The site is down, so the list and the roles are final now.
         $stage = 'ended';
@@ -216,7 +224,7 @@ class RestoreBackup extends Command
             $switches->write($switchesOff, $switchesKnown);
             app(BeforeRestore::class)->write($before);
             // After a total loss the only way on is the backup that is being restored now.
-            $mark->begin($nothing ? $file : ($wasDown ? null : $safety));
+            $mark->begin($nothing || $nobody ? $file : ($wasDown ? null : $safety));
             // Once more, directly before the database is emptied: somebody can have opened the site by hand while the safety copy was written.
             if (Artisan::call('down', ['--retry' => 60]) !== self::SUCCESS || ! app()->isDownForMaintenance()) {
                 throw new \RuntimeException('The maintenance page could not be shown.');
@@ -315,10 +323,13 @@ class RestoreBackup extends Command
         } catch (\Throwable $e) {
             // Never open the site on a half-filled database.
             $this->error('The restore failed ('.class_basename($e).'). The site stays on the maintenance page.');
-            $good = $mark->safetyCopy() ?? ($nothing ? $file : ($wasDown ? null : $safety));
+            $good = $mark->safetyCopy() ?? ($nothing || $nobody ? $file : ($wasDown ? null : $safety));
             $this->error($good !== null
                 ? ($good === $file ? 'Restore '.$good.' again.' : 'To go back to the state before, restore '.$good.'.')
                 : 'To go back to the state before, restore the safety copy that the first red step named. If its name begins with "unsure-", do not type it: tell Claude.');
+            if ($nobody) {
+                $this->error('There was no member before. What else was there is saved as '.$safety.'. Tell Claude before you use it.');
+            }
             if ($wasDown && ! $nothing) {
                 $this->error($marked
                     ? 'The newest copy, '.$safety.', holds the half-filled database. Do not use it.'
@@ -386,9 +397,10 @@ class RestoreBackup extends Command
         $this->info('Reference number counters kept from before the restore: '.$numbersRaised.'.');
         $this->warn('Submissions: changes made after the backup date are lost. Submissions, drafts and revisions sent after it are gone, and their authors must send them again. Decisions sent after it are unsent again, and the links in those e-mails no longer work. Renewed links, changed addresses, reviews, handed-back reviews and declared conflicts are back as they were. The final editor checks every saved decision before pressing Send again, see docs/DEPLOY.md.');
         $this->info('Members whose roles differ from before the restore: '.count($differences).'. Admins see them on the System page.');
-        $this->info($nothing ? 'Restored '.$file.'. There were no members before it.' : ($wasDown
+        $this->info($nothing ? 'Restored '.$file.'. The database had no tables before it.' : ($nobody
+            ? 'Restored '.$file.'. There were no members before it. What else was there, for example an application, is saved as '.$safety.', and "latest" never takes it. Tell Claude if you need it.' : ($wasDown
             ? 'Restored '.$file.'. The state before this restore may be half filled. It is saved as '.$safety.', and "latest" never takes it. Tell Claude before you use it.'
-            : 'Restored '.$file.'. The state before the restore is saved as '.$safety.'.'));
+            : 'Restored '.$file.'. The state before the restore is saved as '.$safety.'.')));
 
         return self::SUCCESS;
     }
@@ -499,6 +511,8 @@ class RestoreBackup extends Command
                     ])->save();
                 }
             }
+            // The database is not the one that a trial run has seen (R1-92).
+            TrialRun::forgetAll();
             SystemValue::put(SystemValue::LAST_RESTORE_AT, now()->utc()->toIso8601String());
             SystemValue::put(SystemValue::LAST_RESTORE_FILE, $file);
             SystemValue::put(SystemValue::LAST_RESTORE_REAPPLIED, (string) $reapplied);

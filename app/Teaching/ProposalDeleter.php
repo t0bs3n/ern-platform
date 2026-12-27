@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Deleting a proposal (R3-18), for spam. Only at step 0 without an outcome, or after "Declined" or "Withdrawn". The
  * row goes in one transaction (feedback goes with it; lecture dates and teaching units stay, without the link),
- * the files after the commit. The log keeps the id only. `remove()` is shared with the deletion by rule (R3-26).
+ * the slides it names after the commit. The log keeps the id only. `remove()` is shared with the deletion by rule (R3-26).
  */
 final class ProposalDeleter
 {
@@ -34,17 +34,20 @@ final class ProposalDeleter
 
     public static function delete(int $id, mixed $atStep, mixed $atOutcome, ?int $actor): void
     {
-        DB::transaction(function () use ($id, $atStep, $atOutcome, $actor): void {
+        $slides = null;
+        DB::transaction(function () use ($id, $atStep, $atOutcome, $actor, &$slides): void {
             $row = ProposalWorkflow::lockSeen($id, $atStep, $atOutcome);
             if (! self::canDelete($row)) {
                 throw new ProposalRefused('proposal', self::NOT_ALLOWED);
             }
+            $slides = $row->slides_path;
             self::remove($row, $actor, now());
             TeachingLog::write(TeachingLog::PROPOSAL_DELETED, $actor, proposal: $id);
         });
 
-        // After the commit, so that no file goes for a deletion that was rolled back.
-        ProposalFiles::deleteFolder($id);
+        // After the commit, so that no file goes for a deletion that was rolled back. Only the file this row named: after a restore the
+        // folder can hold later slides, and the restore may still be undone (R1-92). Those go after 60 days (deleteLeftover).
+        ProposalFiles::deleteOwn($id, $slides);
     }
 
     /**
@@ -53,7 +56,7 @@ final class ProposalDeleter
      * public copy of a lecture ahead (only publishing or a withdrawal clears it). Clear it before the row goes, or the
      * foreign key would null the id and leave title, name and text public. Past lectures keep their copy (R3-21 rule).
      * The texts of the speaker (`from_speaker`, R3-24) leave the draft of the linked unit; the rest of the unit stays,
-     * with its speaker line and its permission record. Feedback goes with the row (cascade), the files after the commit.
+     * with its speaker line and its permission record. Feedback goes with the row (cascade), the slides it names after the commit.
      */
     public static function remove(LectureProposal $locked, ?int $actor, CarbonInterface $now): void
     {

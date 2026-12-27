@@ -45,6 +45,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # A second build would pack the old code of this run under a new date, and the server would put it over a newer database (R1-92).
+      # The check stands here and not in the first job: "Re-run failed jobs" leaves out the jobs that succeeded.
+      - name: Never build a second time in the same run
+        env:
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          [ "$ATTEMPT" = "1" ] || { echo "Do not run an upload again with Re-run jobs. Start a new one with Run workflow. Nothing was uploaded."; exit 1; }
+
       # The exact commit the check above tested (the guard made sure it is on main).
       - name: Check out the tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

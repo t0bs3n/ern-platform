@@ -12,9 +12,11 @@ use App\Atlas\LiteratureLinksFile;
 use App\Atlas\LiteraturePeopleFile;
 use App\Atlas\LiteratureWorksFile;
 use App\Backup\UnfinishedRestore;
+use App\Console\Concerns\NotesTrialRuns;
 use App\Console\Concerns\ReportsImportRows;
 use App\Members\MemberImportException;
 use App\Members\StrictCsv;
+use App\Members\TrialRun;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use Illuminate\Console\Attributes\Description;
@@ -34,7 +36,7 @@ use Throwable;
 #[Description('Import one part of the literature database from the CSV file on the server')]
 class ImportLiterature extends Command
 {
-    use ReportsImportRows;
+    use NotesTrialRuns, ReportsImportRows;
 
     public function handle(): int
     {
@@ -84,7 +86,11 @@ class ImportLiterature extends Command
         $csv = $reader::csv();
 
         // A database error would print the values of the query, so only fixed texts and the class name are shown.
+        $dry = (bool) $this->option('dry-run');
         try {
+            if ($dry) {
+                TrialRun::forget($reader::PATH);
+            }
             $file = $reader::read();
         } catch (MemberImportException $e) {
             $this->error($e->getMessage());
@@ -96,7 +102,6 @@ class ImportLiterature extends Command
             return self::FAILURE;
         }
 
-        $dry = (bool) $this->option('dry-run');
         if ($dry) {
             $this->line('Trial run: nothing was written.');
         }
@@ -106,11 +111,12 @@ class ImportLiterature extends Command
         }
 
         $done = null;
+        $tried = true;
         try {
             // One try only: after a clash the whole run starts again by hand, with a trial run.
-            $plan = DB::transaction(function () use ($import, $file, $dry, $part, &$done): array {
+            $plan = DB::transaction(function () use ($import, $file, $dry, $part, $reader, &$done, &$tried): array {
                 $plan = $import->plan($file['rows']);
-                if (! $dry && $file['problems'] === [] && $plan['problems'] === [] && ($plan['refused'] ?? null) === null) {
+                if (! $dry && $file['problems'] === [] && $plan['problems'] === [] && ($plan['refused'] ?? null) === null && ($tried = TrialRun::use($reader::PATH))) {
                     $done = $import->write($plan);
                     $this->log($part, $done);
                 }
@@ -146,9 +152,15 @@ class ImportLiterature extends Command
             return $this->stays($csv);
         }
         if ($dry) {
+            $noted = $this->noteTrialRun($reader::PATH);
             $this->stays($csv);
 
-            return self::SUCCESS;
+            return $noted ? self::SUCCESS : self::FAILURE;
+        }
+        if (! $tried) {
+            $this->error(TrialRun::MISSING);
+
+            return $this->stays($csv);
         }
 
         if (! $csv->delete() && $csv->exists()) {

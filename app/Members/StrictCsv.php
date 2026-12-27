@@ -17,6 +17,8 @@ final class StrictCsv
 
     public const MAX_ROWS = 5000;
 
+    public const SHORT_ROW = 'fewer cells than the first row';
+
     /**
      * @param  string  $path  relative to the private disk
      * @param  string  $shownPath  the same place as Tobi sees it in the file manager
@@ -85,7 +87,13 @@ final class StrictCsv
 
                 continue;
             }
-            $cells = array_pad($cells, count($header), null);
+            // A row that ends too early is cut off or was saved badly. Its missing cells must never count as empty ones: an empty cell can
+            // mean "no" (R1-92).
+            if (count($cells) < count($header)) {
+                $problems[$row] = self::SHORT_ROW;
+
+                continue;
+            }
             $result = $check(array_combine($header, array_map(fn ($c) => self::cell($c), $cells)));
             if (is_string($result)) {
                 $problems[$row] = $result;
@@ -143,7 +151,7 @@ final class StrictCsv
     /** True when another file lies there than the one this run read. */
     public function wasReplaced(): bool
     {
-        $read = app()->bound($this->readKey()) ? app($this->readKey()) : null;
+        $read = self::readSum($this->path);
         $path = Storage::disk('local')->path($this->path);
 
         return $read !== null && is_file($path) && @hash_file('sha256', $path) !== $read;
@@ -157,10 +165,16 @@ final class StrictCsv
             : 'The file could not be deleted: delete it now with the file manager.';
     }
 
-    /** Where this run remembers which content it read. The importers make a new object for each step. */
-    private function readKey(): string
+    /** The checksum of the content that this run has read from this place, or null when it has read none. */
+    public static function readSum(string $path): ?string
     {
-        return 'ern.csv-read.'.$this->path;
+        return app()->bound(self::readKey($path)) ? app(self::readKey($path)) : null;
+    }
+
+    /** Where this run remembers which content it read. The importers make a new object for each step. */
+    private static function readKey(string $path): string
+    {
+        return 'ern.csv-read.'.$path;
     }
 
     public function exists(): bool
@@ -193,7 +207,7 @@ final class StrictCsv
         }
 
         $content = (string) file_get_contents($path);
-        app()->instance($this->readKey(), hash('sha256', $content));
+        app()->instance(self::readKey($this->path), hash('sha256', $content));
         if (! mb_check_encoding($content, 'UTF-8')) {
             throw new MemberImportException('The file is not saved as UTF-8. In the spreadsheet choose "CSV UTF-8" when saving. '.$this->nothing);
         }

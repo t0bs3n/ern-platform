@@ -3,9 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Atlas\BuildStatus;
+use App\Console\Concerns\NotesTrialRuns;
 use App\Console\Concerns\ReportsImportRows;
 use App\Database\PublicationImportFile;
 use App\Members\MemberImportException;
+use App\Members\TrialRun;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
 use Illuminate\Console\Attributes\Description;
@@ -27,12 +29,16 @@ use Throwable;
 #[Description('Import the entries of the earlier database from the CSV file on the server')]
 class ImportPublications extends Command
 {
-    use ReportsImportRows;
+    use NotesTrialRuns, ReportsImportRows;
 
     public function handle(): int
     {
+        $dry = (bool) $this->option('dry-run');
         // A database error would print the values of the query, so only fixed texts and the class name are shown.
         try {
+            if ($dry) {
+                TrialRun::forget(PublicationImportFile::PATH);
+            }
             $file = PublicationImportFile::read();
         } catch (MemberImportException $e) {
             $this->error($e->getMessage());
@@ -44,7 +50,6 @@ class ImportPublications extends Command
             return self::FAILURE;
         }
 
-        $dry = (bool) $this->option('dry-run');
         if ($dry) {
             $this->line('Trial run: nothing was written.');
         }
@@ -57,7 +62,7 @@ class ImportPublications extends Command
             return self::FAILURE;
         }
         if ($dry) {
-            return self::SUCCESS;
+            return $this->noteTrialRun(PublicationImportFile::PATH) ? self::SUCCESS : self::FAILURE;
         }
 
         return $this->import($file);
@@ -110,6 +115,9 @@ class ImportPublications extends Command
 
         try {
             DB::transaction(function () use ($file, &$current, &$created, &$completed, &$skipped) {
+                if (! TrialRun::use(PublicationImportFile::PATH)) {
+                    throw new MemberImportException(TrialRun::MISSING);
+                }
                 $created = 0;
                 $completed = 0;
                 $skipped = count($file['existing']) + count($file['ambiguous']) + count($file['other_doi']) + count($file['twice']);
@@ -185,6 +193,10 @@ class ImportPublications extends Command
                     DatabaseLog::write(DatabaseLog::COMPLETED, null, null, null, (string) $completed);
                 }
             });
+        } catch (MemberImportException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
         } catch (Throwable $e) {
             // Never the message: it holds the values of the row.
             $this->error('The database refused row '.$current.' ('.class_basename($e).'). Nothing was imported.');

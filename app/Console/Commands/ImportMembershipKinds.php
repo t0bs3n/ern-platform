@@ -2,10 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\NotesTrialRuns;
 use App\Console\Concerns\RunsOnLiveOnly;
 use App\Members\MemberImportException;
 use App\Members\MembershipKind;
 use App\Members\MembershipKindsFile;
+use App\Members\TrialRun;
 use App\Models\MemberAdminLog;
 use App\Models\User;
 use Illuminate\Console\Attributes\Description;
@@ -26,7 +28,7 @@ use Throwable;
 #[Description('Set the kinds of membership from the CSV file of the board on the live server')]
 class ImportMembershipKinds extends Command
 {
-    use RunsOnLiveOnly;
+    use NotesTrialRuns, RunsOnLiveOnly;
 
     private const LIST_CAP = 50;
 
@@ -36,9 +38,13 @@ class ImportMembershipKinds extends Command
             return self::FAILURE;
         }
 
+        $dry = (bool) $this->option('dry-run');
         // A database error would print the values of the query (addresses), so only fixed texts and the class
         // name are shown.
         try {
+            if ($dry) {
+                TrialRun::forget(MembershipKindsFile::PATH);
+            }
             $file = MembershipKindsFile::read();
             $would = $file['problems'] === [] ? $this->wouldChange($file['rows']) : 0;
         } catch (MemberImportException $e) {
@@ -51,7 +57,6 @@ class ImportMembershipKinds extends Command
             return self::FAILURE;
         }
 
-        $dry = (bool) $this->option('dry-run');
         if ($dry) {
             $this->line('Trial run: nothing was written.');
         }
@@ -63,7 +68,7 @@ class ImportMembershipKinds extends Command
             return self::FAILURE;
         }
         if ($dry) {
-            return self::SUCCESS;
+            return $this->noteTrialRun(MembershipKindsFile::PATH) ? self::SUCCESS : self::FAILURE;
         }
         if ($file['rows'] === []) {
             $this->error('The file has no rows. Nothing was changed.');
@@ -124,6 +129,9 @@ class ImportMembershipKinds extends Command
 
         try {
             DB::transaction(function () use ($file, &$current, &$changed) {
+                if (! TrialRun::use(MembershipKindsFile::PATH)) {
+                    throw new MemberImportException(TrialRun::MISSING);
+                }
                 foreach ($file['rows'] as $number => $values) {
                     $current = $number;
                     // Locked, and checked again: the member may have been ended since the file was read.
@@ -154,6 +162,10 @@ class ImportMembershipKinds extends Command
                 $current = 0;
                 MemberAdminLog::write(MemberAdminLog::KINDS_IMPORTED, null, null, null, 'rows:'.count($file['rows']));
             });
+        } catch (MemberImportException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
         } catch (ImportRowRefused $e) {
             $this->error('Row '.$current.': '.$e->getMessage().'. Nothing was changed.');
 

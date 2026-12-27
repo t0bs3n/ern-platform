@@ -29,7 +29,8 @@ class TeachingUnitDeleteController extends Controller
         $id = $unit->id;
         $actor = $request->user()->id;
 
-        DB::transaction(function () use ($id, $actor): void {
+        $slides = [];
+        DB::transaction(function () use ($id, $actor, &$slides): void {
             // The proposal first, then the unit: the order of "Accept the changes".
             $proposalId = TeachingUnit::query()->whereKey($id)->value('lecture_proposal_id');
             $proposal = $proposalId === null ? null : LectureProposal::query()->whereKey($proposalId)->lockForUpdate()->first();
@@ -43,13 +44,14 @@ class TeachingUnitDeleteController extends Controller
                 $last = max($proposal->materials_accepted_at, $proposal->step_changed_at ?? $proposal->materials_accepted_at);
                 $proposal->forceFill(['materials_accepted_at' => null, 'step_changed_at' => $last])->save();
             }
+            $slides = UnitSlides::paths($locked);
             $locked->publications()->detach();
             $locked->delete();
             TeachingLog::write(TeachingLog::UNIT_DELETED, $actor, $id);
         });
 
         // After the commit, so that no file goes for a deletion that was rolled back.
-        UnitSlides::deleteFolder($id);
+        UnitSlides::deleteOwn($id, $slides);
 
         return redirect()->route('admin.teaching.library')->with('status', 'The teaching unit is deleted.');
     }

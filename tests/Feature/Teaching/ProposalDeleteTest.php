@@ -46,14 +46,24 @@ class ProposalDeleteTest extends TestCase
         return $this->fresh($user)->delete('/admin/teaching/proposals/'.$proposal->id, $stamp ?? ['at_step' => (string) $proposal->step, 'at_outcome' => (string) $proposal->outcome]);
     }
 
+    /** Slides that the proposal names, as the platform stores them. */
+    private function slides(LectureProposal $proposal, string $letter): string
+    {
+        $path = 'teaching/proposals/'.$proposal->id.'/slides-'.str_repeat($letter, 40).'.pdf';
+        Storage::disk('local')->put($path, 'invented');
+        $proposal->forceFill(['slides_path' => $path, 'slides_ext' => 'pdf'])->save();
+
+        return $path;
+    }
+
     public function test_a_spam_proposal_at_step_one_is_deleted_with_its_feedback_and_files(): void
     {
         $proposal = LectureProposal::factory()->create(['step' => 0]);
         $other = LectureProposal::factory()->create(['step' => 0]);
         ProposalFeedback::factory()->create(['lecture_proposal_id' => $proposal->id]);
         $keep = ProposalFeedback::factory()->create(['lecture_proposal_id' => $other->id]);
-        Storage::disk('local')->put('teaching/proposals/'.$proposal->id.'/invented-slides.pdf', 'invented');
-        Storage::disk('local')->put('teaching/proposals/'.$other->id.'/invented-slides.pdf', 'invented');
+        $slides = $this->slides($proposal, 'a');
+        $others = $this->slides($other, 'b');
 
         $this->destroy($proposal)->assertRedirect('/admin/teaching/proposals')->assertSessionHas('status', 'The proposal is deleted.');
 
@@ -61,8 +71,8 @@ class ProposalDeleteTest extends TestCase
         $this->assertSame(0, ProposalFeedback::where('lecture_proposal_id', $proposal->id)->count());
         $this->assertNotNull($keep->fresh());
         $this->assertNotNull($other->fresh());
-        Storage::disk('local')->assertMissing('teaching/proposals/'.$proposal->id.'/invented-slides.pdf');
-        Storage::disk('local')->assertExists('teaching/proposals/'.$other->id.'/invented-slides.pdf');
+        Storage::disk('local')->assertMissing([$slides, dirname($slides)]);
+        Storage::disk('local')->assertExists($others);
     }
 
     public function test_the_spam_delete_also_removes_from_speaker_from_the_unit_draft(): void
@@ -105,7 +115,7 @@ class ProposalDeleteTest extends TestCase
     public function test_other_steps_and_outcomes_are_refused_and_nothing_changes(int $step, ?string $outcome): void
     {
         $proposal = LectureProposal::factory()->create(['step' => $step, 'outcome' => $outcome, 'outcome_at' => $outcome ? now() : null]);
-        Storage::disk('local')->put('teaching/proposals/'.$proposal->id.'/invented.pdf', 'invented');
+        $slides = $this->slides($proposal, 'a');
 
         $this->destroy($proposal)->assertRedirect('/admin/teaching/proposals/'.$proposal->id)
             ->assertSessionHasErrors(['proposal' => 'This proposal cannot be deleted at this step.']);
@@ -115,7 +125,7 @@ class ProposalDeleteTest extends TestCase
         $this->assertNotNull($proposal->fresh());
         $this->assertSame(0, TeachingLog::count());
         // Files are removed only after a commit: a refusal keeps them.
-        Storage::disk('local')->assertExists('teaching/proposals/'.$proposal->id.'/invented.pdf');
+        Storage::disk('local')->assertExists($slides);
     }
 
     public function test_the_delete_link_shows_only_when_allowed(): void
@@ -256,10 +266,10 @@ class ProposalDeleteTest extends TestCase
         $this->assertSame(2, DB::table('lecture_proposals')->count());
     }
 
-    public function test_the_folder_is_deleted_only_after_the_commit(): void
+    public function test_the_slides_are_deleted_only_after_the_commit(): void
     {
         $proposal = LectureProposal::factory()->create(['step' => 0]);
-        Storage::disk('local')->put('teaching/proposals/'.$proposal->id.'/invented.pdf', 'invented');
+        $slides = $this->slides($proposal, 'a');
         // The log line is written after the row delete, inside the transaction: if it fails, everything rolls back.
         TeachingLog::creating(function (): void {
             throw new \RuntimeException('The log line failed.');
@@ -273,7 +283,7 @@ class ProposalDeleteTest extends TestCase
         }
 
         $this->assertNotNull($proposal->fresh());
-        Storage::disk('local')->assertExists('teaching/proposals/'.$proposal->id.'/invented.pdf');
+        Storage::disk('local')->assertExists($slides);
     }
 
     public function test_slides_that_no_proposal_names_are_deleted_after_60_days(): void
@@ -295,22 +305,72 @@ class ProposalDeleteTest extends TestCase
         $age($gone, 61);
         $young = $path($proposal->id + 2, 'd'); // a restore may still be undone
         $age($young, 59);
-        $unit = 'teaching/units/7/slides-'.str_repeat('e', 40).'.pdf';
-        $age($unit, 400);
+        // The same for teaching units, which name slides also in their draft (R1-92).
+        $unitPath = fn (int $id, string $letter) => 'teaching/units/'.$id.'/slides-'.str_repeat($letter, 40).'.pdf';
+        $unit = TeachingUnit::factory()->create();
+        $published = $unitPath($unit->id, 'e');
+        $draft = $unitPath($unit->id, 'f');
+        $unit->forceFill(['slides_path' => $published, 'slides_ext' => 'pdf', 'draft' => ['slides_path' => $draft, 'slides_ext' => 'pdf']])->save();
+        $age($published, 400);
+        $age($draft, 400);
+        $unitOld = $unitPath($unit->id, 'g');
+        $age($unitOld, 61);
+        $unitGone = $unitPath($unit->id + 1, 'h');
+        $age($unitGone, 61);
+        $unitYoung = $unitPath($unit->id + 2, 'i');
+        $age($unitYoung, 59);
         $age('teaching/proposals/readme.txt', 400);
 
         Artisan::call('down');
         try {
-            $this->artisan('ern:delete-leftover-slides')->expectsOutput('Deleted 0 slides file(s) without a proposal.')->assertSuccessful();
+            $this->artisan('ern:delete-leftover-slides')->expectsOutput('Deleted 0 slides file(s) that nothing uses.')->assertSuccessful();
         } finally {
             Artisan::call('up');
         }
         $disk->assertExists($gone);
 
-        $this->artisan('ern:delete-leftover-slides')->expectsOutput('Deleted 2 slides file(s) without a proposal.')->assertSuccessful();
+        $this->artisan('ern:delete-leftover-slides')->expectsOutput('Deleted 4 slides file(s) that nothing uses.')->assertSuccessful();
 
-        $disk->assertMissing([$sameNumber, $gone, dirname($gone)]);
-        $disk->assertExists([$used, $young, $unit, 'teaching/proposals/readme.txt']);
+        $disk->assertMissing([$sameNumber, $gone, dirname($gone), $unitOld, $unitGone, dirname($unitGone)]);
+        $disk->assertExists([$used, $young, $published, $draft, $unitYoung, 'teaching/proposals/readme.txt']);
         $this->assertTrue(collect(app(Schedule::class)->events())->contains(fn ($event) => str_contains((string) $event->command, 'ern:delete-leftover-slides')));
+    }
+
+    /** R1-92: after a restore the folder can hold later slides. The safety copy still names them, so they stay for the nightly job. */
+    public function test_a_deletion_by_hand_takes_only_the_slides_that_the_proposal_names(): void
+    {
+        $proposal = LectureProposal::factory()->create(['step' => 0]);
+        $other = LectureProposal::factory()->create(['step' => 0]);
+        $own = $this->slides($proposal, 'a');
+        $later = 'teaching/proposals/'.$proposal->id.'/slides-'.str_repeat('b', 40).'.pdf';
+        Storage::disk('local')->put($later, 'later slides');
+
+        $this->destroy($proposal)->assertRedirect('/admin/teaching/proposals');
+
+        Storage::disk('local')->assertMissing($own);
+        $this->assertSame('later slides', Storage::disk('local')->get($later));
+
+        // A row that names the slides of another proposal, or none, takes nothing.
+        $others = $this->slides($other, 'c');
+        foreach ([$others, null] as $path) {
+            $spam = LectureProposal::factory()->create(['step' => 0, 'slides_path' => $path]);
+            $this->destroy($spam)->assertRedirect('/admin/teaching/proposals');
+            Storage::disk('local')->assertExists([$others, $later]);
+        }
+    }
+
+    /** R1-92: after a total loss the files can be back before the database is. */
+    public function test_without_a_single_account_no_slides_are_deleted(): void
+    {
+        $path = 'teaching/proposals/7/slides-'.str_repeat('a', 40).'.pdf';
+        Storage::disk('local')->put($path, 'x');
+        touch(Storage::disk('local')->path($path), now()->subDays(400)->getTimestamp());
+        User::query()->delete();
+        $this->artisan('ern:delete-leftover-slides')->expectsOutput('Deleted 0 slides file(s) that nothing uses.')->assertSuccessful();
+        Storage::disk('local')->assertExists($path);
+
+        User::factory()->create();
+        $this->artisan('ern:delete-leftover-slides')->expectsOutput('Deleted 1 slides file(s) that nothing uses.')->assertSuccessful();
+        Storage::disk('local')->assertMissing($path);
     }
 }

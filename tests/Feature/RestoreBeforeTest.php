@@ -9,7 +9,9 @@ use App\Enums\Role;
 use App\Models\Conference;
 use App\Models\LectureProposal;
 use App\Models\RestoreRoleDifference;
+use App\Models\SystemValue;
 use App\Models\User;
+use App\Teaching\ProposalDeleter;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Mail;
@@ -216,5 +218,35 @@ class RestoreBeforeTest extends TestCase
         $this->travel(61)->days();
         $this->artisan('ern:delete-leftover-slides')->assertSuccessful();
         Storage::disk('local')->assertMissing($path);
+    }
+
+    /** R1-92: the whole way. A new proposal gets the number of one that is not in the restored backup, and is deleted as spam. */
+    public function test_a_deletion_by_hand_after_a_wrong_restore_leaves_the_slides_that_its_undo_needs(): void
+    {
+        $file = $this->backup(true);
+        $real = LectureProposal::factory()->create(['step' => 0]);
+        $slides = 'teaching/proposals/'.$real->id.'/slides-'.str_repeat('a', 40).'.pdf';
+        Storage::disk('local')->put($slides, 'real slides');
+        $real->forceFill(['slides_path' => $slides, 'slides_ext' => 'pdf'])->save();
+
+        $this->restore($file);
+        $safety = (string) collect(Storage::disk('backups')->files())->sort()->last();
+        $this->assertSame(0, LectureProposal::query()->count());
+        $spam = LectureProposal::factory()->create(['id' => $real->id, 'step' => 0]);
+        ProposalDeleter::delete($spam->id, '0', '', User::query()->firstOrFail()->id);
+        $this->assertNull($spam->fresh());
+
+        $this->restore($safety);
+        $this->assertSame($slides, LectureProposal::query()->sole()->slides_path);
+        $this->assertSame('real slides', Storage::disk('local')->get($slides));
+    }
+
+    /** R1-92: the database is another one now, so the numbers that a trial run has shown do not hold any more. */
+    public function test_a_restore_deletes_the_notes_of_the_trial_runs(): void
+    {
+        SystemValue::put('trial_run.imports/members.csv', str_repeat('a', 64));
+        SystemValue::put('trialrun', 'something else');
+        $this->restore($this->backup(true));
+        $this->assertSame(['trialrun'], SystemValue::query()->where('key', 'like', 'trial%')->pluck('key')->all());
     }
 }

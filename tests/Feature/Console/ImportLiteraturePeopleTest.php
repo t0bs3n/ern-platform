@@ -17,6 +17,7 @@ use App\Models\SystemValue;
 use App\Models\User;
 use App\Teaching\WithdrawalRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -320,16 +321,17 @@ class ImportLiteraturePeopleTest extends TestCase
     public function test_an_objection_closes_the_atlas_only_after_everybody_else_is_written(): void
     {
         $this->imported('people', [$this->person(), $this->person(['person' => 'p2', 'name' => 'Sam Sample', 'family_name' => 'Sample'])]);
+        $this->assertSame(0, $this->import('people', [
+            $this->person(['objected' => 'yes']), $this->person(['person' => 'p2', 'name' => 'Sam Sample', 'family_name' => 'Sample', 'institution' => 'Test Institute (example)']),
+            $this->person(['person' => 'p3', 'name' => 'A. Example']),
+        ], dry: true)[0]);
         $steps = [];
         DB::listen(function ($query) use (&$steps): void {
             if (preg_match('/^(insert into|update) .?(researchers|system_values)/', $query->sql, $m)) {
                 $steps[] = $m[2] === 'researchers' ? $m[1].' person' : 'close';
             }
         });
-        $this->import('people', [
-            $this->person(['objected' => 'yes']), $this->person(['person' => 'p2', 'name' => 'Sam Sample', 'family_name' => 'Sample', 'institution' => 'Test Institute (example)']),
-            $this->person(['person' => 'p3', 'name' => 'A. Example']),
-        ]);
+        $this->assertSame(0, Artisan::call('ern:import-literature', ['part' => 'people']));
 
         $this->assertSame(['update person', 'insert into person', 'update person', 'close'], array_slice($steps, 0, 4));
         $this->assertSame(['objected', 'shown', 'held'], [$this->p('p1001')->state, $this->p('p2')->state, $this->p('p3')->state]);
@@ -431,7 +433,7 @@ class ImportLiteraturePeopleTest extends TestCase
 
     public function test_an_unknown_part_is_refused_without_repeating_it(): void
     {
-        [$code, $output] = $this->start('quarkfield');
+        [$code, $output] = [Artisan::call('ern:import-literature', ['part' => 'quarkfield']), Artisan::output()];
         $this->assertSame(1, $code);
         $this->assertSame("This part does not exist. Use people, works, abstracts or links.\n", $output);
     }

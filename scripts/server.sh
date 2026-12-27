@@ -287,11 +287,22 @@ activate_behind_the_maintenance_page() {
     stop "The new version is in place, but the site stays on the maintenance page, because a restore has not finished. The database was not changed. $(name_the_way_back)"
 }
 
+# "Re-run jobs" on GitHub can send a package that was built before the one on the site (R1-92). It would put old code over a newer
+# database, and going back, which goes by the names, would then skip the last good version. So an upload only ever goes forward.
+refuse_older_package() {
+    local now; now="$(current_release)"
+    if [[ "$now" =~ ^[0-9]{8}-[0-9]{6}- && ! "$RELEASE" > "$now" ]]; then
+        stop "This package is not newer than the version on the site. Nothing was changed. Do not use \"Re-run jobs\": start a new upload with \"Run workflow\". To leave the version on the site, use \"Go back to the previous version\"."
+    fi
+}
+
 activate() {
     RELEASE="$1"
     [ -d "$ROOT/releases/$RELEASE" ] || stop "The release $RELEASE was not uploaded."
     check_php
     take_the_lock
+    check_target
+    refuse_older_package
     prepare_shared
     link_shared
     check_settings
