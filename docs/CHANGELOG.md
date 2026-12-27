@@ -341,3 +341,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-26 R5-46: Reviewers read that abstracts are confidential and that comments may be passed on without their name, and sixteen privacy questions are answered.
 - 2026-12-26 R1-91: The ERNC27 call runs until 31 January 2027, the end of the day anywhere on Earth.
 - 2026-12-27 R1-92: The five findings of an independent test report are repaired: old uploads are refused, slides and early applications survive a wrong restore, and an import takes only the file of its trial run, with every row complete.
+- 2026-12-27 Security update: nesbot/carbon 3.17.0 for the two advisories published on 26 December 2026 (composer audit was red).
