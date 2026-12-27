@@ -13,6 +13,7 @@ use App\Models\Publication;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -115,6 +116,13 @@ class ImportPublications extends Command
 
         try {
             DB::transaction(function () use ($file, &$current, &$created, &$completed, &$skipped) {
+                // Lock first, then look again, then compare with the trial run (R1-94): the team can have corrected the title or the DOI
+                // of an entry since this command read the file. In MySQL no plain read may come before the lock, or it fixes what is seen later.
+                // In small portions: with one long list the database locks the whole table.
+                foreach (array_chunk(Arr::sort(array_column($file['complete'], 'id')), 200) as $ids) {
+                    Publication::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
+                }
+                $file = PublicationImportFile::read();
                 if (! TrialRun::use(PublicationImportFile::PATH, PublicationImportFile::plan($file))) {
                     throw new MemberImportException(TrialRun::refusal(PublicationImportFile::PATH));
                 }
@@ -122,18 +130,8 @@ class ImportPublications extends Command
                 $completed = 0;
                 $skipped = count($file['existing']) + count($file['ambiguous']) + count($file['other_doi']) + count($file['twice']);
 
-                // The same checks again, now inside the transaction: an entry added in this very moment is skipped.
-                $have = PublicationImportFile::existingKeys();
-
                 foreach ($file['rows'] as $number => $values) {
                     $current = $number;
-                    $title = PublicationImportFile::titleKey($values);
-                    if (PublicationImportFile::match($values, $have) !== null) {
-                        $skipped++;
-
-                        continue;
-                    }
-
                     $publication = Publication::createWithUniqueSlug([
                         'type' => $values['type'],
                         'title' => $values['title'],
@@ -156,12 +154,6 @@ class ImportPublications extends Command
                         $publication->setTopics([$values['topic']]);
                     }
                     $created++;
-                    if ($values['doi'] !== null) {
-                        $have['doi'][$values['doi']] = $publication->id;
-                    }
-                    if ($title !== null) {
-                        $have['title'][$title][] = $publication->id;
-                    }
                     if ($values['abstract'] !== null) {
                         $publication->abstract_source = 'table';
                         $publication->abstract_loaded_at = now();

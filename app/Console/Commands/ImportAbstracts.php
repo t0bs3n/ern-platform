@@ -159,30 +159,30 @@ class ImportAbstracts extends Command
 
         try {
             DB::transaction(function () use ($conference, $file, &$current, &$created, &$withheld, &$skipped, &$program) {
-                if (! TrialRun::use(AbstractImportFile::PATH, AbstractImportFile::plan($conference, $file))) {
-                    throw new MemberImportException(TrialRun::refusal(AbstractImportFile::PATH));
-                }
-                $created = 0;
-                $withheld = 0;
-                $skipped = count($file['existing']);
-
-                // A second run at the same moment waits here, then sees the refs of the first.
+                // Lock first, then look again, then compare with the trial run (R1-94): the team can have changed something since
+                // this command read the file. In MySQL no plain read may come before the locks, or it fixes what is seen later. A second run at the same moment waits here, then finds the note used up.
                 $locked = Conference::query()->whereKey($conference->id)->lockForUpdate()->firstOrFail();
                 // The times of the file were read in the conference's time zone.
                 if ($locked->timezone !== $conference->timezone) {
                     throw new MemberImportException('The time zone of the conference was changed at the same moment. Nothing was imported. Start again with a trial run.');
                 }
-                $have = array_flip(AbstractImportFile::existingRefs($locked));
+                $locked->sessions()->reorder('id')->lockForUpdate()->pluck('id');
+                $locked->rooms()->reorder('id')->lockForUpdate()->pluck('id');
+                $locked->abstracts()->orderBy('id')->lockForUpdate()->pluck('id');
+                $file = AbstractImportFile::read($locked);
+                if ($file['problems'] !== []) {
+                    throw new ImportPlaceRefused(array_key_first($file['problems']), reset($file['problems']));
+                }
+                if (! TrialRun::use(AbstractImportFile::PATH, AbstractImportFile::plan($locked, $file))) {
+                    throw new MemberImportException(TrialRun::refusal(AbstractImportFile::PATH));
+                }
+                $created = 0;
+                $withheld = 0;
+                $skipped = count($file['existing']);
                 $talks = [];
 
                 foreach ($file['rows'] as $number => $values) {
                     $current = $number;
-                    if (isset($have[mb_strtolower(trim($values['ref']))])) {
-                        $skipped++;
-
-                        continue;
-                    }
-
                     $abstract = new ConferenceAbstract;
                     $abstract->conference()->associate($locked);
                     $abstract->fill([
@@ -209,15 +209,9 @@ class ImportAbstracts extends Command
                 }
 
                 // Abstracts that are here already get their place only; their text is the team's.
-                $here = AbstractImportFile::abstracts($locked);
-                $placed = AbstractImportFile::placedRefs($locked);
-                foreach ($file['late'] as $number => $values) {
-                    $current = $number;
-                    $ref = mb_strtolower(trim($values['ref']));
-                    $abstract = $here[$ref] ?? null;
-                    if ($abstract !== null && $abstract->status !== ConferenceAbstract::HIDDEN && ! isset($placed[$ref])) {
-                        $talks[$number] = ['place' => $values['place'], 'abstract' => $abstract];
-                    }
+                $here = $locked->abstracts()->whereKey($file['late_ids'])->get()->keyBy('id');
+                foreach ($file['late_ids'] as $number => $id) {
+                    $talks[$number] = ['place' => $file['late'][$number]['place'], 'abstract' => $here[$id]];
                 }
                 ksort($talks);
                 $program = ImportPlaces::save($locked, $talks, $current);

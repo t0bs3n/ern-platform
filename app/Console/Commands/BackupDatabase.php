@@ -81,9 +81,8 @@ class BackupDatabase extends Command
             // Only the owner may read a backup, from its first byte on: it holds personal data.
             $umask = umask(0077);
             $step = 'write';
-            $name = $this->reserveName($unsure ? 'unsure-' : 'db-');
+            [$name, $part] = $this->reserveName($unsure ? 'unsure-' : 'db-');
             $path = $disk->path($name);
-            $part = $path.'.part';
             $this->stopForRestore($unsure);
             $out = gzopen($part, 'wb6');
             try {
@@ -173,18 +172,20 @@ class BackupDatabase extends Command
     /**
      * Reserves the name of this second, or of the next free one (R1-93). Two backups can start within one second, most importantly the
      * safety copy of a restore: under the same name it would replace the backup that is being restored. The half-written file is the
-     * reservation. It is created only if it does not exist, and the finished names are looked at after that: whoever renames a file to
+     * reservation, and it has the same name for both kinds ("db-" and "unsure-"), so they never share a second (R1-94). It is created only if it does not exist, and the finished names are looked at after that: whoever renames a file to
      * its finished name had the reservation until then. A second is also taken when a finished file of the other kind ("db-" or "unsure-")
      * has it, because docs/DEPLOY.md tells how to rename one to the other. A later second is waited for: a restore compares the time in
      * the name with what members did, so a name must never be ahead of the reading.
+     *
+     * @return array{string, string} the name of the finished file, and the path of the half-written one
      */
-    private function reserveName(string $prefix): string
+    private function reserveName(string $prefix): array
     {
         $disk = Storage::disk('backups');
         $second = now()->utc()->toImmutable();
         for ($try = 0; $try < self::NAME_TRIES; $try++, $second = $second->addSecond()) {
             $stamp = $second->format('Y-m-d-His').'.sql.gz';
-            $part = $disk->path($prefix.$stamp.'.part');
+            $part = $disk->path('db-'.$stamp.'.part');
             $reserved = @fopen($part, 'x');
             if ($reserved === false) {
                 if (! is_writable(dirname($part))) {
@@ -195,12 +196,14 @@ class BackupDatabase extends Command
             }
             fclose($reserved);
             clearstatcache();
-            if (! file_exists($disk->path('db-'.$stamp)) && ! file_exists($disk->path('unsure-'.$stamp))) {
+            // The last one only comes from an earlier version, whose run can still go on during an upload.
+            $taken = array_filter(['db-'.$stamp, 'unsure-'.$stamp, 'unsure-'.$stamp.'.part'], fn (string $file) => file_exists($disk->path($file)));
+            if ($taken === []) {
                 if ($try > 0) {
                     Sleep::until($second);
                 }
 
-                return $prefix.$stamp;
+                return [$prefix.$stamp, $part];
             }
             unlink($part);
         }

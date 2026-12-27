@@ -38,6 +38,9 @@ class ImportLiterature extends Command
 {
     use NotesTrialRuns, ReportsImportRows;
 
+    /** The table whose entries a part looks up by title and DOI and then writes to. The people are read again under their own lock. */
+    private const LOOKED_UP = ['works' => 'publications', 'abstracts' => 'conference_abstracts'];
+
     public function handle(): int
     {
         $part = $this->argument('part');
@@ -115,6 +118,11 @@ class ImportLiterature extends Command
         try {
             // One try only: after a clash the whole run starts again by hand, with a trial run.
             $plan = DB::transaction(function () use ($import, $file, $dry, $part, $reader, &$done, &$tried): array {
+                // Lock first, then look (R1-94): a title or DOI corrected in between would give an entry the people and the id of another
+                // work. In MySQL no plain read may come before the lock, or everything after it shows the state of that read.
+                if (! $dry && isset(self::LOOKED_UP[$part])) {
+                    DB::table(self::LOOKED_UP[$part])->orderBy('id')->lockForUpdate()->pluck('id');
+                }
                 $plan = $import->plan($file['rows']);
                 if (! $dry && $file['problems'] === [] && $plan['problems'] === [] && ($plan['refused'] ?? null) === null && ($tried = TrialRun::use($reader::PATH, $import->decided($plan)))) {
                     $done = $import->write($plan);

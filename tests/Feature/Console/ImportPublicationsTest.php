@@ -8,14 +8,17 @@ use App\Models\DatabaseLog;
 use App\Models\Publication;
 use App\Search\PublicationQuery;
 use App\Search\PublicationSearch;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\HadATrialRun;
+use Tests\Support\WatchesLocks;
 use Tests\TestCase;
 
 /**
@@ -24,7 +27,7 @@ use Tests\TestCase;
  */
 class ImportPublicationsTest extends TestCase
 {
-    use HadATrialRun, RefreshDatabase;
+    use HadATrialRun, RefreshDatabase, WatchesLocks;
 
     private const HEADER = ['title', 'authors', 'year', 'type', 'venue', 'doi', 'url', 'language', 'topic', 'open_access', 'abstract', 'keywords'];
 
@@ -922,5 +925,76 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertSame('Written by the team.', $entry->fresh()->abstract);
         $this->assertSame(2, Publication::count());
+    }
+
+    /** The team corrects the DOI after the command has read the file and before it writes (R1-94). */
+    public function test_a_doi_changed_after_reading_blocks_completion(): void
+    {
+        $entry = $this->there(['title' => 'Introduction', 'doi' => '10.1234/one']);
+        $this->place($this->csv([$this->row([
+            'title' => 'Introduction', 'doi' => '10.1234/one',
+            'abstract' => 'Invented text about work one.', 'keywords' => 'one',
+        ])]));
+        [$trial, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $trial, $out);
+        $this->assertStringContainsString('Already there, to complete: 1', $out);
+        $changed = false;
+        Event::listen(
+            TransactionBeginning::class,
+            function () use (&$changed, $entry) {
+                if (! $changed) {
+                    $changed = true;
+                    DB::table('publications')->where('id', $entry->id)
+                        ->update(['doi' => '10.1234/two']);
+                }
+            }
+        );
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertTrue($changed);
+        $this->assertNull($entry->fresh()->abstract, $out);
+        $this->assertNull($entry->fresh()->keywords, $out);
+        $this->assertSame(1, $code, $out);
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** @param  array<string, mixed>  $correction */
+    #[DataProvider('correctionsWhileTheImportStarts')]
+    public function test_an_entry_corrected_after_reading_gets_nothing_from_the_old_row(array $correction): void
+    {
+        $entry = $this->there();
+        $this->place($this->csv([$this->row(['doi' => '10.1234/one', 'abstract' => 'Invented text about work one.', 'keywords' => 'one'])]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $changed = false;
+        Event::listen(TransactionBeginning::class, function () use (&$changed, $entry, $correction): void {
+            if (! $changed) {
+                $changed = true;
+                DB::table('publications')->where('id', $entry->id)->update($correction);
+            }
+        });
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertTrue($changed);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform', $out);
+        $this->assertSame([null, null, 1], [$entry->fresh()->abstract, $entry->fresh()->keywords, Publication::count()]);
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function correctionsWhileTheImportStarts(): array
+    {
+        return ['the title' => [['title' => 'A corrected title']], 'the year' => [['year' => 2021]], 'another DOI' => [['doi' => '10.1234/two']]];
+    }
+
+    public function test_the_import_locks_the_entries_to_complete_before_it_looks_at_them(): void
+    {
+        $this->there();
+        $this->place($this->csv([$this->row(['abstract' => 'Some invented abstract text.'])]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+
+        $this->assertLocksFirst(['publications'], function (): void {
+            $this->assertSame(0, $this->importRun(['--dry-run' => false])[0]);
+        });
     }
 }
