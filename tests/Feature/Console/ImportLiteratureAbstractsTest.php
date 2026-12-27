@@ -11,6 +11,7 @@ use App\Models\Researcher;
 use App\Models\User;
 use App\Teaching\WithheldTalks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -412,5 +413,39 @@ class ImportLiteratureAbstractsTest extends TestCase
                 $this->assertStringNotContainsStringIgnoringCase($word, $text);
             }
         }
+    }
+
+    /** R1-93: the trial run lists a row for a check by hand. The correction of one talk must not send the row to the other one. */
+    public function test_a_row_never_moves_to_another_talk_after_the_trial_run(): void
+    {
+        $this->people();
+        $right = $this->talk();
+        $wrong = $this->talk();
+        [$code, $output] = $this->import('abstracts', [$this->abstractRow(['people' => 'p1'])], true);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('(skipped, check by hand): 1, rows 2', $output);
+        $right->forceFill(['title' => 'A corrected title'])->save();
+        $before = $this->everything();
+
+        // The import alone, with the note of the trial run above.
+        $code = Artisan::call('ern:import-literature', ['part' => 'abstracts']);
+        $output = Artisan::output();
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform for the rows of this file. This run changed nothing, and the file stays on the server.', $output);
+        $this->assertSame($before, $this->everything());
+        Storage::disk('local')->assertExists($this->path('abstracts'));
+        $this->assertSame([], $wrong->fresh()->researchers->all());
+    }
+
+    /** What the team fills in after the trial run is kept, and it needs no new one. */
+    public function test_normal_work_after_the_trial_run_does_not_stop_the_import(): void
+    {
+        $talk = $this->talk();
+        $this->assertSame(0, $this->import('abstracts', [$this->abstractRow()], true)[0]);
+        $talk->setMethod('survey');
+        $talk->save();
+        $this->talk(['title' => 'A talk that is in no row']);
+        $this->assertSame(0, Artisan::call('ern:import-literature', ['part' => 'abstracts']), Artisan::output());
+        $this->assertSame(['survey', 'a00001'], [$talk->fresh()->method, $talk->fresh()->literature_id]);
     }
 }

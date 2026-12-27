@@ -177,10 +177,10 @@ class ImportMembersTest extends TestCase
         $this->assertStringContainsString('Ready to import: 12', $out);
         $this->assertStringContainsString('Problems: 0', $out);
         $this->assertSame(0, User::count());
-        // Only the note that this file was tried: a checksum, nothing from the file (R1-92).
+        // Only the note that this file was tried: two checksums, nothing from the file (R1-92, R1-93).
         $note = SystemValue::query()->sole();
         $this->assertSame('trial_run.'.MemberImportFile::PATH, $note->key);
-        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}\z/', $note->value);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64} [0-9a-f]{64}\z/', $note->value);
         $this->assertSame(0, MemberAdminLog::count());
         $this->assertTrue($this->fileIsThere());
     }
@@ -784,5 +784,94 @@ class ImportMembersTest extends TestCase
     private function refreshApplicationMemory(): void
     {
         $this->app->forgetInstance('ern.csv-read.'.MemberImportFile::PATH);
+    }
+
+    /** R1-93, from an independent report: Nora takes a new address between the two runs. */
+    public function test_a_skipped_member_cannot_become_a_new_account_after_trial(): void
+    {
+        $existing = User::factory()->create(['email' => 'nora.probe@example.test']);
+        $this->place(self::HEADER."\n".$this->line()."\n".
+            $this->line(['first_name' => 'Alex', 'email' => 'alex@example.org'])."\n");
+        [$trial, $out] = $this->importRun(['--dry-run' => true]);
+        $this->assertSame(0, $trial, $out);
+        $this->assertStringContainsString('Ready to import: 1', $out);
+        $existing->forceFill(['email' => 'nora.new@example.org'])->save();
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertSame(1, User::count());
+        $this->assertNull(SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT));
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** R1-93, from the same report: the application is approved between the two looks of the import. */
+    public function test_a_late_approval_cannot_use_up_a_zero_member_import(): void
+    {
+        $this->place(self::HEADER."\n".$this->line()."\n");
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $inserted = false;
+        DB::listen(function ($query) use (&$inserted) {
+            $sql = strtolower($query->sql);
+            if (! $inserted && str_contains($sql, 'exists') && str_contains($sql, 'users')
+                && in_array('nora.probe@example.test', $query->bindings, true)) {
+                $inserted = true;
+                User::factory()->create(['email' => 'nora.probe@example.test']);
+            }
+        });
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertTrue($inserted, 'The fixture never reached the gap between reads.');
+        $this->assertSame(1, $code, $out);
+        $this->assertNull(SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT));
+        $this->assertSame(0, User::whereNotNull('imported_at')->count());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** R1-93: the same for one of two rows. The import runs once, so it never leaves out a row that the trial run has shown as new. */
+    public function test_a_row_that_is_on_the_platform_by_now_stops_the_import(): void
+    {
+        $this->place(self::HEADER."\n".$this->line()."\n".$this->line(['first_name' => 'Alex', 'email' => 'alex@example.org'])."\n");
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        User::factory()->create(['email' => 'alex@example.org']);
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform for the rows of this file. This run changed nothing', $out);
+        $this->assertSame(1, User::count());
+
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $this->assertSame(0, $this->importRun(['--dry-run' => false])[0]);
+        $this->assertSame(2, User::count());
+    }
+
+    /** R1-93: the same when an admin ends the membership in between. The person has left and must not come back. */
+    public function test_a_membership_ended_after_the_trial_run_is_not_imported_again(): void
+    {
+        $left = User::factory()->create(['email' => 'left@example.org']);
+        $this->place(self::HEADER."\n".$this->line()."\n".$this->line(['first_name' => 'Lee', 'email' => 'left@example.org'])."\n");
+        $this->assertStringContainsString('Already on the platform (skipped): rows 3', $this->importRun(['--dry-run' => true])[1]);
+        $left->forceFill(['email' => 'ended-'.$left->id.'@members.invalid', 'membership_ended_at' => now()])->save();
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('compare its numbers and the skipped rows with the first one.', $out);
+        $this->assertSame(1, User::count());
+        $this->assertNull(SystemValue::query()->where('key', SystemValue::MEMBERS_IMPORTED_AT)->value('value'));
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** R1-93: two rows change places, one new and one skipped. The numbers stay the same, the people do not. */
+    public function test_two_rows_that_change_places_stop_the_import(): void
+    {
+        $there = User::factory()->create(['email' => 'left@example.org']);
+        $this->place(self::HEADER."\n".$this->line(['email' => 'new@example.org'])."\n".$this->line(['first_name' => 'Lee', 'email' => 'left@example.org'])."\n");
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $there->forceFill(['email' => 'moved@example.org'])->save();
+        User::factory()->create(['email' => 'new@example.org']);
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform', $out);
+        $this->assertSame(2, User::count());
+        $this->assertNull(SystemValue::query()->where('key', SystemValue::MEMBERS_IMPORTED_AT)->value('value'));
+        $this->assertTrue($this->fileIsThere());
     }
 }

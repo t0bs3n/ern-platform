@@ -44,10 +44,10 @@ final class PublicationImportFile
      * Rows that match an entry already in the database are sorted (R2-27): `complete` fills an empty abstract or
      * empty keywords of that entry (the values to fill, by row), `existing` has nothing to fill or points to a
      * merged entry (skipped, not a problem), `ambiguous` matches more than one entry by title and year (skipped),
-     * `other_doi` has the title and year of an entry or an earlier row but another DOI, so it is another work
+     * `known` tells which entry each matching row leads to, `other_doi` has the title and year of an entry or an earlier row but another DOI, so it is another work
      * (skipped, for a check by hand), `twice` repeats an earlier row of the file (skipped, not a problem).
      *
-     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, empty: int, records: int}
+     * @return array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, known: array<int, int>, empty: int, records: int}
      *
      * @throws MemberImportException when the file cannot be used at all
      */
@@ -64,6 +64,7 @@ final class PublicationImportFile
         $ambiguous = [];
         $otherDoi = [];
         $twice = [];
+        $known = [];
         foreach ($rows as $number => $values) {
             $match = self::match($values, $have);
             if ($match === 'ambiguous') {
@@ -71,6 +72,7 @@ final class PublicationImportFile
                 unset($rows[$number]);
             } elseif ($match !== null) {
                 unset($rows[$number]);
+                $known[$number] = $match;
                 $info = $have['entries'][$match];
                 // Two different DOIs are two different works, also when title and year agree ("Introduction").
                 $otherWork = $values['doi'] !== null && $info['doi'] !== null && $values['doi'] !== $info['doi'];
@@ -112,7 +114,19 @@ final class PublicationImportFile
         }
 
         return ['rows' => $rows, 'problems' => $parsed['problems'], 'complete' => $complete, 'existing' => $existing,
-            'ambiguous' => $ambiguous, 'other_doi' => $otherDoi, 'twice' => $twice, 'empty' => $parsed['empty'], 'records' => $parsed['records']];
+            'ambiguous' => $ambiguous, 'other_doi' => $otherDoi, 'twice' => $twice, 'known' => $known, 'empty' => $parsed['empty'], 'records' => $parsed['records']];
+    }
+
+    /**
+     * What the trial run has shown and the import must find again (R1-93): the new rows, and the entry of every other row. Not whether
+     * something is filled there: that is read again at the import.
+     *
+     * @param  array<string, mixed>  $file
+     * @return array<string, mixed>
+     */
+    public static function plan(array $file): array
+    {
+        return ['new' => array_keys($file['rows']), 'known' => $file['known'], 'ambiguous' => $file['ambiguous'], 'other_doi' => $file['other_doi']];
     }
 
     /**

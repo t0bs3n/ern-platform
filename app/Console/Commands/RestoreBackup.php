@@ -104,18 +104,16 @@ class RestoreBackup extends Command
         }
 
         // The whole file is read once before anything changes: a cut-off backup would otherwise
-        // load part of the database and open the site on it.
+        // load part of the database and open the site on it. It stays open until it is loaded, so that what was checked is what is
+        // loaded: the nightly clean-up can delete an old backup in between (R1-93).
         $in = gzopen($disk->path($file), 'rb');
         try {
             app(SqlDumper::class)->verify($in);
+            gzrewind($in);
         } catch (\Throwable) {
             $this->error('The backup '.$file.' is incomplete or damaged. Nothing was changed.');
 
             return self::FAILURE;
-        } finally {
-            if ($in !== false) {
-                gzclose($in);
-            }
         }
 
         // Before anything changes: a wrong key or a damaged list stops the restore here.
@@ -192,6 +190,13 @@ class RestoreBackup extends Command
         }
         // The file that was just made, not simply the newest name: a clock that was wrong once can have left a later one.
         $safety = $nothing ? null : collect($disk->files())->diff($had)->filter(fn ($f) => preg_match($wasDown || $nobody ? BackupDatabase::UNSURE_PATTERN : self::NAME, $f))->sort()->last();
+        // Without a new file there is no way back, and the database is not emptied (R1-93).
+        if (! $nothing && $safety === null) {
+            $this->reopen($wasDown);
+            $this->error('The safety copy was not found after it was saved. Nothing was changed.');
+
+            return self::FAILURE;
+        }
         if ($nobody) {
             // Said now: a second try after a stop makes another copy, and only this one holds what was there.
             $this->info('There is no member in the database. What else is there is saved as '.$safety.'.');
@@ -243,7 +248,6 @@ class RestoreBackup extends Command
 
         try {
             $this->mustRun('db:wipe');
-            $in = gzopen($disk->path($file), 'rb');
             try {
                 app(SqlDumper::class)->restore($in);
             } finally {

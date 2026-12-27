@@ -531,4 +531,23 @@ class ImportLiteraturePeopleTest extends TestCase
         $this->imported('people', [$short('Alex C. Example')]);
         $this->assertSame('held', $this->p('p2')->state);
     }
+
+    /** R1-93: a person whose row was deleted after the trial run does not come back unseen. */
+    public function test_a_person_deleted_after_the_trial_run_does_not_come_back_unseen(): void
+    {
+        $this->imported('people', [$this->person()]);
+        [$code, $output] = $this->import('people', [$this->person()], true);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('New people: 0', $output);
+        Researcher::query()->sole()->delete();
+        $before = $this->everything();
+
+        // The import alone, with the note of the trial run above.
+        $code = Artisan::call('ern:import-literature', ['part' => 'people']);
+        $output = Artisan::output();
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString('Since the trial run, something changed on the platform for the rows of this file. This run changed nothing, and the file stays on the server.', $output);
+        $this->assertSame($before, $this->everything());
+        Storage::disk('local')->assertExists($this->path('people'));
+    }
 }

@@ -290,6 +290,8 @@ A file that was cut off exactly at the end of a row looks complete. So always co
 
 **The import takes only the file of the last green trial run (every import, R1-92).** If you place another file, upload a new version of the platform, go back to the previous version or restore a backup in between, start the trial run again. The message is "There is no green trial run for exactly this file."
 
+**The rows must still mean the same (R1-93).** An e-mail address, a title or a talk can belong to somebody or something else by the time of the import. If a row would now lead to another member, entry or talk, or if a row that was skipped would now be new, the import stops with "Since the trial run, something changed on the platform for the rows of this file." Start the trial run again and compare its numbers and the skipped rows with the first one. In the member list a skipped row that is ready now mostly belongs to somebody who has a new address or has left: **take that row out of the file.** Otherwise the person gets a second account. Best start the import right after its trial run.
+
 | Column | Needed | Rule | Stored as |
 |---|---|---|---|
 | `first_name` | yes | text, up to 100 characters | first name |
@@ -322,7 +324,7 @@ Every imported member is approved, has the role Member only, has no password, an
    - `Empty rows skipped: N`.
    - `Problems: N`, then `Row 7: e-mail address not valid` and so on. The same address in two rows is reported for both rows.
    A trial run with problems turns the run red. Fix the rows in the spreadsheet, place the file again and repeat the trial run until it is green. A list without a new member is refused as well, so an empty file cannot use up the one import. If you place a new file while an import runs, the new one is not read and stays: the message says so. The file stays on the server after a trial run and after a refused import. If you stop here, delete it with the file manager.
-4. Step **import**, with the same file as in the green trial run. All rows or none: with any problem nothing is imported. After a successful import the file is deleted from the server. Delete your own copy as well. The import runs once: a second try says so and deletes the file.
+4. Step **import**, with the same file as in the green trial run. All rows or none: with any problem nothing is imported. After a successful import the file is deleted from the server. Delete your own copy as well. The import runs once: a second try says so and deletes the file. If somebody in the file gets an account between the two steps, the import stops, and you start the trial run again.
 5. Step **send invitations**, with a batch of 25, 50 or 100. Each invitation is an e-mail with a personal link to choose a password (7 days, once). A pause of 2 seconds follows each e-mail, so a run of 50 takes under two minutes. If the mail server refuses one, the run stops, says how many are still waiting and you start it again later. Run it again until it says **Every imported member has an invitation now.** A member who set a password through "Forgot your password?" meanwhile gets no invitation. An expired link renews itself from the page it opens (with the invitation text).
 
 The hosting may limit the number of e-mails per hour (`docs/HUMAN_TODO.md`, R1-45). With a limit of L per hour, run one batch of at most L/2 per hour, so that password e-mails and applications still go out. Example: 300 members and batch 50 make 6 runs, one per hour.
@@ -339,7 +341,7 @@ If the connection drops during a run, start it again: an import that did not fin
 
 If a run stops at the same point every time, the mail server most likely refuses one recipient for good. The run says so and the technical log names the member's number only. Tell Claude: that member is then invited by hand or skipped, so the others can go on.
 
-What is stored: two dates on the member (`imported_at`, `invited_at`), one line in the members log per step ("Imported members from the old member list", "Sent invitations to imported members", with the count) and the date of the import in `system_values`. The two dates go into "Download my data" and are cleared when a membership ends. A green trial run also leaves a checksum of the file in `system_values`, until the import, the next trial run or a restore.
+What is stored: two dates on the member (`imported_at`, `invited_at`), one line in the members log per step ("Imported members from the old member list", "Sent invitations to imported members", with the count) and the date of the import in `system_values`. The two dates go into "Download my data" and are cleared when a membership ends. A green trial run also leaves two checksums in `system_values`, of the file and of what its rows lead to, until the import, the next trial run or a restore.
 
 ## Setting the kinds of membership (live only)
 
@@ -362,7 +364,7 @@ No other column is allowed. A member counts only when they are approved and thei
 1. Put `membership-kinds.csv` into `ern-live/shared/storage/app/private/imports/` with the hosting's file manager. That is the only place it reads.
 2. **Actions**, then **Set kinds of membership**, then **Run workflow**. Branch `main`, step **trial run**, type `live`, approve.
 3. Read the numbers: `Rows read`, `Ready: N (O ordinary, E extraordinary)`, `Would change: N`, `Empty rows skipped`, `Problems: N` and rows like `Row 7: no member with this e-mail address`. They name rows, never people. A trial run with problems turns the run red. Fix the rows, place the file again and repeat. The file stays on the server after a trial run and after a refused run. If you stop, delete it with the file manager. If it was placed on staging by mistake, the command refuses there: delete it from staging.
-4. Step **import**, with the same file as in the green trial run. All rows or none. The file is deleted from the server. Delete your own copy as well. A later run with a new file works too.
+4. Step **import**, with the same file as in the green trial run. All rows or none. The file is deleted from the server. Delete your own copy as well. A later run with a new file works too. If it says "Since the trial run, something changed for members in this file", an address belongs to somebody else now, or a kind or honorary mark was set by hand. **The numbers of a new trial run can look the same as before.** First check in the members list that every address in the file still belongs to the person the board decided about, then start the trial run again.
 
 ### What is stored
 
@@ -810,7 +812,7 @@ The ERN conference abstracts, which the platform has already.
 
 The command is `ern:import-literature` with `people`, `works`, `abstracts` or `links`, each with `--dry-run` for the trial run. Tobi starts them on GitHub (see "How to start it"). The files lie in `shared/storage/app/private/imports/`.
 
-- **Trial run first, for every file.** It says what the import would do and changes nothing. It only notes a checksum of the file, and the import takes no other file. The trial run of the works only makes sense after the people are imported: a works row that names an unknown person refuses the file.
+- **Trial run first, for every file.** It says what the import would do and changes nothing. It only notes two checksums, of the file and of what its rows lead to. The import takes no other file, and it stops when the rows lead somewhere else. The trial run of the works only makes sense after the people are imported: a works row that names an unknown person refuses the file.
 - **All rows or none.** A wrong row is named by its number and a fixed word, never by its content. Correct the table, place the file again, start with a trial run.
 - **The same file can come again,** with a new trial run. The second time nothing changes. One exception: rows listed as "skipped, check by hand" can be found or come in as new works in the next run, when another row has taken the entry they were unsure about. Look at the trial run before a second import.
 - **People:** found by id, then by ORCID. A new person whose name could be somebody who objected is held: nobody sees them until the Database Lead has looked. "Same id or ORCID, but not the same name and ORCID" is listed for a check by hand. Clear these rows up before the works import: their works go to the person who is there.
@@ -843,6 +845,7 @@ The command is `ern:import-literature` with `people`, `works`, `abstracts` or `l
 | "There is no file at ..." | The part or the name of the file is wrong, or it was imported already and deleted. |
 | "Row 12: ..." and "Fix the rows above ..." | Repair the table, place it again, start with a trial run. Tell Claude only the row number and the reason. |
 | "There is no green trial run for exactly this file." | You have not started the trial run, it was red, the file was replaced since, or there was an upload, a going back or a restore in between. Nothing was changed. Start the trial run, read its numbers, then `import`. If you only started `import` a second time, the first one may have worked: the trial run then finds nothing to do. |
+| "Since the trial run, something changed ..." | A row leads to another member, entry or talk than in the trial run, or a skipped row is new now. Nothing was changed. Start the trial run again and compare it with the first one, see "The rows must still mean the same" above. For the kinds of membership, check the addresses first: see step 4 there. |
 | "Row 18: fewer cells than the first row" | The end of the row is missing in the file. See "The file" under "Importing the members". |
 | "person not in the database (import the people first)" | Import the people file first. |
 | "No link connects two works that are in the database ..." | Import the works and the abstracts first. The old links are still there. |

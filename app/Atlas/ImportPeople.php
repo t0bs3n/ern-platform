@@ -86,6 +86,17 @@ final class ImportPeople
     }
 
     /**
+     * Which row leads to which person, and how each new person comes in, for the note of the trial run (R1-93).
+     *
+     * @param  array<string, mixed>  $plan
+     * @return array<string, mixed>
+     */
+    public function decided(array $plan): array
+    {
+        return ['known' => $plan['known'], 'new' => array_map(fn (array $row) => $row['state'], $plan['new'])];
+    }
+
+    /**
      * Inside a transaction.
      *
      * @param  array<string, mixed>  $plan

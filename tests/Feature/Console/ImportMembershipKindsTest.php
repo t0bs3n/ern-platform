@@ -481,18 +481,15 @@ class ImportMembershipKindsTest extends TestCase
     {
         $p = $this->people();
         $this->place($this->fixture());
-        // While the first member is saved, the third one is ended.
-        User::updating(function (User $user) use ($p) {
-            if ($user->email === 'ada.testfeld@example.org') {
+        // Right after the import has looked up her address. Once it has locked the members, nobody can end a membership any more.
+        $ended = false;
+        DB::listen(function ($query) use (&$ended, $p): void {
+            if (! $ended && str_contains($query->sql, 'users') && in_array($p['Chloe']->email, $query->bindings, true)) {
+                $ended = true;
                 DB::table('users')->where('id', $p['Chloe']->id)->update(['membership_ended_at' => now()]);
             }
         });
-
-        try {
-            [$code, $out] = $this->kinds();
-        } finally {
-            User::flushEventListeners();
-        }
+        [$code, $out] = $this->kinds();
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('Row 4: no member with this e-mail address. Nothing was changed.', $out);
@@ -637,5 +634,130 @@ class ImportMembershipKindsTest extends TestCase
         $this->place($this->fixture());
         $this->assertSame(0, $this->kinds(['--dry-run' => false])[0]);
         $this->assertNotSame($before, $this->snapshot());
+    }
+
+    /** R1-93, from an independent report: the board's row names a person, not whoever has the address later. */
+    public function test_a_change_of_address_owner_invalidates_the_board_trial(): void
+    {
+        $people = $this->people();
+        $a = $people['Ada'];
+        $b = $people['Bruno'];
+        $a->forceFill(['membership_kind' => MembershipKind::Ordinary])->save();
+        $b->forceFill(['membership_kind' => MembershipKind::Extraordinary])->save();
+        $address = $a->email;
+        $this->place("email,kind\n".$address.",ordinary\n");
+        [$trial, $out] = $this->kinds(['--dry-run' => true]);
+        $this->assertSame(0, $trial, $out);
+        $this->assertStringContainsString('Would change: 0', $out);
+
+        // Database state after both confirmed address changes.
+        $a->forceFill(['email' => 'ada.new@example.org'])->save();
+        $b->forceFill(['email' => $address])->save();
+        $before = $this->snapshot();
+        [$code, $out] = $this->kinds(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertSame($before, $this->snapshot());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** R1-93: the trial run said "Would change: 0". What an admin decided since then is not undone unseen. */
+    public function test_a_kind_that_was_changed_by_hand_after_the_trial_run_needs_a_new_one(): void
+    {
+        $ada = $this->people()['Ada'];
+        $ada->forceFill(['membership_kind' => MembershipKind::Ordinary])->save();
+        $this->place("email,kind\n".$ada->email.",ordinary\n");
+        $this->assertSame(0, $this->kinds(['--dry-run' => true])[0]);
+        $ada->forceFill(['membership_kind' => MembershipKind::Extraordinary])->save();
+
+        [$code, $out] = $this->kinds(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Since the trial run, something changed for members in this file: an address belongs to somebody else now, or a kind or honorary mark was set by hand. This run changed nothing', $out);
+        $this->assertSame(MembershipKind::Extraordinary, $ada->fresh()->membership_kind);
+
+        $this->assertStringContainsString('Would change: 1', $this->kinds(['--dry-run' => true])[1]);
+        $this->assertSame(0, $this->kinds(['--dry-run' => false])[0]);
+        $this->assertSame(MembershipKind::Ordinary, $ada->fresh()->membership_kind);
+    }
+
+    /** What the file does not decide can change: a new address for somebody else, a new last name, a new member. */
+    public function test_changes_that_do_not_touch_the_file_need_no_new_trial_run(): void
+    {
+        $p = $this->people();
+        $this->place("email,kind\n".$p['Ada']->email.",ordinary\n");
+        $this->assertSame(0, $this->kinds(['--dry-run' => true])[0]);
+        $p['Bruno']->forceFill(['email' => 'bruno.new@example.org'])->save();
+        $p['Ada']->forceFill(['city' => 'Sampletown'])->save();
+        User::factory()->create();
+        $this->assertSame(0, $this->kinds(['--dry-run' => false])[0]);
+        $this->assertSame(MembershipKind::Ordinary, $p['Ada']->fresh()->membership_kind);
+    }
+
+    /** The address changes hands after the import has read the file, right before it locks the members. */
+    public function test_an_address_that_moves_while_the_import_runs_refuses_the_file(): void
+    {
+        $p = $this->people();
+        [$a, $b] = [$p['Ada'], $p['Bruno']];
+        $address = $a->email;
+        $this->place("email,kind\n".$address.",ordinary\n");
+        $this->hadATrialRun(MembershipKindsFile::PATH);
+        $before = $this->snapshot();
+        $moved = false;
+        DB::listen(function ($query) use (&$moved, $a, $b, $address): void {
+            if (! $moved && preg_match('/^select .?id.? from .?users/', $query->sql) && in_array($address, $query->bindings, true)) {
+                $moved = true;
+                DB::table('users')->where('id', $a->id)->update(['email' => 'ada.new@example.org']);
+                DB::table('users')->where('id', $b->id)->update(['email' => $address]);
+            }
+        });
+
+        [$code, $out] = $this->kinds(['--dry-run' => false]);
+        $this->assertTrue($moved);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('Row 2: no member with this e-mail address. Nothing was changed.', $out);
+        $this->assertSame($before, $this->snapshot());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** R1-93: the usual case at the first import. Nobody has a kind yet, so only the member tells the two runs apart. */
+    public function test_an_address_that_moves_between_two_members_without_a_kind_stops_the_import(): void
+    {
+        $p = $this->people();
+        [$a, $b] = [$p['Ada'], $p['Bruno']];
+        foreach ([$a, $b] as $member) {
+            $member->forceFill(['membership_kind' => null, 'honorary' => false])->save();
+        }
+        $address = $a->email;
+        $this->place("email,kind\n".$address.",ordinary\n");
+        $this->assertSame(0, $this->kinds(['--dry-run' => true])[0]);
+        $a->forceFill(['email' => 'ada.new@example.org'])->save();
+        $b->forceFill(['email' => $address])->save();
+        $before = $this->snapshot();
+
+        [$code, $out] = $this->kinds(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('first check in the members list that every address in the file still belongs to the person the board decided about', $out);
+        $this->assertSame($before, $this->snapshot());
+        $this->assertTrue($this->fileIsThere());
+    }
+
+    /** An honorary mark set by hand counts only when the file decides about it. */
+    public function test_an_honorary_mark_set_after_the_trial_run_counts_only_with_the_column(): void
+    {
+        $ada = $this->people()['Ada'];
+        $ada->forceFill(['membership_kind' => null, 'honorary' => false])->save();
+        $this->place("email,kind,honorary\n".$ada->email.",ordinary,no\n");
+        $this->assertSame(0, $this->kinds(['--dry-run' => true])[0]);
+        $ada->forceFill(['honorary' => true])->save();
+        [$code, $out] = $this->kinds(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertSame([null, true], [$ada->fresh()->membership_kind, $ada->fresh()->honorary]);
+
+        $ada->forceFill(['honorary' => false])->save();
+        $this->place("email,kind\n".$ada->email.",ordinary\n");
+        $this->assertSame(0, $this->kinds(['--dry-run' => true])[0]);
+        $ada->forceFill(['honorary' => true])->save();
+        [$code, $out] = $this->kinds(['--dry-run' => false]);
+        $this->assertSame(0, $code, $out);
+        $this->assertSame([MembershipKind::Ordinary, true], [$ada->fresh()->membership_kind, $ada->fresh()->honorary]);
     }
 }
