@@ -5,8 +5,10 @@ namespace App\Console\Commands;
 use App\Conference\AbstractImportFile;
 use App\Conference\ImportPlaceRefused;
 use App\Conference\ImportPlaces;
+use App\Console\Concerns\NotesTrialRuns;
 use App\Console\Concerns\RunsOnLiveOnly;
 use App\Members\MemberImportException;
+use App\Members\TrialRun;
 use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\ContentLog;
@@ -28,7 +30,7 @@ use Throwable;
 #[Description('Import the accepted abstracts of a conference from the CSV file on the live server')]
 class ImportAbstracts extends Command
 {
-    use RunsOnLiveOnly;
+    use NotesTrialRuns, RunsOnLiveOnly;
 
     private const LIST_CAP = 50;
 
@@ -46,7 +48,11 @@ class ImportAbstracts extends Command
         }
 
         // A database error would print the values of the query, so only fixed texts and the class name are shown.
+        $dry = (bool) $this->option('dry-run');
         try {
+            if ($dry) {
+                TrialRun::forget(AbstractImportFile::PATH);
+            }
             $conference = Conference::query()->where('slug', $short)->first();
             if ($conference === null) {
                 $this->error('There is no conference with this short name. Nothing was imported.');
@@ -65,7 +71,6 @@ class ImportAbstracts extends Command
             return self::FAILURE;
         }
 
-        $dry = (bool) $this->option('dry-run');
         if ($dry) {
             $this->line('Trial run: nothing was written.');
         }
@@ -78,7 +83,7 @@ class ImportAbstracts extends Command
             return self::FAILURE;
         }
         if ($dry) {
-            return self::SUCCESS;
+            return $this->noteTrialRun(AbstractImportFile::PATH) ? self::SUCCESS : self::FAILURE;
         }
 
         return $this->import($conference, $file);
@@ -154,6 +159,9 @@ class ImportAbstracts extends Command
 
         try {
             DB::transaction(function () use ($conference, $file, &$current, &$created, &$withheld, &$skipped, &$program) {
+                if (! TrialRun::use(AbstractImportFile::PATH)) {
+                    throw new MemberImportException(TrialRun::MISSING);
+                }
                 $created = 0;
                 $withheld = 0;
                 $skipped = count($file['existing']);

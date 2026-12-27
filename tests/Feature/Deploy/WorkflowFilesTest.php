@@ -882,4 +882,29 @@ class WorkflowFilesTest extends TestCase
             }
         }
     }
+
+    /**
+     * R1-92: a second build would pack the old code of the run under a new date, which the server takes for newer.
+     * The check has to be in the job that builds: GitHub leaves out the jobs that succeeded when somebody runs the failed ones again.
+     */
+    public function test_an_upload_never_builds_a_second_time_in_the_same_run(): void
+    {
+        foreach (['deploy-staging', 'deploy-live'] as $name) {
+            $jobs = $this->workflow($name)['jobs'];
+            foreach ($jobs as $job => $parts) {
+                $builds = str_contains(json_encode($parts['steps'] ?? [], JSON_UNESCAPED_SLASHES), 'deploy.sh build');
+                $this->assertSame($job === 'build', $builds, $name.' '.$job);
+            }
+            $step = $jobs['build']['steps'][0];
+            $this->assertArrayNotHasKey('if', $step, $name);
+            $this->assertArrayNotHasKey('continue-on-error', $step, $name);
+            $this->assertSame('${{ github.run_attempt }}', $step['env']['ATTEMPT'], $name);
+            foreach (['1' => 0, '2' => 1] as $attempt => $expected) {
+                $out = [];
+                exec('ATTEMPT='.escapeshellarg((string) $attempt).' bash -c '.escapeshellarg($step['run']).' 2>&1', $out, $code);
+                $this->assertSame($expected, $code, $name);
+                $this->assertSame($expected === 0 ? '' : 'Do not run an upload again with Re-run jobs. Start a new one with Run workflow. Nothing was uploaded.', implode("\n", $out));
+            }
+        }
+    }
 }

@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\HadATrialRun;
 use Tests\TestCase;
 
 /**
@@ -28,7 +29,7 @@ use Tests\TestCase;
  */
 class ImportAbstractsTest extends TestCase
 {
-    use RefreshDatabase;
+    use HadATrialRun, RefreshDatabase;
 
     private const HEADER = ['ID', 'Conference', 'Status', 'Title', 'Format', 'Authors (byline)', 'Abstract', 'Keywords', 'References', 'Page', 'Session details'];
 
@@ -102,6 +103,9 @@ class ImportAbstractsTest extends TestCase
     /** @return array{int, string} */
     private function importRun(array $options = [], string $short = 'ernc27'): array
     {
+        if ($options === []) {
+            $this->hadATrialRun(AbstractImportFile::PATH);
+        }
         $code = Artisan::call('ern:import-abstracts', ['conference' => $short] + $options);
 
         return [$code, Artisan::output()];
@@ -818,15 +822,16 @@ class ImportAbstractsTest extends TestCase
             }
         });
 
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
         $change = fn () => DB::table('conference_sessions')->insert(['conference_id' => $this->conference->id, 'title' => 'Session 1', 'kind' => 'parallel',
             'starts_at' => '2027-10-29 09:00', 'ends_at' => '2027-10-29 10:00', 'created_at' => now(), 'updated_at' => now()]);
-        [$code, $out] = $this->importRun();
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
         $this->assertSame(1, $code, $out);
         $this->assertStringContainsString('Row 2: time outside this session in the program. Nothing was imported.', $out);
         $this->assertSame(0, ConferenceAbstract::count());
 
         $change = fn () => DB::table('conferences')->where('id', $this->conference->id)->update(['timezone' => 'Asia/Tokyo']);
-        [$code, $out] = $this->importRun();
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
         $this->assertSame(1, $code, $out);
         $this->assertStringContainsString('The time zone of the conference was changed at the same moment. Nothing was imported.', $out);
         $this->assertSame([0, 0, 0], [ConferenceAbstract::count(), ConferenceSlot::count(), ConferenceRoom::count()]);
@@ -1039,5 +1044,24 @@ class ImportAbstractsTest extends TestCase
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('Row 3: cannot be read', $out);
+    }
+
+    /** R1-92. An ID names its conference, so a file never fits another one. */
+    public function test_an_import_needs_the_trial_run_of_the_same_file(): void
+    {
+        $this->place($this->many([[], []]));
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+
+        $this->place($this->many([[]]));
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('There is no green trial run for exactly this file. This run changed nothing, and the file stays on the server.', $out);
+        $this->assertSame(0, ConferenceAbstract::count());
+        $this->assertTrue($this->fileIsThere());
+
+        $this->place($this->many([[], []]));
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(0, $code, $out);
+        $this->assertSame(2, ConferenceAbstract::count());
     }
 }

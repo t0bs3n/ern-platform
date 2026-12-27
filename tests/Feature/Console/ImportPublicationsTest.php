@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\HadATrialRun;
 use Tests\TestCase;
 
 /**
@@ -23,7 +24,7 @@ use Tests\TestCase;
  */
 class ImportPublicationsTest extends TestCase
 {
-    use RefreshDatabase;
+    use HadATrialRun, RefreshDatabase;
 
     private const HEADER = ['title', 'authors', 'year', 'type', 'venue', 'doi', 'url', 'language', 'topic', 'open_access', 'abstract', 'keywords'];
 
@@ -86,6 +87,9 @@ class ImportPublicationsTest extends TestCase
     /** @return array{int, string} */
     private function importRun(array $options = []): array
     {
+        if ($options === []) {
+            $this->hadATrialRun(PublicationImportFile::PATH);
+        }
         $code = Artisan::call('ern:import-publications', $options);
 
         return [$code, Artisan::output()];
@@ -860,5 +864,23 @@ class ImportPublicationsTest extends TestCase
         [, $out] = $this->importRun();
 
         $this->assertStringContainsString('Row 3: cannot be read', $out);
+    }
+
+    /** R1-92 */
+    public function test_an_import_needs_the_trial_run_of_the_same_file(): void
+    {
+        $shown = $this->csv([$this->row(['title' => 'The first invented title']), $this->row(['title' => 'The second invented title', 'doi' => ''])]);
+        $this->place($shown);
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $this->place($this->csv([$this->row(['title' => 'Another invented title'])]));
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('There is no green trial run for exactly this file. This run changed nothing, and the file stays on the server.', $out);
+        $this->assertSame(0, Publication::count());
+        $this->assertTrue($this->fileIsThere());
+
+        $this->place($shown);
+        $this->assertSame(0, $this->importRun(['--dry-run' => false])[0]);
+        $this->assertSame(2, Publication::count());
     }
 }

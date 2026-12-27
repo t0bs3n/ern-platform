@@ -44,6 +44,8 @@ class TeachingUnitDeleteTest extends TestCase
         $folder = 'teaching/units/'.$unit->id;
         Storage::disk('local')->put($folder.'/slides-'.str_repeat('a', 40).'.pdf', 'one');
         Storage::disk('local')->put($folder.'/slides-'.str_repeat('b', 40).'.pdf', 'two');
+        $unit->forceFill(['slides_path' => $folder.'/slides-'.str_repeat('a', 40).'.pdf', 'slides_ext' => 'pdf',
+            'draft' => ['slides_path' => $folder.'/slides-'.str_repeat('b', 40).'.pdf', 'slides_ext' => 'pdf']])->save();
         Storage::disk('local')->put('teaching/units/'.$other->id.'/slides-'.str_repeat('c', 40).'.pdf', 'other');
 
         $this->fresh($this->admin)->delete('/admin/teaching/units/'.$unit->id)
@@ -157,5 +159,21 @@ class TeachingUnitDeleteTest extends TestCase
         $this->fresh($this->admin)->delete('/admin/teaching/units/'.$unit->id);
 
         $this->get('/teaching')->assertDontSee('An invented lecture on Zebras');
+    }
+
+    /** R1-92: after a restore the folder can hold later slides. The safety copy still names them, so they stay for the nightly job. */
+    public function test_slides_that_the_unit_does_not_name_stay(): void
+    {
+        $other = TeachingUnit::factory()->ready()->create();
+        $others = 'teaching/units/'.$other->id.'/slides-'.str_repeat('c', 40).'.pdf';
+        $unit = TeachingUnit::factory()->ready()->create(['slides_path' => $others, 'slides_ext' => 'pdf', 'draft' => null]);
+        $later = 'teaching/units/'.$unit->id.'/slides-'.str_repeat('b', 40).'.pdf';
+        Storage::disk('local')->put($others, 'other');
+        Storage::disk('local')->put($later, 'later slides');
+
+        $this->fresh($this->admin)->delete('/admin/teaching/units/'.$unit->id)->assertRedirect('/admin/teaching/library');
+
+        $this->assertNull(TeachingUnit::find($unit->id));
+        Storage::disk('local')->assertExists([$others, $later]);
     }
 }

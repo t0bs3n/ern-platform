@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\HadATrialRun;
 use Tests\TestCase;
 
 /**
@@ -24,7 +25,7 @@ use Tests\TestCase;
  */
 class ImportMembershipKindsTest extends TestCase
 {
-    use RefreshDatabase;
+    use HadATrialRun, RefreshDatabase;
 
     private const PEOPLE = [
         'ada.testfeld@example.org' => ['Ada', 'Testfeld'],
@@ -76,6 +77,9 @@ class ImportMembershipKindsTest extends TestCase
     /** @return array{int, string} */
     private function kinds(array $options = []): array
     {
+        if ($options === []) {
+            $this->hadATrialRun(MembershipKindsFile::PATH);
+        }
         $code = Artisan::call('ern:import-membership-kinds', $options);
 
         return [$code, Artisan::output()];
@@ -601,5 +605,37 @@ class ImportMembershipKindsTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertSame(MembershipKind::Extraordinary, $p['Ada']->fresh()->membership_kind);
         $this->assertSame(2, MemberAdminLog::where('action', 'kinds_imported')->count());
+    }
+
+    public function test_a_short_row_does_not_clear_honorary_membership(): void
+    {
+        $member = User::factory()->honorary()->ordinary()->create(['email' => 'h@example.org']);
+        $this->place("email,kind,honorary\nh@example.org,ordinary\n");
+        [$trial] = $this->kinds(['--dry-run' => true]);
+        [$write] = $this->kinds();
+        $this->assertTrue($member->fresh()->honorary);
+        $this->assertNotSame(0, $trial);
+        $this->assertNotSame(0, $write);
+        $this->assertTrue($this->fileIsThere());
+        $this->assertSame(0, MemberAdminLog::where('action', 'honorary_removed')->count());
+    }
+
+    /** R1-92 */
+    public function test_an_import_needs_the_trial_run_of_the_same_file(): void
+    {
+        $p = $this->people();
+        $this->place($this->fixture());
+        $this->assertSame(0, $this->kinds(['--dry-run' => true])[0]);
+        $this->place("email,kind,honorary\n{$p['Ada']->email},extraordinary,\n");
+        $before = $this->snapshot();
+        [$code, $out] = $this->kinds(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('There is no green trial run for exactly this file. This run changed nothing, and the file stays on the server.', $out);
+        $this->assertSame($before, $this->snapshot());
+        $this->assertTrue($this->fileIsThere());
+
+        $this->place($this->fixture());
+        $this->assertSame(0, $this->kinds(['--dry-run' => false])[0]);
+        $this->assertNotSame($before, $this->snapshot());
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Teaching;
 
 use App\Models\LectureProposal;
+use App\Models\TeachingUnit;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -67,16 +69,6 @@ final class ProposalFiles
         }
     }
 
-    /** Removes the folder. A failure is reported and never stops the caller. */
-    public static function deleteFolder(int $proposalId): void
-    {
-        try {
-            Storage::disk(self::DISK)->deleteDirectory(self::folder($proposalId));
-        } catch (Throwable $e) {
-            report($e);
-        }
-    }
-
     /**
      * Deletes the slides that the proposal named, and its folder when it is empty then. Slides that it does not name stay for
      * deleteLeftover(): after a restore they may be newer than the restored row, and the restore may still be undone (R1-65).
@@ -91,7 +83,7 @@ final class ProposalFiles
     }
 
     /**
-     * Instead of deleteFolder() inside a restore (R1-65): the slides stay, so that a wrong restore can be undone. Their time is set to now,
+     * Instead of deleteOwn() inside a restore (R1-65): the slides stay, so that a wrong restore can be undone. Their time is set to now,
      * because deleteLeftover() counts the days from it. A failure is reported and never stops the caller.
      */
     public static function keepForUndo(int $proposalId): void
@@ -106,20 +98,28 @@ final class ProposalFiles
         }
     }
 
-    /** Slides that no proposal names are kept this long: a wrong restore can be undone in the meantime (R1-59). */
+    /** Slides that no proposal and no unit names are kept this long: a wrong restore can be undone in the meantime (R1-59). */
     public const KEEP_LEFTOVER_DAYS = 60;
 
     /**
-     * Deletes slides that no proposal names, and their folder when it is empty then. By file and not by folder: after a restore
-     * a new proposal can get the number, and so the folder, of one that is gone. Only files of the shape this class makes.
-     * Returns the number, or null when it did not work.
+     * Deletes slides that no proposal and no teaching unit names (a unit also in its draft), and their folder when it is empty then. By
+     * file and not by folder: after a restore a new proposal can get the number, and so the folder, of one that is gone. Only files of the
+     * shape this class and UnitSlides make. Returns the number, or null when it did not work.
      */
     public static function deleteLeftover(): ?int
     {
         try {
             $disk = Storage::disk(self::DISK);
-            $files = array_values(array_filter($disk->allFiles('teaching/proposals'), self::isSlidesPath(...)));
+            $files = [...array_filter($disk->allFiles('teaching/proposals'), self::isSlidesPath(...)),
+                ...array_filter($disk->allFiles('teaching/units'), UnitSlides::isStoredPath(...))];
+            // Nobody has no account at all: the files are back after a total loss, and the database is not yet (R1-92).
+            if (User::query()->doesntExist()) {
+                return 0;
+            }
             $named = array_flip(LectureProposal::query()->whereNotNull('slides_path')->pluck('slides_path')->all());
+            foreach (TeachingUnit::query()->get(['id', 'slides_path', 'draft']) as $unit) {
+                $named += array_flip(UnitSlides::paths($unit));
+            }
             // During a restore the proposals are missing for a moment. The site goes down before the first table is touched, so
             // when it is still up here, the names above are complete.
             if (app()->isDownForMaintenance()) {
@@ -138,7 +138,7 @@ final class ProposalFiles
 
             return $deleted;
         } catch (Throwable $e) {
-            Log::warning('Slides without a proposal could not be deleted.', ['error' => $e::class]);
+            Log::warning('Slides that nothing uses could not be deleted.', ['error' => $e::class]);
 
             return null;
         }

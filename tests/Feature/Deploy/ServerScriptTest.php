@@ -1062,4 +1062,84 @@ class ServerScriptTest extends TestCase
         }
         $this->assertSame(['KEY' => 'a\\q$b"c'], Dotenv::parse("KEY='a\\q\$b\"c'"));
     }
+
+    /** Puts these releases live one after the other. @param  list<string>  $names */
+    private function live(array $names): void
+    {
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
+        foreach ($names as $name) {
+            $this->release($name);
+            [$code, $out] = $this->server('activate '.$name);
+            $this->assertSame(0, $code, $out);
+        }
+    }
+
+    /** R1-92: "Re-run failed jobs" on GitHub can send a package that was built before the one on the site. */
+    public function test_an_older_package_is_refused_and_going_back_still_finds_the_last_good_version(): void
+    {
+        [$a, $b, $c, $d] = ['20270101-100000-aaaaaaa', '20270102-100000-bbbbbbb', '20270103-100000-ccccccc', '20270104-100000-ddddddd'];
+        $this->live([$a, $c]);
+        $this->release($b);
+        File::delete($this->log);
+        $env = File::get($this->root.'/shared/.env');
+
+        [$code, $out] = $this->server('activate '.$b);
+
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('This package is not newer than the version on the site. Nothing was changed. Do not use "Re-run jobs": start a new upload with "Run workflow".', $out);
+        $this->assertSame($c, $this->current());
+        $this->assertSame('', $this->artisanLog(), 'No maintenance page, no backup, no change of the database.');
+        $this->assertSame($env, File::get($this->root.'/shared/.env'));
+        $this->assertFileDoesNotExist($this->root.'/releases/'.$b.'/.activated');
+
+        $this->live([$d]);
+        $this->assertDirectoryDoesNotExist($this->root.'/releases/'.$b, 'The next upload removes what was refused.');
+        $this->server('rollback');
+        $this->assertSame($c, $this->current());
+        $this->server('rollback');
+        $this->assertSame($a, $this->current());
+    }
+
+    public function test_the_package_that_is_on_the_site_is_refused_and_stays(): void
+    {
+        $this->live(['20270102-100000-bbbbbbb']);
+        [$code, $out] = $this->server('activate 20270102-100000-bbbbbbb');
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('This package is not newer than the version on the site.', $out);
+        $this->assertFileExists($this->root.'/releases/20270102-100000-bbbbbbb/.activated');
+        $this->assertSame('20270102-100000-bbbbbbb', $this->current());
+    }
+
+    public function test_after_going_back_every_newer_package_can_go_live(): void
+    {
+        [$a, $between, $c, $d] = ['20270101-100000-aaaaaaa', '20270102-100000-bbbbbbb', '20270103-100000-ccccccc', '20270104-100000-ddddddd'];
+        $this->live([$a, $c]);
+        $this->server('rollback');
+        $this->assertSame($a, $this->current());
+
+        $this->live([$between, $d]);
+
+        $this->server('rollback');
+        $this->assertSame($between, $this->current(), 'Not on C, which was left because it was broken.');
+    }
+
+    public function test_an_older_package_for_the_wrong_site_is_told_about_the_site_first(): void
+    {
+        $this->live(['20270102-100000-bbbbbbb']);
+        File::put($this->root.'/shared/.env', "APP_ENV=production\nAPP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+        [$code, $out] = $this->server('activate 20270101-100000-aaaaaaa', ['ERN_TARGET' => 'staging']);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('belongs to the live site', $out);
+    }
+
+    #[TestWith(['releases/an-old-copy'])]
+    #[TestWith(['releases/20270101-100000-aaaaaaa'])] // gone from the server
+    public function test_a_strange_current_link_does_not_block_an_upload(string $target): void
+    {
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
+        symlink($target, $this->root.'/current');
+        $this->live(['20270102-100000-bbbbbbb']);
+        $this->assertSame('20270102-100000-bbbbbbb', $this->current());
+    }
 }

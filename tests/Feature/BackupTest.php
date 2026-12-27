@@ -1183,8 +1183,8 @@ class BackupTest extends TestCase
 
         $this->travel(1)->hours();
         $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
-            ->expectsOutputToContain('There is not a single member in the database, so there is no current state to save.')
-            ->expectsOutputToContain('There were no members before it.')
+            ->expectsOutputToContain('The database has no tables, so there is no current state to save.')
+            ->expectsOutputToContain('The database had no tables before it.')
             ->assertSuccessful();
         $this->assertSame([$file], $this->backups());
         $this->assertSame(['Ada'], User::query()->pluck('first_name')->all());
@@ -1264,19 +1264,89 @@ class BackupTest extends TestCase
         $this->mock(SqlDumper::class, function ($mock) use ($real): void {
             $mock->shouldReceive('isEmpty')->andReturnFalse();
             $mock->shouldReceive('verify')->andReturnUsing(fn ($in) => $real->verify($in));
+            $mock->shouldReceive('dump')->once()->andReturnUsing(fn ($out) => $real->dump($out));
             $mock->shouldReceive('restore')->once()->andThrow(new \RuntimeException('broken'));
         });
 
         $this->travel(1)->hours();
         $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
             ->expectsOutputToContain('Restore '.$file.' again.')
+            ->expectsOutputToContain('There was no member before. What else was there is saved as unsure-2027-02-03-023000.sql.gz. Tell Claude before you use it.')
             ->assertFailed();
 
-        $this->assertSame([$file], $this->backups());
+        $this->assertSame([$file, 'unsure-2027-02-03-023000.sql.gz'], $this->backups());
         $this->assertSame($file, app(UnfinishedRestore::class)->safetyCopy());
         app(UnfinishedRestore::class)->finish();
         Artisan::call('up');
         // The tables back, for the clean-up of this test class.
         Artisan::call('migrate:fresh', ['--force' => true]);
+    }
+
+    /** R1-92: a new site without a member can hold applications already. They are saved, under a name that nothing takes for a backup. */
+    public function test_a_restore_saves_what_a_site_without_members_holds(): void
+    {
+        $this->travelTo('2027-02-03 01:30:00');
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        $address = 'zora.invented@example.test';
+        MembershipApplication::factory()->create(['email' => $address]);
+        $this->assertFalse(User::query()->exists());
+
+        $this->travel(1)->hours();
+        $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
+            ->expectsOutputToContain('There were no members before it. What else was there, for example an application, is saved as unsure-2027-02-03-023000.sql.gz')
+            ->assertSuccessful();
+
+        $this->assertFalse(MembershipApplication::where('email', $address)->exists());
+        $this->assertSame([$file, 'unsure-2027-02-03-023000.sql.gz'], $this->backups());
+        $this->assertStringContainsString(bin2hex($address), $this->lines('unsure-2027-02-03-023000.sql.gz'));
+        $this->assertFalse(app()->isDownForMaintenance());
+        // "latest" takes the backup and never this copy.
+        $this->travel(1)->hours();
+        $this->artisan('ern:restore-backup', ['file' => 'latest', '--force' => true])->expectsOutputToContain('Restored '.$file.'.')->assertSuccessful();
+    }
+
+    /** R1-92: when that copy cannot be saved, nothing is emptied. */
+    public function test_a_restore_of_a_site_without_members_stops_when_the_copy_fails(): void
+    {
+        $this->travelTo('2027-02-03 01:30:00');
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        MembershipApplication::factory()->create();
+        $real = app(SqlDumper::class);
+        $this->mock(SqlDumper::class, function ($mock) use ($real): void {
+            $mock->shouldReceive('isEmpty')->andReturnFalse();
+            $mock->shouldReceive('verify')->andReturnUsing(fn ($in) => $real->verify($in));
+            $mock->shouldReceive('dump')->once()->andThrow(new \RuntimeException('disk full'));
+            $mock->shouldReceive('restore')->never();
+        });
+
+        $this->travel(1)->hours();
+        $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
+            ->expectsOutputToContain('The safety copy could not be saved (RuntimeException). Nothing was changed.')
+            ->assertFailed();
+        $this->assertSame(1, MembershipApplication::query()->count());
+        $this->assertSame([$file], $this->backups());
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    /** R1-92: the settings can name a wrong database. What is in there is saved, and never under the name of a backup. */
+    public function test_a_restore_over_tables_without_a_members_table_saves_them_under_a_name_that_nothing_takes(): void
+    {
+        $this->travelTo('2027-02-03 01:30:00');
+        User::factory()->create(['first_name' => 'Ada']);
+        $this->artisan('ern:backup-database')->assertSuccessful();
+        $file = $this->backups()[0];
+        Schema::dropAllTables();
+        Schema::create('something_else', fn ($table) => $table->string('word'));
+        DB::table('something_else')->insert(['word' => 'kept-word']);
+
+        $this->travel(1)->hours();
+        $this->artisan('ern:restore-backup', ['file' => $file, '--force' => true])
+            ->expectsOutputToContain('There is no member in the database. What else is there is saved as unsure-2027-02-03-023000.sql.gz.')
+            ->assertSuccessful();
+        $this->assertSame([$file, 'unsure-2027-02-03-023000.sql.gz'], $this->backups());
+        $this->assertStringContainsString(bin2hex('kept-word'), $this->lines('unsure-2027-02-03-023000.sql.gz'));
+        $this->assertSame(['Ada'], User::query()->pluck('first_name')->all());
     }
 }

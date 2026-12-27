@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Storage;
 /** Invented files for the import of the literature database (R9-09). */
 trait MakesLiteratureFiles
 {
+    use HadATrialRun;
+
     /**
      * @param  array<string, string>  $change
      * @return array<string, string>
@@ -80,6 +82,9 @@ trait MakesLiteratureFiles
     /** @return array{int, string} */
     private function start(string $part, bool $dry = false): array
     {
+        if (! $dry) {
+            $this->hadATrialRun($this->path($part));
+        }
         $code = Artisan::call('ern:import-literature', ['part' => $part, '--dry-run' => $dry]);
 
         return [$code, Artisan::output()];

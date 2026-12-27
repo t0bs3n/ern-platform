@@ -2,11 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\NotesTrialRuns;
 use App\Console\Concerns\RunsOnLiveOnly;
 use App\Enums\Role;
 use App\Members\MemberImportException;
 use App\Members\MemberImportFile;
 use App\Members\MembershipKind;
+use App\Members\TrialRun;
 use App\Models\MemberAdminLog;
 use App\Models\SystemValue;
 use App\Models\User;
@@ -30,7 +32,7 @@ use Throwable;
 #[Description('Import the members of the old member list from the CSV file on the live server')]
 class ImportMembers extends Command
 {
-    use RunsOnLiveOnly;
+    use NotesTrialRuns, RunsOnLiveOnly;
 
     private const LIST_CAP = 50;
 
@@ -40,6 +42,7 @@ class ImportMembers extends Command
             return self::FAILURE;
         }
 
+        $dry = (bool) $this->option('dry-run');
         // A database error would print the values of the query (up to 500 addresses), so only fixed texts and the
         // class name are shown, and nothing goes to the log.
         try {
@@ -54,6 +57,9 @@ class ImportMembers extends Command
                 return self::FAILURE;
             }
 
+            if ($dry) {
+                TrialRun::forget(MemberImportFile::PATH);
+            }
             $file = MemberImportFile::read();
         } catch (MemberImportException $e) {
             $this->error($e->getMessage());
@@ -65,7 +71,6 @@ class ImportMembers extends Command
             return self::FAILURE;
         }
 
-        $dry = (bool) $this->option('dry-run');
         if ($dry) {
             $this->line('Trial run: nothing was written.');
         }
@@ -84,7 +89,7 @@ class ImportMembers extends Command
             return self::FAILURE;
         }
         if ($dry) {
-            return self::SUCCESS;
+            return $this->noteTrialRun(MemberImportFile::PATH) ? self::SUCCESS : self::FAILURE;
         }
 
         return $this->import($file);
@@ -128,6 +133,9 @@ class ImportMembers extends Command
 
         try {
             DB::transaction(function () use ($file, $now, &$current, &$skipped, &$created) {
+                if (! TrialRun::use(MemberImportFile::PATH)) {
+                    throw new MemberImportException(TrialRun::MISSING);
+                }
                 // A plain insert first: a second run at the same moment fails on the key and rolls back.
                 SystemValue::create(['key' => SystemValue::MEMBERS_IMPORTED_AT, 'value' => $now->toDateString()]);
 
@@ -183,6 +191,10 @@ class ImportMembers extends Command
 
                 MemberAdminLog::write(MemberAdminLog::MEMBERS_IMPORTED, null, null, null, 'rows:'.count($created));
             });
+        } catch (MemberImportException $e) {
+            $this->error($e->getMessage());
+
+            return self::FAILURE;
         } catch (ImportRowRefused $e) {
             $this->error('Row '.$current.': '.$e->getMessage().'. Nothing was imported.');
 

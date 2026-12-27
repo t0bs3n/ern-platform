@@ -928,6 +928,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The five findings of the check of `634ec5e`, see `docs/briefs/R1-90.md`. No migration.
 - Test: One test for each finding, the one about the day at half past midnight.
 
+### [x] R1-92 The five findings of an independent test report (2026-12-27)
+- Needs: R1-90
+- Can: An upload that is older than the version on the site is refused. An import takes only the file that its trial run has shown.
+- Do: The five findings on `525bede` and the same faults in other places, see `docs/briefs/R1-92.md`. No migration.
+- Test: The five supplied tests, made permanent, and tests for the other places.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

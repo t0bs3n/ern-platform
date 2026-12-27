@@ -351,7 +351,7 @@ The platform collects no date of birth, postal address or phone number, although
   3. Type `/done R8-25`.
 - **R8-26 The list of ordinary and extraordinary members (live only, after the cutover).** Real member data goes to the live site only.
   1. The board decides for every member: ordinary or extraordinary, and whether honorary (§ 4).
-  2. Make a spreadsheet with three columns: `email`, `kind` (the word `ordinary` or `extraordinary`) and `honorary` (`yes`, `no` or empty; empty means not honorary). Use the e-mail addresses the members have on the platform. Save it as "CSV UTF-8" named exactly `membership-kinds.csv`. `docs/DEPLOY.md` ("Setting the kinds of membership") has the details.
+  2. Make a spreadsheet with three columns: `email`, `kind` (the word `ordinary` or `extraordinary`) and `honorary` (`yes` or `no`, best in every row; empty means not honorary, but Excel sometimes leaves empty cells at the end out, and the import then refuses the file). Use the e-mail addresses the members have on the platform. Save it as "CSV UTF-8" named exactly `membership-kinds.csv`. `docs/DEPLOY.md` ("Setting the kinds of membership") has the details.
   3. Put it with the live hosting's file manager into `ern-live/shared/storage/app/private/imports/`.
   4. GitHub, Actions, "Set kinds of membership", Run workflow, branch main, step "trial run", type `live`, approve. Read the numbers: they name rows, never people. Fix the rows it names and repeat until green.
   5. Step "import". The file is deleted from the server. Delete your own copy too.
@@ -458,7 +458,7 @@ The atlas becomes a part of the platform, with the works of the literature datab
   3. The same with works: rename the first part to `literature-works.csv`, trial run, import. Then the next part, until all are in. Then `literature-abstracts.csv`, then `literature-links.csv`. Wait for the green tick before each next start. On staging use a small invented abstracts file (ask Claude for it) and type the word `invented`: the abstracts there are invented, and no real person may end up under one. The real file goes to live only.
   4. If a trial run names rows, repair them in the other chat and start that file again. Tell Claude only the row numbers and the short reason.
   5. The next morning, open the System page: "Atlas: made on ..." with the number of works. It should be about 9,500: the 9,886 of the old atlas without its 364 ERN abstracts. On live the abstracts that are in the platform by then come on top.
-  6. Someone who did not build it works through `docs/checks/release-9.md`. For part 5 you choose one person together and import the people file and the first part of the works a second time: keep copies, the server deletes the files after an import. Do **not** mark this person in your people file, or they will be missing on live too. Look at ten people you know yourself: are their works really theirs?
+  6. Someone who did not build it works through `docs/checks/release-9.md`. For part 5 you choose one person together and import the people file and the first part of the works a second time, each with a trial run first: keep copies, the server deletes the files after an import. Do **not** mark this person in your people file, or they will be missing on live too. Look at ten people you know yourself: are their works really theirs?
   7. Type `/done R9-31`.
 - **R9-32 Going live (about one hour).** After the cutover (R1-23) and the database on live (R2-26).
   1. Give the people of question 2 the role "Database Lead".

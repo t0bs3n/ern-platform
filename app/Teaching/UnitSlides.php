@@ -100,14 +100,18 @@ final class UnitSlides
         }
     }
 
-    /** All files of a deleted unit: its whole folder. */
-    public static function deleteFolder(int $unitId): void
+    /**
+     * The files that a deleted unit named, and its folder when it is empty then. Others stay for ProposalFiles::deleteLeftover(): after a
+     * restore they may be newer than the restored unit, and the restore may still be undone (R1-92).
+     *
+     * @param  list<string>  $paths  from paths(), read under the lock
+     */
+    public static function deleteOwn(int $unitId, array $paths): void
     {
-        try {
-            Storage::disk(self::DISK)->deleteDirectory('teaching/units/'.$unitId);
-        } catch (Throwable $e) {
-            report($e);
-        }
+        $folder = 'teaching/units/'.$unitId;
+        self::deleteFiles(array_filter($paths, fn (string $path) => str_starts_with($path, $folder.'/')));
+        // rmdir() takes an empty folder only.
+        @rmdir(Storage::disk(self::DISK)->path($folder));
     }
 
     public static function contentType(string $extension): string

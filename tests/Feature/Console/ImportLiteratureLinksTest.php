@@ -7,6 +7,7 @@ use App\Models\Conference;
 use App\Models\ConferenceAbstract;
 use App\Models\Publication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -165,7 +166,7 @@ class ImportLiteratureLinksTest extends TestCase
         $before = $this->everything();
         $writes = 0;
         DB::listen(function ($query) use (&$writes): void {
-            $writes += preg_match('/^(insert|delete|update)/', $query->sql);
+            $writes += preg_match('/^(insert|delete|update)(?!.*system_values)/', $query->sql); // Not the note of the trial run.
         });
         $this->assertStringContainsString('The links are the same as before: nothing to change.', $this->imported('links', array_reverse($rows)));
         $this->assertSame([0, $before], [$writes, $this->everything()]);
@@ -194,5 +195,29 @@ class ImportLiteratureLinksTest extends TestCase
         $this->entry('zebulon1');
         $texts = [$this->imported('links', [$this->link('zebulon1', 'w2'), $this->link('zebulon1', 'zebulon2')]), (string) $this->logged(), $this->import('links', [$this->link('zebulon1', 'zebulon1')])[1]];
         $this->assertStringNotContainsString('zebulon', implode($texts));
+    }
+
+    /** R1-92: the links of a file replace all links, so only the file that the trial run has shown may do it. */
+    public function test_replacing_a_trial_file_cannot_silently_replace_the_graph(): void
+    {
+        $full = [$this->link('w1', 'w2'), $this->link('w2', 'w3')];
+        $this->assertSame(0, $this->import('links', $full, true)[0]);
+        $this->imported('links', $full);
+        $before = $this->stored();
+        $this->assertCount(2, $before);
+        $this->assertSame(0, $this->import('links', $full, true)[0]);
+        $place = fn (array $rows) => Storage::disk('local')->put(LiteratureLinksFile::PATH, $this->csv($rows, LiteratureLinksFile::COLUMNS));
+        $only = fn (): int => Artisan::call('ern:import-literature', ['part' => 'links']);
+
+        $place([$this->link('w1', 'w2')]);
+        $this->assertSame(1, $only());
+        $this->assertStringContainsString('There is no green trial run for exactly this file. This run changed nothing, and the file stays on the server.', Artisan::output());
+        $this->assertSame($before, $this->stored());
+        Storage::disk('local')->assertExists(LiteratureLinksFile::PATH);
+
+        // A trial run of the smaller file shows its numbers. Then it is somebody's decision.
+        $this->assertSame(0, $this->start('links', true)[0]);
+        $this->assertSame(0, $only());
+        $this->assertSame(['w1 w2 cites'], $this->stored());
     }
 }

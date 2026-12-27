@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Storage;
  * Runs every night, and before every upload changes the database (R1-62, scripts/server.sh). Backups older than 30 days are deleted, also
  * because they hold personal data.
  */
-#[Signature('ern:backup-database {--no-prune : Keep old backups (used by the restore and by every upload)} {--unsure : The database may be half filled (used by a restore on a site that was down)} {--skip-empty : Save nothing when the database has no tables yet (the first upload)}')]
+#[Signature('ern:backup-database {--no-prune : Keep old backups (used by the restore and by every upload)} {--unsure : The database may be half filled (used by a restore on a site that was down or has no member)} {--skip-empty : Save nothing when the database has no tables yet (the first upload)}')]
 #[Description('Save the database into private storage and delete backups older than 30 days')]
 class BackupDatabase extends Command
 {
@@ -33,7 +33,8 @@ class BackupDatabase extends Command
     public const FILE_PATTERN = '/^db-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz$/';
 
     /**
-     * A copy of a database that may be half filled: saved while a restore had not finished, or by a restore on a site that was down (R1-65).
+     * A copy of a database that may be half filled: saved while a restore had not finished, or by a restore on a site that was down
+     * (R1-65) or has not a single member (R1-92).
      * Its own name keeps it out of everything that looks for a backup: "latest", the System page, the off-site copy, the restore by name.
      */
     public const UNSURE_PATTERN = '/^unsure-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz$/';

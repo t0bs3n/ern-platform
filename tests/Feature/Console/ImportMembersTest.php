@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\HadATrialRun;
 use Tests\TestCase;
 
 /**
@@ -25,7 +26,7 @@ use Tests\TestCase;
  */
 class ImportMembersTest extends TestCase
 {
-    use RefreshDatabase;
+    use HadATrialRun, RefreshDatabase;
 
     private const HEADER = 'first_name,last_name,email,institution,country,city,career_stage,interests,orcid,discord_name,member_since';
 
@@ -65,6 +66,9 @@ class ImportMembersTest extends TestCase
     /** @return array{int, string} */
     private function importRun(array $options = []): array
     {
+        if ($options === []) {
+            $this->hadATrialRun(MemberImportFile::PATH);
+        }
         $code = Artisan::call('ern:import-members', $options);
 
         return [$code, Artisan::output()];
@@ -88,7 +92,7 @@ class ImportMembersTest extends TestCase
         }
         $this->assertSame(0, User::count());
         $this->assertTrue($this->fileIsThere());
-        $this->assertSame(0, SystemValue::count());
+        $this->assertNull(SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT));
     }
 
     public function test_env_production_on_the_command_line_does_not_get_past_the_settings_file(): void
@@ -173,7 +177,10 @@ class ImportMembersTest extends TestCase
         $this->assertStringContainsString('Ready to import: 12', $out);
         $this->assertStringContainsString('Problems: 0', $out);
         $this->assertSame(0, User::count());
-        $this->assertSame(0, SystemValue::count());
+        // Only the note that this file was tried: a checksum, nothing from the file (R1-92).
+        $note = SystemValue::query()->sole();
+        $this->assertSame('trial_run.'.MemberImportFile::PATH, $note->key);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}\z/', $note->value);
         $this->assertSame(0, MemberAdminLog::count());
         $this->assertTrue($this->fileIsThere());
     }
@@ -341,7 +348,7 @@ class ImportMembersTest extends TestCase
         $this->assertSame(1, $code);
         $this->assertStringContainsString('Fix the rows above in the spreadsheet, place the file again and start with a trial run. Nothing was imported.', $out);
         $this->assertSame(0, User::count());
-        $this->assertSame(0, SystemValue::count());
+        $this->assertNull(SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT));
         $this->assertTrue($this->fileIsThere());
 
         [$trial] = $this->importRun(['--dry-run' => true]);
@@ -487,7 +494,9 @@ class ImportMembersTest extends TestCase
         $this->assertStringNotContainsString('secret.third', $out);
         $this->assertStringNotContainsString('Nora', $out);
         $this->assertSame(0, User::count());
-        $this->assertSame(0, SystemValue::count());
+        $this->assertNull(SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT));
+        // The note of the trial run is rolled back too, so the same file can be imported as soon as the database is well again.
+        $this->assertSame(1, SystemValue::count());
         $this->assertSame(0, MemberAdminLog::count());
         $this->assertTrue($this->fileIsThere());
     }
@@ -728,5 +737,52 @@ class ImportMembersTest extends TestCase
 
         $this->assertSame(1, $code);
         $this->assertStringContainsString('Column 12 has no name in the first row.', $out);
+    }
+
+    /** R1-92: the import runs once, so it takes only the file that the trial run has shown. */
+    public function test_a_different_file_does_not_consume_the_one_member_import(): void
+    {
+        $one = $this->line(['email' => 'first@example.org']);
+        $two = $this->line(['email' => 'second@example.org']);
+        $both = self::HEADER."\n".$one."\n".$two."\n";
+        $this->place($both);
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $this->place(self::HEADER."\n".$one."\n");
+
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('There is no green trial run for exactly this file.', $out);
+        $this->assertStringNotContainsString('first@example.org', $out);
+        $this->assertNull(SystemValue::time(SystemValue::MEMBERS_IMPORTED_AT));
+        $this->assertSame(0, User::count());
+        $this->assertTrue($this->fileIsThere());
+
+        // The file of the trial run goes in, also in another process, which knows nothing but the database.
+        $this->place($both);
+        $this->refreshApplicationMemory();
+        [$code, $out] = $this->importRun(['--dry-run' => false]);
+        $this->assertSame(0, $code, $out);
+        $this->assertSame(2, User::count());
+        $this->assertNull(SystemValue::query()->find('trial_run.'.MemberImportFile::PATH));
+    }
+
+    public function test_an_import_without_a_trial_run_or_after_a_red_one_is_refused(): void
+    {
+        $good = self::HEADER."\n".$this->line()."\n";
+        $this->place($good);
+        $this->assertStringContainsString('There is no green trial run', $this->importRun(['--dry-run' => false])[1]);
+
+        // Green, then a red one for a broken file: the first note is gone.
+        $this->assertSame(0, $this->importRun(['--dry-run' => true])[0]);
+        $this->place(self::HEADER."\n".$this->line(['email' => ''])."\n");
+        $this->assertSame(1, $this->importRun(['--dry-run' => true])[0]);
+        $this->place($good);
+        $this->assertStringContainsString('There is no green trial run', $this->importRun(['--dry-run' => false])[1]);
+        $this->assertSame(0, User::count());
+    }
+
+    private function refreshApplicationMemory(): void
+    {
+        $this->app->forgetInstance('ern.csv-read.'.MemberImportFile::PATH);
     }
 }

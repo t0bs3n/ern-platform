@@ -84,7 +84,7 @@ Schedule::command('ern:delete-old-researchers')->daily();
 // Photo files that no account names, for example after a restore, after 60 days (R1-59).
 Schedule::command('ern:delete-unnamed-photos')->daily();
 
-// The same for slides that no lecture proposal names (R1-59).
+// The same for slides that no lecture proposal and no teaching unit names (R1-59, R1-92).
 Schedule::command('ern:delete-leftover-slides')->daily();
 
 // Read the feeds of the active press sources and keep their new headlines for the editors' check (R6-03). 05:30 UTC, in its own minute (after
