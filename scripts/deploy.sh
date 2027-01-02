@@ -4,7 +4,7 @@
 #   deploy.sh [--dry-run] build <out-dir>                    (no secrets: builds the package, R1-40)
 #   deploy.sh [--dry-run] upload <staging|live> <package-dir>   (sends the package built above)
 #   deploy.sh [--dry-run] rollback <staging|live>
-#   deploy.sh [--dry-run] create-admin staging       reads the e-mail address from stdin (R0-11)
+#   deploy.sh [--dry-run] create-admin <staging|live>   reads the e-mail address from stdin (R0-11, R1-57)
 #   deploy.sh [--dry-run] reset-two-factor <staging|live>   reads the admin's e-mail address from stdin (R1-29)
 #   deploy.sh [--dry-run] import-members live <trial|import|invite-25|invite-50|invite-100>   (R1-19)
 #   deploy.sh [--dry-run] membership-kinds live <trial|import>   (R8-02)

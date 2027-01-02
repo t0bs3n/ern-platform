@@ -133,13 +133,19 @@ class Crossref extends Source
             throw SourceError::unreadable($this->name());
         }
 
+        return new DoiAbstract(self::title($item), AbstractText::abstractFromJats(self::str($item['abstract'] ?? null)));
+    }
+
+    /** The title, with the subtitle behind it unless the title holds it already. @param  array<mixed>  $item */
+    private static function title(array $item): string
+    {
         $title = AbstractText::fromJats(self::first($item['title'] ?? null)) ?? '';
         $subtitle = AbstractText::fromJats(self::first($item['subtitle'] ?? null));
         if ($title !== '' && $subtitle !== null && ! str_contains(mb_strtolower($title), mb_strtolower($subtitle))) {
             $title .= ': '.$subtitle;
         }
 
-        return new DoiAbstract($title, AbstractText::abstractFromJats(self::str($item['abstract'] ?? null)));
+        return $title;
     }
 
     /** @param  array<mixed>  $item */
@@ -148,11 +154,7 @@ class Crossref extends Source
         $type = self::TYPES[self::str($item['type'] ?? null)] ?? null;
         $doi = self::str($item['DOI'] ?? null);
 
-        $title = AbstractText::fromJats(self::first($item['title'] ?? null)) ?? '';
-        $subtitle = AbstractText::fromJats(self::first($item['subtitle'] ?? null));
-        if ($title !== '' && $subtitle !== null && ! str_contains(mb_strtolower($title), mb_strtolower($subtitle))) {
-            $title .= ': '.$subtitle;
-        }
+        $title = self::title($item);
 
         $year = (int) ($item['issued']['date-parts'][0][0] ?? 0);
 

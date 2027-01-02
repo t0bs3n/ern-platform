@@ -71,8 +71,8 @@ class LectureSeriesAdminController extends Controller
         try {
             $series = DB::transaction(function () use ($request): LectureSeries {
                 $values = $request->settings();
-                if ($values['takes_proposals'] && ($other = $this->otherTakingProposals(null)) !== null) {
-                    throw new SeriesRefused('takes_proposals', 'Another series takes proposals: '.$other.'. Switch it off there first.');
+                if ($values['takes_proposals']) {
+                    $this->refuseIfAnotherTakesProposals(null);
                 }
                 $series = (new LectureSeries)->forceFill($values + ['status' => LectureSeries::DRAFT]);
                 $series->save();
@@ -83,7 +83,7 @@ class LectureSeriesAdminController extends Controller
         } catch (SeriesRefused $e) {
             return back()->withInput()->withErrors([$e->field => $e->getMessage()]);
         } catch (UniqueConstraintViolationException) {
-            return back()->withInput()->withErrors(['year' => 'This year already has a series.']);
+            return back()->withInput()->withErrors(['year' => LectureSeriesRequest::YEAR_TAKEN]);
         }
 
         return redirect()->route('admin.teaching.program', ['year' => $series->year])
@@ -97,8 +97,8 @@ class LectureSeriesAdminController extends Controller
                 $locked = $this->lock($series);
                 SeenStamp::check($request, $locked, self::FORM_COLUMNS);
                 $values = $request->settings();
-                if ($values['takes_proposals'] && ($other = $this->otherTakingProposals($locked->id)) !== null) {
-                    throw new SeriesRefused('takes_proposals', 'Another series takes proposals: '.$other.'. Switch it off there first.');
+                if ($values['takes_proposals']) {
+                    $this->refuseIfAnotherTakesProposals($locked->id);
                 }
                 // The year and the zone were checked against the stored series. Check again under the lock.
                 if ((isset($values['year']) || isset($values['timezone'])) && ($locked->isPublished() || $locked->lectures()->exists())) {
@@ -112,7 +112,7 @@ class LectureSeriesAdminController extends Controller
         } catch (SeriesRefused $e) {
             return back()->withInput()->withErrors([$e->field => $e->getMessage()]);
         } catch (UniqueConstraintViolationException) {
-            return back()->withInput()->withErrors(['year' => 'This year already has a series.']);
+            return back()->withInput()->withErrors(['year' => LectureSeriesRequest::YEAR_TAKEN]);
         }
 
         return redirect()->route('admin.teaching.program', ['year' => $series->year])->with('status', 'The series is saved.');
@@ -197,12 +197,14 @@ class LectureSeriesAdminController extends Controller
         return LectureSeries::query()->lockForUpdate()->findOrFail($series->id);
     }
 
-    /** The year of another series that takes proposals, or null. All series rows are locked first, so two saves cannot both win. */
-    private function otherTakingProposals(?int $exceptId): ?int
+    /** Only one series takes proposals. All series rows are locked first, so two saves cannot both win. */
+    private function refuseIfAnotherTakesProposals(?int $exceptId): void
     {
         $other = LectureSeries::query()->lockForUpdate()->get(['id', 'year', 'takes_proposals'])
             ->first(fn (LectureSeries $s) => $s->takes_proposals && $s->id !== $exceptId);
 
-        return $other?->year;
+        if ($other !== null) {
+            throw new SeriesRefused('takes_proposals', 'Another series takes proposals: '.$other->year.'. Switch it off there first.');
+        }
     }
 }

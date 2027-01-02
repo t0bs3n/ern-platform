@@ -55,13 +55,7 @@
                     @include('members._person')
                 @endforeach
             </div>
-            @if ($members->hasPages())
-                <nav class="news-pagination" aria-label="Directory pages">
-                    @if (! $members->onFirstPage())<a class="page-numbers" href="{{ $members->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $members->currentPage() }}</span>
-                    @if ($members->hasMorePages())<a class="page-numbers" href="{{ $members->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$members" label="Directory pages" />
         @endif
     </div>
 @endsection

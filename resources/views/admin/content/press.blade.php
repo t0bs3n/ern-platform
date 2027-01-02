@@ -32,13 +32,7 @@
                     <button class="btn btn-primary x-btn-sm" type="submit">Show all {{ count($showable) }} on this page</button>
                 </form>
             @endif
-            @if ($waiting->hasPages())
-                <nav class="news-pagination" aria-label="Waiting pages">
-                    @if (! $waiting->onFirstPage())<a class="page-numbers" href="{{ $waiting->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $waiting->currentPage() }}</span>
-                    @if ($waiting->hasMorePages())<a class="page-numbers" href="{{ $waiting->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$waiting" label="Waiting pages" />
         @endif
 
         <h2 class="x-h2" style="margin-top:2rem">Shown to members</h2>

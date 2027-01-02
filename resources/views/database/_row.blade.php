@@ -48,11 +48,7 @@
                     <a class="btn btn-outline x-btn-sm" href="{{ $publication->publisherUrl() }}" rel="noopener noreferrer" target="_blank">Open at the publisher<span class="x-vh"> (opens in a new tab)</span></a>
                 @endif
             </div>
-            <details class="x-details">
-                <summary>BibTeX</summary>
-                <pre class="x-cite x-pre" id="{{ $id }}-bib">{{ Citation::bibtex($publication) }}</pre>
-                <button type="button" class="btn btn-outline x-btn-sm" data-copy="{{ $id }}-bib" data-copied="BibTeX entry copied. It is also shown above." data-blocked="The BibTeX entry is shown above. Select it and copy it." hidden>Copy BibTeX</button>
-            </details>
+            @include('database._bibtex')
             <p class="x-small" style="margin:.625rem 0"><a href="{{ url('/database/'.$publication->slug) }}">Open the page of this publication</a>, with a link you can share</p>
             @if ($topicKeys !== [])
                 <p class="x-small" style="margin:0 0 .25rem"><span class="x-muted">Topics </span>@foreach ($topicKeys as $key)<a href="{{ route('database.index', ['topic' => $key]) }}">{{ Topics::short($key) }}</a>@if (! $loop->last), @endif

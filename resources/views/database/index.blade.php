@@ -104,7 +104,7 @@
 
         <div class="x-stack" style="gap:.875rem">
             <p class="x-filterline" aria-live="polite">
-                <span>{{ ($active ? number_format($found).' of '.number_format($total).' entries' : 'All '.number_format($total).' entries').($query->author !== '' ? ' by '.$query->author : '') }}@if ($foundReviewed === 0), none of them reviewed yet @elseif ($foundReviewed !== null && $foundReviewed < $found), <a href="{{ route('database.index', $params + ['reviewed' => 1]) }}">{{ $foundReviewed }} of them reviewed</a>@endif</span>
+                <span>{{ ($active ? number_format($found).' of '.number_format($total).' entries' : 'All '.number_format($total).' entries').($query->author !== '' ? ' by '.$query->author : '') }}@if ($foundReviewed === 0), none of them reviewed yet @elseif ($foundReviewed !== null && $foundReviewed < $found), <a href="{{ route('database.index', $params + ['reviewed' => 1]) }}">{{ number_format($foundReviewed) }} of them reviewed</a>@endif</span>
                 @if ($active)
                     <span class="x-row">
                         @include('database._save_search')

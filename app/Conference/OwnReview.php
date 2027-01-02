@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * The reviewer's own two actions on a review (R5-09): save it and hand it back. The second writer of `submission_reviews`
  * beside ReviewerAssignment, with the same order: lock the submission row first, read the row again inside the lock (it is still
  * this person's, not handed back, and the person can still review), ask ReviewerAssignment::isOpenFor() (the one rule for "can
- * still be changed"; R5-10 adds the saved decision there), write, and write the content log line in the same transaction.
+ * still be changed"), write, and write the content log line in the same transaction.
  * The log line holds ids only: never a recommendation or a word of the comments.
  */
 final class OwnReview

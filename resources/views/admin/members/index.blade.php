@@ -133,13 +133,7 @@
                     </tbody>
                 </table>
             </div>
-            @if ($members->hasPages())
-                <nav class="news-pagination" aria-label="Member list pages">
-                    @if (! $members->onFirstPage())<a class="page-numbers" href="{{ $members->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $members->currentPage() }}</span>
-                    @if ($members->hasMorePages())<a class="page-numbers" href="{{ $members->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$members" label="Member list pages" />
         @endif
     </div>
 @endsection

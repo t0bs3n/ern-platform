@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Teaching\DraftSaver;
 use App\Teaching\UnitSlides;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,7 +37,7 @@ class TeachingSlidesRequest extends FormRequest
             'slides.max' => UnitSlides::TOO_LARGE,
             'slides.extensions' => UnitSlides::WRONG_TYPE,
             'slides.mimes' => UnitSlides::WRONG_TYPE,
-            'draft_saved_at.*' => 'Someone else saved this draft in the meantime. Reload the page.',
+            'draft_saved_at.*' => DraftSaver::STALE,
         ];
     }
 

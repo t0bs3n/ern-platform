@@ -7,7 +7,6 @@
     $chosenTopic = old('topic', $vote?->topic ?? \App\Assembly\VoteTopic::General->value);
     $chosenTopic = \App\Assembly\VoteTopic::tryFrom(is_string($chosenTopic) ? $chosenTopic : '') ?? \App\Assembly\VoteTopic::General;
     $action = $isNew ? route('admin.assembly.votes.store', [$assembly, 'kind' => $kind]) : route('admin.assembly.votes.update', [$assembly, $vote]);
-    $searchAction = $isNew ? '' : route('admin.assembly.votes.edit', [$assembly, $vote]);
     $heading = $isNew ? ($election ? 'Add an election' : 'Add a question') : $vote->title;
     $nextPlace = $election && ! $isNew && $vote->places !== null ? (int) $vote->places : null;
 @endphp
@@ -122,9 +121,9 @@
         @endif
 
         @if ($noWholeBoard)
-            <div class="x-card" role="status" data-follow-jump><p class="x-small" style="margin:0">No election of the whole board of this assembly is confirmed yet. The 1st and the 2nd Chair are elected from those elected to the board.</p></div>
+            <div class="x-card" role="status"><p class="x-small" style="margin:0">No election of the whole board of this assembly is confirmed yet. The 1st and the 2nd Chair are elected from those elected to the board.</p></div>
         @elseif (count($notOnBoard) > 0)
-            <div class="x-card" role="status" data-follow-jump><p class="x-small" style="margin:0">Not elected to the board in this assembly: {{ implode(', ', $notOnBoard) }}. A chair must be one of those elected to the board, or "Update the board list" refuses the result.</p></div>
+            <div class="x-card" role="status"><p class="x-small" style="margin:0">Not elected to the board in this assembly: {{ implode(', ', $notOnBoard) }}. A chair must be one of those elected to the board, or "Update the board list" refuses the result.</p></div>
         @endif
 
         @if (! $isNew && $draft && ! $election && $topic?->needsSubject())

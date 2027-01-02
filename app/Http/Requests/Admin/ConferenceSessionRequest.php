@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Conference\StreamLink;
 use App\Models\ConferenceSession;
+use App\Models\SeriesLecture;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -76,8 +77,8 @@ class ConferenceSessionRequest extends FormRequest
                 return;
             }
             $zone = $this->route('conference')->timezone;
-            $starts = $this->local($this->input('day'), $this->input('starts'), $zone);
-            $ends = $this->local($this->input('day'), $this->input('ends'), $zone);
+            $starts = SeriesLecture::utcFrom((string) $this->input('day'), (string) $this->input('starts'), $zone);
+            $ends = SeriesLecture::utcFrom((string) $this->input('day'), (string) $this->input('ends'), $zone);
             if ($starts === null) {
                 $validator->errors()->add('starts', 'This time does not exist on this day because the clocks change. Choose another time.');
 
@@ -115,17 +116,5 @@ class ConferenceSessionRequest extends FormRequest
         $value = $this->input('stream_url');
 
         return is_string($value) && trim($value) !== '' ? StreamLink::parse($value) : null;
-    }
-
-    /** A wall-clock time of the conference's zone as UTC; null when that time does not exist (the hour skipped in spring). */
-    private function local(mixed $day, mixed $time, string $zone): ?CarbonImmutable
-    {
-        $wanted = $day.' '.$time;
-        $local = CarbonImmutable::createFromFormat('Y-m-d H:i', $wanted, $zone);
-        if ($local === false || $local->format('Y-m-d H:i') !== $wanted) {
-            return null;
-        }
-
-        return $local->utc();
     }
 }

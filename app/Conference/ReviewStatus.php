@@ -7,8 +7,8 @@ use App\Models\Submission;
 /**
  * The review status of a submission (R5-07). It is worked out from the reviews, never chosen by a person: "Received" when no
  * reviewer has been asked, "In review" while an asked reviewer has not finished, "Reviews complete" when every asked reviewer
- * has finished. A handed-back place (a conflict) and a free place count for neither. R5-08 adds the counts `open_reviews_count`
- * and `done_reviews_count` to the query; until then they are not set and count as 0.
+ * has finished. A handed-back place (a conflict) and a free place count for neither. The query has to load the counts
+ * `open_reviews_count` and `done_reviews_count`; without them they count as 0.
  */
 final class ReviewStatus
 {

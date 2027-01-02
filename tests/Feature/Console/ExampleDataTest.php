@@ -409,7 +409,7 @@ class ExampleDataTest extends TestCase
     }
 
     #[DataProvider('tablesThatHoldAMember')]
-    public function test_a_member_in_an_assembly_on_about_us_or_in_a_conflict_stays(string $table): void
+    public function test_a_member_with_a_role_in_an_assembly_on_about_us_or_in_a_conflict_stays(string $table): void
     {
         $this->step('load');
         $member = User::where('last_name', 'Foxhaven')->firstOrFail();
@@ -422,12 +422,24 @@ class ExampleDataTest extends TestCase
             'assembly_candidates' => DB::table($table)->insert(['vote_id' => $vote, 'user_id' => $member->id, 'name' => 'F', 'position' => 1]),
             'assembly_attendance' => DB::table($table)->insert(['assembly_id' => $assembly->id, 'user_id' => $member->id, 'name' => 'F']),
             'team_members' => DB::table($table)->insert(['group' => 'board', 'name' => 'F', 'role_title' => 'T', 'user_id' => $member->id]),
+            'user_roles' => DB::table($table)->insert(['user_id' => $member->id, 'role' => 'reviewer']),
             'submission_editor_conflicts' => DB::table($table)->insert(['submission_id' => Submission::factory()->create()->id, 'user_id' => $member->id]),
         };
 
         $this->assertStringContainsString('Members: removed 11, left 1 ', $this->step('remove')[1]);
         $this->assertNotNull($member->fresh());
         $this->assertSame(1, DB::table($table)->where(ExampleData::MEMBER_STAYS[$table], $member->id)->count());
+    }
+
+    public function test_a_member_changed_by_a_tester_stays(): void
+    {
+        $this->step('load');
+        $this->travel(1)->minutes();
+        $member = User::where('last_name', 'Foxhaven')->firstOrFail();
+        $member->forceFill(['institution' => 'Another Institute (example)'])->save();
+
+        $this->assertStringContainsString('Members: removed 11, left 1 ', $this->step('remove')[1]);
+        $this->assertSame('Another Institute (example)', $member->fresh()->institution);
     }
 
     public function test_no_other_table_can_block_the_deletion_of_a_member(): void

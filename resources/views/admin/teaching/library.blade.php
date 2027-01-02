@@ -91,13 +91,7 @@
                     </tbody>
                 </table>
             </div>
-            @if ($units->hasPages())
-                <nav class="news-pagination" aria-label="Teaching library pages">
-                    @if (! $units->onFirstPage())<a class="page-numbers" href="{{ $units->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $units->currentPage() }}</span>
-                    @if ($units->hasMorePages())<a class="page-numbers" href="{{ $units->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$units" label="Teaching library pages" />
         @endif
         <p class="x-small x-muted" style="margin:0">Speakers update their own material in “My lectures”. It goes public only after the lecture team has accepted it here.</p>
     </div>

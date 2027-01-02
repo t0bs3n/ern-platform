@@ -1150,7 +1150,7 @@
 
     // A row of tabs that is wider than the phone (R1-74): it starts at the open tab. Only the row moves, never the page.
     Array.prototype.forEach.call(document.querySelectorAll('.x-tabs'), function (row) {
-        var open = row.querySelector('[aria-current="page"], [aria-selected="true"]');
+        var open = row.querySelector('[aria-current="page"]');
         if (open && row.scrollWidth > row.clientWidth) {
             row.scrollLeft += open.getBoundingClientRect().left - row.getBoundingClientRect().left - 16;
         }

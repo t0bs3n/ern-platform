@@ -5,8 +5,6 @@ namespace App\Members;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Symfony\Component\Mime\Address;
-use Throwable;
 
 /**
  * Reads and checks the kinds file of the board (R8-02): `storage/app/private/imports/membership-kinds.csv`, placed
@@ -172,7 +170,7 @@ final class MembershipKindsFile
 
             return 'honorary must be yes, no or empty';
         }
-        if (! self::addressable((string) $values['email'])) {
+        if (! MemberImportFile::addressable((string) $values['email'])) {
             return 'e-mail address not valid';
         }
 
@@ -181,16 +179,5 @@ final class MembershipKindsFile
             'kind' => $values['kind'],
             'honorary' => $hasHonorary ? ($values['honorary'] ?? 'no') : self::KEEP,
         ];
-    }
-
-    private static function addressable(string $email): bool
-    {
-        try {
-            new Address($email);
-
-            return true;
-        } catch (Throwable) {
-            return false;
-        }
     }
 }

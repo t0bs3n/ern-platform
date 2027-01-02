@@ -46,11 +46,11 @@ final class ExampleData
 
     private const ZONE = 'Europe/Berlin';
 
-    /** Who has a row here stays: the votes and the attendance list of an assembly must go on fitting together, and the last one blocks the deletion. */
+    /** Who has a row here stays: the votes and the attendance list of an assembly must go on fitting together, the button gives nobody a role, and the last one blocks the deletion. */
     public const MEMBER_STAYS = [
         'assembly_voters' => 'user_id', 'assembly_vote_exclusions' => 'user_id', 'assembly_attendance' => 'user_id',
         'assembly_candidates' => 'user_id', 'assembly_votes' => 'subject_user_id', 'team_members' => 'user_id',
-        'submission_editor_conflicts' => 'user_id',
+        'user_roles' => 'user_id', 'submission_editor_conflicts' => 'user_id',
     ];
 
     /** Free, there already, or the place is taken by something the button did not make. */
@@ -114,8 +114,8 @@ final class ExampleData
             SystemValue::EXAMPLE_MEMBERS => User::whereKey($ids)->whereIn('email', $this->emails())->get(),
         };
         $go = $found->reject(fn ($record) => match (true) {
-            $record instanceof User => $this->isNeeded($record),
             $record->updated_at > $loaded => true,
+            $record instanceof User => $this->isNeeded($record),
             $record instanceof Conference => $this->isUsed($record, $loaded),
             $record instanceof TeachingUnit => $record->publications()->exists() || DB::table('series_lectures')->where('teaching_unit_id', $record->id)->exists(),
             default => false,

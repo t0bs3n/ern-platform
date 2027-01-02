@@ -532,7 +532,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 
 ## Release 1 after the launch: security tasks
 
-The smaller points of the security review of 6 December 2026, approved by Tobi on 7 December 2026. They wait for the cutover (R1-23) and are then built as normal tasks. SEC-22 is closed: Tobi confirmed that the people named in `config/ern.php` and the team list agreed to be named.
+The smaller points of the security review of 6 December 2026, approved by Tobi on 7 December 2026. They were built before the cutover (R1-23), in December 2026. SEC-22 is closed: Tobi confirmed that the people named in `config/ern.php` and the team list agreed to be named.
 
 ### [x] R1-44 Role changes: check the admin again inside the lock (2026-12-22)
 - Model: opus
@@ -964,6 +964,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Can: Testers get sheets that fit, and see what happened after every button.
 - Do: The findings of a rehearsal of all eight check sheets on copies of staging, see `docs/briefs/R1-97.md`. `docs/checks/README.md` says what must be there before the site is shared. No migration.
 - Test: Every repair of the code has a test.
+
+### [x] R1-98 Clean-up before the staging site is shared (2027-01-02)
+- Needs: R1-97
+- Can: Nothing new to see. The code and the documents are in order before others look at them.
+- Do: Duplicate rules in one place, unused code out, outdated comments and documents corrected, see `docs/briefs/R1-98.md`. No migration.
+- Test: Every group was compared with the version before, and reviewed.
 
 ## Release 2: Database
 

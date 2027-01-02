@@ -9,6 +9,7 @@ use App\Models\LectureSeries;
 use App\Models\TeachingLog;
 use App\Support\LimitKey;
 use App\Support\OneAtATime;
+use App\Teaching\ManualProposal;
 use App\Teaching\ProposalLimits;
 use App\Teaching\ProposalLink;
 use Illuminate\Http\RedirectResponse;
@@ -123,15 +124,10 @@ class LectureProposalController extends Controller
     /** The same address and the same title (case and spacing ignored) within the last 24 hours. */
     private function isRepeat(string $email, string $title): bool
     {
-        $wanted = $this->plain($title);
+        $wanted = ManualProposal::plain($title);
 
         return LectureProposal::where('email', $email)->where('created_at', '>=', now()->subDay())
-            ->pluck('title')->contains(fn ($known) => $this->plain((string) $known) === $wanted);
-    }
-
-    private function plain(string $title): string
-    {
-        return Str::lower((string) preg_replace('/\s+/u', ' ', trim($title)));
+            ->pluck('title')->contains(fn ($known) => ManualProposal::plain((string) $known) === $wanted);
     }
 
     /** The series that takes proposals, also when its closing date has passed (the lecture team switches it off). */

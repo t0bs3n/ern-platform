@@ -126,18 +126,18 @@ final class SpeakerPermissions
      * Saves what the speaker wants, or says why not. One transaction; the files are deleted by the caller after it.
      *
      * @param  array<string, bool>  $wanted  keyed by the unit's column names (PermissionTexts::LABELS)
-     * @return array{errors: array<string, string>, stale: bool, unitFiles: list<string>, proposalFiles: list<string>, withdrawals: list<array{0: string, 1: int, 2: int, 3: string, 4: string}>}
+     * @return array{errors: array<string, string>, unitFiles: list<string>, proposalFiles: list<string>, withdrawals: list<array{0: string, 1: int, 2: int, 3: string, 4: string}>}
      */
     public static function change(int $proposalId, array $wanted, string $stamp, ?int $actorId): array
     {
-        $none = ['errors' => [], 'stale' => false, 'unitFiles' => [], 'proposalFiles' => [], 'withdrawals' => []];
+        $none = ['errors' => [], 'unitFiles' => [], 'proposalFiles' => [], 'withdrawals' => []];
 
         return DB::transaction(function () use ($proposalId, $wanted, $stamp, $actorId, $none): array {
             $proposal = LectureProposal::query()->whereKey($proposalId)->lockForUpdate()->firstOrFail();
-            $fail = fn (string $message, bool $stale = false): array => ['errors' => ['permissions' => $message], 'stale' => $stale] + $none;
+            $fail = fn (string $message): array => ['errors' => ['permissions' => $message]] + $none;
 
             if (! hash_equals(self::fingerprint($proposal), $stamp)) {
-                return $fail(self::STALE, true);
+                return $fail(self::STALE);
             }
             if (($wanted['permission_slides_adapt'] ?? false) && ! ($wanted['permission_slides_share'] ?? false)) {
                 return $fail(UnitPermissions::ADAPT_NEEDS_SHARE);

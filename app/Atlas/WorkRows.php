@@ -115,7 +115,7 @@ final class WorkRows
             $free = [];
             foreach (array_chunk($ids, self::CHUNK) as $chunk) {
                 foreach (Researcher::query()->whereKey($chunk)->orderBy('id')->lockForUpdate()->get(['id', 'state', 'objected_at']) as $person) {
-                    $free[$person->id] = $person->state !== Researcher::OBJECTED && $person->objected_at === null;
+                    $free[$person->id] = ! PeopleDesk::objected($person);
                 }
             }
 

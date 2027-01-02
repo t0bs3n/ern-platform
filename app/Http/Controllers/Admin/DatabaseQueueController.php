@@ -37,7 +37,7 @@ class DatabaseQueueController extends Controller
             'inReview' => CandidateQueue::waitingForReview($waiting->items()),
             'sameTitle' => CandidateQueue::sameTitle($waiting->items()),
             'decided' => $decided,
-            'pages' => $this->pages($request),
+            'pages' => self::pages($request),
             'search' => SearchStatus::all(),
             'classifier' => ClassifierStatus::forAdmin(),
         ]);
@@ -47,7 +47,7 @@ class DatabaseQueueController extends Controller
     public function check(Request $request, PublicationCandidate $candidate): View|RedirectResponse
     {
         if ($candidate->status !== PublicationCandidate::NEW) {
-            return redirect()->route('admin.database.queue', $this->pages($request))->with('status', 'Nothing changed: this article was already decided.');
+            return redirect()->route('admin.database.queue', self::pages($request))->with('status', 'Nothing changed: this article was already decided.');
         }
 
         // Published once and undone: the entry with the corrections made since fills the form, not the details as they were found (R2-30).
@@ -59,7 +59,7 @@ class DatabaseQueueController extends Controller
         ]);
 
         return view('admin.database.queue-check', [
-            'candidate' => $candidate, 'entry' => $entry, 'pages' => $this->pages($request),
+            'candidate' => $candidate, 'entry' => $entry, 'pages' => self::pages($request),
             'sameTitle' => CandidateQueue::sameTitle([$candidate])[$candidate->id] ?? null,
         ]);
     }
@@ -69,7 +69,7 @@ class DatabaseQueueController extends Controller
         $outcome = $queue->publish($candidate, $request->only(['type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'open_access', 'topic', 'topics', 'themes', 'method', 'countries', 'seen']), $request->user());
 
         if ($outcome->errors !== null) {
-            return redirect()->route('admin.database.queue.check', ['candidate' => $candidate] + $this->pages($request))
+            return redirect()->route('admin.database.queue.check', ['candidate' => $candidate] + self::pages($request))
                 ->withErrors($outcome->errors)->withInput($outcome->fields)->with('status', $outcome->message);
         }
 
@@ -89,15 +89,15 @@ class DatabaseQueueController extends Controller
     /** Back to the same pages of the two lists (R1-95). */
     private function done(Request $request, QueueOutcome $outcome): RedirectResponse
     {
-        return redirect()->route('admin.database.queue', $this->pages($request))->with('status', $outcome->message);
+        return redirect()->route('admin.database.queue', self::pages($request))->with('status', $outcome->message);
     }
 
     /**
-     * The pages of the two lists in the address, made again from checked values.
+     * The pages of the two lists in the address, made again from checked values. The list of works to check (DatabaseReviewController) has the same two.
      *
      * @return array<string, int>
      */
-    private function pages(Request $request): array
+    public static function pages(Request $request): array
     {
         $pages = [];
         foreach (['page', 'decided'] as $key) {

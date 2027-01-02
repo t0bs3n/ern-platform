@@ -33,14 +33,6 @@ class MembershipDecision extends Model
     /**
      * @return BelongsTo<User, $this>
      */
-    public function decider(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'decided_by');
-    }
-
-    /**
-     * @return BelongsTo<User, $this>
-     */
     public function member(): BelongsTo
     {
         return $this->belongsTo(User::class, 'member_id');

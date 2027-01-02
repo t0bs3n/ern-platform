@@ -66,7 +66,7 @@ class ServerScriptTest extends TestCase
     /** @return array{0: int, 1: string} exit code and all output */
     private function server(string $args, array $env = []): array
     {
-        $vars = ['ERN_ROOT' => $this->root, 'PHP_BIN' => $this->root.'/fake-php', 'STUB_LOG' => $this->log, 'STUB_REAL_PHP' => PHP_BINARY] + $env;
+        $vars = $env + ['ERN_ROOT' => $this->root, 'PHP_BIN' => $this->root.'/fake-php', 'STUB_LOG' => $this->log, 'STUB_REAL_PHP' => PHP_BINARY];
         $prefix = implode(' ', array_map(fn ($k, $v) => $k.'='.escapeshellarg($v), array_keys($vars), $vars));
         exec($prefix.' bash '.escapeshellarg(base_path('scripts/server.sh')).' '.$args.' 2>&1', $out, $code);
 
@@ -184,6 +184,35 @@ class ServerScriptTest extends TestCase
         $this->assertStringContainsString('is not PHP 8.3 or newer', $out);
         $this->assertNull($this->current());
         $this->assertCount(1, $this->calls());
+    }
+
+    public function test_going_back_with_a_wrong_php_names_the_setting_and_not_the_lock(): void
+    {
+        $this->secondUpload();
+        $before = $this->current();
+
+        foreach ([['PHP_BIN' => 'php-that-is-not-there'], ['STUB_PHP_OLD' => '1']] as $env) {
+            [$code, $out] = $this->server('rollback', $env);
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString('is not PHP 8.3 or newer. Set the PHP_BIN variable on GitHub', $out);
+            $this->assertStringNotContainsString('lock', $out);
+        }
+        $this->assertSame('', $this->artisanLog());
+        $this->assertSame($before, $this->current());
+    }
+
+    public function test_going_back_does_not_ask_for_the_extensions(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
+        $this->release('20270101-100000-aaaaaaa');
+        $this->server('activate 20270101-100000-aaaaaaa');
+        $this->release('20270102-100000-bbbbbbb');
+        $this->server('activate 20270102-100000-bbbbbbb');
+
+        [$code, $out] = $this->server('rollback', ['STUB_NO_INTL' => '1']);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame('20270101-100000-aaaaaaa', $this->current());
     }
 
     public function test_php_without_the_intl_extension_stops_before_anything_changes(): void
@@ -785,7 +814,9 @@ class ServerScriptTest extends TestCase
         [$code, $out] = $this->server('rollback');
 
         $this->assertSame(1, $code);
-        $this->assertSame([], $this->calls());
+        // The one call is the look at the PHP version. Nothing of the platform ran.
+        $this->assertCount(1, $this->calls());
+        $this->assertStringContainsString('-r exit(PHP_VERSION_ID', $this->calls()[0]);
         $this->assertSame('20270102-100000-bbbbbbb', $this->current());
         $this->assertFileExists($this->root.'/shared/storage/framework/down');
         $this->assertStringContainsString('A restore has not finished. Going back would open the site over a half-filled database. Nothing was switched. Start "Restore a backup" and type db-2027-01-31-101500.sql.gz', $out);

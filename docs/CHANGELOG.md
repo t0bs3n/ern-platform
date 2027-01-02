@@ -348,3 +348,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2027-01-02 R1-95: Members open an abstract straight from the list with "Read the abstract". The article queue stays on its page after every decision and names an entry with the same title, a concern report from staging says that it is a test, and the check sheets fit the screen again.
 - 2027-01-02 R1-96: Tobi fills the staging site with invented example data by a button, and empties it again, so that testers do not see empty pages.
 - 2027-01-02 R1-97: After every button the message stands where the page jumps to, two saved searches bring one e-mail, and the check sheets fit what testers see. A page for Tobi says what must be there before staging is shared.
+- 2027-01-02 R1-98: The code and the documents are cleaned up before others look at them. An admin whose membership has ended can no longer change roles.

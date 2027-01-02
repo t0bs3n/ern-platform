@@ -96,13 +96,8 @@ class AssemblyAttendanceController extends Controller
      */
     private function search(Assembly $assembly, string $q): Collection
     {
-        $query = (new MailingRecipients)->query()
-            ->whereNotIn('id', AssemblyAttendance::query()->where('assembly_id', $assembly->id)->whereNull('left_at')->whereNotNull('user_id')->select('user_id'));
-        foreach (preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-            $like = '%'.addcslashes($word, '\\%_').'%';
-            $query->where(fn ($w) => $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like));
-        }
-
-        return $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')->limit(self::MAX_HITS)->get();
+        return (new MailingRecipients)->named($q)
+            ->whereNotIn('id', AssemblyAttendance::query()->where('assembly_id', $assembly->id)->whereNull('left_at')->whereNotNull('user_id')->select('user_id'))
+            ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->limit(self::MAX_HITS)->get();
     }
 }

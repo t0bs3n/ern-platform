@@ -862,6 +862,22 @@ class SendSearchDigestsTest extends TestCase
         $this->assertSame('2', SystemValue::query()->find(SystemValue::DIGESTS_REFUSED_RUNS)->value);
     }
 
+    public function test_an_address_that_cannot_be_used_moves_the_almost_due_search_on_too(): void
+    {
+        $this->entry('Esports (example)', '2027-02-09 12:00:00');
+        $user = $this->member('not an address');
+        $due = $this->search($user, checked: '2027-02-03 10:00:00');
+        $almost = $this->search($user, ['q' => 'stress'], 'week', '2027-02-03 10:00:50');
+        $later = $this->search($user, ['q' => 'gaming'], 'week', '2027-02-04 10:00:01');
+
+        $this->runJob();
+
+        $this->assertSame([], $this->transport->messages);
+        $this->assertSame(self::CUT_OFF, $this->checked($due));
+        $this->assertSame(self::CUT_OFF, $this->checked($almost));
+        $this->assertSame('2027-02-04 10:00:01', $this->checked($later));
+    }
+
     public function test_a_malformed_address_moves_the_time_on_and_the_run_goes_on(): void
     {
         $this->entry('Esports (example)', '2027-02-09 12:00:00');

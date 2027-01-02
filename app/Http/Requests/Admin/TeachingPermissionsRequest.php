@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Teaching\PermissionTexts;
+use App\Teaching\UnitPermissions;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** "Save the permissions" in the editor (R3-05). The form says what is wanted; the controller decides against the stored row. */
@@ -36,7 +37,7 @@ class TeachingPermissionsRequest extends FormRequest
             'permission_slides_share.*' => 'Please choose one.',
             'permission_slides_adapt.*' => 'Please choose one.',
             'permissions_paper_date.*' => 'Enter a valid date.',
-            'permissions_stamp.*' => 'The permissions changed in the meantime. Reload the page.',
+            'permissions_stamp.*' => UnitPermissions::STALE,
         ];
     }
 

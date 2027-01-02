@@ -247,10 +247,11 @@ Route::get('code-of-conduct', [LegalPageController::class, 'conduct'])->name('co
 Route::get('imprint', [LegalPageController::class, 'imprint'])->name('imprint');
 Route::get('privacy', [LegalPageController::class, 'privacy'])->name('privacy');
 
-// Become a member (R1-09).
 // The concern form (R1-17): public on purpose, like /join. No sign-in, no role; CSRF stays on.
 Route::get('report-a-concern', [ConcernController::class, 'show'])->name('concern');
 Route::post('report-a-concern', [ConcernController::class, 'send'])->middleware('throttle:concern')->name('concern.send');
+
+// Become a member (R1-09).
 Route::get('join', [JoinController::class, 'show'])->name('join');
 Route::post('join', [JoinController::class, 'store'])->middleware('throttle:join')->name('join.store');
 
@@ -848,7 +849,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         Route::get('{log}', [LogsController::class, 'index'])->name('show');
     });
 
-    // Assembly tab (R8-07): the admins prepare a General Assembly. The gate is route middleware, but an unknown id answers 404 before the gate (the binding runs first), as on the other tabs.
+    // Assembly tab (R8-07): the admins prepare a General Assembly. The gate is route middleware; a wrong role gets 403 for every number, known or not (R1-83).
     Route::middleware('can:run-assembly')->prefix('assembly')->name('admin.assembly.')->group(function () {
         Route::get('/', [AssemblyAdminController::class, 'index'])->name('index');
         Route::get('new', [AssemblyAdminController::class, 'create'])->name('create');

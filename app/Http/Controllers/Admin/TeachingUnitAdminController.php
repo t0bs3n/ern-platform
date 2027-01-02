@@ -259,7 +259,7 @@ class TeachingUnitAdminController extends Controller
                     return $errors;
                 }
 
-                $minor = UnitPublisher::publish($locked, $status, $actor, $replacedFile);
+                $minor = UnitPublisher::publish($locked, $status, $replacedFile);
                 TeachingLog::write(TeachingLog::PUBLISHED, $actor, $locked->id, null, '1.'.$minor);
 
                 return [];

@@ -13,12 +13,7 @@
     <div class="container-ern content-wrap">
         <div class="x-stack" style="max-width:48rem">
             <div class="x-card x-notice" role="status"><x-icon name="clock" /><div><strong>You were signed out because the page was open for a long time.</strong></div></div>
-            @if (($abstract ?? null) !== null)
-                <div class="x-card">
-                    <p class="x-small x-muted" style="margin-bottom:.75rem">Your text is still here, so that you can copy it. Nothing was stored.</p>
-                    @include('conferences.submit._abstract', ['abstract' => $abstract, 'level' => 2])
-                </div>
-            @endif
+            @include('conferences.submit._your-text', ['abstract' => $abstract ?? null])
             <div><a href="{{ route('login') }}" class="btn btn-primary">Sign in</a></div>
         </div>
     </div>

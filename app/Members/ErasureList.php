@@ -94,7 +94,7 @@ class ErasureList
         $path = $this->path();
         $content = is_file($path) ? file_get_contents($path) : '';
         if ($content === false) {
-            throw new ErasureListException('The list of ended memberships is damaged. Nothing was changed. Tell the person who maintains the platform.');
+            throw $this->damaged();
         }
         if ($content === '') {
             return [];

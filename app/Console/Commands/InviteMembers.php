@@ -80,13 +80,13 @@ class InviteMembers extends Command
             return self::FAILURE;
         }
         try {
-            return $this->sendBatch($batch, $waiting);
+            return $this->sendBatch($batch);
         } finally {
             $lock->release();
         }
     }
 
-    private function sendBatch(int $batch, int $waiting): int
+    private function sendBatch(int $batch): int
     {
         $sent = 0;
         $unaddressed = 0;

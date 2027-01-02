@@ -76,10 +76,4 @@ class SubmissionReview extends Model
     {
         return $this->belongsTo(User::class, 'reviewer_id');
     }
-
-    /** @return BelongsTo<User, $this> */
-    public function assignedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'assigned_by');
-    }
 }

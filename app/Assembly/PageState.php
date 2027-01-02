@@ -10,10 +10,8 @@ use App\Models\AssemblyVote;
  * The number the members' assembly page asks for every 15 seconds (R8-09). When it differs from the number the page
  * was built with, the page tells the member to reload. Computed from a fixed list of parts, never stored.
  *
- * R8-09 parts: `status`, `opened_at`, `ended_at`. R8-10 parts: `present` and `left`, the numbers of members on the attendance list
- * and of members who left it (numbers only, never a name).
- * Later tasks add their part here and nowhere else: R8-12 and R8-14
- * each vote's `id:status`, R8-15 `minutes_uploaded_at`.
+ * The parts: `status`, `opened_at` and `ended_at` of the assembly; `present` and `left`, the numbers of members who are
+ * present and of members who left (numbers only, never a name); `votes`, the id and the status of each vote.
  *
  * It must NEVER read the voter and ballot tables, a count per answer or candidate, or a name: the address is
  * open to every member, so the number may not be a side channel for votes. Casting a ballot writes nothing but the voter

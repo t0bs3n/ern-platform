@@ -1,7 +1,6 @@
 @extends('admin.layout', ['tab' => 'database', 'pageTitle' => 'Person | People | Database | Admin area'])
 
 @php
-    use App\Atlas\PeopleDesk;
     use App\Models\Researcher;
     $ticked = array_filter((array) old('works', []), 'is_string');
 @endphp

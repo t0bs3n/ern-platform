@@ -12,6 +12,8 @@ class ConferenceSponsorRequest extends FormRequest
 {
     public const LOGO_TOO_LARGE = 'The logo is too large. Choose one under 2 MB.';
 
+    public const NOT_A_LOGO = 'The logo must be a PNG or JPEG file. SVG files are not accepted.';
+
     public function authorize(): bool
     {
         return Gate::allows('manage-conference');
@@ -50,7 +52,7 @@ class ConferenceSponsorRequest extends FormRequest
             'level.in' => 'Please choose the level.',
             'logo.max' => self::LOGO_TOO_LARGE,
             'logo.uploaded' => self::LOGO_TOO_LARGE,
-            'logo.file' => 'The logo must be a PNG or JPEG file. SVG files are not accepted.',
+            'logo.file' => self::NOT_A_LOGO,
             'agreed_on.date' => 'Enter a valid date.',
             'agreed_on.before_or_equal' => 'The date of the agreement cannot be in the future.',
             'agreed_on.required_if_accepted' => 'Enter the day the sponsor agreed before you tick "Show on the site".',

@@ -430,6 +430,21 @@ class MemberListAndRightsTest extends TestCase
         $this->assertDatabaseCount('member_admin_log', 0);
     }
 
+    public function test_an_admin_whose_membership_ended_changes_nothing_even_if_the_role_is_still_there(): void
+    {
+        $this->admin->forceFill(['membership_ended_at' => now()])->save();
+        $this->assertContains('admin', $this->roles($this->admin));
+
+        try {
+            app(ChangeRoles::class)($this->admin, $this->member, [Role::Admin]);
+            $this->fail('Expected a refusal.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+        $this->assertSame(['member'], $this->roles($this->member));
+        $this->assertDatabaseCount('member_admin_log', 0);
+    }
+
     public function test_a_membership_that_ended_meanwhile_gets_no_role(): void
     {
         $editor = User::factory()->withRoles(Role::FinalEditor)->create();

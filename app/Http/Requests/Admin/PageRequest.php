@@ -23,7 +23,7 @@ class PageRequest extends FormRequest
             'title' => ['required', 'string', 'max:200'],
             'body' => ['required', 'string', 'max:100000', function (string $attribute, mixed $value, \Closure $fail) {
                 if (is_string($value) && Markdown::hasExternalImage($value)) {
-                    $fail('Images from other websites cannot be shown. Use the image field instead.');
+                    $fail('Images from other websites cannot be shown.');
                 }
             }],
         ];

@@ -4,6 +4,7 @@ namespace App\Members;
 
 use App\Models\MemberMailing;
 use App\Models\User;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -49,6 +50,22 @@ final class MailingRecipients
         return $mailing->finished_at === null ? $query->whereRaw('1 = 0') : $query->where(fn (Builder $q) => $q->where('approved_at', '>', $mailing->finished_at)
             // The member import keeps the old "member since" day as approved_at (R1-19), so the day of the import counts as well.
             ->orWhere('imported_at', '>', $mailing->finished_at));
+    }
+
+    /**
+     * @return Builder<User> Current members whose first or last name holds every word of the search. The one search by name for the attendance
+     *                       list (R8-10), the boxes of a vote (R8-12) and the link of an About Us entry (R8-18).
+     */
+    public function named(string $search): Builder
+    {
+        $query = $this->query();
+        foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            $like = Like::contains($word);
+            $query->where(fn (Builder $either) => $either->whereRaw("first_name LIKE ? ESCAPE '!'", [$like])
+                ->orWhereRaw("last_name LIKE ? ESCAPE '!'", [$like]));
+        }
+
+        return $query;
     }
 
     public function count(): int

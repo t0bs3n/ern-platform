@@ -10,7 +10,6 @@ use App\Database\ApaAuthors;
 use App\Database\Keywords;
 use App\Models\Publication;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /** The edit form of a database entry (R2-08). */
@@ -18,6 +17,8 @@ class DatabaseEntryRequest extends FormRequest
 {
     /** The fields that do not stand in the table of the entry, or are not fillable there (R9-05). */
     public const ATLAS_FIELDS = ['topics', 'themes', 'method', 'countries', EntryPeople::FIELD];
+
+    public const DOI_TAKEN = 'Another entry has this DOI already.';
 
     public function authorize(): bool
     {
@@ -28,8 +29,7 @@ class DatabaseEntryRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if (is_string($this->input('doi'))) {
-            $doi = Str::lower(trim((string) preg_replace('#^\s*(https?://((dx|www)\.)?doi\.org/|doi:\s*)#i', '', $this->input('doi'))));
-            $this->merge(['doi' => $doi === '' ? null : $doi]);
+            $this->merge(['doi' => Publication::normalizeDoi($this->input('doi'))]);
         }
         // The keywords are stored in one form (R2-27): single spaces, no empty parts, no repeats. A text that is
         // far too long is left as it is, so that the length rule refuses it.
@@ -161,7 +161,7 @@ class DatabaseEntryRequest extends FormRequest
             'year.between' => 'Enter a year from 1950 to '.(now()->year + 1).'.',
             'venue.required' => 'Enter the journal, publisher or book.',
             'doi.regex' => 'Enter the DOI as it starts with 10., for example 10.1186/s40798-026-01134-6.',
-            'doi.unique' => 'Another entry has this DOI already.',
+            'doi.unique' => self::DOI_TAKEN,
             'url.regex' => 'Enter an address that starts with https://.',
             'url.url' => 'Enter an address that starts with https://.',
             'summary.max' => 'Keep the summary to 1,500 characters.',

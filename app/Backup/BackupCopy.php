@@ -2,6 +2,7 @@
 
 namespace App\Backup;
 
+use App\Console\Commands\BackupDatabase;
 use App\Models\SystemValue;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
@@ -115,7 +116,7 @@ class BackupCopy
 
             return;
         }
-        if (! preg_match('/^db-(\d{4}-\d{2}-\d{2}-\d{6})\.sql\.gz$/', $plainName, $m)) {
+        if (! preg_match(BackupDatabase::FILE_PATTERN, $plainName, $m)) {
             throw new \RuntimeException('Not a backup file name.');
         }
         $stamp = $m[1];

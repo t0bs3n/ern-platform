@@ -55,7 +55,8 @@ class BookTabTest extends TestCase
         $this->makeBook($this->conference, 88);
 
         $html = $this->get('/conferences/exbook/book')->assertOk()
-            ->assertSeeInOrder(['88 pages.', 'PDF, 1 KB.'])->assertSee('Open the PDF in a new tab')->assertSee('id="book"', false)->getContent();
+            ->assertSeeInOrder(['88 pages.', 'PDF, 1 KB.'])->assertSee('Open the PDF in a new tab')->assertSee('id="book"', false)
+            ->assertDontSee('role="tabpanel"', false)->assertSee('Open the PDF in a new tab</a>', false)->getContent();
         $this->assertStringContainsString('class="btn btn-primary x-btn-sm x-book-open" href="'.url('/conferences/exbook/book.pdf').'" target="_blank" rel="noopener"', $html);
     }
 
@@ -63,7 +64,7 @@ class BookTabTest extends TestCase
     {
         $this->conference->forceFill(['book_pdf_url' => 'https://example.org/old/book.pdf'])->save();
 
-        $html = $this->get('/conferences/exbook/book')->assertOk()->assertSee('Open the PDF in a new tab')->assertDontSee(' pages.')->getContent();
+        $html = $this->get('/conferences/exbook/book')->assertOk()->assertSee('Open the PDF in a new tab</a>', false)->assertDontSee(' pages.')->getContent();
         $this->assertStringContainsString('href="https://example.org/old/book.pdf" target="_blank" rel="noopener noreferrer"', $html);
     }
 

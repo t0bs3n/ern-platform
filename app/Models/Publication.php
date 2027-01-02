@@ -6,6 +6,7 @@ use App\Atlas\BuildStatus;
 use App\Atlas\Countries;
 use App\Atlas\Topics;
 use App\Atlas\Work;
+use App\Models\Concerns\HasPublisherUrl;
 use App\Search\PublicationQuery;
 use Database\Factories\PublicationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -35,6 +36,7 @@ class Publication extends Model
     /** @use HasFactory<PublicationFactory> */
     use HasFactory;
 
+    use HasPublisherUrl;
     use Work;
 
     public const PUBLISHED = 'published';
@@ -159,16 +161,6 @@ class Publication extends Model
         // An abstract the team emptied keeps the source `editor`: neither the loader nor the import fills it again.
         $this->abstract_source = 'editor';
         $this->abstract_loaded_at = now();
-    }
-
-    /** Where "Open at the publisher" leads: the DOI, or else an https address, or nowhere. */
-    public function publisherUrl(): ?string
-    {
-        if ($this->doi) {
-            return 'https://doi.org/'.implode('/', array_map('rawurlencode', explode('/', $this->doi)));
-        }
-
-        return $this->url && str_starts_with(strtolower($this->url), 'https://') ? $this->url : null;
     }
 
     /**

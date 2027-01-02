@@ -105,13 +105,7 @@ class TeamMemberController extends Controller
      */
     private function search(string $q): Collection
     {
-        $query = (new MailingRecipients)->query();
-        foreach (preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-            $like = '%'.addcslashes($word, '\\%_').'%';
-            $query->where(fn ($w) => $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like));
-        }
-
-        return $query->select(['id', 'first_name', 'last_name'])->orderBy('last_name')->orderBy('first_name')->orderBy('id')->limit(10)->get();
+        return (new MailingRecipients)->named($q)->select(['id', 'first_name', 'last_name'])->orderBy('last_name')->orderBy('first_name')->orderBy('id')->limit(10)->get();
     }
 
     public function destroy(Request $request, TeamMember $person, LinkTeamMember $links): RedirectResponse

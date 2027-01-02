@@ -55,13 +55,7 @@
                     @include('admin.database._review-work', ['work' => $work, 'action' => route('admin.database.review.decide', [$work->id] + $query + $pages)])
                 @endforeach
             </ul>
-            @if ($works->hasPages())
-                <nav class="news-pagination" aria-label="Review pages">
-                    @if (! $works->onFirstPage())<a class="page-numbers" href="{{ $works->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $works->currentPage() }}</span>
-                    @if ($works->hasMorePages())<a class="page-numbers" href="{{ $works->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$works" label="Review pages" />
         @endif
 
         @if ($decided->isNotEmpty())
@@ -92,13 +86,7 @@
                     </li>
                 @endforeach
             </ul>
-            @if ($decided->hasPages())
-                <nav class="news-pagination" aria-label="Decided pages">
-                    @if (! $decided->onFirstPage())<a class="page-numbers" href="{{ $decided->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $decided->currentPage() }}</span>
-                    @if ($decided->hasMorePages())<a class="page-numbers" href="{{ $decided->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$decided" label="Decided pages" />
         @endif
     </div>
 @endsection

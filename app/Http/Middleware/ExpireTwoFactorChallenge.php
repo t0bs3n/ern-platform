@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Responses\FailedTwoFactorLoginResponse;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class ExpireTwoFactorChallenge
         if ($session->has('login.id') && now()->getTimestamp() - (int) $session->get('login.challenged_at', 0) > self::SECONDS) {
             $session->forget(['login.id', 'login.remember', 'login.challenged_at']);
 
-            return redirect()->route('login')->with('status', 'The sign-in took too long. Please sign in again.');
+            return redirect()->route('login')->with('status', FailedTwoFactorLoginResponse::EXPIRED_MESSAGE);
         }
 
         // An admin removed the two-factor sign-in, or the account ended, while the code page was open (R1-79). There is no code to ask for.

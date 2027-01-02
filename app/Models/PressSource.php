@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Press\FeedAddress;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -21,8 +20,6 @@ class PressSource extends Model
 
     protected $guarded = ['*'];
 
-    protected $fillable = [];
-
     protected function casts(): array
     {
         return [
@@ -32,18 +29,16 @@ class PressSource extends Model
         ];
     }
 
-    public function creator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by');
-    }
-
     public function items(): HasMany
     {
         return $this->hasMany(PressItem::class, 'press_source_id');
     }
 
-    /** The hosts a headline of this source may link to: the host of the feed and of the website, each with and without a leading "www.". */
-    /** @return list<string> */
+    /**
+     * The hosts a headline of this source may link to: the host of the feed and of the website, each with and without a leading "www.".
+     *
+     * @return list<string>
+     */
     public function allowedLinkHosts(): array
     {
         $hosts = [];

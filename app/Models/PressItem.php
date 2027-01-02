@@ -22,8 +22,6 @@ class PressItem extends Model
 
     protected $guarded = ['*'];
 
-    protected $fillable = [];
-
     protected function casts(): array
     {
         return [
@@ -56,10 +54,5 @@ class PressItem extends Model
         }
 
         return $url;
-    }
-
-    public function decider(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'decided_by');
     }
 }

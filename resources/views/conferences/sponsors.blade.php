@@ -10,7 +10,7 @@
         $sizes = ['host' => 'l', 'partner' => 'l', 'main' => 'l', 'sponsor' => 'm', 'supporter' => 's'];
         $groups = $conference->shownSponsors()->groupBy('level');
     @endphp
-    <div class="container-ern content-wrap x-stack" role="tabpanel">
+    <div class="container-ern content-wrap x-stack">
         <div class="x-cols">
             <div class="x-stack" style="gap:2rem">
                 @foreach (\App\Models\ConferenceSponsor::LEVELS as $level => $label)

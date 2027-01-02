@@ -17,7 +17,7 @@
             @endif
 
             @forelse ($sources as $source)
-                <div class="x-stack" style="gap:.25rem;border-top:1px solid var(--line, #ddd);padding-top:.75rem">
+                <div class="x-stack" style="gap:.25rem;border-top:1px solid hsl(var(--border));padding-top:.75rem">
                     <div>
                         <strong>{{ $source->name }}</strong>
                         <small class="x-muted">{{ $source->feedHost() }} · {{ $source->isPaused() ? 'Paused' : 'collected every day' }}</small>

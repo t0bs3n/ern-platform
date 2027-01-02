@@ -18,7 +18,7 @@ class SendMemberMailings extends Command
     public function handle(MailingSender $sender): int
     {
         if (! MailingSender::enabled()) {
-            $this->line('Sending is switched off: the mail settings are not complete.');
+            $this->line(MailingSender::OFF_MESSAGE);
 
             return self::SUCCESS;
         }

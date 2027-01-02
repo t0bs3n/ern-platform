@@ -71,7 +71,7 @@ class ProposalContactController extends Controller
 
         $fresh = $proposal->fresh();
         $linkSent = $this->sendLink($proposal, (string) $fresh->email, (string) $change->token, MyLecturesLink::ADDRESS);
-        $noticeSent = $this->send($proposal, $change->oldEmail, new ProposalAddressChanged);
+        $noticeSent = $this->send($change->oldEmail, new ProposalAddressChanged);
 
         if (! $linkSent) {
             return $this->toProposal($proposal)->with('status', 'The address is saved, but the e-mail with the new link could not be sent. Press “Make a new private link” to try again.');
@@ -91,11 +91,11 @@ class ProposalContactController extends Controller
             'url' => ProposalLink::url($token),
         ]];
 
-        return $this->send($proposal, $email, new MyLecturesLink($links, $reason));
+        return $this->send($email, new MyLecturesLink($links, $reason));
     }
 
     /** Sends at once to the bare address. A failure is logged with the error class only: no address, no message text. */
-    private function send(LectureProposal $proposal, string $email, Mailable $mail): bool
+    private function send(string $email, Mailable $mail): bool
     {
         try {
             Mail::to($email)->send($mail);

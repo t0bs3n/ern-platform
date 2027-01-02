@@ -5,8 +5,10 @@ namespace App\Teaching;
 use App\Calendar\CalendarEntry;
 use App\Models\LectureProposal;
 use App\Models\TeachingLog;
+use App\Providers\AppServiceProvider;
 use App\Support\LimitKey;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
@@ -116,18 +118,27 @@ final class SpeakerMaterials
      */
     public static function pendingItems(LectureProposal $proposal): array
     {
-        $sentAt = $proposal->materials_sent_at;
-        $pending = [];
+        return self::changedSince($proposal, $proposal->materials_sent_at);
+    }
+
+    /**
+     * The items changed after a time, or ever when there is no time. Slides only while a file is stored.
+     *
+     * @return list<string>
+     */
+    public static function changedSince(LectureProposal $proposal, ?CarbonInterface $since): array
+    {
+        $items = [];
         foreach (self::ITEMS as $item => $label) {
             $at = $item === self::SLIDES
                 ? (self::hasSlides($proposal) ? $proposal->slides_uploaded_at : null)
                 : $proposal->{self::TEXTS[array_search($item, self::ITEM_OF, true)]};
-            if ($at !== null && ($sentAt === null || $at > $sentAt)) {
-                $pending[] = $item;
+            if ($at !== null && ($since === null || $at > $since)) {
+                $items[] = $item;
             }
         }
 
-        return $pending;
+        return $items;
     }
 
     /** "8 December 2026, 14:30 (Oslo time)" in the zone of the series. */
@@ -149,9 +160,7 @@ final class SpeakerMaterials
     {
         $key = LimitKey::for('proposal-slides', (string) $proposalId);
         if (! RateLimiter::attempt($key, self::UPLOADS_PER_HOUR, fn (): bool => true, 3600)) {
-            $minutes = max(1, (int) ceil(RateLimiter::availableIn($key) / 60));
-
-            return self::fail('invalid', ['slides' => 'Too many tries. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.']);
+            return self::fail('invalid', ['slides' => AppServiceProvider::tooMany(['Retry-After' => RateLimiter::availableIn($key)])]);
         }
 
         $validator = Validator::make(['slides' => $file], [

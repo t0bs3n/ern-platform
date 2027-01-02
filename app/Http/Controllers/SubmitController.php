@@ -14,6 +14,7 @@ use App\Models\Submission;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use App\Support\Input;
+use App\Teaching\ManualProposal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -67,7 +68,7 @@ class SubmitController extends Controller
         // Switched off while the author was typing (R5-44): the text is shown so that it can be copied. No way to another website from
         // here: the browser blocks that after a form (Content-Security-Policy), and the button would do nothing.
         if (! $window->takesSubmissions()) {
-            return self::render($conference, 'not-here', $typed, $member, showText: self::hasText($typed));
+            return self::render($conference, 'not-here', $typed, $member, showText: SubmissionForm::hasText($typed));
         }
         $do = Input::text($request->input('do'));
 
@@ -296,17 +297,12 @@ class SubmitController extends Controller
     /** The same address and the same title (case and spacing ignored) among the submitted ones of the last 24 hours. */
     private static function repeat(Conference $conference, string $email, string $title): ?Submission
     {
-        $wanted = self::plain($title);
+        $wanted = ManualProposal::plain($title);
 
         return Submission::where('conference_id', $conference->id)->where('email', $email)
             ->where('status', '!=', Submission::DRAFT)->where('submitted_at', '>=', now()->subDay())
             ->orderBy('id')->get(['id', 'title', 'reference'])
-            ->first(fn (Submission $known) => self::plain((string) $known->title) === $wanted);
-    }
-
-    private static function plain(string $title): string
-    {
-        return Str::lower((string) preg_replace('/\s+/u', ' ', trim($title)));
+            ->first(fn (Submission $known) => ManualProposal::plain((string) $known->title) === $wanted);
     }
 
     /**
@@ -346,13 +342,7 @@ class SubmitController extends Controller
      */
     private static function closed(Conference $conference, array $typed, ?User $member, bool $shows, int $status = 200): Response
     {
-        return self::render($conference, 'closed', $typed, $member, $status, showText: $shows && self::hasText($typed));
-    }
-
-    /** @param  array<string, mixed>  $typed */
-    private static function hasText(array $typed): bool
-    {
-        return trim((string) $typed['sub_title']) !== '' || SubmissionForm::wordCount($typed) > 0;
+        return self::render($conference, 'closed', $typed, $member, $status, showText: $shows && SubmissionForm::hasText($typed));
     }
 
     /**
@@ -364,7 +354,7 @@ class SubmitController extends Controller
     private static function render(Conference $conference, string $state, array $typed, ?User $member, int $status = 200, ?MessageBag $errors = null, ?array $done = null, bool $showText = false, ?array $saved = null): Response
     {
         // Shared, so that the components of the page (the notice, the field messages) see them too.
-        view()->share('errors', (new ViewErrorBag)->put('default', self::onePerGroup($errors ?? new MessageBag)));
+        view()->share('errors', (new ViewErrorBag)->put('default', SubmissionForm::onePerGroup($errors ?? new MessageBag)));
 
         $limit = (int) $conference->submission_word_limit;
 
@@ -378,22 +368,10 @@ class SubmitController extends Controller
             'days' => SubmissionForm::days($conference),
             'limit' => $limit,
             'words' => SubmissionForm::wordCount($typed),
-            'abstract' => in_array($state, ['preview'], true) || $showText ? SubmissionForm::shown($typed, $limit) : null,
+            'abstract' => $state === 'preview' || $showText ? SubmissionForm::shown($typed, $limit) : null,
             'done' => $done,
             'saved' => $saved,
             'active' => 'submit',
         ], $status)->header('Cache-Control', 'no-store, private');
-    }
-
-    /** A refused day box ("sub_days.2") is the message of the whole list, which the page marks once. */
-    private static function onePerGroup(MessageBag $errors): MessageBag
-    {
-        $grouped = [];
-        foreach ($errors->messages() as $key => $messages) {
-            $key = str_starts_with($key, 'sub_days.') ? 'sub_days' : $key;
-            $grouped[$key] ??= $messages;
-        }
-
-        return new MessageBag($grouped);
     }
 }

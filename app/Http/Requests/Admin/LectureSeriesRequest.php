@@ -20,6 +20,8 @@ class LectureSeriesRequest extends FormRequest
 {
     public const LOCKED = 'The year and the time zone can change only in a draft series without lectures.';
 
+    public const YEAR_TAKEN = 'This year already has a series.';
+
     public function authorize(): bool
     {
         return (bool) $this->user()?->can('manage-teaching');
@@ -78,7 +80,7 @@ class LectureSeriesRequest extends FormRequest
             'year.required' => 'Enter the year.',
             'year.integer' => 'Enter the year as a number.',
             'year.between' => 'Enter a year from '.LectureSeries::FIRST_YEAR.' to '.LectureSeries::LAST_YEAR.'.',
-            'year.unique' => 'This year already has a series.',
+            'year.unique' => self::YEAR_TAKEN,
             'schedule_note.required' => 'Enter the schedule note.',
             'timezone.required' => 'Choose a time zone from the list.',
             'timezone.in' => 'Choose a time zone from the list.',

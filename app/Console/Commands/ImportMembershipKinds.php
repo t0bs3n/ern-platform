@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Console\Concerns\NotesTrialRuns;
+use App\Console\Concerns\ReportsImportRows;
 use App\Console\Concerns\RunsOnLiveOnly;
 use App\Members\MemberImportException;
 use App\Members\MembershipKind;
@@ -28,9 +29,7 @@ use Throwable;
 #[Description('Set the kinds of membership from the CSV file of the board on the live server')]
 class ImportMembershipKinds extends Command
 {
-    use NotesTrialRuns, RunsOnLiveOnly;
-
-    private const LIST_CAP = 50;
+    use NotesTrialRuns, ReportsImportRows, RunsOnLiveOnly;
 
     /** The numbers of a second trial run can be the same as before, so it takes a look at the people (R1-93). */
     public const CHANGED = 'Since the trial run, something changed for members in this file: an address belongs to somebody else now, or a kind or honorary mark was set by hand. This run changed nothing, and the file stays on the server. The numbers of a new trial run can look the same as before. So first check in the members list that every address in the file still belongs to the person the board decided about. Then start the trial run again.';
@@ -94,13 +93,7 @@ class ImportMembershipKinds extends Command
         if ($file['empty'] > 0) {
             $this->line('Empty rows skipped: '.$file['empty']);
         }
-        $this->line('Problems: '.count($file['problems']));
-        foreach (array_slice($file['problems'], 0, self::LIST_CAP, true) as $row => $reason) {
-            $this->line('Row '.$row.': '.$reason);
-        }
-        if (count($file['problems']) > self::LIST_CAP) {
-            $this->line('and '.(count($file['problems']) - self::LIST_CAP).' more');
-        }
+        $this->problems($file['problems']);
     }
 
     /** @param  array{rows: array<int, array{email: string, kind: string, honorary: string, id: int}>, problems: array<int, string>, empty: int, records: int}  $file */

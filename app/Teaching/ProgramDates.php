@@ -164,10 +164,6 @@ final class ProgramDates
     }
 
     /**
-     * Frees the draft date of a locked proposal (step back from "Scheduled", every outcome). Returns whether it had one.
-     * Past lectures keep their draft link, as they keep their public copy.
-     */
-    /**
      * Locks, in one statement and by id, every lecture that names the proposal as draft or public speaker. Call it under
      * the proposal lock before free() and clearPublic(), so two changes never lock the same lectures in opposite order.
      */
@@ -178,6 +174,10 @@ final class ProgramDates
             ->orderBy('id')->lockForUpdate()->get();
     }
 
+    /**
+     * Frees the draft date of a locked proposal (step back from "Scheduled", every outcome). Returns whether it had one.
+     * Past lectures keep their draft link, as they keep their public copy.
+     */
     public static function free(LectureProposal $locked, ?int $actorId, CarbonInterface $now): bool
     {
         $lecture = SeriesLecture::query()->where('proposal_id', $locked->id)->ahead($now)->lockForUpdate()->first();

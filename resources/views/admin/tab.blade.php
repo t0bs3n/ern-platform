@@ -140,7 +140,7 @@
             @endif
         </div>
         @if (! empty($tiles))
-            <div class="x-things x-four">
+            <div class="x-things">
                 @foreach ($tiles as $tile)
                     <a class="x-card x-thing" href="{{ $tile['url'] }}"><b>{{ $tile['count'] }}</b><span>{{ $tile['label'] }}</span></a>
                 @endforeach
@@ -175,11 +175,6 @@
                     </ul>
                 </div>
             @endif
-        </div>
-    @else
-        <div>
-            <h2 class="x-h2">{{ $label }}</h2>
-            <p class="x-muted">This part of the admin area is being built.</p>
         </div>
     @endif
 @endsection

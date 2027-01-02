@@ -10,6 +10,8 @@ use RuntimeException;
 
 trait MakesTestUsers
 {
+    use LocalOnly;
+
     private static ?string $hashedPassword = null;
 
     private static ?string $hashedFor = null;
@@ -29,9 +31,7 @@ trait MakesTestUsers
 
     private function plainTestPassword(): string
     {
-        if (! app()->environment(['local', 'testing'])) {
-            throw new RuntimeException('The seeders make invented test data. They run only locally and in tests, never in production or on staging.');
-        }
+        $this->ensureLocal();
 
         $password = (string) config('ern.seed_password');
 

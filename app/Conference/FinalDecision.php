@@ -10,7 +10,6 @@ use App\Models\SubmissionDecision;
 use App\Models\SubmissionReview;
 use App\Models\User;
 use App\Models\UserRole;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -143,10 +142,8 @@ final class FinalDecision
                 if ($feedback === null) {
                     throw new FinalDecisionException(self::FEEDBACK_FOR_REVISE);
                 }
-                $conference = $locked->conference()->firstOrFail();
-                $due = $conference->revisions_due_on;
                 // A revision is accepted until the end of the due day in the conference's zone, so today is still allowed.
-                if ($due === null || $due->format('Y-m-d') < CarbonImmutable::now($conference->timezone)->format('Y-m-d')) {
+                if (DecisionSender::dateMissing($locked->conference()->firstOrFail())) {
                     throw new FinalDecisionException(self::NO_DATE);
                 }
             }

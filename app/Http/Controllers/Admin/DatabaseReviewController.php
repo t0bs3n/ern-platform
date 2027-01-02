@@ -54,13 +54,7 @@ class DatabaseReviewController extends Controller
     /** Back to the same list, filters and page. The address is made again from checked values. */
     private function done(Request $request, QueueOutcome $outcome, int $id): RedirectResponse
     {
-        $query = $this->query(ReviewList::filters($request));
-        foreach (['page', 'decided'] as $key) {
-            $page = filter_var($request->query($key), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2, 'max_range' => 100000]]);
-            if ($page !== false) {
-                $query[$key] = $page;
-            }
-        }
+        $query = $this->query(ReviewList::filters($request)) + DatabaseQueueController::pages($request);
         $back = redirect()->route('admin.database.review', $query)->with('status', $outcome->message);
 
         return $outcome->errors === null ? $back : $back->withErrors($outcome->errors, 'work'.$id)->withInput($outcome->fields);

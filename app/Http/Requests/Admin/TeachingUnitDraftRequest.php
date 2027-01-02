@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\TeachingUnit;
 use App\Teaching\Chapters;
+use App\Teaching\DraftSaver;
 use App\Teaching\Lines;
 use App\Teaching\Recording;
 use App\Teaching\TeachingInputException;
@@ -31,7 +32,7 @@ class TeachingUnitDraftRequest extends FormRequest
     public static function titleRules(): array
     {
         return [
-            'required', 'string', 'max:250', self::plainText(),
+            'required', 'string', 'max:250', LectureSeriesRequest::plainText(),
             function (string $attribute, mixed $value, Closure $fail): void {
                 if (is_string($value) && WithheldTalks::isWithheld($value)) {
                     $fail(WithheldTalks::MESSAGE);
@@ -44,16 +45,6 @@ class TeachingUnitDraftRequest extends FormRequest
     public static function titleMessages(): array
     {
         return ['title.required' => 'Enter a title.', 'title.max' => 'This is too long.', 'title.string' => 'Enter a title.'];
-    }
-
-    /** Text must be valid UTF-8, or the JSON draft and the database refuse it. */
-    private static function plainText(): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail): void {
-            if (is_string($value) && ! mb_check_encoding($value, 'UTF-8')) {
-                $fail('Use plain text.');
-            }
-        };
     }
 
     private static function linesRule(): Closure
@@ -73,8 +64,8 @@ class TeachingUnitDraftRequest extends FormRequest
      */
     public static function fieldRules(): array
     {
-        $text = fn (int $max): array => ['nullable', 'string', 'max:'.$max, self::plainText()];
-        $lines = ['nullable', 'string', 'max:10000', self::plainText(), self::linesRule()];
+        $text = fn (int $max): array => ['nullable', 'string', 'max:'.$max, LectureSeriesRequest::plainText()];
+        $lines = ['nullable', 'string', 'max:10000', LectureSeriesRequest::plainText(), self::linesRule()];
 
         return [
             'title' => self::titleRules(),
@@ -114,12 +105,12 @@ class TeachingUnitDraftRequest extends FormRequest
     public static function recordingRules(): array
     {
         return [
-            'recording_url' => ['nullable', 'string', 'max:2000', self::plainText()],
+            'recording_url' => ['nullable', 'string', 'max:2000', LectureSeriesRequest::plainText()],
             'recording_minutes' => ['nullable', 'integer', 'between:1,180'],
             'recorded_on' => ['nullable', 'bail', 'string', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'recorded_where' => ['nullable', 'string', 'max:150', self::plainText()],
-            'chapters' => ['nullable', 'string', 'max:20000', self::plainText()],
-            'transcript' => ['nullable', 'string', 'max:'.Transcript::INPUT_MAX, self::plainText()],
+            'recorded_where' => ['nullable', 'string', 'max:150', LectureSeriesRequest::plainText()],
+            'chapters' => ['nullable', 'string', 'max:20000', LectureSeriesRequest::plainText()],
+            'transcript' => ['nullable', 'string', 'max:'.Transcript::INPUT_MAX, LectureSeriesRequest::plainText()],
             'transcript_checked' => ['nullable', 'boolean'],
         ];
     }
@@ -139,7 +130,7 @@ class TeachingUnitDraftRequest extends FormRequest
             'recorded_on.date_format' => 'Enter a valid date.',
             'recorded_on.before_or_equal' => 'Enter a date that is not in the future.',
             'transcript_checked.boolean' => 'Check the box or leave it empty.',
-            'draft_saved_at.*' => 'Someone else saved this draft in the meantime. Reload the page.',
+            'draft_saved_at.*' => DraftSaver::STALE,
         ];
     }
 

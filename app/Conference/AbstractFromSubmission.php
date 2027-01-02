@@ -151,8 +151,7 @@ final class AbstractFromSubmission
             }
 
             // The database unique key ignores case and trailing spaces: compare the same way, in code, on both sides.
-            $existing = ConferenceAbstract::query()->where('conference_id', $conference->id)->whereNotNull('ref')->pluck('ref')
-                ->map(fn ($ref) => mb_strtolower(trim((string) $ref)))->all();
+            $existing = AbstractImportFile::existingRefs($conference);
             $next = (int) ConferenceAbstract::query()->where('conference_id', $conference->id)->max('position') + 1;
 
             foreach ($rows as $row) {

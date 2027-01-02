@@ -2,7 +2,7 @@
 
 Status: draft of 21 December 2026, written from the notes of release 6 and checked against the code (`docs/DATA_MODEL.md` "Release 6: Feeds and calendar" with every "As built" paragraph, `docs/DECISIONS.md` sections 2 and 4, the build notes `docs/briefs/R6-01.md` to `R6-13.md`, and the answers of Tobi of 20 December 2026). It is a plain list, not policy text. The board turns it into the new text in the privacy policy (R6-15). Release 6 is not live. No real personal data was used: the list describes kinds of data, never people.
 
-Everything listed here is built. The matching sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 6 is live]".
+Everything listed here is built. The matching sentences are in `docs/privacy-policy-draft.md` without a marker, because releases 1 to 6 and 8 go live together.
 
 How to read it: where a point could not be confirmed in the code or in the notes, it is marked **[not confirmed]**. A keeping period the board has not yet confirmed is marked **[proposed: the board confirms]**. Points the board must decide are collected in part 9.
 

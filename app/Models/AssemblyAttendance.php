@@ -47,10 +47,4 @@ class AssemblyAttendance extends Model
     {
         return $this->belongsTo(User::class);
     }
-
-    /** @return BelongsTo<User, $this> */
-    public function addedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'added_by');
-    }
 }

@@ -76,7 +76,7 @@ class MemberMailingController extends Controller
         $error = DB::transaction(function () use ($request, $mailing): ?string {
             $locked = MemberMailing::query()->lockForUpdate()->find($mailing->id);
             if ($locked === null) {
-                return 'Nothing changed: the e-mail is gone already.';
+                return MemberMailingSendController::GONE_MESSAGE;
             }
             if (! $locked->isDraft()) {
                 return self::LOCKED_MESSAGE;
@@ -99,7 +99,7 @@ class MemberMailingController extends Controller
         $error = DB::transaction(function () use ($mailing): ?string {
             $locked = MemberMailing::query()->lockForUpdate()->find($mailing->id);
             if ($locked === null) {
-                return 'Nothing changed: the e-mail is gone already.';
+                return MemberMailingSendController::GONE_MESSAGE;
             }
             if (! $locked->isDraft()) {
                 return self::LOCKED_MESSAGE;

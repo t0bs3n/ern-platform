@@ -91,5 +91,5 @@ The model choice is built into the setup, so you do not have to think about it:
 | `docs/briefs/` | One short note per finished task: what was built, what was tested, what was not. |
 | `docs/CHANGELOG.md` | One line per finished task. |
 | `.claude/` | The commands, the reviewer, the planner and the permissions. |
-| `.github/workflows/` | The automatic test run (on SQLite and on MySQL), and the buttons for uploading, going back, restoring a backup and creating the first admin. |
+| `.github/workflows/` | The automatic test run (on SQLite, MySQL and MariaDB), and the buttons for uploading, going back, restoring a backup, creating the first admin, resetting two-factor sign-in, the imports, loading abstracts, and example data on staging. |
 | `docs/checks/` | The check sheet for each release, for a person who did not build it. |

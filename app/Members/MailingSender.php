@@ -42,6 +42,9 @@ final class MailingSender
     /** While the mail server confirms nothing, so many minutes lie between two tries, each with the next member (R1-86). */
     public const UNCONFIRMED_WAIT_MINUTES = 60;
 
+    /** Said wherever something would be sent while `enabled()` is false. */
+    public const OFF_MESSAGE = 'Sending is switched off: the mail settings are not complete.';
+
     /** Sending is switched on only with the real mailer and a from address. */
     public static function enabled(): bool
     {
