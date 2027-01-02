@@ -43,10 +43,12 @@ Open the environment, then **Add environment secret**. Each environment gets the
 | Name | What it is | Where you find it |
 |---|---|---|
 | `SSH_HOST` | The server's name for SSH | all-inkl customer area, SSH access (R0-09 step 6) |
-| `SSH_USER` | The SSH user name | the same place |
+| `SSH_USER` | The SSH user name. At all-inkl it starts with `ssh-`, for example `ssh-w0123456`. The name without `ssh-` worked until 21 December 2026 and is refused since then. | the same place |
 | `SSH_PRIVATE_KEY` | The private half of the upload key | the key file Claude helped you create in R0-09 step 6. Copy the whole content, including the BEGIN and END lines. |
 | `SSH_HOST_FINGERPRINT` | The server's fingerprint, so that GitHub talks only to the real server | see below |
 | `DEPLOY_PATH` | The full path of the `ern-next` folder on the server, for example `/www/htdocs/w0123456/ern-next` | the file manager shows it, or the SSH welcome |
+
+**The public half of the key** (the file ending in `.pub`) belongs in the customer area of all-inkl (KAS): **Tools**, then **SSH-Zugänge**, edit the SSH user, field **SSH-Schlüssel**, one key per line, the whole line beginning with `ssh-ed25519`. Set **SSH ist** to **aktiv** and save. A key that is only written into `~/.ssh/authorized_keys` on the server (also by `ssh-copy-id`) is not accepted there (seen on 2 January 2027).
 
 **The fingerprint.** On your Mac, open the program Terminal. Type the line below, with your SSH user and host name, and press Enter:
 
