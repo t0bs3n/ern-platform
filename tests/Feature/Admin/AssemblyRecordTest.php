@@ -131,6 +131,38 @@ class AssemblyRecordTest extends TestCase
         $this->sheet($assembly)->assertSee('Members present: 4 (2 ordinary, 1 extraordinary, 1 kind not set)');
     }
 
+    public function test_sheet_and_attendance_name_who_became_ordinary_by_a_vote_of_this_assembly(): void
+    {
+        $assembly = $this->ended();
+        $row = $this->row($assembly, 'C <b>Example</b>', 'extraordinary');
+        $other = $this->row($assembly, 'D (example)', 'extraordinary');
+        $vote = $this->vote($assembly, AssemblyVote::CONFIRMED, ['topic' => 'make_ordinary', 'subject_user_id' => $row->user_id, 'passed' => true]);
+        $elsewhere = $this->vote($this->ended(), AssemblyVote::CONFIRMED, ['topic' => 'make_ordinary', 'subject_user_id' => $other->user_id, 'passed' => true]);
+        $elsewhere->forceFill(['applied_at' => now()])->save();
+        $pages = fn () => [$this->sheet($assembly), $this->actingAs($this->admin)->get('/admin/assembly/'.$assembly->id.'/attendance'), $this->actingAs($this->admin)->get('/members/assemblies/'.$assembly->id)];
+        foreach ($pages() as $page) {
+            $page->assertOk()->assertDontSee('Became an ordinary member');
+        }
+
+        $vote->forceFill(['applied_at' => now()])->save();
+        foreach ($pages() as $page) {
+            $page->assertOk()->assertSee('Became an ordinary member by a vote of this assembly, and is counted here as extraordinary: C <b>Example</b>.');
+        }
+
+        // A member an admin removed is not counted, so there is nothing to explain.
+        $row->forceFill(['left_at' => now(), 'removed_by' => $this->admin->id])->save();
+        $this->sheet($assembly)->assertDontSee('Became an ordinary member');
+    }
+
+    public function test_abstentions_are_explained_only_where_there_are_some(): void
+    {
+        $assembly = $this->ended();
+        $vote = $this->confirmedQuestion($assembly);
+        $this->sheet($assembly)->assertSee('Abstentions do not count as votes cast.');
+        $vote->forceFill(['abstain_count' => 0])->save();
+        $this->sheet($assembly)->assertDontSee('Abstentions do not count as votes cast.');
+    }
+
     public function test_sheet_keeps_name_and_count_after_membership_ended(): void
     {
         $assembly = $this->ended();

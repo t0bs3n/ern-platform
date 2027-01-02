@@ -45,7 +45,7 @@
                 <div class="x-atlas-find">
                     <div class="x-chips x-atlas-chips" id="atlas-chips" role="group" aria-label="Filters"></div>
                     <div class="x-atlas-search">
-                        <input class="x-input" id="atlas-q" type="search" placeholder="Search a topic, person, country or word" autocomplete="off" role="combobox"
+                        <input class="x-input" id="atlas-q" type="search" placeholder="Topic, person, country or word" autocomplete="off" role="combobox"
                             aria-expanded="false" aria-autocomplete="list" aria-controls="atlas-found" aria-label="Search the atlas">
                         <ul id="atlas-found" role="listbox" aria-label="Suggestions" hidden></ul>
                     </div>

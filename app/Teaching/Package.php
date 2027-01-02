@@ -41,9 +41,6 @@ final class Package
         'Which idea could you use in your essay, and what would you need to read for it?',
     ];
 
-    /** The number of rows the page counts "of": guide, handout, worksheet, slides, transcript, reading list. */
-    public const ROWS = 6;
-
     /** The folder name inside the zip and the start of every download name: `ern-unit-` and 30 characters of the slug. */
     public static function folder(string $slug): string
     {
@@ -102,7 +99,7 @@ final class Package
         $hasTranscript = in_array('transcript.txt', $names, true);
 
         if ($unit->status !== TeachingUnit::READY) {
-            return (count($rows) + 1).' of '.self::ROWS.' files ready: recording, '.($hasTranscript ? 'transcript, ' : '').'reading list';
+            return 'Ready now: recording, '.($hasTranscript ? 'transcript, ' : '').'reading list';
         }
 
         // The slides row is always counted (the real file or the note about it), so it is always named, as in the mockup.

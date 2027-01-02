@@ -9,7 +9,7 @@
                 <span class="x-small x-muted">Signed in as {{ auth()->user()->full_name }}</span>
             </div>
             <div class="x-row">
-                <span class="x-tag x-grey"><x-icon name="lock" />Board and admins only</span>
+                <span class="x-tag x-grey"><x-icon name="lock" />For the board and the teams</span>
                 <a href="{{ route('members') }}" class="btn btn-outline x-btn-sm">Back to the member area</a>
             </div>
         </div>
@@ -21,7 +21,7 @@
         </nav>
 
         @if (session('status'))
-            <div class="x-card x-noprint" role="status"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
+            <div class="x-card x-noprint" role="status" data-follow-jump><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
         @endif
 
         <div class="x-stack" style="gap:2rem">

@@ -206,9 +206,9 @@ class ProfilePhotoTest extends TestCase
 
     public function test_no_file_at_all_and_a_list_instead_of_a_file_are_refused(): void
     {
-        $this->actingAs($this->member)->post('/members/profile/photo', [])->assertSessionHasErrors(['photo' => 'This file is not a JPG or PNG photo.']);
+        $this->actingAs($this->member)->post('/members/profile/photo', [])->assertSessionHasErrors(['photo' => 'Choose a photo first.']);
         $this->actingAs($this->member)->post('/members/profile/photo', ['photo' => [$this->jpeg(), $this->jpeg()]])->assertSessionHasErrors(['photo' => 'This file is not a JPG or PNG photo.']);
-        $this->actingAs($this->member)->post('/members/profile/photo', ['photo' => 'text'])->assertSessionHasErrors(['photo' => 'This file is not a JPG or PNG photo.']);
+        $this->actingAs($this->member)->post('/members/profile/photo', ['photo' => 'text'])->assertSessionHasErrors(['photo' => 'Choose a photo first.']);
 
         $this->assertSame([], $this->files());
     }

@@ -34,10 +34,13 @@
                 if (mine.time === theirs.time && mine.day === theirs.day) { return false; }
                 var shift = mine.day > theirs.day ? ' next day' : (mine.day < theirs.day ? ' previous day' : '');
                 var note = document.createElement('span');
-                note.className = 'x-small x-muted';
                 note.setAttribute('data-own-time', '');
-                note.textContent = ' (' + mine.time + shift + ' your time)';
-                time.parentNode.insertBefore(note, time.nextSibling);
+                // "13:25 (Raleigh time, 19:25 your time)": where the zone stands behind the time in brackets, the own time goes into them.
+                var next = time.nextSibling;
+                var end = next && next.nodeType === 3 ? (/^ \([^()]+\)/.exec(next.data) || [''])[0].length : 0;
+                if (!end) { note.className = 'x-small x-muted'; }
+                note.textContent = end ? ', ' + mine.time + shift + ' your time' : ' (' + mine.time + shift + ' your time)';
+                time.parentNode.insertBefore(note, end ? next.splitText(end - 1) : next);
                 return true;
             } catch (error) {
                 return false;
@@ -150,6 +153,14 @@
     if (/^#emails-\d+$/.test(location.hash)) {
         var emailsField = document.getElementById(location.hash.slice(1));
         if (emailsField && emailsField.tagName === 'SELECT') { emailsField.focus(); }
+    }
+    // After a button that leads back to its own section, the message stands at the top of a long page, out of sight (R1-97).
+    // It moves into the section. Without JavaScript it stays at the top.
+    var jumpTo = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
+    var jumpMessage = document.querySelector('[data-follow-jump]');
+    if (jumpTo && jumpMessage) {
+        if (/^(SECTION|DIV|FORM|ARTICLE|LI)$/.test(jumpTo.tagName)) { jumpTo.insertBefore(jumpMessage, jumpTo.firstChild); } else { jumpTo.parentNode.insertBefore(jumpMessage, jumpTo.nextSibling); }
+        jumpTo.scrollIntoView();
     }
     // Copy buttons (database, R2-03): hidden without JavaScript, where the text can be selected.
     var toast = document.getElementById('toast');

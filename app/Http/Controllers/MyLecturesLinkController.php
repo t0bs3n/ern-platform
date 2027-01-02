@@ -7,6 +7,7 @@ use App\Teaching\ProposalLink;
 use App\Teaching\ProposalSpeaker;
 use App\Teaching\SpeakerMaterials;
 use App\Teaching\SpeakerPermissions;
+use App\Teaching\UnitPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -79,6 +80,7 @@ class MyLecturesLinkController extends Controller
                 'invalid' => $own->withErrors($done['validator'], $bag)->withInput($request->only(SpeakerPermissions::FIELDS))
                     ->with('permissions_card', $proposal->id),
                 'refused' => $own->withErrors($done['errors'], $bag),
+                'same' => $own->with('status', UnitPermissions::NOTHING_CHANGED),
                 default => $own->with('status', SpeakerPermissions::SAVED),
             };
         }
@@ -90,7 +92,7 @@ class MyLecturesLinkController extends Controller
                 'texts' => SpeakerMaterials::saveTexts($proposal->id, $request->only(array_keys(SpeakerMaterials::TEXTS))),
                 default => SpeakerMaterials::send($proposal->id, null),
             };
-            if ($done['result'] === 'saved') {
+            if (in_array($done['result'], ['saved', 'same'], true)) {
                 return $own->with('status', $done['status']);
             }
             $answer = $own->withErrors($done['errors'], 'materials'.$proposal->id);

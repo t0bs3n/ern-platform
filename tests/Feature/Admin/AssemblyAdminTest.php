@@ -346,6 +346,7 @@ class AssemblyAdminTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/assembly/'.$assembly->id)->assertOk()
             ->assertSee('Assembly canceled. Tell the members with an e-mail to all members.')
             ->assertSee('This assembly was canceled. It can no longer be changed.')
+            ->assertDontSee('cancel this assembly and invite again')
             ->assertDontSee('Save the assembly')->assertDontSee('Cancel the assembly');
 
         // A second cancel changes nothing and adds no line.

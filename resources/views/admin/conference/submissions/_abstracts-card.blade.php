@@ -5,6 +5,9 @@
         <h3 class="x-h4" style="margin:0">Book of Abstracts</h3>
         <p class="x-small x-muted" style="margin:0">Abstract drafts are made from the accepted submissions. You check and publish them under Abstracts.</p>
         <p class="x-small" style="margin:0">{{ $abstractsCard }} accepted {{ $abstractsCard === 1 ? 'submission has' : 'submissions have' }} no abstract draft yet.</p>
+        @if ($ownWaiting > 0)
+            <p class="x-small" style="margin:0">{{ $ownWaiting === 1 ? 'Your own accepted submission is' : 'Your own accepted submissions are' }} not counted here. Ask another member of the conference team to create the draft.</p>
+        @endif
         <div class="x-row"><a class="btn btn-outline x-btn-sm" href="{{ route('admin.conference.submissions.abstracts', $conference) }}">Create abstract drafts from the accepted submissions</a></div>
         {{-- R5-15. The download: what is in it and what is not. --}}
         @if ($export['file'] > 0)

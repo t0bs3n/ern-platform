@@ -32,6 +32,10 @@ interface PublicationSearch
      */
     public function addedBetween(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to, int $limit): Collection;
 
-    /** How many entries `addedBetween()` finds without its limit. */
-    public function countAddedBetween(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to): int;
+    /**
+     * The ids of all entries that `addedBetween()` finds without its limit, in no order.
+     *
+     * @return list<int>
+     */
+    public function idsAddedBetween(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to): array;
 }

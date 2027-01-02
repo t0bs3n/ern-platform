@@ -47,7 +47,7 @@ class AddedBetweenTest extends TestCase
         $this->entry('Without a date (example)', null);
 
         $this->assertEqualsCanonicalizing(['One second after from (example)', 'At to (example)'], $this->titles());
-        $this->assertSame(2, app(PublicationSearch::class)->countAddedBetween(PublicationQuery::fromArray([]), $this->windowStart(), $this->windowEnd()));
+        $this->assertCount(2, app(PublicationSearch::class)->idsAddedBetween(PublicationQuery::fromArray([]), $this->windowStart(), $this->windowEnd()));
     }
 
     public function test_only_published(): void
@@ -56,7 +56,7 @@ class AddedBetweenTest extends TestCase
         $this->entry('Hidden (example)', '2027-02-03 10:00:00')->forceFill(['status' => Publication::HIDDEN])->save();
 
         $this->assertSame(['Shown (example)'], $this->titles());
-        $this->assertSame(1, app(PublicationSearch::class)->countAddedBetween(PublicationQuery::fromArray([]), $this->windowStart(), $this->windowEnd()));
+        $this->assertCount(1, app(PublicationSearch::class)->idsAddedBetween(PublicationQuery::fromArray([]), $this->windowStart(), $this->windowEnd()));
     }
 
     public function test_order_and_limit(): void
@@ -79,7 +79,7 @@ class AddedBetweenTest extends TestCase
         $query = PublicationQuery::fromArray([]);
 
         $this->assertCount(11, $search->addedBetween($query, $this->windowStart(), $this->windowEnd(), 11));
-        $this->assertSame(12, $search->countAddedBetween($query, $this->windowStart(), $this->windowEnd()));
+        $this->assertCount(12, $search->idsAddedBetween($query, $this->windowStart(), $this->windowEnd()));
     }
 
     public function test_the_filters_are_the_same_as_the_feed(): void

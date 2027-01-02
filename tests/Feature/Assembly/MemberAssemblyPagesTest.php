@@ -163,7 +163,8 @@ class MemberAssemblyPagesTest extends TestCase
             ->assertSee('>Reload</a>', false)
             ->assertSee('href="'.url('/members/assemblies/'.$assembly->id).'"', false)
             ->assertSee('data-assembly-state="'.url('/members/assemblies/'.$assembly->id.'/state').'"', false)
-            ->assertSee('Something changed. Reload the page.')
+            ->assertSeeText('Something changed. Reload the page.')
+            ->assertSee('class="x-card x-stays" role="status" hidden data-assembly-notice', false)
             ->assertSee('role="status" hidden', false);
     }
 

@@ -21,6 +21,9 @@
         @endif
 
         <p style="margin:0" role="status"><strong>{{ $line }}</strong></p>
+        @if ($madeOrdinary !== null)
+            <p class="x-small" style="margin:0">{{ $madeOrdinary }}</p>
+        @endif
         @if (! $open)
             <p class="x-small x-muted" style="margin:0">Changes are possible only while the assembly is in session.</p>
         @endif
@@ -30,16 +33,15 @@
         @else
             <div class="x-table">
                 <table class="x-plaintable">
-                    <thead><tr><th>Name</th><th>Kind</th><th>Notes</th>@if ($open)<th><span class="x-vh">Action</span></th>@endif</tr></thead>
+                    <thead><tr><th>Name</th><th>Kind</th>@if ($open)<th><span class="x-vh">Action</span></th>@endif</tr></thead>
                     <tbody>
                         @foreach ($rows as $row)
                             <tr>
-                                <td>{{ $row->name }}</td>
+                                @php
+                                    $notes = array_filter([$row->added_by !== null ? 'added by an admin' : null, $row->removed_by !== null ? 'removed by an admin' : ($row->left_at !== null ? 'left' : null)]);
+                                @endphp
+                                <td>{{ $row->name }}@if ($notes !== [])<span class="x-small x-muted" style="display:block">{{ implode(', ', $notes) }}</span>@endif</td>
                                 <td>{{ $kindText($row->kind) }}</td>
-                                <td>
-                                    @if ($row->added_by !== null)added by an admin @endif
-                                    @if ($row->left_at !== null)left @endif
-                                </td>
                                 @if ($open)
                                     <td>
                                         @if ($row->left_at === null)
@@ -66,7 +68,7 @@
                 </form>
                 @if ($q !== '')
                     @if ($hits->isEmpty())
-                        <p class="x-small" style="margin:0">No member found.</p>
+                        <p class="x-small" style="margin:0">No member found who is not on the list already.</p>
                     @else
                         <div class="x-table">
                             <table class="x-plaintable">

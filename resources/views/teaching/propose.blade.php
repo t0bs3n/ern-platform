@@ -55,7 +55,7 @@
                             <input id="f-website" name="website" type="text" value="" tabindex="-1" autocomplete="off">
                         </div>
 
-                        <p class="x-small x-muted" style="margin:0">We use your details only for this proposal. See the <a href="{{ route('privacy') }}">privacy policy</a>.</p>
+                        <p class="x-small x-muted" style="margin:0">We use your details only for this proposal. If your lecture is selected, we publish your name, your institution, the title and the description in the program. See the <a href="{{ route('privacy') }}">privacy policy</a>.</p>
                         <div><button class="btn btn-primary" type="submit">Send the proposal</button></div>
                     </form>
                 @endif

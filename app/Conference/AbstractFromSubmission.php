@@ -32,10 +32,7 @@ final class AbstractFromSubmission
      */
     public static function waiting(Conference $conference, User $person): Builder
     {
-        return self::acceptedAndSent($conference)
-            ->whereNull('conference_abstract_id')
-            ->whereNull('abstract_made_at')
-            ->whereNotIn('id', SubmissionConflicts::ownedBy($person)->select('id'));
+        return self::withoutDraft($conference)->whereNotIn('id', SubmissionConflicts::ownedBy($person)->select('id'));
     }
 
     /**
@@ -49,6 +46,18 @@ final class AbstractFromSubmission
             ->where('conference_id', $conference->id)
             ->where('status', Submission::ACCEPTED)
             ->whereHas('decisions', fn (Builder $decisions) => $decisions->where('result', SubmissionDecision::ACCEPT)->whereNotNull('sent_at'));
+    }
+
+    /** @return Builder<Submission> */
+    private static function withoutDraft(Conference $conference): Builder
+    {
+        return self::acceptedAndSent($conference)->whereNull('conference_abstract_id')->whereNull('abstract_made_at');
+    }
+
+    /** The person's own ones that wait: somebody else makes their drafts, so the page says that they are missing (R1-97). */
+    public static function ownWaiting(Conference $conference, User $person): int
+    {
+        return self::withoutDraft($conference)->whereIn('id', SubmissionConflicts::ownedBy($person)->select('id'))->count();
     }
 
     public static function count(Conference $conference, User $person): int

@@ -32,7 +32,9 @@
 
         @if ($assembly !== null && ! $draft)
             <div class="x-card x-stack" style="gap:1rem">
-                <p class="x-small" style="margin:0">The invitation has gone out. To change date, place or agenda, cancel this assembly and invite again.</p>
+                @unless ($canceled)
+                    <p class="x-small" style="margin:0">The invitation has gone out. To change date, place or agenda, cancel this assembly and invite again.</p>
+                @endunless
                 <dl class="x-facts x-small">
                     <div><dt>Date</dt><dd>{{ $local->format('j F Y') }}</dd></div>
                     <div><dt>Time</dt><dd>{{ $local->format('H:i') }} ({{ \App\Calendar\CalendarEntry::zoneName($assembly->timezone) }})</dd></div>

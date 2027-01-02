@@ -17,7 +17,7 @@
                         <div><dt>Type</dt><dd>{{ $entry->typeLabel() }}</dd></div>
                         <div><dt>Journal</dt><dd>{{ $entry->venue !== '' ? $entry->venue : 'None' }}</dd></div>
                         <div><dt>DOI</dt><dd>{{ $entry->doi ?? 'None' }}</dd></div>
-                        <div><dt>Address</dt><dd>{{ $entry->slug }}</dd></div>
+                        <div><dt>Address</dt><dd>{{ $entry->url ?: 'None' }}</dd></div>
                         <div><dt>Language</dt><dd>{{ \App\Models\Publication::LANGUAGES[$entry->language] ?? $entry->language }}</dd></div>
                         <div><dt>Topics</dt><dd>{{ implode(', ', array_map(\App\Atlas\Topics::label(...), $entry->topicKeys())) ?: 'None' }}</dd></div>
                         <div><dt>Themes</dt><dd>{{ implode(', ', array_map(\App\Atlas\Topics::themeLabel(...), $entry->themeKeys())) ?: 'None' }}</dd></div>
@@ -29,7 +29,7 @@
                         <div><dt>Summary</dt><dd>{{ $entry->summary ?: 'None' }}</dd></div>
                         <div><dt>Keywords</dt><dd>{{ $entry->keywords ?: 'None' }}</dd></div>
                         <div><dt>Abstract</dt><dd>{{ filled($entry->abstract) ? \Illuminate\Support\Str::limit($entry->abstract, 300) : 'None' }}</dd></div>
-                        <div><dt>Details from</dt><dd>{{ $entry->source }}</dd></div>
+                        <div><dt>Details from</dt><dd>{{ \App\Http\Controllers\DatabaseController::sourceLabel($entry->source) }}</dd></div>
                         <div><dt>Added</dt><dd>{{ $entry->added_at?->format('j F Y') ?? 'Not known' }}</dd></div>
                         <div><dt>Public address</dt><dd>@if ($entry->status === \App\Models\Publication::PUBLISHED)<a href="{{ route('database.show', $entry->slug) }}">/database/{{ $entry->slug }}</a>@else Not public @endif</dd></div>
                         <div><dt>Status</dt><dd>{{ ucfirst($entry->status) }}</dd></div>

@@ -64,7 +64,7 @@
                     <input type="hidden" name="seen" value="{{ \App\Support\SeenStamp::field($mailing, \App\Http\Controllers\Admin\MemberMailingController::FORM_COLUMNS) }}">
                 @endif
                 <x-field name="subject" label="Subject" :value="old('subject', $mailing?->subject)" mark="required" />
-                <x-textarea name="body" label="Message" :value="old('body', $mailing?->body)" rows="14" mark="required" help="Plain text. Lines starting with - become a list. Links are written as https://..." />
+                <x-textarea name="body" label="Message" :value="old('body', $mailing?->body)" rows="14" mark="required" help="Plain text. Lines starting with - become a list: leave an empty line after it. Links are written as https://..." />
                 <p class="x-small" style="margin:0">This goes to {{ $count }}, one e-mail each. Nobody sees another member's address.</p>
                 <div class="x-row">
                     <button class="btn btn-primary" type="submit" name="do" value="save">Save the draft</button>

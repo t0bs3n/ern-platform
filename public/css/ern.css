@@ -2098,6 +2098,7 @@ button.x-item-side:hover { background: hsl(var(--accent)); color: hsl(var(--prim
 .x-save[aria-pressed="true"] svg { fill: currentColor; }
 .x-detail { margin-top: .875rem; padding-top: .875rem; border-top: 1px solid hsl(var(--border)); font-size: .9375rem; }
 .x-detail p { margin-bottom: .625rem; }
+.x-pub .x-detail > .x-cite:first-child { margin-top: .875rem; }
 .x-cite { font-size: .875rem; padding: .75rem 1rem; border-radius: .5rem; background: hsl(var(--secondary)); overflow-wrap: anywhere; user-select: all; margin: 0; }
 .x-empty { padding: 2.5rem 1rem; text-align: center; color: hsl(var(--muted-foreground)); border: 1px dashed hsl(var(--border)); border-radius: .75rem; }
 .x-link { background: none; border: 0; padding: 0; color: hsl(var(--primary)); font-weight: 500; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
@@ -2349,6 +2350,8 @@ a.action-link { min-height: 2.5rem; }
 .x-item { position: relative; }
 .x-item-main::after { content: ""; position: absolute; inset: 0; border-radius: .75rem; }
 .x-item-side, .x-detail { position: relative; z-index: 1; }
+/* A message that must be seen while the page is scrolled down (the open assembly). */
+.x-stays { position: sticky; top: calc(var(--hh) + .5rem + env(safe-area-inset-top, 0px)); z-index: 30; background: hsl(var(--background)); }
 span.x-item-side { pointer-events: none; }
 @supports selector(:has(a)) {
   .x-item-main:focus-visible { outline: none; }
@@ -2526,7 +2529,7 @@ div.x-item-main:hover .x-item-title { color: inherit; }
 .x-lq summary { display: inline-flex; align-items: center; min-height: 2.25rem; font-size: .875rem; }
 .x-subdetail { margin-top: 1rem; border-color: hsl(var(--primary) / .4); }
 .x-review { padding: .75rem 0; border-top: 1px solid hsl(var(--border)); }
-.x-anchor { scroll-margin-top: calc(var(--hh, 4.5rem) + 5rem); }
+.x-anchor { scroll-margin-top: 1rem; }
 .x-timeline { list-style: none; margin: 0; padding: 0 0 0 1.25rem; border-left: 2px solid hsl(var(--border)); display: grid; gap: 1rem; }
 .x-timeline li { position: relative; display: grid; gap: .125rem; font-size: .9375rem; }
 .x-timeline li::before { content: ""; position: absolute; left: calc(-1.25rem - 6px); top: .4rem; width: 10px; height: 10px; border-radius: 50%; background: hsl(var(--primary)); }

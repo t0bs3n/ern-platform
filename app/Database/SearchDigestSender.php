@@ -168,20 +168,20 @@ final class SearchDigestSender
                 return 'skip';
             }
 
-            $searches = $this->digest->due($start)->where('user_id', $user->id)->orderBy('id')->lockForUpdate()->get();
+            $searches = $this->digest->dueTogether($user->id, $start)->orderBy('id')->lockForUpdate()->get();
             if ($searches->isEmpty()) {
                 return 'none';
             }
 
             $sections = [];
-            $total = 0;
+            $found = [];
             $base = rtrim((string) config('app.url'), '/');
             foreach ($searches as $search) {
                 $new = $this->digest->newFor($search, $until);
-                if ($new['count'] === 0) {
+                if ($new['ids'] === []) {
                     continue;
                 }
-                $total += $new['count'];
+                $found = array_merge($found, $new['ids']);
                 $params = $search->toQuery()->toParams();
                 $sections[] = [
                     'label' => $search->toQuery()->label(),
@@ -193,7 +193,7 @@ final class SearchDigestSender
                         'year' => $entry->year,
                         'type' => $entry->typeLabel(),
                     ])->all(),
-                    'more' => $new['count'] - $new['entries']->count(),
+                    'more' => count($new['ids']) - $new['entries']->count(),
                 ];
             }
 
@@ -212,7 +212,7 @@ final class SearchDigestSender
             $token = DigestStopLink::issue($user);
             DB::table('saved_searches')->whereIn('id', $ids)->update(['digest_checked_at' => $until]);
             // A new e-mail object for every member, built outside the try: a mistake in it is a bug, not a mail server problem.
-            $mail = new SavedSearchDigest($total, $sections, DigestStopLink::url($token), $base.'/saved');
+            $mail = new SavedSearchDigest(count(array_unique($found)), $sections, DigestStopLink::url($token), $base.'/saved');
 
             try {
                 // One recipient: the bare address, no name, no Cc, no Bcc. Sent at once, never queued.
@@ -284,7 +284,7 @@ final class SearchDigestSender
     {
         DB::transaction(function () use ($userId, $start, $until) {
             User::query()->whereKey($userId)->lockForUpdate()->first();
-            $ids = $this->digest->due($start)->where('user_id', $userId)->lockForUpdate()->pluck('id')->all();
+            $ids = $this->digest->dueTogether($userId, $start)->lockForUpdate()->pluck('id')->all();
             DB::table('saved_searches')->whereIn('id', $ids)->update(['digest_checked_at' => $until]);
         });
     }

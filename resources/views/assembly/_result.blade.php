@@ -38,6 +38,9 @@
             <p style="margin:0">Do you elect {{ $person->name }} as {{ $vote->title }}?</p>
         @endif
         <p style="margin:0">Yes: {{ (int) $vote->yes_count }}, No: {{ (int) $vote->no_count }}, Abstain: {{ (int) $vote->abstain_count }}. Votes cast: {{ (int) $vote->yes_count + (int) $vote->no_count }}. Ordinary members present and entitled: {{ (int) $vote->present_count }}. <strong>@if ($person !== null){{ $person->name }} is {{ $vote->passed ? 'elected.' : 'not elected.' }}@else{{ $vote->passed ? 'Passed.' : 'Not passed.' }}@endif</strong></p>
+        @if ((int) $vote->abstain_count > 0)
+            <p class="x-small" style="margin:0">Abstentions do not count as votes cast.</p>
+        @endif
         @if ($vote->topic === \App\Assembly\VoteTopic::Discharge->value)
             <p class="x-small" style="margin:0">Board members did not vote on the discharge of the board.</p>
         @endif

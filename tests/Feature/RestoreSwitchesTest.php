@@ -214,7 +214,7 @@ class RestoreSwitchesTest extends TestCase
         $this->restore($file);
 
         $this->get($photo)->assertNotFound();
-        $this->actingAs($reader->fresh())->get('/members/directory')->assertOk()->assertDontSee('Rafael');
+        $this->actingAs($reader->fresh())->get('/members/directory')->assertOk()->assertDontSee('Rafael')->assertSee('>1 member</span>', false);
     }
 
     public function test_the_switches_survive_a_failed_restore(): void

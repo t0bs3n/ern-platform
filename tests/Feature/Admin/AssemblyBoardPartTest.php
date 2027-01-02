@@ -73,7 +73,7 @@ class AssemblyBoardPartTest extends TestCase
         $this->assertNull($question->board_part);
         $this->actingAs($this->admin)->put($this->path($assembly, $question), ['title' => 'Do you approve the invented budget?', 'topic' => 'general', 'board_part' => 'chair1'])->assertSessionHasNoErrors();
         $this->assertNull($question->fresh()->board_part);
-        $this->actingAs($this->admin)->get($this->path($assembly, $question))->assertOk()->assertDontSee('For the board');
+        $this->actingAs($this->admin)->get($this->path($assembly, $question))->assertOk()->assertDontSee('name="board_part"', false);
     }
 
     public function test_an_unknown_answer_is_refused(): void

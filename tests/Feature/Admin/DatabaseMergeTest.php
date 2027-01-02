@@ -359,6 +359,10 @@ class DatabaseMergeTest extends TestCase
         $this->assertSame($this->lead->id, $line->actor_id);
         $this->assertSame('into entry '.$this->kept->id, $line->detail);
 
+        // A merged entry can only be looked at, so its button does not say "Edit".
+        $this->actingAs($this->lead)->get('/admin/database/entries?status=merged')->assertOk()
+            ->assertSee('>Open<span class="x-vh"> '.e($this->dup->title), false)->assertDontSee('>Edit<span', false);
+
         $admin = User::factory()->withRoles(Role::Admin)->create();
         $this->actingAs($admin)->get('/admin/system/logs/database')->assertOk()
             ->assertSee('Merged')->assertSee('into another entry')->assertSee('into entry '.$this->kept->id);

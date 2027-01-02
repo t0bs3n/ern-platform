@@ -15,6 +15,7 @@
                                 <span class="x-item-meta">Applied on {{ $application->created_at->format('j F Y') }}</span>
                                 <span class="x-item-title">{{ $application->first_name }} {{ $application->last_name }}</span>
                                 <span class="x-item-by">{{ $application->career_stage }} · {{ $application->institution }} · {{ $application->country }}</span>
+                                <span class="x-item-by">{{ $application->email }}</span>
                             </div>
                             <form method="POST" action="{{ route('admin.members.applications.approve', $application) }}">
                                 @csrf
@@ -41,7 +42,6 @@
                         </div>
                         <details class="x-small">
                             <summary>Someone else used this address<span class="x-vh"> ({{ $application->first_name }} {{ $application->last_name }})</span></summary>
-                            <p>E-mail address: {{ $application->email }}</p>
                             <p class="x-muted">If the person writes that they did not apply, delete the application. No e-mail goes out, and it cannot be undone.</p>
                             <form method="POST" action="{{ route('admin.members.applications.destroy', $application) }}">
                                 @csrf
@@ -106,7 +106,7 @@
         </form>
         <label class="x-check" for="members-kind" style="margin-bottom:1rem"><input type="checkbox" id="members-kind" name="kind" value="not-set" form="members-search" @checked($kindNotSet)><span>Kind not set</span></label>
         <p class="x-filterline">
-            <span>{{ $q !== '' || $kindNotSet ? $members->total().' of '.$memberTotal.' members' : $memberTotal.' members' }}</span>
+            <span>{{ $q !== '' || $kindNotSet ? $members->total().' of '.$memberTotal.' members' : $memberTotal.($memberTotal === 1 ? ' member' : ' members') }}</span>
             @if ($q !== '' || $kindNotSet)<a class="x-link" href="{{ route('admin.members.index') }}">Clear the search</a>@endif
         </p>
         @if ($members->isEmpty())
@@ -118,7 +118,7 @@
                     <tbody>
                         @foreach ($members as $member)
                             <tr>
-                                <td>{{ $member->full_name }}
+                                <td><a class="x-link" href="{{ route('admin.members.show', $member) }}" tabindex="-1">{{ $member->full_name }}</a>
                                     @if ($member->membership_end_requested_at)
                                         <span class="x-tag x-grey" style="display:block;width:max-content;margin-top:.25rem">Left on {{ $member->membership_end_requested_at->copy()->setTimezone(config('ern.event_timezone'))->format('j F Y') }}</span>
                                     @endif

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Assembly\AssemblyRecord;
 use App\Assembly\Attendance;
 use App\Http\Controllers\Controller;
 use App\Members\MailingRecipients;
@@ -53,6 +54,7 @@ class AssemblyAttendanceController extends Controller
             'assembly' => $assembly,
             'rows' => AssemblyAttendance::query()->where('assembly_id', $assembly->id)->orderBy('name')->orderBy('id')->get(),
             'counts' => $attendance->counts($assembly),
+            'madeOrdinary' => AssemblyRecord::madeOrdinary($assembly),
             'q' => $q,
             'hits' => $hits,
         ]);

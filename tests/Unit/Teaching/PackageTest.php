@@ -67,13 +67,13 @@ class PackageTest extends TestCase
         }
         $this->assertTrue($files['transcript.txt']['ready']);
         $this->assertTrue($files['reading-list.txt']['ready']);
-        $this->assertSame('3 of 6 files ready: recording, transcript, reading list', Package::summary($this->unit([], false), Package::files($this->unit([], false))));
+        $this->assertSame('Ready now: recording, transcript, reading list', Package::summary($this->unit([], false), Package::files($this->unit([], false))));
     }
 
     public function test_the_summary_at_recording_without_transcript_and_at_ready(): void
     {
         $unit = $this->unit(['transcript' => null], false);
-        $this->assertSame('2 of 6 files ready: recording, reading list', Package::summary($unit, Package::files($unit)));
+        $this->assertSame('Ready now: recording, reading list', Package::summary($unit, Package::files($unit)));
 
         $ready = $this->unit(['version_minor' => 2]);
         $this->assertSame('6 files: guide, handout, worksheet, slides, transcript, reading list · Version 1.2 · The ERN guide, handout and worksheet may be adapted. For slides and recording, see the permissions in the teacher guide.', Package::summary($ready, Package::files($ready)));

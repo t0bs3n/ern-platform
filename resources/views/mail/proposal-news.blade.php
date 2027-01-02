@@ -8,8 +8,8 @@
     @if ($status !== null)
         <p>The status of your proposal is now: {{ $status }}.</p>
     @endif
-    <p>Open “My lectures” with the link you got in your first e-mail from us: <a href="{{ $page }}">{{ $page }}</a></p>
-    <p>If you lost that link, press “Send me my link again” on that page.</p>
+    <p>Open “My lectures” with the newest link we sent you, or from the member area if you are a member.</p>
+    <p>If you lost that link, open <a href="{{ $page }}">{{ $page }}</a> and press “Send me my link again”.</p>
     <p>Questions? Write to the lecture team at {{ $team }}.</p>
     <p>Esports Research Network</p>
 </body>

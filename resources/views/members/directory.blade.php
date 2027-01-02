@@ -41,7 +41,7 @@
         </form>
 
         <p class="x-filterline" aria-live="polite">
-            <span>{{ $filtered ? $members->total().' of '.$total.' members' : $total.' members' }}</span>
+            <span>{{ $filtered ? $members->total().' of '.$total.' members' : $total.($total === 1 ? ' member' : ' members') }}</span>
             @if ($filtered)
                 <a class="x-link" href="{{ route('members.directory') }}">Clear search and filters</a>
             @endif

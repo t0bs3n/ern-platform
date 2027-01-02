@@ -15,7 +15,7 @@
             <div class="x-row">
                 <a class="btn btn-outline x-btn-sm" href="{{ route('members.assemblies.show', $assembly->id) }}">Reload</a>
             </div>
-            <div class="x-card" role="status" hidden data-assembly-notice><p class="x-small" style="margin:0">Something changed. Reload the page.</p></div>
+            <div class="x-card x-stays" role="status" hidden data-assembly-notice><p class="x-small" style="margin:0">Something changed. <a class="x-link" href="{{ route('members.assemblies.show', $assembly->id) }}">Reload the page.</a></p></div>
             <span hidden data-assembly-state="{{ route('members.assemblies.state', $assembly->id) }}" data-state="{{ $state }}"></span>
         @endif
 

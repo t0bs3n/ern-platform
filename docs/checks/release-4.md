@@ -12,6 +12,7 @@ For every task, write down one of these:
 Send the filled-in sheet to Tobi. He passes it to Claude, and each finding becomes a new task.
 
 ## Before you start
+- **One person does this sheet.** The conference TEST27 can be made only once. While it is published as the next conference (tasks 4 to 14), it stands in the place of ERNC27 on the start page and under "Conferences" for everybody: best play this sheet when nobody plays the sheets of release 1 and 5.
 - You need the address of the staging site and its directory password. Tobi gives you both.
 - You need **two accounts** on staging:
   - **T** has the role "Conference team". Everything under "conference team" is done as T.
@@ -79,7 +80,7 @@ Stay in the visitor's browser: the three talks are kept there. Sign in as M.
 
 | # | What to do | What should happen | Compare with |
 |---|---|---|---|
-| 17 | Open "Conferences", scroll to the past conferences and press "Abstracts" at TEST27. Type `kettle`, clear it, choose "Mon 4 Oct", then "All days", then "With video". | Four entries. The search finds the three abstracts with that word and marks words it finds in titles and names. Monday shows 2, "With video" shows 1. "Clear all filters" brings all back. ERNC27 is the next conference at the top again. | `#ernc26` |
+| 17 | Open "Conferences", scroll to the past conferences and press "Abstracts" at TEST27. Type `kettle` and press Enter, clear it and press Enter again, choose "Mon 4 Oct", then "All days", then "With video". | Four entries. The search finds the three abstracts with that word and marks words it finds in titles and names. Monday shows 2, "With video" shows 1. "Clear all filters" brings all back. ERNC27 is the next conference at the top again. | `#ernc26` |
 | 18 | Open "Team voices". Press "Play here". Type `leagues` into the search of the transcript. Press "Copy citation" and paste it somewhere. Press the link in the reference. Press the keyword `fandom`. Go back and press a talk under "Related talks", then "Previous abstract". | The video loads only after you press. The transcript finds one passage. The citation begins "Example, A., & Sample, S. (2027). Team voices in small leagues (example) [Abstract]." The link of the invented reference leads to doi.org, which does not know it: that is fine. The keyword shows two abstracts. | `#ernc26`, then open an entry |
 | 19 | Open the tab "Book as PDF". Turn a few pages, type a page number, zoom in and out, search a word that is in the book and press "Next match", then search `zzzz`. Press "Open the PDF in a new tab". **Do this in Chrome, Firefox and Safari, and on the phone.** | The first page of the book is drawn inside the page, not the line "The viewer could not open this file." The search lists the pages; for `zzzz` it says "Not found in this book." The button shows the book in the browser's own PDF viewer, never a blank page. Write down the browser if one behaves differently. | `#ernc26` (Book as PDF) |
 

@@ -12,7 +12,7 @@
     </section>
     <div class="container-ern content-wrap">
         @if (session('status'))
-            <div class="x-card" role="status" style="margin-bottom:1.5rem"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
+            <div class="x-card" role="status" style="margin-bottom:1.5rem" data-follow-jump><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
         @endif
         @if ($proposals->isEmpty())
             <div class="x-stack" style="max-width:38rem">

@@ -150,10 +150,10 @@ class ConferenceDraftTest extends TestCase
             ->assertSee('action="'.url('/admin/conference/ernc28/publish').'"', false)
             ->assertSee('Short line under the title')
             ->assertSee('Time zone name shown')
-            ->assertDontSee('Upcoming: shown as the next conference');
+            ->assertDontSee('Upcoming: the earliest one is shown as the next conference');
         $this->actingAs($team)->get('/admin/conference/ernc27')->assertOk()
             ->assertDontSee('Publish the conference')
-            ->assertSee('Upcoming: shown as the next conference');
+            ->assertSee('Upcoming: the earliest one is shown as the next conference');
     }
 
     public function test_publishing_makes_it_upcoming_and_public_and_is_logged(): void

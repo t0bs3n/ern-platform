@@ -164,6 +164,6 @@ class NotReviewedTest extends TestCase
         $this->get(route('feed.database'))->assertOk()->assertDontSee('from the import');
         $this->assertSame(0, NewArticles::count());
         $this->actingAs(User::factory()->create())->get('/database?new=1')->assertSee('0 of 2 entries');
-        $this->assertSame(0, app(PublicationSearch::class)->countAddedBetween(PublicationQuery::fromArray([]), now()->subYear(), now()->addDay()));
+        $this->assertCount(0, app(PublicationSearch::class)->idsAddedBetween(PublicationQuery::fromArray([]), now()->subYear(), now()->addDay()));
     }
 }

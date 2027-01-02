@@ -114,6 +114,10 @@ class ConferenceSubmissionListTest extends TestCase
         $this->list($this->team, '?q=alpha')->assertSee('Alpha invented title')->assertDontSee('Beta invented title');
         $this->list($this->team, '?q=28-002')->assertSee('Beta invented title')->assertDontSee('Alpha invented title');
         $this->list($this->team, '?q=yan')->assertSee('Beta invented title')->assertDontSee('Alpha invented title');
+        // Without the accents, as in the public search.
+        $this->make(['reference' => 'ERNC28-003', 'title' => 'Gamma invented title', 'author_name' => 'Zoë Müller']);
+        $this->list($this->team, '?q=Zoe+Muller')->assertSee('Gamma invented title')->assertDontSee('Beta invented title')->assertSee('value="Zoe Muller"', false);
+        $this->list($this->team, '?q=m%C3%BCller')->assertSee('Gamma invented title');
         $this->list($this->team, '?q=zed.hidden')->assertSee('No submission matches.');
         $this->list($this->team, '?q=example.org')->assertSee('No submission matches.');
     }

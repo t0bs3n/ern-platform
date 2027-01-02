@@ -20,7 +20,7 @@
             <div class="x-search">
                 <x-icon name="search" />
                 <label class="x-vh" for="db-q">Search the database</label>
-                <input id="db-q" name="q" type="search" value="{{ $query->q }}" maxlength="{{ PublicationQuery::MAX_WORDS_LENGTH }}" placeholder="Search by title, author, journal or topic" autocomplete="off">
+                <input id="db-q" name="q" type="search" value="{{ $query->q }}" maxlength="{{ PublicationQuery::MAX_WORDS_LENGTH }}" placeholder="Title, author, journal or topic" autocomplete="off">
             </div>
 
             <nav class="x-chips" aria-label="Type of entry">
@@ -104,7 +104,7 @@
 
         <div class="x-stack" style="gap:.875rem">
             <p class="x-filterline" aria-live="polite">
-                <span>{{ ($active ? $found.' of '.$total.' entries' : 'All '.$total.' entries').($query->author !== '' ? ' by '.$query->author : '') }}@if ($foundReviewed === 0), none of them reviewed yet @elseif ($foundReviewed !== null && $foundReviewed < $found), <a href="{{ route('database.index', $params + ['reviewed' => 1]) }}">{{ $foundReviewed }} of them reviewed</a>@endif</span>
+                <span>{{ ($active ? number_format($found).' of '.number_format($total).' entries' : 'All '.number_format($total).' entries').($query->author !== '' ? ' by '.$query->author : '') }}@if ($foundReviewed === 0), none of them reviewed yet @elseif ($foundReviewed !== null && $foundReviewed < $found), <a href="{{ route('database.index', $params + ['reviewed' => 1]) }}">{{ $foundReviewed }} of them reviewed</a>@endif</span>
                 @if ($active)
                     <span class="x-row">
                         @include('database._save_search')
@@ -136,9 +136,9 @@
         <details class="x-details x-card" style="padding:1rem 1.25rem">
             <summary>What is in the database, and how current it is</summary>
             <dl class="x-facts x-small" style="margin-top:.75rem">
-                <div><dt>Holds</dt><dd>{{ $total }} publications.</dd></div>
+                <div><dt>Holds</dt><dd>{{ number_format($total) }} publications.</dd></div>
                 <div><dt>Comes from</dt><dd>New articles are found through Crossref, OpenAlex and PubMed and checked by the Database Lead before they appear.@if ($unreviewed) Works marked “Not reviewed yet” come from the ERN literature database: they were found by machine, and no person has checked them.@endif</dd></div>
-                <div><dt>Coverage</dt><dd>Esports research in English from 2006 on. It is a selection, not a complete record of the field.</dd></div>
+                <div><dt>Coverage</dt><dd>Esports research, mostly in English. It is a selection, not a complete record of the field.</dd></div>
                 @if ($lastUpdated)
                     <div><dt>Last updated</dt><dd>{{ \Illuminate\Support\Carbon::parse($lastUpdated)->format('j F Y') }}</dd></div>
                 @endif

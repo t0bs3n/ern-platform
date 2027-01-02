@@ -272,7 +272,7 @@ class EndMembershipTest extends TestCase
         $this->actingAs($this->admin)->get('/admin')->assertOk()
             ->assertSee('<b>1</b><span>Members</span>', false)
             ->assertDontSee('end a membership');
-        $this->actingAs($this->admin)->get('/admin/members')->assertOk()->assertSee('<span>1 members</span>', false);
+        $this->actingAs($this->admin)->get('/admin/members')->assertOk()->assertSee('<span>1 member</span>', false);
     }
 
     public function test_the_ended_members_admin_page_answers_404(): void

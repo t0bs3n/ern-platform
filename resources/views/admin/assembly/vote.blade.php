@@ -24,7 +24,7 @@
         </div>
 
         @if (session('status'))
-            <div class="x-card" role="status"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
+            <div class="x-card" role="status" data-follow-jump><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
         @endif
         @if ($errors->has('vote'))
             <div class="x-card" role="alert"><p class="x-small" style="margin:0">{{ $errors->first('vote') }}</p></div>
@@ -122,9 +122,9 @@
         @endif
 
         @if ($noWholeBoard)
-            <div class="x-card" role="status"><p class="x-small" style="margin:0">No election of the whole board of this assembly is confirmed yet. The 1st and the 2nd Chair are elected from those elected to the board.</p></div>
+            <div class="x-card" role="status" data-follow-jump><p class="x-small" style="margin:0">No election of the whole board of this assembly is confirmed yet. The 1st and the 2nd Chair are elected from those elected to the board.</p></div>
         @elseif (count($notOnBoard) > 0)
-            <div class="x-card" role="status"><p class="x-small" style="margin:0">Not elected to the board in this assembly: {{ implode(', ', $notOnBoard) }}. A chair must be one of those elected to the board, or "Update the board list" refuses the result.</p></div>
+            <div class="x-card" role="status" data-follow-jump><p class="x-small" style="margin:0">Not elected to the board in this assembly: {{ implode(', ', $notOnBoard) }}. A chair must be one of those elected to the board, or "Update the board list" refuses the result.</p></div>
         @endif
 
         @if (! $isNew && $draft && ! $election && $topic?->needsSubject())

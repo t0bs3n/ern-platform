@@ -12,7 +12,7 @@
     </section>
     <div class="container-ern content-wrap">
         <div class="x-stack" style="max-width:38rem">
-            <p>You get no more e-mails about new entries for any of your saved searches. Your searches stay in your library.</p>
+            <p>If you press the button, you get no more e-mails about new entries for any of your saved searches. Your searches stay in your library.</p>
             <form method="POST">
                 <button type="submit" class="btn btn-primary">Stop these e-mails</button>
             </form>

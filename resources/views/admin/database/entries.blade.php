@@ -38,7 +38,7 @@
                                 @if ($entry->status !== 'published')
                                     <span class="x-tag x-grey">{{ ucfirst($entry->status) }}</span>
                                 @endif
-                                <a class="btn btn-outline x-btn-sm" href="{{ route('admin.database.edit', $entry) }}">Edit<span class="x-vh"> {{ $entry->title }}</span></a>
+                                <a class="btn btn-outline x-btn-sm" href="{{ route('admin.database.edit', $entry) }}">{{ $entry->status === \App\Models\Publication::MERGED ? 'Open' : 'Edit' }}<span class="x-vh"> {{ $entry->title }}</span></a>
                             </div>
                         </div>
                     </li>

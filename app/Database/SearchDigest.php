@@ -54,6 +54,19 @@ final class SearchDigest
     }
 
     /**
+     * The searches of one member that go into one e-mail: none while none is due, otherwise also those that would be due within a day.
+     * Somebody who saves two searches one after the other gets one e-mail a week, not two a few minutes apart (R1-97).
+     *
+     * @return Builder<SavedSearch>
+     */
+    public function dueTogether(int $userId, CarbonImmutable $start): Builder
+    {
+        $isDue = $this->due($start)->where('user_id', $userId)->exists();
+
+        return $this->due($isDue ? $start->addDay() : $start)->where('user_id', $userId);
+    }
+
+    /**
      * The members who have a due search and may get the e-mail, the one waiting longest first (so the batch limit is fair).
      *
      * @return Collection<int, int>
@@ -82,21 +95,21 @@ final class SearchDigest
     }
 
     /**
-     * The new entries of one search: up to PER_SEARCH to list and how many there are in all. The count is asked only when the list
-     * is full and one more exists.
+     * The new entries of one search: up to PER_SEARCH to list, and the ids of all. They are asked for only when the list is full and
+     * one more exists.
      *
-     * @return array{entries: Collection<int, Publication>, count: int}
+     * @return array{entries: Collection<int, Publication>, ids: list<int>}
      */
     public function newFor(SavedSearch $search, CarbonImmutable $until): array
     {
         if ($search->digest_checked_at === null) {
-            return ['entries' => new Collection, 'count' => 0];
+            return ['entries' => new Collection, 'ids' => []];
         }
         $query = $search->toQuery();
         $from = $search->digest_checked_at;
         $found = $this->search->addedBetween($query, $from, $until, self::PER_SEARCH + 1);
-        $count = $found->count() > self::PER_SEARCH ? $this->search->countAddedBetween($query, $from, $until) : $found->count();
+        $ids = $found->count() > self::PER_SEARCH ? $this->search->idsAddedBetween($query, $from, $until) : $found->modelKeys();
 
-        return ['entries' => $found->take(self::PER_SEARCH)->values(), 'count' => $count];
+        return ['entries' => $found->take(self::PER_SEARCH)->values(), 'ids' => $ids];
     }
 }

@@ -100,7 +100,7 @@ final class SpeakerPermissions
      * The whole save for a controller: validates the post, changes under the lock and, after the commit, deletes the
      * slides files that were dropped. Both routes (member and private link) call this and nothing else.
      *
-     * @return array{result: 'invalid'|'refused'|'saved', validator: ValidatorContract, errors: array<string, string>}
+     * @return array{result: 'invalid'|'refused'|'same'|'saved', validator: ValidatorContract, errors: array<string, string>}
      */
     public static function submit(int $proposalId, array $input, ?int $actorId): array
     {
@@ -111,7 +111,8 @@ final class SpeakerPermissions
         $valid = $validator->validated();
         $changed = self::change($proposalId, self::wantedFrom($valid), (string) $valid['perm_stamp'], $actorId);
         if ($changed['errors'] !== []) {
-            return ['result' => 'refused', 'validator' => $validator, 'errors' => $changed['errors']];
+            // Pressing the button without a change is no mistake, so it gets a plain sentence and no red box (R1-97).
+            return ['result' => in_array(UnitPermissions::NOTHING_CHANGED, $changed['errors'], true) ? 'same' : 'refused', 'validator' => $validator, 'errors' => $changed['errors']];
         }
         // After the commit, so that a file is never deleted and a line never written for a change that was rolled back.
         WithdrawalRecord::appendSafely($changed['withdrawals']);

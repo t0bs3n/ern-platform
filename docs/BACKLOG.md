@@ -959,6 +959,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The command `ern:example-data` (trial, load, remove), the workflow "Example data on staging", a check before live, the check sheets. No migration.
 - Test: It refuses everywhere but on staging and where real members were imported. Loading twice changes nothing. Removing leaves everything a tester made. Nobody can sign in as an example member, and no e-mail goes to one.
 
+### [x] R1-97 What the dress rehearsal found (2027-01-02)
+- Needs: R1-96
+- Can: Testers get sheets that fit, and see what happened after every button.
+- Do: The findings of a rehearsal of all eight check sheets on copies of staging, see `docs/briefs/R1-97.md`. `docs/checks/README.md` says what must be there before the site is shared. No migration.
+- Test: Every repair of the code has a test.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

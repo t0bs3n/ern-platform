@@ -35,7 +35,7 @@
             </nav>
 
             @if ($unit->status !== TeachingUnit::READY)
-                <div class="x-card x-notice" role="status"><x-icon name="clock" /><div><strong>The teacher guide for this unit is in preparation</strong><p class="x-small" style="margin:.125rem 0 0">The recording, the transcript and the reading list are ready. What you see below is the standard guide.</p></div></div>
+                <div class="x-card x-notice" role="status"><x-icon name="clock" /><div><strong>The teacher guide for this unit is in preparation</strong><p class="x-small" style="margin:.125rem 0 0">{{ $hasTranscript ? 'The recording, the transcript and the reading list are ready.' : 'The recording and the reading list are ready.' }} What you see below is the standard guide.</p></div></div>
             @endif
 
             <div class="x-card">

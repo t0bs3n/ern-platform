@@ -469,8 +469,8 @@ class SpeakerMaterialsTest extends TestCase
         $this->viaLink('texts', ['mat_reading' => 'Same text.'])->assertSessionHasNoErrors();
         Carbon::setTestNow(Carbon::parse(self::NOW, 'UTC')->addHour());
 
-        $this->viaMember('texts', ['mat_reading' => "Same text.\r\n"])->assertSessionHasErrors(['materials' => 'Nothing changed.'], null, $this->bag());
-        $this->viaLink('texts', [])->assertSessionHasErrors(['materials' => 'Nothing changed.'], null, $this->bag());
+        $this->viaMember('texts', ['mat_reading' => "Same text.\r\n"])->assertSessionHasNoErrors()->assertSessionHas('status', 'Nothing changed.');
+        $this->viaLink('texts', [])->assertSessionHasNoErrors()->assertSessionHas('status', 'Nothing changed.');
 
         $this->assertSame(self::NOW, $this->fresh()->mat_reading_at->format('Y-m-d H:i:s'), 'The time did not move.');
     }
@@ -563,11 +563,11 @@ class SpeakerMaterialsTest extends TestCase
         $this->get('/teaching/my-lectures/'.$this->token)->assertSee('Saved 8 December 2026, 07:00 (New York time), not yet sent for review');
     }
 
-    public function test_send_with_nothing_changed_is_refused(): void
+    public function test_send_with_nothing_changed_sends_nothing(): void
     {
         foreach (['link', 'member'] as $route) {
             $answer = $route === 'link' ? $this->viaLink('send') : $this->viaMember('send');
-            $answer->assertSessionHasErrors(['materials' => 'Upload a file or save a text first.'], null, $this->bag());
+            $answer->assertSessionHasNoErrors()->assertSessionHas('status', 'Upload a file or save a text first.');
         }
         $this->assertNull($this->fresh()->materials_sent_at);
         $this->assertSame(0, TeachingLog::where('action', 'materials_sent')->count());
@@ -575,7 +575,7 @@ class SpeakerMaterialsTest extends TestCase
         $this->pending();
         $this->viaLink('send')->assertSessionHasNoErrors();
         // Sent once: a second press with nothing new is refused.
-        $this->viaMember('send')->assertSessionHasErrors(['materials' => 'Upload a file or save a text first.'], null, $this->bag());
+        $this->viaMember('send')->assertSessionHasNoErrors()->assertSessionHas('status', 'Upload a file or save a text first.');
         $this->assertSame(1, TeachingLog::where('action', 'materials_sent')->count());
     }
 

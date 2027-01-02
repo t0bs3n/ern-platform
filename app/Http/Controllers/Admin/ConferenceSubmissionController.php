@@ -12,6 +12,7 @@ use App\Conference\SubmissionConflicts;
 use App\Conference\SubmissionContact;
 use App\Conference\SubmissionForm;
 use App\Conference\SubmissionRevision;
+use App\Database\Citation;
 use App\Http\Controllers\Controller;
 use App\Mail\SubmissionDecided;
 use App\Models\Conference;
@@ -55,6 +56,7 @@ class ConferenceSubmissionController extends Controller
         $status = is_string($status) && array_key_exists($status, ReviewStatus::LABELS) ? $status : null;
         $search = $request->query('q');
         $search = is_string($search) && trim($search) !== '' && mb_strlen($search) <= self::SEARCH_MAX ? trim($search) : null;
+        $words = Citation::fold((string) $search);
         $filtered = $status !== null || $search !== null;
 
         // The one rule for "own" (account or address), asked of the database: the address is not read into the page.
@@ -66,16 +68,16 @@ class ConferenceSubmissionController extends Controller
             in_array($row->id, $hiddenIds, true) => SubmissionConflicts::DECLARED,
             default => null,
         }]);
-        $shown = $rows->filter(function (Submission $row) use ($hidden, $status, $search, $filtered) {
+        $shown = $rows->filter(function (Submission $row) use ($hidden, $status, $words, $filtered) {
             if ($hidden[$row->id] !== null) {
                 // Never matched by a filter: a hidden row only shows in the list without filters.
                 return ! $filtered;
             }
 
             return ($status === null || ReviewStatus::forSubmission($row) === $status)
-                && ($search === null || mb_stripos((string) $row->title, $search) !== false
-                    || mb_stripos((string) $row->reference, $search) !== false
-                    || mb_stripos((string) $row->author_name, $search) !== false);
+                && ($words === '' || str_contains(Citation::fold((string) $row->title), $words)
+                    || str_contains(Citation::fold((string) $row->reference), $words)
+                    || str_contains(Citation::fold((string) $row->author_name), $words));
         })->values();
 
         return view('admin.conference.submissions.index', [
@@ -93,6 +95,7 @@ class ConferenceSubmissionController extends Controller
             'card' => $user->can('decide-submissions') ? DecisionSender::counts($conference, $user) : null,
             // R5-14: the card "Book of Abstracts" is for the conference team and admins (one count, no rows).
             'abstractsCard' => $user->can('manage-conference') ? AbstractFromSubmission::count($conference, $user) : null,
+            'ownWaiting' => $user->can('manage-conference') ? AbstractFromSubmission::ownWaiting($conference, $user) : 0,
             // R5-15: what the download on the same card holds and leaves out.
             'export' => $user->can('manage-conference') ? AbstractExportCsv::counts($conference, $user) : null,
             'decisionsOn' => $conference->decisions_on?->format('j F Y'),
