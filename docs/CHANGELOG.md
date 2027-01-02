@@ -344,3 +344,4 @@ One line per finished task, newest at the bottom: date, task id, what someone ca
 - 2026-12-27 Security update: nesbot/carbon 3.17.0 for the two advisories published on 26 December 2026 (composer audit was red).
 - 2026-12-27 R1-93: An import stops when its rows would now lead to another member, entry or talk than in the trial run, and a restore can never overwrite the backup it restores.
 - 2026-12-27 R1-94: An import also stops when a change in the very moment it starts would lead a row to another talk or entry, or when the program is published then, and two backups never share a second in their names.
+- 2027-01-02 Security update: egulias/email-validator 4.0.7, league/commonmark 2.13.3, nette/utils 4.1.7 and spomky-labs/cbor-php 3.5.2 for the five advisories published between 26 and 31 December 2026 (composer audit was red). DEPLOY.md says where all-inkl now wants the SSH key.
