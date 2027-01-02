@@ -497,6 +497,20 @@ The Omeka export has no abstracts. For published entries with a DOI and no abstr
 
 Going back to a version from before R2-27 is described under "Going back": word searches fail until the next upload.
 
+## Example data (staging only)
+
+Invented content, so that testers do not see empty pages (R1-96): the past conference EXAMPLE26 with 20 abstracts, a program and three sponsors, two teaching units without a recording, two events and twelve members in the member directory. Nobody can sign in as one of these members, and no e-mail can be sent to them. Live has no such button, and the command refuses there.
+
+1. **Actions**, then **Example data on staging**, then **Run workflow**. Branch `main`, step **trial run**. It writes nothing and says what would be loaded.
+2. Step **load**. A second "load" changes nothing. If one group is there already under the same name, it is left alone and named, and the others are loaded.
+3. Step **remove** takes it away again. It deletes only what the button made. What testers used or changed since stays and is counted ("left 1"): the conference with everything in it when somebody submitted to it, changed or added anything in it or claimed an abstract; a changed unit or event; a unit with a linked lecture or publication; a member on an attendance list. Delete such a record by hand where the admin area offers it.
+
+**Do not press "remove" while somebody is in the middle of the check of release 8.** It needs the same members in both sittings.
+
+In the atlas the 20 invented abstracts count as works. After "remove" and the next night they are gone from it.
+
+The events lie about three and five weeks after the day of loading. To move them, press "remove", then "load".
+
 ## Article check (switched off)
 
 What it does: every full hour, up to 20 found articles without a suggestion are sent to Claude Haiku (Anthropic) for a suggestion: esports or not, and up to three of the 20 topics. Only the title and the abstract of the article are sent, never anything about members. The Database Lead still decides; nothing is published or discarded by it. Without `ANTHROPIC_API_KEY` it does nothing and sends nothing. Question 5 was answered "not yet", so it stays off.

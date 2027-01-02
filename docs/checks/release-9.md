@@ -16,6 +16,7 @@ You need about two hours. Part 5 needs Tobi for about half an hour, for two impo
 ## Before you start
 
 - You need the address of the staging site and its directory password. Tobi gives you both.
+- **Staging holds example data** when Tobi has loaded it: the past conference EXAMPLE26, two teaching units, two events and twelve members, all with "(example)" in the title or the institution. Leave them as they are, give these members no role, and do not report them as findings. Where this sheet says that a list shows only your own entries, example entries may stand there too.
 - You need a computer, a phone and a **second browser** (for example Firefox next to Chrome). A private window is not a second browser.
   - **A** is an account with the role "Database Lead". Use it in the first browser.
   - **B** is a plain member with an invented name who is in the member directory. Use it in the second browser.

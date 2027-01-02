@@ -952,6 +952,13 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The button "Read the abstract" (Tobi, 2 January 2027), the 19 findings of the review of staging and a moved DOI seen in the first real run, see `docs/briefs/R1-95.md`. One migration tidies abstracts that were loaded already.
 - Test: Every repair of the code has a test, with the roles that must not see the button.
 
+### [x] R1-96 Example data on staging, by a button (2027-01-02)
+- Model: opus
+- Needs: R1-95
+- Can: Testers see a filled platform: a past conference with abstracts and a program, teaching units, events and a member directory. Tobi loads and removes it with a button on GitHub.
+- Do: The command `ern:example-data` (trial, load, remove), the workflow "Example data on staging", a check before live, the check sheets. No migration.
+- Test: It refuses everywhere but on staging and where real members were imported. Loading twice changes nothing. Removing leaves everything a tester made. Nobody can sign in as an example member, and no e-mail goes to one.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

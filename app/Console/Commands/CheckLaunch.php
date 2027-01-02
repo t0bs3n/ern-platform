@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Atlas\BuildStatus;
 use App\Backup\UnfinishedRestore;
 use App\Enums\Role;
+use App\ExampleData\ExampleData;
 use App\Models\Page;
 use App\Models\SystemValue;
 use App\Models\User;
@@ -29,7 +30,7 @@ use Throwable;
 class CheckLaunch extends Command
 {
     /** The staging address (docs/DECISIONS.md, .env.staging.example). */
-    private const STAGING_HOST = 'next.esportsresearch.net';
+    public const STAGING_HOST = 'next.esportsresearch.net';
 
     /** Reserved example domains: invented test accounts live there, never on the live site. */
     private const EXAMPLE_DOMAINS = ['example.test', 'example.com', 'example.org', 'example.net'];
@@ -225,12 +226,32 @@ class CheckLaunch extends Command
         return false;
     }
 
+    /** What the button on staging made, and what "remove" left because a tester had used it. Before the first upload a table can be missing. */
+    private function hasExampleData(): bool
+    {
+        if (Schema::hasTable('system_values') && SystemValue::query()->whereLike('key', 'example.%')->exists()) {
+            return true;
+        }
+        $tables = [SystemValue::EXAMPLE_CONFERENCE => 'conferences', SystemValue::EXAMPLE_UNITS => 'teaching_units', SystemValue::EXAMPLE_EVENTS => 'events', SystemValue::EXAMPLE_MEMBERS => 'users'];
+        foreach ($tables as $group => $table) {
+            if (Schema::hasTable($table) && app(ExampleData::class)->isTaken($group)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** @return list<string> */
     private function accountProblems(): array
     {
         try {
             if (! Schema::hasTable('users')) {
                 return [];
+            }
+
+            if ($this->hasExampleData()) {
+                return ['The example data of the staging site is in this database. Invented content must never be on the live site (docs/DEPLOY.md, "Example data").'];
             }
 
             $query = User::query();

@@ -12,6 +12,7 @@
 #   deploy.sh [--dry-run] import-publications <staging|live> <trial|import>   (R2-06)
 #   deploy.sh [--dry-run] import-literature <staging|live> <people|works|abstracts|links> <trial|import>   (R9-11)
 #   deploy.sh [--dry-run] load-abstracts <staging|live> <trial|first20|all>   (R2-27)
+#   deploy.sh [--dry-run] example-data staging <trial|load|remove>   (R1-96)
 #   deploy.sh [--dry-run] restore <staging|live> <latest|db-YYYY-MM-DD-HHMMSS.sql.gz>   (R0-12)
 #
 # --dry-run prints what would run instead of running it (except the server fingerprint check).
@@ -288,6 +289,18 @@ load_abstracts() {
     remote "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan ern:load-abstracts$flag --no-interaction"
 }
 
+# The invented example data for testers (R1-96), on the staging site only. The word is matched against a fixed list and becomes a
+# fixed command. The command refuses to run anywhere but on staging itself and prints fixed words and counts only.
+example_data() {
+    [ "$TARGET" = staging ] || stop "The example data is for the staging site only."
+    local word="${3:-}"
+    case "$word" in
+        trial|load|remove) ;;
+        *) stop "Name the step: trial, load or remove." ;;
+    esac
+    remote "cd $Q_PATH/current && $RIGHT_SITE$Q_PHP artisan ern:example-data $word --no-interaction"
+}
+
 # Put a backup back (R0-12). On live the workflow has already asked for the word live and for
 # Tobi's approval, so the command gets --force there.
 restore() {
@@ -337,6 +350,7 @@ case "$ACTION" in
     import-publications) import_publications "$@" ;;
     import-literature) import_literature "$@" ;;
     load-abstracts) load_abstracts "$@" ;;
+    example-data) example_data "$@" ;;
     restore) restore "$@" ;;
-    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|import-members|membership-kinds|import-abstracts|import-publications|import-literature|load-abstracts|restore <staging|live>" ;;
+    *) stop "Use: deploy.sh [--dry-run] build|upload|rollback|create-admin|reset-two-factor|import-members|membership-kinds|import-abstracts|import-publications|import-literature|load-abstracts|example-data|restore <staging|live>" ;;
 esac

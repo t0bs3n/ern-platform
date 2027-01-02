@@ -24,6 +24,7 @@ Write the date of sitting 1 here: ______________ and of sitting 2: _____________
 ## Before you start
 
 - You need the address of the staging site and its directory password. Tobi gives you both.
+- **Staging holds example data** when Tobi has loaded it: the past conference EXAMPLE26, two teaching units, two events and twelve members, all with "(example)" in the title or the institution. Leave them as they are, give these members no role, and do not report them as findings. Where this sheet says that a list shows only your own entries, example entries may stand there too.
 - You need **two e-mail addresses of your own** that you can read, and a **second browser** (for example Firefox next to Chrome). A private window is not a second browser. You also need a phone with a calendar app, and a computer with a calendar app (Apple Calendar, Outlook or Google Calendar in the browser).
   - **A** is your own account with the roles "Editor" and "Database Lead" (Tobi gives you both). Everything under "as the editor" or "as the Database Lead" is done as A, in the first browser.
   - **B** is a plain member (your second address, an invented name, approved by Tobi). Everything under "as the member" is done as B, in the second browser.
@@ -54,7 +55,7 @@ Do not report any of these as broken. They are not built, on purpose.
 
 ## Sitting 1: as a visitor (signed out, first browser)
 
-**Before you start:** tasks 1, 2 and 5 need an event with a time of day. As the editor, enter one under "Content", "Events" first (invented, for example "Test evening (example)"). Tasks 9, 19 and 20 need the nightly article search: wait one night after it was switched on. The "Unsubscribe" button of the mail program (tasks 22 and 24) cannot work on staging, because the staging site asks for the directory password. Use the link of task 23 there.
+**Before you start:** tasks 1, 2 and 5 need an event with a time of day. The example data has one ("Example evening", about three weeks after Tobi loaded it). If it is not there or is over, enter one as the editor under "Content", "Events" first (invented, for example "Test evening (example)"). Tasks 9, 19 and 20 need the nightly article search: wait one night after it was switched on. The "Unsubscribe" button of the mail program (tasks 22 and 24) cannot work on staging, because the staging site asks for the directory password. Use the link of task 23 there.
 
 | # | What to do | What should happen | Compare with |
 |---|---|---|---|

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Backup\UnfinishedRestore;
 use App\Enums\Role;
 use App\Members\AnonymizeMember;
+use App\Models\Conference;
 use App\Models\Page;
 use App\Models\SystemValue;
 use App\Models\User;
@@ -281,6 +282,22 @@ class LaunchCheckTest extends TestCase
 
         $out = $this->assertRefusedWith('Some accounts use an address at an example domain');
         $this->assertStringNotContainsString($address, $out);
+    }
+
+    public function test_it_refuses_the_example_data_of_staging(): void
+    {
+        $this->ready();
+        SystemValue::put(SystemValue::EXAMPLE_EVENTS, '1,2');
+
+        $this->assertRefusedWith('The example data of the staging site is in this database.');
+    }
+
+    public function test_it_refuses_what_is_left_of_the_example_data(): void
+    {
+        $this->ready();
+        Conference::factory()->create(['slug' => 'example26']);
+
+        $this->assertRefusedWith('The example data of the staging site is in this database.');
     }
 
     public function test_the_placeholder_address_of_an_ended_member_is_accepted(): void

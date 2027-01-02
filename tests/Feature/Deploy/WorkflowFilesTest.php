@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class WorkflowFilesTest extends TestCase
 {
-    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'set-membership-kinds', 'import-abstracts', 'import-publications', 'import-literature', 'load-abstracts', 'restore'];
+    private const MANUAL = ['deploy-staging', 'deploy-live', 'rollback', 'create-admin', 'reset-two-factor', 'import-members', 'set-membership-kinds', 'import-abstracts', 'import-publications', 'import-literature', 'load-abstracts', 'example-data', 'restore'];
 
     private const PINNED = '/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(\/[A-Za-z0-9._\/-]+)?@[0-9a-f]{40}$/';
 
@@ -545,6 +545,28 @@ class WorkflowFilesTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/run:[^\n]*\$\{\{/', File::get(base_path('.github/workflows/load-abstracts.yml')));
     }
 
+    public function test_the_example_data_knows_staging_only_and_types_nothing_in(): void
+    {
+        $example = $this->workflow('example-data');
+        $inputs = $example['on']['workflow_dispatch']['inputs'];
+
+        $this->assertSame(['workflow_dispatch'], array_keys($example['on']));
+        $this->assertSame(['step'], array_keys($inputs));
+        $this->assertSame('choice', $inputs['step']['type']);
+        $this->assertSame('trial run', $inputs['step']['default']);
+        $this->assertSame(['trial run', 'load', 'remove'], $inputs['step']['options']);
+        $this->assertSame('staging', $example['jobs']['run']['environment']);
+        $this->assertSame('guard', $example['jobs']['run']['needs']);
+        $this->assertSame('deploy-staging', $example['concurrency']['group']);
+        $this->assertSame(['contents' => 'read'], $example['permissions']);
+        $this->assertSame('main', $example['jobs']['run']['steps'][0]['with']['ref']);
+        $this->assertStringContainsString('[ "$REF" = "refs/heads/main" ]', $example['jobs']['guard']['steps'][0]['run']);
+        $this->assertStringContainsString('bash scripts/deploy.sh example-data staging "$WORD"', end($example['jobs']['run']['steps'])['run']);
+        $file = File::get(base_path('.github/workflows/example-data.yml'));
+        $this->assertDoesNotMatchRegularExpression('/run:[^\n]*\$\{\{/', $file);
+        $this->assertDoesNotMatchRegularExpression('/^\s*-\s*live\s*$/m', $file);
+    }
+
     public function test_an_upload_never_runs_twice_at_once(): void
     {
         foreach (self::MANUAL as $name) {
@@ -722,7 +744,7 @@ class WorkflowFilesTest extends TestCase
                 $count++;
             }
         }
-        $this->assertSame(19, $count);
+        $this->assertSame(20, $count);
     }
 
     public function test_jobs_with_the_server_key_use_only_actions_from_github(): void
@@ -743,7 +765,7 @@ class WorkflowFilesTest extends TestCase
             }
         }
         sort($found);
-        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'import-abstracts/run', 'import-literature/run', 'import-members/run', 'import-publications/run', 'load-abstracts/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback', 'set-membership-kinds/run'], $found);
+        $this->assertSame(['create-admin/create', 'deploy-live/deploy', 'deploy-staging/deploy', 'example-data/run', 'import-abstracts/run', 'import-literature/run', 'import-members/run', 'import-publications/run', 'load-abstracts/run', 'reset-two-factor/reset', 'restore/restore', 'rollback/rollback', 'set-membership-kinds/run'], $found);
     }
 
     public function test_every_job_names_its_runner_image(): void
