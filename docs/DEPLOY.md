@@ -512,7 +512,7 @@ Invented content, so that testers do not see empty pages (R1-96): the past confe
 
 In the atlas the 20 invented abstracts count as works. After "remove" and the next night they are gone from it.
 
-The events lie about three and five weeks after the day of loading. To move them, press "remove", then "load".
+The events lie about three and five weeks after the day of loading. To move them, press "remove", then "load". If the trial run or "remove" says that members are left, end the membership of each of these example members first (Members, the member, "End membership"). While one is left, "load" does not bring the others back.
 
 ## Article check (switched off)
 

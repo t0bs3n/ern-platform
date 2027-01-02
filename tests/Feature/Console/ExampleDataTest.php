@@ -6,6 +6,7 @@ use App\Atlas\BuildStatus;
 use App\Backup\UnfinishedRestore;
 use App\ExampleData\ExampleContent;
 use App\ExampleData\ExampleData;
+use App\Members\AnonymizeMember;
 use App\Members\MailingRecipients;
 use App\Models\Assembly;
 use App\Models\Conference;
@@ -440,6 +441,20 @@ class ExampleDataTest extends TestCase
 
         $this->assertStringContainsString('Members: removed 11, left 1 ', $this->step('remove')[1]);
         $this->assertSame('Another Institute (example)', $member->fresh()->institution);
+    }
+
+    public function test_all_members_come_back_once_the_one_left_has_ended(): void
+    {
+        $this->step('load');
+        $this->travel(1)->minutes();
+        $member = User::where('last_name', 'Foxhaven')->firstOrFail();
+        $member->forceFill(['institution' => 'Another Institute (example)'])->save();
+        $this->step('remove');
+        $this->assertStringContainsString('Members: not loaded.', $this->step('load')[1]);
+
+        app(AnonymizeMember::class)($member->fresh(), now());
+
+        $this->assertStringContainsString('Members: loaded (12).', $this->step('load')[1]);
     }
 
     public function test_no_other_table_can_block_the_deletion_of_a_member(): void
