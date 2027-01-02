@@ -398,8 +398,8 @@ class ImportPublicationsTest extends TestCase
         $this->assertSame(0, $code, $out);
         $this->assertStringContainsString('Trial run: nothing was written.', $out);
         $this->assertStringContainsString('Ready to import: 18', $out);
-        $this->assertStringContainsString('By type: Journal article 10, Book 1, Book chapter 1, Report 2, Conference paper 1, Thesis 2, Working paper 1, Preprint 0, Conference abstract 0, Other 0', $out);
-        $this->assertStringContainsString('With an abstract: 2', $out);
+        $this->assertStringContainsString('New entries by type: Journal article 10, Book 1, Book chapter 1, Report 2, Conference paper 1, Thesis 2, Working paper 1, Preprint 0, Conference abstract 0, Other 0', $out);
+        $this->assertStringContainsString('New entries with an abstract: 2', $out);
         $this->assertStringContainsString('Problems: 0', $out);
         $this->assertSame(0, Publication::count());
         $this->assertSame(0, DatabaseLog::count());
@@ -810,7 +810,11 @@ class ImportPublicationsTest extends TestCase
                 $this->assertStringNotContainsString($word, $out);
             }
         }
-        $this->assertStringContainsString('With keywords: 1', $trial);
+        $this->assertStringContainsString('New entries with keywords: 1', $trial);
+        // The numbers of the entries that are completed stand in both runs (R1-95).
+        foreach ([$trial, $real] as $out) {
+            $this->assertStringContainsString('Already there, to complete: 1 (abstract 0, keywords 1)', $out);
+        }
     }
 
     // That the search finds keywords is tested in PublicationKeywordsTest, which commits its rows: MySQL's

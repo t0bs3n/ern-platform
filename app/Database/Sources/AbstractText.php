@@ -8,22 +8,57 @@ use SimpleXMLElement;
 /** Turns the abstracts and titles of the three sources into plain text (R2-15). */
 final class AbstractText
 {
-    /** Crossref sends JATS markup: "<jats:title>Abstract</jats:title><jats:p>Text</jats:p>". */
+    /** Crossref sends JATS markup, also in titles: "<jats:p>Text</jats:p>". For an abstract use abstractFromJats(). */
     public static function fromJats(?string $text): ?string
     {
         if ($text === null || trim($text) === '') {
             return null;
         }
-        $text = (string) preg_replace('#^\s*<jats:title>\s*Abstract\s*</jats:title>#i', '', $text);
 
         return self::finish(self::plain($text));
     }
 
-    /** Tags out, entities decoded, and tags out again: "&lt;b&gt;" must not come back as "<b>". "p&lt;0.05" stays "p<0.05". */
+    public static function abstractFromJats(?string $text): ?string
+    {
+        $heading = '#^\s*(?:<(?:jats:)?sec\b[^>]*>\s*)?<(?:jats:)?title\b[^>]*>\s*Abstract\s*[:.]?\s*</(?:jats:)?title>#i';
+
+        $rest = (string) preg_replace($heading, '', $text ?? '', 1, $marked);
+
+        // Marked as a heading and taken out: what follows is the text, whatever word it begins with.
+        return $marked > 0 ? self::fromJats($rest) : self::withoutHeading(self::fromJats($rest));
+    }
+
+    /** Words an abstract begins with. Only before one of these is a bare "Abstract" surely a heading. */
+    private const OPENINGS = 'a|aims?|although|among|an|as|at|background|based|because|by|context|despite|digital|due|during|e-?sports?|electronic|every|for|from|given|how|however|i|if|in|introduction|is|it|many|methods?|most|objectives?|on|one|our|over|previous|purpose|recent|recently|research|several|since|some|the|there|these|this|through|to|today|under|using|video|we|what|when|whereas|whether|while|why|with|within';
+
+    /**
+     * The heading "Abstract" in front of an abstract goes: "Abstract This paper ...", "ABSTRACT: ...". "Abstract Reasoning in
+     * players ..." and "Abstract games are ..." stay: in doubt a heading is left rather than a word lost. Never used for a title.
+     */
+    public static function withoutHeading(?string $text): ?string
+    {
+        $heading = '/^\s*(?i:abstract)(?:\s*[:.]\s*|\s*[\x{2013}\x{2014}]\s+|\s+-\s+|\s*[\x{2013}\x{2014}-]?\s*(?=\p{Lu}|eS|e-)(?=(?i:'.self::OPENINGS.')\b)|\s*$)/u';
+        $text = preg_replace($heading, '', $text ?? '') ?? $text;
+
+        return $text === null || $text === '' ? null : $text;
+    }
+
+    /** An abstract that was stored before withoutHeading() and the second decoding were there (R1-95). */
+    public static function tidyStored(string $text): string
+    {
+        $tidy = preg_match('/&(?:[a-z][a-z0-9]{1,30}|#\d{1,7}|#x[0-9a-f]{1,6});/i', $text) === 1 ? (string) self::finish(self::plain($text)) : $text;
+
+        return self::withoutHeading($tidy) ?? $text;
+    }
+
+    /**
+     * Tags out, entities decoded, and tags out again: "&lt;b&gt;" must not come back as "<b>". "p&lt;0.05" stays "p<0.05".
+     * Decoded twice, because some publishers send "&amp;amp;".
+     */
     private static function plain(string $text): string
     {
         $text = PlainText::withoutTags((string) preg_replace('#</#', ' </', $text));
-        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = html_entity_decode(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return PlainText::withoutTags((string) preg_replace('#</#', ' </', $text));
     }
@@ -48,7 +83,7 @@ final class AbstractText
         }
         ksort($words);
 
-        return self::finish(self::plain(implode(' ', $words)));
+        return self::withoutHeading(self::finish(self::plain(implode(' ', $words))));
     }
 
     /** PubMed: one AbstractText per section, with an optional Label ("Background: ..."). */

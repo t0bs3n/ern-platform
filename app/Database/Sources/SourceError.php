@@ -21,6 +21,12 @@ final class SourceError extends RuntimeException
         return new self($source.' did not answer in time.');
     }
 
+    /** No connection at all: no name lookup, refused, no certificate. Trying again alone may not help (R1-95). */
+    public static function unreachable(string $source): self
+    {
+        return new self($source.' could not be reached from the server.');
+    }
+
     public static function refused(string $source, int $status): self
     {
         return new self($source.' answered with error '.$status.'.');

@@ -77,7 +77,7 @@ class ImportPublications extends Command
         if ($file['existing'] !== []) {
             $this->line('Already in the database (skipped): rows '.$this->numbers($file['existing']));
         }
-        if ($dry && $file['complete'] !== []) {
+        if ($file['complete'] !== []) {
             $abstracts = count(array_filter($file['complete'], fn (array $fill) => $fill['abstract'] !== null));
             $keywords = count(array_filter($file['complete'], fn (array $fill) => $fill['keywords'] !== null));
             $this->line('Already there, to complete: '.count($file['complete']).' (abstract '.$abstracts.', keywords '.$keywords.')');
@@ -99,9 +99,9 @@ class ImportPublications extends Command
         foreach (Publication::TYPES as $key => $label) {
             $kinds[] = $label.' '.count(array_filter($file['rows'], fn (array $row) => $row['type'] === $key));
         }
-        $this->line('By type: '.implode(', ', $kinds));
-        $this->line('With an abstract: '.count(array_filter($file['rows'], fn (array $row) => $row['abstract'] !== null)));
-        $this->line('With keywords: '.count(array_filter($file['rows'], fn (array $row) => $row['keywords'] !== null)));
+        $this->line('New entries by type: '.implode(', ', $kinds));
+        $this->line('New entries with an abstract: '.count(array_filter($file['rows'], fn (array $row) => $row['abstract'] !== null)));
+        $this->line('New entries with keywords: '.count(array_filter($file['rows'], fn (array $row) => $row['keywords'] !== null)));
 
         $this->problems($file['problems']);
     }

@@ -72,7 +72,7 @@ class Crossref extends Source
             }
 
             $next = $data['message']['next-cursor'] ?? null;
-            if ($items === [] || ! is_string($next) || $next === '' || $next === $cursor) {
+            if ($items === [] || ! is_string($next) || $next === '') {
                 return;
             }
             $cursor = $next;
@@ -119,8 +119,13 @@ class Crossref extends Source
         }
 
         $path = implode('/', array_map('rawurlencode', explode('/', $doi)));
-        $response = $this->get(self::WORKS.'/'.$path, ['mailto' => $this->contact()], retry: true, timeout: 30, pace: true, acceptStatus: [404]);
-        if ($response->status() === 404) {
+        $response = $this->get(self::WORKS.'/'.$path, ['mailto' => $this->contact()], retry: true, timeout: 30, pace: true, acceptStatus: [301, 308, 404]);
+        // A DOI that was replaced by another one leads on to that one. It is not followed (see followsRedirects), and the other
+        // source is asked instead: as an error the entry would be asked again on every run (seen on staging, R1-95).
+        if (in_array($response->status(), [301, 308], true) && ! self::leadsToAnotherDoi($response->header('Location'), $doi)) {
+            throw SourceError::refused($this->name(), $response->status());
+        }
+        if (in_array($response->status(), [301, 308, 404], true)) {
             return null;
         }
         $item = $this->json($response)['message'] ?? null;
@@ -134,7 +139,7 @@ class Crossref extends Source
             $title .= ': '.$subtitle;
         }
 
-        return new DoiAbstract($title, AbstractText::fromJats(self::str($item['abstract'] ?? null)));
+        return new DoiAbstract($title, AbstractText::abstractFromJats(self::str($item['abstract'] ?? null)));
     }
 
     /** @param  array<mixed>  $item */
@@ -183,7 +188,7 @@ class Crossref extends Source
             language: preg_match('/^[a-z]{2}$/', $language) ? $language : null,
             openAccess: $openAccess,
             url: null,
-            abstract: AbstractText::fromJats(self::str($item['abstract'] ?? null)),
+            abstract: AbstractText::abstractFromJats(self::str($item['abstract'] ?? null)),
         );
     }
 
@@ -213,6 +218,14 @@ class Crossref extends Source
     private static function first(mixed $value): string
     {
         return self::str(is_array($value) ? ($value[0] ?? null) : $value);
+    }
+
+    /** A DOI that was replaced, not an address of the register that moved: then the same DOI stands in the new address. */
+    private static function leadsToAnotherDoi(string $location, string $doi): bool
+    {
+        $location = mb_strtolower(rawurldecode($location));
+
+        return preg_match('#/10\.\d{4,9}/\S#', $location) === 1 && ! str_contains($location, mb_strtolower($doi));
     }
 
     /** The register answers itself (R1-51): the contact address in the question goes to no other host. */

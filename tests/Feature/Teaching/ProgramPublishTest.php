@@ -72,6 +72,21 @@ class ProgramPublishTest extends TestCase
         $this->assertStringContainsString('To be found', $html);
     }
 
+    /** R1-95: an open series without a scheduled speaker has no difference, and visitors still see nothing of it. */
+    public function test_an_unpublished_series_is_never_called_public(): void
+    {
+        $this->seriesWithLectures(2031, 3, false);
+
+        $html = $this->program();
+
+        $this->assertStringContainsString('Nothing is public yet', $html);
+        $this->assertStringContainsString('Visitors see this plan when you publish the series.', $html);
+        $this->assertSame(3, substr_count($html, '<td>Not yet </td>'));
+        foreach (['The public program matches this plan', 'What you see here is what visitors see', 'See it on the Teaching page', '<td>Yes </td>'] as $wrong) {
+            $this->assertStringNotContainsString($wrong, $html);
+        }
+    }
+
     public function test_the_notice_says_the_draft_differs_and_the_table_shows_the_speaker(): void
     {
         $series = $this->seriesWithLectures();

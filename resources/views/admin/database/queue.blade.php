@@ -10,7 +10,7 @@
         @if ($waiting->isEmpty())
             <div class="x-empty">No articles wait for a check.</div>
         @else
-            <p class="x-small x-muted">{{ $waiting->total() }} {{ $waiting->total() === 1 ? 'article waits' : 'articles wait' }} for a check</p>
+            <p class="x-small x-muted">{{ $waiting->total() }} {{ $waiting->total() === 1 ? 'article waits' : 'articles wait' }} for a check{{ $waiting->hasPages() ? ', page '.$waiting->currentPage().' of '.$waiting->lastPage() : '' }}</p>
             <ul class="x-list">
                 @foreach ($waiting as $candidate)
                     @php $topicKeys = $candidate->publication !== null && $candidate->publication->status !== Publication::MERGED ? $candidate->publication->topicKeys() : []; $suggestedTopic = $candidate->suggestedTopics()[0] ?? null; @endphp
@@ -20,8 +20,10 @@
                             <div class="x-stack" style="gap:.5rem">
                                 @if (isset($inReview[$candidate->doi ?? '']))
                                     <p class="x-small" style="margin:0">This work waits in the review list. <a href="{{ route('admin.database.review', ['list' => 'unclear', 'q' => $candidate->doi]) }}">Open it there<span class="x-vh">: {{ $candidate->title }}</span></a></p>
+                                @elseif (isset($sameTitle[$candidate->id]))
+                                    @include('admin.database._same-title', ['entry' => $sameTitle[$candidate->id]])
                                 @endif
-                                <form class="x-row" method="POST" action="{{ route('admin.database.queue.publish', $candidate) }}">
+                                <form class="x-row" method="POST" action="{{ route('admin.database.queue.publish', ['candidate' => $candidate] + $pages) }}">
                                     @csrf
                                     @if ($topicKeys !== [])
                                         {{-- Published before and undone: its topics stay as they are. --}}
@@ -39,11 +41,11 @@
                                     <button class="btn btn-primary x-btn-sm" type="submit">Publish<span class="x-vh">: {{ $candidate->title }}</span></button>
                                 </form>
                                 <div class="x-row">
-                                    <form method="POST" action="{{ route('admin.database.queue.reject', $candidate) }}">
+                                    <form method="POST" action="{{ route('admin.database.queue.reject', ['candidate' => $candidate] + $pages) }}">
                                         @csrf
                                         <button class="btn btn-outline x-btn-sm" type="submit">Not esports<span class="x-vh">: {{ $candidate->title }}</span></button>
                                     </form>
-                                    <a class="x-link" href="{{ route('admin.database.queue.check', $candidate) }}">Check and edit before publishing<span class="x-vh">: {{ $candidate->title }}</span></a>
+                                    <a class="x-link" href="{{ route('admin.database.queue.check', ['candidate' => $candidate] + $pages) }}">Check and edit before publishing<span class="x-vh">: {{ $candidate->title }}</span></a>
                                 </div>
                             </div>
                         </div>
@@ -81,7 +83,7 @@
                                 @if ($candidate->publication_id && $candidate->status !== PublicationCandidate::REJECTED)
                                     <a class="x-link" href="{{ route('admin.database.edit', $candidate->publication_id) }}">Edit the entry<span class="x-vh">: {{ $candidate->title }}</span></a>
                                 @endif
-                                <form method="POST" action="{{ route('admin.database.queue.undo', $candidate) }}">
+                                <form method="POST" action="{{ route('admin.database.queue.undo', ['candidate' => $candidate] + $pages) }}">
                                     @csrf
                                     <button class="x-link" type="submit">Undo<span class="x-vh">: {{ $candidate->title }}</span></button>
                                 </form>

@@ -946,6 +946,12 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Do: The four findings on `ef0e24e` and the same fault in the import of literature, see `docs/briefs/R1-94.md`. No migration.
 - Test: The four supplied tests, made permanent, and tests for the other places.
 
+### [x] R1-95 The findings of the first day on staging (2027-01-02)
+- Needs: R1-94
+- Can: A member reads an abstract with one press from the list. The Database Lead keeps the page of the queue. Testers find sheets that fit the screen.
+- Do: The button "Read the abstract" (Tobi, 2 January 2027), the 19 findings of the review of staging and a moved DOI seen in the first real run, see `docs/briefs/R1-95.md`. One migration tidies abstracts that were loaded already.
+- Test: Every repair of the code has a test, with the roles that must not see the button.
+
 ## Release 2: Database
 
 Mockup: `js/30-db.js`, `js/35-saved.js`, `js/65-admin.js` (Database tab), `data.json` (`pubs`), actions in `js/90-router.js`. Data model: `docs/DATA_MODEL.md`, section "Release 2". The release adds eight tables and changes no existing table.

@@ -39,6 +39,10 @@
             <p class="x-cite" id="{{ $id }}-cite">{{ Citation::apa($publication) }}</p>
             <div class="x-row" style="margin:.75rem 0">
                 @include('database._save', ['publication' => $publication, 'variant' => 'row'])
+                {{-- Members only, as on the page of the publication (R2-06). The list never holds the abstract itself. --}}
+                @if ($member && filled($publication->abstract))
+                    <a class="btn btn-outline x-btn-sm" href="{{ url('/database/'.$publication->slug) }}#abstract">Read the abstract<span class="x-vh">: {{ $publication->title }}</span></a>
+                @endif
                 <button type="button" class="btn btn-primary x-btn-sm" data-copy="{{ $id }}-cite" data-copied="Citation copied" data-blocked="Copying is blocked here. Select the citation and copy it." hidden>Copy citation</button>
                 @if ($publication->publisherUrl())
                     <a class="btn btn-outline x-btn-sm" href="{{ $publication->publisherUrl() }}" rel="noopener noreferrer" target="_blank">Open at the publisher<span class="x-vh"> (opens in a new tab)</span></a>

@@ -117,6 +117,7 @@ class LoadAbstracts extends Command
     {
         $stopAt = CarbonImmutable::now()->addMinutes(self::RUN_MINUTES);
         $count = ['asked' => 0, 'crossref' => 0, 'openalex' => 0, 'none' => 0, 'mismatch' => 0, 'errors' => 0];
+        $found = [];
         $mismatched = [];
         $inARow = 0;
         $lastError = null;
@@ -161,10 +162,12 @@ class LoadAbstracts extends Command
             if ($result['status'] === 'none') {
                 $count['none']++;
             }
-            $this->mark($count, (int) $entry->id, (string) $entry->getRawOriginal('doi'), $result);
+            if ($this->mark($count, (int) $entry->id, (string) $entry->getRawOriginal('doi'), $result)) {
+                $found[] = (int) $entry->id;
+            }
         }
 
-        $this->report($count, $mismatched, $lastError, $stopped);
+        $this->report($count, $found, $mismatched, $lastError, $stopped);
         if ($count['crossref'] + $count['openalex'] > 0) {
             DatabaseLog::write(DatabaseLog::ABSTRACTS_LOADED, null, null, null, (string) ($count['crossref'] + $count['openalex']));
         }
@@ -258,11 +261,12 @@ class LoadAbstracts extends Command
      * Writes what the entry was asked: the abstract and its source when found, only the time when not. The guard is
      * in the query: an abstract written meanwhile, an entry asked meanwhile, or one whose DOI was corrected
      * meanwhile is left alone. Neither checked_at nor updated_at changes: loading is no edit by a person.
+     * Says whether an abstract was stored.
      *
      * @param  array<string, int>  $count
      * @param  array{status: string, source?: string, abstract?: string}  $result
      */
-    private function mark(array &$count, int $id, string $doi, array $result): void
+    private function mark(array &$count, int $id, string $doi, array $result): bool
     {
         $values = ['abstract_loaded_at' => now()];
         if ($result['status'] === 'found') {
@@ -272,14 +276,25 @@ class LoadAbstracts extends Command
         $written = Publication::query()->whereKey($id)->where('doi', $doi)->whereNull('abstract')->whereNull('abstract_loaded_at')->toBase()->update($values);
         if ($written > 0 && $result['status'] === 'found') {
             $count[$result['source']]++;
+
+            return true;
         }
+
+        return false;
+    }
+
+    /** @param  list<int>  $ids */
+    private static function numbers(array $ids): string
+    {
+        return implode(', ', array_slice($ids, 0, self::LIST_CAP)).(count($ids) > self::LIST_CAP ? ' and '.(count($ids) - self::LIST_CAP).' more' : '');
     }
 
     /**
      * @param  array<string, int>  $count
+     * @param  list<int>  $found
      * @param  list<int>  $mismatched
      */
-    private function report(array $count, array $mismatched, ?string $lastError, ?string $stopped): void
+    private function report(array $count, array $found, array $mismatched, ?string $lastError, ?string $stopped): void
     {
         $this->line('Asked: '.$count['asked']);
         $this->line('Found at Crossref: '.$count['crossref']);
@@ -288,9 +303,11 @@ class LoadAbstracts extends Command
         $this->line('Title did not match: '.$count['mismatch']);
         $this->line('Errors: '.$count['errors']);
         $this->line('Still to ask: '.$this->toAsk()->count());
+        if ($found !== []) {
+            $this->line('Found, entries: '.self::numbers($found));
+        }
         if ($mismatched !== []) {
-            $ids = implode(', ', array_slice($mismatched, 0, self::LIST_CAP));
-            $this->line('Title did not match, entries: '.$ids.(count($mismatched) > self::LIST_CAP ? ' and '.(count($mismatched) - self::LIST_CAP).' more' : ''));
+            $this->line('Title did not match, entries: '.self::numbers($mismatched));
         }
         if ($lastError !== null) {
             $this->line('Last error: '.$lastError);

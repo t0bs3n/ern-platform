@@ -29,7 +29,7 @@ Write the date of sitting 1 here: ______________ and of sitting 2: _____________
   - **B** is a plain member (your second address, an invented name, approved by Tobi). Everything under "as the member" is done as B, in the second browser.
 - Tobi or an editor has entered the press sources the board chose (R6-16) on staging and pressed "Collect now" once. Write the names of the sources here: ______________
 - Use only invented data for anything you type. If you see a real person's private details anywhere, stop and tell Tobi. Press headlines may name players or managers: that is public news and not a fault.
-- **Staging sends real e-mail, but only to the addresses of the accounts on it.** The saved-search e-mail goes to B only.
+- **Staging sends real e-mail, but only to the addresses of the accounts on it.** (The one exception is "Report a Concern", which writes to the real Ombudsperson. Do not use it.) The saved-search e-mail goes to B only.
 - **Limits that are not faults:**
   - The press sources are collected once a day, early in the morning (Berlin time). "Collect now" collects at once. Each editor can press "Collect now" six times an hour, for all sources together; after that the answer is "You collected six times in the last hour. Please try again later."
   - Members see a headline only after an editor pressed "Show to members". That is on purpose.

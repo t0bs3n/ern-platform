@@ -34,7 +34,8 @@ class ConcernReport extends Mailable
         $email = $this->report['email'];
 
         return new Envelope(
-            subject: 'A concern was reported through the ERN website',
+            // The staging site uses the real address: a tester's report must not look real (R1-95).
+            subject: (app()->environment('staging') ? '[Test, staging] ' : '').'A concern was reported through the ERN website',
             replyTo: $email !== '' ? [new Address($email)] : [],
         );
     }

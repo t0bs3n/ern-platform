@@ -21,6 +21,7 @@ Send the filled-in sheet to Tobi. He passes it to Claude, and each finding becom
 - **Only invented data.** Never use a real person's name. Write "(example)" after any institution, sponsor or title that you invent.
 - **Staging starts without abstracts and without a program.** The example data of the developers is never loaded there. So you first make an invented conference, `TEST27`, with three abstracts. It lies before ERNC27, so for the time of the check it is "the next conference" on the start page and on Conferences. That is intended. There is no button to delete a conference: TEST27 stays on staging.
 - **Your own time.** Behind each program time stands your own time in brackets, for example "10:00 (16:00 your time)". It follows the clock of your computer. The sheet names the conference times only.
+- **Do not send anything through "Submit".** The buttons "Submit" and "Submit an abstract" of TEST27 lead to the real form of ERNC27 on the current website. They are not part of this check.
 
 ## Not part of this check
 Do not report any of these as broken:

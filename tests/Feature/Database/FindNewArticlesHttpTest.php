@@ -118,7 +118,7 @@ class FindNewArticlesHttpTest extends TestCase
         $this->assertNotNull(SystemValue::find('db_fetch.crossref.last_success'));
     }
 
-    public function test_a_timeout_fails_only_that_source(): void
+    public function test_a_source_without_connection_fails_alone(): void
     {
         Http::fake([
             'api.crossref.org/*' => Http::failedConnection(),
@@ -129,8 +129,8 @@ class FindNewArticlesHttpTest extends TestCase
 
         $output = $this->runCommand();
 
-        $this->assertStringContainsString('Crossref did not answer in time.', $output);
-        $this->assertSame('Crossref did not answer in time.', SystemValue::find('db_fetch.crossref.last_error')->value);
+        $this->assertStringContainsString('Crossref could not be reached from the server.', $output);
+        $this->assertSame('Crossref could not be reached from the server.', SystemValue::find('db_fetch.crossref.last_error')->value);
         $this->assertNull(SystemValue::find('db_fetch.crossref.last_success'));
         $this->assertNotNull(SystemValue::find('db_fetch.openalex.last_success'));
         $this->assertGreaterThan(0, PublicationCandidate::where('source', 'pubmed')->count());
