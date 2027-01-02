@@ -54,7 +54,7 @@
                     <div class="x-card x-notice" role="status">
                         <x-icon :name="$plan['differs'] ? 'pen' : 'check'" />
                         <div>
-                            <strong>{{ $plan['differs'] ? 'The draft differs from the public program' : 'The public program matches this plan' }}</strong>
+                            <strong>{{ $plan['differs'] ? 'The draft differs from the public program' : ($series->isPublished() ? 'The public program matches this plan' : 'Nothing is public yet') }}</strong>
                             @if ($plan['differs'])
                                 <p class="x-small" style="margin:.125rem 0 .5rem">Visitors still see the published version. Check the preview, then publish. Publishing changes the Teaching page, the lecture pages and the events calendar. The speakers of newly listed lectures get an e-mail, nobody else.</p>
                                 <div class="x-row">
@@ -70,8 +70,12 @@
                                     <a class="btn btn-outline x-btn-sm" href="{{ route('admin.teaching.program', ['year' => $series->year, 'preview' => 1]) }}"@if ($plan['previewing']) aria-current="true"@endif>Preview the public list</a>
                                 </div>
                             @else
-                                <p class="x-small" style="margin:.125rem 0 0">What you see here is what visitors see on the Teaching page and in the events calendar.</p>
-                                <a class="x-small" href="{{ url('/teaching').'#sec-autumn' }}">See it on the Teaching page</a>
+                                @if ($series->isPublished())
+                                    <p class="x-small" style="margin:.125rem 0 0">What you see here is what visitors see on the Teaching page and in the events calendar.</p>
+                                    <a class="x-small" href="{{ url('/teaching').'#sec-autumn' }}">See it on the Teaching page</a>
+                                @else
+                                    <p class="x-small" style="margin:.125rem 0 0">Visitors see this plan when you publish the series.</p>
+                                @endif
                                 @if ($plan['missing'])
                                     <p class="x-small" style="margin:.5rem 0 0">{{ \App\Teaching\ProgramPlan::AGREEMENT_MISSING }} Such proposals are left out of the public list.</p>
                                     <a class="x-small" href="{{ route('admin.teaching.program', ['year' => $series->year, 'preview' => 1]) }}"@if ($plan['previewing']) aria-current="true"@endif>Preview the public list</a>
@@ -115,7 +119,7 @@
                                         <td>@if ($proposal !== null){{ $proposal->name }}@else<span class="x-muted">To be found</span>@endif</td>
                                         <td>{{ $proposal?->owner?->full_name }}</td>
                                         <td>{{ $proposal !== null ? \App\Models\LectureProposal::STEPS[(int) $proposal->step] : '' }}</td>
-                                        <td>@if (! $row['ahead'])Took place @elseif ($row['differs'])<strong>Draft only</strong>@else Yes @endif</td>
+                                        <td>@if (! $row['ahead'])Took place @elseif ($row['differs'])<strong>Draft only</strong>@elseif (! $series->isPublished())Not yet @else Yes @endif</td>
                                         <td>
                                             <div class="x-row">
                                                 <a class="btn btn-outline x-btn-sm" href="{{ route('admin.teaching.program.lectures.edit', $lecture) }}">Edit<span class="x-vh"> lecture {{ $lecture->number }}</span></a>

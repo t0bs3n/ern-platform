@@ -12,7 +12,7 @@ class AbstractTextTest extends TestCase
 {
     public function test_strips_jats_tags_and_the_abstract_heading(): void
     {
-        $this->assertSame('Players reported stress & sleep. We followed them.', AbstractText::fromJats('<jats:title>Abstract</jats:title><jats:p>Players reported stress &amp; sleep.</jats:p><jats:p>We followed them.</jats:p>'));
+        $this->assertSame('Players reported stress & sleep. We followed them.', AbstractText::abstractFromJats('<jats:title>Abstract</jats:title><jats:p>Players reported stress &amp; sleep.</jats:p><jats:p>We followed them.</jats:p>'));
         $this->assertNull(AbstractText::fromJats('  '));
         $this->assertNull(AbstractText::fromJats(null));
         $this->assertSame('Escaped bold stays text', AbstractText::fromJats('<jats:p>Escaped &lt;b&gt;bold&lt;/b&gt; stays text</jats:p>'));
@@ -59,5 +59,41 @@ class AbstractTextTest extends TestCase
         foreach (['n<N p=.05 >x', 'a<5% and b>3', 'for n<N we saw M=3 and r>0.5', 'x < y > z', 'p<.001', 'i<j'] as $sentence) {
             $this->assertSame($sentence, PlainText::withoutTags($sentence));
         }
+    }
+
+    /** R1-95: the heading "Abstract" in every form goes, a sentence or a title that begins with the word stays. */
+    public function test_the_heading_goes_in_every_form(): void
+    {
+        foreach ([
+            '<jats:title xml:lang="en">Abstract</jats:title><jats:p>Players slept less.</jats:p>', '<title>Abstract</title><p>Players slept less.</p>',
+            '<jats:sec><jats:title>ABSTRACT:</jats:title><jats:p>Players slept less.</jats:p></jats:sec>',
+            '<jats:p>ABSTRACT: Players slept less.</jats:p>', '<jats:p>Abstract. Players slept less.</jats:p>', '<jats:p>Abstract – Players slept less.</jats:p>', '<jats:p>Abstract - Players slept less.</jats:p>',
+        ] as $jats) {
+            $this->assertSame('Players slept less.', AbstractText::abstractFromJats($jats), $jats);
+        }
+        $this->assertSame('esports are work.', AbstractText::abstractFromJats('<jats:title>Abstract</jats:title><jats:p>esports are work.</jats:p>'));
+        $this->assertSame('Esports matter.', AbstractText::fromInvertedIndex(['Abstract' => [0], 'Esports' => [1], 'matter.' => [2]]));
+        $this->assertNull(AbstractText::abstractFromJats('<jats:title>Abstract</jats:title>'));
+        $this->assertNull(AbstractText::abstractFromJats(null));
+
+        foreach (['Abstract This paper asks.' => 'This paper asks.', 'AbstractThis paper asks.' => 'This paper asks.', 'ABSTRACT THE PAPER ASKS.' => 'THE PAPER ASKS.', "Abstract\u{2014}We ask." => 'We ask.',
+            'Abstract Esports are work.' => 'Esports are work.', 'Abstract eSports are work.' => 'eSports are work.', 'Abstract Background: We ask.' => 'Background: We ask.'] as $with => $without) {
+            $this->assertSame($without, AbstractText::abstractFromJats('<jats:p>'.$with.'</jats:p>'));
+        }
+
+        // In doubt the word stays. After a marked heading the text begins with any word.
+        $this->assertSame('Abstract Games are played.', AbstractText::abstractFromJats('<jats:title>Abstract</jats:title><jats:p>Abstract Games are played.</jats:p>'));
+        foreach (['Abstract Reasoning in esports players was measured.', "Abstract\u{2013}concrete thinking differs.", 'ABSTRACT GAMES ARE PLAYED.', 'Abstract 3D games help.', 'Abstract the idea is.', 'Abstract games are played by many.', 'Abstraction helps. Players slept.', 'Abstract-based reviews are rare.'] as $sentence) {
+            $this->assertSame($sentence, AbstractText::abstractFromJats('<jats:p>'.$sentence.'</jats:p>'));
+        }
+        // Titles go through fromJats().
+        $this->assertSame('Abstract Strategy Games and Esports', AbstractText::fromJats('Abstract Strategy Games and Esports'));
+    }
+
+    public function test_codes_that_were_written_twice_are_decoded_and_bring_no_tag_back(): void
+    {
+        $this->assertSame('Rules & play', AbstractText::fromJats('<jats:p>Rules &amp;amp; play</jats:p>'));
+        $this->assertSame('Faster (p<0.05) than', AbstractText::fromJats('<jats:p>Faster (p&amp;lt;0.05) than</jats:p>'));
+        $this->assertSame('No alert(1) here', AbstractText::fromJats('<jats:p>No &amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt; here</jats:p>'));
     }
 }

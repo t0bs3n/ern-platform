@@ -100,6 +100,18 @@ class CrossrefTest extends SourceTestCase
         });
     }
 
+    /** R1-95: Crossref may send the same marker for the next page every time. Reading ends at an empty page or after five. */
+    public function test_a_repeated_page_marker_does_not_end_the_search_early(): void
+    {
+        $page = $this->fixtureJson('crossref-works-page1.json');
+        $page['message']['next-cursor'] = 'SAME';
+        Http::fake(['api.crossref.org/*' => Http::response($page)]);
+
+        $this->find();
+
+        Http::assertSentCount(5);
+    }
+
     public function test_paging_stops_after_five_pages_and_requests_are_one_second_apart(): void
     {
         $page = $this->fixtureJson('crossref-mixed-types.json');

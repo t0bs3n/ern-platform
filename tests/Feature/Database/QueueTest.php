@@ -5,6 +5,7 @@ namespace Tests\Feature\Database;
 use App\Admin\LogLines;
 use App\Atlas\Topics;
 use App\Database\ArticleSearch;
+use App\Database\CandidateQueue;
 use App\Database\Sources\FoundWork;
 use App\Database\Sources\Source;
 use App\Enums\Role;
@@ -824,5 +825,80 @@ class QueueTest extends TestCase
         $this->assertSame(['integrity'], $ticked($undone, 'integrity'));
         $this->assertSame([], $ticked($undone, ''));
         $this->assertDatabaseCount('work_topics', 0);
+    }
+
+    // ----- R1-95: the same page after a decision, and a hint to an entry with the same title
+
+    public function test_after_every_decision_the_same_page_of_the_list_opens(): void
+    {
+        PublicationCandidate::factory()->count(65)->create();
+        $ids = CandidateQueue::waiting()->pluck('id')->all();
+        $html = $this->actingAs($this->lead)->get('/admin/database/queue?page=2')->assertOk()->assertSee('65 articles wait for a check, page 2 of 3')->getContent();
+        foreach (['publish', 'reject'] as $do) {
+            $this->assertStringContainsString('action="'.url('/admin/database/queue/'.$ids[30].'/'.$do).'?page=2"', $html);
+        }
+        $this->assertStringContainsString('href="'.url('/admin/database/queue/'.$ids[30]).'?page=2"', $html);
+
+        $this->post('/admin/database/queue/'.$ids[30].'/reject?page=2')->assertRedirect('/admin/database/queue?page=2');
+        $this->post('/admin/database/queue/'.$ids[31].'/publish?page=2', ['topic' => 'mental-health'])->assertRedirect('/admin/database/queue?page=2');
+        $this->post('/admin/database/queue/'.$ids[30].'/undo?page=2')->assertRedirect('/admin/database/queue?page=2');
+        // Without a topic: to the check page and from there back to the same page.
+        $this->post('/admin/database/queue/'.$ids[32].'/publish?page=2')->assertRedirect('/admin/database/queue/'.$ids[32].'?page=2');
+        $check = $this->get('/admin/database/queue/'.$ids[32].'?page=2')->assertOk()->getContent();
+        $this->assertStringContainsString('href="'.route('admin.database.queue', ['page' => 2]).'"', $check);
+        $this->assertStringContainsString('/publish?page=2"', $check);
+        $this->assertStringContainsString('/reject?page=2"', $check);
+        $this->get('/admin/database/queue/'.$ids[31].'?page=2')->assertRedirect('/admin/database/queue?page=2');
+    }
+
+    public function test_when_the_last_page_becomes_empty_the_one_before_opens_with_the_message(): void
+    {
+        PublicationCandidate::factory()->count(31)->create();
+        $last = CandidateQueue::waiting()->pluck('id')->last();
+
+        $this->actingAs($this->lead)->followingRedirects()->post('/admin/database/queue/'.$last.'/reject?page=2')->assertOk()
+            ->assertSee('30 articles wait for a check')->assertSee('Discarded.');
+        $this->assertStringNotContainsString('page=', url()->current());
+        $this->actingAs($this->lead)->get('/admin/database/queue?page=2')->assertRedirect('/admin/database/queue');
+        // The list of decided articles has its own number, alone and together with the other one.
+        $this->candidate();
+        $this->actingAs($this->lead)->get('/admin/database/queue?decided=5')->assertRedirect('/admin/database/queue');
+        $this->actingAs($this->lead)->get('/admin/database/queue?page=2&decided=5')->assertRedirect('/admin/database/queue?page=2');
+    }
+
+    public function test_a_page_from_the_address_is_checked_and_nothing_else_is_passed_on(): void
+    {
+        foreach (['page=1', 'page=0', 'page=-3', 'page=x', 'page[]=2', 'page=2"><b>', 'next=https://evil.example', 'page=99999999'] as $query) {
+            $c = $this->candidate();
+            $this->actingAs($this->lead)->post('/admin/database/queue/'.$c->id.'/reject?'.$query)->assertRedirect('/admin/database/queue');
+        }
+        $this->actingAs($this->lead)->post('/admin/database/queue/'.$this->candidate()->id.'/reject?page=3&decided=2')->assertRedirect('/admin/database/queue?page=3&decided=2');
+    }
+
+    public function test_an_entry_with_the_same_title_and_year_is_named_and_publishing_still_works(): void
+    {
+        $entry = Publication::factory()->create(['title' => 'Coaching in Esports: an Invented Study', 'year' => 2026, 'doi' => null]);
+        $same = $this->candidate(['title' => 'Coaching in esports – an invented study', 'year' => 2026]);
+        $otherYear = $this->candidate(['title' => 'Coaching in esports: an invented study', 'year' => 2025]);
+        $hint = 'The database has an entry with this title and year.';
+
+        $html = $this->actingAs($this->lead)->get('/admin/database/queue')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, $hint));
+        $this->assertStringContainsString('href="'.route('admin.database.edit', $entry->id).'"', $html);
+        $this->get('/admin/database/queue/'.$same->id)->assertOk()->assertSee($hint);
+        $this->get('/admin/database/queue/'.$otherYear->id)->assertOk()->assertDontSee($hint);
+
+        $this->publish($same)->assertRedirect('/admin/database/queue');
+        $this->assertSame(PublicationCandidate::PUBLISHED, $same->refresh()->status);
+
+        // Undone: its own entry is no second one, but the older one still is.
+        $this->post('/admin/database/queue/'.$same->id.'/undo');
+        $this->get('/admin/database/queue/'.$same->id)->assertOk()->assertSee($hint)->assertSee(route('admin.database.edit', $entry->id), false);
+        // Also when the other entry is the newer one.
+        $newer = Publication::factory()->create(['title' => 'Coaching in Esports: an Invented Study', 'year' => 2026, 'doi' => null]);
+        $entry->forceFill(['status' => Publication::MERGED])->saveQuietly();
+        $this->get('/admin/database/queue/'.$same->id)->assertOk()->assertSee(route('admin.database.edit', $newer->id), false);
+        $newer->forceFill(['status' => Publication::MERGED])->saveQuietly();
+        $this->get('/admin/database/queue/'.$same->id)->assertOk()->assertDontSee($hint);
     }
 }

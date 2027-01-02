@@ -20,24 +20,34 @@ use Illuminate\View\View;
  */
 class DatabaseQueueController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View|RedirectResponse
     {
         $waiting = CandidateQueue::waiting()->with('publication.workTopics')->paginate(30, ['*'], 'page')->withQueryString();
+        $decided = CandidateQueue::decidedRecently()->paginate(30, ['*'], 'decided')->withQueryString();
+        // The last article of the last page was just decided or undone.
+        if ($waiting->currentPage() > $waiting->lastPage() || $decided->currentPage() > $decided->lastPage()) {
+            $request->session()->reflash();
+            $pages = ['page' => min($waiting->currentPage(), $waiting->lastPage()), 'decided' => min($decided->currentPage(), $decided->lastPage())];
+
+            return redirect()->route('admin.database.queue', array_filter($pages, fn (int $page) => $page > 1));
+        }
 
         return view('admin.database.queue', [
             'waiting' => $waiting,
             'inReview' => CandidateQueue::waitingForReview($waiting->items()),
-            'decided' => CandidateQueue::decidedRecently()->paginate(30, ['*'], 'decided')->withQueryString(),
+            'sameTitle' => CandidateQueue::sameTitle($waiting->items()),
+            'decided' => $decided,
+            'pages' => $this->pages($request),
             'search' => SearchStatus::all(),
             'classifier' => ClassifierStatus::forAdmin(),
         ]);
     }
 
     /** "Check and edit before publishing": the candidate's details as a form. */
-    public function check(PublicationCandidate $candidate): View|RedirectResponse
+    public function check(Request $request, PublicationCandidate $candidate): View|RedirectResponse
     {
         if ($candidate->status !== PublicationCandidate::NEW) {
-            return redirect()->route('admin.database.queue')->with('status', 'Nothing changed: this article was already decided.');
+            return redirect()->route('admin.database.queue', $this->pages($request))->with('status', 'Nothing changed: this article was already decided.');
         }
 
         // Published once and undone: the entry with the corrections made since fills the form, not the details as they were found (R2-30).
@@ -48,7 +58,10 @@ class DatabaseQueueController extends Controller
             'open_access' => $candidate->open_access,
         ]);
 
-        return view('admin.database.queue-check', ['candidate' => $candidate, 'entry' => $entry]);
+        return view('admin.database.queue-check', [
+            'candidate' => $candidate, 'entry' => $entry, 'pages' => $this->pages($request),
+            'sameTitle' => CandidateQueue::sameTitle([$candidate])[$candidate->id] ?? null,
+        ]);
     }
 
     public function publish(Request $request, PublicationCandidate $candidate, CandidateQueue $queue): RedirectResponse
@@ -56,25 +69,44 @@ class DatabaseQueueController extends Controller
         $outcome = $queue->publish($candidate, $request->only(['type', 'title', 'authors', 'year', 'venue', 'doi', 'url', 'language', 'open_access', 'topic', 'topics', 'themes', 'method', 'countries', 'seen']), $request->user());
 
         if ($outcome->errors !== null) {
-            return redirect()->route('admin.database.queue.check', $candidate)
+            return redirect()->route('admin.database.queue.check', ['candidate' => $candidate] + $this->pages($request))
                 ->withErrors($outcome->errors)->withInput($outcome->fields)->with('status', $outcome->message);
         }
 
-        return $this->done($outcome);
+        return $this->done($request, $outcome);
     }
 
     public function reject(Request $request, PublicationCandidate $candidate, CandidateQueue $queue): RedirectResponse
     {
-        return $this->done($queue->reject($candidate, $request->user()));
+        return $this->done($request, $queue->reject($candidate, $request->user()));
     }
 
     public function undo(Request $request, PublicationCandidate $candidate, CandidateQueue $queue): RedirectResponse
     {
-        return $this->done($queue->undo($candidate, $request->user()));
+        return $this->done($request, $queue->undo($candidate, $request->user()));
     }
 
-    private function done(QueueOutcome $outcome): RedirectResponse
+    /** Back to the same pages of the two lists (R1-95). */
+    private function done(Request $request, QueueOutcome $outcome): RedirectResponse
     {
-        return redirect()->route('admin.database.queue')->with('status', $outcome->message);
+        return redirect()->route('admin.database.queue', $this->pages($request))->with('status', $outcome->message);
+    }
+
+    /**
+     * The pages of the two lists in the address, made again from checked values.
+     *
+     * @return array<string, int>
+     */
+    private function pages(Request $request): array
+    {
+        $pages = [];
+        foreach (['page', 'decided'] as $key) {
+            $page = filter_var($request->query($key), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2, 'max_range' => 100000]]);
+            if ($page !== false) {
+                $pages[$key] = $page;
+            }
+        }
+
+        return $pages;
     }
 }

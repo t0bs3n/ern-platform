@@ -86,6 +86,42 @@ final class CandidateQueue
     }
 
     /**
+     * Entries with the same title and year as a found article (R1-95). Only a hint for the person who decides: most entries of
+     * the old database have no DOI, so publishing would not notice them. The titles are compared in PHP, folded as in the
+     * import, and only the entries of the years shown are read.
+     *
+     * @param  iterable<PublicationCandidate>  $candidates
+     * @return array<int, Publication> by the id of the article
+     */
+    public static function sameTitle(iterable $candidates): array
+    {
+        $candidates = collect($candidates);
+        $years = $candidates->pluck('year')->filter()->unique()->values()->all();
+        if ($years === []) {
+            return [];
+        }
+        $byKey = [];
+        foreach (Publication::query()->whereIn('year', $years)->where('status', '!=', Publication::MERGED)->orderBy('id')->get(['id', 'title', 'year']) as $entry) {
+            $byKey[PublicationImportFile::titleKey(['title' => $entry->title, 'year' => $entry->year]) ?? ''][] = $entry;
+        }
+        unset($byKey['']);
+
+        $found = [];
+        foreach ($candidates as $candidate) {
+            $key = PublicationImportFile::titleKey(['title' => $candidate->title, 'year' => $candidate->year]) ?? '';
+            foreach ($byKey[$key] ?? [] as $entry) {
+                // An article published once and undone has its own entry: that is no second one.
+                if ($entry->id !== $candidate->publication_id) {
+                    $found[$candidate->id] = $entry;
+                    break;
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * "Publish": makes the entry, or finds that the database has it already, or says what must be checked first.
      *
      * @param  array<string, mixed>  $input  What the form sent: any of the fields, and `topic` (the list) or `topics` (the check page).

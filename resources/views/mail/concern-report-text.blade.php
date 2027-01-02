@@ -1,3 +1,7 @@
+@if (app()->environment('staging'))
+This is a test from the staging site, not a real concern.
+
+@endif
 A concern was reported through the ERN website.
 
 Event or platform:

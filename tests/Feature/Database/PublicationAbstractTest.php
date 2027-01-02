@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\DatabaseEntryRequest;
 use App\Mail\SavedSearchDigest;
 use App\Models\DatabaseLog;
 use App\Models\Publication;
+use App\Models\ReadingList;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\File;
@@ -117,6 +118,34 @@ class PublicationAbstractTest extends TestCase
     {
         $this->get('/feed/database.xml')->assertOk()->assertSee('Esports psychology and stress')->assertDontSee('Zebrafish');
         $this->actingAs(User::factory()->create())->get('/database')->assertOk()->assertSee('Esports psychology and stress')->assertDontSee('Zebrafish');
+    }
+
+    /** R1-95: the list leads members to the abstract, only where there is one, and tells guests nothing of it. */
+    public function test_the_list_has_a_button_to_the_abstract_for_members_only_and_only_where_there_is_one(): void
+    {
+        Publication::factory()->create(['title' => 'Entry without one (example)', 'abstract' => null]);
+        $address = url('/database/'.$this->entry->slug).'#abstract';
+
+        $html = $this->actingAs(User::factory()->create())->get('/database')->assertOk()->assertSee('Entry without one (example)')->getContent();
+        $this->assertSame(1, substr_count($html, 'Read the abstract'));
+        $this->assertStringContainsString('href="'.$address.'"', $html);
+        $this->get('/database/'.$this->entry->slug)->assertOk()->assertSee('id="abstract"', false);
+
+        $this->actingAs($this->nonMember())->get('/database')->assertOk()->assertDontSee('Read the abstract');
+        $this->app->make('auth')->forgetGuards();
+        $this->get('/database')->assertOk()->assertSee('Esports psychology and stress')->assertDontSee('Read the abstract')->assertDontSee('#abstract');
+    }
+
+    public function test_a_reading_list_has_the_button_for_members_only_too(): void
+    {
+        $list = new ReadingList(['slug' => 'basics', 'name' => 'Basics', 'note' => 'N.', 'order' => ReadingList::NEWEST_FIRST]);
+        $list->forceFill(['status' => ReadingList::PUBLISHED])->save();
+        $list->publications()->attach($this->entry->id);
+
+        $this->actingAs(User::factory()->create())->get('/database/lists/basics')->assertOk()->assertSee('Read the abstract')->assertDontSee('Zebrafish');
+        $this->actingAs($this->nonMember())->get('/database/lists/basics')->assertOk()->assertDontSee('Read the abstract');
+        $this->app->make('auth')->forgetGuards();
+        $this->get('/database/lists/basics')->assertOk()->assertSee('Esports psychology and stress')->assertDontSee('Read the abstract');
     }
 
     public function test_the_abstract_is_not_in_the_digest_e_mail(): void

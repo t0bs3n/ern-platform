@@ -626,4 +626,20 @@ class ConcernFormTest extends TestCase
         $this->assertNotEmpty($m[1]);
         $this->assertSame([], array_values(array_diff(array_unique($m[1]), $dontFlash)));
     }
+
+    /** R1-95: the staging site writes to the real address, so a tester's report says at first sight that it is one. */
+    public function test_on_staging_the_subject_and_the_first_line_say_test_and_elsewhere_not(): void
+    {
+        $mail = fn () => new ConcernReport(['events' => ['ERNC'], 'event_other' => '', 'type' => 'Other', 'type_other' => '', 'description' => 'Invented.', 'more' => '', 'first' => '', 'last' => '', 'email' => '']);
+
+        foreach (['production', 'testing'] as $environment) {
+            $this->app->detectEnvironment(fn () => $environment);
+            $this->assertSame('A concern was reported through the ERN website', $mail()->envelope()->subject);
+            $this->assertStringStartsWith('A concern was reported through the ERN website.', $mail()->render());
+        }
+
+        $this->app->detectEnvironment(fn () => 'staging');
+        $this->assertSame('[Test, staging] A concern was reported through the ERN website', $mail()->envelope()->subject);
+        $this->assertStringStartsWith("This is a test from the staging site, not a real concern.\n\nA concern was reported through the ERN website.", $mail()->render());
+    }
 }

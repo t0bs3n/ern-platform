@@ -374,7 +374,8 @@ rollback() {
     fi
     local now; now="$(current_release)"
     [ -n "$now" ] || stop "There is no current release."
-    local previous; previous="$(activated_releases | awk -v now="$now" '$0 < now' | tail -n 1)"
+    # In bash alone: going back must not need a program that no upload has used before (R1-95).
+    local previous; previous="$(activated_releases | while read -r old; do if [[ "$old" < "$now" ]]; then echo "$old"; fi; done | tail -n 1)"
     [ -n "$previous" ] || stop "No earlier release to go back to."
     RELEASE="$previous"
     # Its settings are cached, so only this command reads shared/.env again. See check_settings.

@@ -3,6 +3,7 @@
 namespace App\Database\Sources;
 
 use Carbon\CarbonImmutable;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -125,8 +126,11 @@ abstract class Source
             try {
                 $response = Http::connectTimeout(10)->timeout($timeout)->withUserAgent($this->userAgent())
                     ->withOptions($this->followsRedirects() ? [] : ['allow_redirects' => false])->get($url, $query);
-            } catch (ConnectionException|TransferException) {
-                throw SourceError::timeout($this->name());
+            } catch (ConnectionException|TransferException $e) {
+                // Only the kind of the error is looked at: its message holds the address asked.
+                $cause = $e instanceof ConnectionException ? $e->getPrevious() : $e;
+
+                throw $cause instanceof ConnectException ? SourceError::unreachable($this->name()) : SourceError::timeout($this->name());
             }
 
             $status = $response->status();

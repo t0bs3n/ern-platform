@@ -47,7 +47,7 @@
                 {{-- R2-06: the publication's own abstract is for signed-in members only. Guests get no heading and no hint. --}}
                 @can('use-member-area')
                     @if (filled($publication->abstract))
-                        <h2 style="font-size:1.0625rem;margin:1.5rem 0 .5rem">Abstract from the publication</h2>
+                        <h2 id="abstract" style="font-size:1.0625rem;margin:1.5rem 0 .5rem">Abstract from the publication</h2>
                         @foreach (preg_split('/\R\s*\R/u', trim($publication->abstract), -1, PREG_SPLIT_NO_EMPTY) as $part)
                             <p>{{ trim($part) }}</p>
                         @endforeach

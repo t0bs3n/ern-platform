@@ -314,6 +314,59 @@ class LoadAbstractsTest extends TestCase
         $this->assertSame(0, $this->sentTo('api.openalex.org'));
     }
 
+    /** R1-95: after "load 20" a person looks at some of them, so the run names them. */
+    public function test_the_entries_that_got_an_abstract_are_listed_and_no_others(): void
+    {
+        $found = $this->entry();
+        $this->crossref('10.5555/a');
+        $none = $this->entry('10.5555/b');
+
+        [$code, $out] = $this->load();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertMatchesRegularExpression('/^Found, entries: '.$found->id.'$/m', $out);
+        $this->assertNotNull($none->refresh()->abstract_loaded_at);
+
+        [, $out] = $this->load();
+        $this->assertStringNotContainsString('Found, entries', $out);
+    }
+
+    public function test_a_replaced_doi_is_asked_at_openalex_and_not_again_on_every_run(): void
+    {
+        $entry = $this->entry();
+        $this->answers['api.crossref.org/works/10.5555/a'] = Http::response('', 301, ['Location' => '/works/10.5555/new']);
+        $this->openalex('10.5555/a');
+
+        [$code, $out] = $this->load();
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame('openalex', $entry->refresh()->abstract_source);
+        $this->assertStringContainsString('Errors: 0', $out);
+        $this->assertStringContainsString('Still to ask: 0', $out);
+    }
+
+    public function test_abstracts_loaded_before_are_tidied_once_and_texts_of_the_team_stay(): void
+    {
+        $text = 'Abstract This paper asks &amp; answers.';
+        $make = fn (?string $source, string $abstract) => Publication::factory()->create(['abstract' => $abstract, 'abstract_source' => $source, 'updated_at' => '2026-12-01 10:00']);
+        $crossref = $make('crossref', $text);
+        $openalex = $make('openalex', 'ABSTRACT: Play &lt;b&gt;matters&lt;/b&gt;.');
+        $fine = $make('crossref', 'Abstract games are played (p<0.05); Smith & Co; fine.');
+        $team = $make('editor', $text);
+        $table = $make('table', $text);
+
+        $migration = require database_path('migrations/2027_02_17_100000_tidy_loaded_abstracts.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertSame('This paper asks & answers.', $crossref->refresh()->abstract);
+        $this->assertSame('Play matters .', $openalex->refresh()->abstract);
+        $this->assertSame('Abstract games are played (p<0.05); Smith & Co; fine.', $fine->refresh()->abstract);
+        $this->assertSame($text, $team->refresh()->abstract);
+        $this->assertSame($text, $table->refresh()->abstract);
+        $this->assertSame('2026-12-01 10:00:00', $crossref->updated_at->format('Y-m-d H:i:s'));
+    }
+
     public function test_a_subtitle_or_other_capitals_still_fit(): void
     {
         $entry = $this->entry();

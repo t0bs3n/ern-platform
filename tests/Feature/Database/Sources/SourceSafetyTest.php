@@ -8,6 +8,8 @@ use App\Database\Sources\PubMed;
 use App\Database\Sources\Source;
 use App\Database\Sources\SourceError;
 use Carbon\CarbonImmutable;
+use GuzzleHttp\Exception\NetworkTimeoutException;
+use GuzzleHttp\Promise\Create;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -138,9 +140,19 @@ class SourceSafetyTest extends SourceTestCase
     #[DataProvider('sources')]
     public function test_a_timeout_gives_a_timeout_error_without_retry(string $class, string $success): void
     {
-        Http::fake(['*' => Http::failedConnection()]);
+        Http::fake(['*' => fn ($request) => Create::rejectionFor(new NetworkTimeoutException('cURL error 28: Operation timed out for '.$request->url(), $request->toPsrRequest()))]);
 
         $this->assertSame((new $class)->name().' did not answer in time.', $this->error($class)->getMessage());
+        Http::assertSentCount(1);
+    }
+
+    /** R1-95: no connection at all reads differently from a slow answer, and never holds the address. */
+    #[DataProvider('sources')]
+    public function test_no_connection_at_all_says_so_without_retry(string $class, string $success): void
+    {
+        Http::fake(['*' => Http::failedConnection()]);
+
+        $this->assertSame((new $class)->name().' could not be reached from the server.', $this->error($class)->getMessage());
         Http::assertSentCount(1);
     }
 

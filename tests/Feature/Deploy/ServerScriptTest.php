@@ -489,6 +489,25 @@ class ServerScriptTest extends TestCase
         $this->assertSame('20270101-100000-aaaaaaa', $this->current());
     }
 
+    /** R1-95: only bash, tar, readlink and PHP are known to be there at the hosting. Awk failed silently for the reader of the log. */
+    public function test_going_back_needs_no_awk(): void
+    {
+        File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");
+        foreach (['20270101-100000-aaaaaaa', '20270102-100000-bbbbbbb', '20270103-100000-ccccccc'] as $release) {
+            $this->release($release);
+            $this->server('activate '.$release);
+        }
+        $programs = $this->root.'/programs';
+        File::ensureDirectoryExists($programs);
+        File::put($programs.'/awk', "#!/bin/sh\necho 'awk: command not found' >&2\nexit 127\n");
+        chmod($programs.'/awk', 0755);
+
+        [$code, $out] = $this->server('rollback', ['PATH' => $programs.':'.getenv('PATH')]);
+
+        $this->assertSame(0, $code, $out);
+        $this->assertSame('20270102-100000-bbbbbbb', $this->current());
+    }
+
     public function test_going_back_twice_around_a_new_upload_never_returns_to_the_broken_version(): void
     {
         File::put($this->root.'/shared/.env', "APP_ENV=staging\nAPP_KEY=base64:existing\n");

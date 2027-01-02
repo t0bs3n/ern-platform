@@ -6,6 +6,7 @@ use App\Database\Sources\Crossref;
 use App\Database\Sources\DoiAbstract;
 use App\Database\Sources\OpenAlex;
 use App\Database\Sources\SourceError;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -162,6 +163,30 @@ class AbstractByDoiTest extends SourceTestCase
         } catch (SourceError $error) {
             foreach ([self::EMAIL, 'test-key-123', '10.5555', 'http'] as $secret) {
                 $this->assertStringNotContainsString($secret, $error->getMessage());
+            }
+        }
+    }
+
+    /** R1-95, seen on staging: Crossref leads from a replaced DOI to the new one. */
+    public function test_a_replaced_doi_at_crossref_is_not_followed_and_counts_as_not_there(): void
+    {
+        Http::fake(['api.crossref.org/*' => Http::response('', 301, ['Location' => 'https://api.crossref.org/works/10.5555/new'])]);
+
+        $this->assertNull((new Crossref)->abstractByDoi('10.5555/old'));
+        Http::assertSentCount(1);
+    }
+
+    /** Then the same DOI stands in the new address, and it must not count as asked. */
+    public function test_when_the_register_itself_moved_it_is_an_error(): void
+    {
+        foreach (['https://api.crossref.example/v2/works/10.5555/old', 'https://api.crossref.example/works/10.5555%2FOLD', 'https://www.crossref.example/', ''] as $location) {
+            Http::swap(new Factory);
+            Http::fake(['api.crossref.org/*' => Http::response('', 301, ['Location' => $location])]);
+            try {
+                (new Crossref)->abstractByDoi('10.5555/old');
+                $this->fail('No error for '.$location);
+            } catch (SourceError $e) {
+                $this->assertSame('Crossref answered with error 301.', $e->getMessage());
             }
         }
     }
