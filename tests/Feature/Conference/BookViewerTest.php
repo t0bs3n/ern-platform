@@ -61,7 +61,7 @@ class BookViewerTest extends TestCase
         $html = $this->bookTab();
 
         $this->assertStringContainsString('class="btn btn-primary x-btn-sm x-book-open" href="'.url('/conferences/exview/book.pdf').'" target="_blank" rel="noopener"', $html);
-        $this->assertMatchesRegularExpression('#<p class="x-small" id="pdf-failed" role="status" hidden>The viewer could not open this file\. <a href="[^"]*/conferences/exview/book\.pdf" target="_blank" rel="noopener">Open the PDF in a new tab<span class="x-vh"> \(opens in a new tab\)</span></a>\.</p>#', $html);
+        $this->assertMatchesRegularExpression('#<p class="x-small" id="pdf-failed" role="status" hidden>The viewer could not open this file\. <a href="[^"]*/conferences/exview/book\.pdf" target="_blank" rel="noopener">Open the PDF in a new tab</a>\.</p>#', $html);
         $this->assertStringContainsString('id="pdf-note" hidden>The search finds the pages on which all your words appear.</p>', $html);
     }
 

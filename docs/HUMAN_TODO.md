@@ -4,7 +4,7 @@ Everything in the build that only you can do. Each point belongs to a task in `d
 
 Never type a password, a key or anything from the real member list into Claude Code. Passwords and keys go only into the server's `.env` file, GitHub's secrets, and the hosting's own customer area (mailbox, directory protection, cron job). Never into Claude Code, a chat or an e-mail. Claude reads none of them.
 
-## Overview: what still waits for you (as of 22 December 2026)
+## Overview: what still waits for you (as of 2 January 2027)
 
 The details of each point are further down under its task number. Merge the open pull request first.
 
@@ -21,7 +21,7 @@ The details of each point are further down under its task number. Merge the open
 - **R8-26:** the board's list of ordinary and extraordinary members.
 - **Before the first assembly:** on About Us, link every board entry to the member's account (R8-36 leaves the board out of the discharge vote only for linked entries).
 - **ERNC27 program:** once it exists, fill the column "Session details" as `Session 3: Esports and Health; 2027-09-16; 13:30-13:50; Room A` (the day must be one of the conference days) and import the list again (`docs/DEPLOY.md`, "Places in the program").
-- **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database" (once R2-06 is merged).
+- **R2-06:** prepare the old database as one clean table in the layout of `docs/DEPLOY.md`, "Importing the old database".
 - **ERNC27 call on the current website, before 4 January 2027:** say in the call text that the deadline is extended to 31 January 2027, the end of the day anywhere on Earth, and that revised abstracts go by e-mail to ernc@esportsresearch.net. Check that the form there stays open until 1 February, 12:59 German time. Extended by Tobi on 26 December 2026; the decisions stay on 15 March. If you publish a news post about it, tell Claude the address, so that the platform gets it too.
 
 **Waiting for answers from others**
@@ -226,7 +226,7 @@ Real submissions never go to Claude, staging or GitHub. Staging and the tests us
 - **R5-21 Privacy policy for submissions and review (about 30 minutes for you, plus the board).**
   1. When R5-20 is built, Claude gives you `docs/privacy-release-5.md`: a plain list of what the submission form and the review store, who sees it and when it is deleted.
   2. The board adds to the privacy policy: what the form stores and why; that the corresponding author types the co-authors' names and confirms that they agree; that reviewers see names and institutions (if question 1 is answered that way) and that authors never see who reviewed; that the e-mails repeat nothing typed; how long drafts, submissions, reviews and decisions are kept (question 4); that accepted abstracts are published with names and institutions; how to ask for deletion (write to ernc@esportsresearch.net).
-  3. The new sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 5 is live]".
+  3. The new sentences are in `docs/privacy-policy-draft.md` without a marker, because releases 1 to 6 and 8 go live together.
   4. Type `/done R5-21`. Must be done before release 5 goes live.
 - **R5-22 The review rules and the conflict-of-interest sentence (about 30 minutes for the conference committee).**
   1. The committee confirms the review rules of questions 1 and 2: two reviewers per abstract, what reviewers see, who sees the reviews.
@@ -281,7 +281,7 @@ Three things in this release are about real people, so they follow the same rule
 - **R4-24 Privacy policy for the conference pages (about 30 minutes for you, plus the board).**
   1. When R4-23 is built, Claude gives you `docs/privacy-release-4.md`: a plain list of what the conference pages store, who sees it and when it is deleted.
   2. The board adds to the privacy policy: that the abstracts show the names and institutions of their authors as published in the Book of Abstracts, and how an author asks for a correction or removal (write to ernc@esportsresearch.net); that a recording and its transcript are shown only with the presenters' agreement, and YouTube or Twitch set their cookies only after "Play here"; that a member's personal agenda is kept in the account, seen only by the member, and deleted 90 days after the conference (or when the membership ends); that a visitor's agenda stays in their own browser and is never sent to ERN unless they press a button; that the calendar file holds no names.
-  3. The new sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 4 is live]".
+  3. The new sentences are in `docs/privacy-policy-draft.md` without a marker, because releases 1 to 6 and 8 go live together.
   4. Type `/done R4-24`. Must be done before release 4 goes live.
 - **R4-25 Sponsors: logos, levels and their agreement (spread over the weeks before the conference).**
   1. Confirm the five sponsor levels, or tell Claude other names: Host, Partner, Main sponsor, Sponsors, Supporters. **Confirmed 21 December 2026.**
@@ -335,7 +335,7 @@ The platform collects no date of birth, postal address or phone number, although
   1. When R8-22 is built, Claude gives you `docs/privacy-release-8.md`: a plain list of what release 8 stores, who sees it and when it is deleted.
   2. The board writes section 5 of the privacy policy from it (the draft in `docs/privacy-policy-draft.md` is updated by R8-22), and adds: the kind of membership and the honorary mark; the switch for invitations by post; that the member export now holds e-mail addresses; the profile photo (optional, members only, on About Us only with the member's own switch); that attendance lists with names, and the names and counts of candidates, are kept as long as the association exists, also after a member leaves; what happens to an About Us entry when a former board member leaves (question 5).
   3. Confirm or change the keeping period Claude proposed for e-mails to all members (2 years; invitations as long as their assembly). **Confirmed 26 December 2026.**
-  Where to start: `docs/privacy-release-8.md` is written (R8-22). Part 8 lists the points the board decides. In the draft policy, every new sentence for release 8 carries the marker "[applies once release 8 is live]", and the periods not yet confirmed carry "[proposed: the board confirms]". Two new placeholders (30 and 31) are at the top of the draft.
+  Where to start: `docs/privacy-release-8.md` is written (R8-22). Part 8 lists the points the board decides. The new sentences are in `docs/privacy-policy-draft.md` without a marker, because releases 1 to 6 and 8 go live together. The periods not yet confirmed carry "[proposed: the board confirms]". Two new placeholders (30 and 31) are at the top of the draft.
   4. Type `/done R8-23`. Must be done before release 8 goes live.
 - **R8-24 The statutes check (about one hour for the board).** Claude's summary of the statutes is a working summary; the German text is binding. Please check these points against it and tell Claude the answers (they are not secrets):
   1. **The 14 days (§ 13 (4)).** The platform refuses to send an invitation unless 14 whole days lie between the day it is sent and the day of the assembly (so: sent on 1 March, assembly on 16 March at the earliest). Is that the right reading, or is one day less enough?
@@ -362,7 +362,7 @@ The platform collects no date of birth, postal address or phone number, although
 - **R8-29 Release check with a trial vote (about two hours for the tester, 30 minutes for the board).**
   1. Start the upload to staging.
   2. Give the tester the admin role on staging, and set up two more staging accounts for them (an ordinary and an extraordinary member). Staging sends real e-mail: the tester uses e-mail addresses of their own and invented names.
-  3. The tester works through `docs/checks/release-8.md` and sends you the filled-in sheet. Pass it to Claude. The check needs **two sittings**: an assembly can only be invited at least 15 days ahead (the day of sending does not count) and only started on its own date. So the first sitting prepares and invites, the second (on the assembly date you pick) runs the assembly. Before the first sitting, also set up the invented members the sheet names (D, E, F, G and I: invented names, ordinary members, "(example)" after their institutions, no real mailbox needed, e-mail addresses at the reserved domain example.org such as `member-d@example.org`), and one open membership application from an invented person (task 1 approves it). "Become a member" takes at most five applications an hour from one internet connection: do them in two rounds, or let some people apply from another connection (a phone without Wi-Fi).
+  3. The tester works through `docs/checks/release-8.md` and sends you the filled-in sheet. Pass it to Claude. The check needs **two sittings**: an assembly can only be invited at least 15 days ahead (the day of sending does not count) and only started on its own date. So the first sitting prepares and invites, the second (on the assembly date you pick) runs the assembly. Before the first sitting, also load the example data (`docs/DEPLOY.md`, "Example data"): it holds the members D, E, F, G and I that the sheet names. Do not press "remove" before the second sitting is finished. And send one membership application from an invented person through "Become a Member" (task 1 approves it; at most five applications an hour from one internet connection).
   4. **Trial vote among the board:** each board member who takes part applies on staging with their own e-mail address (invented names are fine), and you approve them as ordinary members before the first sitting (approved later, they show on "Invite in writing" instead of getting the invitation). The trial vote takes place in the second sitting, on the assembly date, while the tester's assembly is in session: the tester runs one question and one election. Afterwards, look at the admin pages together: nobody should be able to tell who voted what. Tell Claude anything that felt unclear.
   5. Remove the board members' staging accounts afterwards with "End membership", if they want.
   6. Type `/done R8-29`.
@@ -399,7 +399,7 @@ The press part reads the public news feeds of press websites. No member data goe
 - **R6-15 Privacy policy for release 6 (about 30 minutes for you, plus the board).**
   1. When R6-14 is built, Claude gives you `docs/privacy-release-6.md`: a plain list of what this release stores, who sees it and when it is deleted.
   2. The board adds to the privacy policy: that members can get e-mails about their saved searches, how often, that the e-mail goes only to their own address and names their own searches, and that one click stops them without signing in; that the platform reads the public news feeds of the chosen press websites once a day and keeps only headlines with their links, dates and sources for 12 months; that opening a headline takes the member to that website, which then sees the visit; that the events page works out the visitor's own time in the browser only.
-  3. The new sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 6 is live]".
+  3. The new sentences are in `docs/privacy-policy-draft.md` without a marker, because releases 1 to 6 and 8 go live together.
   4. Type `/done R6-15`. Must be done before release 6 goes live.
 - **R6-16 The press sources and their terms (about one hour for the board, spread over a week).**
   1. The board chooses the press websites whose headlines members should see. The mockup names The Esports Radar and The Esports Advocate. At most ten. **Chosen 21 December 2026:** The Esports Advocate, to start (see step 3).

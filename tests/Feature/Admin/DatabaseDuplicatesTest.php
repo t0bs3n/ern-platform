@@ -125,6 +125,20 @@ class DatabaseDuplicatesTest extends TestCase
             ->assertSee('an entry cannot be merged with itself.')->assertDontSee('Keep this one');
     }
 
+    public function test_two_entries_that_differ_only_in_journal_and_address_can_be_told_apart(): void
+    {
+        $a = $this->entry('Stress in esports', 'Scholz, T.', 2022, ['venue' => 'Journal One (example)', 'url' => 'https://example.org/one']);
+        $b = $this->entry('Stress in esports', 'Scholz, T.', 2022, ['venue' => 'Journal Two (example)']);
+
+        $this->actingAs($this->lead)->get(route('admin.database.duplicates.compare', [$a->id, $b->id]))->assertOk()
+            ->assertSee('<dt>Address</dt><dd>https://example.org/one</dd>', false)->assertSee('<dt>Address</dt><dd>None</dd>', false)
+            ->assertSee('/database/'.$a->slug.'<', false)->assertSee('/database/'.$b->slug.'<', false)
+            ->assertDontSee('<dd>manual</dd>', false);
+        $this->fresh()->actingAs($this->lead)->get(route('admin.database.duplicates.confirm', [$a->id, $b->id]))->assertOk()
+            ->assertSee('(Scholz, T., 2022, Journal Two (example)), /database/'.$b->slug.'</dd>', false)
+            ->assertSee('(Scholz, T., 2022, Journal One (example)), /database/'.$a->slug.'</dd>', false);
+    }
+
     public function test_titles_and_authors_are_escaped_on_all_three_pages(): void
     {
         $a = $this->entry('Stress <script>alert(1)</script>', 'Scholz <b>T</b>.', 2022);

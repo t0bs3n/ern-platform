@@ -30,6 +30,7 @@ class SubmissionAbstractController extends Controller
         return view('admin.conference.submissions.abstracts', [
             'conference' => $conference,
             'waiting' => AbstractFromSubmission::count($conference, $request->user()),
+            'ownWaiting' => AbstractFromSubmission::ownWaiting($conference, $request->user()),
         ]);
     }
 

@@ -15,8 +15,8 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * The member overview (R1-14): the member's own status, ERN notices, the next events and the roles.
- * Saved items, new articles and the press come with later releases.
+ * The member overview (R1-14): the member's own status, ERN notices, the next events, the roles, and the number of new
+ * articles and press headlines.
  */
 class MemberAreaController extends Controller
 {

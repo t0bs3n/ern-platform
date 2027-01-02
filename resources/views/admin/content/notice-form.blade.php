@@ -15,9 +15,9 @@
                 <a class="x-link" href="{{ route('admin.tab', 'content') }}">Back to the content</a>
             </div>
             <p class="x-small x-muted" style="margin:0">Notices are for signed-in members only. Never name candidates of a board election.</p>
-            <x-field name="kind" label="Label" :value="old('kind', $notice->kind)" help="For example: General Assembly, Board election, Association" />
-            <x-field name="title" label="Title" :value="old('title', $notice->title)" />
-            <x-textarea name="body" label="Text" rows="6" :value="old('body', $notice->body)" help="Markdown: **bold**, - for a list, [text](address) for a link." />
+            <x-field name="kind" label="Label" mark="required" :value="old('kind', $notice->kind)" help="For example: General Assembly, Board election, Association" />
+            <x-field name="title" label="Title" mark="required" :value="old('title', $notice->title)" />
+            <x-textarea name="body" label="Text" mark="required" rows="6" :value="old('body', $notice->body)" help="Markdown: **bold**, - for a list, [text](address) for a link." />
             <fieldset class="x-fieldset" id="f-status" @error('status') aria-describedby="f-status-err" @enderror>
                 <legend>Status</legend>
                 @foreach ([\App\Models\Notice::DRAFT => 'Draft: only editors see it', \App\Models\Notice::PUBLISHED => 'Published: members see it'] as $value => $text)

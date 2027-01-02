@@ -41,7 +41,7 @@ class MemberSeeder extends Seeder
     ];
 
     /**
-     * R8-01: most invented members are ordinary, so that staging shows every case: two extraordinary, one honorary
+     * R8-01: most invented members are ordinary, so that a local copy shows every case: two extraordinary, one honorary
      * (Lukas, who is also ordinary) and one not set (Grace, a null value).
      */
     private const KINDS = [

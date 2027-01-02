@@ -23,7 +23,7 @@ use Illuminate\View\View;
  */
 class MemberMailingSendController extends Controller
 {
-    public const OFF_MESSAGE = 'Sending is switched off: the mail settings are not complete.';
+    public const OFF_MESSAGE = MailingSender::OFF_MESSAGE;
 
     public const NO_MEMBERS_MESSAGE = 'There are no members to send it to.';
 

@@ -35,6 +35,9 @@
 
 <div class="x-card x-stack" style="gap:.75rem">
     <p style="margin:0"><strong>{{ \App\Assembly\AssemblyRecord::countLine($counts) }}</strong></p>
+    @if ($record['madeOrdinary'] !== null)
+        <p class="x-small" style="margin:0">{{ $record['madeOrdinary'] }}</p>
+    @endif
     @if ($record['counted']->isEmpty())
         <p class="x-small" style="margin:0">Nobody is on the attendance list.</p>
     @else

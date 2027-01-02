@@ -29,7 +29,7 @@ class MemberMailingFailure extends Model
 
     public $timestamps = false;
 
-    protected $guarded = [];
+    protected $guarded = ['*'];
 
     /** @return BelongsTo<MemberMailing, $this> */
     public function mailing(): BelongsTo

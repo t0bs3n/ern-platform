@@ -77,24 +77,13 @@ final class MaterialsAcceptance
      */
     public static function items(LectureProposal $proposal): array
     {
-        $accepted = $proposal->materials_accepted_at;
-        $items = [];
-        foreach (SpeakerMaterials::ITEMS as $item => $label) {
-            $at = $item === SpeakerMaterials::SLIDES
-                ? (SpeakerMaterials::hasSlides($proposal) ? $proposal->slides_uploaded_at : null)
-                : $proposal->{SpeakerMaterials::TEXTS[array_search($item, SpeakerMaterials::ITEM_OF, true)]};
-            if ($at !== null && ($accepted === null || $at > $accepted)) {
-                $items[] = $item;
-            }
-        }
-
-        return $items;
+        return SpeakerMaterials::changedSince($proposal, $proposal->materials_accepted_at);
     }
 
     /**
      * Accepts the materials the speaker sent. `$seenSentAt` is the Unix time of "sent for review" as the page showed it.
      *
-     * @return array{replaced: ?string, items: list<string>} `replaced` is a draft-only file that the caller deletes after the commit (this method does it already).
+     * @return array{replaced: ?string, items: list<string>} `replaced` is the draft-only file that was replaced; it is deleted here after the commit.
      *
      * @throws ProposalRefused
      */

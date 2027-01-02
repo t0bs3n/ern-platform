@@ -36,9 +36,13 @@ SAVED=""
 
 artisan() { (cd "$ROOT/releases/$RELEASE" && "$PHP_BIN" artisan "$@"); }
 
-check_php() {
+check_php_version() {
     "$PHP_BIN" -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);' \
         || stop "PHP_BIN ($PHP_BIN) is not PHP 8.3 or newer. Set the PHP_BIN variable on GitHub (docs/DEPLOY.md)."
+}
+
+check_php() {
+    check_php_version
     # One call for the extensions: 1 means no intl, 3 means no fileinfo (the slides of the teaching units are checked
     # by their content, R3-05), 4 means no zip (the teaching package is built with ZipArchive, R3-09), 5 means no gd
     # (profile photos and news images are made again with GD, R8-17), 6 means no exif (phone photos are turned upright
@@ -366,7 +370,9 @@ on_failed_rollback() {
 }
 
 rollback() {
-    # Before anything else: going back ends the maintenance page.
+    # Only the version: a missing extension is no reason to refuse going back. Without this, the lock would be blamed for a wrong PHP_BIN.
+    check_php_version
+    # Before anything on the site changes: going back ends the maintenance page.
     take_the_lock
     check_target
     if restore_unfinished; then

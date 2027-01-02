@@ -221,7 +221,7 @@ class ContentEditingTest extends TestCase
         ])->assertSessionHasErrors(['body' => 'Images from other websites cannot be shown. Use the image field instead.']);
         $this->actingAs($editor)->post('/admin/content/pages', [
             'title' => 'x', 'slug' => 'x', 'body' => '![pixel](//tracker.example/p.png)',
-        ])->assertSessionHasErrors('body');
+        ])->assertSessionHasErrors(['body' => 'Images from other websites cannot be shown.']);
 
         // Even if one is in the database already, it is not shown.
         $html = (string) $this->makeNews(['body' => '![A pixel](https://tracker.example/p.png) and ![Our logo](/img/logo.png)'])->bodyHtml();

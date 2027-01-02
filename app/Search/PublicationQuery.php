@@ -16,9 +16,9 @@ final class PublicationQuery
     /** Every word is one more condition on every entry, so a visitor cannot ask for a hundred of them (R1-72). */
     public const MAX_WORDS = 10;
 
-    /** Year bands of the mockup (js/30-db.js, YEARS): key => [from, to, label]. */
+    /** Year bands of the mockup (js/30-db.js, YEARS): key => [from, to, label]. The newest one is open, so its label names no last year. */
     public const YEARS = [
-        'recent' => [2024, 9999, '2024 to 2026'],
+        'recent' => [2024, 9999, 'since 2024'],
         'y20' => [2020, 2023, '2020 to 2023'],
         'y10' => [2010, 2019, '2010 to 2019'],
         'early' => [0, 2009, 'before 2010'],

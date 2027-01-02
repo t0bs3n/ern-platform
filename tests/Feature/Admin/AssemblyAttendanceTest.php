@@ -323,7 +323,7 @@ class AssemblyAttendanceTest extends TestCase
             ->assertDontSee('Zoe Searchable')->assertDontSee('Zia Searchable')->assertDontSee('Zak Searchable');
         // Zan is on the list (the table), but is not offered as a hit again.
         $this->assertSame(1, substr_count($response->getContent(), 'name="member"'));
-        $this->actingAs($this->admin)->get($page.'?q=%25')->assertOk()->assertSee('No member found.');
+        $this->actingAs($this->admin)->get($page.'?q=%25')->assertOk()->assertSee('No member found who is not on the list already.');
         $this->actingAs($this->admin)->get($page.'?q[]=x')->assertOk();
     }
 

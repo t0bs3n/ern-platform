@@ -88,7 +88,7 @@ final class ReviewerAssignment
                     ContentLog::write(ContentLog::KIND_SUBMISSION, ContentLog::UNASSIGNED, $by->id, $locked->id);
                 }
             }
-            $free = Submission::MAX_REVIEWERS - self::placesTaken($reviews->filter(fn (SubmissionReview $review) => ! $review->isStale()));
+            $free = Submission::MAX_REVIEWERS - self::placesTaken($reviews);
             if ($free <= 0) {
                 throw new ReviewerAssignmentException(self::FULL);
             }

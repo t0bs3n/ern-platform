@@ -201,7 +201,8 @@ final class MemberImportFile
         return $values;
     }
 
-    private static function addressable(string $email): bool
+    /** Whether an e-mail can be sent to this address. The kinds file (MembershipKindsFile) asks the same. */
+    public static function addressable(string $email): bool
     {
         try {
             new Address($email);

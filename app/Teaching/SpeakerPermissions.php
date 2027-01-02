@@ -100,7 +100,7 @@ final class SpeakerPermissions
      * The whole save for a controller: validates the post, changes under the lock and, after the commit, deletes the
      * slides files that were dropped. Both routes (member and private link) call this and nothing else.
      *
-     * @return array{result: 'invalid'|'refused'|'saved', validator: ValidatorContract, errors: array<string, string>}
+     * @return array{result: 'invalid'|'refused'|'same'|'saved', validator: ValidatorContract, errors: array<string, string>}
      */
     public static function submit(int $proposalId, array $input, ?int $actorId): array
     {
@@ -111,7 +111,8 @@ final class SpeakerPermissions
         $valid = $validator->validated();
         $changed = self::change($proposalId, self::wantedFrom($valid), (string) $valid['perm_stamp'], $actorId);
         if ($changed['errors'] !== []) {
-            return ['result' => 'refused', 'validator' => $validator, 'errors' => $changed['errors']];
+            // Pressing the button without a change is no mistake, so it gets a plain sentence and no red box (R1-97).
+            return ['result' => in_array(UnitPermissions::NOTHING_CHANGED, $changed['errors'], true) ? 'same' : 'refused', 'validator' => $validator, 'errors' => $changed['errors']];
         }
         // After the commit, so that a file is never deleted and a line never written for a change that was rolled back.
         WithdrawalRecord::appendSafely($changed['withdrawals']);
@@ -125,18 +126,18 @@ final class SpeakerPermissions
      * Saves what the speaker wants, or says why not. One transaction; the files are deleted by the caller after it.
      *
      * @param  array<string, bool>  $wanted  keyed by the unit's column names (PermissionTexts::LABELS)
-     * @return array{errors: array<string, string>, stale: bool, unitFiles: list<string>, proposalFiles: list<string>, withdrawals: list<array{0: string, 1: int, 2: int, 3: string, 4: string}>}
+     * @return array{errors: array<string, string>, unitFiles: list<string>, proposalFiles: list<string>, withdrawals: list<array{0: string, 1: int, 2: int, 3: string, 4: string}>}
      */
     public static function change(int $proposalId, array $wanted, string $stamp, ?int $actorId): array
     {
-        $none = ['errors' => [], 'stale' => false, 'unitFiles' => [], 'proposalFiles' => [], 'withdrawals' => []];
+        $none = ['errors' => [], 'unitFiles' => [], 'proposalFiles' => [], 'withdrawals' => []];
 
         return DB::transaction(function () use ($proposalId, $wanted, $stamp, $actorId, $none): array {
             $proposal = LectureProposal::query()->whereKey($proposalId)->lockForUpdate()->firstOrFail();
-            $fail = fn (string $message, bool $stale = false): array => ['errors' => ['permissions' => $message], 'stale' => $stale] + $none;
+            $fail = fn (string $message): array => ['errors' => ['permissions' => $message]] + $none;
 
             if (! hash_equals(self::fingerprint($proposal), $stamp)) {
-                return $fail(self::STALE, true);
+                return $fail(self::STALE);
             }
             if (($wanted['permission_slides_adapt'] ?? false) && ! ($wanted['permission_slides_share'] ?? false)) {
                 return $fail(UnitPermissions::ADAPT_NEEDS_SHARE);

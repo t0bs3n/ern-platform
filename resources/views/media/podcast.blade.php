@@ -13,7 +13,7 @@
         <div class="x-cols">
             <div class="x-prose" style="font-size:1rem">
                 {{ $intro?->bodyHtml() }}
-                <p>To take part, write to the host at {{ $podcast['contact'] }} or reach out on the <a href="https://discord.gg/N9TbYD74e8" target="_blank" rel="noopener noreferrer">ERN Discord<span class="x-vh"> (opens in a new tab)</span></a>.</p>
+                <p>To take part, write to the host at {{ $podcast['contact'] }} or reach out on the <a href="{{ config('ern.discord') }}" target="_blank" rel="noopener noreferrer">ERN Discord<span class="x-vh"> (opens in a new tab)</span></a>.</p>
             </div>
             <aside class="x-card">
                 <dl class="x-facts x-small" style="border-top:0">

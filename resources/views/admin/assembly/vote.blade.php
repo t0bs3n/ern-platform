@@ -7,7 +7,6 @@
     $chosenTopic = old('topic', $vote?->topic ?? \App\Assembly\VoteTopic::General->value);
     $chosenTopic = \App\Assembly\VoteTopic::tryFrom(is_string($chosenTopic) ? $chosenTopic : '') ?? \App\Assembly\VoteTopic::General;
     $action = $isNew ? route('admin.assembly.votes.store', [$assembly, 'kind' => $kind]) : route('admin.assembly.votes.update', [$assembly, $vote]);
-    $searchAction = $isNew ? '' : route('admin.assembly.votes.edit', [$assembly, $vote]);
     $heading = $isNew ? ($election ? 'Add an election' : 'Add a question') : $vote->title;
     $nextPlace = $election && ! $isNew && $vote->places !== null ? (int) $vote->places : null;
 @endphp
@@ -24,7 +23,7 @@
         </div>
 
         @if (session('status'))
-            <div class="x-card" role="status"><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
+            <div class="x-card" role="status" data-follow-jump><p class="x-small" style="margin:0">{{ session('status') }}</p></div>
         @endif
         @if ($errors->has('vote'))
             <div class="x-card" role="alert"><p class="x-small" style="margin:0">{{ $errors->first('vote') }}</p></div>

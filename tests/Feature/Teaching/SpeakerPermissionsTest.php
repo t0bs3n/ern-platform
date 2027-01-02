@@ -274,10 +274,10 @@ class SpeakerPermissionsTest extends TestCase
         $this->assertSame(0, TeachingLog::count());
     }
 
-    public function test_nothing_changed_is_refused(): void
+    public function test_nothing_changed_is_said_without_a_red_box(): void
     {
         [$p, $token] = $this->scheduled();
-        $this->submit($p, [], null, [], $token)->assertSessionHasErrors(['permissions' => 'Nothing changed.'], null, 'permissions'.$p->id);
+        $this->submit($p, [], null, [], $token)->assertSessionHasNoErrors()->assertSessionHas('status', 'Nothing changed.');
         $this->assertSame(0, TeachingLog::count());
     }
 

@@ -52,8 +52,6 @@ class RestoreBackup extends Command
 {
     use ConfirmableTrait;
 
-    private const NAME = '/^db-\d{4}-\d{2}-\d{2}-\d{6}\.sql\.gz$/';
-
     /** Clean-up steps that ended with an error code. @var list<string> */
     private array $failedCleanUps = [];
 
@@ -95,9 +93,9 @@ class RestoreBackup extends Command
             return self::FAILURE;
         }
         if ($file === 'latest') {
-            $file = collect($disk->files())->filter(fn ($f) => preg_match(self::NAME, $f))->sort()->last() ?? '';
+            $file = collect($disk->files())->filter(fn ($f) => preg_match(BackupDatabase::FILE_PATTERN, $f))->sort()->last() ?? '';
         }
-        if (! preg_match(self::NAME, $file) || ! $disk->exists($file)) {
+        if (! preg_match(BackupDatabase::FILE_PATTERN, $file) || ! $disk->exists($file)) {
             $this->error('There is no such backup. Nothing was changed.');
 
             return self::FAILURE;
@@ -189,7 +187,7 @@ class RestoreBackup extends Command
             return self::FAILURE;
         }
         // The file that was just made, not simply the newest name: a clock that was wrong once can have left a later one.
-        $safety = $nothing ? null : collect($disk->files())->diff($had)->filter(fn ($f) => preg_match($wasDown || $nobody ? BackupDatabase::UNSURE_PATTERN : self::NAME, $f))->sort()->last();
+        $safety = $nothing ? null : collect($disk->files())->diff($had)->filter(fn ($f) => preg_match($wasDown || $nobody ? BackupDatabase::UNSURE_PATTERN : BackupDatabase::FILE_PATTERN, $f))->sort()->last();
         // Without a new file there is no way back, and the database is not emptied (R1-93).
         if (! $nothing && $safety === null) {
             $this->reopen($wasDown);
@@ -371,7 +369,7 @@ class RestoreBackup extends Command
         if ($hidden > 0) {
             $this->warn('What some members had switched off is lost, so everything of theirs is hidden now: photo on About Us, directory, Discord name, messages from members and link to the atlas. Members changed: '.$hidden.'. Tell the members today to switch on again under "My details" what they want to show.');
         }
-        $this->warn('E-mail addresses that members changed after the backup are back to the old ones, and a new password link would go there. Ask the members today to check their address under "My profile".');
+        $this->warn('E-mail addresses that members changed after the backup are back to the old ones, and a new password link would go there. Ask the members today to check their address under "My details".');
         $this->info('E-mails to all members that were going out and are stopped now: '.$stoppedMailings.'. Tell the members again if one is missing.');
         $this->info('Votes that were open in the backup and are canceled now: '.$canceledVotes.'. Hold them again.');
         $this->info('Votes that were closed in the backup are confirmed now with their counts: '.$confirmedVotes.'.');

@@ -52,13 +52,7 @@
                     </li>
                 @endforeach
             </ul>
-            @if ($waiting->hasPages())
-                <nav class="news-pagination" aria-label="Queue pages">
-                    @if (! $waiting->onFirstPage())<a class="page-numbers" href="{{ $waiting->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $waiting->currentPage() }}</span>
-                    @if ($waiting->hasMorePages())<a class="page-numbers" href="{{ $waiting->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$waiting" label="Queue pages" />
         @endif
 
         @if ($decided->isNotEmpty())
@@ -92,13 +86,7 @@
                     </li>
                 @endforeach
             </ul>
-            @if ($decided->hasPages())
-                <nav class="news-pagination" aria-label="Decided pages">
-                    @if (! $decided->onFirstPage())<a class="page-numbers" href="{{ $decided->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $decided->currentPage() }}</span>
-                    @if ($decided->hasMorePages())<a class="page-numbers" href="{{ $decided->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$decided" label="Decided pages" />
         @endif
 
         @include('admin.database._classifier-status', ['classifier' => $classifier])

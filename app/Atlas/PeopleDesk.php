@@ -242,6 +242,7 @@ final class PeopleDesk
         }, self::TRIES);
     }
 
+    /** The one rule for "this person objected" on a loaded row. It needs the columns state and objected_at. */
     public static function objected(Researcher $person): bool
     {
         return $person->state === Researcher::OBJECTED || $person->objected_at !== null;

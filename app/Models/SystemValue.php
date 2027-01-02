@@ -59,6 +59,15 @@ class SystemValue extends Model
 
     public const DECISIONS_WAIT_UNTIL = 'decisions_wait_until';
 
+    /** The example data on staging (R1-96): per group the ids of what the button made, with commas. Never on live (ern:check-launch). */
+    public const EXAMPLE_CONFERENCE = 'example.conference';
+
+    public const EXAMPLE_UNITS = 'example.units';
+
+    public const EXAMPLE_EVENTS = 'example.events';
+
+    public const EXAMPLE_MEMBERS = 'example.members';
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;

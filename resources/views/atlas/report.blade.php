@@ -22,7 +22,7 @@
             @if ($errors->has('notice'))
                 <div class="x-notice" style="padding:0" role="alert"><x-icon name="x" /><div>{{ $errors->first('notice') }}</div></div>
             @endif
-            <form method="POST" action="{{ route('atlas.report.send') }}" class="x-form x-atlas-report" novalidate>
+            <form method="POST" action="{{ route('atlas.report.send') }}" class="x-form" novalidate>
                 @csrf
                 @if ($person)
                     <p>About: <strong>{{ $person->name }}</strong>@if (filled($person->institution)), {{ $person->institution }}@endif</p>

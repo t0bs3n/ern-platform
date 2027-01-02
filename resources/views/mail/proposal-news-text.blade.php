@@ -6,9 +6,9 @@ Hello,
 The status of your proposal is now: {{ $status }}.
 @endif
 
-Open “My lectures” with the link you got in your first e-mail from us: {{ $page }}
+Open “My lectures” with the newest link we sent you, or from the member area if you are a member.
 
-If you lost that link, press “Send me my link again” on that page.
+If you lost that link, open this page and press “Send me my link again”: {{ $page }}
 
 Questions? Write to the lecture team at {{ $team }}.
 

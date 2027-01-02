@@ -2,7 +2,7 @@
 
 Status: draft of 20 December 2026, written from the notes of release 5 and checked against the code (`docs/DATA_MODEL.md` "Release 5: Submissions and review" with every "As built" paragraph, `docs/DECISIONS.md` sections 2 and 4, the build notes `docs/briefs/R5-01.md` to `R5-14.md`, `R5-16.md` to `R5-19.md`, `R5-38.md` and `R5-39.md`, and the answers of Tobi of 13, 15 and 20 December 2026). It is a plain list, not policy text. The board turns it into the new text in the privacy policy (R5-21). Release 5 is not live. No real personal data was used: the list describes kinds of data, never people.
 
-The spreadsheet export of accepted abstracts for the Book of Abstracts (R5-15) was built on 22 December 2026. The matching sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 5 is live]".
+The spreadsheet export of accepted abstracts for the Book of Abstracts (R5-15) was built on 22 December 2026. The matching sentences are in `docs/privacy-policy-draft.md` without a marker, because releases 1 to 6 and 8 go live together.
 
 How to read it: where a point could not be confirmed in the code or in the notes, it is marked **[not confirmed]**. A keeping period the board has not yet confirmed is marked **[proposed: the board confirms]**. Points the board must decide are collected in part 9. Where the notes and the code disagreed, this list follows the code and says so in `docs/briefs/R5-20.md`.
 
@@ -85,7 +85,7 @@ When an abstract is accepted and the decision was sent, the conference team can 
 
 An abstract that was copied stays in the conference archive when its submission is deleted. If an admin deletes the abstract later, the button does not make it again (decided 20 December 2026).
 
-**[built, R5-15]** A spreadsheet export of the accepted, sent abstracts, in the layout of the release 4 import, for whoever lays out the Book of Abstracts. Content: the columns of the import layout only; never an e-mail address, a review, the text of a decision or the days. For the conference team and admins, ten times an hour at most; a person's own submission is not in their own file. The export is a file that lands on the downloader's computer. One log line (`exported`, the conference's number). The wording in the policy draft is marked "[applies once release 5 is live]".
+**[built, R5-15]** A spreadsheet export of the accepted, sent abstracts, in the layout of the release 4 import, for whoever lays out the Book of Abstracts. Content: the columns of the import layout only; never an e-mail address, a review, the text of a decision or the days. For the conference team and admins, ten times an hour at most; a person's own submission is not in their own file. The export is a file that lands on the downloader's computer. One log line (`exported`, the conference's number). The wording is in the policy draft without a marker.
 
 ### 1.7 A signed-in member's own page
 

@@ -38,19 +38,13 @@
                                 @if ($entry->status !== 'published')
                                     <span class="x-tag x-grey">{{ ucfirst($entry->status) }}</span>
                                 @endif
-                                <a class="btn btn-outline x-btn-sm" href="{{ route('admin.database.edit', $entry) }}">Edit<span class="x-vh"> {{ $entry->title }}</span></a>
+                                <a class="btn btn-outline x-btn-sm" href="{{ route('admin.database.edit', $entry) }}">{{ $entry->status === \App\Models\Publication::MERGED ? 'Open' : 'Edit' }}<span class="x-vh"> {{ $entry->title }}</span></a>
                             </div>
                         </div>
                     </li>
                 @endforeach
             </ul>
-            @if ($entries->hasPages())
-                <nav class="news-pagination" aria-label="Entry pages">
-                    @if (! $entries->onFirstPage())<a class="page-numbers" href="{{ $entries->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $entries->currentPage() }}</span>
-                    @if ($entries->hasMorePages())<a class="page-numbers" href="{{ $entries->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$entries" label="Entry pages" />
         @endif
     </div>
 @endsection

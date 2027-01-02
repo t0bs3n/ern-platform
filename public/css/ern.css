@@ -2,41 +2,24 @@
    The first two parts were changed here in several tasks, so do not copy the mockup files over them. */
 
 /*
-Theme Name: ERN Theme
-Theme URI: https://esportsresearch.net
-Author: ERN
-Author URI: https://esportsresearch.net
-Description: A modern WordPress theme for the Esports Research Network, featuring a clean design with purple accent colors and responsive layout.
-Version: 1.1.0
+The first part began as the stylesheet of the ERN WordPress theme. Its full header is in docs/mockup/theme.css.
 License: GNU General Public License v2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
-Text Domain: ern-theme
-Tags: modern, responsive, esports, research
 */
 
 /* Fonts: no external fonts (docs/DECISIONS.md). Inter and Outfit are used when the visitor has them, otherwise the system font. */
 
 /* CSS Variables */
 :root {
-  /* ERN Brand Purple from logo */
-  --ern-purple: 316 42% 39%;
-  --ern-purple-light: 316 42% 50%;
-  --ern-purple-dark: 316 42% 30%;
-  
   --background: 0 0% 100%;
   --foreground: 220 15% 15%;
 
   --card: 0 0% 100%;
-  --card-foreground: 220 15% 15%;
-
-  --popover: 0 0% 100%;
-  --popover-foreground: 220 15% 15%;
 
   --primary: 316 42% 39%;
   --primary-foreground: 0 0% 100%;
 
   --secondary: 220 14% 96%;
-  --secondary-foreground: 220 15% 15%;
 
   --muted: 220 14% 96%;
   --muted-foreground: 220 10% 45%;
@@ -44,18 +27,9 @@ Tags: modern, responsive, esports, research
   --accent: 316 42% 95%;
   --accent-foreground: 316 42% 30%;
 
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 0 0% 100%;
-
   --border: 220 13% 90%;
   --input: 220 13% 90%;
   --ring: 316 42% 39%;
-
-  --radius: 0.5rem;
-
-  /* Custom tokens */
-  --header-height: 4rem;
-  --section-spacing: 6rem;
 
   /* Hero section height - single source of truth so all pages match */
   --hero-height: 420px;
@@ -1136,18 +1110,6 @@ img {
   border-color: hsl(var(--primary));
 }
 
-.news-pagination .page-numbers.dots {
-  border: none;
-  background: transparent;
-  cursor: default;
-}
-
-.news-pagination .page-numbers.dots:hover {
-  border: none;
-  background: transparent;
-  color: hsl(var(--foreground));
-}
-
 .news-empty {
   text-align: center;
   padding: 3rem 1rem;
@@ -1924,8 +1886,8 @@ section[id="board"] .purple-filter {
 
 
 /* ------------------------------------------------------------------
-   Mockup additions. Everything above this line is the live ERN theme,
-   unchanged. The parts below reuse its tokens, radii, cards and buttons.
+   Mockup additions. Everything above this line comes from the ERN theme,
+   with changes. The parts below reuse its tokens, radii, cards and buttons.
    ------------------------------------------------------------------ */
 :root { --live: 0 72% 45%; --danger: 0 72% 40%; --hh: 4rem; }
 @media (min-width: 768px) { :root { --hh: 5rem; } }
@@ -1948,7 +1910,7 @@ h1[tabindex="-1"]:focus, main:focus { outline: none; }
 /* page containers take the full width of the column, so a scrolling row inside cannot widen the page */
 .site-main > .container-ern, .site-main > section > .container-ern { width: 100%; }
 
-/* ---------- what belongs to the mockup, not to the site ---------- */
+/* ---------- marks and switches of the mockup, not used on the site, and the skip link, which is used ---------- */
 .x-demo-tag { display: inline-block; flex: none; font-size: .625rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; line-height: 1.5; padding: .0625rem .4375rem; border-radius: .25rem; background: hsl(var(--foreground)); color: #fff; }
 .x-mockbar { background: hsl(var(--secondary)); border-bottom: 1px dashed hsl(220 10% 70%); font-size: .8125rem; color: hsl(var(--foreground) / .8); }
 .x-mockbar .container-ern { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; min-height: 2.5rem; padding-top: .25rem; padding-bottom: .25rem; }
@@ -1973,7 +1935,7 @@ h1[tabindex="-1"]:focus, main:focus { outline: none; }
 .x-skip { position: absolute; left: 1rem; top: -4rem; z-index: 80; padding: .625rem 1rem; border: 0; border-radius: .5rem; background: hsl(var(--primary)); color: #fff; font-weight: 600; cursor: pointer; }
 .x-skip:focus { top: calc(.5rem + env(safe-area-inset-top, 0px)); }
 
-/* ---------- header: sticky under the mockup bar, desktop menu from 1024px ---------- */
+/* ---------- header: sticky at the top, desktop menu from 68.75em ---------- */
 .site-header { position: sticky; top: env(safe-area-inset-top, 0px); left: auto; right: auto; background: hsl(var(--background)); border-bottom: 1px solid transparent; }
 .site-header.scrolled { background: hsl(var(--background) / .95); border-bottom-color: hsl(var(--border)); }
 .site-main { padding-top: 0; min-height: 70vh; }
@@ -2073,7 +2035,6 @@ a .x-ext, .btn .x-ext, .badge-circle .x-ext { width: .875rem; height: .875rem; f
 .x-tabs::-webkit-scrollbar { display: none; }
 .x-tab { flex: none; display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; padding: .625rem 1rem; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; font-size: .9375rem; font-weight: 500; color: hsl(var(--muted-foreground)); white-space: nowrap; cursor: pointer; }
 .x-tab:hover { color: hsl(var(--primary)); }
-.x-tab[aria-selected="true"] { color: hsl(var(--primary)); border-color: hsl(var(--primary)); font-weight: 600; }
 .x-tab small { font-size: .75rem; font-weight: 500; padding: .0625rem .4375rem; border-radius: 9999px; background: hsl(var(--secondary)); color: hsl(var(--foreground) / .7); }
 
 /* result lists: every row says on its right edge what a click does */
@@ -2090,14 +2051,13 @@ a.x-item-main:hover { opacity: 1; color: inherit; }
 .x-item-tags .x-tag { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .x-item-tags { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .625rem; }
 .x-item-side { flex: none; display: flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; margin: -.25rem -.375rem 0 0; border: 0; border-radius: .5rem; background: none; color: hsl(var(--muted-foreground)); }
-button.x-item-side { cursor: pointer; }
-button.x-item-side:hover { background: hsl(var(--accent)); color: hsl(var(--primary)); }
 .x-item-side svg { width: 1.125rem; height: 1.125rem; transition: transform .2s; }
 .x-item-main[aria-expanded="true"] + .x-item-side svg { transform: rotate(180deg); }
 .x-save[aria-pressed="true"] { color: hsl(var(--primary)); }
 .x-save[aria-pressed="true"] svg { fill: currentColor; }
 .x-detail { margin-top: .875rem; padding-top: .875rem; border-top: 1px solid hsl(var(--border)); font-size: .9375rem; }
 .x-detail p { margin-bottom: .625rem; }
+.x-pub .x-detail > .x-cite:first-child { margin-top: .875rem; }
 .x-cite { font-size: .875rem; padding: .75rem 1rem; border-radius: .5rem; background: hsl(var(--secondary)); overflow-wrap: anywhere; user-select: all; margin: 0; }
 .x-empty { padding: 2.5rem 1rem; text-align: center; color: hsl(var(--muted-foreground)); border: 1px dashed hsl(var(--border)); border-radius: .75rem; }
 .x-link { background: none; border: 0; padding: 0; color: hsl(var(--primary)); font-weight: 500; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
@@ -2154,7 +2114,7 @@ mark { background: hsl(var(--accent)); color: inherit; padding: 0 .125rem; borde
 .x-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, hsl(var(--primary) / .25), hsl(var(--primary) / .12)); pointer-events: none; }
 .action-card .x-lockline { margin-top: .75rem; }
 
-/* talks: stand-in for a video player */
+/* the page of an abstract with its references, and the frame of a video: the player loads only when the visitor starts it */
 .x-abstract h1 { font-size: 1.875rem; line-height: 1.2; margin-bottom: 1rem; overflow-wrap: break-word; }
 @media (min-width: 768px) { .x-abstract h1 { font-size: 2.25rem; } }
 .x-abstract-body h2 { font-size: 1.0625rem; margin: 1.5rem 0 .375rem; }
@@ -2172,9 +2132,6 @@ mark { background: hsl(var(--accent)); color: inherit; padding: 0 .125rem; borde
 .x-play { display: flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; border: 0; background: hsl(var(--primary)); color: #fff; cursor: pointer; box-shadow: 0 10px 15px -3px rgba(0,0,0,.3); transition: transform .2s; }
 .x-play:hover { transform: scale(1.06); }
 .x-play svg { width: 1.75rem; height: 1.75rem; margin-left: .25rem; }
-.x-video-bar { position: absolute; left: 0; right: 0; bottom: 0; height: .375rem; background: rgba(255,255,255,.25); }
-.x-video-bar i { display: block; height: 100%; width: 0; background: #d98cc6; animation: x-progress 40s linear forwards; }
-@keyframes x-progress { to { width: 100%; } }
 .x-video-top { position: absolute; left: 1rem; top: 1rem; right: 1rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; color: #fff; font-size: .8125rem; }
 .x-video-cap { font-size: .9375rem; max-width: 32rem; }
 .x-video-cap a { color: #fff; text-decoration: underline; }
@@ -2281,7 +2238,7 @@ a.x-tag:hover, a.x-tag:focus-visible { background: hsl(var(--primary)); color: h
 .x-ask-note .x-demo-tag { margin-top: .0625rem; }
 .x-toast { position: fixed; left: 50%; bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 70; width: max-content; max-width: calc(100vw - 2rem); padding: .75rem 1.125rem; border-radius: .625rem; background: hsl(var(--foreground)); color: #fff; font-size: .9375rem; box-shadow: 0 10px 15px -3px rgba(0,0,0,.2); }
 
-/* footer: four columns, and room at the end so the Ask button never covers a link */
+/* footer: four columns. The room at the end was made for the Ask button of the mockup, which the site does not have yet. */
 @media (min-width: 1024px) { .footer-grid { grid-template-columns: 2fr 1fr 1fr 1.4fr; } }
 .site-footer .container-ern { padding-bottom: 6rem; }
 .footer-links a { min-height: 1.75rem; }
@@ -2300,6 +2257,7 @@ a.x-tag:hover, a.x-tag:focus-visible { background: hsl(var(--primary)); color: h
 @media (max-width: 639px) {
   .x-ask { right: 0; left: 0; bottom: 0; width: 100%; height: min(34rem, calc(100vh - 3rem)); border-radius: 1rem 1rem 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .x-ask-btn { right: calc(1rem + env(safe-area-inset-right, 0px)); bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+  /* this distance, too, was made for the Ask button */
   .x-toast { bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)); }
   /* the theme stretches every .btn to full width on phones; small inline buttons stay compact */
   .btn.x-btn-sm, .x-chat-form .btn, .x-ask-form .btn { width: auto; padding: .625rem 1rem; }
@@ -2349,6 +2307,8 @@ a.action-link { min-height: 2.5rem; }
 .x-item { position: relative; }
 .x-item-main::after { content: ""; position: absolute; inset: 0; border-radius: .75rem; }
 .x-item-side, .x-detail { position: relative; z-index: 1; }
+/* A message that must be seen while the page is scrolled down (the open assembly). */
+.x-stays { position: sticky; top: calc(var(--hh) + .5rem + env(safe-area-inset-top, 0px)); z-index: 30; background: hsl(var(--background)); }
 span.x-item-side { pointer-events: none; }
 @supports selector(:has(a)) {
   .x-item-main:focus-visible { outline: none; }
@@ -2360,7 +2320,7 @@ div.action-card:hover, .conference-card:hover { transform: none; box-shadow: non
 div.action-card:hover .action-icon { background: hsl(var(--accent)); }
 div.action-card:hover .action-icon svg { color: hsl(var(--primary)); }
 .goal-item:hover { border-color: hsl(var(--border)); }
-/* links inside a sentence are underlined, so they do not rely on colour alone */
+/* links inside a sentence are underlined, so they do not rely on color alone */
 .x-u, #main p a:not(.btn):not(.badge-circle), #main label a, #main .x-empty a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
 
 /* Ernie, the assistant, and its owl */
@@ -2461,7 +2421,7 @@ button.x-cardbtn { text-align: left; font: inherit; color: inherit; cursor: poin
 .x-card .x-plaintable td, .x-plaintable td { overflow-wrap: break-word; }
 .x-plaintable th { font-weight: 600; color: hsl(var(--muted-foreground)); }
 ol.x-numbered { list-style: none; margin: 0; padding: 0; }
-/* conference: tabs under the hero, sponsors, submission, programme */
+/* conference: tabs under the hero, sponsors, submission, program */
 .x-tabwrap { padding-top: 1.5rem; }
 .x-aftertabs { padding-top: 2rem; }
 .x-sponsorband { padding: 1.5rem 0; border-top: 1px solid hsl(var(--border)); border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
@@ -2526,7 +2486,7 @@ div.x-item-main:hover .x-item-title { color: inherit; }
 .x-lq summary { display: inline-flex; align-items: center; min-height: 2.25rem; font-size: .875rem; }
 .x-subdetail { margin-top: 1rem; border-color: hsl(var(--primary) / .4); }
 .x-review { padding: .75rem 0; border-top: 1px solid hsl(var(--border)); }
-.x-anchor { scroll-margin-top: calc(var(--hh, 4.5rem) + 5rem); }
+.x-anchor { scroll-margin-top: 1rem; }
 .x-timeline { list-style: none; margin: 0; padding: 0 0 0 1.25rem; border-left: 2px solid hsl(var(--border)); display: grid; gap: 1rem; }
 .x-timeline li { position: relative; display: grid; gap: .125rem; font-size: .9375rem; }
 .x-timeline li::before { content: ""; position: absolute; left: calc(-1.25rem - 6px); top: .4rem; width: 10px; height: 10px; border-radius: 50%; background: hsl(var(--primary)); }

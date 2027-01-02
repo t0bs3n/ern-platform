@@ -12,6 +12,7 @@ For every task, write down one of these:
 Send the filled-in sheet to Tobi. He passes it to Claude, and each finding becomes a new task.
 
 ## Before you start
+- **One person does this sheet.** The conference TEST28 can be made only once.
 - You need the address of the staging site and its directory password. Tobi gives you both.
 - You need **six accounts** on staging, each with its own e-mail address that you or a second tester can read:
   - **T** has the roles "Conference team" and "Reviewer". T never reviews: the second role is needed for tasks 12 and 16.
@@ -21,8 +22,9 @@ Send the filled-in sheet to Tobi. He passes it to Claude, and each finding becom
   - **M** is a plain member with an invented name.
 - You need **two more e-mail addresses** without an account, here called **X** and **Y**, and later a third one, **Z**. Many mail providers accept `yourname+x@…` for this.
 - Use one browser window for each person, or sign out and in. The visitor without an account needs a browser in which nobody is signed in.
+- **Staging holds example data** when Tobi has loaded it: the past conference EXAMPLE26, two teaching units, two events and twelve members, all with "(example)" in the title or the institution. Leave them as they are, give these members no role, and do not report them as findings. Where this sheet says that a list shows only your own entries, example entries may stand there too.
 - **Only invented data.** Never use a real person's name or a real abstract. Write "(example)" after any institution or title that you invent.
-- **Staging starts without this conference.** The example data of the developers is never loaded there. So you first make an invented conference, `TEST28`. ERNC27 stays "the next conference", so TEST28 is not listed on the page "Conferences": open it by typing its address. There is no button to delete a conference: TEST28 stays on staging.
+- **The example data has no submissions.** So you first make an invented conference, `TEST28`. ERNC27 stays "the next conference", so TEST28 is not listed on the page "Conferences": open it by typing its address. There is no button to delete a conference: TEST28 stays on staging.
 - **The clock.** The conference uses New York time. A deadline "23:59" is early the next morning in Europe.
 
 ## Not part of this check
@@ -112,7 +114,7 @@ Sign in as E.
 |---|---|---|---|
 | 24 | **T:** in the list press "Create abstract drafts from the accepted submissions", then "Create the abstract drafts". Go back to the list, press "Download the accepted abstracts (CSV)". Open the file in Excel with "Data", "From Text/CSV" (comma, UTF-8), or in Numbers. In Excel do not double-click it: that can show everything in one column. | "Created 2 abstract drafts. Check each one before you publish it." T's own abstract is missing in both, and the page says so. The name of the file ends in `not-complete`. The file has two rows, with the revised text and without e-mail addresses. "Zoë Müller" and "Universität" look right. Delete the file afterwards. | `#admin` |
 | 25 | **T:** open TEST28-002 and look for "Delete this submission". **A:** open it, press the link, type the password if the site asks, and delete it. Open the link from Z's last e-mail. | T does not have the link. A reads what goes with it, then "The submission is deleted." The link does not work anymore. | none (new) |
-| 26 | **T:** open "Edit" at TEST28, take away the tick "Take submissions on this site" and save. **Visitor:** open ERNC27 and its tab "Submit". | **Until 31 January 2027** ERNC27's tab leads to the form on the current website. **This is the real form. Look at it, type nothing and send nothing.** The tab "Submit" of TEST28 leads there too until its own deadline. **After that day** it says "The call is closed." and since when, with the address for questions. | `#ernc27` (Submit) |
+| 26 | **T:** open "Edit" at TEST28, take away the tick "Take submissions on this site" and save. **Visitor:** open ERNC27 (if it does not stand under "Conferences", type `/conferences/ernc27` after the staging address) and its tab "Submit". | **Until 31 January 2027** ERNC27's tab leads to the form on the current website. **This is the real form. Look at it, type nothing and send nothing.** The tab "Submit" of TEST28 leads there too until its own deadline. **After that day** it says "The call is closed." and since when, with the address for questions. | `#ernc27` (Submit) |
 
 ## The e-mails
 

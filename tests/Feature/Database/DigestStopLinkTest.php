@@ -115,7 +115,7 @@ class DigestStopLinkTest extends TestCase
 
         $html = $this->get($this->address($token))->assertOk()
             ->assertSee('Stop the e-mails for your saved searches?')
-            ->assertSee('You get no more e-mails about new entries for any of your saved searches. Your searches stay in your library.')
+            ->assertSee('If you press the button, you get no more e-mails about new entries for any of your saved searches. Your searches stay in your library.')
             ->assertSee('Stop these e-mails')
             ->assertSee('<title>Stop e-mails', false)
             ->getContent();

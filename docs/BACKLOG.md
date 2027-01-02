@@ -532,7 +532,7 @@ From the security review of 6 December 2026 (`docs/briefs/SECURITY-REVIEW-2026-1
 
 ## Release 1 after the launch: security tasks
 
-The smaller points of the security review of 6 December 2026, approved by Tobi on 7 December 2026. They wait for the cutover (R1-23) and are then built as normal tasks. SEC-22 is closed: Tobi confirmed that the people named in `config/ern.php` and the team list agreed to be named.
+The smaller points of the security review of 6 December 2026, approved by Tobi on 7 December 2026. They were built before the cutover (R1-23), in December 2026. SEC-22 is closed: Tobi confirmed that the people named in `config/ern.php` and the team list agreed to be named.
 
 ### [x] R1-44 Role changes: check the admin again inside the lock (2026-12-22)
 - Model: opus
@@ -951,6 +951,25 @@ The smaller points of the security review of 6 December 2026, approved by Tobi o
 - Can: A member reads an abstract with one press from the list. The Database Lead keeps the page of the queue. Testers find sheets that fit the screen.
 - Do: The button "Read the abstract" (Tobi, 2 January 2027), the 19 findings of the review of staging and a moved DOI seen in the first real run, see `docs/briefs/R1-95.md`. One migration tidies abstracts that were loaded already.
 - Test: Every repair of the code has a test, with the roles that must not see the button.
+
+### [x] R1-96 Example data on staging, by a button (2027-01-02)
+- Model: opus
+- Needs: R1-95
+- Can: Testers see a filled platform: a past conference with abstracts and a program, teaching units, events and a member directory. Tobi loads and removes it with a button on GitHub.
+- Do: The command `ern:example-data` (trial, load, remove), the workflow "Example data on staging", a check before live, the check sheets. No migration.
+- Test: It refuses everywhere but on staging and where real members were imported. Loading twice changes nothing. Removing leaves everything a tester made. Nobody can sign in as an example member, and no e-mail goes to one.
+
+### [x] R1-97 What the dress rehearsal found (2027-01-02)
+- Needs: R1-96
+- Can: Testers get sheets that fit, and see what happened after every button.
+- Do: The findings of a rehearsal of all eight check sheets on copies of staging, see `docs/briefs/R1-97.md`. `docs/checks/README.md` says what must be there before the site is shared. No migration.
+- Test: Every repair of the code has a test.
+
+### [x] R1-98 Clean-up before the staging site is shared (2027-01-02)
+- Needs: R1-97
+- Can: Nothing new to see. The code and the documents are in order before others look at them.
+- Do: Duplicate rules in one place, unused code out, outdated comments and documents corrected, see `docs/briefs/R1-98.md`. No migration.
+- Test: Every group was compared with the version before, and reviewed.
 
 ## Release 2: Database
 

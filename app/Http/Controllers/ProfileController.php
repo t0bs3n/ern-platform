@@ -55,6 +55,8 @@ use Throwable;
  */
 class ProfileController extends Controller
 {
+    private const LEFT_MESSAGE = 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.';
+
     /** R5-42: with another address the platform would no longer know the submission as the member's own, and they could open its reviews. */
     public const OWN_SUBMISSION = 'Your address stays as it was. You belong to the review team, and another member submitted an abstract that carries your present address. With another address you could see who reviews it. You can change your address once that submission is deleted after the conference. Write to the board if you need it sooner.';
 
@@ -261,12 +263,10 @@ class ProfileController extends Controller
     {
         // An open request stays as it is: a repeat keeps the first date (the one-month clock) and sends nothing.
         if ($member->membership_end_requested_at !== null) {
-            return redirect()->route('members.profile')->with('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');
+            return redirect()->route('members.profile')->with('status', self::LEFT_MESSAGE);
         }
 
-        $admins = User::whereNotNull('approved_at')
-            ->whereHas('roles', fn ($query) => $query->where('role', Role::Admin->value))
-            ->get();
+        $admins = User::approvedAdmins()->get();
 
         $sent = 0;
         foreach ($admins as $admin) {
@@ -289,7 +289,7 @@ class ProfileController extends Controller
             ->update(['membership_end_requested_at' => $now, 'updated_at' => $now, 'researcher_id' => null]), 3);
         $member->refresh();
 
-        return redirect()->route('members.profile')->with('status', 'You have left ERN. The board confirms it by e-mail. Within one month your account is anonymized.');
+        return redirect()->route('members.profile')->with('status', self::LEFT_MESSAGE);
     }
 
     /** Everything the platform stores about the member, as a JSON file. Built from a fixed list of fields. */

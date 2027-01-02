@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -130,6 +131,24 @@ final class SubmissionForm
     public static function wordCount(array $typed): int
     {
         return WordCount::of(array_map(fn (int $n) => (string) $typed['sub_s'.$n], range(0, 5)), (string) $typed['sub_references']);
+    }
+
+    /** True when a title, a section or a reference is typed. @param array<string, mixed> $typed */
+    public static function hasText(array $typed): bool
+    {
+        return trim((string) $typed['sub_title']) !== '' || self::wordCount($typed) > 0;
+    }
+
+    /** A refused day box ("sub_days.2") is the message of the whole list, which the page marks once. */
+    public static function onePerGroup(MessageBag $errors): MessageBag
+    {
+        $grouped = [];
+        foreach ($errors->messages() as $key => $messages) {
+            $key = str_starts_with($key, 'sub_days.') ? 'sub_days' : $key;
+            $grouped[$key] ??= $messages;
+        }
+
+        return new MessageBag($grouped);
     }
 
     /**
@@ -498,21 +517,7 @@ final class SubmissionForm
     /** The same array for a stored (or unsaved) submission: R5-07 and R5-09 call this. */
     public static function shownOf(Submission $submission, int $limit): array
     {
-        $typed = [
-            'sub_title' => (string) $submission->title,
-            'sub_format' => (string) $submission->format,
-            'sub_strand' => (string) $submission->strand,
-            'sub_name' => (string) $submission->author_name,
-            'sub_affiliation' => (string) $submission->affiliation,
-            'sub_coauthors' => (string) $submission->coauthors,
-            'sub_references' => (string) $submission->reference_list,
-            'sub_keywords' => (string) $submission->keywords,
-        ];
-        foreach (SubmissionWindow::HEADINGS as $n => $heading) {
-            $typed['sub_s'.$n] = $submission->sectionText($heading);
-        }
-
-        return self::shown($typed, $limit);
+        return self::shown(self::typedOf($submission), $limit);
     }
 
     /**

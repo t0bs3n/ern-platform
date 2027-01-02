@@ -33,8 +33,6 @@ class DatabaseAdminController extends Controller
     /** The columns the edit form shows and saves (R2-30). */
     public const FORM_COLUMNS = ['type', 'title', 'authors', 'year', 'language', 'venue', 'doi', 'url', 'method', 'open_access', 'summary', 'abstract', 'keywords'];
 
-    private const DOI_TAKEN = 'Another entry has this DOI already.';
-
     public function entries(Request $request): View
     {
         $q = mb_substr(trim((string) (is_string($request->query('q')) ? $request->query('q') : '')), 0, 200);
@@ -137,7 +135,7 @@ class DatabaseAdminController extends Controller
             // Somebody else added the same article between the check of the form and the save. The index is
             // named in the message: MySQL and MariaDB give its key name, SQLite the column.
             return back()->withInput()->withErrors(preg_match('/publications_doi_unique|publications\.doi\b/', $e->getMessage())
-                ? ['doi' => self::DOI_TAKEN]
+                ? ['doi' => DatabaseEntryRequest::DOI_TAKEN]
                 : ['title' => 'Not added, because somebody else added an entry at the same moment. Please try again.']);
         }
         $request->session()->forget(self::FETCHED);
@@ -171,7 +169,7 @@ class DatabaseAdminController extends Controller
                 }
             }, 3);
         } catch (UniqueConstraintViolationException) {
-            return back()->withInput()->withErrors(['doi' => self::DOI_TAKEN]);
+            return back()->withInput()->withErrors(['doi' => DatabaseEntryRequest::DOI_TAKEN]);
         }
 
         return redirect()->route('admin.database.edit', $publication)->with('status', $belongs ? 'Saved. The work is public and counts as reviewed.' : 'Saved.');

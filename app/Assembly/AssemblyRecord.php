@@ -23,7 +23,8 @@ final class AssemblyRecord
      *     removed: Collection<int, AssemblyAttendance>,
      *     counts: array{total: int, ordinary: int, extraordinary: int, unset: int},
      *     votes: Collection<int, AssemblyVote>,
-     *     unconfirmed: int
+     *     unconfirmed: int,
+     *     madeOrdinary: ?string
      * }
      */
     public static function of(Assembly $assembly): array
@@ -47,7 +48,21 @@ final class AssemblyRecord
             'votes' => AssemblyVote::query()->where('assembly_id', $assembly->id)->where('status', AssemblyVote::CONFIRMED)
                 ->orderBy('position')->orderBy('id')->with('candidates')->get(),
             'unconfirmed' => AssemblyVote::query()->where('assembly_id', $assembly->id)->whereIn('status', AssemblyVote::UNFINISHED)->count(),
+            'madeOrdinary' => self::madeOrdinary($assembly),
         ];
+    }
+
+    /**
+     * The list keeps the kind a member had on arrival. Who became an ordinary member by a vote of this assembly counts as extraordinary
+     * there and as ordinary in the later votes, so the record says it (R1-97). Null when nobody did.
+     */
+    public static function madeOrdinary(Assembly $assembly): ?string
+    {
+        $applied = AssemblyVote::query()->where('assembly_id', $assembly->id)->where('topic', VoteTopic::MakeOrdinary->value)->whereNotNull('applied_at')->select('subject_user_id');
+        $names = AssemblyAttendance::query()->where('assembly_id', $assembly->id)->whereNull('removed_by')->where('kind', 'extraordinary')
+            ->whereIn('user_id', $applied)->orderBy('name')->orderBy('id')->pluck('name')->unique()->all();
+
+        return $names === [] ? null : 'Became an ordinary member by a vote of this assembly, and is counted here as extraordinary: '.implode(', ', $names).'.';
     }
 
     /** "Members present: 12 (9 ordinary, 3 extraordinary), 1 kind not set" */

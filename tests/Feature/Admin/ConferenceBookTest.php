@@ -97,7 +97,8 @@ class ConferenceBookTest extends TestCase
         $lines = ContentLog::all();
         $this->assertCount(1, $lines);
         $this->assertSame(['conference', 'edited', $this->team->id, $this->conference->id], [$lines[0]->kind, $lines[0]->action, $lines[0]->actor_id, $lines[0]->item_id]);
-        $this->assertStringNotContainsString('77', json_encode($lines->toArray()));
+        // Not "the text has no 77": an id may hold those digits.
+        $this->assertSame(['id', 'actor_id', 'kind', 'item_id', 'action', 'created_at'], array_keys($lines[0]->getAttributes()));
         $this->assertStringContainsString('Edited conference '.$this->conference->id, LogLines::describe('content', $lines[0]));
     }
 

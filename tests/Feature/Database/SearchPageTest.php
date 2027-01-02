@@ -30,7 +30,7 @@ class SearchPageTest extends TestCase
         $response = $this->get('/database')->assertOk()
             ->assertSee('Esports Research Database')
             ->assertSee('All 2 entries')
-            ->assertSee('Search by title, author, journal or topic', false)
+            ->assertSee('placeholder="Title, author, journal or topic"', false)->assertSee('Coverage')->assertSee('mostly in English')
             ->assertSee('Everything')->assertSee('Journal articles')->assertSee('Books and chapters')->assertSee('Reports and papers')
             ->assertSee('More filters')
             ->assertSee('What is in the database, and how current it is')

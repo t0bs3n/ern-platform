@@ -5,8 +5,10 @@ namespace App\Teaching;
 use App\Calendar\CalendarEntry;
 use App\Models\LectureProposal;
 use App\Models\TeachingLog;
+use App\Providers\AppServiceProvider;
 use App\Support\LimitKey;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
@@ -116,18 +118,27 @@ final class SpeakerMaterials
      */
     public static function pendingItems(LectureProposal $proposal): array
     {
-        $sentAt = $proposal->materials_sent_at;
-        $pending = [];
+        return self::changedSince($proposal, $proposal->materials_sent_at);
+    }
+
+    /**
+     * The items changed after a time, or ever when there is no time. Slides only while a file is stored.
+     *
+     * @return list<string>
+     */
+    public static function changedSince(LectureProposal $proposal, ?CarbonInterface $since): array
+    {
+        $items = [];
         foreach (self::ITEMS as $item => $label) {
             $at = $item === self::SLIDES
                 ? (self::hasSlides($proposal) ? $proposal->slides_uploaded_at : null)
                 : $proposal->{self::TEXTS[array_search($item, self::ITEM_OF, true)]};
-            if ($at !== null && ($sentAt === null || $at > $sentAt)) {
-                $pending[] = $item;
+            if ($at !== null && ($since === null || $at > $since)) {
+                $items[] = $item;
             }
         }
 
-        return $pending;
+        return $items;
     }
 
     /** "8 December 2026, 14:30 (Oslo time)" in the zone of the series. */
@@ -143,15 +154,13 @@ final class SpeakerMaterials
     /**
      * Uploads or replaces the slides. The limit counts every post, before anything is checked or stored.
      *
-     * @return array{result: 'invalid'|'refused'|'saved', errors: array<string, string>, status: ?string}
+     * @return array{result: 'invalid'|'refused'|'same'|'saved', errors: array<string, string>, status: ?string}
      */
     public static function uploadSlides(int $proposalId, mixed $file): array
     {
         $key = LimitKey::for('proposal-slides', (string) $proposalId);
         if (! RateLimiter::attempt($key, self::UPLOADS_PER_HOUR, fn (): bool => true, 3600)) {
-            $minutes = max(1, (int) ceil(RateLimiter::availableIn($key) / 60));
-
-            return self::fail('invalid', ['slides' => 'Too many tries. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.']);
+            return self::fail('invalid', ['slides' => AppServiceProvider::tooMany(['Retry-After' => RateLimiter::availableIn($key)])]);
         }
 
         $validator = Validator::make(['slides' => $file], [
@@ -221,7 +230,7 @@ final class SpeakerMaterials
      * Saves the three texts. A text that is not in the post stays as it is; an empty one is cleared.
      *
      * @param  array<string, mixed>  $input
-     * @return array{result: 'invalid'|'refused'|'saved', errors: array<string, string>, status: ?string}
+     * @return array{result: 'invalid'|'refused'|'same'|'saved', errors: array<string, string>, status: ?string}
      */
     public static function saveTexts(int $proposalId, array $input): array
     {
@@ -260,7 +269,7 @@ final class SpeakerMaterials
                 $values[self::TEXTS[$field]] = $moment;
             }
             if ($values === []) {
-                return self::fail('refused', ['materials' => UnitPermissions::NOTHING_CHANGED]);
+                return ['result' => 'same', 'errors' => [], 'status' => UnitPermissions::NOTHING_CHANGED];
             }
             $locked->forceFill($values + ['materials_changed_at' => $moment])->save();
 
@@ -271,7 +280,7 @@ final class SpeakerMaterials
     /**
      * "Submit changes for review": records the time and one log line. Nothing is copied anywhere (accepting is R3-24).
      *
-     * @return array{result: 'invalid'|'refused'|'saved', errors: array<string, string>, status: ?string}
+     * @return array{result: 'invalid'|'refused'|'same'|'saved', errors: array<string, string>, status: ?string}
      */
     public static function send(int $proposalId, ?int $actorId): array
     {
@@ -282,7 +291,7 @@ final class SpeakerMaterials
             }
             $pending = self::pendingItems($locked);
             if ($pending === []) {
-                return self::fail('refused', ['materials' => self::NOTHING_TO_SEND]);
+                return ['result' => 'same', 'errors' => [], 'status' => self::NOTHING_TO_SEND];
             }
             // At least one second after the acceptance, so that a send in the same second still counts as new (R3-24).
             $moment = CarbonImmutable::instance(now()->startOfSecond());
@@ -325,7 +334,7 @@ final class SpeakerMaterials
     /**
      * @param  'invalid'|'refused'  $result
      * @param  array<string, string>  $errors
-     * @return array{result: 'invalid'|'refused'|'saved', errors: array<string, string>, status: ?string}
+     * @return array{result: 'invalid'|'refused'|'same'|'saved', errors: array<string, string>, status: ?string}
      */
     private static function fail(string $result, array $errors): array
     {

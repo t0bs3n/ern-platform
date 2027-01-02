@@ -87,7 +87,7 @@ class AssemblyAdminController extends Controller
         $error = DB::transaction(function () use ($request, $assembly): ?string {
             $locked = Assembly::query()->lockForUpdate()->find($assembly->id);
             if ($locked === null) {
-                return 'Nothing changed: the assembly is gone already.';
+                return AssemblyInvitationController::GONE_MESSAGE;
             }
             if ($locked->status === Assembly::CANCELED) {
                 return self::CANCELED_MESSAGE;
@@ -125,7 +125,7 @@ class AssemblyAdminController extends Controller
         $error = DB::transaction(function () use ($assembly): ?string {
             $locked = Assembly::query()->lockForUpdate()->find($assembly->id);
             if ($locked === null) {
-                return 'Nothing changed: the assembly is gone already.';
+                return AssemblyInvitationController::GONE_MESSAGE;
             }
             if (! $locked->isDraft()) {
                 return 'Only a draft can be deleted.';

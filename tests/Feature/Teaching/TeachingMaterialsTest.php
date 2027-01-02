@@ -76,8 +76,8 @@ class TeachingMaterialsTest extends TestCase
         $recording = $this->unit([], false);
         $html = $this->page($recording);
         $this->assertStringContainsString('<strong>This unit is in preparation.</strong> The recording, the transcript and the reading list are ready. The guide, the handout and the worksheet follow.', $html);
-        $this->assertStringContainsString('3 of 6 files ready: recording, transcript, reading list', $html);
-        $this->assertSame(4, substr_count($html, 'In preparation</span>'));
+        $this->assertStringContainsString('Ready now: recording, transcript, reading list', $html);
+        $this->assertSame(3, substr_count($html, 'In preparation</span>'));
         $this->assertStringNotContainsString('Download the whole package', $html);
         $this->assertStringNotContainsString('/files/teacher-guide.md', $html);
         $this->assertStringContainsString('/files/transcript.txt', $html);
@@ -86,7 +86,7 @@ class TeachingMaterialsTest extends TestCase
         $quiet = $this->unit(['transcript' => null], false);
         $html = $this->page($quiet);
         $this->assertStringContainsString('The recording and the reading list are ready. The guide, the handout and the worksheet follow.', $html);
-        $this->assertStringContainsString('2 of 6 files ready: recording, reading list', $html);
+        $this->assertStringContainsString('Ready now: recording, reading list', $html);
         $this->assertStringNotContainsString('files/transcript.txt', $html);
     }
 

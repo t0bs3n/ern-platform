@@ -2,7 +2,12 @@
 
 // Settings that belong to the ERN site rather than to the framework.
 
+// The invitation to the Discord server. The footer and three pages use it.
+$discord = 'https://discord.gg/N9TbYD74e8';
+
 return [
+
+    'discord' => $discord,
 
     // The social profiles in the footer, in the order shown. Each icon is one SVG path.
     'social' => [
@@ -23,7 +28,7 @@ return [
         ],
         [
             'label' => 'Discord',
-            'url' => 'https://discord.gg/N9TbYD74e8',
+            'url' => $discord,
             'icon' => 'M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z',
         ],
         [
@@ -127,7 +132,7 @@ return [
 
     // The version shown on the admin System page. Each upload writes a VERSION file into its
     // release (R0-10), so after going back the page shows the release that really runs.
-    'version' => is_file(base_path('VERSION')) ? trim((string) file_get_contents(base_path('VERSION'))) : env('APP_VERSION', 'development'),
+    'version' => is_file(base_path('VERSION')) ? trim((string) file_get_contents(base_path('VERSION'))) : 'development',
 
     // Secret part of the scheduler's web address (R0-11, docs/DEPLOY.md). Empty: the address does not exist.
     'schedule_token' => env('ERN_SCHEDULE_TOKEN', ''),
@@ -168,15 +173,15 @@ return [
     // The conference team's address (R4-02): named on the Registration tab for questions about registration.
     'conference_email' => 'ernc@esportsresearch.net',
 
+    // The board's sentences on conflicts of interest, shown above the review form (R5-09). A plain text here, not from `.env`:
+    // empty means no line. Approved by the board in R5-22 (Tobi, 21 December 2026).
+    'review' => ['conflict_rule' => 'Do not review an abstract if an author works at your institution, has written with you in the last three years, or is your supervisor or student. If in doubt, press "I cannot review this: conflict of interest".'],
+
     // The concern form (R1-17). The address is the Ombudsperson's own mailbox and nobody else reads it
     // (Tobi, 9 December 2026). Reports go there and nowhere else; empty: the form refuses to send.
     // The fallback address is named in the message when sending fails; the Code of Conduct names it too.
     // The lists are what the form offers. "Other" stays last in both. Once a year, add the new conference
     // at the top of 'events'; old years stay, so an old report still makes sense.
-    // The board's sentences on conflicts of interest, shown above the review form (R5-09). A plain text here, not from `.env`:
-    // empty means no line. Approved by the board in R5-22 (Tobi, 21 December 2026).
-    'review' => ['conflict_rule' => 'Do not review an abstract if an author works at your institution, has written with you in the last three years, or is your supervisor or student. If in doubt, press "I cannot review this: conflict of interest".'],
-
     'concern' => [
         'address' => env('ERN_CONCERN_ADDRESS', ''),
         'fallback_address' => 'ernc@esportsresearch.net',

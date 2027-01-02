@@ -283,7 +283,7 @@ class AssemblyVoteController extends Controller
      */
     private function hits(AssemblyVote $vote, string $for, string $q): Collection
     {
-        $query = (new MailingRecipients)->query();
+        $query = (new MailingRecipients)->named($q);
         if ($for === 'subject') {
             if ($vote->topic === VoteTopic::MakeOrdinary->value) {
                 $query->where('membership_kind', MembershipKind::Extraordinary->value);
@@ -299,10 +299,6 @@ class AssemblyVoteController extends Controller
             if ($vote->subject_user_id !== null) {
                 $query->where('id', '!=', $vote->subject_user_id);
             }
-        }
-        foreach (preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-            $like = '%'.addcslashes($word, '\\%_').'%';
-            $query->where(fn ($w) => $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like));
         }
 
         return $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')->limit(self::MAX_HITS)->get();

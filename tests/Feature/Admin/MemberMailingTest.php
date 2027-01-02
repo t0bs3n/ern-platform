@@ -79,7 +79,7 @@ class MemberMailingTest extends TestCase
 
         $this->actingAs($this->admin)->get('/admin/members/mailings/'.$mailing->id)->assertOk()
             ->assertSee('Subject')->assertSee('Message')
-            ->assertSee('Plain text. Lines starting with - become a list. Links are written as https://...', false)
+            ->assertSee('Plain text. Lines starting with - become a list: leave an empty line after it. Links are written as https://...', false)
             ->assertSee('Save the draft')->assertSee('Preview');
         $this->get('/admin/members/mailings')->assertOk()
             ->assertSee('News from the board')->assertSee('Draft')->assertSee('Not started')->assertSee('Not sent')

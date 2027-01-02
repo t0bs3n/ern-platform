@@ -98,12 +98,6 @@ class Assembly extends Model
         ];
     }
 
-    /** @return BelongsTo<User, $this> */
-    public function creator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by');
-    }
-
     /** @return HasMany<AssemblyVote, $this> In the order of the page. */
     public function votes(): HasMany
     {

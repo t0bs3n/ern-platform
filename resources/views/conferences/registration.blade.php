@@ -3,7 +3,7 @@
 @section('content')
     @include('conferences._upcoming-head', ['active' => 'registration'])
     @php $host = $conference->registration_host; $opensOn = $conference->registration_opens_on; @endphp
-    <div class="container-ern content-wrap x-stack" role="tabpanel">
+    <div class="container-ern content-wrap x-stack">
         <div class="x-cols">
             <div class="x-stack">
                 <div class="x-card">

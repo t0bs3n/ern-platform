@@ -6,6 +6,7 @@ use App\Conference\AbstractImportFile;
 use App\Conference\ImportPlaceRefused;
 use App\Conference\ImportPlaces;
 use App\Console\Concerns\NotesTrialRuns;
+use App\Console\Concerns\ReportsImportRows;
 use App\Console\Concerns\RunsOnLiveOnly;
 use App\Members\MemberImportException;
 use App\Members\TrialRun;
@@ -30,7 +31,7 @@ use Throwable;
 #[Description('Import the accepted abstracts of a conference from the CSV file on the live server')]
 class ImportAbstracts extends Command
 {
-    use NotesTrialRuns, RunsOnLiveOnly;
+    use NotesTrialRuns, ReportsImportRows, RunsOnLiveOnly;
 
     private const LIST_CAP = 50;
 
@@ -123,13 +124,7 @@ class ImportAbstracts extends Command
         if (count($file['notes']) > self::LIST_CAP) {
             $this->line('and '.(count($file['notes']) - self::LIST_CAP).' more');
         }
-        $this->line('Problems: '.count($file['problems']));
-        foreach (array_slice($file['problems'], 0, self::LIST_CAP, true) as $row => $reason) {
-            $this->line('Row '.$row.': '.$reason);
-        }
-        if (count($file['problems']) > self::LIST_CAP) {
-            $this->line('and '.(count($file['problems']) - self::LIST_CAP).' more');
-        }
+        $this->problems($file['problems']);
     }
 
     /** @param  array{talks: int, rooms: int, sessions: int}  $counts */
@@ -138,14 +133,6 @@ class ImportAbstracts extends Command
         $say = fn (int $count, string $word) => $count.' '.$word.($count === 1 ? '' : 's');
 
         return $say($counts['talks'], 'talk').', '.$say($counts['rooms'], 'new room').', '.$say($counts['sessions'], 'new session');
-    }
-
-    /** @param  list<int>  $rows */
-    private function numbers(array $rows): string
-    {
-        $text = implode(', ', array_slice($rows, 0, self::LIST_CAP));
-
-        return count($rows) > self::LIST_CAP ? $text.' and '.(count($rows) - self::LIST_CAP).' more' : $text;
     }
 
     /** @param  array<string, mixed>  $file */

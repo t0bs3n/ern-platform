@@ -8,6 +8,9 @@
 
     <div class="x-card x-stack" style="gap:1rem">
         <h2 class="x-card-h" style="margin:0">Create abstract drafts from the accepted submissions</h2>
+        @if ($ownWaiting > 0)
+            <p style="margin:0">{{ $ownWaiting === 1 ? 'Your own accepted submission is' : 'Your own accepted submissions are' }} not counted here. Ask another member of the conference team to create the draft.</p>
+        @endif
         @if ($waiting === 0)
             <p style="margin:0">There is no accepted submission without an abstract draft.</p>
         @else

@@ -369,7 +369,7 @@ class MembersApplicationsTest extends TestCase
 
     public function test_the_admin_sees_the_address_and_the_log_says_it_in_words(): void
     {
-        $this->actingAs($this->admin)->get('/admin/members')->assertSee('E-mail address: tomas@example.test');
+        $this->actingAs($this->admin)->get('/admin/members')->assertSee('tomas@example.test');
         $this->withSession(['auth.password_confirmed_at' => time()])->delete($this->deleteUrl());
 
         $this->assertStringContainsString('Deleted an application without an e-mail', LogLines::describe('members', MemberAdminLog::sole()));

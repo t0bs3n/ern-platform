@@ -463,6 +463,8 @@ class BallotSecrecyTest extends TestCase
             'app/Assembly/VoteResult.php',
             // Confirming counts again, then deletes the vote's ballots, voters and exclusions in one transaction (R8-14).
             'app/Assembly/Confirm.php',
+            // On staging only: asks whether an example member has a row at all, so that "remove" leaves them (R1-96). Never for which vote.
+            'app/ExampleData/ExampleData.php',
             // The list of references to users, the dump that leaves the rows out, and the restore that cancels open votes.
             'app/Members/AnonymizeMember.php', 'app/Backup/SqlDumper.php', 'app/Console/Commands/RestoreBackup.php',
         ];

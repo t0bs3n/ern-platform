@@ -54,7 +54,7 @@ class ImportPublications extends Command
         if ($dry) {
             $this->line('Trial run: nothing was written.');
         }
-        $this->report($file, $dry);
+        $this->report($file);
 
         if ($file['problems'] !== []) {
             $this->error($dry ? 'Fix the rows above in the spreadsheet, place the file again and start with a trial run.'
@@ -70,7 +70,7 @@ class ImportPublications extends Command
     }
 
     /** @param  array{rows: array<int, array<string, mixed>>, problems: array<int, string>, complete: array<int, array{id: int, abstract: ?string, keywords: ?string}>, existing: list<int>, ambiguous: list<int>, other_doi: list<int>, twice: list<int>, known: array<int, int>, empty: int, records: int}  $file */
-    private function report(array $file, bool $dry): void
+    private function report(array $file): void
     {
         $this->line('Rows read: '.$file['records']);
         $this->line('Ready to import: '.count($file['rows']));

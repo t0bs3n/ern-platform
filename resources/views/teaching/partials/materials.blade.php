@@ -23,7 +23,7 @@
                             <pre class="x-cite x-pre x-filetext" tabindex="0">{{ $file['text'] }}</pre>
                         </details>
                     @endunless
-                @else
+                @elseif ($file['name'] !== 'slides.md')
                     <span class="x-small x-muted">In preparation</span>
                 @endif
             </li>

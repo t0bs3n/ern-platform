@@ -1,8 +1,6 @@
 @php
     use App\Database\Citation;
-    use App\Models\TeachingUnit;
     use App\Teaching\Package;
-    use App\Teaching\Time;
 
     $slug = $unit->slug;
     $minutes = $unit->recording_minutes === null ? null : (int) $unit->recording_minutes;
@@ -32,17 +30,7 @@
 
 @section('content')
     <div class="container-ern content-wrap x-abstract">
-        <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('teaching.index') }}">Teaching library</a></li><li aria-current="page">Teaching unit</li></ol></nav>
-        <div class="x-item-tags" style="margin-bottom:.5rem">
-            @if ($unit->status === TeachingUnit::READY)
-                <span class="x-tag"><x-icon name="check" />Teaching unit ready</span>
-            @else
-                <span class="x-tag x-grey">Recording available, unit in preparation</span>
-            @endif
-            <span class="x-tag x-grey">{{ $unit->topic }}</span>
-            <span class="x-tag x-grey">{{ $unit->level }}</span>
-        </div>
-        <h1>{{ $unit->title }}</h1>
+        @include('teaching.partials.unit-head')
         <p class="x-muted x-lead">{{ $unit->speaker_line }}</p>
         <div class="x-row" style="margin-bottom:1.5rem">
             <a href="#materials" class="btn btn-primary">Get teaching materials</a>
@@ -86,7 +74,7 @@
                         @else
                             <div style="display:grid;gap:.75rem">
                                 @foreach ($readings as $reading)
-                                    <a href="{{ route('database.show', $reading->slug) }}" class="x-reading" style="font-weight:500">{{ $reading->title }}<span class="x-muted x-small" style="display:block;font-weight:400">{{ Citation::surnames($reading)[0] ?? $reading->authors }} · {{ $reading->year }}@if ($reading->open_access) · open access @endif @if ($reading->awaitsReview()) · not reviewed yet @endif</span></a>
+                                    <a href="{{ route('database.show', $reading->slug) }}" style="font-weight:500">{{ $reading->title }}<span class="x-muted x-small" style="display:block;font-weight:400">{{ Citation::surnames($reading)[0] ?? $reading->authors }} · {{ $reading->year }}@if ($reading->open_access) · open access @endif @if ($reading->awaitsReview()) · not reviewed yet @endif</span></a>
                                 @endforeach
                             </div>
                         @endif

@@ -39,13 +39,7 @@
                     </li>
                 @endforeach
             </ul>
-            @if ($people->hasPages())
-                <nav class="news-pagination" aria-label="Pages of people">
-                    @if (! $people->onFirstPage())<a class="page-numbers" href="{{ $people->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $people->currentPage() }}</span>
-                    @if ($people->hasMorePages())<a class="page-numbers" href="{{ $people->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$people" label="Pages of people" />
         @endif
     </div>
 @endsection

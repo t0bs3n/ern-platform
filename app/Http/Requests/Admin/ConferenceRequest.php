@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Conference;
+use App\Models\SeriesLecture;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Illuminate\Foundation\Http\FormRequest;
@@ -98,14 +99,9 @@ class ConferenceRequest extends FormRequest
         if (! is_string($zone) || ! in_array($zone, DateTimeZone::listIdentifiers(), true)) {
             return null;
         }
-        $wanted = $day.' '.$time;
-        $local = CarbonImmutable::createFromFormat('Y-m-d H:i', $wanted, $zone);
-        // A time inside the skipped hour of a clock change comes back as another time: refused (as in R4-11).
-        if ($local === false || $local->format('Y-m-d H:i') !== $wanted) {
-            return null;
-        }
 
-        return $local->utc();
+        // A time inside the skipped hour of a clock change does not exist: refused (as in R4-11).
+        return SeriesLecture::utcFrom($day, $time, $zone);
     }
 
     /**
@@ -124,7 +120,6 @@ class ConferenceRequest extends FormRequest
             'timezone.in' => 'Please choose the time zone from the list.',
             'time_label.required' => 'Enter the name shown with times, for example Raleigh time.',
             'registration_host.required_with' => 'Enter the host, for example NC State University.',
-            'registration_opens_on.date' => 'Enter a valid date.',
             'registration_facts.max' => 'Use at most eight rows.',
             'registration_facts.*.label.required_with' => 'Name this fact.',
             'registration_facts.*.text.required_with' => 'Enter the text.',
@@ -135,9 +130,6 @@ class ConferenceRequest extends FormRequest
             'submission_deadline_day.required_with' => 'Enter the day of the deadline.',
             'submission_deadline_time.date_format' => 'Enter the time of the deadline as hours and minutes, for example 23:59.',
             'submission_deadline_time.required_with' => 'Enter the time of the deadline, for example 23:59.',
-            'decisions_on.date' => 'Enter a valid date.',
-            'revisions_due_on.date' => 'Enter a valid date.',
-            'register_by_on.date' => 'Enter a valid date.',
             'submission_strands.max' => 'The list of strands is too long.',
             'submission_word_limit.required' => 'Enter the word limit, for example 500.',
             'submission_word_limit.integer' => 'Enter the word limit as a whole number.',
@@ -145,6 +137,7 @@ class ConferenceRequest extends FormRequest
             // Plain fallbacks, so that no message names an internal field (review of December 2026).
             '*.required' => 'This field is needed.',
             '*.max' => 'This is too long.',
+            '*.date' => 'Enter a valid date.',
             '*.integer' => 'Enter a whole number.',
             '*.in' => 'Please choose one.',
         ];

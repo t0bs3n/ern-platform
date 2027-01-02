@@ -160,6 +160,7 @@ class TeachingController extends Controller
             'plan' => ClassPlan::for($length, $minutes),
             'minutes' => $minutes,
             'readings' => $readings,
+            'hasTranscript' => $unit->status !== TeachingUnit::READY && TeachingUnit::whereKey($unit->id)->whereNotNull('transcript')->where('transcript', '!=', '')->exists(),
             'slideText' => Package::slidesText($unit),
             'abstract' => AbstractLink::abstractOf($unit),
         ]);

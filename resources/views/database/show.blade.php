@@ -65,11 +65,7 @@
                         <a class="btn btn-outline x-btn-sm" href="{{ $publication->publisherUrl() }}" rel="noopener noreferrer" target="_blank">Open at the publisher<span class="x-vh"> (opens in a new tab)</span></a>
                     @endif
                 </div>
-                <details class="x-details">
-                    <summary>BibTeX</summary>
-                    <pre class="x-cite x-pre" id="{{ $id }}-bib">{{ Citation::bibtex($publication) }}</pre>
-                    <button type="button" class="btn btn-outline x-btn-sm" data-copy="{{ $id }}-bib" data-copied="BibTeX entry copied. It is also shown above." data-blocked="The BibTeX entry is shown above. Select it and copy it." hidden>Copy BibTeX</button>
-                </details>
+                @include('database._bibtex')
             </article>
 
             <aside class="x-stack" style="gap:1rem">

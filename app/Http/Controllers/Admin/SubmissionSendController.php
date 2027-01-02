@@ -22,8 +22,6 @@ use Illuminate\View\View;
  */
 class SubmissionSendController extends Controller
 {
-    public const SWITCHED_OFF = 'Sending is switched off: the mail settings are not complete.';
-
     public const NONE_WAITING = 'There is no saved decision waiting to be sent.';
 
     public function __construct(private readonly DecisionSender $sender) {}
@@ -64,7 +62,7 @@ class SubmissionSendController extends Controller
     {
         $back = redirect()->to(route('admin.conference.submissions.index', $conference));
         if (! MailingSender::enabled()) {
-            return $back->with('status', self::SWITCHED_OFF);
+            return $back->with('status', MailingSender::OFF_MESSAGE);
         }
 
         try {

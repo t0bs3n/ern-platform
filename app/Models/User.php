@@ -80,6 +80,7 @@ class User extends Authenticatable
             'open_to_collaboration' => 'boolean',
             'members_may_write' => 'boolean',
             'show_discord_in_directory' => 'boolean',
+            'show_photo_on_about' => 'boolean',
             'membership_kind' => MembershipKind::class,
             'honorary' => 'boolean',
             'invite_by_post' => 'boolean',

@@ -8,7 +8,6 @@ use App\Models\Publication;
 use App\Models\Researcher;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 
 /**
  * Makes the three files the atlas page reads (R9-15, docs/DATA_MODEL.md, "The generated files"). Everything is read in one
@@ -104,9 +103,7 @@ class AtlasBuilder
 
         $people = People::public()->get(['researchers.id', 'name', 'institution', 'map_x', 'map_y', 'slug', 'public_works'])
             ->sort(fn ($a, $b) => [$b->public_works, $a->slug] <=> [$a->public_works, $b->slug])->values();
-        $countries = PublicWorks::rows('work_countries')->groupBy('country')->selectRaw('country, count(*) as works')->pluck('works', 'country')
-            ->filter(fn ($works, string $code) => Countries::exists($code))->map(fn ($works) => (int) $works)
-            ->sortKeys()->sortDesc();
+        $countries = collect(WorkPart::countries());
         $this->places = [
             'topic' => array_flip(Topics::keys()), 'theme' => array_flip(Topics::themeKeys()), 'method' => array_flip(Methods::keys()),
             'type' => array_flip(array_keys(Publication::TYPES)), 'country' => array_flip($countries->keys()->all()),

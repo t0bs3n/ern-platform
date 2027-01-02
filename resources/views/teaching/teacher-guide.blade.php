@@ -12,17 +12,7 @@
 
 @section('content')
     <div class="container-ern content-wrap x-abstract">
-        <nav aria-label="Breadcrumb"><ol class="x-crumbs"><li><a href="{{ route('teaching.index') }}">Teaching library</a></li><li aria-current="page">Teaching unit</li></ol></nav>
-        <div class="x-item-tags" style="margin-bottom:.5rem">
-            @if ($unit->status === TeachingUnit::READY)
-                <span class="x-tag"><x-icon name="check" />Teaching unit ready</span>
-            @else
-                <span class="x-tag x-grey">Recording available, unit in preparation</span>
-            @endif
-            <span class="x-tag x-grey">{{ $unit->topic }}</span>
-            <span class="x-tag x-grey">{{ $unit->level }}</span>
-        </div>
-        <h1>{{ $unit->title }}</h1>
+        @include('teaching.partials.unit-head')
         <p class="x-muted x-lead">{{ $unit->speaker_line }}</p>
         <div class="x-row" style="margin-bottom:1.5rem">
             <a href="{{ route('teaching.show', $slug) }}#st-watch" class="btn btn-outline">Preview the lecture</a>
@@ -35,7 +25,7 @@
             </nav>
 
             @if ($unit->status !== TeachingUnit::READY)
-                <div class="x-card x-notice" role="status"><x-icon name="clock" /><div><strong>The teacher guide for this unit is in preparation</strong><p class="x-small" style="margin:.125rem 0 0">The recording, the transcript and the reading list are ready. What you see below is the standard guide.</p></div></div>
+                <div class="x-card x-notice" role="status"><x-icon name="clock" /><div><strong>The teacher guide for this unit is in preparation</strong><p class="x-small" style="margin:.125rem 0 0">{{ $hasTranscript ? 'The recording, the transcript and the reading list are ready.' : 'The recording and the reading list are ready.' }} What you see below is the standard guide.</p></div></div>
             @endif
 
             <div class="x-card">

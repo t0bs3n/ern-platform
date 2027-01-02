@@ -25,7 +25,7 @@ class TeachingSeriesController extends Controller
 
     /**
      * The calendar file of one lecture (R3-13): one entry, no calendar name, no session and no cookie. It is not
-     * cached on purpose, like the events feed, so a moved date or a series set back to draft shows at once.
+     * cached on purpose, so a moved date or a series set back to draft shows at once.
      */
     public function calendar(string $year, string $n, IcsWriter $writer): Response
     {

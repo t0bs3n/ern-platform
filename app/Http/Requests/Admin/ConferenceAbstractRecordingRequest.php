@@ -8,7 +8,6 @@ use App\Teaching\Recording;
 use App\Teaching\TeachingInputException;
 use App\Teaching\Transcript;
 use App\Teaching\WithheldTalks;
-use Closure;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -43,15 +42,6 @@ class ConferenceAbstractRecordingRequest extends FormRequest
         return $this->abstract()?->isWithheld() === true;
     }
 
-    private static function plainText(): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail): void {
-            if (is_string($value) && ! mb_check_encoding($value, 'UTF-8')) {
-                $fail(AbstractRecording::PLAIN_TEXT_MESSAGE);
-            }
-        };
-    }
-
     /** @return array<string, mixed> */
     public function rules(): array
     {
@@ -62,10 +52,10 @@ class ConferenceAbstractRecordingRequest extends FormRequest
 
         return [
             'recording_form' => ['nullable', 'string'],
-            'recording_url' => ['nullable', 'string', 'max:2000', self::plainText()],
+            'recording_url' => ['nullable', 'string', 'max:2000', LectureSeriesRequest::plainText()],
             'recording_minutes' => ['nullable', 'integer', 'between:1,180'],
             'recording_soon' => $box,
-            'transcript' => ['nullable', 'string', 'max:'.Transcript::INPUT_MAX, self::plainText()],
+            'transcript' => ['nullable', 'string', 'max:'.Transcript::INPUT_MAX, LectureSeriesRequest::plainText()],
             'transcript_checked' => $box,
             'recording_agreed' => $box,
             'recording_agreed_source' => ['exclude_unless:recording_agreed,1', 'required', 'string', Rule::in(array_keys(ConferenceAbstract::AGREEMENT_SOURCES))],

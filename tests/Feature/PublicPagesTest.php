@@ -125,6 +125,13 @@ class PublicPagesTest extends TestCase
         }
     }
 
+    public function test_the_rows_of_links_are_not_announced_as_tabs(): void
+    {
+        foreach (File::allFiles(resource_path('views')) as $file) {
+            $this->assertStringNotContainsString('role="tab', (string) file_get_contents($file->getPathname()), $file->getFilename().' names a tab, but the rows above the pages are links');
+        }
+    }
+
     public function test_no_conference_view_prints_unescaped_text(): void
     {
         $files = [];

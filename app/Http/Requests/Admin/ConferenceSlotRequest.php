@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\ConferenceSession;
 use App\Models\ConferenceSlot;
+use App\Models\SeriesLecture;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -107,8 +108,8 @@ class ConferenceSlotRequest extends FormRequest
             $session = $this->route('session');
             $zone = $this->route('conference')->timezone;
             $day = $session->startsIn($zone)->format('Y-m-d');
-            $starts = $this->local($day, $this->input('starts'), $zone);
-            $ends = $this->local($day, $this->input('ends'), $zone);
+            $starts = SeriesLecture::utcFrom($day, (string) $this->input('starts'), $zone);
+            $ends = SeriesLecture::utcFrom($day, (string) $this->input('ends'), $zone);
             if ($starts === null) {
                 $validator->errors()->add('starts', 'This time does not exist on this day because the clocks change. Choose another time.');
 
@@ -143,16 +144,5 @@ class ConferenceSlotRequest extends FormRequest
     public function roomId(): ?int
     {
         return filled($this->input('room_id')) ? (int) $this->input('room_id') : null;
-    }
-
-    private function local(string $day, mixed $time, string $zone): ?CarbonImmutable
-    {
-        $wanted = $day.' '.$time;
-        $local = CarbonImmutable::createFromFormat('Y-m-d H:i', $wanted, $zone);
-        if ($local === false || $local->format('Y-m-d H:i') !== $wanted) {
-            return null;
-        }
-
-        return $local->utc();
     }
 }

@@ -34,7 +34,7 @@ final class ChangeRoles
             $locked = User::query()->whereKey($member->id)->lockForUpdate()->first();
             abort_unless($locked !== null && $locked->isApproved(), 404);
             // The admin may have lost the role after this request began (R1-44).
-            abort_unless(User::query()->whereKey($actor->id)->whereNotNull('approved_at')->whereHas('roles', fn ($q) => $q->where('role', Role::Admin->value))->exists(), 403);
+            abort_unless(User::approvedAdmins()->whereKey($actor->id)->exists(), 403);
 
             $wanted = array_values(array_unique(array_filter($wanted, fn (Role $role) => $role !== Role::Member), SORT_REGULAR));
             $held = $member->roles()->get()->map(fn (UserRole $r) => $r->role)->reject(fn (Role $role) => $role === Role::Member)->values()->all();
@@ -49,9 +49,7 @@ final class ChangeRoles
                 if ($actor->is($member)) {
                     throw new DecisionException('You cannot remove your own admin role. Ask another admin to do it.');
                 }
-                $otherAdmins = User::whereNotNull('approved_at')->whereKeyNot($member->id)
-                    ->whereHas('roles', fn ($q) => $q->where('role', Role::Admin->value))->count();
-                if ($otherAdmins === 0) {
+                if (User::approvedAdmins()->whereKeyNot($member->id)->doesntExist()) {
                     throw new DecisionException('The platform needs at least one admin. Give the role to someone else first.');
                 }
             }

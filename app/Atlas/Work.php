@@ -135,7 +135,7 @@ trait Work
             $people = Researcher::query()->whereKey(array_unique([...$ids, ...$before]))->orderBy('id')->lockForUpdate()->get(['id', 'state', 'objected_at'])->keyBy('id');
             foreach ($ids as $id) {
                 $person = $people->get($id) ?? throw new InvalidArgumentException('A person does not exist.');
-                if ($person->state === Researcher::OBJECTED || $person->objected_at !== null) {
+                if (PeopleDesk::objected($person)) {
                     throw new InvalidArgumentException('A person does not want to be listed.');
                 }
             }

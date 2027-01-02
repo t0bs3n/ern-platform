@@ -230,8 +230,8 @@ class AnonymizeMemberTest extends TestCase
         $mailing = (new MemberMailing)->fill(['subject' => 'Invented subject', 'body' => 'Invented text'])
             ->forceFill(['kind' => 'general', 'status' => 'sent', 'created_by' => $member->id, 'sent_by' => $member->id]);
         $mailing->save();
-        MemberMailingFailure::create(['mailing_id' => $mailing->id, 'user_id' => $member->id]);
-        MemberMailingFailure::create(['mailing_id' => $mailing->id, 'user_id' => $other->id]);
+        (new MemberMailingFailure)->forceFill(['mailing_id' => $mailing->id, 'user_id' => $member->id])->save();
+        (new MemberMailingFailure)->forceFill(['mailing_id' => $mailing->id, 'user_id' => $other->id])->save();
 
         app(AnonymizeMember::class)($member, now());
 

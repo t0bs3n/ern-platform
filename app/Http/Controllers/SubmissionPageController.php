@@ -309,9 +309,7 @@ class SubmissionPageController extends Controller
      */
     private static function revisionClosed(Submission $submission, Conference $conference, array $typed, bool $posted, int $status = 200): Response
     {
-        $any = trim((string) $typed['sub_title']) !== '' || SubmissionForm::wordCount($typed) > 0;
-
-        return self::render($submission, $conference, 'revise-closed', $typed, $status, showText: $any, posted: $posted);
+        return self::render($submission, $conference, 'revise-closed', $typed, $status, showText: SubmissionForm::hasText($typed), posted: $posted);
     }
 
     /** A 419 or 429 on a `revising` row with a revision word: the text is shown again. Null for anything else. */
@@ -488,7 +486,7 @@ class SubmissionPageController extends Controller
         }
         $abstract = null;
         $typed = SubmissionForm::typed($request, null);
-        if (trim($typed['sub_title']) !== '' || SubmissionForm::wordCount($typed) > 0) {
+        if (SubmissionForm::hasText($typed)) {
             $abstract = SubmissionForm::shown($typed, null);
         }
 
@@ -532,9 +530,7 @@ class SubmissionPageController extends Controller
      */
     private static function closed(Submission $submission, Conference $conference, array $typed, bool $posted, int $status = 200): Response
     {
-        $any = trim((string) $typed['sub_title']) !== '' || SubmissionForm::wordCount($typed) > 0;
-
-        return self::render($submission, $conference, 'closed', $typed, $status, showText: $any, posted: $posted);
+        return self::render($submission, $conference, 'closed', $typed, $status, showText: SubmissionForm::hasText($typed), posted: $posted);
     }
 
     /** @return array{title: string, format: string, strand: string, reference: ?string, email: string} */
@@ -562,7 +558,7 @@ class SubmissionPageController extends Controller
         if ($request !== null && $request->isMethod('POST') && ConcernController::isSameSite($request)
             && in_array(Input::text($request->input('do')), [...self::DRAFT_WORDS, ...self::REVISION_WORDS], true)) {
             $typed = SubmissionForm::typed($request, null);
-            if (trim($typed['sub_title']) !== '' || SubmissionForm::wordCount($typed) > 0) {
+            if (SubmissionForm::hasText($typed)) {
                 // No conference is known here, so no word limit is shown.
                 $abstract = SubmissionForm::shown($typed, null);
             }
@@ -580,7 +576,7 @@ class SubmissionPageController extends Controller
      */
     private static function render(Submission $submission, Conference $conference, string $state, array $typed, int $status = 200, ?MessageBag $errors = null, ?string $notice = null, ?array $done = null, bool $showText = false, bool $posted = false): Response
     {
-        view()->share('errors', (new ViewErrorBag)->put('default', self::onePerGroup($errors ?? new MessageBag)));
+        view()->share('errors', (new ViewErrorBag)->put('default', SubmissionForm::onePerGroup($errors ?? new MessageBag)));
 
         $limit = (int) $conference->submission_word_limit;
         $window = $conference->submissionWindow();
@@ -630,17 +626,5 @@ class SubmissionPageController extends Controller
             'posted' => $posted,
             'savedLine' => $draft && $submission->draft_saved_at !== null ? 'Draft, last saved at '.$window->momentText($submission->draft_saved_at, withDate: true).'.' : null,
         ], $status)->header('Cache-Control', 'no-store, private');
-    }
-
-    /** A refused day box ("sub_days.2") is the message of the whole list, which the page marks once. */
-    private static function onePerGroup(MessageBag $errors): MessageBag
-    {
-        $grouped = [];
-        foreach ($errors->messages() as $key => $messages) {
-            $key = str_starts_with($key, 'sub_days.') ? 'sub_days' : $key;
-            $grouped[$key] ??= $messages;
-        }
-
-        return new MessageBag($grouped);
     }
 }

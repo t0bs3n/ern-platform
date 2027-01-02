@@ -10,7 +10,7 @@
 @section('content')
     @include('conferences._past-head', ['active' => 'book'])
     {{-- The panel id and the button class stay the same: the viewer (R4-32) sits above the button and is removed when it fails. --}}
-    <div class="container-ern content-wrap x-stack" role="tabpanel" id="book">
+    <div class="container-ern content-wrap x-stack" id="book">
         <h2 class="x-vh">{{ $abstractCount > 0 ? 'Book as PDF' : 'Book of Abstracts' }} of {{ $conference->name }}</h2>
         @if (! empty($viewer))
             {{-- Hidden until the script runs; without scripts only the button below shows. Addresses are root-relative on purpose (see App\Conference\PdfJs). --}}
@@ -61,15 +61,15 @@
                         PDF, {{ \App\Conference\BookPdf::sizeText($book['bytes']) }}.
                     @endif
                 </span>
-                <a class="btn btn-primary x-btn-sm x-book-open" href="{{ $book['url'] }}" target="_blank" rel="noopener"><x-icon name="book" />Open the PDF in a new tab<span class="x-vh"> (opens in a new tab)</span></a>
+                <a class="btn btn-primary x-btn-sm x-book-open" href="{{ $book['url'] }}" target="_blank" rel="noopener"><x-icon name="book" />Open the PDF in a new tab</a>
             @else
                 <span></span>
-                <a class="btn btn-primary x-btn-sm x-book-open" href="{{ $book['url'] }}" target="_blank" rel="noopener noreferrer"><x-icon name="book" />Open the PDF in a new tab<span class="x-vh"> (opens in a new tab)</span></a>
+                <a class="btn btn-primary x-btn-sm x-book-open" href="{{ $book['url'] }}" target="_blank" rel="noopener noreferrer"><x-icon name="book" />Open the PDF in a new tab</a>
             @endif
         </div>
         @if (! empty($viewer))
             <p class="x-small x-muted" id="pdf-note" hidden>The search finds the pages on which all your words appear.</p>
-            <p class="x-small" id="pdf-failed" role="status" hidden>The viewer could not open this file. <a href="{{ $book['url'] }}" target="_blank" rel="noopener">Open the PDF in a new tab<span class="x-vh"> (opens in a new tab)</span></a>.</p>
+            <p class="x-small" id="pdf-failed" role="status" hidden>The viewer could not open this file. <a href="{{ $book['url'] }}" target="_blank" rel="noopener">Open the PDF in a new tab</a>.</p>
         @endif
         @include('conferences._sponsor-band', ['foot' => true])
     </div>

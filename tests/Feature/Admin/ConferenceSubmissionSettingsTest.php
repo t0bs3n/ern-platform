@@ -56,6 +56,15 @@ class ConferenceSubmissionSettingsTest extends TestCase
         return $this->actingAs($this->team())->put('/admin/conference/ernc28', $this->payload($override));
     }
 
+    public function test_every_date_that_is_not_a_date_gets_the_same_plain_message(): void
+    {
+        $message = 'Enter a valid date.';
+        foreach (['start_date', 'end_date', 'registration_opens_on', 'decisions_on', 'revisions_due_on', 'register_by_on'] as $field) {
+            $this->save([$field => 'nope'])->assertSessionHasErrors([$field => $message]);
+        }
+        $this->save(['key_dates' => [['label' => 'An invented day', 'date' => 'nope']]])->assertSessionHasErrors(['key_dates.0.date' => $message]);
+    }
+
     public function test_the_form_shows_the_fieldset_with_its_words(): void
     {
         $this->actingAs($this->team())->get('/admin/conference/ernc28')->assertOk()

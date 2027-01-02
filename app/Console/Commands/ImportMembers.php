@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Console\Concerns\NotesTrialRuns;
+use App\Console\Concerns\ReportsImportRows;
 use App\Console\Concerns\RunsOnLiveOnly;
 use App\Enums\Role;
 use App\Members\MemberImportException;
@@ -32,9 +33,7 @@ use Throwable;
 #[Description('Import the members of the old member list from the CSV file on the live server')]
 class ImportMembers extends Command
 {
-    use NotesTrialRuns, RunsOnLiveOnly;
-
-    private const LIST_CAP = 50;
+    use NotesTrialRuns, ReportsImportRows, RunsOnLiveOnly;
 
     public function handle(): int
     {
@@ -106,21 +105,7 @@ class ImportMembers extends Command
         if ($file['existing'] !== []) {
             $this->line('Already on the platform (skipped): rows '.$this->numbers($file['existing']));
         }
-        $this->line('Problems: '.count($file['problems']));
-        foreach (array_slice($file['problems'], 0, self::LIST_CAP, true) as $row => $reason) {
-            $this->line('Row '.$row.': '.$reason);
-        }
-        if (count($file['problems']) > self::LIST_CAP) {
-            $this->line('and '.(count($file['problems']) - self::LIST_CAP).' more');
-        }
-    }
-
-    /** @param  list<int>  $rows */
-    private function numbers(array $rows): string
-    {
-        $text = implode(', ', array_slice($rows, 0, self::LIST_CAP));
-
-        return count($rows) > self::LIST_CAP ? $text.' and '.(count($rows) - self::LIST_CAP).' more' : $text;
+        $this->problems($file['problems']);
     }
 
     /** @param  array{rows: array<int, array<string, ?string>>, problems: array<int, string>, existing: list<int>, empty: int, records: int}  $file */

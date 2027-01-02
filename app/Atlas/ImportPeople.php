@@ -48,11 +48,11 @@ final class ImportPeople
 
         // Everybody a new name is compared with: who objected already, and who objects in this file. Somebody known can
         // have another name in the file (a marriage, a double name), so both names count.
-        $objectors = $have->filter(fn (Researcher $p) => self::objected($p))->values()->all();
+        $objectors = $have->filter(fn (Researcher $p) => PeopleDesk::objected($p))->values()->all();
         $fresh = [];
         foreach ($rows as $number => $row) {
             $stored = isset($known[$number]) ? $have[$known[$number]] : null;
-            if ($stored !== null && self::objected($stored)) {
+            if ($stored !== null && PeopleDesk::objected($stored)) {
                 $objectors[] = self::person($row)->forceFill(['objected_at' => $stored->objected_at]);
             } elseif ($row['objected']) {
                 array_push($fresh, self::person($row), ...array_filter([$stored]));
@@ -130,7 +130,7 @@ final class ImportPeople
 
         // Somebody who objected on the website while this ran is in no plan yet, also when the file has a row for them.
         // Only a locking read sees them.
-        $seen = array_flip(array_filter(array_map(fn (Researcher $p) => self::objected($p) ? $p->id : null, $plan['objectors'])));
+        $seen = array_flip(array_filter(array_map(fn (Researcher $p) => PeopleDesk::objected($p) ? $p->id : null, $plan['objectors'])));
         $late = Researcher::query()->where('state', Researcher::OBJECTED)->orderBy('id')->lockForUpdate()->get(['id', 'name', 'family_name', 'objected_at'])
             ->concat($objecting)->reject(fn (Researcher $p) => isset($seen[$p->id]))->values()->all();
 
@@ -195,7 +195,7 @@ final class ImportPeople
         if ($person->orcid === null && $row['orcid'] !== null) {
             $changes['orcid'] = $row['orcid'];
         }
-        if (self::objected($person)) {
+        if (PeopleDesk::objected($person)) {
             return [$changes, false, false];
         }
 
@@ -215,11 +215,6 @@ final class ImportPeople
         }
 
         return [$changes, $row['objected'], $foreign];
-    }
-
-    private static function objected(Researcher $person): bool
-    {
-        return $person->state === Researcher::OBJECTED || $person->objected_at !== null;
     }
 
     /**

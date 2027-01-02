@@ -621,6 +621,26 @@ class DeployScriptTest extends TestCase
         }
     }
 
+    public function test_the_example_data_goes_to_staging_only_with_three_fixed_steps(): void
+    {
+        foreach (['trial', 'load', 'remove'] as $step) {
+            [$code, $out] = $this->deploy('--dry-run example-data staging '.$step);
+            $this->assertSame(0, $code, $out);
+            $this->assertStringContainsString('artisan ern:example-data '.$step.' --no-interaction', $out);
+
+            [$code, $out] = $this->deploy('--dry-run example-data live '.$step);
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString('The example data is for the staging site only.', $out);
+            $this->assertStringNotContainsString('artisan', $out);
+        }
+        foreach (['trial;id', 'LOAD', 'import', ''] as $bad) {
+            [$code, $out] = $this->deploy(trim('--dry-run example-data staging '.$bad));
+            $this->assertSame(1, $code, $bad);
+            $this->assertStringContainsString('Name the step: trial, load or remove.', $out);
+            $this->assertStringNotContainsString('artisan', $out);
+        }
+    }
+
     public function test_reset_two_factor_stops_without_an_address(): void
     {
         [$code, $out] = $this->deploy('--dry-run reset-two-factor staging');

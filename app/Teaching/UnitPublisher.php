@@ -172,7 +172,7 @@ final class UnitPublisher
      * When the draft has the slides key, the slides are swapped too, and the file they replace is put in
      * $replacedFile: the caller deletes it after the commit.
      */
-    public static function publish(TeachingUnit $locked, string $status, int $actor, ?string &$replacedFile = null): int
+    public static function publish(TeachingUnit $locked, string $status, ?string &$replacedFile = null): int
     {
         $draft = is_array($locked->draft) ? $locked->draft : [];
         $minor = UnitDraft::nextMinor($locked);

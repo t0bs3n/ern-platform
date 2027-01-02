@@ -34,7 +34,7 @@ class AssemblyRecordController extends Controller
             return redirect()->route('admin.assembly.edit', $assembly)->withErrors(['assembly' => self::NO_SHEET]);
         }
 
-        return view('admin.assembly.result-sheet', ['assembly' => $assembly, 'record' => AssemblyRecord::of($assembly), 'admin' => true]);
+        return view('admin.assembly.result-sheet', ['assembly' => $assembly, 'record' => AssemblyRecord::of($assembly)]);
     }
 
     public function names(RecordNamesRequest $request, Assembly $assembly): RedirectResponse
@@ -43,7 +43,7 @@ class AssemblyRecordController extends Controller
         $error = DB::transaction(function () use ($request, $assembly, $names): ?string {
             $locked = Assembly::query()->lockForUpdate()->find($assembly->id);
             if ($locked === null) {
-                return 'Nothing changed: the assembly is gone already.';
+                return AssemblyInvitationController::GONE_MESSAGE;
             }
             if ($locked->status === Assembly::CANCELED) {
                 return AssemblyAdminController::CANCELED_MESSAGE;

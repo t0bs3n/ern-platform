@@ -195,10 +195,11 @@ class TeachingGuidePageTest extends TestCase
 
     public function test_a_unit_in_preparation_shows_the_notice_and_still_the_guide(): void
     {
-        $html = $this->guide($this->unit([], false));
+        $html = $this->guide($this->unit(['transcript' => '0:05 Welcome.'], false));
         $this->assertStringContainsString('The teacher guide for this unit is in preparation', $html);
         $this->assertStringContainsString('The recording, the transcript and the reading list are ready. What you see below is the standard guide.', $html);
         $this->assertStringContainsString('Class plan', $html);
+        $this->assertStringContainsString('The recording and the reading list are ready. What', $this->guide($this->unit(['transcript' => null], false)));
     }
 
     public function test_a_guest_member_and_ready_unit_see_the_same_page_without_the_notice(): void

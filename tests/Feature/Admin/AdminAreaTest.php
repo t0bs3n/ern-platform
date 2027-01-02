@@ -64,7 +64,7 @@ class AdminAreaTest extends TestCase
             // The Database tab opens on its queue (R2-17), the Teaching tab on its proposals (R3-17).
             $response->assertSee('class="x-tab" href="'.url('/admin/'.$tab.(['database' => '/queue', 'teaching' => '/proposals'][$tab] ?? '')).'"', false);
         }
-        $response->assertSee('Board and admins only')
+        $response->assertSee('For the board and the teams')
             ->assertSee('Back to the member area');
     }
 

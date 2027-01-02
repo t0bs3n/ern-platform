@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
  * The private link of a proposal (R3-14): "My lectures" opens from it without an account. Only the sha256 of the
  * token is stored. The token exists in memory between issue() and the e-mail; it is never logged, flashed, put in
  * the session, shown on a page or passed to a queued job. Issuing a new token overwrites the hash, so the old link
- * stops working at once (used by the later tasks that renew a link).
+ * stops working at once (used when a link is renewed).
  */
 final class ProposalLink
 {

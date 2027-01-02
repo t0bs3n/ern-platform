@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Concerns\LocalOnly;
 use Illuminate\Database\Seeder;
-use RuntimeException;
 
 /**
  * Fills a local or test database with invented content: `php artisan migrate:fresh --seed`.
@@ -11,11 +11,11 @@ use RuntimeException;
  */
 class DatabaseSeeder extends Seeder
 {
+    use LocalOnly;
+
     public function run(): void
     {
-        if (! app()->environment(['local', 'testing'])) {
-            throw new RuntimeException('The seeders make invented test data. They run only locally and in tests, never in production or on staging.');
-        }
+        $this->ensureLocal();
 
         $this->call([
             TestUserSeeder::class,

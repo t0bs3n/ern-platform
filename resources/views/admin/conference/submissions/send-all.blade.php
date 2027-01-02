@@ -12,7 +12,7 @@
             <p style="margin:0">{{ $unclear }} not counted here, because the author may have the e-mail already. The card on the page before names {{ $unclear === 1 ? 'it' : 'them' }}.</p>
         @endif
         @if (! $enabled)
-            <p style="margin:0">Sending is switched off: the mail settings are not complete.</p>
+            <p style="margin:0">{{ \App\Members\MailingSender::OFF_MESSAGE }}</p>
         @elseif ($saved === 0)
             <p style="margin:0">There is no saved decision waiting to be sent.</p>
         @else

@@ -41,9 +41,6 @@ final class Package
         'Which idea could you use in your essay, and what would you need to read for it?',
     ];
 
-    /** The number of rows the page counts "of": guide, handout, worksheet, slides, transcript, reading list. */
-    public const ROWS = 6;
-
     /** The folder name inside the zip and the start of every download name: `ern-unit-` and 30 characters of the slug. */
     public static function folder(string $slug): string
     {
@@ -102,7 +99,7 @@ final class Package
         $hasTranscript = in_array('transcript.txt', $names, true);
 
         if ($unit->status !== TeachingUnit::READY) {
-            return (count($rows) + 1).' of '.self::ROWS.' files ready: recording, '.($hasTranscript ? 'transcript, ' : '').'reading list';
+            return 'Ready now: recording, '.($hasTranscript ? 'transcript, ' : '').'reading list';
         }
 
         // The slides row is always counted (the real file or the note about it), so it is always named, as in the mockup.
@@ -201,6 +198,16 @@ final class Package
         return $ext === null ? $line : lcfirst($line);
     }
 
+    /** What teachers may do with the materials: the same list in the readme and in the teacher guide. */
+    private static function permitted(TeachingUnit $unit, ?string $ext): string
+    {
+        return self::bullets([
+            'Recording: show it or link to it. Do not upload it elsewhere.',
+            'Slides: '.self::slidesFact($unit, $ext),
+            'Questions, worksheet, guide: free to adapt, with a reference to the ERN Teaching library.',
+        ]);
+    }
+
     private static function readme(TeachingUnit $unit, ?string $ext, bool $hasTranscript): string
     {
         $contents = [
@@ -217,11 +224,7 @@ final class Package
         return '# Teaching unit: '.self::one($unit->title)."\n\n".self::versionLine($unit).". From the ERN Teaching library.\n\n## What is in this package\n"
             .self::bullets($contents)
             ."\n\n## What you may do\n"
-            .self::bullets([
-                'Recording: show it or link to it. Do not upload it elsewhere.',
-                'Slides: '.self::slidesFact($unit, $ext),
-                'Questions, worksheet, guide: free to adapt, with a reference to the ERN Teaching library.',
-            ])."\n";
+            .self::permitted($unit, $ext)."\n";
     }
 
     private static function plan(string $length, int $minutes): string
@@ -265,11 +268,7 @@ final class Package
             'Ask for the evidence behind a claim before asking for opinions.',
             'Close with one open question the lecture did not answer.',
         ])."\n\n## Optional assessment\nA reflection note of about 200 words, or a written answer to one seminar question.\n\n## What you may do with the materials\n"
-            .self::bullets([
-                'Recording: show it or link to it. Do not upload it elsewhere.',
-                'Slides: '.self::slidesFact($unit, $ext),
-                'Questions, worksheet, guide: free to adapt, with a reference to the ERN Teaching library.',
-            ])."\n";
+            .self::permitted($unit, $ext)."\n";
     }
 
     private static function handout(TeachingUnit $unit): string

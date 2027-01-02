@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Teaching\ProposalSpeaker;
 use App\Teaching\SpeakerMaterials;
 use App\Teaching\SpeakerPermissions;
+use App\Teaching\UnitPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -83,6 +84,7 @@ class MyLecturesController extends Controller
                 ->withInput($request->only(SpeakerPermissions::FIELDS))
                 ->with('permissions_card', $proposal->id),
             'refused' => $this->fixed($proposal->id)->withErrors($done['errors'], $bag),
+            'same' => $this->fixed($proposal->id)->with('status', UnitPermissions::NOTHING_CHANGED),
             default => $this->fixed($proposal->id)->with('status', SpeakerPermissions::SAVED),
         };
     }
@@ -118,7 +120,7 @@ class MyLecturesController extends Controller
     private function answer(int $id, array $done, bool $texts = false): RedirectResponse
     {
         $back = $this->fixed($id);
-        if ($done['result'] === 'saved') {
+        if (in_array($done['result'], ['saved', 'same'], true)) {
             return $back->with('status', $done['status']);
         }
         $back = $back->withErrors($done['errors'], 'materials'.$id);

@@ -320,7 +320,7 @@ class SendSearchDigestsTest extends TestCase
         $this->assertSame(self::CUT_OFF, $this->checked($without));
     }
 
-    public function test_an_entry_under_two_searches_counts_in_each(): void
+    public function test_an_entry_under_two_searches_counts_once(): void
     {
         $this->entry('Esports stress (example)');
         $user = $this->member();
@@ -329,7 +329,54 @@ class SendSearchDigestsTest extends TestCase
 
         $this->runJob();
 
-        $this->assertSame('New in the ERN database: 2 entries for your saved searches', $this->transport->messages[0]['subject']);
+        $this->assertSame('New in the ERN database: 1 entry for your saved searches', $this->transport->messages[0]['subject']);
+        $this->assertSame(2, substr_count($this->transport->messages[0]['text'], 'Esports stress (example)'));
+    }
+
+    public function test_the_subject_counts_entries_that_are_not_listed_once_too(): void
+    {
+        foreach (range(1, 12) as $n) {
+            $this->entry('Esports stress '.$n.' (example)');
+        }
+        $user = $this->member();
+        $this->search($user, ['q' => 'stress']);
+        $this->search($user, ['q' => 'esports']);
+
+        $this->runJob();
+
+        $this->assertSame('New in the ERN database: 12 entries for your saved searches', $this->transport->messages[0]['subject']);
+        $this->assertSame(2, substr_count($this->transport->messages[0]['text'], 'and 2 more.'));
+    }
+
+    public function test_searches_saved_one_after_the_other_come_in_one_e_mail_from_then_on(): void
+    {
+        $this->entry('Esports stress (example)', '2027-02-09 12:00:00');
+        $user = $this->member();
+        $first = $this->search($user, ['q' => 'stress'], 'week', '2027-02-03 10:00:00');
+        $second = $this->search($user, ['q' => 'esports'], 'week', '2027-02-03 10:00:50');
+        $within = $this->search($user, ['q' => 'example'], 'month', '2027-01-11 10:00:00');
+        $later = $this->search($user, ['q' => 'gaming'], 'week', '2027-02-04 10:00:01');
+
+        $this->runJob();
+
+        $this->assertCount(1, $this->transport->messages);
+        $this->assertStringContainsString('“stress”', $this->transport->messages[0]['text']);
+        $this->assertStringContainsString('“esports”', $this->transport->messages[0]['text']);
+        foreach ([$first, $second, $within] as $search) {
+            $this->assertSame(self::CUT_OFF, $this->checked($search));
+        }
+        $this->assertSame('2027-02-04 10:00:01', $this->checked($later));
+    }
+
+    public function test_a_search_that_is_almost_due_does_not_start_an_e_mail(): void
+    {
+        $this->entry('Esports stress (example)', '2027-02-09 12:00:00');
+        $search = $this->search($this->member(), ['q' => 'stress'], 'week', '2027-02-03 10:00:50');
+
+        $this->runJob();
+
+        $this->assertSame([], $this->transport->messages);
+        $this->assertSame('2027-02-03 10:00:50', $this->checked($search));
     }
 
     // The e-mail
@@ -815,6 +862,22 @@ class SendSearchDigestsTest extends TestCase
         $this->assertSame('2', SystemValue::query()->find(SystemValue::DIGESTS_REFUSED_RUNS)->value);
     }
 
+    public function test_an_address_that_cannot_be_used_moves_the_almost_due_search_on_too(): void
+    {
+        $this->entry('Esports (example)', '2027-02-09 12:00:00');
+        $user = $this->member('not an address');
+        $due = $this->search($user, checked: '2027-02-03 10:00:00');
+        $almost = $this->search($user, ['q' => 'stress'], 'week', '2027-02-03 10:00:50');
+        $later = $this->search($user, ['q' => 'gaming'], 'week', '2027-02-04 10:00:01');
+
+        $this->runJob();
+
+        $this->assertSame([], $this->transport->messages);
+        $this->assertSame(self::CUT_OFF, $this->checked($due));
+        $this->assertSame(self::CUT_OFF, $this->checked($almost));
+        $this->assertSame('2027-02-04 10:00:01', $this->checked($later));
+    }
+
     public function test_a_malformed_address_moves_the_time_on_and_the_run_goes_on(): void
     {
         $this->entry('Esports (example)', '2027-02-09 12:00:00');
@@ -963,8 +1026,8 @@ class SendSearchDigestsTest extends TestCase
 
         app(SearchDigestSender::class)->sendTo($user->id, $this->utc(), SearchDigest::cutOff($this->utc()));
 
-        // Lock 1, roles 1, due searches 1, entries 1 per search, stop link 1, times 1, forget the keys 1.
-        $this->assertSame(8, $count);
+        // Lock 1, roles 1, is one due 1, due searches 1, entries 1 per search, stop link 1, times 1, forget the keys 1.
+        $this->assertSame(9, $count);
     }
 
     // What is never done

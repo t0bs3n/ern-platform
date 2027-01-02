@@ -1,0 +1,71 @@
+name: Example data on staging
+
+# Started by hand only, and only for the staging site (docs/DEPLOY.md, "Example data"): invented content, so that testers do not
+# see empty pages. "remove" takes away what "load" made and leaves what testers made. There is no choice of the live site, and the
+# command on the server refuses everywhere but on staging. The output is public: fixed words and counts only. Nothing is typed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'What to do. Always start with the trial run.'
+        required: true
+        default: 'trial run'
+        type: choice
+        options:
+          - 'trial run'
+          - 'load'
+          - 'remove'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: confirmation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: The right step, the branch main
+        env:
+          STEP: ${{ inputs.step }}
+          REF: ${{ github.ref }}
+        run: |
+          # GitHub runs the copy of this file on the chosen branch, so only main may reach the server.
+          [ "$REF" = "refs/heads/main" ] || { echo "Choose the branch main when you press Run workflow."; exit 1; }
+          case "$STEP" in "trial run"|"load"|"remove") ;; *) echo "Choose one of the steps in the list."; exit 1 ;; esac
+
+  run:
+    name: example data
+    needs: guard
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 10
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+
+      - name: Run the step on the server
+        env:
+          STEP: ${{ inputs.step }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          PHP_BIN: ${{ vars.PHP_BIN }}
+        run: |
+          case "$STEP" in
+            "trial run") WORD=trial ;;
+            "load") WORD=load ;;
+            "remove") WORD=remove ;;
+            *) echo "Choose one of the steps in the list."; exit 1 ;;
+          esac
+          bash scripts/deploy.sh example-data staging "$WORD"

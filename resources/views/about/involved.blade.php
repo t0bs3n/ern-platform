@@ -63,7 +63,7 @@
                 <div style="{{ $grey }}">{{ $start?->bodyHtml() }}</div>
                 <div class="hero-buttons" style="animation:none;margin-top:1.5rem">
                     <a href="{{ url('/join') }}" class="btn btn-primary btn-lg">Become a Member</a>
-                    <a href="https://discord.gg/N9TbYD74e8" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-lg">Join Discord <x-icon name="ext" class="x-ic-sm" /><span class="x-vh"> (opens in a new tab)</span></a>
+                    <a href="{{ config('ern.discord') }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-lg">Join Discord <x-icon name="ext" class="x-ic-sm" /><span class="x-vh"> (opens in a new tab)</span></a>
                 </div>
                 <p class="x-small x-muted" style="margin:1.25rem 0 0">Contact the board: board@esportsresearch.net</p>
             </div>

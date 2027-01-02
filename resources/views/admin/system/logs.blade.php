@@ -51,13 +51,7 @@
                     </li>
                 @endforeach
             </ul>
-            @if ($lines->hasPages())
-                <nav class="news-pagination" aria-label="Log pages">
-                    @if (! $lines->onFirstPage())<a class="page-numbers" href="{{ $lines->previousPageUrl() }}" rel="prev">Previous</a>@endif
-                    <span class="page-numbers current" aria-current="page"><span class="x-vh">Page </span>{{ $lines->currentPage() }}</span>
-                    @if ($lines->hasMorePages())<a class="page-numbers" href="{{ $lines->nextPageUrl() }}" rel="next">Next</a>@endif
-                </nav>
-            @endif
+            <x-pages :pages="$lines" label="Log pages" />
         @endif
     </div>
 @endsection

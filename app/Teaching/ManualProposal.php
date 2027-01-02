@@ -56,7 +56,8 @@ final class ManualProposal
         });
     }
 
-    private static function plain(string $title): string
+    /** A title for comparing: small letters, single spaces. Also used for the titles of sent proposals and abstracts. */
+    public static function plain(string $title): string
     {
         return Str::lower((string) preg_replace('/\s+/u', ' ', trim($title)));
     }

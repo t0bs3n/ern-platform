@@ -72,10 +72,10 @@ class ConferenceController extends Controller
             if ($tab === 'sponsors') {
                 abort_if($conference->shownSponsors()->isEmpty(), 404);
 
-                return view('conferences.sponsors', ['conference' => $conference, 'programTab' => true]);
+                return view('conferences.sponsors', ['conference' => $conference]);
             }
             if ($tab === 'program') {
-                return $this->program($request, $conference, ['programTab' => true]);
+                return $this->program($request, $conference, []);
             }
             if ($tab === 'registration') {
                 abort_unless($conference->hasRegistration(), 404);
@@ -85,7 +85,7 @@ class ConferenceController extends Controller
             abort_unless(in_array($tab, [null, 'call'], true), 404);
             $call = Page::where('slug', $conference->slug.'-call-for-abstracts')->first();
 
-            return view('conferences.upcoming', ['conference' => $conference, 'programTab' => true] + Markdown::withSections($call?->body));
+            return view('conferences.upcoming', ['conference' => $conference] + Markdown::withSections($call?->body));
         }
 
         // A past conference: the abstracts as pages (R4-05) when it has published ones, and the summary.

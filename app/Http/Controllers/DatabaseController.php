@@ -57,7 +57,6 @@ class DatabaseController extends Controller
             'total' => $total,
             'unreviewed' => $unreviewed,
             'foundReviewed' => $foundReviewed,
-            'more' => $more,
             'nextMore' => $found > $limit && $limit < self::MOST ? $more + 1 : null,
             'nextCount' => min(self::MORE_STEP, $found - $limit),
             'member' => $member,

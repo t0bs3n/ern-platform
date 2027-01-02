@@ -70,9 +70,9 @@ abstract class BasePublicationSearch implements PublicationSearch
         return $this->window($query, $from, $to)->reorder()->orderByDesc('added_at')->orderByDesc('id')->limit(max(1, $limit))->get();
     }
 
-    public function countAddedBetween(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to): int
+    public function idsAddedBetween(PublicationQuery $query, CarbonInterface $from, CarbonInterface $to): array
     {
-        return $this->window($query, $from, $to)->toBase()->getCountForPagination();
+        return $this->window($query, $from, $to)->reorder()->pluck('publications.id')->map(fn ($id) => (int) $id)->values()->all();
     }
 
     /** @return Builder<Publication> */

@@ -20,13 +20,15 @@ class ProfilePhotoController extends Controller
 
     public const TOO_MANY_PIXELS = 'The photo is too large. Choose one up to 4,000 by 4,000 pixels.';
 
+    public const NO_FILE = 'Choose a photo first.';
+
     public const NOT_A_PHOTO = 'This file is not a JPG or PNG photo.';
 
     public function store(Request $request, ProfilePhoto $photos): RedirectResponse
     {
         $file = $request->file('photo');
         if (! $file instanceof UploadedFile) {
-            return $this->refused(self::NOT_A_PHOTO);
+            return $this->refused($file === null ? self::NO_FILE : self::NOT_A_PHOTO);
         }
 
         try {

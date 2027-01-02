@@ -5,8 +5,8 @@
     <div class="x-card">
         <h2 class="x-card-h">Keep this entry and merge the other into it?</h2>
         <dl class="x-facts x-small">
-            <div><dt>Entry to keep</dt><dd>{{ $kept->title }} ({{ $kept->authors }}, {{ $kept->year }})</dd></div>
-            <div><dt>Entry to merge into it</dt><dd>{{ $duplicate->title }} ({{ $duplicate->authors }}, {{ $duplicate->year }})</dd></div>
+            <div><dt>Entry to keep</dt><dd>{{ $kept->title }} ({{ $kept->authors }}, {{ $kept->year }}{{ $kept->venue !== '' ? ', '.$kept->venue : '' }}), /database/{{ $kept->slug }}</dd></div>
+            <div><dt>Entry to merge into it</dt><dd>{{ $duplicate->title }} ({{ $duplicate->authors }}, {{ $duplicate->year }}{{ $duplicate->venue !== '' ? ', '.$duplicate->venue : '' }}), /database/{{ $duplicate->slug }}</dd></div>
         </dl>
         <h3 class="x-h3">What moves to the kept entry</h3>
         <ul class="x-small">

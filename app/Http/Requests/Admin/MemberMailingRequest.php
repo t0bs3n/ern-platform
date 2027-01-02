@@ -30,15 +30,9 @@ class MemberMailingRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        $plain = function (string $attribute, mixed $value, \Closure $fail): void {
-            if (is_string($value) && ! mb_check_encoding($value, 'UTF-8')) {
-                $fail('Use plain text.');
-            }
-        };
-
         return [
-            'subject' => ['required', 'string', 'max:'.MemberMailing::MAX_SUBJECT, 'not_regex:/[\x00-\x1F\x7F]/', $plain],
-            'body' => ['required', 'string', 'max:'.MemberMailing::MAX_BODY, $plain],
+            'subject' => ['required', 'string', 'max:'.MemberMailing::MAX_SUBJECT, 'not_regex:/[\x00-\x1F\x7F]/', LectureSeriesRequest::plainText()],
+            'body' => ['required', 'string', 'max:'.MemberMailing::MAX_BODY, LectureSeriesRequest::plainText()],
         ];
     }
 

@@ -28,8 +28,6 @@ class ConferenceSponsorController extends Controller
     /** The columns the form shows and saves (R4-40). */
     public const FORM_COLUMNS = ['name', 'level', 'link', 'agreed_on', 'position', 'shown'];
 
-    public const NOT_A_LOGO = 'The logo must be a PNG or JPEG file. SVG files are not accepted.';
-
     public const TOO_MANY_PIXELS = 'The logo is too large. Choose one up to 4,000 by 4,000 pixels.';
 
     public function index(Conference $conference): View
@@ -113,7 +111,7 @@ class ConferenceSponsorController extends Controller
                 return back()->withInput($request->except('logo'))->withErrors(['logo' => match ($e->reason) {
                     ImageRefused::FILE_TOO_LARGE => ConferenceSponsorRequest::LOGO_TOO_LARGE,
                     ImageRefused::IMAGE_TOO_LARGE => self::TOO_MANY_PIXELS,
-                    default => self::NOT_A_LOGO,
+                    default => ConferenceSponsorRequest::NOT_A_LOGO,
                 }]);
             }
         }

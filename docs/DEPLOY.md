@@ -4,7 +4,7 @@ This page explains how the platform gets from GitHub onto the server, how to go 
 
 ## What an upload does
 
-You press a button on GitHub. GitHub first runs all the tests, on SQLite and on MySQL. If they pass, GitHub checks that its own PHP fits the platform (if not, the upload stops before anything is sent) and packs the platform in a separate step that never has the server key. The package stays for one day on the run page as "ern-package". It holds only the public program code, no settings and no passwords. A second step, the only one with the server key, sends that package over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
+You press a button on GitHub. GitHub runs all the tests, on SQLite, MySQL and MariaDB. At the same time it checks that its own PHP fits the platform (if not, the upload stops before anything is sent) and packs the platform, in a separate step that never has the server key. The package stays for one day on the run page as "ern-package". It holds only the public program code, no settings and no passwords. Only when the tests and the package are both green does a second step, the only one with the server key, send that package over an encrypted connection (SSH) into a new folder on the server, `ern-next/releases/<date>-<code>`. On the server it then:
 
 - connects the new folder to the shared settings and files
 - saves the database as a backup, behind the "back in a minute" page (R1-62; not on the very first upload, when there is nothing to save)
@@ -30,7 +30,7 @@ On github.com, open the repository, then **Settings**.
 
 In the left column, choose **Environments**. Create one named `staging` and one named `live` (exactly these names, in small letters).
 
-For `live` and for `staging`, tick **Required reviewers** and add yourself. GitHub then asks for your approval before every upload, going back, restore, "Create the first admin" or "Reset two-factor sign-in".
+For `live` and for `staging`, tick **Required reviewers** and add yourself. GitHub then asks for your approval before every upload, going back, restore, import, loading of abstracts or of the example data, "Create the first admin" or "Reset two-factor sign-in".
 
 For **both** environments, under **Deployment branches and tags**, choose **Selected branches and tags**, press **Add deployment branch or tag rule**, type `main` and save. Then only the main branch can use the keys of the server. Claude's work branches never can.
 
@@ -98,6 +98,7 @@ all-inkl reads `.user.ini` with a delay of up to 5 minutes after an upload. Afte
 2. In the left column, choose **Deploy to staging**.
 3. On the right, press **Run workflow**. Leave the branch on `main` and press the green **Run workflow** button.
 4. After a few seconds, a new line with a yellow dot appears. All tests run first, so it can take up to an hour.
+5. GitHub then asks you to approve: open the run and press **Review deployments**, tick `staging`, press **Approve and deploy**. Until then the run waits.
 
 - **Green tick:** the new version is on staging. The last line of the log says "Checks passed."
 - **Red cross:** open the run, click the red step, and copy the lines that start with `STOPPED:` to Claude. They never contain a password.
@@ -135,12 +136,12 @@ The same as for staging, with **Deploy to live**. In the field "Type the word li
 Before anything on the site changes, the upload runs the launch check. It stops the upload and lists every point that is not ready, each in one sentence that names the setting. It never shows a setting's value. It refuses while:
 
 - the automatic check stops it: all tests, and the package audit, which fails while a package in `composer.lock` has a known security advisory (or is abandoned) until the packages are updated (going back is not affected);
-- the privacy policy is missing or still the placeholder;
+- the privacy policy is missing, is still the placeholder, or still has notes in square brackets, like "[confirm]";
 - `APP_ENV` is not `production`, `APP_DEBUG` is on, or `APP_KEY` is empty;
 - `APP_URL` does not start with `https://` or is still the staging address;
 - `ERN_TEMPORARY_HOST` is set but is not an address below the one in `APP_URL` (empty is fine);
 - `SESSION_SECURE_COOKIE` is not `true`;
-- `MAIL_MAILER` is not `smtp`, or `MAIL_FROM_ADDRESS` is empty;
+- `MAIL_MAILER` is not `smtp`, `MAIL_HOST`, `MAIL_USERNAME` or `MAIL_PASSWORD` is empty, or `MAIL_FROM_ADDRESS` is empty or not an e-mail address;
 - `ERN_CONCERN_ADDRESS` is empty or not an e-mail address;
 - `ERN_SCHEDULE_TOKEN` is set but shorter than 64 characters (empty is fine);
 - `LOG_LEVEL` is `debug`;
@@ -158,7 +159,7 @@ If a new version does not behave, go back to the one before:
 
 1. **Actions**, then **Go back to the previous version**, then **Run workflow**.
 2. Choose the site (`staging` or `live`). For live, type `live` in the second field.
-3. For live, GitHub asks for your approval as with an upload: open the run, press **Review deployments**, tick `live`, press **Approve and deploy**.
+3. For both sites, GitHub asks for your approval as with an upload: open the run, press **Review deployments**, tick the site, press **Approve and deploy**.
 
 Going back is refused while a restore has not finished: it would open the site over a half-filled database. The message names the backup to restore first (see "If a restore fails" under "Backups"). One exception: a version from before R1-62 does not know this protection. If you ever went back to such a version and a restore fails there, do not upload: restore the safety copy first.
 
@@ -240,6 +241,8 @@ The secret ends up in the hosting's access log, like every address. That is acce
 
 **Decisions to the authors (R5-11)** also go out through this same scheduled job. "Send to the author" sends one decision at once. "Send all saved decisions" only marks the saved decisions; every minute the job `ern:send-decisions` then sends at most 20 of them (one second apart, at most 30 seconds a run), each with a new private link, so 100 decisions take about five minutes. The page of the submissions shows "Sending: <n> of <m>" while it goes on. Without the every-minute job nothing is sent and the page keeps saying "Sending". The job needs the same settings as the e-mails to all members (`MAIL_MAILER=smtp` and a from address); otherwise the page says "Sending is switched off: the mail settings are not complete." and nothing is marked. The two jobs together send at most 20 + 60 e-mails a minute, so at most 800 in 10 minutes, under the hosting mailbox's limit of about 1,000; do not press "Send all saved decisions" while an e-mail to all members is going out if you can wait. The size of a batch and the pause can be changed with `ERN_DECISIONS_BATCH` (at most 20) and `ERN_DECISIONS_PAUSE_MS` (at least 200). If the mail server refuses an e-mail, the run stops and tries the same decision again a minute later; after three failed runs the decision is taken out of the sending and listed on the card as "Could not be sent: <number>". Send it from its own page ("Send to the author") or press "Send all saved decisions" again once the mail server works. If the mail server takes an e-mail but does not confirm it, the decision is listed at once under "Being sent, or not confirmed by the mail server", because the author may have it already: ask the author, then send it from its own page. "Send all saved decisions" leaves it out. The same happens when the database closes the connection while the mail server takes its time, and when a person pressed "Send to the author" and the mail server did not confirm it (R1-90). After two of these in a row in the job, sending waits an hour and then tries one more; the card says "Paused", and a confirmed e-mail ends the pause. A decision whose e-mail failed has changed nothing: the author's old link still works. The author gets one e-mail with the decision and a new private link; the old link stops working. If the server is stopped between the e-mail and the saving, the decision is listed too: ask the author before you send it again (R1-90; before that the job sent it a second time).
 
+**Saved-search e-mails (R6-08)** go out through this same scheduled job too; the size of a batch and the pause can be changed with `ERN_DIGESTS_BATCH` (at most 20) and `ERN_DIGESTS_PAUSE_MS` (at least 200).
+
 **Press headlines (R6-03)** are collected by the job `ern:fetch-press`, every day at 05:30 UTC (07:30 German time in summer), through this same scheduled job. It reads the public feed of each active press source (Content tab, "Press sources"), one request each, and keeps only the headline, the link, the date and the first category. An editor's "Collect now" runs the same code for one source. The server's PHP needs the extensions `simplexml` and `curl` (both are normally on); if one is missing, the upload stops with `STOPPED: PHP_BIN ... has no simplexml extension` (or curl) and says to switch it on in the customer area (PHP settings). A feed that cannot be reached, or a host name that points into a private network, does not stop anything: the source's line on the list says so in plain words.
 
 The live site needs its own secret and its own cron job later, at the cutover (R1-23).
@@ -253,7 +256,7 @@ After setting up the cron job, wait a few minutes. The page **System** in the ad
 The invented test users never exist on the server. The first admin is created once per site: after the first upload to staging, and again after the first upload to live. After a restore on live that leaves no admin, the same button helps.
 
 1. **Actions**, then **Create the first admin**, then **Run workflow**.
-2. Choose the site. Type the e-mail address of the first admin. It must be an address you can read. For the live site type `live` in the last field and approve as with an upload. Press **Run workflow**.
+2. Choose the site. Type the e-mail address of the first admin. It must be an address you can read. For the live site type `live` in the last field. Press **Run workflow**. For both sites, approve as with an upload.
 3. Green means the admin exists. The address does not appear in the log. The button works only once: when an admin exists already, it stops with "An admin exists already. Give further admin roles in the rights editor." Further admins get the role in the admin area under Members, "Edit rights". An address with a line break is refused.
 4. Open the site, choose **Member area**, then **Forgot your password?**, and enter the same address. Set the password with the link from the e-mail.
 
@@ -269,7 +272,7 @@ The admin is called "ERN Admin". Change the name under "My details". The admin a
 An admin who lost the phone and the recovery codes cannot sign in. Two ways, in this order:
 
 1. Another admin opens the member under Admin, Members and presses **Remove two-factor sign-in** (the password is asked again). The locked-out admin then signs in with the password and sets it up again at once.
-2. Only when no admin can sign in: **Actions**, then **Reset two-factor sign-in**, then **Run workflow**. Leave the branch on `main`, choose the site and type the admin's e-mail address (it is masked in the log). For the live site type `live` in the last field and approve as with an upload. Then sign in with the password and set it up again.
+2. Only when no admin can sign in: **Actions**, then **Reset two-factor sign-in**, then **Run workflow**. Leave the branch on `main`, choose the site and type the admin's e-mail address (it is masked in the log). For the live site type `live` in the last field. For both sites, approve as with an upload. Then sign in with the password and set it up again.
 
 Because of this, keep at least two admins with two-factor sign-in.
 
@@ -497,6 +500,20 @@ The Omeka export has no abstracts. For published entries with a DOI and no abstr
 
 Going back to a version from before R2-27 is described under "Going back": word searches fail until the next upload.
 
+## Example data (staging only)
+
+Invented content, so that testers do not see empty pages (R1-96): the past conference EXAMPLE26 with 20 abstracts, a program and three sponsors, two teaching units without a recording, two events and twelve members in the member directory. Nobody can sign in as one of these members, and no e-mail can be sent to them. Live has no such button, and the command refuses there.
+
+1. **Actions**, then **Example data on staging**, then **Run workflow**. Branch `main`, step **trial run**. It writes nothing and says what would be loaded.
+2. Step **load**. A second "load" changes nothing. If one group is there already under the same name, it is left alone and named, and the others are loaded.
+3. Step **remove** takes it away again. It deletes only what the button made. What testers used or changed since stays and is counted ("left 1"): the conference with everything in it when somebody submitted to it, changed or added anything in it or claimed an abstract; a changed unit or event; a unit with a linked lecture or publication; a member whose record was changed, who got a role, or who stands on an attendance list, in a vote, on About Us or in a declared conflict. Delete such a record by hand where the admin area offers it.
+
+**Do not press "remove" while somebody is in the middle of the check of release 8.** It needs the same members in both sittings.
+
+In the atlas the 20 invented abstracts count as works. After "remove" and the next night they are gone from it.
+
+The events lie about three and five weeks after the day of loading. To move them, press "remove", then "load". If the trial run or "remove" says that members are left, end the membership of each of these example members first (Members, the member, "End membership"). While one is left, "load" does not bring the others back.
+
 ## Article check (switched off)
 
 What it does: every full hour, up to 20 found articles without a suggestion are sent to Claude Haiku (Anthropic) for a suggestion: esports or not, and up to three of the 20 topics. Only the title and the abstract of the article are sent, never anything about members. The Database Lead still decides; nothing is published or discarded by it. Without `ANTHROPIC_API_KEY` it does nothing and sends nothing. Question 5 was answered "not yet", so it stays off.
@@ -531,7 +548,7 @@ The technical log files are kept 14 days. At the cutover, the live `.env` gets `
 
 1. **Actions**, then **Restore a backup**, then **Run workflow**.
 2. Choose the site. In "Which backup", leave `latest` for the newest backup, or type the name of another one. The newest one is last night's, or the one made by an upload since then.
-3. For live, type `live` in the last field, and approve as with an upload.
+3. For live, type `live` in the last field. For both sites, approve as with an upload.
 
 What a restore does:
 
@@ -547,7 +564,7 @@ What a restore does:
 - It applies every ended membership on the platform's list again, before the site comes back (see below). It prints how many.
 - It marks every e-mail to all members that was going out (waiting, sending or paused) as stopped, because the place it had reached is as old as the backup and going on would send to many members a second time. It prints how many. If one is missing, write to the members again with a short follow-up.
 - It switches off again what members had switched off before the restore: the photo on About Us, the entry in the directory, the Discord name in it (R1-63) and "Members may write to me" (R1-47). A link to the atlas stays only if it is the one the member had before the restore (R9-25). It never switches anything on. It prints how many members. It switches off these five things for every member it does not know, after a total loss for all members and says so (R1-75).
-- It says that e-mail addresses are old again: a member who changed the address after the backup date has the old one back, and a new password link would go there. **On the same day**, the admins ask the members to check their address under "My profile".
+- It says that e-mail addresses are old again: a member who changed the address after the backup date has the old one back, and a new password link would go there. **On the same day**, the admins ask the members to check their address under "My details".
 - It applies the permissions that speakers or the lecture team withdrew after the backup again (see "Teaching after a restore"). It prints how many units and proposals.
 - It applies the take-downs on abstracts made after the backup again: presenters' agreements that were unticked, abstracts that were hidden, abstracts that an admin deleted (see "Abstracts after a restore"). It prints how many of each.
 - It deletes again the submissions that an admin deleted on request, and the drafts that authors deleted, after the backup, and prints how many.
@@ -666,7 +683,7 @@ A backup from before R1-60 (the time columns, December 2026) can be restored as 
 
 ### What it is
 
-- Every night, right after the backup, the platform makes a **sealed copy** of it. It holds the database backup and the lists that live outside the database (the list of ended memberships and the records of withdrawn permissions, take-downs on abstracts, deleted submissions, stopped saved-search e-mails and taken-down press headlines). It lies beside the backups, as `ern-backup-<date>.sealed`.
+- Every night, right after the backup, the platform makes a **sealed copy** of it. It holds the database backup and the lists that live outside the database (the list of ended memberships and the records of withdrawn permissions, take-downs on abstracts, deleted submissions, stopped saved-search e-mails, taken-down press headlines and people taken out of the atlas). It lies beside the backups, as `ern-backup-<date>.sealed`.
 - **Once a week** the newest sealed copy goes to ERN's folder in Koofr. The server sends it by itself, over a secure connection (WebDAV). Nobody downloads anything. The job runs every night at 03:30 UTC and sends only when the last successful send is 6 days 12 hours old or more. If a week fails, it tries again the next night. One upload may take 150 seconds plus one second per megabyte of the copy, at most 480 seconds, before it counts as failed. After a failure the server tries once more after 30 seconds, but only if the whole send can still end within 540 seconds of its start (the scheduler stops a run at 600); otherwise the first failure is recorded at once and the next night tries again.
 - After each successful send, the server deletes the copies in that folder that are older than 30 days. It only ever touches files that are named like its own copies, directly in that one folder.
 - **Only the private key opens a copy.** The server has only the public half and can never open a sealed copy again. The private key is never on the server, never in GitHub, never in a chat and never in an e-mail.

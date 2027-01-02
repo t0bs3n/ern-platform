@@ -79,7 +79,8 @@ class DatabaseReportsTest extends TestCase
         $log = DatabaseLog::sole();
         $this->assertSame(DatabaseLog::REPORT_CLOSED, $log->action);
         $this->assertSame($this->entry->id, $log->publication_id);
-        $this->assertStringNotContainsString('2021', json_encode($log->getAttributes()));
+        // Only this column can hold a word of a person. The ids are left out: one may hold the digits of the year.
+        $this->assertStringNotContainsString('2021', (string) $log->detail);
 
         $this->actingAs($lead)->post('/admin/database/reports/'.$this->report->id.'/done')
             ->assertSessionHas('status', 'Nothing changed: the note was already done.');

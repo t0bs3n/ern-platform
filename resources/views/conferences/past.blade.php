@@ -6,6 +6,9 @@
         <div class="x-cols x-side-first">
             <article class="entry-content x-prose">
                 <h2>Conference Overview</h2>
+                @if (blank((string) $conference->summaryHtml()) && empty($conference->facts))
+                    <p>No summary has been published yet.</p>
+                @endif
                 {{ $conference->summaryHtml() }}
                 @if (! empty($conference->facts))
                     <dl class="x-facts" style="font-size:1rem">
@@ -15,6 +18,7 @@
                     </dl>
                 @endif
             </article>
+            @if ($abstractCount > 0 || $book || $conference->videos_url || ($conference->old_summary_url && ! \App\Support\OwnAddresses::isOwnDomain($conference->old_summary_url)))
             <aside class="x-card">
                 <h2 class="x-card-h">Abstracts and recordings</h2>
                 <div class="x-stack" style="gap:.625rem;align-items:flex-start">
@@ -32,6 +36,7 @@
                     <p class="x-small" style="margin-top:1rem"><a href="{{ $conference->old_summary_url }}" target="_blank" rel="noopener noreferrer">Full summary on the current site<span class="x-vh"> (opens in a new tab)</span></a></p>
                 @endif
             </aside>
+            @endif
         </div>
         @include('conferences._sponsor-band', ['foot' => true])
     </div>

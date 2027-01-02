@@ -10,9 +10,10 @@ use Illuminate\Support\Facades\DB;
  * The things an author does to a stored draft through its private link (R5-04, R5-39): "Save the draft", "Submit now" and "Delete this draft". One place,
  * so that the member's page (R5-16) uses the same code and the same locks.
  *
- * Both re-read the row under a lock and act only while it is still a draft, so a late save from a second tab can never overwrite
- * an abstract that was submitted in the meantime, and two clicks on "Submit now" give one reference number and one e-mail. Neither
- * reads or changes the address, the user, the conference or the token of the row: the callers pass text only.
+ * All three re-read the row under a lock and act only while it is still a draft, so a late save from a second tab can never
+ * overwrite an abstract that was submitted in the meantime, and two clicks on "Submit now" give one reference number and one
+ * e-mail. None of them changes the address, the user, the conference or the token of a row that stays: the callers pass text
+ * only, and a delete removes the whole row.
  */
 final class SubmissionDraft
 {

@@ -2,7 +2,7 @@
 
 Status: draft of 12 December 2026, written from the code and the notes of release 8 (`docs/DATA_MODEL.md`, `docs/DECISIONS.md` section 4, the build notes R8-01 to R8-21, R8-31 and R8-32). It is a plain list, not policy text. The board turns it into section 5 of the privacy policy and the lines on the photo, About Us and the export (R8-23). Release 8 is built but not live. No real personal data was used: the list describes kinds of data, never people.
 
-How to read it: where a point could not be confirmed in the code or in the notes, it is marked **[not confirmed]**. A keeping period the board has not yet confirmed is marked **[proposed: the board confirms]**. Points the board must decide are collected in part 8. The matching sentences in `docs/privacy-policy-draft.md` carry the marker "[applies once release 8 is live]".
+How to read it: where a point could not be confirmed in the code or in the notes, it is marked **[not confirmed]**. A keeping period the board has not yet confirmed is marked **[proposed: the board confirms]**. Points the board must decide are collected in part 8. The matching sentences are in `docs/privacy-policy-draft.md` without a marker, because releases 1 to 6 and 8 go live together.
 
 Who is meant in this list:
 

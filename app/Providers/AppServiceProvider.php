@@ -93,8 +93,6 @@ class AppServiceProvider extends ServiceProvider
             && $recipient->acceptsMessages()
             && User::inDirectory()->whereKey($recipient->id)->exists());
 
-        // Applications (R1-09): five sends an hour from one address on the internet,
-        // three a day for one e-mail address. Every send counts, duplicates included.
         // A member changes the profile photo (R8-17): 10 an hour per member, counted on every post. Never keyed by the file.
         RateLimiter::for('profile-photo', fn (Request $request) => Limit::perHour(10)
             ->by(LimitKey::for('profile-photo', (string) $request->user()?->id))
@@ -136,6 +134,8 @@ class AppServiceProvider extends ServiceProvider
             ->by(LimitKey::for('abstract-claim', (string) $request->user()?->id))
             ->response(fn (Request $request, array $headers) => AbstractClaimController::tooMany($request)));
 
+        // Applications (R1-09): five sends an hour from one address on the internet,
+        // three a day for one e-mail address. Every send counts, duplicates included.
         RateLimiter::for('join', fn (Request $request) => [
             Limit::perHour(5)->by(LimitKey::for('join-ip', LimitKey::network($request))),
             self::perAddress(Limit::perDay(3), 'join-mail', $request),
@@ -306,25 +306,15 @@ class AppServiceProvider extends ServiceProvider
         // Confirming the setup (R1-29): five tries in ten minutes per member, like the fresh password check.
         RateLimiter::for('two-factor-setup', fn (Request $request) => Limit::perMinutes(10, 5)
             ->by('two-factor-setup|'.$request->user()?->id)
-            ->response(function (Request $request, array $headers) {
-                $minutes = max(1, (int) ceil(((int) ($headers['Retry-After'] ?? 60)) / 60));
-
-                return redirect()->route('two-factor.show')->withErrors([
-                    'code' => 'Too many tries. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.',
-                ]);
-            }));
+            ->response(fn (Request $request, array $headers) => redirect()->route('two-factor.show')
+                ->withErrors(['code' => self::tooMany($headers)])));
 
         // The fresh password check (R1-28): five tries in ten minutes per signed-in member.
         // Someone at an admin's open computer cannot guess on; only the account's own session can be slowed.
         RateLimiter::for('password-confirm', fn (Request $request) => Limit::perMinutes(10, 5)
             ->by('password-confirm|'.$request->user()?->id)
-            ->response(function (Request $request, array $headers) {
-                $minutes = max(1, (int) ceil(((int) ($headers['Retry-After'] ?? 60)) / 60));
-
-                return redirect()->route('password.confirm')->withErrors([
-                    'password' => 'Too many tries. Please try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').'.',
-                ]);
-            }));
+            ->response(fn (Request $request, array $headers) => redirect()->route('password.confirm')
+                ->withErrors(['password' => self::tooMany($headers)])));
 
         // Change password and "Sign out my other sessions" (R1-30): five tries in ten minutes per signed-in member,
         // so that someone at an open computer cannot guess the current password on. Never blocks sign-in.
@@ -332,6 +322,10 @@ class AppServiceProvider extends ServiceProvider
             ->by('password-change|'.$request->user()?->id)
             ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
                 ->withErrors(['current_password' => self::tooMany($headers)], 'updatePassword')));
+        RateLimiter::for('other-sessions', fn (Request $request) => Limit::perMinutes(10, 5)
+            ->by('other-sessions|'.$request->user()?->id)
+            ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
+                ->withErrors(['password' => self::tooMany($headers)], 'otherSessions')));
         // The page of an open General Assembly asks its state every 15 seconds (R8-09): 20 a minute per member.
         RateLimiter::for('assembly-state', fn (Request $request) => Limit::perMinute(20)
             ->by(LimitKey::for('assembly-state', (string) $request->user()?->id)));
@@ -341,10 +335,6 @@ class AppServiceProvider extends ServiceProvider
         // Casting a ballot (R8-13): 10 a minute per member. The key holds the member through the HMAC and never a choice.
         RateLimiter::for('assembly-ballot', fn (Request $request) => Limit::perMinute(10)
             ->by(LimitKey::for('ballot', (string) $request->user()?->id)));
-        RateLimiter::for('other-sessions', fn (Request $request) => Limit::perMinutes(10, 5)
-            ->by('other-sessions|'.$request->user()?->id)
-            ->response(fn (Request $request, array $headers) => redirect()->route('members.profile')
-                ->withErrors(['password' => self::tooMany($headers)], 'otherSessions')));
     }
 
     /** @param  array<string, mixed>  $headers */

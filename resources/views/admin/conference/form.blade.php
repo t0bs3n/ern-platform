@@ -28,7 +28,7 @@
         @unless ($conference->isDraft())
         <fieldset class="x-fieldset" id="f-status" @error('status') aria-describedby="f-status-err" @enderror>
             <legend>Status</legend>
-            @foreach ([\App\Models\Conference::UPCOMING => 'Upcoming: shown as the next conference', \App\Models\Conference::PAST => 'Past: shown in the archive'] as $value => $text)
+            @foreach ([\App\Models\Conference::UPCOMING => 'Upcoming: the earliest one is shown as the next conference', \App\Models\Conference::PAST => 'Past: shown in the archive'] as $value => $text)
                 <label class="x-check" for="f-status-{{ $value }}"><input type="radio" id="f-status-{{ $value }}" name="status" value="{{ $value }}" @checked(old('status', $conference->status) === $value)><span>{{ $text }}</span></label>
             @endforeach
             <x-field-error name="status" id="f-status" />
@@ -100,7 +100,7 @@
         <form class="x-card x-stack" style="gap:.75rem;max-width:48rem" method="POST" action="{{ route('admin.conference.publish', $conference) }}">
             @csrf
             <h2 class="x-card-h" style="margin:0">Publish the conference</h2>
-            <p class="x-small x-muted" style="margin:0">{{ $conference->name }} is a draft. Nobody but the conference team sees it. After you publish it, it shows in the conference list and in the events calendar, and on the start page once it is the next conference.</p>
+            <p class="x-small x-muted" style="margin:0">{{ $conference->name }} is a draft. Nobody but the conference team sees it. After you publish it, it shows in the events calendar at once, and on the page Conferences and the start page once it is the next conference.</p>
             <div class="x-row"><button class="btn btn-primary x-btn-sm" type="submit">Publish the conference</button></div>
         </form>
     @endif

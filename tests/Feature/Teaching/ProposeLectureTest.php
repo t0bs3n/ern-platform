@@ -65,7 +65,7 @@ class ProposeLectureTest extends TestCase
             'Your expertise on the topic', 'Availability in autumn', 'For example: October, not on 20 October',
             'Your time zone', 'For example: Eastern Time', 'Materials you can contribute',
             'For example slides, a reading list, a case or an exercise.', 'Support you would like from ERN',
-            'We use your details only for this proposal. See the <a href="'.url('/privacy').'">privacy policy</a>.',
+            'We use your details only for this proposal. If your lecture is selected, we publish your name, your institution, the title and the description in the program. See the <a href="'.url('/privacy').'">privacy policy</a>.',
             'Send the proposal', 'Lecture, 30 minutes plus discussion', 'Conversation or panel', 'Bachelor and Master', 'Doctoral',
             'maxlength="200"', 'maxlength="2000"',
         ] as $text) {

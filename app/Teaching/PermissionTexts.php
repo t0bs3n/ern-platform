@@ -3,18 +3,14 @@
 namespace App\Teaching;
 
 /**
- * The wording of the speaker's three permissions (open question 2, answered 7 December 2026) and the
- * version of that wording. The version is stored with every permission that is recorded. The board
- * approves the exact text before the platform goes live (R3-27), and changes the version then.
- * The speaker's page (R3-22) uses the same texts.
+ * The wording of the speaker's three permissions (open question 2, answered 7 December 2026), the sentences around the
+ * boxes (R3-22, R3-34) and the version of the wording, which is stored with every permission that is recorded. The board
+ * approved the texts in R3-27. A new wording needs a new version. The speaker's page (R3-22) uses the same texts.
  *
- * R3-22 added the sentence above the boxes. Like the three labels, it waits for the board's approval in R3-27, which
- * also sets the new version. VERSION stays as it is until then: nothing goes live before R3-27.
- *
- * R3-34 added four plain sentences about what the permissions mean (EFFECTS), also for the board's approval in R3-27 and
- * also without a new version. Each one was checked against the code: the recording permission is read on every request
- * (R3-07), the platform never touches the video on YouTube or Twitch (R3-04), withdrawing the share permission deletes
- * the slides and the adapt permission cannot stand without it (R3-05, R3-22), the program copies name and title (R3-21).
+ * Each of the four sentences about what the permissions mean (EFFECTS, R3-34) was checked against the code: the recording
+ * permission is read on every request (R3-07), the platform never touches the video on YouTube or Twitch (R3-04),
+ * withdrawing the share permission deletes the slides and the adapt permission cannot stand without it (R3-05, R3-22),
+ * the program copies name and title (R3-21).
  */
 final class PermissionTexts
 {

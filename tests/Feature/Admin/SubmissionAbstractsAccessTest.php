@@ -96,6 +96,8 @@ class SubmissionAbstractsAccessTest extends TestCase
             $page = $this->actingAs($user)->get($this->abstractsUrl())->assertOk()->getContent();
             $this->assertStringNotContainsString($byAccount->title, $page);
             $this->assertStringNotContainsString($byAddress->title, $page);
+            // The person is told that their own ones wait for somebody else.
+            $this->assertStringContainsString('Your own accepted submissions are not counted here. Ask another member of the conference team to create the draft.', $page);
             $this->actingAs($user)->get('/admin/conference/ernc28/submissions')->assertOk()->assertSee($count.' accepted submission');
 
             $answer = $this->press($user);
